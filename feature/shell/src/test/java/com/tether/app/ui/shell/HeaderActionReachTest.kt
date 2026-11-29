@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -54,6 +55,7 @@ private class ReachHost(
     val width: Int,
     val rail: Float,
     val expanded: Boolean = true,
+    val withBadge: Boolean = false,
 ) {
     val events = mutableListOf<String>()
     val fit = HeaderFit()
@@ -84,6 +86,7 @@ private class ReachHost(
                         gaugeIsHandle = true,
                         dial = if (expanded) expandedSlots().dial else null,
                         fit = fit,
+                        badge = if (withBadge) ({ Text("DeepSeek peak", modifier = Modifier.testTag("badge")) }) else null,
                     )
                 }
             }
@@ -438,6 +441,61 @@ class HeaderFontScale1RailTest(private val w: Int, private val rail: Float, priv
         }
     }
 }
+
+/**
+ * W9-HA-FIX1 (verifier F1): the badge variant of [HeaderFontScale1RailTest] at the widened rails 307.2 and 320: 6 widths x 2 rails x
+ * {waiting, ready} = 24 cells with the usage badge ("DeepSeek peak", the WorkspaceHeaderRowTest fixture), each hard-coded to the
+ * print's PICK (receipts/w9-ha-print.md "| badge |" rows, base 8f193e6c; owner "Accept as measured"). The dial is off in every cell.
+ * Badge clearance (badge.right + 16 <= cluster left) is asserted everywhere EXCEPT w768 rail 320 waiting, where the print's pick
+ * margin is -11 dp (the badge overlaps the cluster by 11 dp at S3 and nothing yields further: accepted as measured).
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1400dp-h900dp-mdpi")
+@OptIn(ExperimentalTestApi::class)
+class HeaderFontScale1BadgeRailTest(private val w: Int, private val rail: Float, private val status: String) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun atFontScale1WithTheBadgeThePillIsWholeAndClearAtTheWidenedRails() {
+        val cell = "w$w rail $rail $status +badge"
+        val (step, dialOn) = BADGE_RAIL_STATES.getValue("$w/${rail}f/$status")
+        val session = ExpandedFixtures.idle.copy(name = "Approval fixture", status = status)
+        val host = ReachHost(session, w, rail, withBadge = true)
+        rule.mount(1.0f, session, host, ReachHost(session, 1280, 272f, withBadge = true))
+        val o = rule.observe()
+        assertEquals("$cell: step", step, host.fit.step)
+        assertEquals("$cell: dial on the bar", dialOn, host.fit.dialOnBar)
+        assertEquals("$cell: the dial node is absent iff the dial is off", dialOn, rule.count(ShellTags.Dial) > 0)
+        assertEquals("$cell: 'Telemetry' word on iff step 0 ($o)", step < 1, o.teleWord)
+        assertEquals("$cell: bar Pin on iff step < 2 ($o)", step < 2, o.pinOnBar)
+        assertEquals("$cell: 'End session' word on iff step < 3 ($o)", step < 3, o.endWord)
+        rule.assertPillWholeAndClear(cell, expectDialOff = !dialOn)
+        // The print's pick margin at w768 rail 320 waiting is -11 dp: the badge overlaps the cluster there, by the accepted measurement.
+        if (!(w == 768 && rail == 320f && status == "waiting")) {
+            val badge = rule.boundsOf("badge")
+            val left = rule.clusterLeft()
+            assertTrue("$cell: badge.right + 16 <= cluster.left (${badge.right} / $left)", badge.right + 16f <= left + 0.5f)
+        }
+    }
+
+    companion object {
+        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} rail{1} {2}")
+        fun params(): List<Array<Any>> = listOf(768, 780, 800, 845, 862, 900).flatMap { w ->
+            listOf(307.2f, 320f).flatMap { r -> listOf("waiting", "ready").map { arrayOf<Any>(w, r, it) } }
+        }
+    }
+}
+
+// "width/rail/status" -> (step, dialOnBar), from the print's badge rows (every pick has the dial off).
+private val BADGE_RAIL_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
+    "768/307.2f/waiting" to (3 to false), "780/307.2f/waiting" to (3 to false), "800/307.2f/waiting" to (3 to false),
+    "845/307.2f/waiting" to (2 to false), "862/307.2f/waiting" to (2 to false), "900/307.2f/waiting" to (1 to false),
+    "768/320.0f/waiting" to (3 to false), "780/320.0f/waiting" to (3 to false), "800/320.0f/waiting" to (3 to false),
+    "845/320.0f/waiting" to (2 to false), "862/320.0f/waiting" to (2 to false), "900/320.0f/waiting" to (1 to false),
+    "768/307.2f/ready" to (3 to false), "780/307.2f/ready" to (3 to false), "800/307.2f/ready" to (3 to false),
+    "845/307.2f/ready" to (2 to false), "862/307.2f/ready" to (2 to false), "900/307.2f/ready" to (1 to false),
+    "768/320.0f/ready" to (3 to false), "780/320.0f/ready" to (3 to false), "800/320.0f/ready" to (3 to false),
+    "845/320.0f/ready" to (2 to false), "862/320.0f/ready" to (2 to false), "900/320.0f/ready" to (1 to false),
+)
 
 /** The rail and phone cases. */
 @RunWith(org.robolectric.RobolectricTestRunner::class)
