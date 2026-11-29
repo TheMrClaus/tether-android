@@ -96,6 +96,21 @@ interface WorkspaceFiles {
      */
     suspend fun exists(paths: List<String>): FilesResult<List<Boolean?>> = FilesResult.Failed(FilesCopy.FILE_FALLBACK)
 
+    // File editor (`GET /api/files/edit`, `PUT /api/files/save`): see FileEditRoutes.kt.
+
+    /** `HEAD /api/files/edit`: does the paired server have the edit route? Default: unknown (a fake that cannot ask). */
+    suspend fun editRoute(): EditRoute = EditRoute.Unknown
+
+    /** `GET /api/files/edit?path=`: the whole file for editing, or the typed refusal. */
+    suspend fun readForEdit(path: String): EditOpen = EditOpen.Error(FileEditCopy.OPEN_FAILED)
+
+    /**
+     * `PUT /api/files/save?path=&base=&force=&create=&bom=` with the UTF-8 [bytes] as the raw body. [base] is the
+     * `sha256` the read returned; [force] the disk token a conflict returned; [create] refuses an existing name.
+     */
+    suspend fun saveEdit(path: String, bytes: ByteArray, base: String?, force: String? = null, create: Boolean = false, bom: Boolean? = null): EditSave =
+        EditSave.Error(FileEditCopy.SAVE_FAILED)
+
     /** No server / not signed in: every call fails without touching the network. */
     object Unavailable : WorkspaceFiles {
         private fun <T> no(fallback: String): FilesResult<T> = FilesResult.Failed(fallback)

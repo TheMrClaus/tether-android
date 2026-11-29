@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import com.tether.app.ui.files.edit.FileEditorScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -158,6 +159,13 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
                     },
                     onCancel = { choosingUpload = false },
                 )
+            }
+        }
+        // The editor: a full-screen window over the browser (not inside the Files sheet).
+        state.editor?.let { editor ->
+            Dialog(onDismissRequest = state::closeEditor, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
+                NoWindowDim()
+                FileEditorScreen(editor, onClose = state::closeEditor)
             }
         }
         state.itemActions?.let { entry ->

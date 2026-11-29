@@ -4,10 +4,16 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import com.tether.app.client.EditOpen
+import com.tether.app.client.EditRoute
+import com.tether.app.client.FileEditCopy
+import com.tether.app.client.EditViewOnly
 import com.tether.app.client.FilesCopy
+import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.FilesResult
 import com.tether.app.client.LabelText
 import com.tether.app.client.TextCut
@@ -15,6 +21,7 @@ import com.tether.app.client.UploadSource
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFileListing
 import com.tether.app.client.WorkspaceFiles
+import com.tether.app.ui.files.edit.FileEditorState
 import com.tether.app.ui.video.VideoPlayer
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -253,6 +260,8 @@ class FileBrowserState(
         previewJob?.cancel()
         destJob?.cancel()
         isOpen = false
+        editor?.cancel()
+        editor = null
         clearSelection()
         itemActions = null
         namePrompt = null
@@ -345,6 +354,7 @@ class FileBrowserState(
         svg = null
         previewError = ""
         val kind = FileKinds.previewKind(entry)
+        if (kind == PreviewKind.Text) probeEditRoute()
         if (kind == PreviewKind.Video) {
             // The web's <video preload="metadata">: opened, never started. No size check (it has none).
             previewLoading = false
@@ -417,6 +427,60 @@ class FileBrowserState(
         previewError = ""
         previewLoading = false
         previewFullscreen = false
+    }
+
+    // --- File editor ---
+
+    /** Does the paired server have the edit route? Asked once per browser, when the first text file is selected (an older server: no Edit at all). */
+    var editRoute by mutableStateOf(EditRoute.Unknown)
+        private set
+
+    /** The editor, while one is open over the browser. */
+    var editor by mutableStateOf<FileEditorState?>(null)
+        private set
+
+    /** Paths the server refused at open (not writable, Tether's own files, not UTF-8, gone): the preview carries the notice and no Edit. */
+    private val editNotices = mutableStateMapOf<String, String>()
+
+    private var routeJob: Job? = null
+
+    private fun probeEditRoute() {
+        if (editRoute != EditRoute.Unknown || routeJob?.isActive == true) return
+        routeJob = scope.launch { editRoute = files.editRoute() }
+    }
+
+    /** What the text preview's header and body offer for [entry]. */
+    fun editEntry(entry: WorkspaceFileEntry): EditEntry {
+        if (FileKinds.previewKind(entry) != PreviewKind.Text || editRoute != EditRoute.Present) return EditEntry.None
+        editNotices[entry.path]?.let { return EditEntry.ViewOnly(it) }
+        if (entry.size > MAX_EDIT_BYTES) return EditEntry.ViewOnly(FileEditCopy.viewOnly(EditViewOnly.TooLarge))
+        return EditEntry.Edit
+    }
+
+    fun openEditor(entry: WorkspaceFileEntry) {
+        if (editEntry(entry) != EditEntry.Edit) return
+        editor?.cancel()
+        val opening = FileEditorState(files, entry.path, entry.name, entry.size, scope, onRefused = { refused -> editRefused(entry, refused) })
+        editor = opening
+        opening.open()
+    }
+
+    private fun editRefused(entry: WorkspaceFileEntry, result: EditOpen) {
+        editor = null
+        when (result) {
+            is EditOpen.ViewOnly -> editNotices[entry.path] = result.notice
+            is EditOpen.Gone -> previewError = result.message
+            is EditOpen.Unsupported -> editRoute = EditRoute.Absent
+            else -> Unit
+        }
+    }
+
+    /** Back from the editor to the preview; a file that was saved is read again so the preview shows what is on disk. */
+    fun closeEditor() {
+        val closing = editor ?: return
+        editor = null
+        closing.cancel()
+        if (closing.everSaved) selected?.let(::selectFile)
     }
 
     fun toggleFullscreen() {
@@ -664,4 +728,11 @@ class FileBrowserState(
         const val NAME_MAX_LENGTH = 200
         private val PARENT_TAIL = Regex("/+[^/]+/?$")
     }
+}
+
+/** What the text preview offers for a file: nothing (no edit route), the Edit pill, or a view-only notice with no Edit. */
+sealed interface EditEntry {
+    data object None : EditEntry
+    data object Edit : EditEntry
+    data class ViewOnly(val notice: String) : EditEntry
 }

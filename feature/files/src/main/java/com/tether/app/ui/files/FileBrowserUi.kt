@@ -119,6 +119,8 @@ object FileBrowserTags {
     const val Video = "files-video"
     const val MutationBanner = "files-mutation-banner"
     const val PreviewError = "files-preview-error"
+    const val EditPill = "files-edit-pill"
+    const val ViewOnlyNotice = "files-view-only-notice"
     const val Uploading = "files-uploading"
     const val HiddenRemoved = "files-hidden-removed"
     fun row(path: String) = "files-row:$path"
@@ -696,6 +698,7 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
                     modifier = Modifier.padding(top = 3.2.dp),
                 )
             }
+            if (state.editEntry(selected) == EditEntry.Edit) EditPill { state.openEditor(selected) }
             val full = state.previewFullscreen
             IconKey(
                 if (full) TetherIcons.Minimize2 else TetherIcons.Maximize2,
@@ -707,10 +710,11 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         val pad = if (studioPhone) 16.dp else 24.dp
+        (state.editEntry(selected) as? EditEntry.ViewOnly)?.let { ViewOnlyNotice(it.notice, pad) }
         // ta-28i + ta-coik.64: a copy from the text preview is the exact source; the notice only informs.
         val notices = remember(selected.path) { CopyNotices() }
         Box(Modifier.fillMaxWidth().weight(1f).padding(pad), contentAlignment = Alignment.Center) {
-            PreviewContent(state, selected, notices)
+            PreviewContent(state, selected, notices, state.editEntry(selected) == EditEntry.Edit)
             CopyNoticeHost(notices, Modifier.align(Alignment.BottomCenter).padding(t.css.spaceSm))
         }
         if (state.previewError.isNotEmpty()) Banner(state.previewError, danger = true, modifier = Modifier.testTag(FileBrowserTags.PreviewError))
@@ -718,7 +722,7 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
 }
 
 @Composable
-private fun PreviewContent(state: FileBrowserState, entry: WorkspaceFileEntry, notices: CopyNotices) {
+private fun PreviewContent(state: FileBrowserState, entry: WorkspaceFileEntry, notices: CopyNotices, canEdit: Boolean) {
     val t = LocalTetherTokens.current
     val kind = FileKinds.previewKind(entry)
     val tooLargeText = kind == PreviewKind.Text && entry.size > WorkspaceFiles.MAX_TEXT_PREVIEW_BYTES
@@ -731,6 +735,7 @@ private fun PreviewContent(state: FileBrowserState, entry: WorkspaceFileEntry, n
             "Text preview is limited to 1 MB. The file remains unchanged.",
             title = "File is too large to preview",
             iconSize = 30.dp,
+            action = if (canEdit) { { Text("Edit opens the whole file.", color = t.ink, style = ui(rem(0.8f))) } } else null,
         )
         kind == PreviewKind.Text && state.previewLoading -> StateBlock(null, "Opening text preview…", spinner = true)
         kind == PreviewKind.Text && state.text != null -> TextPreview(state.text!!, notices)
@@ -739,6 +744,47 @@ private fun PreviewContent(state: FileBrowserState, entry: WorkspaceFileEntry, n
             "This file type is shown as metadata only. The browser is read-only.",
             title = "No safe inline preview",
             iconSize = 30.dp,
+        )
+    }
+}
+
+/** The Edit pill on the preview header (48 dp tall, nothing else in the header moves). */
+@Composable
+private fun EditPill(onClick: () -> Unit) {
+    val t = LocalTetherTokens.current
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .border(1.dp, t.lineStrong, RoundedCornerShape(24.dp))
+            .semantics { contentDescription = "Edit file" }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp)
+            .testTag(FileBrowserTags.EditPill),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(TetherIcons.Pencil, contentDescription = null, tint = t.white, modifier = Modifier.size(18.dp))
+        Text("Edit", color = t.white, style = ui(14f, 650))
+    }
+}
+
+/** The view-only notice row above the preview body: the server's reason, verbatim, and no Edit. */
+@Composable
+private fun ViewOnlyNotice(notice: String, pad: Dp) {
+    val t = LocalTetherTokens.current
+    Box(Modifier.fillMaxWidth().padding(start = pad, end = pad, top = pad)) {
+        Text(
+            notice,
+            color = t.white,
+            style = ui(14f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(FileBrowserTags.ViewOnlyNotice)
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, t.line, RoundedCornerShape(12.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
 }
