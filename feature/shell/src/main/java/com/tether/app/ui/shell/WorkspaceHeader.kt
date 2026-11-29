@@ -118,24 +118,24 @@ data class GaugeHost(val open: Boolean?, val onToggle: (() -> Unit)?, val showLa
 typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
 
 /**
- * ta-7njx (W23, B1-B3) as amended by W8-AND0 (design-director APPROVE): how far the expanded header's action cluster has
- * yielded at an Android font size above 1.0, so that End session stays whole in the window and the status pill stays
- * whole and uncovered. The web never yields at 48rem and up (its cluster is `flex: 0 0 auto` and overruns the edge), and
- * its text does not grow with the Android font size, so this is inert at font scale 1.0 and is not a breakpoint: it keys
- * on the one variable that makes the app's text wider than the web's. Each state is one the web itself ships below 48rem.
+ * ta-7njx (W23, B1-B3) as amended by W8-AND0 and W9-H0 (design-director APPROVE; owner ruling 2026-11-29): how far the
+ * expanded header's action cluster has yielded so that End session stays whole in the window and the status pill stays
+ * whole and uncovered. Reach keys on the one variable that makes the app's text wider than the web's (font scale above 1.0)
+ * and is inert at 1.0. Identity applies at every font scale: the app's cluster at 1.0 is wider than the web's, which at 48rem and
+ * up yields by its own container width and keeps End session in its links menu. Each state is one the web's CSS names.
  *
  * Two constraints, in this order:
- *  1. Reach (B2): [step] is the first of these whose cluster, dial included, fits [room]; the order gives up the least
- *     reach first.
+ *  1. Reach (B2, font scale above 1.0 only): [step] is the first of these whose cluster, dial included, fits [room]; the
+ *     order gives up the least reach first.
  *     * [STEP_FULL] (0): the web's desktop cluster.
  *     * [STEP_TELEMETRY_WORDLESS] (1): "Telemetry" stops printing its word (globals.css 1410-1413); the gauge stays the handle.
  *     * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
  *     * [STEP_END_WORDLESS] (3): End session stops printing its word (the brick key keeps its glyph and name).
- *  2. Identity (W8-AND0): the cluster starts at least space-lg right of the identity floor: the pencil, the status pill
- *     and the badge, with the title at zero width. If it does not, the dial leaves the bar first ([dialOnBar] false, the
- *     web's `.session-elapsed { display: none }`; it costs no reach), then [step] continues up the same ladder until the
- *     dial-less cluster clears the floor, ending at [STEP_END_WORDLESS]. The pill never shrinks, truncates or wraps, and
- *     without a badge it always clears.
+ *  2. Identity (W8-AND0; every font scale since W9-H0): the cluster starts at least space-lg right of the identity floor
+ *     (the pencil, the status pill and the badge, with the title at zero width). If it does not, the dial leaves the bar first
+ *     ([dialOnBar] false, the web's `.session-elapsed { display: none }`; it costs no reach). Then [step] continues up the same
+ *     ladder until the dial-less cluster clears the floor, ending at [STEP_END_WORDLESS]. The pill never shrinks, truncates or
+ *     wraps, and without a badge it always clears.
  *
  * The header measures the states in that order and keeps the first that meets both; the title takes what is left. The
  * menu ([SessionLinksPopover]) reads [pinInMenu] from the same hoisted state.
@@ -254,7 +254,8 @@ fun WorkspaceHeader(
         mainGap = if (!expanded) 8.dp else t.css.spaceLg,
         titleGap = titleGap,
         hasBadge = badge != null,
-        yields = expanded && LocalDensity.current.fontScale > 1.0f,
+        reachYields = expanded && LocalDensity.current.fontScale > 1.0f,
+        identityYields = expanded,
         fit = fit,
         title = {
             // ta-28i: the session's title by the label rule, in its content's direction.
@@ -334,12 +335,13 @@ fun WorkspaceHeader(
 /**
  * `.workspace-header-main` with the web's flex (ta-0af6; globals.css 1107-1149, 2635; the web at 29537e0, measured):
  * the session title is the only thing that shrinks, down to 0 (`h1 { min-width: 0; overflow: hidden }`). The pencil, the
- * status pill and the badge are `flex: 0 0 auto` and keep their size. At font scale 1.0 they run on past the title row,
- * under the action cluster (`.workspace-actions`, `flex: 0 0 auto`, intrinsic width), which is later in the DOM and draws
- * over them; the cluster starts at `max(contentLeft + gap, contentRight - clusterWidth)` and, when it is wider than the
- * room, overruns the right padding as the web's does. At 1.0 nothing is hidden, folded or moved.
- * Above 1.0 (expanded only) the cluster yields by [HeaderFit] instead: End session stays whole inside the window and the
- * cluster never starts left of the identity floor (pencil, pill, badge) plus the gap, so the pill is never under it.
+ * status pill and the badge are `flex: 0 0 auto` and keep their size. The action cluster
+ * (`.workspace-actions`, `flex: 0 0 auto`, intrinsic width) is later in the DOM and starts at
+ * `max(contentLeft + gap, contentRight - clusterWidth)`. On the expanded header, at every font scale, the cluster never starts
+ * left of the identity floor (pencil, pill, badge) plus the gap, so the pill is never under it. The dial leaves first, then
+ * the [HeaderFit] ladder (W8-AND0, W9-H0). Above 1.0 the cluster also yields so that End session stays whole inside the
+ * window (ta-7njx B2); at 1.0 reach never yields, and once the floor clears the cluster also sits inside the right padding.
+ * The phone header never yields: there the pill can still run under the cluster.
  * The row spans the header's full width and applies [sidePadding] itself so that any overrun stays inside its bounds
  * (a touch there still reaches the cluster).
  */
@@ -349,7 +351,8 @@ private fun HeaderMainRow(
     mainGap: Dp,
     titleGap: Dp,
     hasBadge: Boolean,
-    yields: Boolean,
+    reachYields: Boolean,
+    identityYields: Boolean,
     fit: HeaderFit,
     title: @Composable () -> Unit,
     rename: @Composable () -> Unit,
@@ -368,7 +371,7 @@ private fun HeaderMainRow(
         val contentL = padPx
         val contentR = width - padPx
         // ta-7njx: the cluster at the first step whose width fits `room`, from its own floor to 8 dp inside the edge. Only
-        // above font scale 1.0 (see [HeaderFit]); at 1.0 the web's one state, overrun and all.
+        // above font scale 1.0 (reachYields, see [HeaderFit]); the identity floor below runs at every scale (W9-H0).
         val room = width - 8.dp.roundToPx() - (contentL + gapPx)
         // The slots compose in DOM order (title, pencil, pill, badge, cluster), so reading and draw order match the web's.
         val titleM = subcompose(HeaderSlot.Title) { Box(Modifier.layoutId(HeaderSlot.Title)) { title() } }.first()
@@ -391,11 +394,11 @@ private fun HeaderMainRow(
         var step = HeaderFit.STEP_FULL
         var dialOn = true
         var clusterP = measureCluster(step, dialOn)
-        while (yields && clusterP.width > room && step < HeaderFit.STEP_END_WORDLESS) {
+        while (reachYields && clusterP.width > room && step < HeaderFit.STEP_END_WORDLESS) {
             step++
             clusterP = measureCluster(step, dialOn)
         }
-        if (yields && clusterLeft(clusterP.width) < floorX) {
+        if (identityYields && clusterLeft(clusterP.width) < floorX) {
             dialOn = false
             clusterP = measureCluster(step, dialOn)
             while (clusterLeft(clusterP.width) < floorX && step < HeaderFit.STEP_END_WORDLESS) {

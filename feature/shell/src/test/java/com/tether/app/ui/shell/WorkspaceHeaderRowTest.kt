@@ -53,19 +53,19 @@ import org.robolectric.annotation.Config
  * content spans x 300 to W - 28) at W = 768 / 772 / 780 / 800, at text scale 1.0 / 1.3 / 2.0, Ready and Needs you, with
  * a second header at W = 1280 on the same screen as the reference for every intrinsic width. dp = px (mdpi).
  *
- * The web: only the title shrinks (to 0) at text scale 1.0, and so does the app; the pencil, the pill and the badge keep their size and run under the action
- * cluster, which keeps its own width at x = max(contentL + 16, contentR - clusterW) and draws over them. The pencil's
- * centre is under the dial where the web's is (768-773 dp at 1.0x, to 800+ at 1.3x / 2.0x); the web keeps 10 dp of it
- * visible and tappable, so does the app.
+ * The title is the only thing that shrinks (to 0 where the cluster leaves it nothing); the pencil, the pill and the badge keep
+ * their size, and the cluster keeps its own width at x = max(contentL + 16, contentR - clusterW). W9-H0: the cluster never
+ * starts left of the identity floor at ANY text scale (at 1.0 the pill used to run under the dial).
  *
- * ta-7njx (W23, ruling B1-B3): above text scale 1.0 the cluster yields (S1 Telemetry drops its word, S2 Pin moves into the
- * "Session links" menu, S3 End session drops its word) so that End session stays whole in the window; at 1.0 it never
- * does. The step at each (width, scale) is HARD-CODED below ([stepAt]) from the ruled table, never read from the header's
- * own [HeaderFit], so a wrong yield cannot switch its own check off. The 1.0 checks stay unconditional.
+ * ta-7njx (W23, ruling B1-B3): above text scale 1.0 the cluster yields by reach (S1 Telemetry drops its word, S2 Pin moves into
+ * the "Session links" menu, S3 End session drops its word) so that End session stays whole in the window; at 1.0 the reach
+ * ladder never moves, and the floor holds at every scale (W9-H0), 1.0 states hard-coded. The state at each (width, scale) is
+ * HARD-CODED below ([stateAt]) from the W9-HA print (receipts/w9-ha-print.md, owner: "Accept as measured"), never read from the
+ * header's own [HeaderFit], so a wrong yield cannot switch its own check off.
  *
  * W8-AND (W8-AND0, design-director APPROVE): above 1.0 the cluster also may not start left of the identity floor (pencil,
  * pill, badge + space-lg): the dial leaves the bar first, then the ladder continues. The hard-coded state is therefore a
- * (step, dialOnBar) pair per (width, scale) ([stateAt]); 1.0 stays (0, on) and unconditional (B1).
+ * (step, dialOnBar) pair per (width, scale) ([stateAt]); since W9-H0 the 1.0 states are hard-coded too.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1400dp-h900dp-mdpi")
@@ -159,8 +159,9 @@ class WorkspaceHeaderRowTest(
      * would start left of the pill's right edge + 16.
      */
     private fun stateAt(withBadge: Boolean = false): Pair<Int, Boolean> = when {
-        fontScale == 1.0f -> 0 to true
-        // The badge ("DeepSeek peak") raises the identity floor: the header yields as far as it can (measured, every cell).
+        // The badge ("DeepSeek peak") raises the identity floor: above 1.0 the header yields as far as it can (measured, every
+        // cell); at 1.0 the print's state per cell.
+        withBadge && fontScale == 1.0f -> BADGE_STATES_1_0.getValue("$w/$status")
         withBadge -> 3 to false
         else -> NO_BADGE_STATES.getValue("$w/$fontScale/$status")
     }
@@ -190,8 +191,9 @@ class WorkspaceHeaderRowTest(
         val dialLeft = clusterLeft()
         assertEquals("cluster left = the web's max(316, contentR - clusterW)", expectedClusterLeft(), dialLeft, 0.5f)
         if (fontScale == 1.0f) {
-            val compactClusterLeft = mapOf(768 to 340f, 772 to 344f, 780 to 352f, 800 to 372f).getValue(w)
-            assertEquals("compact cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
+            // W9-H0: the dial is off in every one of these cells, so the cluster starts at the dial-less S0 left (print: 441/445/453/473).
+            val compactClusterLeft = mapOf(768 to 441f, 772 to 445f, 780 to 453f, 800 to 473f).getValue(w)
+            assertEquals("dial-less cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
         }
         // Dial off: the whole pencil is visible (stronger than the 9.5 dp strip), and its centre tap renames too.
         val strip = if (dialOn()) dialLeft - key.left else key.width
@@ -246,15 +248,30 @@ class WorkspaceHeaderRowTest(
         val natural = titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width
         // Exact: the title takes what the cluster leaves, up to its own width (0 at 768-800 at 1.0x).
         assertEquals("title width = max(0, clusterLeft - 16 - 300 - kids) capped at its natural width", minOf(natural, avail), mine.boundsInRoot.width, 0.5f)
-        if (fontScale == 1.0f) assertEquals("title width (0 at 768-800 at 1.0x)", 0f, mine.boundsInRoot.width, 0.5f)
+        // W9-H0: the title is back at 1.0x, exactly the printed width (print: waiting 4/8/16/36, ready 23/27/35/55 at 768/772/780/800).
+        if (fontScale == 1.0f) {
+            val printed = mapOf(
+                "768/waiting" to 4f, "772/waiting" to 8f, "780/waiting" to 16f, "800/waiting" to 36f,
+                "768/ready" to 23f, "772/ready" to 27f, "780/ready" to 35f, "800/ready" to 55f,
+            ).getValue("$w/$status")
+            assertEquals("title width at 1.0x (the print)", printed, mine.boundsInRoot.width, 0.5f)
+            assertTrue("title width > 0 at 1.0x", mine.boundsInRoot.width > 0f)
+        }
         // The reference header is wide enough for the whole name.
         assertTrue("title at 1280 has its width", titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width > 40f)
     }
 
     @Test fun theDialsPlateCoversThePencilWhereTheyOverlap() {
         show()
-        // Dial off: nothing covers the pencil, so the check is vacuous by construction (W8-AND0; the pencil test taps its centre).
-        if (!dialOn()) { println("W8-AND skip: dial off at w$w x$fontScale, nothing covers the pencil"); return }
+        // W9-H0: the floor makes a dial/pencil overlap impossible (dial on => dial.left >= floorX >= pencil.right + 12 + pill + 16), so
+        // the per-cell assertion is the hard check and the pixel comparison below is dead-safe only.
+        val pill = here(ShellTags.StatusPill)
+        if (!dialOn()) {
+            assertEquals("dial off: no dial node in the harness header", 0, rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().count { it.boundsInRoot.top < refTop })
+            return
+        }
+        assertTrue("dial on: dial.left ${here(ShellTags.Dial).left} >= pill.right ${pill.right} + 16", here(ShellTags.Dial).left >= pill.right + 16f - 0.5f)
+        assertTrue("dial on: pencil ${here(ShellTags.RenameKey)} and dial ${here(ShellTags.Dial)} do not meet", here(ShellTags.RenameKey).right <= here(ShellTags.Dial).left)
         val key = here(ShellTags.RenameKey)
         val dial = here(ShellTags.Dial)
         val dialLeft = dial.left
@@ -295,6 +312,15 @@ class WorkspaceHeaderRowTest(
     companion object {
         // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured.
         private val NO_BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
+            // 1.0 (W9-H0, the print: the dial leaves, nothing else yields at the 272 rail, no badge).
+            "768/1.0/ready" to (0 to false),
+            "768/1.0/waiting" to (0 to false),
+            "772/1.0/ready" to (0 to false),
+            "772/1.0/waiting" to (0 to false),
+            "780/1.0/ready" to (0 to false),
+            "780/1.0/waiting" to (0 to false),
+            "800/1.0/ready" to (0 to false),
+            "800/1.0/waiting" to (0 to false),
             "768/1.3/ready" to (1 to false),
             "768/1.3/waiting" to (1 to false),
             "768/2.0/ready" to (2 to false),
@@ -311,6 +337,18 @@ class WorkspaceHeaderRowTest(
             "800/1.3/waiting" to (1 to false),
             "800/2.0/ready" to (2 to false),
             "800/2.0/waiting" to (2 to false),
+        )
+
+        // 1.0 with the badge ("DeepSeek peak"), the 272 rail, from the print: (step, dialOnBar). The dial is off in every cell.
+        private val BADGE_STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
+            "768/waiting" to (3 to false),
+            "772/waiting" to (3 to false),
+            "780/waiting" to (3 to false),
+            "800/waiting" to (2 to false),
+            "768/ready" to (3 to false),
+            "772/ready" to (3 to false),
+            "780/ready" to (2 to false),
+            "800/ready" to (2 to false),
         )
 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} x{1} {2}")
@@ -352,7 +390,7 @@ class WorkspaceHeaderFoldableRowTest {
         assertTrue("title ${title.width} > 0", title.width > 20f)
         val pill = rule.onAllNodesWithTag(ShellTags.StatusPill)[0].fetchSemanticsNode().boundsInRoot
         val dial = rule.onAllNodesWithTag(ShellTags.Dial)[0].fetchSemanticsNode().boundsInRoot
-        assertTrue("pill ${pill.right} whole, left of the dial ${dial.left}", pill.right <= dial.left)
+        assertTrue("pill ${pill.right} whole and 16 clear of the dial ${dial.left}", pill.right + 16f <= dial.left + 0.5f)
         println("W21-RECORD w=900 title=${title.width} pill=${pill.left}-${pill.right} dial=${dial.left}")
     }
 }

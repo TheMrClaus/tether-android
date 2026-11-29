@@ -46,7 +46,7 @@ import org.robolectric.annotation.Config
 /**
  * ta-7njx (W23, L4 ruling Rev 2 + B1-B3): at a text scale above 1.0 the expanded header keeps every web action reachable
  * and End session whole in the window, by the ruled ladder (S1 Telemetry drops its word, S2 Pin moves into the "Session
- * links" menu, S3 End session drops its word); at 1.0 it never yields, as the web does not. The shell's way: a 272 rail
+ * links" menu, S3 End session drops its word); at 1.0 REACH never yields (W9-H0: the identity floor does, see HeaderFontScale1RailTest). The shell's way: a 272 rail
  * then the header (Studio's 28 dp side padding), the menu a [SessionLinksPopover] under the same [HeaderFit]. dp = px.
  */
 private class ReachHost(
@@ -254,7 +254,26 @@ class HeaderActionReachTest(
         if (!o.endWord) assertTrue("End wordless implies Pin off the bar ($o)", !o.pinOnBar)
         if (!o.pinOnBar) assertTrue("Pin off the bar implies Telemetry wordless ($o)", !o.teleWord)
         if (fontScale <= 1.0f) {
-            assertTrue("at 1.0 every width keeps every word and the bar Pin ($o)", o.teleWord && o.pinOnBar && o.endWord)
+            // W9-H0: reach stays inert at 1.0, the identity half runs (hard-coded per cell from the W9-HA print, 272 rail).
+            val (want, wantDial) = STATES_1_0.getValue("$w/272.0f/$status")
+            val cell = "w$w x1.0 $status"
+            assertEquals("$cell: step (words: $o)", want, when {
+                o.teleWord -> 0
+                o.pinOnBar -> 1
+                o.endWord -> 2
+                else -> 3
+            })
+            assertEquals("$cell: dial on the bar", wantDial, rule.count(ShellTags.Dial) > 0)
+            if (wantDial) {
+                assertEquals("$cell: a dialled header is step 0", 0, want)
+            } else {
+                // The dial left because the DIALLED step-0 cluster (the reference's own, 1280) would not clear the floor.
+                val dialled = rule.boundsOf(ShellTags.EndSessionKey, reference = true).right - rule.clusterLeftReference()
+                val pillW = rule.boundsOf(ShellTags.StatusPill).width
+                val floorPillRight = 300f + 6f + rule.boundsOf(ShellTags.RenameKey).width + 12f + pillW
+                assertTrue("$cell: the dialled cluster ($dialled) would not clear the floor", (w - 28f) - dialled < floorPillRight + 16f - 0.5f || want > 0)
+            }
+            rule.assertPillWholeAndClear(cell, expectDialOff = !wantDial)
             return
         }
         val room = (w - 272f - 8f) - (28f + 16f)
@@ -330,27 +349,93 @@ class HeaderActionReachTest(
     }
 }
 
-/** B1: at font scale 1.0 the header is the web's at every rail width (the web's cluster overruns rather than yields). */
+// "width/rail/status" -> (step, dialOnBar), from the print (no badge).
+private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
+    "768/272.0f/waiting" to (0 to false), // margin 4
+    "780/272.0f/waiting" to (0 to false), // margin 16
+    "800/272.0f/waiting" to (0 to false), // margin 36
+    "845/272.0f/waiting" to (0 to false), // margin 81
+    "862/272.0f/waiting" to (0 to false), // margin 98
+    "900/272.0f/waiting" to (0 to true), // margin 35
+    "768/307.2f/waiting" to (1 to false), // margin 12
+    "780/307.2f/waiting" to (1 to false), // margin 24
+    "800/307.2f/waiting" to (0 to false), // margin 1 (owner: accept as measured; §2.3 had S1)
+    "845/307.2f/waiting" to (0 to false), // margin 46
+    "862/307.2f/waiting" to (0 to false), // margin 63
+    "900/307.2f/waiting" to (0 to true), // margin 0: a TIE (owner: accept as measured; §2.3 had off)
+    "768/320.0f/waiting" to (2 to false), // margin 51; S1-off missed by 1 (owner: accept as measured; §2.3 had S1)
+    "780/320.0f/waiting" to (1 to false), // margin 11
+    "800/320.0f/waiting" to (1 to false), // margin 31
+    "845/320.0f/waiting" to (0 to false), // margin 33
+    "862/320.0f/waiting" to (0 to false), // margin 50
+    "900/320.0f/waiting" to (0 to false), // margin 88
+    "768/272.0f/ready" to (0 to false), // margin 23
+    "780/272.0f/ready" to (0 to false), // margin 35
+    "800/272.0f/ready" to (0 to false), // margin 55
+    "845/272.0f/ready" to (0 to false), // margin 100
+    "862/272.0f/ready" to (0 to true), // margin 16
+    "900/272.0f/ready" to (0 to true), // margin 54
+    "768/307.2f/ready" to (1 to false), // margin 31
+    "780/307.2f/ready" to (0 to false), // margin 0: a TIE (owner: accept as measured; §2.3 had S1)
+    "800/307.2f/ready" to (0 to false), // margin 20
+    "845/307.2f/ready" to (0 to false), // margin 65
+    "862/307.2f/ready" to (0 to false), // margin 82
+    "900/307.2f/ready" to (0 to true), // margin 19
+    "768/320.0f/ready" to (1 to false), // margin 18
+    "780/320.0f/ready" to (1 to false), // margin 30
+    "800/320.0f/ready" to (0 to false), // margin 7
+    "845/320.0f/ready" to (0 to false), // margin 52
+    "862/320.0f/ready" to (0 to false), // margin 69
+    "900/320.0f/ready" to (0 to true), // margin 6
+    // Not in the 36-cell rail set; the same print at the 272 rail (846 = the Ready dial's tie, 1280 = the reference width).
+    "846/272.0f/waiting" to (0 to false),
+    "846/272.0f/ready" to (0 to true), // margin 0: a 0 dp tie in the print
+    "1280/272.0f/waiting" to (0 to true),
+    "1280/272.0f/ready" to (0 to true),
+)
+
+/**
+ * B1 as amended by W9-H0 (owner "Clock, then minimum", then "Accept as measured", 2026-11-29): at font scale 1.0 REACH stays
+ * inert (End session is never moved or unworded to fit the window), but the IDENTITY floor now holds at every scale: the dial
+ * leaves first, then the S1-S3 ladder only as far as the floor needs, so the status pill is whole and at least space-lg clear
+ * of the cluster. The state per cell is HARD-CODED from the W9-HA print (receipts/w9-ha-print.md, base 8f193e6c), never read
+ * from the header's own [HeaderFit]: 6 widths x 3 rails x {waiting 'Needs you', ready} = 36 cells, no badge. The reference host
+ * is 1280 wide with the 272 rail, a host with no pressure on the pill (as [assertPillWholeAndClear] requires).
+ * The trailing comment on each cell is the print's margin (cluster left - floor, dp = the title's width there).
+ * Two cells are 0 dp ties that depend on how the fractional 307.2 rail rounds: 900/307.2/waiting stays (0, on) and
+ * 780/307.2/ready is (0, off) at margin 0; a rounding change shows up there as a NAMED failure (their cell names say so).
+ */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1400dp-h900dp-mdpi")
 @OptIn(ExperimentalTestApi::class)
-class HeaderFontScale1RailTest(private val w: Int, private val rail: Float) {
+class HeaderFontScale1RailTest(private val w: Int, private val rail: Float, private val status: String) {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun atFontScale1TheHeaderIsTheWebsAtEveryRailWidth() {
-        val session = ExpandedFixtures.idle.copy(name = "Approval fixture", status = "waiting")
+    @Test fun atFontScale1ThePillIsWholeAndClearAtEveryRailWidth() {
+        val cell = "w$w rail $rail $status"
+        val (step, dialOn) = STATES_1_0.getValue("$w/${rail}f/$status")
+        val tie = if (cell == "w900 rail 307.2 waiting" || cell == "w780 rail 307.2 ready") " (a 0 dp TIE in the print: a rounding change of the fractional 307.2 rail lands here)" else ""
+        val session = ExpandedFixtures.idle.copy(name = "Approval fixture", status = status)
         val host = ReachHost(session, w, rail)
-        rule.mount(1.0f, session, host, ReachHost(session, w, rail))
+        rule.mount(1.0f, session, host, ReachHost(session, 1280, 272f))
         val o = rule.observe()
-        assertTrue("w$w rail $rail at 1.0 is Y0: every word and the bar Pin ($o)", o.teleWord && o.pinOnBar && o.endWord)
-        assertEquals("the header did not yield", HeaderFit.STEP_FULL, host.fit.step)
+        assertEquals("$cell: step$tie", step, host.fit.step)
+        assertEquals("$cell: dial on the bar$tie", dialOn, host.fit.dialOnBar)
+        assertEquals("$cell: the dial node is absent iff the dial is off", dialOn, rule.count(ShellTags.Dial) > 0)
+        assertEquals("$cell: 'Telemetry' word on iff step 0 ($o)", step < 1, o.teleWord)
+        assertEquals("$cell: bar Pin on iff step < 2 ($o)", step < 2, o.pinOnBar)
+        assertEquals("$cell: 'End session' word on iff step < 3 ($o)", step < 3, o.endWord)
+        rule.assertPillWholeAndClear(cell, expectDialOff = !dialOn)
         rule.tapCentre(rule.boundsOf(ShellTags.EndSessionKey))
-        assertEquals("w$w rail $rail: End session's centre is owned by the button", listOf("end"), host.events.toList())
+        assertEquals("$cell: End session's centre is owned by the button", listOf("end"), host.events.toList())
     }
 
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} rail{1}")
-        fun params(): List<Array<Any>> = listOf(768, 780, 800).flatMap { w -> listOf(272f, 307.2f, 320f).map { arrayOf<Any>(w, it) } }
+
+        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} rail{1} {2}")
+        fun params(): List<Array<Any>> = listOf(768, 780, 800, 845, 862, 900).flatMap { w ->
+            listOf(272f, 307.2f, 320f).flatMap { r -> listOf("waiting", "ready").map { arrayOf<Any>(w, r, it) } }
+        }
     }
 }
 
