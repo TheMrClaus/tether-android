@@ -164,7 +164,10 @@ private fun ComposeContentTestRule.clusterLeft(): Float =
     if (count(ShellTags.Dial) > 0) boundsOf(ShellTags.Dial).left
     else onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }.boundsInRoot.left
 
-/** W8-AND: the pill is laid out whole (the width the 1280 reference gives it) and clear of the cluster by space-lg. */
+/**
+ * W8-AND: the pill is laid out whole (the width the reference host gives it: 1280 wide with the 272 rail, a host with no
+ * pressure on the pill; the caller must not mount a same-host reference) and clear of the cluster by space-lg.
+ */
 private fun ComposeContentTestRule.assertPillWholeAndClear(cell: String, expectDialOff: Boolean? = null) {
     val pill = boundsOf(ShellTags.StatusPill)
     val ref = boundsOf(ShellTags.StatusPill, reference = true)
@@ -267,8 +270,16 @@ class HeaderActionReachTest(
         if (step < 3) assertTrue("the kept step $step fits the room: $width <= $room", width <= room + 0.5f)
         val pill = rule.boundsOf(ShellTags.StatusPill)
         val clusterRight = w - 28f
+        // The identity floor (spec A2 s1): the title at ZERO width + pencil + pill + 16. The observed pill.right already
+        // includes whatever width the title took back, so it is never used here (an over-yield widens the title and
+        // moves pill.right right, which would hide the over-yield). Layout: content-left 300 (rail 272 + 28), the pencil's gap
+        // (space-md 12 - 6 = 6), the pencil key, the title gap (space-md 12), the pill; no badge in these fixtures.
+        val key = rule.boundsOf(ShellTags.RenameKey)
+        val floorPillRight = 300f + 6f + key.width + 12f + pill.width
+        assertTrue("the title is not wider than the room it was given (${pill.right} >= $floorPillRight)", pill.right >= floorPillRight - 0.5f)
         // A cluster of this width, right-aligned in the content box, clears the identity floor (pill + space-lg).
-        fun clears(cw: Float) = clusterRight - cw >= pill.right + 16f - 0.5f
+        fun clears(cw: Float) = clusterRight - cw >= floorPillRight + 16f - 0.5f
+        assertTrue("the reference (1280) keeps the dial: a forced-off dial must fail here, not on a missing node", rule.nodes(ShellTags.Dial, reference = true).isNotEmpty())
         val dialW = rule.boundsOf(ShellTags.Dial, reference = true).width + 8f
         val endRef = rule.boundsOf(ShellTags.EndSessionKey, reference = true).width
         val pinW = rule.boundsOf(ShellTags.PinKey, reference = true).width + 8f
@@ -291,13 +302,19 @@ class HeaderActionReachTest(
             if (before != null) assertTrue("the step before ($before) did not fit the room $room", before > room - 0.5f)
         } else {
             // The dial leaves only when needed: with it on at the kept step the cluster would not clear the pill.
-            assertTrue("dial hidden only when the dialled cluster at step $step would cover the pill (${width + dialW})", !clears(width + dialW))
+            // The header climbs by reach first (dial on), and only then drops the dial when that reach step fails the floor.
+            // So the dialled cluster at the REACH step (the first step whose dialled width fits the room) must not clear.
+            // When the step before the kept one did not fit the room with the dial, the kept step is the reach step.
+            val dialledBefore = lessBefore?.let { if (step == 1) it else it + dialW }
+            if (dialledBefore == null || dialledBefore > room - 0.5f) {
+                assertTrue("dial hidden only when the dialled cluster at the reach step $step would cover the identity floor (${width + dialW})", !clears(width + dialW))
+            }
             // And the ladder went no further than needed: the dial-less cluster one step earlier did not clear,
             // or the dialled one did not fit the room (it was not a step the reach rule allowed).
             if (lessBefore != null) {
                 val dialLessEarlier = if (step == 1) lessBefore - dialW else lessBefore
                 assertTrue(
-                    "the dial-less step before ($dialLessEarlier) neither clears nor was allowed by reach",
+                    "the dial-less step before ($dialLessEarlier) neither clears the identity floor nor was allowed by reach",
                     !clears(dialLessEarlier) || dialLessEarlier + dialW > room - 0.5f,
                 )
             }
@@ -350,7 +367,7 @@ class HeaderYieldRailTest {
         // 768 at 2.0 with the stored rail width 480, clamped to min(30rem, 40vw) = 307.2: the header is 460.8 wide.
         val w = 768
         val host = ReachHost(session, w, 307.2f)
-        runCell(host, 2.0f) {
+        runCell(host, 2.0f, unconstrainedReference()) {
             val o = observe()
             assertTrue("S3: End session wordless, Pin in the menu, Telemetry wordless ($o)", !o.endWord && !o.pinOnBar && !o.teleWord)
             assertPillWholeAndClear("w768 rail307 x2.0 (S3, dial off)", expectDialOff = true)
@@ -370,7 +387,7 @@ class HeaderYieldRailTest {
     @Test fun theRailCeilingKeepsThePillWholeAt2_0() = railCeilingCell(2.0f)
 
     private fun railCeilingCell(scale: Float) {
-        runCell(ReachHost(session, 768, 307.2f), scale) { assertPillWholeAndClear("w768 rail307 x$scale") }
+        runCell(ReachHost(session, 768, 307.2f), scale, unconstrainedReference()) { assertPillWholeAndClear("w768 rail307 x$scale") }
     }
 
     @Test fun thePhoneHeaderIsUnchanged() {
@@ -386,8 +403,16 @@ class HeaderYieldRailTest {
         }
     }
 
-    private fun runCell(host: ReachHost, fontScale: Float, block: ComposeContentTestRule.() -> Unit) {
-        rule.mount(fontScale, session, host, ReachHost(session, host.width, host.rail, host.expanded))
+    /** The 1280 / rail 272 host: nothing presses the pill there, so its width is the pill's whole text. */
+    private fun unconstrainedReference() = ReachHost(session, 1280, 272f)
+
+    private fun runCell(
+        host: ReachHost,
+        fontScale: Float,
+        reference: ReachHost = ReachHost(session, host.width, host.rail, host.expanded),
+        block: ComposeContentTestRule.() -> Unit,
+    ) {
+        rule.mount(fontScale, session, host, reference)
         rule.block()
     }
 }
