@@ -250,7 +250,10 @@ fun FileEditorScreen(
                 Column(Modifier.navigationBarsPadding().imePadding()) {
                     Box(Modifier.fillMaxWidth()) {
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { data ->
-                            Snackbar(
+                            val tk = LocalTetherTokens.current
+                                Snackbar(
+                                containerColor = tk.css.inkStrong,
+                                contentColor = tk.css.bgPanel,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                                 action = data.visuals.actionLabel?.let { label ->
                                     {
@@ -258,7 +261,7 @@ fun FileEditorScreen(
                                             Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button) { data.performAction() },
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Text(label, color = androidx.compose.material3.MaterialTheme.colorScheme.inversePrimary, style = TextStyle(fontWeight = FontWeight(600)))
+                                            Text(label, color = if (tk.skin.isDark) androidx.compose.ui.graphics.Color(0xFF0369A1) else androidx.compose.ui.graphics.Color(0xFF38BDF8), style = TextStyle(fontWeight = FontWeight(600)))
                                         }
                                     }
                                 },
@@ -573,9 +576,9 @@ internal class CrDisplay(private val eol: String, private val faint: Color) : Vi
 private fun KeysRow(state: FileEditorState) {
     val t = LocalTetherTokens.current
     val doc = state.document
-    Column(Modifier.fillMaxWidth().background(t.mineral).testTag(FileEditorTags.Keys)) {
+    Column(Modifier.fillMaxWidth().background(t.css.bgPanel).testTag(FileEditorTags.Keys)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             EditKey("Tab", true, Modifier.weight(1f), state::indent)
             EditKey("Outdent", true, Modifier.weight(1f), state::outdent)
             EditKey("Undo", doc?.canUndo == true, Modifier.weight(1f), state::undo)
@@ -591,6 +594,9 @@ private fun EditKey(label: String, enabled: Boolean, modifier: Modifier, onClick
         modifier
             .heightIn(min = 48.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.48f }
+            .clip(RoundedCornerShape(10.dp))
+            .background(t.css.bgRaised)
+            .border(1.dp, t.line, RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

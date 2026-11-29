@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 enum class EditorPhase { Opening, Failed, Ready }
 
@@ -40,6 +42,7 @@ class FileEditorState(
     private val scope: CoroutineScope,
     /** The open ended without an editor: view only, gone, or an older server. The browser goes back to the preview. */
     private val onRefused: (EditOpen) -> Unit = {},
+    private val clock: () -> LocalTime = { LocalTime.now() },
     private val encode: suspend (String) -> ByteArray = { text ->
         if (text.length < 256 * 1024) text.toByteArray(Charsets.UTF_8) else withContext(Dispatchers.Default) { text.toByteArray(Charsets.UTF_8) }
     },
@@ -81,7 +84,9 @@ class FileEditorState(
     var lastSave by mutableStateOf<EditSave?>(null)
         private set
 
-    /** A one-line outcome for the Snackbar (`Saved`). */
+    private fun hhmm(): String = clock().format(DateTimeFormatter.ofPattern("HH:mm"))
+
+    /** A one-line outcome for the Snackbar (`Saved at 14:32 ...`). */
     var snack by mutableStateOf<String?>(null)
         private set
 
@@ -185,9 +190,10 @@ class FileEditorState(
                     everSaved = true
                     isNew = false
                     snack = when {
-                        force != null -> "Saved over the changed file."
+                        force != null -> "Saved over the changed file at ${hhmm()}"
                         create -> "Saved. The file was created again."
-                        else -> "Saved"
+                        result.inPlace -> "Saved at ${hhmm()} \u00B7 written in place to keep its links and owner"
+                        else -> "Saved at ${hhmm()} \u00B7 line endings and file mode kept"
                     }
                     snackUndo = null
                     snackSeq++

@@ -62,7 +62,7 @@ class FileEditorStatesScreenshotTest {
     /** app.yaml with line 5 edited to `debug` (the S4A edit frame), opened over a scripted server. */
     private fun edited(files: FakeFiles = FakeFiles()): FileEditorState {
         files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, YAML.length.toLong(), "1", "a".repeat(64), "lf", false, true, 420, YAML))
-        val editor = FileEditorState(files, path, "app.yaml", YAML.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
+        val editor = FileEditorState(files, path, "app.yaml", YAML.length.toLong(), CoroutineScope(Dispatchers.Unconfined), clock = { java.time.LocalTime.of(14, 32) }).also { it.open() }
         val at = YAML.indexOf("info")
         editor.document!!.userEdit(at, at + 4, "debug")
         editor.touch()

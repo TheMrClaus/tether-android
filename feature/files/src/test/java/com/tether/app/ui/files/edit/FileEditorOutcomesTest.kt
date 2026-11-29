@@ -30,7 +30,7 @@ class FileEditorOutcomesTest {
     private fun rig(text: String = "a: 1\nb: 2\n", eol: String = "lf"): Rig {
         val files = FakeFiles()
         files.editOpens[path] = EditOpen.Ok(read(text, eol))
-        val editor = FileEditorState(files, path, "app.yaml", text.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
+        val editor = FileEditorState(files, path, "app.yaml", text.length.toLong(), CoroutineScope(Dispatchers.Unconfined), clock = { java.time.LocalTime.of(14, 33) }).also { it.open() }
         return Rig(files, editor)
     }
 
@@ -128,7 +128,20 @@ class FileEditorOutcomesTest {
         assertEquals("d".repeat(64), r.files.savedEdits.last().force)
         assertFalse(r.editor.blocked)
         assertFalse(r.editor.dirty)
-        assertEquals("Saved over the changed file.", r.editor.snack)
+        assertEquals("Saved over the changed file at 14:33", r.editor.snack)
+    }
+
+    @Test fun anOkSaveSaysTheTimeAndWhatWasKept() {
+        val r = rig(); r.type()
+        r.editor.save()
+        assertEquals("Saved at 14:33 \u00B7 line endings and file mode kept", r.editor.snack)
+    }
+
+    @Test fun anInPlaceSaveSaysSo() {
+        val r = rig(); r.type()
+        r.files.editSaves += EditSave.Ok("f".repeat(64), 5, "1", 420, true, path)
+        r.editor.save()
+        assertEquals("Saved at 14:33 \u00B7 written in place to keep its links and owner", r.editor.snack)
     }
 
     @Test fun goneKeepsEveryEditAndSaveToTheSamePathCreatesWithoutABase() {

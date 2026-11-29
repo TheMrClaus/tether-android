@@ -27,6 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -106,10 +110,12 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
     if (row != null && last != null) {
         val choose = last is EditSave.Conflict || last is EditSave.Gone
         val tone = if (choose) t.amberWash else t.dangerWash
+        val edge = if (choose) t.attentionBorder else t.css.dangerBorder
         Row(
             Modifier
                 .fillMaxWidth()
                 .background(tone)
+                .drawBehind { drawRect(edge, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }
                 .heightIn(min = 48.dp)
                 .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
                 .testTag(FileEditorTags.SaveRow)
@@ -127,7 +133,7 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
                 if (choose) {
                     Text(
                         if (last is EditSave.Conflict) ConflictRow else GoneRow,
-                        color = t.white,
+                        color = t.attentionInk,
                         style = TextStyle(fontFamily = type.ui, fontSize = 14.sp, fontWeight = FontWeight(650)),
                     )
                 } else {
@@ -136,9 +142,9 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
                 }
             }
             if (choose) {
-                RowAction("Choose…", state::reopenSheet, Modifier.testTag(FileEditorSheetTags.Choose))
+                RowAction("Choose…", state::reopenSheet, t.attentionInk, Modifier.testTag(FileEditorSheetTags.Choose))
             } else {
-                RowAction("Save a copy…", state::openCopyPrompt, Modifier.testTag(FileEditorSheetTags.SaveCopy))
+                RowAction("Save a copy…", state::openCopyPrompt, t.danger, Modifier.testTag(FileEditorSheetTags.SaveCopy))
             }
         }
     }
@@ -166,8 +172,7 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
 }
 
 @Composable
-private fun RowAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val t = LocalTetherTokens.current
+private fun RowAction(label: String, onClick: () -> Unit, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     Box(
         modifier
             .heightIn(min = 48.dp)
@@ -176,7 +181,7 @@ private fun RowAction(label: String, onClick: () -> Unit, modifier: Modifier = M
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp, fontWeight = FontWeight(650)))
+        Text(label, color = color, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp, fontWeight = FontWeight(650), textDecoration = TextDecoration.Underline))
     }
 }
 
@@ -234,13 +239,13 @@ internal fun ChoiceSheet(state: FileEditorState, modifier: Modifier = Modifier) 
                     Text(
                         if (conflict != null) ConflictTitle else GoneTitle,
                         color = t.white,
-                        style = TextStyle(fontFamily = type.ui, fontSize = 18.sp, fontWeight = FontWeight(650)),
+                        style = TextStyle(fontFamily = type.ui, fontSize = 18.sp, lineHeight = 23.4.sp, fontWeight = FontWeight(650)),
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         if (conflict != null) conflictBody(conflict) else GoneBody,
                         color = t.white,
-                        style = TextStyle(fontFamily = type.ui, fontSize = 14.sp),
+                        style = TextStyle(fontFamily = type.ui, fontSize = 14.sp, lineHeight = 21.sp),
                     )
                 }
             }
@@ -283,13 +288,13 @@ internal fun GuardDialog(state: FileEditorState, modifier: Modifier = Modifier) 
             Text(
                 "Save your changes to ${state.name}?",
                 color = t.white,
-                style = TextStyle(fontFamily = type.ui, fontSize = 22.sp, fontWeight = FontWeight(650)),
+                style = TextStyle(fontFamily = type.ui, fontSize = 18.sp, lineHeight = 23.4.sp, fontWeight = FontWeight(650)),
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 "You have unsaved edits. If you leave without saving they are lost.",
-                color = t.muted,
-                style = TextStyle(fontFamily = type.ui, fontSize = 14.sp),
+                color = t.white,
+                style = TextStyle(fontFamily = type.ui, fontSize = 14.sp, lineHeight = 21.sp),
             )
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 WideButton("Save and leave", primary = true, onClick = state::saveAndLeave, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardSave))

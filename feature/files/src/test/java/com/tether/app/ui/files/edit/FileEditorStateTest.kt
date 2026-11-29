@@ -154,7 +154,7 @@ class FileEditorStateTest {
         assertTrue(editor.dirty)
         editor.save()
         assertFalse(editor.dirty)
-        assertEquals("Saved", editor.snack)
+        assertTrue(editor.snack!!, Regex("Saved at \\d\\d:\\d\\d \\u00B7 line endings and file mode kept").matches(editor.snack!!))
         assertEquals("f".repeat(64), editor.baseToken)
         doc.userEdit(0, 0, "y"); editor.touch()
         editor.save()
