@@ -53,6 +53,7 @@ dependencies {
     androidTestImplementation(composeBom)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation("androidx.test:runner:1.7.0") // AndroidJUnitRunner (in verification-metadata.xml)
     // Declares the host ComponentActivity in the (non-debuggable) benchmark build and in debug.
     add("benchmarkImplementation", libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
