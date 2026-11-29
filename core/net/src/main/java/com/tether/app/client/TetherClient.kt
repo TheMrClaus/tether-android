@@ -862,6 +862,14 @@ interface TetherClient {
      */
     suspend fun browserProfiles(request: BrowserProfilesRequest): BrowserProfilesReply = BrowserProfilesReply.Unavailable
 
+    // Git panel (v177, GH #311) -------------------------------------------------------------------------------------------
+
+    /**
+     * The git panel's calls for one session (status, hunks, branches, writes, Stop, the commit-message draft), each answered by the
+     * reply carrying its request id. Never called for a server below 177 ([gitPanelSupported]). The default refuses without sending.
+     */
+    fun gitPanel(sessionId: String): GitPanelApi = GitPanelApi.Unavailable
+
     /**
      * T8.4: the working folder's open GitHub issues and pull requests (`GET /api/github/issues` and
      * `/api/github/pull-requests`, `?cwd=`), each call only to the server it names, on a fixed route,

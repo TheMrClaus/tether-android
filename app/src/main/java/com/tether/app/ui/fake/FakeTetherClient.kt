@@ -725,6 +725,10 @@ class FakeTetherClient : TetherClient {
         return true
     }
     override fun requestServerSettings(): Boolean = true
+
+    // Git panel (v177, GH #311): a scripted repository for previews.
+    private val gitPanelApi = FakeGitPanelApi()
+    override fun gitPanel(sessionId: String): com.tether.app.client.GitPanelApi = gitPanelApi
     override fun setPinnedWorkspaces(pinned: List<String>): Boolean = true
 
     private companion object {

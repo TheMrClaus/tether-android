@@ -109,7 +109,17 @@ object ServerFixtures {
     /** v171: the answer to one `browser-profiles` (hand-authored: newer than the corpus). */
     const val BROWSER_PROFILES = """{"type":"browser_profiles","requestId":"r1","ok":true,"profiles":[{"id":"p1","name":"Work","created":1,"lastUsed":2,"heldBy":"Fix login"},{"id":"p2","name":"Personal","created":3,"lastUsed":4,"heldBy":null}]}"""
 
+    /** v177: the git panel's answers (hand-authored: newer than the corpus). */
+    const val GIT_STATUS = """{"type":"git-status","sessionId":"s1","requestId":"r1","ok":true,"status":{"branch":"feature/rate-limit","detached":false,"head":"3f2a9c1d","upstream":"origin/feature/rate-limit","ahead":1,"behind":0,"operation":null,"conflicted":0,"files":[{"path":"src/router.ts","x":"M","y":"M","conflicted":false},{"path":"docs/getting-started.md","orig":"setup.md","x":"R","y":" ","conflicted":false},{"path":"NOTES.md","x":"?","y":"?","conflicted":false}],"totalFiles":3}}"""
+    const val GIT_BRANCHES = """{"type":"git-branches","sessionId":"s1","requestId":"r2","ok":true,"branches":{"current":"feature/rate-limit","detached":false,"head":"3f2a9c1d","local":[{"name":"feature/rate-limit","current":true,"sha":"3f2a9c1","date":5,"upstream":"origin/feature/rate-limit","ahead":1,"behind":0,"upstreamGone":false},{"name":"docs/readme","current":false,"sha":"aa","date":4,"upstream":null,"ahead":null,"behind":null,"upstreamGone":false,"checkedOutAt":"~/acme-docs"}],"remoteOnly":[{"name":"origin/release/1.2","remote":"origin","branch":"release/1.2","sha":"bb","date":3}]}}"""
+    const val GIT_HUNKS = """{"type":"git-hunks","sessionId":"s1","requestId":"r3","ok":true,"path":"src/server.ts","side":"unstaged","hunks":[{"index":0,"header":"@@ -1,7 +1,7 @@","lines":[" import a","-old","+new"],"hash":"h0","added":1,"removed":1}],"total":1,"wholeFile":null}"""
+    const val GIT_RESULT = """{"type":"git-result","sessionId":"s1","requestId":"r4","ok":true,"commit":{"sha":"9c41d07aa","subject":"Add rate limit config"},"output":"hook ran","status":{"branch":"main","detached":false,"head":"9c41d07","upstream":null,"ahead":null,"behind":null,"operation":null,"conflicted":0,"files":[],"totalFiles":0}}"""
+
     val HAND_AUTHORED: Map<String, String> = mapOf(
+        "git-status" to GIT_STATUS,
+        "git-branches" to GIT_BRANCHES,
+        "git-hunks" to GIT_HUNKS,
+        "git-result" to GIT_RESULT,
         "browser_profiles" to BROWSER_PROFILES,
         "queue_steer_result" to QUEUE_STEER_RESULT,
         "supervisor_status" to SUPERVISOR_STATUS,
