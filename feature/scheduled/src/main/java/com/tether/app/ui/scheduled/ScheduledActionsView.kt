@@ -519,7 +519,7 @@ internal fun StatusPill(kind: String, word: String) {
         "running", "active" -> t.running to t.running.copy(alpha = 0.10f)
         "paused" -> t.muted to t.mineral
         "completed" -> t.css.active to t.mineral
-        "waiting" -> t.violetDeep to t.violetWash
+        "waiting" -> t.ink to t.css.bgSubtle
         else -> t.faint to t.mineral
     }
     Box(

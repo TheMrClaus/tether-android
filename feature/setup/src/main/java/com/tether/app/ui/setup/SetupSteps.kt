@@ -710,8 +710,8 @@ internal fun SetupDone(model: SetupWizardModel, finish: com.tether.app.client.Se
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                com.tether.app.ui.components.SpinningIcon(TetherIcons.Loader, t.violet, 16.dp)
-                SetupText("Waiting for the server to come back…", 13f, color = t.violet)
+                com.tether.app.ui.components.SpinningIcon(TetherIcons.Loader, t.ink, 16.dp)
+                SetupText("Waiting for the server to come back…", 13f, color = t.ink)
             }
         } else {
             SetupText("Restart Tether to boot your console, then sign in.", 16f, lineHeight = 1.8f)
