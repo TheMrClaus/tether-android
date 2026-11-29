@@ -777,13 +777,14 @@ private fun ViewOnlyNotice(notice: String, pad: Dp) {
         Text(
             notice,
             color = t.white,
-            style = ui(14f),
+            style = ui(13.5f, weight = 500),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(FileBrowserTags.ViewOnlyNotice)
                 .clip(RoundedCornerShape(12.dp))
+                .background(t.css.bgPanel, RoundedCornerShape(12.dp))
                 .border(1.dp, t.line, RoundedCornerShape(12.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
