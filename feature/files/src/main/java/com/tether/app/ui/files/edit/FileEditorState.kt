@@ -34,7 +34,9 @@ class FileEditorState(
     private val scope: CoroutineScope,
     /** The open ended without an editor: view only, gone, or an older server. The browser goes back to the preview. */
     private val onRefused: (EditOpen) -> Unit = {},
-    private val encode: suspend (String) -> ByteArray = { text -> withContext(Dispatchers.Default) { text.toByteArray(Charsets.UTF_8) } },
+    private val encode: suspend (String) -> ByteArray = { text ->
+        if (text.length < 256 * 1024) text.toByteArray(Charsets.UTF_8) else withContext(Dispatchers.Default) { text.toByteArray(Charsets.UTF_8) }
+    },
 ) {
     var phase by mutableStateOf(EditorPhase.Opening)
         private set

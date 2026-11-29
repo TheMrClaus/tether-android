@@ -190,6 +190,7 @@ class EditorDocumentTest {
         // Backspace after the break removes the whole pair, never the LF alone.
         doc.userEdit(2, 3, "")
         assertEquals("a\r\nb\r\n", doc.text())
+        doc.placeCaret(doc.length)
         doc.paste("x\ny")
         assertEquals("a\r\nb\r\nx\r\ny", doc.text())
     }

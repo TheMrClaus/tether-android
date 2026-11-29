@@ -83,6 +83,7 @@ class FileBrowserBehaviourTest {
                 seen += request
                 val path = request.requestUrl?.queryParameter("path")
                 return when {
+                    request.method == "HEAD" -> MockResponse().setResponseCode(404)
                     request.path!!.startsWith("/api/files/list") -> MockResponse().setBody(listingJson)
                     request.method == "GET" && path == "$ROOT/README.md" -> MockResponse().setResponseCode(206).setBody(FilesFixtures.README_TEXT)
                     request.method == "GET" && path == "$ROOT/page.html" -> MockResponse().setBody("<script>alert(1)</script>")
