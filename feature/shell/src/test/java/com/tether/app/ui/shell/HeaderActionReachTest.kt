@@ -19,6 +19,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import com.tether.app.client.LabelText
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,6 +32,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -273,7 +277,7 @@ class HeaderActionReachTest(
                 // The dial left because the DIALLED step-0 cluster (the reference's own, 1280) would not clear the floor.
                 val dialled = rule.boundsOf(ShellTags.EndSessionKey, reference = true).right - rule.clusterLeftReference()
                 val pillW = rule.boundsOf(ShellTags.StatusPill).width
-                val floorPillRight = 300f + 6f + rule.boundsOf(ShellTags.RenameKey).width + 12f + pillW
+                val floorPillRight = 300f + MIN_TITLE_1_0 + 6f + rule.boundsOf(ShellTags.RenameKey).width + 12f + pillW
                 assertTrue("$cell: the dialled cluster ($dialled) would not clear the floor", (w - 28f) - dialled < floorPillRight + 16f - 0.5f || want > 0)
             }
             rule.assertPillWholeAndClear(cell, expectDialOff = !wantDial)
@@ -292,12 +296,12 @@ class HeaderActionReachTest(
         if (step < 3) assertTrue("the kept step $step fits the room: $width <= $room", width <= room + 0.5f)
         val pill = rule.boundsOf(ShellTags.StatusPill)
         val clusterRight = w - 28f
-        // The identity floor (spec A2 s1): the title at ZERO width + pencil + pill + 16. The observed pill.right already
+        // The identity floor (spec A2 s1, W10a-A): the title at its MINIMUM width (printed, minTitleDp) + pencil + pill + 16. The observed pill.right already
         // includes whatever width the title took back, so it is never used here (an over-yield widens the title and
         // moves pill.right right, which would hide the over-yield). Layout: content-left 300 (rail 272 + 28), the pencil's gap
         // (space-md 12 - 6 = 6), the pencil key, the title gap (space-md 12), the pill; no badge in these fixtures.
         val key = rule.boundsOf(ShellTags.RenameKey)
-        val floorPillRight = 300f + 6f + key.width + 12f + pill.width
+        val floorPillRight = 300f + minTitleDp(fontScale) + 6f + key.width + 12f + pill.width
         assertTrue("the title is not wider than the room it was given (${pill.right} >= $floorPillRight)", pill.right >= floorPillRight - 0.5f)
         // A cluster of this width, right-aligned in the content box, clears the identity floor (pill + space-lg).
         fun clears(cw: Float) = clusterRight - cw >= floorPillRight + 16f - 0.5f
@@ -352,47 +356,56 @@ class HeaderActionReachTest(
     }
 }
 
+/** W10a-A: the minimum title of "Approval fixture" ("A" + "…" is narrower than the name) in the expanded title style, from the print. */
+private const val MIN_TITLE_1_0 = 30f
+private fun minTitleDp(fontScale: Float): Float = when (fontScale) {
+    1.0f -> MIN_TITLE_1_0
+    1.3f -> 36f
+    2.0f -> 49f
+    else -> error("no printed minimum title for font scale $fontScale")
+}
+
 // "width/rail/status" -> (step, dialOnBar), from the print (no badge).
 private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
-    "768/272.0f/waiting" to (0 to false), // margin 4
-    "780/272.0f/waiting" to (0 to false), // margin 16
-    "800/272.0f/waiting" to (0 to false), // margin 36
-    "845/272.0f/waiting" to (0 to false), // margin 81
-    "862/272.0f/waiting" to (0 to false), // margin 98
-    "900/272.0f/waiting" to (0 to true), // margin 35
-    "768/307.2f/waiting" to (1 to false), // margin 12
-    "780/307.2f/waiting" to (1 to false), // margin 24
-    "800/307.2f/waiting" to (0 to false), // margin 1 (owner: accept as measured; §2.3 had S1)
-    "845/307.2f/waiting" to (0 to false), // margin 46
-    "862/307.2f/waiting" to (0 to false), // margin 63
-    "900/307.2f/waiting" to (0 to true), // margin 0: a TIE (owner: accept as measured; §2.3 had off)
-    "768/320.0f/waiting" to (2 to false), // margin 51; S1-off missed by 1 (owner: accept as measured; §2.3 had S1)
-    "780/320.0f/waiting" to (1 to false), // margin 11
-    "800/320.0f/waiting" to (1 to false), // margin 31
-    "845/320.0f/waiting" to (0 to false), // margin 33
-    "862/320.0f/waiting" to (0 to false), // margin 50
-    "900/320.0f/waiting" to (0 to false), // margin 88
-    "768/272.0f/ready" to (0 to false), // margin 23
-    "780/272.0f/ready" to (0 to false), // margin 35
-    "800/272.0f/ready" to (0 to false), // margin 55
-    "845/272.0f/ready" to (0 to false), // margin 100
-    "862/272.0f/ready" to (0 to true), // margin 16
-    "900/272.0f/ready" to (0 to true), // margin 54
-    "768/307.2f/ready" to (1 to false), // margin 31
-    "780/307.2f/ready" to (0 to false), // margin 0: a TIE (owner: accept as measured; §2.3 had S1)
-    "800/307.2f/ready" to (0 to false), // margin 20
-    "845/307.2f/ready" to (0 to false), // margin 65
-    "862/307.2f/ready" to (0 to false), // margin 82
-    "900/307.2f/ready" to (0 to true), // margin 19
-    "768/320.0f/ready" to (1 to false), // margin 18
-    "780/320.0f/ready" to (1 to false), // margin 30
-    "800/320.0f/ready" to (0 to false), // margin 7
-    "845/320.0f/ready" to (0 to false), // margin 52
-    "862/320.0f/ready" to (0 to false), // margin 69
-    "900/320.0f/ready" to (0 to true), // margin 6
+    "768/272.0f/waiting" to (1 to false), // title 47
+    "780/272.0f/waiting" to (1 to false), // title 59
+    "800/272.0f/waiting" to (0 to false), // title 36
+    "845/272.0f/waiting" to (0 to false), // title 81
+    "862/272.0f/waiting" to (0 to false), // title 98
+    "900/272.0f/waiting" to (0 to true), // title 35
+    "768/307.2f/waiting" to (2 to false), // title 64
+    "780/307.2f/waiting" to (2 to false), // title 76
+    "800/307.2f/waiting" to (1 to false), // title 44
+    "845/307.2f/waiting" to (0 to false), // title 46
+    "862/307.2f/waiting" to (0 to false), // title 63
+    "900/307.2f/waiting" to (0 to false), // title 101
+    "768/320.0f/waiting" to (2 to false), // title 51
+    "780/320.0f/waiting" to (2 to false), // title 63
+    "800/320.0f/waiting" to (1 to false), // title 31
+    "845/320.0f/waiting" to (0 to false), // title 33
+    "862/320.0f/waiting" to (0 to false), // title 50
+    "900/320.0f/waiting" to (0 to false), // title 88
+    "768/272.0f/ready" to (1 to false), // title 66
+    "780/272.0f/ready" to (0 to false), // title 35
+    "800/272.0f/ready" to (0 to false), // title 55
+    "845/272.0f/ready" to (0 to false), // title 100
+    "862/272.0f/ready" to (0 to false), // title 117
+    "900/272.0f/ready" to (0 to true), // title 54
+    "768/307.2f/ready" to (1 to false), // title 31
+    "780/307.2f/ready" to (1 to false), // title 43
+    "800/307.2f/ready" to (1 to false), // title 63
+    "845/307.2f/ready" to (0 to false), // title 65
+    "862/307.2f/ready" to (0 to false), // title 82
+    "900/307.2f/ready" to (0 to false), // title 120
+    "768/320.0f/ready" to (2 to false), // title 70
+    "780/320.0f/ready" to (1 to false), // title 30
+    "800/320.0f/ready" to (1 to false), // title 50
+    "845/320.0f/ready" to (0 to false), // title 52
+    "862/320.0f/ready" to (0 to false), // title 69
+    "900/320.0f/ready" to (0 to false), // title 107
     // Not in the 36-cell rail set; the same print at the 272 rail (846 = the Ready dial's tie, 1280 = the reference width).
     "846/272.0f/waiting" to (0 to false),
-    "846/272.0f/ready" to (0 to true), // margin 0: a 0 dp tie in the print
+    "846/272.0f/ready" to (0 to false), // W10a-A: was (0, on) at a 0 dp tie; the minimum title (30) takes the dial off
     "1280/272.0f/waiting" to (0 to true),
     "1280/272.0f/ready" to (0 to true),
 )
@@ -405,8 +418,9 @@ private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
  * from the header's own [HeaderFit]: 6 widths x 3 rails x {waiting 'Needs you', ready} = 36 cells, no badge. The reference host
  * is 1280 wide with the 272 rail, a host with no pressure on the pill (as [assertPillWholeAndClear] requires).
  * The trailing comment on each cell is the print's margin (cluster left - floor, dp = the title's width there).
- * Two cells are 0 dp ties that depend on how the fractional 307.2 rail rounds: 900/307.2/waiting stays (0, on) and
- * 780/307.2/ready is (0, off) at margin 0; a rounding change shows up there as a NAMED failure (their cell names say so).
+ * W10a-A (owner ruling 2026-11-29 18:45): every state is re-pinned to the print with the minimum title in the floor
+ * (receipts/w10a-and-print.md, table A: floor + the first grapheme and "…" of the title, 30 dp here); the trailing comment is the
+ * title's width at the pick. The two former 0 dp ties (900/307.2/waiting, 780/307.2/ready) moved with the rest.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1400dp-h900dp-mdpi")
@@ -417,7 +431,7 @@ class HeaderFontScale1RailTest(private val w: Int, private val rail: Float, priv
     @Test fun atFontScale1ThePillIsWholeAndClearAtEveryRailWidth() {
         val cell = "w$w rail $rail $status"
         val (step, dialOn) = STATES_1_0.getValue("$w/${rail}f/$status")
-        val tie = if (cell == "w900 rail 307.2 waiting" || cell == "w780 rail 307.2 ready") " (a 0 dp TIE in the print: a rounding change of the fractional 307.2 rail lands here)" else ""
+        val tie = ""
         val session = ExpandedFixtures.idle.copy(name = "Approval fixture", status = status)
         val host = ReachHost(session, w, rail)
         rule.mount(1.0f, session, host, ReachHost(session, 1280, 272f))
@@ -488,13 +502,13 @@ class HeaderFontScale1BadgeRailTest(private val w: Int, private val rail: Float,
 // "width/rail/status" -> (step, dialOnBar), from the print's badge rows (every pick has the dial off).
 private val BADGE_RAIL_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
     "768/307.2f/waiting" to (3 to false), "780/307.2f/waiting" to (3 to false), "800/307.2f/waiting" to (3 to false),
-    "845/307.2f/waiting" to (2 to false), "862/307.2f/waiting" to (2 to false), "900/307.2f/waiting" to (1 to false),
+    "845/307.2f/waiting" to (3 to false), "862/307.2f/waiting" to (2 to false), "900/307.2f/waiting" to (2 to false),
     "768/320.0f/waiting" to (3 to false), "780/320.0f/waiting" to (3 to false), "800/320.0f/waiting" to (3 to false),
-    "845/320.0f/waiting" to (2 to false), "862/320.0f/waiting" to (2 to false), "900/320.0f/waiting" to (1 to false),
+    "845/320.0f/waiting" to (3 to false), "862/320.0f/waiting" to (3 to false), "900/320.0f/waiting" to (2 to false),
     "768/307.2f/ready" to (3 to false), "780/307.2f/ready" to (3 to false), "800/307.2f/ready" to (3 to false),
     "845/307.2f/ready" to (2 to false), "862/307.2f/ready" to (2 to false), "900/307.2f/ready" to (1 to false),
     "768/320.0f/ready" to (3 to false), "780/320.0f/ready" to (3 to false), "800/320.0f/ready" to (3 to false),
-    "845/320.0f/ready" to (2 to false), "862/320.0f/ready" to (2 to false), "900/320.0f/ready" to (1 to false),
+    "845/320.0f/ready" to (3 to false), "862/320.0f/ready" to (2 to false), "900/320.0f/ready" to (2 to false),
 )
 
 /** The rail and phone cases. */
@@ -598,5 +612,173 @@ class HeaderPhoneCompactReachTest(private val fontScale: Float) {
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "x{0}")
         fun params(): List<Array<Any>> = listOf(arrayOf(1f), arrayOf(1.3f))
+    }
+}
+
+/**
+ * W10a-A (owner ruling 2026-11-29 18:45): the identity floor includes the minimum title, so at least the name's first grapheme
+ * and "…" are drawn (or the whole name when that is narrower); something else yields first. Every cell is HARD-CODED from the
+ * phase-1 print (receipts/w10a-and-print.md, tables A, B and C), fontScale 1.0, the harness header alone (the box width is the
+ * heading's own): (step, dial, title width) per cell. The cells are the rail and badge cells whose state changed, the S3 cell
+ * 768/320 badge waiting that stays at -11 (the title takes what is left), the special names of table B, and the
+ * golden fixtures of table C. The DRAWN text is read from the `HeaderTitleTextTag` text layout, not the box width alone:
+ * at exactly the minimum width SessionTitle leaves its clip branch for the ellipsis branch.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1400dp-h900dp-mdpi")
+@OptIn(ExperimentalTestApi::class)
+class HeaderMinTitleTest(
+    private val name: String,
+    private val w: Int,
+    private val rail: Float,
+    private val status: String,
+    private val badge: Boolean,
+    private val step: Int,
+    private val dialOn: Boolean,
+    private val title: Int,
+    private val minTitle: Int,
+    private val fontScale: Float,
+) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun theMinimumTitleIsDrawnWholeAndSomethingElseYielded() {
+        val cell = "'$name' w$w rail $rail $status badge=$badge x$fontScale"
+        val session = ExpandedFixtures.idle.copy(name = name, status = status)
+        val host = ReachHost(session, w, rail, withBadge = badge)
+        rule.mount(fontScale, session, host)
+        val o = rule.observe()
+        assertEquals("$cell: step (words: $o)", step, when { o.teleWord -> 0; o.pinOnBar -> 1; o.endWord -> 2; else -> 3 })
+        assertEquals("$cell: dial on the bar", dialOn, rule.count(ShellTags.Dial) > 0)
+        val heading = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().single()
+        val box = heading.boundsInRoot.width
+        // The print's title is the ROOM the cluster leaves; the box is that room capped at the name's own width (and never negative).
+        val natural = when (name) { "A" -> 13f; "il" -> 11f; "" -> 0f; "\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD" -> 80f; else -> Float.MAX_VALUE }
+        assertEquals("$cell: title box width (the print's room, capped at the name's width $natural)", minOf(maxOf(title, 0).toFloat(), natural), box, 0.5f)
+        if (name.isEmpty() || title < minTitle) return // empty: no floor; below: S3 took what is left (the 768/320 badge waiting cell)
+        assertTrue("$cell: the box ($box) holds the minimum title ($minTitle)", box >= minTitle - 0.5f)
+        val out = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithTag(HeaderTitleTextTag, useUnmergedTree = true).fetchSemanticsNode().config
+            .getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(out)
+        val layout = out.single()
+        val shown = LabelText.title(name)
+        val lead = firstGrapheme(shown)
+        assertEquals("$cell: the ellipsis branch draws the name itself (the clip branch is below the minimum)", shown, layout.layoutInput.text.text)
+        assertEquals("$cell: one line", 1, layout.lineCount)
+        // The line's extent (an RTL line sits at the right of the width it was laid out in, so right - left, not right alone).
+        val lineW = layout.getLineRight(0) - layout.getLineLeft(0)
+        assertTrue("$cell: nothing overflows the box (size ${layout.size.width} lineL ${layout.getLineLeft(0)} lineR ${layout.getLineRight(0)} in $box)", layout.size.width <= box + 0.5f && lineW <= box + 1f)
+        // The first grapheme is drawn whole: its last char's glyph box ends inside the box, and it is in the visible text.
+        assertTrue("$cell: the first grapheme '$lead' is in the visible text", layout.getLineEnd(0, visibleEnd = true) >= lead.length || !layout.isLineEllipsized(0) && shown.length >= lead.length)
+        assertTrue("$cell: the first grapheme ends inside the box", layout.getBoundingBox(lead.length - 1).let { it.right - it.left } <= box + 0.5f && lineW <= box + 1f)
+        // When the line is cut, the "…" is drawn whole after what is visible: the line's right edge (ellipsis included) is inside the box.
+        if (layout.isLineEllipsized(0)) assertTrue("$cell: the ellipsis is drawn whole inside the box ($lineW <= $box)", lineW <= box + 1f)
+    }
+
+    companion object {
+        private fun c(name: String, w: Int, rail: Float, status: String, badge: Boolean, step: Int, dial: Boolean, title: Int, min: Int, fontScale: Float = 1.0f) =
+            arrayOf<Any>(name, w, rail, status, badge, step, dial, title, min, fontScale)
+
+        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0} w{1} rail{2} {3} badge={4} x{9}")
+        fun params(): List<Array<Any>> = listOf(
+            // Table A: every rail and badge cell whose state changed (+ the S3 cell that stays), name 'Approval fixture'.
+        c("Approval fixture", 768, 272.0f, "waiting", false, 1, false, 47, 30),
+        c("Approval fixture", 780, 272.0f, "waiting", false, 1, false, 59, 30),
+        c("Approval fixture", 768, 307.2f, "waiting", false, 2, false, 64, 30),
+        c("Approval fixture", 780, 307.2f, "waiting", false, 2, false, 76, 30),
+        c("Approval fixture", 800, 307.2f, "waiting", false, 1, false, 44, 30),
+        c("Approval fixture", 900, 307.2f, "waiting", false, 0, false, 101, 30),
+        c("Approval fixture", 780, 320.0f, "waiting", false, 2, false, 63, 30),
+        c("Approval fixture", 768, 272.0f, "ready", false, 1, false, 66, 30),
+        c("Approval fixture", 862, 272.0f, "ready", false, 0, false, 117, 30),
+        c("Approval fixture", 780, 307.2f, "ready", false, 1, false, 43, 30),
+        c("Approval fixture", 800, 307.2f, "ready", false, 1, false, 63, 30),
+        c("Approval fixture", 900, 307.2f, "ready", false, 0, false, 120, 30),
+        c("Approval fixture", 768, 320.0f, "ready", false, 2, false, 70, 30),
+        c("Approval fixture", 800, 320.0f, "ready", false, 1, false, 50, 30),
+        c("Approval fixture", 900, 320.0f, "ready", false, 0, false, 107, 30),
+        c("Approval fixture", 772, 272.0f, "waiting", false, 1, false, 51, 30),
+        c("Approval fixture", 772, 272.0f, "ready", false, 1, false, 70, 30),
+        c("Approval fixture", 800, 272.0f, "waiting", true, 3, false, 69, 30),
+        c("Approval fixture", 862, 272.0f, "waiting", true, 2, false, 67, 30),
+        c("Approval fixture", 900, 272.0f, "waiting", true, 1, false, 53, 30),
+        c("Approval fixture", 845, 307.2f, "waiting", true, 3, false, 79, 30),
+        c("Approval fixture", 900, 307.2f, "waiting", true, 2, false, 70, 30),
+        c("Approval fixture", 768, 320.0f, "waiting", true, 3, false, -11, 30),
+        c("Approval fixture", 845, 320.0f, "waiting", true, 3, false, 66, 30),
+        c("Approval fixture", 862, 320.0f, "waiting", true, 3, false, 83, 30),
+        c("Approval fixture", 900, 320.0f, "waiting", true, 2, false, 57, 30),
+        c("Approval fixture", 780, 272.0f, "ready", true, 3, false, 68, 30),
+        c("Approval fixture", 800, 272.0f, "ready", true, 3, false, 88, 30),
+        c("Approval fixture", 845, 272.0f, "ready", true, 2, false, 69, 30),
+        c("Approval fixture", 900, 272.0f, "ready", true, 1, false, 72, 30),
+        c("Approval fixture", 845, 320.0f, "ready", true, 3, false, 85, 30),
+        c("Approval fixture", 900, 320.0f, "ready", true, 2, false, 76, 30),
+            // Table B: one-grapheme 'A', short 'il' (whole name 11 < "i…" 23), empty, RTL, ZWJ emoji, 'Summarize the README'.
+        c("A", 768, 272.0f, "waiting", false, 1, false, 47, 13),
+        c("A", 768, 272.0f, "waiting", true, 3, false, 37, 13),
+        c("A", 780, 272.0f, "waiting", false, 0, false, 16, 13),
+        c("A", 780, 272.0f, "waiting", true, 3, false, 49, 13),
+        c("A", 768, 320.0f, "ready", false, 1, false, 18, 13),
+        c("A", 768, 320.0f, "ready", true, 3, false, 8, 13),
+        c("A", 800, 307.2f, "waiting", false, 1, false, 44, 13),
+        c("A", 800, 307.2f, "waiting", true, 3, false, 34, 13),
+        c("A", 900, 320.0f, "ready", false, 0, false, 107, 13),
+        c("A", 900, 320.0f, "ready", true, 1, false, 24, 13),
+        c("il", 768, 272.0f, "waiting", false, 1, false, 47, 11),
+        c("il", 768, 272.0f, "waiting", true, 3, false, 37, 11),
+        c("il", 780, 272.0f, "waiting", false, 0, false, 16, 11),
+        c("il", 780, 272.0f, "waiting", true, 3, false, 49, 11),
+        c("il", 768, 320.0f, "ready", false, 1, false, 18, 11),
+        c("il", 768, 320.0f, "ready", true, 3, false, 8, 11),
+        c("il", 800, 307.2f, "waiting", false, 1, false, 44, 11),
+        c("il", 800, 307.2f, "waiting", true, 3, false, 34, 11),
+        c("il", 900, 320.0f, "ready", false, 0, false, 107, 11),
+        c("il", 900, 320.0f, "ready", true, 1, false, 24, 11),
+        c("", 768, 272.0f, "waiting", false, 0, false, 4, 0),
+        c("", 768, 272.0f, "waiting", true, 3, false, 37, 0),
+        c("", 780, 272.0f, "waiting", false, 0, false, 16, 0),
+        c("", 780, 272.0f, "waiting", true, 3, false, 49, 0),
+        c("", 768, 320.0f, "ready", false, 1, false, 18, 0),
+        c("", 768, 320.0f, "ready", true, 3, false, 8, 0),
+        c("", 800, 307.2f, "waiting", false, 0, false, 1, 0),
+        c("", 800, 307.2f, "waiting", true, 3, false, 34, 0),
+        c("", 900, 320.0f, "ready", false, 0, true, 6, 0),
+        c("", 900, 320.0f, "ready", true, 1, false, 24, 0),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 1, false, 47, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", true, 3, false, 37, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 1, false, 59, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 3, false, 49, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", false, 2, false, 70, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", true, 3, false, 8, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 1, false, 44, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", true, 3, false, 34, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", false, 0, false, 107, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", true, 2, false, 76, 32),
+        c("Summarize the README", 768, 272.0f, "waiting", false, 1, false, 47, 30),
+        c("Summarize the README", 768, 272.0f, "waiting", true, 3, false, 37, 30),
+        c("Summarize the README", 780, 272.0f, "waiting", false, 1, false, 59, 30),
+        c("Summarize the README", 780, 272.0f, "waiting", true, 3, false, 49, 30),
+        c("Summarize the README", 768, 320.0f, "ready", false, 2, false, 70, 30),
+        c("Summarize the README", 768, 320.0f, "ready", true, 3, false, 8, 30),
+        c("Summarize the README", 800, 307.2f, "waiting", false, 1, false, 44, 30),
+        c("Summarize the README", 800, 307.2f, "waiting", true, 3, false, 34, 30),
+        c("Summarize the README", 900, 320.0f, "ready", false, 0, false, 107, 30),
+        c("Summarize the README", 900, 320.0f, "ready", true, 2, false, 76, 30),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 1, false, 47, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", true, 3, false, 37, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 1, false, 59, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", true, 3, false, 49, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 2, false, 70, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", true, 3, false, 8, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 1, false, 44, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", true, 3, false, 34, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", false, 0, false, 107, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 2, false, 76, 39),
+            // Table C: the golden fixtures (ExpandedFixtures.idle, ready): shell-expanded-idle w768 (496), browser-docked 1280 (488) and 1440 (600); studio-w768-font-1.3x ("Approval fixture", waiting).
+            c("Summarize the README", 768, 272f, "ready", false, 1, false, 66, 30),
+            c("Summarize the README", 488, 0f, "ready", false, 1, false, 58, 30),
+            c("Summarize the README", 600, 0f, "ready", false, 0, false, 127, 30),
+            c("Approval fixture", 768, 272f, "waiting", false, 2, false, 67, 36, 1.3f),
+        )
     }
 }

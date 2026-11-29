@@ -192,7 +192,11 @@ class WorkspaceHeaderRowTest(
         assertEquals("cluster left = the web's max(316, contentR - clusterW)", expectedClusterLeft(), dialLeft, 0.5f)
         if (fontScale == 1.0f) {
             // W9-H0: the dial is off in every one of these cells, so the cluster starts at the dial-less S0 left (print: 441/445/453/473).
-            val compactClusterLeft = mapOf(768 to 441f, 772 to 445f, 780 to 453f, 800 to 473f).getValue(w)
+            // W10a-A: the cluster left at the pick (Telemetry wordless at 768/772/780 waiting): old 441/445/453 + the title's gain 43.
+            val compactClusterLeft = mapOf(
+                "768/waiting" to 484f, "772/waiting" to 488f, "780/waiting" to 496f, "800/waiting" to 473f,
+                "768/ready" to 484f, "772/ready" to 488f, "780/ready" to 453f, "800/ready" to 473f,
+            ).getValue("$w/$status")
             assertEquals("dial-less cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
         }
         // Dial off: the whole pencil is visible (stronger than the 9.5 dp strip), and its centre tap renames too.
@@ -248,14 +252,14 @@ class WorkspaceHeaderRowTest(
         val natural = titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width
         // Exact: the title takes what the cluster leaves, up to its own width (0 at 768-800 at 1.0x).
         assertEquals("title width = max(0, clusterLeft - 16 - 300 - kids) capped at its natural width", minOf(natural, avail), mine.boundsInRoot.width, 0.5f)
-        // W9-H0: the title is back at 1.0x, exactly the printed width (print: waiting 4/8/16/36, ready 23/27/35/55 at 768/772/780/800).
+        // W9-H0: the title is back at 1.0x, exactly the printed width (W10a-A print: waiting 47/51/59/36, ready 66/70/35/55 at 768/772/780/800; every title >= its 30 dp minimum).
         if (fontScale == 1.0f) {
             val printed = mapOf(
-                "768/waiting" to 4f, "772/waiting" to 8f, "780/waiting" to 16f, "800/waiting" to 36f,
-                "768/ready" to 23f, "772/ready" to 27f, "780/ready" to 35f, "800/ready" to 55f,
+                "768/waiting" to 47f, "772/waiting" to 51f, "780/waiting" to 59f, "800/waiting" to 36f,
+                "768/ready" to 66f, "772/ready" to 70f, "780/ready" to 35f, "800/ready" to 55f,
             ).getValue("$w/$status")
             assertEquals("title width at 1.0x (the print)", printed, mine.boundsInRoot.width, 0.5f)
-            assertTrue("title width > 0 at 1.0x", mine.boundsInRoot.width > 0f)
+            assertTrue("title width >= its 30 dp minimum at 1.0x (W10a-A)", mine.boundsInRoot.width >= 30f - 0.5f)
         }
         // The reference header is wide enough for the whole name.
         assertTrue("title at 1280 has its width", titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width > 40f)
@@ -312,31 +316,31 @@ class WorkspaceHeaderRowTest(
     companion object {
         // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured.
         private val NO_BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
-            // 1.0 (W9-H0, the print: the dial leaves, nothing else yields at the 272 rail, no badge).
-            "768/1.0/ready" to (0 to false),
-            "768/1.0/waiting" to (0 to false),
-            "772/1.0/ready" to (0 to false),
-            "772/1.0/waiting" to (0 to false),
+            // 1.0 (W9-H0 print, re-pinned W10a-A: the minimum title (30 dp) joins the floor, so Telemetry or more yields where the title was under it).
+            "768/1.0/ready" to (1 to false),
+            "768/1.0/waiting" to (1 to false),
+            "772/1.0/ready" to (1 to false),
+            "772/1.0/waiting" to (1 to false),
             "780/1.0/ready" to (0 to false),
-            "780/1.0/waiting" to (0 to false),
+            "780/1.0/waiting" to (1 to false),
             "800/1.0/ready" to (0 to false),
             "800/1.0/waiting" to (0 to false),
             "768/1.3/ready" to (1 to false),
-            "768/1.3/waiting" to (1 to false),
-            "768/2.0/ready" to (2 to false),
+            "768/1.3/waiting" to (2 to false),
+            "768/2.0/ready" to (3 to false),
             "768/2.0/waiting" to (3 to false),
             "772/1.3/ready" to (1 to false),
-            "772/1.3/waiting" to (1 to false),
-            "772/2.0/ready" to (2 to false),
+            "772/1.3/waiting" to (2 to false),
+            "772/2.0/ready" to (3 to false),
             "772/2.0/waiting" to (3 to false),
             "780/1.3/ready" to (1 to false),
-            "780/1.3/waiting" to (1 to false),
-            "780/2.0/ready" to (2 to false),
+            "780/1.3/waiting" to (2 to false),
+            "780/2.0/ready" to (3 to false),
             "780/2.0/waiting" to (3 to false),
-            "800/1.3/ready" to (0 to false),
+            "800/1.3/ready" to (1 to false),
             "800/1.3/waiting" to (1 to false),
             "800/2.0/ready" to (2 to false),
-            "800/2.0/waiting" to (2 to false),
+            "800/2.0/waiting" to (3 to false),
         )
 
         // 1.0 with the badge ("DeepSeek peak"), the 272 rail, from the print: (step, dialOnBar). The dial is off in every cell.
@@ -344,11 +348,11 @@ class WorkspaceHeaderRowTest(
             "768/waiting" to (3 to false),
             "772/waiting" to (3 to false),
             "780/waiting" to (3 to false),
-            "800/waiting" to (2 to false),
+            "800/waiting" to (3 to false),
             "768/ready" to (3 to false),
             "772/ready" to (3 to false),
-            "780/ready" to (2 to false),
-            "800/ready" to (2 to false),
+            "780/ready" to (3 to false),
+            "800/ready" to (3 to false),
         )
 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} x{1} {2}")
