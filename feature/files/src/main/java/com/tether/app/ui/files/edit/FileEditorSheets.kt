@@ -144,7 +144,7 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
             if (choose) {
                 RowAction("Choose…", state::reopenSheet, t.attentionInk, Modifier.testTag(FileEditorSheetTags.Choose))
             } else {
-                RowAction("Save a copy…", state::openCopyPrompt, t.danger, Modifier.testTag(FileEditorSheetTags.SaveCopy))
+                RowAction("Save a copy…", state::openCopyPrompt, t.white, Modifier.testTag(FileEditorSheetTags.SaveCopy))
             }
         }
     }
