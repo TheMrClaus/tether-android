@@ -132,7 +132,8 @@ typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
  *     * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
  *     * [STEP_END_WORDLESS] (3): End session stops printing its word (the brick key keeps its glyph and name).
  *  2. Identity (W8-AND0; every font scale since W9-H0): the cluster starts at least space-lg right of the identity floor
- *     (the pencil, the status pill and the badge, with the title at zero width). If it does not, the dial leaves the bar first
+ *     (the pencil, the status pill and the badge, with the title at its minimum width: its first grapheme and "…", or the
+ *     whole name if that is narrower; owner ruling 2026-11-29 18:45, W10a-A). If it does not, the dial leaves the bar first
  *     ([dialOnBar] false, the web's `.session-elapsed { display: none }`; it costs no reach). Then [step] continues up the same
  *     ladder until the dial-less cluster clears the floor, ending at [STEP_END_WORDLESS]. The pill never shrinks, truncates or
  *     wraps, and without a badge it always clears.
@@ -249,6 +250,12 @@ fun WorkspaceHeader(
     // `.workspace-title-row`: gap space-md (Studio phone 0.4rem); the pencil pulls in by
     // `calc(var(--space-md) * -0.5)`.
     val titleGap = if (!expanded) 6.4.dp else t.css.spaceMd
+    // The title as drawn (ta-28i label rule, its content's direction); the row measures it for the minimum title.
+    val titleName = LabelText.title(session.name)
+    val titleStyle = when {
+        expanded -> cssText(type.ui, 1.12f, 740, trackingEm = -0.025f, lineHeight = 1.45f)
+        else -> cssText(type.ui, 0.925f, 740, trackingEm = -0.025f, lineHeight = 1.45f)
+    }.copy(textDirection = proseDirection)
     HeaderMainRow(
         sidePadding = padH,
         mainGap = if (!expanded) 8.dp else t.css.spaceLg,
@@ -256,17 +263,12 @@ fun WorkspaceHeader(
         hasBadge = badge != null,
         reachYields = expanded && LocalDensity.current.fontScale > 1.0f,
         identityYields = expanded,
+        titleName = titleName,
+        titleStyle = titleStyle,
         fit = fit,
         title = {
             // ta-28i: the session's title by the label rule, in its content's direction.
-            SessionTitle(
-                name = LabelText.title(session.name),
-                color = t.white,
-                style = when {
-                    expanded -> cssText(type.ui, 1.12f, 740, trackingEm = -0.025f, lineHeight = 1.45f)
-                    else -> cssText(type.ui, 0.925f, 740, trackingEm = -0.025f, lineHeight = 1.45f)
-                }.copy(textDirection = proseDirection),
-            )
+            SessionTitle(name = titleName, color = t.white, style = titleStyle)
         },
         rename = { RenameKey(actions.onRename) },
         pill = {
@@ -342,6 +344,8 @@ fun WorkspaceHeader(
  * the [HeaderFit] ladder (W8-AND0, W9-H0). Above 1.0 the cluster also yields so that End session stays whole inside the
  * window (ta-7njx B2); at 1.0 reach never yields, and once the floor clears the cluster also sits inside the right padding.
  * The phone header never yields: there the pill can still run under the cluster.
+ * The identity floor includes the minimum title (the first grapheme + "…" as drawn, or the whole name if narrower; 0 for an
+ * empty name): something else yields first. If even [HeaderFit.STEP_END_WORDLESS] cannot give it, the title takes what is left.
  * The row spans the header's full width and applies [sidePadding] itself so that any overrun stays inside its bounds
  * (a touch there still reaches the cluster).
  */
@@ -353,6 +357,8 @@ private fun HeaderMainRow(
     hasBadge: Boolean,
     reachYields: Boolean,
     identityYields: Boolean,
+    titleName: String,
+    titleStyle: TextStyle,
     fit: HeaderFit,
     title: @Composable () -> Unit,
     rename: @Composable () -> Unit,
@@ -360,6 +366,7 @@ private fun HeaderMainRow(
     badge: (@Composable () -> Unit)?,
     cluster: @Composable (step: Int, dialOnBar: Boolean) -> Unit,
 ) {
+    val measurer = rememberTextMeasurer()
     SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
         val unbounded = Constraints(0, Constraints.Infinity, 0, Constraints.Infinity)
         val padPx = sidePadding.roundToPx()
@@ -387,8 +394,14 @@ private fun HeaderMainRow(
         val renameP = renameM.measure(unbounded)
         val pillP = pillM.measure(unbounded)
         val badgeP = badgeM?.measure(unbounded)
-        // W8-AND0: the identity floor, the title at zero width, plus the gap to the cluster.
-        val floorX = contentL + renameGapPx + renameP.width + titleGapPx + pillP.width +
+        // W10a-A (owner ruling 2026-11-29 18:45): the minimum title, the narrower of the whole name and its first grapheme +
+        // "…" as drawn (the two widths SessionTitle itself compares), is part of the floor wherever the identity ladder runs.
+        val minTitlePx = if (identityYields && titleName.isNotEmpty()) {
+            fun w(text: String) = measurer.measure(text, titleStyle, softWrap = false, maxLines = 1).size.width
+            minOf(w(titleName), w(firstGrapheme(titleName) + "…"))
+        } else 0
+        // W8-AND0: the identity floor, the title at its minimum width, plus the gap to the cluster.
+        val floorX = contentL + minTitlePx + renameGapPx + renameP.width + titleGapPx + pillP.width +
             (if (badgeP != null) titleGapPx + badgeP.width else 0) + gapPx
         fun clusterLeft(w: Int) = maxOf(contentL + gapPx, contentR - w)
         var step = HeaderFit.STEP_FULL
