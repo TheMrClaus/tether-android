@@ -62,6 +62,10 @@ import org.robolectric.annotation.Config
  * "Session links" menu, S3 End session drops its word) so that End session stays whole in the window; at 1.0 it never
  * does. The step at each (width, scale) is HARD-CODED below ([stepAt]) from the ruled table, never read from the header's
  * own [HeaderFit], so a wrong yield cannot switch its own check off. The 1.0 checks stay unconditional.
+ *
+ * W8-AND (W8-AND0, design-director APPROVE): above 1.0 the cluster also may not start left of the identity floor (pencil,
+ * pill, badge + space-lg): the dial leaves the bar first, then the ladder continues. The hard-coded state is therefore a
+ * (step, dialOnBar) pair per (width, scale) ([stateAt]); 1.0 stays (0, on) and unconditional (B1).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1400dp-h900dp-mdpi")
@@ -135,20 +139,43 @@ class WorkspaceHeaderRowTest(
     /** The reference header sits below the first: the y of a node there, relative to its own header top. */
     private val refTop get() = rule.onAllNodesWithTag("reference")[0].fetchSemanticsNode().boundsInRoot.top
 
+    private val gaugeMatcher = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not pressed")
+
+    /** The harness header's cluster left: the dial's when on the bar, otherwise the gauge's (the next child). */
+    private fun clusterLeft(): Float =
+        if (dialOn()) here(ShellTags.Dial).left
+        else rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot.left
+
+    private fun dialOn(): Boolean = rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().size == 2
+
     private fun expectedClusterLeft(): Float {
-        val dial = here(ShellTags.Dial)
-        val clusterW = here(ShellTags.EndSessionKey).right - dial.left
+        val clusterW = here(ShellTags.EndSessionKey).right - clusterLeft()
         return maxOf(300f + 16f, (w - 28f) - clusterW)
     }
 
     /**
-     * The ruled step for this (width, scale) at the 272 rail, hard-coded (L4 ruling Rev 2, B2): the cluster's room is
-     * W - 324 dp; 1.0 never yields; 1.3 is S1 up to ~798 and whole above; 2.0 is S2 across 768-800.
+     * The ruled state for this (width, scale) at the 272 rail, hard-coded (B2 + W8-AND0), from the measured reference
+     * widths of this harness: 1.0 never yields and keeps the dial; above 1.0 the dial is off wherever the dialled cluster
+     * would start left of the pill's right edge + 16.
      */
-    private fun stepAt(): Int = when {
-        fontScale == 1.0f -> 0
-        fontScale == 1.3f -> if (w < 798) 1 else 0
-        else -> 2
+    private fun stateAt(withBadge: Boolean = false): Pair<Int, Boolean> = when {
+        fontScale == 1.0f -> 0 to true
+        // The badge ("DeepSeek peak") raises the identity floor: the header yields as far as it can (measured, every cell).
+        withBadge -> 3 to false
+        else -> NO_BADGE_STATES.getValue("$w/$fontScale/$status")
+    }
+
+    /** The step the harness header shows, read from its semantics (never from [HeaderFit]). */
+    private fun observedStep(): Int {
+        val top = refTop
+        fun inHarness(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().count { it.boundsInRoot.top < top }
+        val gauge = rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot
+        return when {
+            here(ShellTags.EndSessionKey).width < 50f -> 3
+            inHarness(ShellTags.PinKey) == 0 -> 2
+            gauge.width < 60f -> 1
+            else -> 0
+        }
     }
 
     @Test fun thePencilIsWholeAndItsVisibleStripTakesATouchAndNothingElseDoes() {
@@ -157,13 +184,17 @@ class WorkspaceHeaderRowTest(
         assertEquals("pencil width", 23.96f, key.width, 0.5f)
         assertEquals("pencil height", 23.96f, key.height, 0.5f)
         assertTrue("pencil inside the window: $key", key.left >= 0f && key.right <= w && key.top >= 0f)
-        val dialLeft = here(ShellTags.Dial).left
+        println("W8-STATE w=$w x$fontScale $status step=${observedStep()} dialOn=${dialOn()}")
+        assertEquals("the dial is on the bar exactly as the hard-coded state says", stateAt().second, dialOn())
+        assertEquals("the step is the hard-coded one", stateAt().first, observedStep())
+        val dialLeft = clusterLeft()
         assertEquals("cluster left = the web's max(316, contentR - clusterW)", expectedClusterLeft(), dialLeft, 0.5f)
         if (fontScale == 1.0f) {
             val compactClusterLeft = mapOf(768 to 340f, 772 to 344f, 780 to 352f, 800 to 372f).getValue(w)
             assertEquals("compact cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
         }
-        val strip = dialLeft - key.left
+        // Dial off: the whole pencil is visible (stronger than the 9.5 dp strip), and its centre tap renames too.
+        val strip = if (dialOn()) dialLeft - key.left else key.width
         assertTrue("visible strip $strip >= 9.5", strip >= 9.5f)
         val y = (key.top + key.bottom) / 2f
         rule.onRoot().performTouchInput { click(Offset(key.left + strip / 2f, y)) }
@@ -173,13 +204,15 @@ class WorkspaceHeaderRowTest(
         events.clear()
         rule.onRoot().performTouchInput { click(Offset((key.left + key.right) / 2f, y)) }
         rule.waitForIdle()
+        if (!dialOn()) assertEquals("dial off: the pencil's centre renames", listOf("rename@$w"), events.toList())
         println("W21-RECORD w=$w x$fontScale $status centre-tap=${events.toList()} key=${key.left}-${key.right} cluster=$dialLeft strip=$strip")
     }
 
     @Test fun thePillAndTheBadgeKeepTheirSizeAndTheClusterItsWidth() {
         show(withBadge = true)
-        val step = stepAt()
+        val (step, dialOnBar) = stateAt(withBadge = true)
         val yielded = buildList {
+            if (!dialOnBar) add(ShellTags.Dial)
             if (step >= HeaderFit.STEP_PIN_IN_MENU) add(ShellTags.PinKey)
             if (step >= HeaderFit.STEP_END_WORDLESS) add(ShellTags.EndSessionKey)
         }
@@ -187,11 +220,14 @@ class WorkspaceHeaderRowTest(
         if (step >= HeaderFit.STEP_PIN_IN_MENU) {
             assertEquals("no bar Pin in the harness header at step $step", 1, rule.onAllNodesWithTag(ShellTags.PinKey).fetchSemanticsNodes().size)
         }
+        if (!dialOnBar) assertEquals("no dial in the harness header (dial off)", 0, rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().count { it.boundsInRoot.top < refTop })
         for (tag in listOf(ShellTags.StatusPill, "badge", ShellTags.Dial, ShellTags.LinksKey, ShellTags.PinKey, ShellTags.EndSessionKey, ShellTags.RenameKey)) {
             if (tag in yielded) continue
+            // The 1280 reference also yields above 1.0 once the badge raises its floor (its own dial leaves at 2.0x).
+            if (tag == ShellTags.Dial && rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size < 2) continue
             assertEquals("$tag width equals its width at 1280", ref(tag).width, here(tag).width, 0.5f)
         }
-        if (step == 0) {
+        if (step == 0 && dialOnBar) {
             assertEquals("cluster width", ref(ShellTags.EndSessionKey).right - ref(ShellTags.Dial).left, here(ShellTags.EndSessionKey).right - here(ShellTags.Dial).left, 0.5f)
         }
         val endRight = here(ShellTags.EndSessionKey).right
@@ -205,13 +241,20 @@ class WorkspaceHeaderRowTest(
         val titles = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes()
         assertEquals("both headers have a title", 2, titles.size)
         val mine = titles.minBy { it.boundsInRoot.top }
-        assertEquals("title width (0 at 768-800)", 0f, mine.boundsInRoot.width, 0.5f)
+        val kids = 6f + 23.96f + 12f + here(ShellTags.StatusPill).width
+        val avail = maxOf(0f, clusterLeft() - 16f - 300f - kids)
+        val natural = titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width
+        // Exact: the title takes what the cluster leaves, up to its own width (0 at 768-800 at 1.0x).
+        assertEquals("title width = max(0, clusterLeft - 16 - 300 - kids) capped at its natural width", minOf(natural, avail), mine.boundsInRoot.width, 0.5f)
+        if (fontScale == 1.0f) assertEquals("title width (0 at 768-800 at 1.0x)", 0f, mine.boundsInRoot.width, 0.5f)
         // The reference header is wide enough for the whole name.
         assertTrue("title at 1280 has its width", titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width > 40f)
     }
 
     @Test fun theDialsPlateCoversThePencilWhereTheyOverlap() {
         show()
+        // Dial off: nothing covers the pencil, so the check is vacuous by construction (W8-AND0; the pencil test taps its centre).
+        if (!dialOn()) { println("W8-AND skip: dial off at w$w x$fontScale, nothing covers the pencil"); return }
         val key = here(ShellTags.RenameKey)
         val dial = here(ShellTags.Dial)
         val dialLeft = dial.left
@@ -250,6 +293,26 @@ class WorkspaceHeaderRowTest(
     }
 
     companion object {
+        // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured.
+        private val NO_BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
+            "768/1.3/ready" to (1 to false),
+            "768/1.3/waiting" to (1 to false),
+            "768/2.0/ready" to (2 to false),
+            "768/2.0/waiting" to (3 to false),
+            "772/1.3/ready" to (1 to false),
+            "772/1.3/waiting" to (1 to false),
+            "772/2.0/ready" to (2 to false),
+            "772/2.0/waiting" to (3 to false),
+            "780/1.3/ready" to (1 to false),
+            "780/1.3/waiting" to (1 to false),
+            "780/2.0/ready" to (2 to false),
+            "780/2.0/waiting" to (3 to false),
+            "800/1.3/ready" to (0 to false),
+            "800/1.3/waiting" to (1 to false),
+            "800/2.0/ready" to (2 to false),
+            "800/2.0/waiting" to (2 to false),
+        )
+
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} x{1} {2}")
         fun params(): List<Array<Any>> = listOf(768, 772, 780, 800).flatMap { w ->
             listOf(1.0f, 1.3f, 2.0f).flatMap { s -> listOf("ready", "waiting").map { arrayOf<Any>(w, s, it) } }

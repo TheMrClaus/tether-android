@@ -157,6 +157,24 @@ private fun ComposeContentTestRule.mount(fontScale: Float, session: AgentSession
     waitForIdle()
 }
 
+/** The cluster's left edge: the dial's when it is on the bar, otherwise the gauge's (the next child). */
+private fun ComposeContentTestRule.clusterLeftReference(): Float = boundsOf(ShellTags.Dial, reference = true).left
+
+private fun ComposeContentTestRule.clusterLeft(): Float =
+    if (count(ShellTags.Dial) > 0) boundsOf(ShellTags.Dial).left
+    else onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }.boundsInRoot.left
+
+/** W8-AND: the pill is laid out whole (the width the 1280 reference gives it) and clear of the cluster by space-lg. */
+private fun ComposeContentTestRule.assertPillWholeAndClear(cell: String, expectDialOff: Boolean? = null) {
+    val pill = boundsOf(ShellTags.StatusPill)
+    val ref = boundsOf(ShellTags.StatusPill, reference = true)
+    assertEquals("$cell: the pill's full text is laid out (its width is the reference's)", ref.width, pill.width, 0.5f)
+    val cluster = Rect(clusterLeft(), -1e6f, 1e6f, 1e6f)
+    assertTrue("$cell: pill $pill does not intersect the cluster $cluster", pill.right <= cluster.left + 0.5f)
+    assertTrue("$cell: pill.right + 16 <= cluster.left (${pill.right} / ${cluster.left})", pill.right + 16f <= cluster.left + 0.5f)
+    if (expectDialOff != null) assertEquals("$cell: dial off the bar", expectDialOff, count(ShellTags.Dial) == 0)
+}
+
 /** What the header kept on the bar, read from the semantics tree (never from [HeaderFit]). */
 private class Observed(val teleWord: Boolean, val pinOnBar: Boolean, val endWord: Boolean) {
     override fun toString() = "tele=$teleWord pin=$pinOnBar end=$endWord"
@@ -203,9 +221,9 @@ class HeaderActionReachTest(
         // Telemetry: the gauge is the handle, with or without its word.
         val gauge = rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }
         rule.tapCentre(gauge.boundsInRoot)
-        // The pencil: its visible strip (the dial's plate covers the rest where they overlap).
+        // The pencil: its visible strip (the dial's plate covers the rest where they overlap); the whole key when the dial is off.
         val key = rule.boundsOf(ShellTags.RenameKey)
-        val strip = minOf(rule.boundsOf(ShellTags.Dial).left - key.left, key.width)
+        val strip = if (rule.count(ShellTags.Dial) == 0) key.width else minOf(rule.boundsOf(ShellTags.Dial).left - key.left, key.width)
         assertTrue("pencil strip $strip >= 9.5", strip >= 9.5f)
         rule.onRoot().performTouchInput { click(Offset(key.left + strip / 2f, (key.top + key.bottom) / 2f)) }
         rule.waitForIdle()
@@ -237,7 +255,9 @@ class HeaderActionReachTest(
             return
         }
         val room = (w - 272f - 8f) - (28f + 16f)
-        val width = rule.boundsOf(ShellTags.EndSessionKey).right - rule.boundsOf(ShellTags.Dial).left
+        val dialOn = rule.count(ShellTags.Dial) > 0
+        val clusterLeft = rule.clusterLeft()
+        val width = rule.boundsOf(ShellTags.EndSessionKey).right - clusterLeft
         val step = when {
             o.teleWord -> 0
             o.pinOnBar -> 1
@@ -245,15 +265,44 @@ class HeaderActionReachTest(
             else -> 3
         }
         if (step < 3) assertTrue("the kept step $step fits the room: $width <= $room", width <= room + 0.5f)
-        // The step before it did not fit: add back what the yield removed, from the reference header's own widths.
-        val full = rule.boundsOf(ShellTags.EndSessionKey, reference = true).right - rule.boundsOf(ShellTags.Dial, reference = true).left
-        val before = when (step) {
+        val pill = rule.boundsOf(ShellTags.StatusPill)
+        val clusterRight = w - 28f
+        // A cluster of this width, right-aligned in the content box, clears the identity floor (pill + space-lg).
+        fun clears(cw: Float) = clusterRight - cw >= pill.right + 16f - 0.5f
+        val dialW = rule.boundsOf(ShellTags.Dial, reference = true).width + 8f
+        val endRef = rule.boundsOf(ShellTags.EndSessionKey, reference = true).width
+        val pinW = rule.boundsOf(ShellTags.PinKey, reference = true).width + 8f
+        // Width of the DIAL-LESS cluster one step earlier, from the reference header's own widths.
+        val lessBefore = when (step) {
             0 -> null
-            1 -> full
-            2 -> width + rule.boundsOf(ShellTags.PinKey, reference = true).width + 8f
-            else -> width + (rule.boundsOf(ShellTags.EndSessionKey, reference = true).width - rule.boundsOf(ShellTags.EndSessionKey).width)
+            1 -> rule.boundsOf(ShellTags.EndSessionKey, reference = true).right - rule.clusterLeftReference()
+            2 -> width + pinW
+            else -> width + (endRef - rule.boundsOf(ShellTags.EndSessionKey).width)
         }
-        if (before != null) assertTrue("the step before ($before) did not fit the room $room", before > room - 0.5f)
+        if (dialOn) {
+            rule.assertPillWholeAndClear("w$w x$fontScale $status (dial on)", expectDialOff = false)
+            // Reach: the step before (dial on) did not fit the room.
+            val before = when (step) {
+                0 -> null
+                1 -> lessBefore
+                2 -> width + pinW
+                else -> width + (endRef - rule.boundsOf(ShellTags.EndSessionKey).width)
+            }
+            if (before != null) assertTrue("the step before ($before) did not fit the room $room", before > room - 0.5f)
+        } else {
+            // The dial leaves only when needed: with it on at the kept step the cluster would not clear the pill.
+            assertTrue("dial hidden only when the dialled cluster at step $step would cover the pill (${width + dialW})", !clears(width + dialW))
+            // And the ladder went no further than needed: the dial-less cluster one step earlier did not clear,
+            // or the dialled one did not fit the room (it was not a step the reach rule allowed).
+            if (lessBefore != null) {
+                val dialLessEarlier = if (step == 1) lessBefore - dialW else lessBefore
+                assertTrue(
+                    "the dial-less step before ($dialLessEarlier) neither clears nor was allowed by reach",
+                    !clears(dialLessEarlier) || dialLessEarlier + dialW > room - 0.5f,
+                )
+            }
+            rule.assertPillWholeAndClear("w$w x$fontScale $status (dial off)", expectDialOff = true)
+        }
     }
 
     companion object {
@@ -304,6 +353,7 @@ class HeaderYieldRailTest {
         runCell(host, 2.0f) {
             val o = observe()
             assertTrue("S3: End session wordless, Pin in the menu, Telemetry wordless ($o)", !o.endWord && !o.pinOnBar && !o.teleWord)
+            assertPillWholeAndClear("w768 rail307 x2.0 (S3, dial off)", expectDialOff = true)
             val end = boundsOf(ShellTags.EndSessionKey)
             assertTrue("End session whole in [0, W - 8]: $end", end.left >= 0f && end.right <= w - 8f + 0.5f)
             val touch = nodes(ShellTags.EndSessionKey).first().touchBoundsInRoot
@@ -312,6 +362,15 @@ class HeaderYieldRailTest {
             tapCentre(end)
             assertEquals(listOf("end"), host.events.toList())
         }
+    }
+
+    /** W8-AND: at 1.3x and 2.0x with the rail at its ceiling the pill is whole and clear (the dial leaves when it must). */
+    @Test fun theRailCeilingKeepsThePillWholeAt1_3() = railCeilingCell(1.3f)
+
+    @Test fun theRailCeilingKeepsThePillWholeAt2_0() = railCeilingCell(2.0f)
+
+    private fun railCeilingCell(scale: Float) {
+        runCell(ReachHost(session, 768, 307.2f), scale) { assertPillWholeAndClear("w768 rail307 x$scale") }
     }
 
     @Test fun thePhoneHeaderIsUnchanged() {

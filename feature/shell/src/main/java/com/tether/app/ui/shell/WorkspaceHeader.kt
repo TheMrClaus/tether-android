@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
@@ -117,23 +118,35 @@ data class GaugeHost(val open: Boolean?, val onToggle: (() -> Unit)?, val showLa
 typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
 
 /**
- * ta-7njx (W23, ruling B1-B3): how far the expanded header's action cluster has yielded to keep End session whole in the
- * window at an Android font size above 1.0. The web never yields at 48rem and up (its cluster is `flex: 0 0 auto` and
- * overruns the edge), and its text does not grow with the Android font size, so this ladder is inert at font scale 1.0 and
- * is not a breakpoint: it keys on the one variable that makes the app's text wider than the web's. Each step is a state
- * the web itself ships below 48rem; the order gives up the least reach first.
+ * ta-7njx (W23, B1-B3) as amended by W8-AND0 (design-director APPROVE): how far the expanded header's action cluster has
+ * yielded at an Android font size above 1.0, so that End session stays whole in the window and the status pill stays
+ * whole and uncovered. The web never yields at 48rem and up (its cluster is `flex: 0 0 auto` and overruns the edge), and
+ * its text does not grow with the Android font size, so this is inert at font scale 1.0 and is not a breakpoint: it keys
+ * on the one variable that makes the app's text wider than the web's. Each state is one the web itself ships below 48rem.
  *
- *  * [STEP_FULL] (0): the web's desktop cluster.
- *  * [STEP_TELEMETRY_WORDLESS] (1): "Telemetry" stops printing its word (globals.css 1410-1413); the gauge stays the handle.
- *  * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
- *  * [STEP_END_WORDLESS] (3): End session stops printing its word (the brick key keeps its glyph and name).
+ * Two constraints, in this order:
+ *  1. Reach (B2): [step] is the first of these whose cluster, dial included, fits [room]; the order gives up the least
+ *     reach first.
+ *     * [STEP_FULL] (0): the web's desktop cluster.
+ *     * [STEP_TELEMETRY_WORDLESS] (1): "Telemetry" stops printing its word (globals.css 1410-1413); the gauge stays the handle.
+ *     * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
+ *     * [STEP_END_WORDLESS] (3): End session stops printing its word (the brick key keeps its glyph and name).
+ *  2. Identity (W8-AND0): the cluster starts at least space-lg right of the identity floor: the pencil, the status pill
+ *     and the badge, with the title at zero width. If it does not, the dial leaves the bar first ([dialOnBar] false, the
+ *     web's `.session-elapsed { display: none }`; it costs no reach), then [step] continues up the same ladder until the
+ *     dial-less cluster clears the floor, ending at [STEP_END_WORDLESS]. The pill never shrinks, truncates or wraps, and
+ *     without a badge it always clears.
  *
- * The header measures the cluster at each step in turn and keeps the first whose width fits [HeaderFit.room]; the menu
- * ([SessionLinksPopover]) reads [pinInMenu] from the same hoisted state.
+ * The header measures the states in that order and keeps the first that meets both; the title takes what is left. The
+ * menu ([SessionLinksPopover]) reads [pinInMenu] from the same hoisted state.
  */
 @Stable
 class HeaderFit {
     var step: Int by mutableIntStateOf(STEP_FULL)
+        internal set
+
+    /** Whether the elapsed dial is on the bar (false: it left first so the status pill stays uncovered). */
+    var dialOnBar: Boolean by mutableStateOf(true)
         internal set
 
     /** Whether the bar's Pin has moved into the "Session links" menu. */
@@ -263,12 +276,12 @@ fun WorkspaceHeader(
             TetherStatusPill(label = pillLabel, tone = pillTone, modifier = Modifier.testTag(ShellTags.StatusPill))
         },
         badge = badge,
-        cluster = { step ->
+        cluster = { step, dialOnBar ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
-                if (expanded && dial != null) Box(Modifier.testTag(ShellTags.Dial)) { dial(session) }
+                if (expanded && dial != null && dialOnBar) Box(Modifier.testTag(ShellTags.Dial)) { dial(session) }
                 val handle = !expanded || gaugeIsHandle
                 gauge(
                     GaugeHost(
@@ -321,11 +334,13 @@ fun WorkspaceHeader(
 /**
  * `.workspace-header-main` with the web's flex (ta-0af6; globals.css 1107-1149, 2635; the web at 29537e0, measured):
  * the session title is the only thing that shrinks, down to 0 (`h1 { min-width: 0; overflow: hidden }`). The pencil, the
- * status pill and the badge are `flex: 0 0 auto`, so they keep their size and run on past the title row, under the
- * action cluster (`.workspace-actions`, `flex: 0 0 auto`, intrinsic width), which is later in the DOM and draws over them.
- * The cluster starts at `max(contentLeft + gap, contentRight - clusterWidth)`; when it is wider than the room it
- * overruns the right padding (and, at large text, the window), as the web's does. Nothing is hidden, folded or moved.
- * The row spans the header's full width and applies [sidePadding] itself so that the overrun stays inside its bounds
+ * status pill and the badge are `flex: 0 0 auto` and keep their size. At font scale 1.0 they run on past the title row,
+ * under the action cluster (`.workspace-actions`, `flex: 0 0 auto`, intrinsic width), which is later in the DOM and draws
+ * over them; the cluster starts at `max(contentLeft + gap, contentRight - clusterWidth)` and, when it is wider than the
+ * room, overruns the right padding as the web's does. At 1.0 nothing is hidden, folded or moved.
+ * Above 1.0 (expanded only) the cluster yields by [HeaderFit] instead: End session stays whole inside the window and the
+ * cluster never starts left of the identity floor (pencil, pill, badge) plus the gap, so the pill is never under it.
+ * The row spans the header's full width and applies [sidePadding] itself so that any overrun stays inside its bounds
  * (a touch there still reaches the cluster).
  */
 @Composable
@@ -340,7 +355,7 @@ private fun HeaderMainRow(
     rename: @Composable () -> Unit,
     pill: @Composable () -> Unit,
     badge: (@Composable () -> Unit)?,
-    cluster: @Composable (step: Int) -> Unit,
+    cluster: @Composable (step: Int, dialOnBar: Boolean) -> Unit,
 ) {
     SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
         val unbounded = Constraints(0, Constraints.Infinity, 0, Constraints.Infinity)
@@ -362,20 +377,34 @@ private fun HeaderMainRow(
         val badgeM = if (badge != null) subcompose(HeaderSlot.Badge) { Box(Modifier.layoutId(HeaderSlot.Badge)) { badge() } }.first() else null
         // A step measured on the way to the kept one stays composed (never placed) until the next pass drops it; its
         // semantics are cleared meanwhile, so the tree only ever carries the kept step's keys.
-        fun measureCluster(s: Int) = subcompose(s) {
-            val kept = fit.step == s
-            Box(Modifier.layoutId(HeaderSlot.Cluster).then(if (kept) Modifier else Modifier.clearAndSetSemantics {})) { cluster(s) }
+        fun measureCluster(s: Int, dialOn: Boolean) = subcompose(s * 2 + (if (dialOn) 1 else 0)) {
+            val kept = fit.step == s && fit.dialOnBar == dialOn
+            Box(Modifier.layoutId(HeaderSlot.Cluster).then(if (kept) Modifier else Modifier.clearAndSetSemantics {})) { cluster(s, dialOn) }
         }.first().measure(unbounded)
-        var step = HeaderFit.STEP_FULL
-        var clusterP = measureCluster(step)
-        while (yields && clusterP.width > room && step < HeaderFit.STEP_END_WORDLESS) {
-            step++
-            clusterP = measureCluster(step)
-        }
-        if (fit.step != step) fit.step = step
         val renameP = renameM.measure(unbounded)
         val pillP = pillM.measure(unbounded)
         val badgeP = badgeM?.measure(unbounded)
+        // W8-AND0: the identity floor, the title at zero width, plus the gap to the cluster.
+        val floorX = contentL + renameGapPx + renameP.width + titleGapPx + pillP.width +
+            (if (badgeP != null) titleGapPx + badgeP.width else 0) + gapPx
+        fun clusterLeft(w: Int) = maxOf(contentL + gapPx, contentR - w)
+        var step = HeaderFit.STEP_FULL
+        var dialOn = true
+        var clusterP = measureCluster(step, dialOn)
+        while (yields && clusterP.width > room && step < HeaderFit.STEP_END_WORDLESS) {
+            step++
+            clusterP = measureCluster(step, dialOn)
+        }
+        if (yields && clusterLeft(clusterP.width) < floorX) {
+            dialOn = false
+            clusterP = measureCluster(step, dialOn)
+            while (clusterLeft(clusterP.width) < floorX && step < HeaderFit.STEP_END_WORDLESS) {
+                step++
+                clusterP = measureCluster(step, dialOn)
+            }
+        }
+        if (fit.step != step) fit.step = step
+        if (fit.dialOnBar != dialOn) fit.dialOnBar = dialOn
         val clusterX = maxOf(contentL + gapPx, contentR - clusterP.width)
         val rowW = maxOf(0, clusterX - gapPx - contentL)
         val kids = renameGapPx + renameP.width + titleGapPx + pillP.width + (if (badgeP != null) titleGapPx + badgeP.width else 0)
