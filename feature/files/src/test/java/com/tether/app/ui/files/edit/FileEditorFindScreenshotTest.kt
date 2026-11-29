@@ -7,6 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -53,7 +56,7 @@ private val LOG = listOf(
 class FileEditorFindScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun ComposeContentTestRule.shoot(name: String, skin: TetherSkin, content: @Composable () -> Unit) {
+    private fun ComposeContentTestRule.shoot(name: String, skin: TetherSkin, before: () -> Unit = {}, content: @Composable () -> Unit) {
         setContent {
             TetherTheme(skin.mode) {
                 CompositionLocalProvider(LocalReducedMotion provides true, LocalSvgDispatcher provides Dispatchers.Unconfined) {
@@ -62,6 +65,7 @@ class FileEditorFindScreenshotTest {
             }
         }
         waitForIdle()
+        before()
         onNodeWithTag(Shot).captureRoboImage(
             "src/test/screenshots/$name/${skin.id}-phone.png",
             roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
@@ -128,5 +132,29 @@ class FileEditorFindScreenshotTest {
         val doc = state.document!!
         doc.placeCaret(doc.lineStartOffset(35_462))
         rule.shoot("file-editor-big", TetherSkin.Studio) { FileEditorScreen(state, onClose = {}, scrollThumbPreview = 35_463) }
+    }
+
+    @Test fun longLine() {
+        val route = "{\"path\":\"/orders/:id\",\"view\":\"order\",\"guard\":\"auth\"},"
+        val long = buildString {
+            append("{\"name\":\"demo-app\",\"version\":\"2.4.1\",\"routes\":[")
+            while (length < 5_200) append(route)
+            append("{\"path\":\"/help\",\"view\":\"help\"}],\"flags\":{\"search\":true,\"exports\":false,\"beta\":false},")
+        }
+        val text = "{\n$long\n"
+        val state = open("$ROOT/bundle.min.json", "bundle.min.json", text)
+        val doc = state.document!!
+        check(doc.blockCount >= 3) { "the long line must be cut into pieces" }
+        doc.userEdit(doc.text().indexOf("false,") , doc.text().indexOf("false,") + 5, "true")
+        state.touch()
+        doc.placeCaret(doc.blockStart(2))
+        // The top rows are the tail of the first piece (no number: its line starts above); the join is five rows down.
+        val scroll = {
+            rule.onNodeWithTag(FileEditorTags.Body).performScrollToIndex(2)
+            rule.waitForIdle()
+            rule.onNodeWithTag(FileEditorTags.Body).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -5 * 24 * 2.625f) }
+            rule.waitForIdle()
+        }
+        rule.shoot("file-editor-longline", TetherSkin.Studio, before = scroll) { FileEditorScreen(state, onClose = {}, showKeys = false) }
     }
 }

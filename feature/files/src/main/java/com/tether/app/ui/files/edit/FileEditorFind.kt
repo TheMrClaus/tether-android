@@ -40,6 +40,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -246,9 +248,12 @@ private fun FindField(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    // The caret sits at the END of a query that was set from outside (a picked selection pre-fills it), so typing on appends.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
+        value = field,
+        onValueChange = { next -> field = next; if (next.text != value) onChange(next.text) },
         singleLine = true,
         textStyle = TextStyle(fontFamily = if (mono) type.mono else type.ui, fontSize = 15.sp, color = t.white, fontFeatureSettings = "liga 0, calt 0"),
         cursorBrush = SolidColor(t.white),

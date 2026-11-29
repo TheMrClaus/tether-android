@@ -86,6 +86,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
@@ -175,7 +178,7 @@ internal fun languageOf(name: String): String {
 internal fun metaLine(state: FileEditorState): String {
     val doc = state.document ?: return "${languageOf(state.name)} · ${FileFormat.size(state.listedSize)}"
     val parts = ArrayList<String>()
-    parts += "Line ${doc.lineOf(doc.focus) + 1}, col ${doc.columnOf(doc.focus)}"
+    parts += "Line ${grouped(doc.lineOf(doc.focus) + 1)}, col ${grouped(doc.columnOf(doc.focus))}"
     parts += languageOf(state.name)
     parts += when (doc.eol) {
         "crlf" -> "CRLF"
@@ -432,7 +435,7 @@ private fun OpeningBody(state: FileEditorState, delayMs: Long, modifier: Modifie
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Modifier, onFocus: (Boolean) -> Unit, scrollThumbPreview: Int? = null) {
-    @Suppress("UNUSED_VARIABLE") val rev = state.revision
+    val rev = state.revision
     val t = LocalTetherTokens.current
     val lazy = rememberLazyListState()
     val style = editorTextStyle()
@@ -460,7 +463,7 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
         Box(modifier.fillMaxWidth()) {
             LazyColumn(state = lazy, modifier = Modifier.fillMaxSize().testTag(FileEditorTags.Body)) {
                 items(count = doc.blockCount, key = { doc.blockId(it) }) { i ->
-                    BlockRow(state, doc, i, style, gutterStyle, gutter, onFocus)
+                    BlockRow(state, doc, i, rev, style, gutterStyle, gutter, onFocus)
                 }
             }
             FastScrollThumb(lazy, doc, scrollThumbPreview)
@@ -477,6 +480,7 @@ private fun BlockRow(
     state: FileEditorState,
     doc: EditorDocument,
     i: Int,
+    @Suppress("UNUSED_PARAMETER") revision: Int,
     style: TextStyle,
     gutterStyle: TextStyle,
     gutterWidth: androidx.compose.ui.unit.Dp,
@@ -486,6 +490,10 @@ private fun BlockRow(
     val measurer = rememberTextMeasurer()
     val text = doc.blockText(i)
     val start = doc.blockStart(i)
+    // A block that ends in a line break would draw one empty layout row for it, and that row is not in the file: it is hidden
+    // (the last block keeps its own, where a caret really can sit after the final break).
+    val hideEnd = i != doc.blockCount - 1 && text.endsWith('\n')
+    val shownLength = text.length - if (hideEnd) 1 else 0
     val caretHere = doc.blockAt(doc.focus) == i
     val sel = if (caretHere) TextRange((doc.anchor - start).coerceIn(0, text.length), (doc.focus - start).coerceIn(0, text.length)) else TextRange.Zero
     var value by remember(doc.blockId(i)) { mutableStateOf(TextFieldValue(text, sel)) }
@@ -499,7 +507,7 @@ private fun BlockRow(
     LaunchedEffect(caretHere, doc.focus, imeUp, layout) {
         val l = layout
         if (!caretHere || l == null || text.isEmpty()) return@LaunchedEffect
-        val row = l.getLineForOffset((doc.focus - start).coerceIn(0, text.length))
+        val row = l.getLineForOffset((doc.focus - start).coerceIn(0, shownLength))
         val margin = with(density) { 48.dp.toPx() }
         runCatching { bringIntoView.bringIntoView(Rect(0f, l.getLineTop(row), 1f, l.getLineBottom(row) + margin)) }
     }
@@ -513,11 +521,11 @@ private fun BlockRow(
         val at = find.jumpOffset - start
         if (at < 0 || at > text.length || (at == text.length && text.isNotEmpty() && i != doc.blockCount - 1)) return@LaunchedEffect
         val l = androidx.compose.runtime.snapshotFlow { layout }.filterNotNull().first()
-        val row = l.getLineForOffset(at.coerceIn(0, text.length))
+        val row = l.getLineForOffset(at.coerceIn(0, shownLength))
         val margin = with(density) { 48.dp.toPx() }
         runCatching { bringIntoView.bringIntoView(Rect(0f, l.getLineTop(row), 1f, l.getLineBottom(row) + margin)) }
     }
-    val transform = remember(doc.eol) { CrDisplay(doc.eol, t.faint) }
+    val transform = remember(doc.eol, hideEnd) { CrDisplay(doc.eol, t.faint, hideEnd) }
     val first = doc.firstLine(i)
     val last = first + text.count { it == '\n' }
     val activeLine = if (caretHere) doc.lineOf(doc.focus) else -1
@@ -530,7 +538,8 @@ private fun BlockRow(
                 // The selection wash of a range that spans blocks: drawn in every block it touches.
                 val l = layout
                 if (l != null && washRange != null && !caretHere) {
-                    drawPath(l.getPathForRange(washRange.first, washRange.last + 1), t.accentWash)
+                    val to = minOf(washRange.last + 1, shownLength)
+                    if (washRange.first < to) drawPath(l.getPathForRange(washRange.first, to), t.accentWash)
                 }
             },
     ) {
@@ -538,23 +547,21 @@ private fun BlockRow(
             Modifier
                 .width(gutterWidth)
                 .fillMaxHeight()
-                .then(if (state.lineNumbers) Modifier.testTag(FileEditorMoreTags.gutter(i)) else Modifier)
+                .then(
+                    if (state.lineNumbers) {
+                        Modifier.testTag(FileEditorMoreTags.gutter(i)).semantics {
+                            // What the gutter draws, row by row ("-" for a row with no number): the rendered numbers, for the tests.
+                            layout?.let { stateDescription = gutterNumbers(it, text, first, doc.startsLine(i)).joinToString(",") { n -> if (n < 0) "-" else n.toString() } }
+                        }
+                    } else Modifier,
+                )
                 .drawBehind {
                     val l = layout ?: return@drawBehind
                     if (!state.lineNumbers) return@drawBehind
-                    var seen = 0
-                    var scanned = 0
                     val inset = 8.dp.toPx()
                     val gap = 10.dp.toPx()
-                    for (line in 0 until l.lineCount) {
-                        val from = l.getLineStart(line)
-                        while (scanned < from) {
-                            if (text[scanned] == '\n') seen++
-                            scanned++
-                        }
-                        val numbered = if (from == 0) doc.startsLine(i) else text[from - 1] == '\n'
-                        if (!numbered) continue
-                        val number = first + seen + 1
+                    gutterNumbers(l, text, first, doc.startsLine(i)).forEachIndexed { line, number ->
+                        if (number < 0) return@forEachIndexed
                         val active = number - 1 == activeLine
                         val result = measurer.measure(number.toString(), gutterStyle.copy(color = if (active) t.white else t.faint))
                         val x = size.width - gap - result.size.width
@@ -563,6 +570,8 @@ private fun BlockRow(
                     }
                 },
         )
+        // The editor's selection (and the current find match, which find selects in its field) is the accent wash, not the platform blue.
+        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(handleColor = t.accent, backgroundColor = t.accentWash)) {
         BasicTextField(
             value = value,
             onValueChange = { next ->
@@ -584,9 +593,9 @@ private fun BlockRow(
                 }
                 .drawBehind {
                     val l = layout ?: return@drawBehind
-                    if (find.isOpen) drawMatches(find, l, start, text.length, t)
+                    if (find.isOpen) drawMatches(find, l, start, shownLength, t)
                     if (caretHere) {
-                        val local = (doc.focus - start).coerceIn(0, text.length)
+                        val local = (doc.focus - start).coerceIn(0, shownLength)
                         val row = l.getLineForOffset(local)
                         drawRect(t.tintSm, Offset(0f, l.getLineTop(row)), Size(size.width, l.getLineBottom(row) - l.getLineTop(row)))
                     }
@@ -611,14 +620,37 @@ private fun BlockRow(
                 }
             },
         )
+        }
     }
 }
 
+/** The 1-based number each layout row of a block carries (-1 for a wrapped or continued row): the running count from the block's first line. */
+internal fun gutterNumbers(l: TextLayoutResult, text: String, first: Int, startsLine: Boolean): List<Int> {
+    val out = ArrayList<Int>(l.lineCount)
+    var seen = 0
+    var scanned = 0
+    for (line in 0 until l.lineCount) {
+        val from = l.getLineStart(line)
+        while (scanned < from) {
+            if (text[scanned] == '\n') seen++
+            scanned++
+        }
+        val numbered = if (from == 0) startsLine else text[from - 1] == '\n'
+        out += if (numbered) first + seen + 1 else -1
+    }
+    return out
+}
+
 /** A CR shows faint (`␍`) in a mixed file and not at all in a CRLF one; every offset stays the same. */
-internal class CrDisplay(private val eol: String, private val faint: Color) : VisualTransformation {
+internal class CrDisplay(private val eol: String, private val faint: Color, private val hideEnd: Boolean = false) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
-        val raw = text.text
-        if (raw.indexOf('\r') < 0) return TransformedText(text, OffsetMapping.Identity)
+        val raw = if (hideEnd && text.text.endsWith('\n')) text.text.dropLast(1) else text.text
+        val last = raw.length
+        val mapping = if (!hideEnd) OffsetMapping.Identity else object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = minOf(offset, last)
+            override fun transformedToOriginal(offset: Int) = offset
+        }
+        if (raw.indexOf('\r') < 0) return TransformedText(if (raw.length == text.length) text else text.subSequence(0, raw.length), mapping)
         val shown = buildAnnotatedString {
             for (ch in raw) {
                 if (ch != '\r') append(ch)
@@ -626,7 +658,7 @@ internal class CrDisplay(private val eol: String, private val faint: Color) : Vi
                 else withStyle(SpanStyle(color = faint)) { append('␍') }
             }
         }
-        return TransformedText(shown, OffsetMapping.Identity)
+        return TransformedText(shown, mapping)
     }
 }
 
