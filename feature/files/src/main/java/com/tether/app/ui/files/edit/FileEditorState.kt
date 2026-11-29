@@ -8,6 +8,7 @@ import com.tether.app.client.EditOpen
 import com.tether.app.client.EditRead
 import com.tether.app.client.EditSave
 import com.tether.app.client.FileEditCopy
+import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.WorkspaceFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class EditorPhase { Opening, Failed, Ready }
+
+/** The name prompt over the editor: Save a copy (title "Save a copy", button "Save copy") or New file. */
+enum class EditorPromptKind { Copy, NewFile }
+
+data class EditorNamePrompt(val kind: EditorPromptKind, val value: String, val error: String = "", val submitting: Boolean = false)
 
 /**
  * One file open in the editor (components/file-editor.tsx): the read, the one [EditorDocument], and the save
@@ -27,8 +33,8 @@ enum class EditorPhase { Opening, Failed, Ready }
  */
 class FileEditorState(
     private val files: WorkspaceFiles,
-    val path: String,
-    val name: String,
+    path: String,
+    name: String,
     /** The listed size, for the loading bar's copy. */
     val listedSize: Long,
     private val scope: CoroutineScope,
@@ -38,6 +44,16 @@ class FileEditorState(
         if (text.length < 256 * 1024) text.toByteArray(Charsets.UTF_8) else withContext(Dispatchers.Default) { text.toByteArray(Charsets.UTF_8) }
     },
 ) {
+    /** The file on screen: changes when Save a copy switches the editor to the copy, or New file opens another. */
+    var path: String = path
+        private set
+    var name: String by mutableStateOf(name)
+        private set
+
+    /** The file was just created empty (New file): the label reads "New file" until the first edit. */
+    var isNew by mutableStateOf(false)
+        private set
+
     var phase by mutableStateOf(EditorPhase.Opening)
         private set
 
@@ -67,6 +83,14 @@ class FileEditorState(
 
     /** A one-line outcome for the Snackbar (`Saved`). */
     var snack by mutableStateOf<String?>(null)
+        private set
+
+    /** The Snackbar's Undo (Changes discarded, Reloaded from disk): offered for 10 s; null when the outcome has none. */
+    var snackUndo: (() -> Unit)? = null
+        private set
+
+    /** Counts outcomes, so the same sentence twice in a row still shows twice. */
+    var snackSeq by mutableIntStateOf(0)
         private set
 
     /** Counts programmatic caret moves (undo, redo, keys): the screen moves focus and scroll when it changes. */
@@ -106,6 +130,7 @@ class FileEditorState(
                     }
                     phase = EditorPhase.Ready
                     touch()
+                    if (isNew) caretMoved()
                 }
                 is EditOpen.Error -> {
                     openFailure = result.message
@@ -127,16 +152,30 @@ class FileEditorState(
         revision++
     }
 
-    fun save() {
+    /**
+     * Save the buffer. [force] is the disk token a conflict returned (Save over it); [create] writes the path
+     * again after a gone answer (no base). [thenLeave] runs after an OK save only (the guard's Save and leave):
+     * any other outcome keeps the editor open with its sheet or row.
+     */
+    fun save(force: String? = null, create: Boolean = false, thenLeave: (() -> Unit)? = null) {
         val doc = document ?: return
         if (saving || phase != EditorPhase.Ready) return
         saving = true
         saveRow = null
         lastSave = null
+        sheetOpen = false
         scope.launch {
             val savedText = doc.text()
             val bytes = encode(savedText)
-            val result = files.saveEdit(path, bytes, base = token, bom = read?.bom)
+            if (bytes.size > MAX_EDIT_BYTES) {
+                // The web checks the size before it asks (components/file-edit-panel.tsx runSave).
+                saving = false
+                lastSave = EditSave.TooLarge(FileEditCopy.TOO_LARGE)
+                saveRow = FileEditCopy.TOO_LARGE
+                touch()
+                return@launch
+            }
+            val result = files.saveEdit(path, bytes, base = if (create) null else token, force = force, create = create, bom = read?.bom)
             saving = false
             lastSave = result
             when (result) {
@@ -144,10 +183,18 @@ class FileEditorState(
                     if (result.sha256.isNotEmpty()) token = result.sha256
                     if (doc.text() == savedText) doc.markSaved() else doc.markSavedAs(savedText)
                     everSaved = true
-                    snack = "Saved"
+                    isNew = false
+                    snack = when {
+                        force != null -> "Saved over the changed file."
+                        create -> "Saved. The file was created again."
+                        else -> "Saved"
+                    }
+                    snackUndo = null
+                    snackSeq++
+                    thenLeave?.invoke()
                 }
-                is EditSave.Conflict -> saveRow = result.message
-                is EditSave.Gone -> saveRow = result.message
+                is EditSave.Conflict -> { saveRow = result.message; sheetOpen = true }
+                is EditSave.Gone -> { saveRow = result.message; sheetOpen = true }
                 is EditSave.Exists -> saveRow = result.message
                 is EditSave.TooLarge -> saveRow = result.message
                 is EditSave.ViewOnly -> saveRow = result.notice
@@ -157,15 +204,290 @@ class FileEditorState(
         }
     }
 
-    /** Discard changes: the text goes back to what is on disk. One history step, so Undo brings the edits back. */
+    /** Ctrl+S and the Save key: while a conflict or gone answer is unresolved, the choices open again instead. */
+    fun saveOrChoose() {
+        if (blocked) { sheetOpen = true; touch() } else if (dirty) save()
+    }
+
+    /** A conflict or gone answer is waiting for the user's choice: Save is off, as on the web. */
+    val blocked: Boolean get() = lastSave is EditSave.Conflict || lastSave is EditSave.Gone
+
+    /** The conflict / gone choices are showing as a sheet (dismissed: the band row reopens it). */
+    var sheetOpen by mutableStateOf(false)
+        private set
+
+    fun reopenSheet() {
+        if (blocked) { sheetOpen = true; touch() }
+    }
+
+    fun dismissSheet() {
+        sheetOpen = false
+        touch()
+    }
+
+    /** Save over it: the write carries the disk token the conflict returned; if the disk moved again the conflict returns. */
+    fun saveOver() {
+        val c = lastSave as? EditSave.Conflict ?: return
+        save(force = c.current.sha256)
+    }
+
+    /** Gone: write the buffer to the same path, creating the file again. */
+    fun saveToSamePath() {
+        if (lastSave !is EditSave.Gone) return
+        save(create = true)
+    }
+
+    // ---- the unsaved guard --------------------------------------------------------------------
+
+    var guardOpen by mutableStateOf(false)
+        private set
+    private var guardAfter: (() -> Unit)? = null
+
+    /** Runs [after] at once when nothing is unsaved, else asks first (components/file-edit-panel.tsx guard). */
+    fun guard(after: () -> Unit) {
+        if (!dirty) { after(); return }
+        guardAfter = after
+        guardOpen = true
+        touch()
+    }
+
+    fun keepEditing() {
+        guardOpen = false
+        guardAfter = null
+        touch()
+    }
+
+    fun leaveWithoutSaving() {
+        val after = guardAfter
+        guardOpen = false
+        guardAfter = null
+        touch()
+        after?.invoke()
+    }
+
+    /** Save and leave: if the save fails or conflicts the guard is gone and the row or sheet shows. */
+    fun saveAndLeave() {
+        val after = guardAfter
+        guardOpen = false
+        guardAfter = null
+        save(thenLeave = after)
+    }
+
+    /**
+     * The system Back and the top bar's Back: the topmost layer answers (guard, name prompt, sheet), else the
+     * editor is left, through the guard when it holds unsaved edits.
+     */
+    fun back(leave: () -> Unit) {
+        when {
+            guardOpen -> keepEditing()
+            namePrompt != null -> closeNamePrompt()
+            sheetOpen -> dismissSheet()
+            phase != EditorPhase.Ready -> leave()
+            else -> guard(leave)
+        }
+    }
+
+    /** Discard changes: the text goes back to what is on disk, with Undo for 10 s that restores the exact edits. */
     fun discard() {
         val doc = document ?: return
         val base = doc.baselineText()
-        if (doc.text() == base) return
+        val edits = doc.text()
+        if (edits == base) return
+        val anchor = doc.anchor
+        val focus = doc.focus
         doc.replace(0, doc.length, base, caretAfter = 0)
         saveRow = null
         lastSave = null
+        sheetOpen = false
+        snack = "Changes discarded."
+        snackUndo = {
+            val d = document
+            if (d != null) {
+                d.replace(0, d.length, edits, caretAfter = focus)
+                d.select(anchor, focus)
+                caretMoved()
+            }
+        }
+        snackSeq++
         caretMoved()
+    }
+
+    /**
+     * Reload from disk: the buffer takes what the disk holds now and the editor is clean against its new token.
+     * Edits that were replaced come back with Undo (10 s), unsaved against that new base.
+     */
+    fun reloadFromDisk() {
+        val doc = document ?: return
+        if (saving) return
+        scope.launch {
+            when (val result = files.readForEdit(path)) {
+                is EditOpen.Ok -> {
+                    val edits = doc.text()
+                    val hadEdits = doc.isDirty()
+                    val oldEol = doc.eol
+                    val anchor = doc.anchor
+                    val focus = doc.focus
+                    val fresh = EditorDocument(result.read.text, result.read.eol)
+                    document = fresh
+                    read = result.read
+                    token = result.read.sha256
+                    saveRow = null
+                    lastSave = null
+                    sheetOpen = false
+                    snack = if (hadEdits) "Reloaded from disk. Your edits were replaced." else "Reloaded from disk."
+                    snackUndo = if (!hadEdits) null else {
+                        {
+                            val back = EditorDocument(edits, oldEol)
+                            back.markSavedAs(result.read.text)
+                            back.select(anchor, focus)
+                            document = back
+                            caretMoved()
+                        }
+                    }
+                    snackSeq++
+                    caretMoved()
+                }
+                is EditOpen.Gone -> { lastSave = EditSave.Gone(result.message); saveRow = result.message; sheetOpen = true; touch() }
+                is EditOpen.ViewOnly -> { lastSave = EditSave.ViewOnly(result.reason, result.notice); saveRow = result.notice; touch() }
+                is EditOpen.Error -> { lastSave = EditSave.Error(result.message); saveRow = result.message; touch() }
+                is EditOpen.Unsupported -> { lastSave = EditSave.Error(FileEditCopy.OPEN_FAILED); saveRow = FileEditCopy.OPEN_FAILED; touch() }
+            }
+        }
+    }
+
+    // ---- Save a copy / New file ---------------------------------------------------------------
+
+    var namePrompt by mutableStateOf<EditorNamePrompt?>(null)
+        private set
+
+    /** Something was created next to the browser's open folder (a copy or a new file): the listing is read again on close. */
+    var listingStale = false
+        private set
+
+    private fun dirOf(p: String): String = p.substringBeforeLast('/', "").ifEmpty { "/" }
+
+    private fun join(dir: String, leaf: String) = if (dir == "/") "/$leaf" else "$dir/$leaf"
+
+    /** `app.yaml` -> `app.edited.yaml`, then `app.edited-2.yaml` while the name is taken (lib/file-edit-client.ts copyNameFor). */
+    internal fun copyNameFor(taken: Set<String> = emptySet()): String {
+        var n = 1
+        while (editedName(n) in taken) n++
+        return editedName(n)
+    }
+
+    private fun editedName(n: Int): String {
+        val dot = name.lastIndexOf('.')
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        return if (n == 1) "$stem.edited$ext" else "$stem.edited-$n$ext"
+    }
+
+    fun openCopyPrompt() {
+        if (phase != EditorPhase.Ready || saving) return
+        val first = copyNameFor()
+        namePrompt = EditorNamePrompt(EditorPromptKind.Copy, first)
+        touch()
+        // Best effort: skip names that are taken already; a failed check leaves the first suggestion.
+        scope.launch {
+            val dir = dirOf(path)
+            val candidates = (1..9).map { n -> editedName(n) }
+            val answer = files.exists(candidates.map { join(dir, it) })
+            if (answer is com.tether.app.client.FilesResult.Ok) {
+                val taken = candidates.filterIndexed { i, _ -> answer.value.getOrNull(i) == true }.toSet()
+                val pick = copyNameFor(taken)
+                val now = namePrompt
+                if (now != null && now.kind == EditorPromptKind.Copy && now.value == first && pick != first) {
+                    namePrompt = now.copy(value = pick)
+                }
+            }
+        }
+    }
+
+    /** New file: the browser's name prompt; the file is created empty and the editor opens on it. A dirty buffer goes through the guard first. */
+    fun requestNewFile() {
+        guard {
+            namePrompt = EditorNamePrompt(EditorPromptKind.NewFile, "")
+            touch()
+        }
+    }
+
+    fun updateNamePrompt(value: String) {
+        namePrompt = namePrompt?.copy(value = value, error = "")
+    }
+
+    fun closeNamePrompt() {
+        namePrompt = null
+        touch()
+    }
+
+    fun submitNamePrompt() {
+        val prompt = namePrompt ?: return
+        val value = prompt.value.trim()
+        if (value.isEmpty() || prompt.submitting) return
+        if (value.contains('/') || value.contains('\\')) {
+            namePrompt = prompt.copy(value = value, error = "A file name cannot contain a slash.")
+            return
+        }
+        namePrompt = prompt.copy(submitting = true, error = "")
+        val dir = dirOf(path)
+        when (prompt.kind) {
+            EditorPromptKind.Copy -> submitCopy(value, dir)
+            EditorPromptKind.NewFile -> submitNewFile(value, dir)
+        }
+    }
+
+    private fun submitCopy(value: String, dir: String) {
+        val doc = document ?: return
+        scope.launch {
+            val target = join(dir, value)
+            val text = doc.text()
+            val bytes = encode(text)
+            val result = if (bytes.size > MAX_EDIT_BYTES) EditSave.TooLarge(FileEditCopy.TOO_LARGE) else files.saveEdit(target, bytes, base = null, create = true, bom = read?.bom)
+            when (result) {
+                is EditSave.Ok -> {
+                    // The editor now shows the COPY, clean; the original is unchanged.
+                    path = result.realPath.ifEmpty { target }
+                    name = value
+                    if (result.sha256.isNotEmpty()) token = result.sha256
+                    if (doc.text() == text) doc.markSaved() else doc.markSavedAs(text)
+                    everSaved = true
+                    listingStale = true
+                    isNew = false
+                    saveRow = null
+                    lastSave = null
+                    sheetOpen = false
+                    namePrompt = null
+                    snack = "Saved as $value. The original is unchanged."
+                    snackUndo = null
+                    snackSeq++
+                }
+                is EditSave.Exists -> namePrompt = namePrompt?.copy(submitting = false, error = result.message)
+                is EditSave.Error -> namePrompt = namePrompt?.copy(submitting = false, error = result.message.ifEmpty { "That file could not be saved." })
+                else -> namePrompt = namePrompt?.copy(submitting = false, error = "That file could not be saved.")
+            }
+            touch()
+        }
+    }
+
+    private fun submitNewFile(value: String, dir: String) {
+        scope.launch {
+            when (val result = files.touch(dir, value)) {
+                is com.tether.app.client.FilesResult.Ok -> {
+                    namePrompt = null
+                    listingStale = true
+                    path = result.value.path ?: join(dir, value)
+                    name = value
+                    isNew = true
+                    saveRow = null
+                    lastSave = null
+                    sheetOpen = false
+                    guardAfter = null
+                    open()
+                }
+                is com.tether.app.client.FilesResult.Failed -> namePrompt = namePrompt?.copy(submitting = false, error = result.message)
+            }
+            touch()
+        }
     }
 
     fun undo() {
@@ -202,6 +524,7 @@ class FileEditorState(
 
     fun snackShown() {
         snack = null
+        snackUndo = null
     }
 
     fun caretMoved() {

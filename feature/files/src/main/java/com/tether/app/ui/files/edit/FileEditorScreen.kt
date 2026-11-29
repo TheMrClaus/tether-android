@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,16 +22,21 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -73,6 +80,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -102,6 +111,7 @@ import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 object FileEditorTags {
     const val Screen = "file-editor"
@@ -192,50 +202,77 @@ fun FileEditorScreen(
     @Suppress("UNUSED_VARIABLE") val rev = state.revision
     val snackbar = remember { SnackbarHostState() }
     val doc = state.document
-    LaunchedEffect(state.snack) {
+    LaunchedEffect(state.snackSeq) {
         val message = state.snack ?: return@LaunchedEffect
+        val undo = state.snackUndo
         state.snackShown()
-        snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+        if (undo == null) {
+            snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+        } else {
+            // Undo stays for 10 s, as on the web (components/file-edit-panel.tsx setNoticeTimed(.., 10000)).
+            val result = withTimeoutOrNull(10_000) { snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Indefinite) }
+            if (result == SnackbarResult.ActionPerformed) undo()
+            else if (result == null) snackbar.currentSnackbarData?.dismiss()
+        }
     }
     var focused by remember { mutableStateOf(false) }
+    var mixedDismissed by remember(state.path) { mutableStateOf(false) }
     val keysVisible = showKeys ?: (WindowInsets.isImeVisible && focused)
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(t.graphite)
-            .statusBarsPadding()
-            .testTag(FileEditorTags.Screen)
-            .editorShortcuts(state, onClose),
-    ) {
-        TopBar(state, onClose)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
-        when (state.phase) {
-            EditorPhase.Opening -> OpeningBody(state, loadingDelayMs, Modifier.weight(1f))
-            EditorPhase.Failed -> StateBlock(
-                TetherIcons.CircleAlert,
-                state.openFailure,
-                title = FileEditCopyTitle,
-                alert = true,
-                fill = true,
-                modifier = Modifier.weight(1f).testTag(FileEditorTags.Failed),
-                action = { WideButton("Try again", primary = false, onClick = state::retry, modifier = Modifier.testTag(FileEditorTags.TryAgain)) },
-            )
-            EditorPhase.Ready -> if (doc != null) {
-                EditorBody(state, doc, Modifier.weight(1f), onFocus = { focused = it })
-            }
-        }
-        if (state.phase == EditorPhase.Ready && doc != null) {
-            Column(Modifier.navigationBarsPadding().imePadding()) {
-                SaveRow(state)
-                Box(Modifier.fillMaxWidth()) {
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { data ->
-                        Snackbar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { Text(data.visuals.message) }
-                    }
+    val overlay = state.guardOpen || state.namePrompt != null || (state.sheetOpen && state.blocked)
+    Box(Modifier.fillMaxSize().background(t.graphite)) {
+        Column(
+            modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .testTag(FileEditorTags.Screen)
+                .editorShortcuts(state, onClose)
+                .then(if (overlay) Modifier.clearAndSetSemantics { } else Modifier),
+        ) {
+            TopBar(state, onClose)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+            if (state.phase == EditorPhase.Ready) BandSlot(state, mixedDismissed, onDismissMixed = { mixedDismissed = true })
+            when (state.phase) {
+                EditorPhase.Opening -> OpeningBody(state, loadingDelayMs, Modifier.weight(1f))
+                EditorPhase.Failed -> StateBlock(
+                    TetherIcons.CircleAlert,
+                    state.openFailure,
+                    title = FileEditCopyTitle,
+                    alert = true,
+                    fill = true,
+                    modifier = Modifier.weight(1f).testTag(FileEditorTags.Failed),
+                    action = { WideButton("Try again", primary = false, onClick = state::retry, modifier = Modifier.testTag(FileEditorTags.TryAgain)) },
+                )
+                EditorPhase.Ready -> if (doc != null) {
+                    EditorBody(state, doc, Modifier.weight(1f), onFocus = { focused = it })
                 }
-                if (keysVisible) KeysRow(state)
-                BottomBar(state, onClose)
+            }
+            if (state.phase == EditorPhase.Ready && doc != null) {
+                Column(Modifier.navigationBarsPadding().imePadding()) {
+                    Box(Modifier.fillMaxWidth()) {
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { data ->
+                            Snackbar(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                action = data.visuals.actionLabel?.let { label ->
+                                    {
+                                        Box(
+                                            Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button) { data.performAction() },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(label, color = androidx.compose.material3.MaterialTheme.colorScheme.inversePrimary, style = TextStyle(fontWeight = FontWeight(600)))
+                                        }
+                                    }
+                                },
+                            ) { Text(data.visuals.message) }
+                        }
+                    }
+                    if (keysVisible) KeysRow(state)
+                    BottomBar(state, onClose)
+                }
             }
         }
+        if (state.sheetOpen && state.blocked) ChoiceSheet(state)
+        state.namePrompt?.let { NamePromptOverlay(state, it) }
+        if (state.guardOpen) GuardDialog(state)
     }
 }
 
@@ -249,7 +286,7 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconKey(TetherIcons.ArrowLeft, "Back", t.white, onClose, modifier = Modifier.testTag(FileEditorTags.Back), iconSize = 22.dp)
+        IconKey(TetherIcons.ArrowLeft, "Back", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -260,7 +297,7 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
-                if (state.dirty) EditedLabel()
+                if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file")
             }
             Text(
                 metaLine(state),
@@ -271,23 +308,52 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                 modifier = Modifier.testTag(FileEditorTags.Meta),
             )
         }
+        if (state.phase == EditorPhase.Ready) OverflowMenu(state)
     }
 }
 
 @Composable
-private fun EditedLabel() {
+private fun OverflowMenu(state: FileEditorState) {
+    val t = LocalTetherTokens.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconKey(TetherIcons.EllipsisVertical, "More actions", t.white, { open = true }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorSheetTags.Overflow), iconSize = 22.dp)
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("New file") },
+                onClick = { open = false; state.requestNewFile() },
+                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorSheetTags.MenuNewFile),
+            )
+            DropdownMenuItem(
+                text = { Text("Save a copy…") },
+                enabled = !state.saving,
+                onClick = { open = false; state.openCopyPrompt() },
+                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorSheetTags.MenuSaveCopy),
+            )
+            DropdownMenuItem(
+                text = { Text("Reload from disk") },
+                enabled = !state.saving,
+                onClick = { open = false; state.reloadFromDisk() },
+                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorSheetTags.MenuReload),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditedLabel(text: String) {
     val t = LocalTetherTokens.current
     Row(
         Modifier
             .border(1.dp, t.lineStrong, RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .testTag(FileEditorTags.Edited)
-            .semantics(mergeDescendants = true) { contentDescription = "Edited" },
+            .semantics(mergeDescendants = true) { contentDescription = text },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(6.dp).background(t.white, CircleShape))
-        Text("Edited", color = t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(600)))
+        Text(text, color = t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(600)))
     }
 }
 
@@ -348,13 +414,17 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
         val visible = lazy.layoutInfo.visibleItemsInfo.any { it.index == b }
         if (!visible) lazy.scrollToItem(b)
     }
-    LazyColumn(state = lazy, modifier = modifier.fillMaxWidth().testTag(FileEditorTags.Body)) {
-        items(count = doc.blockCount, key = { doc.blockId(it) }) { i ->
-            BlockRow(state, doc, i, style, gutterStyle, gutter, onFocus)
+    // A new document (Reload from disk, Undo of it) starts its own rows.
+    androidx.compose.runtime.key(doc) {
+        LazyColumn(state = lazy, modifier = modifier.fillMaxWidth().testTag(FileEditorTags.Body)) {
+            items(count = doc.blockCount, key = { doc.blockId(it) }) { i ->
+                BlockRow(state, doc, i, style, gutterStyle, gutter, onFocus)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlockRow(
     state: FileEditorState,
@@ -375,6 +445,17 @@ private fun BlockRow(
     if (value.text != text || (caretHere && value.selection != sel)) value = TextFieldValue(text, sel)
     var layout by remember(doc.blockId(i)) { mutableStateOf<TextLayoutResult?>(null) }
     val focus = remember(doc.blockId(i)) { FocusRequester() }
+    val bringIntoView = remember(doc.blockId(i)) { BringIntoViewRequester() }
+    val imeUp = WindowInsets.isImeVisible
+    val density = LocalDensity.current
+    // Keyboard up: the caret line is brought into view with a 48 dp margin under it (the edit keys and the IME ride below the list).
+    LaunchedEffect(caretHere, doc.focus, imeUp, layout) {
+        val l = layout
+        if (!caretHere || l == null || text.isEmpty()) return@LaunchedEffect
+        val row = l.getLineForOffset((doc.focus - start).coerceIn(0, text.length))
+        val margin = with(density) { 48.dp.toPx() }
+        runCatching { bringIntoView.bringIntoView(Rect(0f, l.getLineTop(row), 1f, l.getLineBottom(row) + margin)) }
+    }
     LaunchedEffect(state.caretMoves, caretHere) {
         if (caretHere && state.caretMoves > 0) runCatching { focus.requestFocus() }
     }
@@ -434,6 +515,7 @@ private fun BlockRow(
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focus)
+                .bringIntoViewRequester(bringIntoView)
                 .onFocusChanged { onFocus(it.isFocused) }
                 .testTag(FileEditorTags.block(i))
                 .semantics {
@@ -459,6 +541,14 @@ private fun BlockRow(
             ),
             visualTransformation = transform,
             onTextLayout = { layout = it },
+            decorationBox = { inner ->
+                Box {
+                    if (state.isNew && doc.length == 0) {
+                        Text("Start typing. Enter adds a new line.", color = t.faint, style = style)
+                    }
+                    inner()
+                }
+            },
         )
     }
 }
@@ -476,27 +566,6 @@ internal class CrDisplay(private val eol: String, private val faint: Color) : Vi
             }
         }
         return TransformedText(shown, OffsetMapping.Identity)
-    }
-}
-
-@Composable
-private fun SaveRow(state: FileEditorState) {
-    val t = LocalTetherTokens.current
-    val row = state.saveRow ?: return
-    val danger = state.lastSave is com.tether.app.client.EditSave.Error
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(if (danger) t.dangerWash else t.amberWash)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag(FileEditorTags.SaveRow)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
-    ) {
-        Text(
-            row,
-            color = if (danger) t.danger else t.white,
-            style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp),
-        )
     }
 }
 
@@ -544,16 +613,16 @@ private fun BottomBar(state: FileEditorState, onClose: () -> Unit) {
             WideButton(
                 if (state.saving) "Saving…" else "Save",
                 primary = true,
-                onClick = state::save,
+                onClick = state::saveOrChoose,
                 modifier = Modifier.weight(1f).testTag(FileEditorTags.Save),
-                enabled = dirty && !state.saving,
+                enabled = dirty && !state.saving && !state.blocked,
             )
         }
     }
 }
 
 @Composable
-private fun WideButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun WideButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(14.dp)
     Box(
@@ -584,7 +653,7 @@ private fun Modifier.editorShortcuts(state: FileEditorState, onClose: () -> Unit
         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || state.phase != EditorPhase.Ready) return@onPreviewKeyEvent false
         val doc = state.document ?: return@onPreviewKeyEvent false
         when (event.key) {
-            Key.S -> { state.save(); true }
+            Key.S -> { state.saveOrChoose(); true }
             Key.Z -> { if (event.isShiftPressed) state.redo() else state.undo(); true }
             Key.Y -> { state.redo(); true }
             Key.A -> { doc.selectAll(); state.caretMoved(); true }

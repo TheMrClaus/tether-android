@@ -481,6 +481,8 @@ class FileBrowserState(
         editor = null
         closing.cancel()
         if (closing.everSaved) selected?.let(::selectFile)
+        // A copy or a new file was written next to the open folder: the list shows it.
+        if (closing.listingStale) loadDirectory(currentDir)
     }
 
     fun toggleFullscreen() {

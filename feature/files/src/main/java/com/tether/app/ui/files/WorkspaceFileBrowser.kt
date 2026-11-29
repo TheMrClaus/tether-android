@@ -163,7 +163,7 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
         }
         // The editor: a full-screen window over the browser (not inside the Files sheet).
         state.editor?.let { editor ->
-            Dialog(onDismissRequest = state::closeEditor, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
+            Dialog(onDismissRequest = { editor.back(state::closeEditor) }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
                 NoWindowDim()
                 FileEditorScreen(editor, onClose = state::closeEditor)
             }
