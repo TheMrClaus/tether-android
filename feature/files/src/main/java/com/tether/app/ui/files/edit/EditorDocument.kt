@@ -28,6 +28,10 @@ class EditorDocument(initial: String, val eol: String = "lf", private val now: (
     var revision = 0
         private set
 
+    /** Bumps only when the text itself changes (an edit, an undo, a redo): what a running find must re-read. */
+    var textVersion = 0
+        private set
+
     var anchor = 0
         private set
     var focus = 0
@@ -60,6 +64,33 @@ class EditorDocument(initial: String, val eol: String = "lf", private val now: (
         val sb = StringBuilder(length)
         blocks.forEach { sb.append(it) }
         return sb.toString()
+    }
+
+    /** The blocks as they are now: a cheap copy of the list, joined off the main thread by whoever searches. */
+    fun blocksSnapshot(): List<String> = ArrayList(blocks)
+
+    /**
+     * The document offset where the 0-based [line] begins (clamped to the last line). The running line counts
+     * find the block, then one scan inside it.
+     */
+    fun lineStartOffset(line: Int): Int {
+        val target = line.coerceIn(0, lineCount - 1)
+        if (target == 0) return 0
+        // The first block whose last line is at or past the target holds the line break that ends line target - 1.
+        var lo = 0
+        var hi = blocks.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (firstLines[mid] + breaks[mid] >= target) hi = mid else lo = mid + 1
+        }
+        var need = target - firstLines[lo]
+        val text = blocks[lo]
+        var i = 0
+        while (i < text.length) {
+            if (text[i] == '\n' && --need == 0) return starts[lo] + i + 1
+            i++
+        }
+        return starts[lo] + text.length
     }
 
     fun slice(start: Int, end: Int): String {
@@ -195,7 +226,8 @@ class EditorDocument(initial: String, val eol: String = "lf", private val now: (
         replace(s, e, text, coalesce, caretAfter)
     }
 
-    private fun normalizeInput(text: String): String {
+    /** [text] as the document takes it: a CRLF file gets CRLF breaks, any other LF (the web's normalizePasted). */
+    fun normalizeInput(text: String): String {
         if (text.indexOf('\r') < 0 && (eol != "crlf" || text.indexOf('\n') < 0)) return text
         val lf = text.replace("\r\n", "\n").replace('\r', '\n')
         return if (eol == "crlf") lf.replace("\n", "\r\n") else lf
@@ -303,6 +335,7 @@ class EditorDocument(initial: String, val eol: String = "lf", private val now: (
                 breaks.removeAt(k)
             }
         }
+        textVersion++
         reindex()
     }
 

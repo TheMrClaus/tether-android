@@ -156,6 +156,8 @@ class FileEditorOutcomesTest {
         assertTrue(sent.create)
         assertNull(sent.base)
         assertFalse(r.editor.dirty)
+        // The web's words for it (components/file-edit-panel.tsx saveToSamePath).
+        assertEquals("Saved at 14:33 \u00B7 the file was created again", r.editor.snack)
     }
 
     @Test fun aSaveErrorKeepsTheEditsAndSaveStaysTheRetry() {

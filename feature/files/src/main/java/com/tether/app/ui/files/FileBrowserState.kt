@@ -457,10 +457,18 @@ class FileBrowserState(
         return EditEntry.Edit
     }
 
+    /** The editor's line-numbers choice, kept for the next file opened in this browser. */
+    private var editorLineNumbers = true
+
     fun openEditor(entry: WorkspaceFileEntry) {
         if (editEntry(entry) != EditEntry.Edit) return
         editor?.cancel()
-        val opening = FileEditorState(files, entry.path, entry.name, entry.size, scope, onRefused = { refused -> editRefused(entry, refused) })
+        val opening = FileEditorState(
+            files, entry.path, entry.name, entry.size, scope,
+            onRefused = { refused -> editRefused(entry, refused) },
+            lineNumbers = editorLineNumbers,
+            onLineNumbers = { editorLineNumbers = it },
+        )
         editor = opening
         opening.open()
     }

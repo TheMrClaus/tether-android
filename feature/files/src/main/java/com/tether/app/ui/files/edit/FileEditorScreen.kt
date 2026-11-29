@@ -110,6 +110,8 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -197,6 +199,8 @@ fun FileEditorScreen(
     modifier: Modifier = Modifier,
     loadingDelayMs: Long = 400,
     showKeys: Boolean? = null,
+    /** A capture of the fast-scroll thumb with its bubble: the 1-based line the thumb stands at. */
+    scrollThumbPreview: Int? = null,
 ) {
     val t = LocalTetherTokens.current
     @Suppress("UNUSED_VARIABLE") val rev = state.revision
@@ -216,9 +220,10 @@ fun FileEditorScreen(
         }
     }
     var focused by remember { mutableStateOf(false) }
+    var findFocused by remember { mutableStateOf(false) }
     var mixedDismissed by remember(state.path) { mutableStateOf(false) }
-    val keysVisible = showKeys ?: (WindowInsets.isImeVisible && focused)
-    val overlay = state.guardOpen || state.namePrompt != null || (state.sheetOpen && state.blocked)
+    val keysVisible = showKeys ?: (WindowInsets.isImeVisible && focused && !findFocused)
+    val overlay = state.guardOpen || state.namePrompt != null || state.goToLine != null || state.compareOpen || (state.sheetOpen && state.blocked)
     Box(Modifier.fillMaxSize().background(t.graphite)) {
         Column(
             modifier
@@ -228,8 +233,12 @@ fun FileEditorScreen(
                 .editorShortcuts(state, onClose)
                 .then(if (overlay) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
-            TopBar(state, onClose)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+            if (state.find.isOpen && state.phase == EditorPhase.Ready) {
+                FindBar(state.find, onFieldFocus = { findFocused = it })
+            } else {
+                TopBar(state, onClose)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+            }
             if (state.phase == EditorPhase.Ready) BandSlot(state, mixedDismissed, onDismissMixed = { mixedDismissed = true })
             when (state.phase) {
                 EditorPhase.Opening -> OpeningBody(state, loadingDelayMs, Modifier.weight(1f))
@@ -243,7 +252,7 @@ fun FileEditorScreen(
                     action = { WideButton("Try again", primary = false, onClick = state::retry, modifier = Modifier.testTag(FileEditorTags.TryAgain)) },
                 )
                 EditorPhase.Ready -> if (doc != null) {
-                    EditorBody(state, doc, Modifier.weight(1f), onFocus = { focused = it })
+                    EditorBody(state, doc, Modifier.weight(1f), onFocus = { focused = it }, scrollThumbPreview = scrollThumbPreview)
                 }
             }
             if (state.phase == EditorPhase.Ready && doc != null) {
@@ -251,7 +260,7 @@ fun FileEditorScreen(
                     Box(Modifier.fillMaxWidth()) {
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { data ->
                             val tk = LocalTetherTokens.current
-                                Snackbar(
+                            Snackbar(
                                 containerColor = tk.css.inkStrong,
                                 contentColor = tk.css.bgPanel,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -273,8 +282,10 @@ fun FileEditorScreen(
                 }
             }
         }
+        if (state.compareOpen) CompareScreen(state)
         if (state.sheetOpen && state.blocked) ChoiceSheet(state)
         state.namePrompt?.let { NamePromptOverlay(state, it) }
+        state.goToLine?.let { GoToLinePrompt(state, it) }
         if (state.guardOpen) GuardDialog(state)
     }
 }
@@ -311,7 +322,10 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                 modifier = Modifier.testTag(FileEditorTags.Meta),
             )
         }
-        if (state.phase == EditorPhase.Ready) OverflowMenu(state)
+        if (state.phase == EditorPhase.Ready) {
+            IconKey(TetherIcons.Search, "Find", t.white, state.find::open, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorMoreTags.Find), iconSize = 22.dp)
+            OverflowMenu(state)
+        }
     }
 }
 
@@ -322,6 +336,24 @@ private fun OverflowMenu(state: FileEditorState) {
     Box {
         IconKey(TetherIcons.EllipsisVertical, "More actions", t.white, { open = true }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorSheetTags.Overflow), iconSize = 22.dp)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Find") },
+                onClick = { open = false; state.find.open() },
+                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorMoreTags.MenuFind),
+            )
+            DropdownMenuItem(
+                text = { Text("Go to line…") },
+                onClick = { open = false; state.openGoToLine() },
+                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorMoreTags.MenuGoToLine),
+            )
+            DropdownMenuItem(
+                text = { Text("Line numbers") },
+                trailingIcon = if (state.lineNumbers) {
+                    { androidx.compose.material3.Icon(TetherIcons.Check, contentDescription = "On", tint = t.white, modifier = Modifier.size(18.dp)) }
+                } else null,
+                onClick = { open = false; state.toggleLineNumbers() },
+                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorMoreTags.MenuLineNumbers),
+            )
             DropdownMenuItem(
                 text = { Text("New file") },
                 onClick = { open = false; state.requestNewFile() },
@@ -399,7 +431,7 @@ private fun OpeningBody(state: FileEditorState, delayMs: Long, modifier: Modifie
 /** The block list: one continuous text over many small fields. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Modifier, onFocus: (Boolean) -> Unit) {
+private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Modifier, onFocus: (Boolean) -> Unit, scrollThumbPreview: Int? = null) {
     @Suppress("UNUSED_VARIABLE") val rev = state.revision
     val t = LocalTetherTokens.current
     val lazy = rememberLazyListState()
@@ -409,21 +441,33 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
     val density = LocalDensity.current
     val digits = doc.lineCount.toString().length
     val numbersWidth = with(density) { measurer.measure("9".repeat(digits), gutterStyle).size.width.toDp() }
-    // 8 dp leading inset, the numbers, a 10 dp trailing gap.
-    val gutter = 8.dp + numbersWidth + 10.dp
+    // 8 dp leading inset, the numbers, a 10 dp trailing gap; with the numbers off the text keeps a plain 12 dp inset.
+    val gutter = if (state.lineNumbers) 8.dp + numbersWidth + 10.dp else 12.dp
     LaunchedEffect(state.caretMoves) {
         if (state.caretMoves == 0) return@LaunchedEffect
         val b = doc.blockAt(doc.focus)
         val visible = lazy.layoutInfo.visibleItemsInfo.any { it.index == b }
         if (!visible) lazy.scrollToItem(b)
     }
+    // Find shows its current match: the block holding it is scrolled in (the block row then brings the match itself into view).
+    LaunchedEffect(state.find.jumpSeq) {
+        if (state.find.jumpSeq == 0) return@LaunchedEffect
+        val b = doc.blockAt(state.find.jumpOffset)
+        if (lazy.layoutInfo.visibleItemsInfo.none { it.index == b }) lazy.scrollToItem(b)
+    }
     // A new document (Reload from disk, Undo of it) starts its own rows.
     androidx.compose.runtime.key(doc) {
-        LazyColumn(state = lazy, modifier = modifier.fillMaxWidth().testTag(FileEditorTags.Body)) {
-            items(count = doc.blockCount, key = { doc.blockId(it) }) { i ->
-                BlockRow(state, doc, i, style, gutterStyle, gutter, onFocus)
+        Box(modifier.fillMaxWidth()) {
+            LazyColumn(state = lazy, modifier = Modifier.fillMaxSize().testTag(FileEditorTags.Body)) {
+                items(count = doc.blockCount, key = { doc.blockId(it) }) { i ->
+                    BlockRow(state, doc, i, style, gutterStyle, gutter, onFocus)
+                }
             }
+            FastScrollThumb(lazy, doc, scrollThumbPreview)
         }
+    }
+    LaunchedEffect(scrollThumbPreview) {
+        if (scrollThumbPreview != null) lazy.scrollToLine(doc, scrollThumbPreview - 1, with(density) { 24.dp.toPx() })
     }
 }
 
@@ -462,6 +506,17 @@ private fun BlockRow(
     LaunchedEffect(state.caretMoves, caretHere) {
         if (caretHere && state.caretMoves > 0) runCatching { focus.requestFocus() }
     }
+    // Find's current match: this block brings it into view once it has a layout (no focus moves).
+    val find = state.find
+    LaunchedEffect(find.jumpSeq) {
+        if (find.jumpSeq == 0) return@LaunchedEffect
+        val at = find.jumpOffset - start
+        if (at < 0 || at > text.length || (at == text.length && text.isNotEmpty() && i != doc.blockCount - 1)) return@LaunchedEffect
+        val l = androidx.compose.runtime.snapshotFlow { layout }.filterNotNull().first()
+        val row = l.getLineForOffset(at.coerceIn(0, text.length))
+        val margin = with(density) { 48.dp.toPx() }
+        runCatching { bringIntoView.bringIntoView(Rect(0f, l.getLineTop(row), 1f, l.getLineBottom(row) + margin)) }
+    }
     val transform = remember(doc.eol) { CrDisplay(doc.eol, t.faint) }
     val first = doc.firstLine(i)
     val last = first + text.count { it == '\n' }
@@ -483,8 +538,10 @@ private fun BlockRow(
             Modifier
                 .width(gutterWidth)
                 .fillMaxHeight()
+                .then(if (state.lineNumbers) Modifier.testTag(FileEditorMoreTags.gutter(i)) else Modifier)
                 .drawBehind {
                     val l = layout ?: return@drawBehind
+                    if (!state.lineNumbers) return@drawBehind
                     var seen = 0
                     var scanned = 0
                     val inset = 8.dp.toPx()
@@ -527,6 +584,7 @@ private fun BlockRow(
                 }
                 .drawBehind {
                     val l = layout ?: return@drawBehind
+                    if (find.isOpen) drawMatches(find, l, start, text.length, t)
                     if (caretHere) {
                         val local = (doc.focus - start).coerceIn(0, text.length)
                         val row = l.getLineForOffset(local)
@@ -583,6 +641,7 @@ private fun KeysRow(state: FileEditorState) {
             EditKey("Outdent", true, Modifier.weight(1f), state::outdent)
             EditKey("Undo", doc?.canUndo == true, Modifier.weight(1f), state::undo)
             EditKey("Redo", doc?.canRedo == true, Modifier.weight(1f), state::redo)
+            EditKey("Find", true, Modifier.weight(1f).testTag(FileEditorMoreTags.KeyFind), state.find::open)
         }
     }
 }
@@ -656,9 +715,12 @@ private fun Modifier.editorShortcuts(state: FileEditorState, onClose: () -> Unit
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return onPreviewKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || state.phase != EditorPhase.Ready) return@onPreviewKeyEvent false
+        if (event.type != KeyEventType.KeyDown || state.phase != EditorPhase.Ready) return@onPreviewKeyEvent false
+        if (event.key == Key.Escape && !event.isCtrlPressed && state.find.isOpen) { state.find.close(); return@onPreviewKeyEvent true }
+        if (!event.isCtrlPressed) return@onPreviewKeyEvent false
         val doc = state.document ?: return@onPreviewKeyEvent false
         when (event.key) {
+            Key.F -> { state.find.open(); true }
             Key.S -> { state.saveOrChoose(); true }
             Key.Z -> { if (event.isShiftPressed) state.redo() else state.undo(); true }
             Key.Y -> { state.redo(); true }
@@ -688,5 +750,31 @@ private fun Modifier.editorShortcuts(state: FileEditorState, onClose: () -> Unit
             }
             else -> false
         }
+    }
+}
+
+/** The matches of an open find that fall in this block: a neutral outline, and the current one in accent. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMatches(
+    find: FindState,
+    layout: TextLayoutResult,
+    blockStart: Int,
+    blockLength: Int,
+    t: com.tether.app.ui.theme.TetherTokens,
+) {
+    val m = find.matches
+    if (m.count == 0) return
+    val end = blockStart + blockLength
+    var idx = m.firstEndingAfter(blockStart)
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+    while (idx < m.count && m.starts[idx] < end) {
+        val s = (maxOf(m.starts[idx], blockStart) - blockStart).coerceIn(0, blockLength)
+        val e = (minOf(m.ends[idx], end) - blockStart).coerceIn(0, blockLength)
+        if (e > s) {
+            val path = layout.getPathForRange(s, e)
+            val isCurrent = idx == find.current
+            drawPath(path, if (isCurrent) t.accentWash else t.css.bgSubtle)
+            drawPath(path, if (isCurrent) t.accent else t.lineStrong, style = stroke)
+        }
+        idx++
     }
 }

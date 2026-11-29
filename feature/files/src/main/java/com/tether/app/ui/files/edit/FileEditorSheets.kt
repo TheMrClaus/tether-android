@@ -97,7 +97,9 @@ private fun conflictBody(c: EditSave.Conflict): String {
         com.tether.app.client.EditViewOnly.NotUtf8 -> " The file on disk is now not UTF-8 text, so the two versions cannot be compared here."
         else -> ""
     }
-    return "Your edits are still here and nothing was saved. Choose which version to keep.$reason"
+    // components/file-edit-panel.tsx:411: Compare is offered only when the disk's text came with the conflict.
+    val choice = if (c.text != null) "Compare the two versions, or choose which one to keep." else "Choose which version to keep."
+    return "Your edits are still here and nothing was saved. $choice$reason"
 }
 
 /** The band slot under the top bar: the unresolved save answer as one row, and the mixed-endings notice. */
@@ -250,8 +252,11 @@ internal fun ChoiceSheet(state: FileEditorState, modifier: Modifier = Modifier) 
                 }
             }
             if (conflict != null) {
-                // Compare is a later piece: until it is built its slot is absent, not a dead tap.
-                WideButton("Save a copy…", primary = true, onClick = state::openCopyPrompt, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveCopy))
+                // Compare is the primary when the disk's text can be compared; without it Save a copy leads.
+                if (state.canCompare) {
+                    WideButton("Compare", primary = true, onClick = state::openCompare, modifier = Modifier.fillMaxWidth().testTag(FileEditorMoreTags.SheetCompare))
+                }
+                WideButton("Save a copy…", primary = !state.canCompare, onClick = state::openCopyPrompt, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveCopy))
                 WideButton("Reload from disk", primary = false, onClick = state::reloadFromDisk, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.Reload))
                 WideButton("Save over it", primary = false, onClick = state::saveOver, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveOver))
             } else {

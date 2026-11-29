@@ -57,10 +57,16 @@ class FileEditorSystemBackTest {
         }
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorTags.Back).assertIsDisplayed()
-        rule.runOnUiThread { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        // The real Back press, through the platform: it reaches the editor's window, not a dispatcher called by hand.
+        androidx.test.espresso.Espresso.pressBack()
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorSheetTags.Guard).fetchSemanticsNode()
         assertNotNull("the editor stays open behind the guard", state.editor)
         assertEquals("xa: 1\n", state.editor!!.document!!.text())
+        // Back on the guard is Keep editing.
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FileEditorSheetTags.Guard).assertDoesNotExist()
+        assertNotNull(state.editor)
     }
 }

@@ -10,6 +10,7 @@ import com.tether.app.client.EditSave
 import com.tether.app.client.FileEditCopy
 import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.WorkspaceFiles
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +47,27 @@ class FileEditorState(
     private val encode: suspend (String) -> ByteArray = { text ->
         if (text.length < 256 * 1024) text.toByteArray(Charsets.UTF_8) else withContext(Dispatchers.Default) { text.toByteArray(Charsets.UTF_8) }
     },
+    /** Where find, replace and Compare do their work: never the main thread. */
+    work: CoroutineDispatcher = Dispatchers.Default,
+    /** The gutter's line numbers: on by default; the choice is handed back so the browser keeps it for the next file. */
+    lineNumbers: Boolean = true,
+    private val onLineNumbers: (Boolean) -> Unit = {},
 ) {
+    private val compareWork = work
+
+    /** Find and replace over the document (spec 3.3.1). */
+    val find = FindState(doc = { document }, scope = scope, work = work, changed = { touch() }, returnToText = { caretMoved() })
+
+    /** Line numbers in the gutter (overflow > Line numbers). */
+    var lineNumbers by mutableStateOf(lineNumbers)
+        private set
+
+    fun toggleLineNumbers() {
+        lineNumbers = !lineNumbers
+        onLineNumbers(lineNumbers)
+        touch()
+    }
+
     /** The file on screen: changes when Save a copy switches the editor to the copy, or New file opens another. */
     var path: String = path
         private set
@@ -155,6 +176,7 @@ class FileEditorState(
     /** Called after any document change the screen should redraw. */
     fun touch() {
         revision++
+        find.documentChanged()
     }
 
     /**
@@ -169,6 +191,7 @@ class FileEditorState(
         saveRow = null
         lastSave = null
         sheetOpen = false
+        compareOpen = false
         scope.launch {
             val savedText = doc.text()
             val bytes = encode(savedText)
@@ -191,7 +214,7 @@ class FileEditorState(
                     isNew = false
                     snack = when {
                         force != null -> "Saved over the changed file at ${hhmm()}"
-                        create -> "Saved. The file was created again."
+                        create -> "Saved at ${hhmm()} \u00B7 the file was created again"
                         result.inPlace -> "Saved at ${hhmm()} \u00B7 written in place to keep its links and owner"
                         else -> "Saved at ${hhmm()} \u00B7 line endings and file mode kept"
                     }
@@ -212,6 +235,7 @@ class FileEditorState(
 
     /** Ctrl+S and the Save key: while a conflict or gone answer is unresolved, the choices open again instead. */
     fun saveOrChoose() {
+        if (compareOpen) return
         if (blocked) { sheetOpen = true; touch() } else if (dirty) save()
     }
 
@@ -231,9 +255,72 @@ class FileEditorState(
         touch()
     }
 
+    // ---- Compare (yours against the disk's version of a conflict) -------------------------------------
+
+    /** The read-only comparison is showing over the editor. */
+    var compareOpen by mutableStateOf(false)
+        private set
+
+    /** The rows, null while they are being worked out (`Comparing…`). */
+    var comparison by mutableStateOf<Comparison?>(null)
+        private set
+    private var compareJob: Job? = null
+
+    /** The conflict's disk text can be compared (the server sent it; else the sheet's Compare is absent). */
+    val canCompare: Boolean get() = (lastSave as? EditSave.Conflict)?.text != null
+
+    fun openCompare() {
+        val disk = (lastSave as? EditSave.Conflict)?.text ?: return
+        val doc = document ?: return
+        compareJob?.cancel()
+        compareOpen = true
+        sheetOpen = false
+        comparison = null
+        val yours = doc.text()
+        compareJob = scope.launch { comparison = withContext(compareWork) { FileCompare.compare(disk, yours) } }
+        touch()
+    }
+
+    /** Back to editing at the previous caret; the conflict stays unresolved (its band row reopens the sheet). */
+    fun closeCompare() {
+        compareJob?.cancel()
+        compareOpen = false
+        comparison = null
+        touch()
+    }
+
+    // ---- Go to line ---------------------------------------------------------------------------------
+
+    /** The Go to line prompt's text, or null while it is closed. */
+    var goToLine by mutableStateOf<String?>(null)
+        private set
+
+    fun openGoToLine() {
+        if (phase == EditorPhase.Ready) { goToLine = ""; touch() }
+    }
+
+    fun enterGoToLine(value: String) {
+        goToLine = value.filter { it.isDigit() }.take(9)
+    }
+
+    fun closeGoToLine() {
+        goToLine = null
+        touch()
+    }
+
+    /** Go: the caret goes to the start of that line; a number past the last line lands on the last (as the web's go-to-line). */
+    fun submitGoToLine() {
+        val doc = document ?: return
+        val n = goToLine?.toIntOrNull() ?: return
+        goToLine = null
+        doc.placeCaret(doc.lineStartOffset(maxOf(n, 1) - 1))
+        caretMoved()
+    }
+
     /** Save over it: the write carries the disk token the conflict returned; if the disk moved again the conflict returns. */
     fun saveOver() {
         val c = lastSave as? EditSave.Conflict ?: return
+        compareOpen = false
         save(force = c.current.sha256)
     }
 
@@ -287,6 +374,9 @@ class FileEditorState(
         when {
             guardOpen -> keepEditing()
             namePrompt != null -> closeNamePrompt()
+            goToLine != null -> closeGoToLine()
+            compareOpen -> closeCompare()
+            find.isOpen -> find.close()
             sheetOpen -> dismissSheet()
             phase != EditorPhase.Ready -> leave()
             else -> guard(leave)
@@ -340,6 +430,7 @@ class FileEditorState(
                     saveRow = null
                     lastSave = null
                     sheetOpen = false
+                    compareOpen = false
                     snack = if (hadEdits) "Reloaded from disk. Your edits were replaced." else "Reloaded from disk."
                     snackUndo = if (!hadEdits) null else {
                         {
@@ -353,7 +444,7 @@ class FileEditorState(
                     snackSeq++
                     caretMoved()
                 }
-                is EditOpen.Gone -> { lastSave = EditSave.Gone(result.message); saveRow = result.message; sheetOpen = true; touch() }
+                is EditOpen.Gone -> { compareOpen = false; lastSave = EditSave.Gone(result.message); saveRow = result.message; sheetOpen = true; touch() }
                 is EditOpen.ViewOnly -> { lastSave = EditSave.ViewOnly(result.reason, result.notice); saveRow = result.notice; touch() }
                 is EditOpen.Error -> { lastSave = EditSave.Error(result.message); saveRow = result.message; touch() }
                 is EditOpen.Unsupported -> { lastSave = EditSave.Error(FileEditCopy.OPEN_FAILED); saveRow = FileEditCopy.OPEN_FAILED; touch() }

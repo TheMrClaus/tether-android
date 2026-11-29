@@ -121,14 +121,16 @@ class FileEditorScreenRowsTest {
         assertEquals("xa: 1\nb: 2\n", state.document!!.text())
     }
 
-    @Test fun theOverflowOffersNewFileSaveACopyAndReloadAndNothingFromALaterPiece() {
+    @Test fun theOverflowOffersFindGoToLineLineNumbersAndTheFileActionsAndNoCompare() {
         show(editor())
         rule.onNodeWithTag(FileEditorSheetTags.Overflow).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorSheetTags.MenuNewFile).assertIsDisplayed()
         rule.onNodeWithTag(FileEditorSheetTags.MenuSaveCopy).assertIsDisplayed()
         rule.onNodeWithTag(FileEditorSheetTags.MenuReload).assertIsDisplayed()
-        for (later in listOf("Find", "Go to line…", "Line numbers", "Compare")) rule.onNodeWithText(later).assertDoesNotExist()
+        for (item in listOf("Find", "Go to line…", "Line numbers")) rule.onNodeWithText(item).assertIsDisplayed()
+        // Compare belongs to a conflict, not to the menu.
+        rule.onNodeWithText("Compare").assertDoesNotExist()
     }
 
     @Test fun theMixedEndingsNoticeShowsOnlyForAMixedFileAndDismisses() {
