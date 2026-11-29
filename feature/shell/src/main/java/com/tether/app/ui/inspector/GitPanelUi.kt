@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -317,14 +318,19 @@ private fun RemoteBox(
         Modifier.fillMaxWidth().background(t.css.bgRaised, shape).border(1.dp, t.line, shape).padding(t.css.spaceMd),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
-        val line = when {
-            loading -> "${branchName ?: "…"} · Reading status…"
-            detached -> "No branch to push"
-            ui.noRemote -> "No remote configured. Add one with git remote add."
-            upstream == null -> "Not on a remote yet"
-            else -> "$upstream  ${(status?.let(::gitSyncTextOrNull) ?: "Up to date")} · ${gitAgo(ui.lastFetched, now)}"
+        // The upstream is code (mono); the state words are prose (the UI face).
+        val mono = monoText(0.72f).toSpanStyle()
+        val lineText = when {
+            loading -> buildAnnotatedString { withStyle(mono) { append(codeText(branchName ?: "…")) }; append(" · Reading status…") }
+            detached -> AnnotatedString("No branch to push")
+            ui.noRemote -> AnnotatedString("No remote configured. Add one with git remote add.")
+            upstream == null -> AnnotatedString("Not on a remote yet")
+            else -> buildAnnotatedString {
+                withStyle(mono) { append(codeText(upstream)) }
+                append("  ${(status?.let(::gitSyncTextOrNull) ?: "Up to date")} · ${gitAgo(ui.lastFetched, now)}")
+            }
         }
-        Text(codeText(line), style = monoText(0.72f), color = t.ink)
+        Text(lineText, style = small().copy(fontSize = monoText(0.72f).fontSize), color = t.ink)
         if (noRemoteHint && !loading) {
             Text(
                 if (hintRemote != null) "Push sets $hintRemote/${status?.branch} as this branch's upstream." else "Push sets this branch's upstream on the remote you pick.",
@@ -333,15 +339,15 @@ private fun RemoteBox(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
             GitButton(
-                if (remoteOp?.kind == "fetch") "Fetching…" else "Fetch", { c.remote("fetch") }, Modifier.weight(1f).testTag(GitTags.Fetch),
+                if (remoteOp?.kind == "fetch") "Fetching…" else "Fetch", { c.remote("fetch") }, Modifier.weight(1f).testTag(GitTags.Fetch), fill = true,
                 enabled = !disabled("fetch"), icon = TetherIcons.RefreshCw, busy = remoteOp?.kind == "fetch",
             )
             GitButton(
-                if (remoteOp?.kind == "pull") "Pulling…" else "Pull", { c.remote("pull") }, Modifier.weight(1f).testTag(GitTags.Pull),
+                if (remoteOp?.kind == "pull") "Pulling…" else "Pull", { c.remote("pull") }, Modifier.weight(1f).testTag(GitTags.Pull), fill = true,
                 enabled = !disabled("pull"), icon = TetherIcons.ArrowDown, busy = remoteOp?.kind == "pull",
             )
             GitButton(
-                if (remoteOp?.kind == "push") "Pushing…" else "Push", { c.remote("push") }, Modifier.weight(1f).testTag(GitTags.Push),
+                if (remoteOp?.kind == "push") "Pushing…" else "Push", { c.remote("push") }, Modifier.weight(1f).testTag(GitTags.Push), fill = true,
                 enabled = !disabled("push"), icon = TetherIcons.ArrowUp, busy = remoteOp?.kind == "push",
                 count = if (!loading && remoteOp?.kind != "push") status?.ahead?.takeIf { it > 0 }?.toString() else null,
             )
@@ -561,8 +567,8 @@ private fun CommitBox(ui: GitPanelUi, c: GitPanelController, source: GitPanelSou
                 ),
             )
             Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd), verticalAlignment = Alignment.CenterVertically) {
+                Box {
                     when {
                         committing -> GitButton("Stop", { c.stop() }, Modifier.testTag(GitTags.Stop), icon = TetherIcons.X)
                         source.draftEnabled -> GitButton(
@@ -571,9 +577,10 @@ private fun CommitBox(ui: GitPanelUi, c: GitPanelController, source: GitPanelSou
                         )
                     }
                 }
+                Spacer(Modifier.weight(1f))
                 GitButton(
                     if (committing) "Committing… $elapsed" else if (stagedCount == 0) "Commit" else "Commit $stagedCount ${if (stagedCount == 1) "file" else "files"}",
-                    { c.commit() }, Modifier.weight(1.2f).testTag(GitTags.Commit),
+                    { c.commit() }, Modifier.testTag(GitTags.Commit),
                     enabled = reason == null && !committing, primary = true, busy = committing, icon = if (committing) null else TetherIcons.Check,
                 )
             }
@@ -847,6 +854,7 @@ private fun GitButton(
     trailing: ImageVector? = null,
     count: String? = null,
     description: String? = null,
+    fill: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusKey)
@@ -882,7 +890,7 @@ private fun GitButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.heightIn(min = 40.dp).background(face, shape).border(BorderStroke(1.dp, border), shape).padding(horizontal = 14.dp),
+            Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).heightIn(min = 40.dp).background(face, shape).border(BorderStroke(1.dp, border), shape).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
             if (busy) SpinningIcon(TetherIcons.RefreshCw, ink, 14.dp) else icon?.let { Icon(it, null, tint = ink, modifier = Modifier.size(15.dp)) }
