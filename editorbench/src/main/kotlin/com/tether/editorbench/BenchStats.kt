@@ -13,9 +13,21 @@ object BenchStats {
         return sorted[rank - 1]
     }
 
-    /** Percent of frames whose total duration is over the [budgetNs] (one display interval); 0 when there are no frames. */
+    /** Percent of frames whose total duration is over [budgetNs]; 0 when there are no frames. */
     fun jankPct(frameNs: List<Long>, budgetNs: Long): Double =
         if (frameNs.isEmpty()) 0.0 else 100.0 * frameNs.count { it > budgetNs } / frameNs.size
+
+    /** The bar's jank line: a frame over 20 ms (TOTAL_DURATION) is janky. */
+    const val BAR_JANK_NS = 20_000_000L
+
+    /** The bar's jank: percent of [flingFrameNs] over [BAR_JANK_NS]. Frames of a max-velocity fling only. */
+    fun barJankPct(flingFrameNs: List<Long>): Double = jankPct(flingFrameNs, BAR_JANK_NS)
+
+    /**
+     * The bar's keystroke-to-frame-end: from [startNs] (the moment the input was dispatched) to the END of the frame that
+     * drew it, which is FrameMetrics INTENDED_VSYNC_TIMESTAMP + TOTAL_DURATION. All on the System.nanoTime clock.
+     */
+    fun keyToFrameEndMs(startNs: Long, intendedVsyncNs: Long, totalNs: Long): Double = nsToMs(intendedVsyncNs + totalNs - startNs)
 
     fun nsToMs(ns: Long): Double = ns / 1_000_000.0
 }
@@ -26,10 +38,13 @@ data class BenchRun(
     val firstEditableWarmMs: Double,
     val typingP50Ms: Double,
     val typingP95Ms: Double,
-    val typingMidP50Ms: Double,
+    val typingTopP50Ms: Double,
     val jankPct: Double,
+    val flingFrames: Int,
+    val jank1667TypingScrollPct: Double,
     val frames: Int,
     val keystrokes: Int,
+    val debuggable: Boolean,
     val fileBytes: Int,
     val device: String,
     val api: Int,
@@ -39,17 +54,18 @@ data class BenchRun(
 
     fun toJson(): String =
         "{\"first_editable_ms\":${f(firstEditableMs)},\"first_editable_warm_ms\":${f(firstEditableWarmMs)}," +
-            "\"typing_p50_ms\":${f(typingP50Ms)},\"typing_p95_ms\":${f(typingP95Ms)},\"typing_mid_p50_ms\":${f(typingMidP50Ms)}," +
-            "\"jank_pct\":${f(jankPct)},\"frames\":$frames,\"keystrokes\":$keystrokes,\"file_bytes\":$fileBytes," +
+            "\"typing_p50_ms\":${f(typingP50Ms)},\"typing_p95_ms\":${f(typingP95Ms)},\"typing_top_p50_ms\":${f(typingTopP50Ms)}," +
+            "\"jank_pct\":${f(jankPct)},\"fling_frames\":$flingFrames,\"jank_1667_typing_scroll_pct\":${f(jank1667TypingScrollPct)}," +
+            "\"frames\":$frames,\"keystrokes\":$keystrokes,\"debuggable\":$debuggable,\"file_bytes\":$fileBytes," +
             "\"device\":\"${device.replace("\"", "'")}\",\"api\":$api,\"host_load\":\"${hostLoad.replace("\"", "'")}\"}"
 
     fun toTsv(): String = listOf(
-        f(firstEditableMs), f(firstEditableWarmMs), f(typingP50Ms), f(typingP95Ms), f(typingMidP50Ms), f(jankPct),
-        frames, keystrokes, fileBytes, device, api, hostLoad,
+        f(firstEditableMs), f(firstEditableWarmMs), f(typingP50Ms), f(typingP95Ms), f(typingTopP50Ms), f(jankPct),
+        flingFrames, f(jank1667TypingScrollPct), frames, keystrokes, debuggable, fileBytes, device, api, hostLoad,
     ).joinToString("\t")
 
     companion object {
-        const val TSV_HEADER = "first_editable_ms\tfirst_editable_warm_ms\ttyping_p50_ms\ttyping_p95_ms\ttyping_mid_p50_ms\tjank_pct\tframes\tkeystrokes\tfile_bytes\tdevice\tapi\thost_load"
+        const val TSV_HEADER = "first_editable_ms\tfirst_editable_warm_ms\ttyping_p50_ms\ttyping_p95_ms\ttyping_top_p50_ms\tjank_pct\tfling_frames\tjank_1667_typing_scroll_pct\tframes\tkeystrokes\tdebuggable\tfile_bytes\tdevice\tapi\thost_load"
     }
 }
 
