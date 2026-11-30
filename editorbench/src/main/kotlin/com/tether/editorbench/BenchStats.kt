@@ -30,6 +30,50 @@ object BenchStats {
     fun keyToFrameEndMs(startNs: Long, intendedVsyncNs: Long, totalNs: Long): Double = nsToMs(intendedVsyncNs + totalNs - startNs)
 
     fun nsToMs(ns: Long): Double = ns / 1_000_000.0
+
+    /** How many of [frameNs] are over [budgetNs] (the janky frames themselves, for pooling several runs). */
+    fun jankyFrames(frameNs: List<Long>, budgetNs: Long): Int = frameNs.count { it > budgetNs }
+
+    /** The fling phase is 6 s of chained swipes (the bar's S1 window). */
+    const val FLING_SECONDS = 6.0
+
+    /**
+     * The fling must have moved the document at least this many LINES: half of the platform's maximum fling velocity
+     * ([maxFlingPxPerS], ViewConfiguration.scaledMaximumFlingVelocity) held for [seconds], in rows of [rowPx] px, with
+     * [rowsPerLine] rows per document line (a long line wraps into several rows).
+     */
+    fun flingThresholdLines(maxFlingPxPerS: Float, seconds: Double, rowPx: Double, rowsPerLine: Double): Double =
+        0.5 * maxFlingPxPerS * seconds / (rowPx * rowsPerLine)
+
+    /** True when the first visible line moved down by at least [thresholdLines]; a fling that did not move the document is false. */
+    fun flingScrolled(firstLineBefore: Int, firstLineAfter: Int, thresholdLines: Double): Boolean =
+        firstLineAfter - firstLineBefore >= thresholdLines
+
+    /** The 0-based middle line of a document of [lineCount] lines (the bar types at the middle line). */
+    fun middleLine(lineCount: Int): Int = lineCount / 2
+
+    /** The text offset of the first character of the 0-based [line]; -1 when the text has fewer lines. */
+    fun lineStartOffset(text: String, line: Int): Int {
+        var start = 0
+        repeat(line) {
+            val nl = text.indexOf('\n', start)
+            if (nl < 0) return -1
+            start = nl + 1
+        }
+        return if (start <= text.length) start else -1
+    }
+
+    /** Length of the 0-based [line] without its line break; -1 when the text has fewer lines. */
+    fun lineLength(text: String, line: Int): Int {
+        val start = lineStartOffset(text, line)
+        if (start < 0) return -1
+        val nl = text.indexOf('\n', start)
+        return (if (nl < 0) text.length else nl) - start
+    }
+
+    /** The phase a frame belongs to: the last mark at or before its intended vsync ([marks] sorted by time); "setup" before the first. */
+    fun phaseOf(marks: List<Pair<Long, String>>, vsyncNs: Long): String =
+        marks.lastOrNull { it.first <= vsyncNs }?.second ?: "setup"
 }
 
 /** One run's numbers: one line of JSON ([toJson]) or tab-separated ([toTsv], columns in [TSV_HEADER]). */
@@ -41,6 +85,16 @@ data class BenchRun(
     val typingTopP50Ms: Double,
     val jankPct: Double,
     val flingFrames: Int,
+    val flingJankyFrames: Int,
+    val flingFirstLineBefore: Int,
+    val flingFirstLineAfter: Int,
+    val flingLastLineAfter: Int,
+    val flingThresholdLines: Double,
+    val flingRowsPerLine: Double,
+    val imeVisibleAtFling: Boolean,
+    val midLine: Int,
+    val midTypedLine: Int,
+    val midCharsLanded: Int,
     val jank1667TypingScrollPct: Double,
     val frames: Int,
     val keystrokes: Int,
@@ -55,17 +109,22 @@ data class BenchRun(
     fun toJson(): String =
         "{\"first_editable_ms\":${f(firstEditableMs)},\"first_editable_warm_ms\":${f(firstEditableWarmMs)}," +
             "\"typing_p50_ms\":${f(typingP50Ms)},\"typing_p95_ms\":${f(typingP95Ms)},\"typing_top_p50_ms\":${f(typingTopP50Ms)}," +
-            "\"jank_pct\":${f(jankPct)},\"fling_frames\":$flingFrames,\"jank_1667_typing_scroll_pct\":${f(jank1667TypingScrollPct)}," +
+            "\"jank_pct\":${f(jankPct)},\"fling_frames\":$flingFrames,\"fling_janky_frames\":$flingJankyFrames," +
+            "\"fling_first_line_before\":$flingFirstLineBefore,\"fling_first_line_after\":$flingFirstLineAfter,\"fling_last_line_after\":$flingLastLineAfter," +
+            "\"fling_scroll_lines\":${flingFirstLineAfter - flingFirstLineBefore},\"fling_threshold_lines\":${f(flingThresholdLines)},\"fling_rows_per_line\":${f(flingRowsPerLine)}," +
+            "\"ime_visible_at_fling\":$imeVisibleAtFling,\"mid_line\":$midLine,\"mid_typed_line\":$midTypedLine,\"mid_chars_landed\":$midCharsLanded," +
+            "\"jank_1667_typing_scroll_pct\":${f(jank1667TypingScrollPct)}," +
             "\"frames\":$frames,\"keystrokes\":$keystrokes,\"debuggable\":$debuggable,\"file_bytes\":$fileBytes," +
             "\"device\":\"${device.replace("\"", "'")}\",\"api\":$api,\"host_load\":\"${hostLoad.replace("\"", "'")}\"}"
 
     fun toTsv(): String = listOf(
         f(firstEditableMs), f(firstEditableWarmMs), f(typingP50Ms), f(typingP95Ms), f(typingTopP50Ms), f(jankPct),
-        flingFrames, f(jank1667TypingScrollPct), frames, keystrokes, debuggable, fileBytes, device, api, hostLoad,
+        flingFrames, flingJankyFrames, flingFirstLineBefore, flingFirstLineAfter, flingLastLineAfter, f(flingThresholdLines), f(flingRowsPerLine),
+        imeVisibleAtFling, midLine, midTypedLine, midCharsLanded, f(jank1667TypingScrollPct), frames, keystrokes, debuggable, fileBytes, device, api, hostLoad,
     ).joinToString("\t")
 
     companion object {
-        const val TSV_HEADER = "first_editable_ms\tfirst_editable_warm_ms\ttyping_p50_ms\ttyping_p95_ms\ttyping_top_p50_ms\tjank_pct\tfling_frames\tjank_1667_typing_scroll_pct\tframes\tkeystrokes\tdebuggable\tfile_bytes\tdevice\tapi\thost_load"
+        const val TSV_HEADER = "first_editable_ms\tfirst_editable_warm_ms\ttyping_p50_ms\ttyping_p95_ms\ttyping_top_p50_ms\tjank_pct\tfling_frames\tfling_janky_frames\tfling_first_line_before\tfling_first_line_after\tfling_last_line_after\tfling_threshold_lines\tfling_rows_per_line\time_visible_at_fling\tmid_line\tmid_typed_line\tmid_chars_landed\tjank_1667_typing_scroll_pct\tframes\tkeystrokes\tdebuggable\tfile_bytes\tdevice\tapi\thost_load"
     }
 }
 
