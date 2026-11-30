@@ -39,8 +39,10 @@ class FileEditorGutterTest {
     @get:Rule val rule = createComposeRule()
 
     private val path = "$ROOT/app.log"
-    private val lines = 600
+    private val lines = 2000
     private val text = (0 until lines).joinToString("\n", postfix = "\n") { "row " + it.toString().padStart(4, '0') + " abcdefghij" }
+
+    private var state: FileEditorState? = null
 
     private fun open(): FileEditorState {
         val files = FakeFiles()
@@ -56,6 +58,7 @@ class FileEditorGutterTest {
         rule.waitUntil(20_000) { state.phase == EditorPhase.Ready }
         rule.waitForIdle()
         check(state.document!!.blockCount >= 3) { "the fixture must be several blocks" }
+        this.state = state
         return state
     }
 
@@ -65,6 +68,11 @@ class FileEditorGutterTest {
 
     /** Scrolls so the join before block [i] is on screen with a few rows of block i-1 above it. */
     private fun showJoin(i: Int) {
+        // The caret goes to the block first: the editor keeps the caret row in view, so a caret left at the top would pull the list back.
+        val doc = checkNotNull(state).document!!
+        doc.placeCaret(doc.blockStart(i))
+        state!!.touch()
+        rule.waitForIdle()
         rule.onNodeWithTag(FileEditorTags.Body).performScrollToIndex(i)
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorTags.Body).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -400f) }
@@ -104,12 +112,14 @@ class FileEditorGutterTest {
         val state = open()
         val doc = state.document!!
         showJoin(1)
-        doc.placeCaret(doc.blockStart(1))
         doc.paste("NEW-A\nNEW-B\n")
         state.touch()
         rule.waitForIdle()
         assertTrue(doc.blockText(1).startsWith("NEW-A\nNEW-B\n"))
         assertEquals(doc.blockText(1).removeSuffix("\n"), fieldText(1).removeSuffix("\n"))
+        // The rendered rows follow the new text too (the gutter draws one number per line of the field's layout).
+        assertEquals(doc.blockText(1).removeSuffix("\n").count { it == '\n' } + 1, gutter(1).size)
+        assertEquals("201", gutter(1).first())
     }
 
     @Test fun theMetaLineKeepsTheThousandsSeparator() {

@@ -480,7 +480,7 @@ private fun BlockRow(
     state: FileEditorState,
     doc: EditorDocument,
     i: Int,
-    @Suppress("UNUSED_PARAMETER") revision: Int,
+    revision: Int,
     style: TextStyle,
     gutterStyle: TextStyle,
     gutterWidth: androidx.compose.ui.unit.Dp,
@@ -488,7 +488,8 @@ private fun BlockRow(
 ) {
     val t = LocalTetherTokens.current
     val measurer = rememberTextMeasurer()
-    val text = doc.blockText(i)
+    // The revision keys the block's text: a parameter that is never read is left out of Compose's change check, and the row would not redraw after an edit.
+    val text = remember(revision, doc.blockId(i)) { doc.blockText(i) }
     val start = doc.blockStart(i)
     // A block that ends in a line break would draw one empty layout row for it, and that row is not in the file: it is hidden
     // (the last block keeps its own, where a caret really can sit after the final break).
