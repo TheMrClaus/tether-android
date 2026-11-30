@@ -102,6 +102,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -143,6 +144,8 @@ internal fun editorTextStyle(): TextStyle {
         fontFamily = LocalTetherTypography.current.mono,
         fontSize = 14.sp,
         lineHeight = 24.sp,
+        // No trim: every row of every block keeps its full 24 sp, so the pitch stays steady across a block join.
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None),
         color = t.white,
         fontFeatureSettings = "liga 0, calt 0",
         textDirection = TextDirection.Ltr,

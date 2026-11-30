@@ -157,4 +157,21 @@ class FileEditorFindScreenshotTest {
         }
         rule.shoot("file-editor-longline", TetherSkin.Studio, before = scroll) { FileEditorScreen(state, onClose = {}, showKeys = false) }
     }
+
+    @Test fun joinAtLineBreak() {
+        val text = (0 until 2000).joinToString("\n", postfix = "\n") { "row " + it.toString().padStart(4, '0') + " abcdefghij" }
+        val state = open("$ROOT/app.log", "app.log", text)
+        val doc = state.document!!
+        check(doc.blockCount >= 3) { "the file must be several blocks" }
+        doc.placeCaret(doc.blockStart(1))
+        state.touch()
+        // The join before block 1 sits at a line break, five rows down: the rows keep one 24 dp pitch and each number stays on its row.
+        val scroll = {
+            rule.onNodeWithTag(FileEditorTags.Body).performScrollToIndex(1)
+            rule.waitForIdle()
+            rule.onNodeWithTag(FileEditorTags.Body).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -5 * 24 * 2.625f) }
+            rule.waitForIdle()
+        }
+        rule.shoot("file-editor-join", TetherSkin.Studio, before = scroll) { FileEditorScreen(state, onClose = {}, showKeys = false) }
+    }
 }
