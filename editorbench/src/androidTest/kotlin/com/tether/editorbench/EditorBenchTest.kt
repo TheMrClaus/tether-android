@@ -147,17 +147,27 @@ class EditorBenchTest {
         return out
     }
 
-    /** One fast upward swipe inside [body]: a 32 ms drag from 85 % to 15 % of its height with real-time events, released at the platform's maximum fling velocity. */
-    private fun swipeUp(activity: ComponentActivity, body: Rect) {
+    /**
+     * One fast upward swipe inside [body]: DOWN, 8 MOVEs and UP dispatched back to back in ONE UI-thread block, with synthetic
+     * event times `down + 4 ms x i` (a 32 ms drag from 85 % to 15 % of the height, whatever the main thread was busy with, so the
+     * velocity tracker sees a clean fast drag). Returns the wall ms the block took (DOWN to UP) and the ms from the post to its end.
+     * The release velocity is NOT assumed to be the platform's maximum: the per-swipe wall times are logged.
+     */
+    private fun swipeUp(activity: ComponentActivity, body: Rect): Pair<Double, Double> {
         val x = body.left + body.width / 2; val y0 = body.top + body.height * 0.85f; val y1 = body.top + body.height * 0.15f; val steps = 8
-        val down = SystemClock.uptimeMillis()
-        onUi { activity.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y0, 0)) }
-        for (i in 1..steps) {
-            Thread.sleep(4)
-            val y = y0 + (y1 - y0) * i / steps
-            onUi { activity.dispatchTouchEvent(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y, 0)) }
+        val posted = System.nanoTime()
+        val blockMs = onUi {
+            val t0 = System.nanoTime()
+            val down = SystemClock.uptimeMillis()
+            activity.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y0, 0))
+            for (i in 1..steps) {
+                val y = y0 + (y1 - y0) * i / steps
+                activity.dispatchTouchEvent(MotionEvent.obtain(down, down + 4L * i, MotionEvent.ACTION_MOVE, x, y, 0))
+            }
+            activity.dispatchTouchEvent(MotionEvent.obtain(down, down + 4L * steps, MotionEvent.ACTION_UP, x, y1, 0))
+            (System.nanoTime() - t0) / 1e6
         }
-        onUi { activity.dispatchTouchEvent(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y1, 0)) }
+        return blockMs to (System.nanoTime() - posted) / 1e6
     }
 
     private class Rect(val left: Float, val top: Float, val width: Float, val height: Float)
@@ -288,8 +298,9 @@ class EditorBenchTest {
             mark("fling")
             val tFling = System.nanoTime()
             var swipes = 0
+            val swipeBlockMs = ArrayList<Double>(); val swipeWallMs = ArrayList<Double>()
             while (System.nanoTime() - tFling < 6_000_000_000L) {
-                swipeUp(activity, body); swipes++
+                swipeUp(activity, body).let { swipeBlockMs += it.first; swipeWallMs += it.second }; swipes++
                 val next = tFling + swipes * 250_000_000L
                 val wait = (next - System.nanoTime()) / 1_000_000L
                 if (wait > 0) Thread.sleep(wait)
@@ -320,21 +331,20 @@ class EditorBenchTest {
             var midTypedLine = -1
             var midSeen: Seen? = null
             val mid: List<Double>
-            if (scrolled) {
-                onUi { doc.placeCaret(midOffset); state.caretMoved() }
+            // Runs whether or not the fling scrolled (the asserts are at the end): the caret goes to the middle line, which scrolls the list there.
+            onUi { doc.placeCaret(midOffset); state.caretMoved() }
+            val caretLive = runCatching {
                 waitFor(10_000) { onUi { doc.lineOf(doc.focus) } == midLine && runCatching { seen(activity, doc).focusedBlockLive }.getOrDefault(false) }
-                Thread.sleep(1000)
-                awaitAfter(System.nanoTime(), activity, nudgeMs = 20)
-                midSeen = seen(activity, doc)
-                mark("type-mid")
-                mid = type(activity, 10, 50)
-                mark("shot")
-                midTypedLine = onUi { doc.lineOf(doc.focus) }
-                landed = onUi { if (doc.focus == midOffset + 60 && doc.slice(midOffset, midOffset + 60) == "a".repeat(60)) 60 else 0 }
-                shot("type-mid")
-            } else {
-                mid = emptyList()
-            }
+            }.isSuccess
+            Thread.sleep(1000)
+            awaitAfter(System.nanoTime(), activity, nudgeMs = 20)
+            midSeen = runCatching { seen(activity, doc) }.getOrNull()
+            mark("type-mid")
+            mid = type(activity, 10, 50)
+            mark("shot")
+            midTypedLine = onUi { doc.lineOf(doc.focus) }
+            landed = onUi { if (doc.focus == midOffset + 60 && doc.slice(midOffset, midOffset + 60) == "a".repeat(60)) 60 else 0 }
+            shot("type-mid")
             Thread.sleep(300)
 
             val snapshot = synchronized(frames) { frames.toList() }
@@ -375,6 +385,8 @@ class EditorBenchTest {
                 "EDITORBENCH",
                 "FLING swipes=$swipes seconds=${(tEnd - tFling) / 1e9} body=${body.top}+${body.height} maxFlingPxPerS=$maxFling rowPx=$rowPx " +
                     "firstLine before=${before.firstLine} afterFling=${afterFling.firstLine} afterTail=${afterTail.firstLine} lastLineAfterTail=${afterTail.lastLine} " +
+                    "tailLines=${afterTail.firstLine - afterFling.firstLine} swipeBlockMs=${swipeBlockMs.joinToString(",") { "%.1f".format(it) }} " +
+                    "swipeWallMs=${swipeWallMs.joinToString(",") { "%.1f".format(it) }} caretLive=$caretLive " +
                     "thresholdLines=$threshold midVisible=${midSeen?.firstLine}..${midSeen?.lastLine} midTypedBefore='${typedBefore.take(20)}'",
             )
             ht.quitSafely()
