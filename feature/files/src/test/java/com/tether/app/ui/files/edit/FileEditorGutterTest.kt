@@ -108,6 +108,19 @@ class FileEditorGutterTest {
         assertEquals((doc.blockText(0).count { it == '\n' }).toString(), gutter(0).last())
     }
 
+    @Test fun aLineBreakTypedInOneBlockRenumbersAVisibleNextBlockAtOnce() {
+        val state = open()
+        val doc = state.document!!
+        showJoin(1)
+        // A line break typed in block 0 while block 1 is composed and on screen.
+        doc.placeCaret(doc.blockStart(1) - 3)
+        doc.paste("\n")
+        state.touch()
+        rule.waitForIdle()
+        assertEquals((doc.firstLine(1) + 1).toString(), gutter(1).first())
+        assertEquals(doc.blockText(1).removeSuffix("\n"), fieldText(1).removeSuffix("\n"))
+    }
+
     @Test fun aMultiLineInsertTheDocumentMovesIntoTheNextBlockShowsAtOnce() {
         val state = open()
         val doc = state.document!!
