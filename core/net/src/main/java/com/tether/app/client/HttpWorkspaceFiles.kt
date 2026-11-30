@@ -236,6 +236,54 @@ class HttpWorkspaceFiles(
 
     // ------------------------------------------------------------------
 
+    // File editor
+
+    override suspend fun editRoute(): EditRoute {
+        val result = call(FilesCopy.FILE_FALLBACK, { route("/api/files/edit").head() }) { response ->
+            FilesResult.Ok(
+                when {
+                    response.code == 204 || response.code == 200 -> EditRoute.Present
+                    response.code == 404 -> EditRoute.Absent
+                    else -> EditRoute.Unknown
+                },
+            )
+        }
+        return when (result) {
+            is FilesResult.Ok -> result.value
+            is FilesResult.Failed -> EditRoute.Unknown
+        }
+    }
+
+    override suspend fun readForEdit(path: String): EditOpen {
+        val result = call(FileEditCopy.OPEN_NETWORK, { route("/api/files/edit", "path" to path).header("Accept", "application/json") }, streaming = true) { response ->
+            val text = readCapped(response, EDIT_BODY_CAP)
+            FilesResult.Ok(FileEditWire.parseOpen(response.code, text))
+        }
+        return when (result) {
+            is FilesResult.Ok -> result.value
+            is FilesResult.Failed -> EditOpen.Error(if (result.message == FilesCopy.UNREACHABLE) FileEditCopy.OPEN_NETWORK else result.message)
+        }
+    }
+
+    override suspend fun saveEdit(path: String, bytes: ByteArray, base: String?, force: String?, create: Boolean, bom: Boolean?): EditSave {
+        if (bytes.size > MAX_EDIT_BYTES) return EditSave.TooLarge(FileEditCopy.TOO_LARGE)
+        val query = buildList {
+            add("path" to path)
+            if (!base.isNullOrEmpty()) add("base" to base)
+            if (!force.isNullOrEmpty()) add("force" to force)
+            if (create) add("create" to "1")
+            if (bom != null) add("bom" to if (bom) "1" else "0")
+        }.toTypedArray()
+        val body = bytes.toRequestBody(OCTET_STREAM)
+        val result = call(FileEditCopy.NETWORK, { route("/api/files/save", *query).header("Accept", "application/json").put(body) }, streaming = true) { response ->
+            FilesResult.Ok(FileEditWire.parseSave(response.code, readCapped(response, ERROR_BODY_CAP), bytes.size))
+        }
+        return when (result) {
+            is FilesResult.Ok -> result.value
+            is FilesResult.Failed -> EditSave.Error(if (result.message == FilesCopy.UNREACHABLE) FileEditCopy.NETWORK else result.message)
+        }
+    }
+
     private suspend fun postJson(route: String, fallback: String, vararg fields: Pair<String, String>): FilesResult<WorkspaceMutation> {
         val body = buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString().toRequestBody(JSON)
         return call(fallback, { route(route).header("Accept", "application/json").post(body) }) { mutation(it, fallback) }
@@ -388,6 +436,9 @@ class HttpWorkspaceFiles(
         private val OCTET_STREAM = "application/octet-stream".toMediaType()
         private const val COPY_CHUNK = 64 * 1024
         private const val ERROR_BODY_CAP = 16L * 1024L
+
+        /** The edit read's JSON body: a 5 MiB text escaped, with room. */
+        private const val EDIT_BODY_CAP = 48L * 1024L * 1024L
 
         private fun sameOrigin(a: HttpUrl, b: HttpUrl) = a.scheme == b.scheme && a.host == b.host && a.port == b.port
 

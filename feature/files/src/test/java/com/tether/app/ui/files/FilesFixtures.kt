@@ -134,6 +134,34 @@ class FakeFiles : WorkspaceFiles {
         return FilesResult.Ok(RangeRead(ByteArray(count) { ((offset + it) % 251).toByte() }, size, rangeOrigin))
     }
 
+    // File editor: what the edit routes answer (scripted), and what reached them.
+    var editRouteAnswer = com.tether.app.client.EditRoute.Unknown
+    var editRouteAsks = 0
+    val editOpens = mutableMapOf<String, com.tether.app.client.EditOpen>()
+    val editSaves = ArrayDeque<com.tether.app.client.EditSave>()
+
+    /** Every save as it arrived: path, the exact body, and the `base` token. */
+    class SavedEdit(val path: String, val body: ByteArray, val base: String?, val bom: Boolean?, val force: String? = null, val create: Boolean = false)
+    val savedEdits = mutableListOf<SavedEdit>()
+
+    /** Paths that exist already, as `exists` answers them (the Save a copy name check). */
+    val takenPaths = mutableSetOf<String>()
+
+    override suspend fun exists(paths: List<String>): FilesResult<List<Boolean?>> = FilesResult.Ok(paths.map { it in takenPaths })
+
+    override suspend fun editRoute(): com.tether.app.client.EditRoute = editRouteAnswer.also { editRouteAsks++ }
+
+    override suspend fun readForEdit(path: String): com.tether.app.client.EditOpen {
+        enter("readForEdit", path)
+        return editOpens[path] ?: com.tether.app.client.EditOpen.Error("That file could not be opened.")
+    }
+
+    override suspend fun saveEdit(path: String, bytes: ByteArray, base: String?, force: String?, create: Boolean, bom: Boolean?): com.tether.app.client.EditSave {
+        enter("saveEdit", path)
+        savedEdits += SavedEdit(path, bytes, base, bom, force, create)
+        return editSaves.removeFirstOrNull() ?: com.tether.app.client.EditSave.Ok("f".repeat(64), bytes.size.toLong(), "1", 420, false, path)
+    }
+
     /** The byte cap each [download] was asked for, in order. */
     val downloadCaps = mutableListOf<Long>()
 
