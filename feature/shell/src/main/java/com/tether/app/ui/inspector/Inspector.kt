@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.ServiceOpenSource
+import com.tether.app.client.gitPanelSupported
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.ui.chat.CustomTabLinkOpener
@@ -216,6 +217,8 @@ fun ColumnScope.Inspector(
     onWorktreeLogs: (name: String) -> Unit = {},
     /** T8.5 (dashboard.tsx:1461, repository-panel.tsx:42/46): "commitMessage" | "pullRequest" for this session. */
     onRequestDraft: (draftKind: String) -> Unit = {},
+    /** GH #311: the git panel's host. Null = the band as it was (no git panel, no notice). */
+    git: GitPanelSource? = null,
 ) {
     Column(Modifier.fillMaxWidth().testTag(InspectorTags.Root)) {
         HeaderBlock(model.identity, model.header)
@@ -234,7 +237,7 @@ fun ColumnScope.Inspector(
             McpHealthCard(servers, "Plugins", compact = false, count = { n -> "$n loaded" })
         }
         model.tokens?.let { TokensBandView(it) }
-        model.repository?.let { RepositoryPanel(it, fileDiffs, onRequestFileDiff, onRefreshChangeRequest, onRequestDraft) }
+        model.repository?.let { RepositoryPanel(it, fileDiffs, onRequestFileDiff, onRefreshChangeRequest, onRequestDraft, git) }
         model.services?.let { ServicesCard(it, serviceOpener, serviceOpen, onWorktreeScript, onWorktreeLogs) }
         if (model.codexNotices.isNotEmpty()) {
             Column(
@@ -1000,14 +1003,18 @@ private fun TiDisclosure(
 
 /** repository-panel.tsx, flattened into the band rhythm (telemetry-panel.css 327-328). */
 @Composable
-private fun RepositoryPanel(
+internal fun RepositoryPanel(
     repo: RepositorySection,
     fileDiffs: Map<String, ServerMessage.GitDiffFile>?,
     onRequestFileDiff: (String) -> Unit,
     onRefresh: () -> Unit,
     onRequestDraft: (String) -> Unit,
+    git: GitPanelSource? = null,
 ) {
     val t = LocalTetherTokens.current
+    // GH #311: a server that answers the git frames gets the panel, for every session (view-only included); an older one the
+    // read view below with its notice.
+    val panel = git?.takeIf { gitPanelSupported(it.protocol) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -1017,15 +1024,28 @@ private fun RepositoryPanel(
             .semantics { contentDescription = "Repository" }
             .testTag(InspectorTags.Repository),
     ) {
-        Text("REPOSITORY", style = capsStyle(0.66f), color = t.muted, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() }.originalWords("Repository"))
-        repo.branch?.let { branch ->
-            RepoLine(TetherIcons.GitBranch, listOf(branch), repo.divergence, code = true)
+        val legacyHead: @Composable () -> Unit = {
+            Text("REPOSITORY", style = capsStyle(0.66f), color = t.muted, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() }.originalWords("Repository"))
+            repo.branch?.let { branch ->
+                RepoLine(TetherIcons.GitBranch, listOf(branch), repo.divergence, code = true)
+            }
         }
-        if (repo.canDraft) DraftActions(onRequestDraft)
+        if (panel != null) {
+            GitPanelBand(panel, fallback = legacyHead)
+            // The commit message is drafted in the commit box; the pull request draft stays a key here.
+            if (repo.canDraft) DraftActions(onRequestDraft, commitMessage = false, modifier = Modifier.padding(top = t.css.spaceMd))
+        } else {
+            legacyHead()
+            if (git != null && git.protocol != null) GitOldServerNotice(Modifier.padding(bottom = t.css.spaceMd))
+            if (repo.canDraft) DraftActions(onRequestDraft)
+        }
         repo.pullRequest?.let { pr -> PullRequestRow(pr, onRefresh) }
-        repo.changes?.let { diff ->
+        // With the panel the working tree is drawn above, so this list is the committed side only (repository-panel.tsx:65-70).
+        val changes = if (panel != null) repo.changes?.let { it.copy(uncommitted = emptyList()) } else repo.changes
+        changes?.let { diff ->
             var open by rememberSaveable { mutableStateOf(false) }
-            TiDisclosure("Changes", open, { open = !open }, Modifier.testTag(InspectorTags.Changes), count = repo.changesCount, rule = t.line) {
+            val count = if (panel != null) "${diff.committed.size} ${if (diff.committed.size == 1) "file" else "files"}" else repo.changesCount
+            TiDisclosure(if (panel != null) "Committed on this branch" else "Changes", open, { open = !open }, Modifier.testTag(InspectorTags.Changes), count = count, rule = t.line) {
                 Spacer(Modifier.padding(top = t.css.spaceXs))
                 GitChangesCard(diff, fileDiffs, onRequestFile = onRequestFileDiff)
             }
@@ -1093,18 +1113,20 @@ private fun PullRequestRow(pr: PullRequestLine, onRefresh: () -> Unit) {
  * opens the shell's metadata draft panel.
  */
 @Composable
-private fun DraftActions(onRequestDraft: (String) -> Unit) {
+private fun DraftActions(onRequestDraft: (String) -> Unit, commitMessage: Boolean = true, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(bottom = t.css.spaceMd)
             .semantics { contentDescription = "Generate a draft" }
             .testTag(InspectorTags.DraftActions),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
-        DraftKey(TetherIcons.GitCommitHorizontal, "Draft commit message", "From staged changes", Modifier.testTag(InspectorTags.DraftCommitMessage)) {
-            onRequestDraft("commitMessage")
+        if (commitMessage) {
+            DraftKey(TetherIcons.GitCommitHorizontal, "Draft commit message", "From staged changes", Modifier.testTag(InspectorTags.DraftCommitMessage)) {
+                onRequestDraft("commitMessage")
+            }
         }
         DraftKey(TetherIcons.GitPullRequest, "Draft pull request", "Title and description to review", Modifier.testTag(InspectorTags.DraftPullRequest)) {
             onRequestDraft("pullRequest")

@@ -506,6 +506,87 @@ sealed interface ClientMessage {
         }
     }
 
+    // ---- Git panel (v177, GH #311) ----------------------------------------------------
+
+    data class GitStatusRequest(val sessionId: String, val requestId: String? = null) : ClientMessage {
+        override fun toJsonObject() = frame("git-status") {
+            put("sessionId", sessionId)
+            opt("requestId", requestId)
+        }
+    }
+
+    data class GitBranchesRequest(val sessionId: String, val requestId: String? = null) : ClientMessage {
+        override fun toJsonObject() = frame("git-branches") {
+            put("sessionId", sessionId)
+            opt("requestId", requestId)
+        }
+    }
+
+    /** [side]: "staged" | "unstaged"; [limit]: 1..5000 hunks. */
+    data class GitHunksRequest(val sessionId: String, val path: String, val side: String, val limit: Int? = null, val requestId: String? = null) : ClientMessage {
+        override fun toJsonObject() = frame("git-hunks") {
+            put("sessionId", sessionId)
+            put("path", path)
+            put("side", side)
+            if (limit != null) put("limit", limit)
+            opt("requestId", requestId)
+        }
+    }
+
+    /** One hunk by position and hash; the client never sends patch text. */
+    data class GitHunkRef(val path: String, val side: String, val index: Int, val hash: String)
+
+    /**
+     * One git write (owner-grade): [action] is stage | unstage | discard | commit | switch | create | fetch | pull | push. Only the keys an
+     * action uses are written: [paths] or [all] ("unstaged" | "untracked" | "staged") or [hunk] for stage / unstage, [path] for discard,
+     * [message] for commit, [name] (and [switchTo]) for switch / create, [remote] for a push that has none to pick.
+     */
+    data class GitWrite(
+        val sessionId: String,
+        val requestId: String,
+        val action: String,
+        val paths: List<String>? = null,
+        val all: String? = null,
+        val hunk: GitHunkRef? = null,
+        val path: String? = null,
+        val message: String? = null,
+        val name: String? = null,
+        val switchTo: Boolean? = null,
+        val remote: String? = null,
+    ) : ClientMessage {
+        override fun toJsonObject() = frame("git-write") {
+            put("sessionId", sessionId)
+            put("requestId", requestId)
+            put("action", action)
+            if (paths != null) put("paths", buildJsonArray { paths.forEach { add(JsonPrimitive(it)) } })
+            opt("all", all)
+            if (hunk != null) {
+                put(
+                    "hunk",
+                    buildJsonObject {
+                        put("path", hunk.path)
+                        put("side", hunk.side)
+                        put("index", hunk.index)
+                        put("hash", hunk.hash)
+                    },
+                )
+            }
+            opt("path", path)
+            opt("message", message)
+            opt("name", name)
+            if (switchTo != null) put("switch", switchTo)
+            opt("remote", remote)
+        }
+    }
+
+    /** Interrupts the commit, fetch, pull or push that carries [requestId] (like Ctrl+C in a terminal). */
+    data class GitStop(val sessionId: String, val requestId: String) : ClientMessage {
+        override fun toJsonObject() = frame("git-stop") {
+            put("sessionId", sessionId)
+            put("requestId", requestId)
+        }
+    }
+
     data class DismissNotice(val sessionId: String, val dismissKey: String) : ClientMessage {
         override fun toJsonObject() = frame("dismiss-notice") {
             put("sessionId", sessionId)
@@ -1278,6 +1359,27 @@ private object ClientDecoders {
         "queue-remove" to { r -> ClientMessage.QueueRemove(r.str("sessionId"), r.str("queueId")) },
         "interrupt" to { r -> ClientMessage.Interrupt(r.str("sessionId"), r.o.boolTrue("stopBackground"), r.o.str("queueId")) },
         "queue-steer" to { r -> ClientMessage.QueueSteer(r.str("sessionId"), r.str("queueId")) },
+        "git-status" to { r -> ClientMessage.GitStatusRequest(r.str("sessionId"), r.o.str("requestId")) },
+        "git-branches" to { r -> ClientMessage.GitBranchesRequest(r.str("sessionId"), r.o.str("requestId")) },
+        "git-hunks" to { r ->
+            ClientMessage.GitHunksRequest(r.str("sessionId"), r.str("path"), r.str("side"), r.o.long("limit")?.toInt(), r.o.str("requestId"))
+        },
+        "git-write" to { r ->
+            ClientMessage.GitWrite(
+                sessionId = r.str("sessionId"),
+                requestId = r.str("requestId"),
+                action = r.str("action"),
+                paths = r.o.strList("paths"),
+                all = r.o.str("all"),
+                hunk = r.nested("hunk")?.let { h -> ClientMessage.GitHunkRef(h.str("path"), h.str("side"), h.int("index"), h.str("hash")) },
+                path = r.o.str("path"),
+                message = r.o.str("message"),
+                name = r.o.str("name"),
+                switchTo = r.o.boolOrNull("switch"),
+                remote = r.o.str("remote"),
+            )
+        },
+        "git-stop" to { r -> ClientMessage.GitStop(r.str("sessionId"), r.str("requestId")) },
         "browser-profiles" to { r -> ClientMessage.BrowserProfiles(r.str("action"), r.str("requestId"), r.o.str("name"), r.o.str("profileId")) },
         "dismiss-notice" to { r -> ClientMessage.DismissNotice(r.str("sessionId"), r.str("dismissKey")) },
         "rate-limit-resume" to { r -> ClientMessage.RateLimitResume(r.str("sessionId"), r.long("resetsAt"), r.str("action")) },

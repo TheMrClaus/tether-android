@@ -63,6 +63,21 @@ fun ColumnScope.InspectorHost(
     val model = remember(session, providers, view, runs, selected[session.id], replies, now, origin, expiry, metadataGeneration, handoverV151) {
         inspectorModel(session, providers, view, runs, selected[session.id], replies, ReadingEnv.current(), origin, metadataGeneration, handoverV151)
     }
+    // GH #311: the git panel's host. The panel is offered from protocol 177 for every session, a view-only one included.
+    val gitApi = remember(vm.client, session.id) { vm.client.gitPanel(session.id) }
+    val git = remember(gitApi, session.cwd, session.worktree?.branch, session.status, session.readOnly, diffs[session.id], metadataGeneration, protocol) {
+        GitPanelSource(
+            api = gitApi,
+            protocol = protocol,
+            repoName = session.cwd.trimEnd('/').substringAfterLast('/').ifEmpty { "repository" },
+            isolatedBranch = session.worktree?.branch?.takeIf { it.isNotEmpty() },
+            working = session.status == "active",
+            refreshKey = diffs[session.id],
+            draftEnabled = metadataGeneration && !session.readOnly,
+            onPushed = { vm.client.requestChangeRequest(session.id, refresh = true) },
+            knownBranch = session.metrics?.gitBranch?.takeIf { it.isNotEmpty() } ?: session.worktree?.branch?.takeIf { it.isNotEmpty() },
+        )
+    }
     Inspector(
         model = model,
         state = view,
@@ -77,6 +92,7 @@ fun ColumnScope.InspectorHost(
         onWorktreeLogs = { name -> vm.client.requestWorktreeLogs(session.id, name) },
         // T8.5 dashboard.tsx:1461 `onRequestDraft: requestDraft`, for this session.
         onRequestDraft = { kind -> vm.client.requestMetadataDraft(kind, session.id) },
+        git = git,
     )
 }
 

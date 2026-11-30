@@ -409,6 +409,61 @@ sealed interface ServerMessage {
         val profiles: List<BrowserProfileInfo> = emptyList(),
     ) : ServerMessage
 
+    // Git panel (v177, GH #311): the answers to the panel's requests, to the asking socket only. [ok] is true only for a literal `true`;
+    // a refusal carries [code] (a plain string: an unknown one is shown by its [message]) and the server's own sentence.
+
+    data class GitStatus(
+        val sessionId: String,
+        val requestId: String? = null,
+        val ok: Boolean,
+        val code: String? = null,
+        val message: String? = null,
+        val status: com.tether.app.protocol.model.GitPanelStatus? = null,
+    ) : ServerMessage
+
+    data class GitBranches(
+        val sessionId: String,
+        val requestId: String? = null,
+        val ok: Boolean,
+        val code: String? = null,
+        val message: String? = null,
+        val branches: com.tether.app.protocol.model.GitBranchList? = null,
+    ) : ServerMessage
+
+    /** [wholeFile]: why a file has no hunk buttons ("conflicted" | "untracked" | "binary" | "renamed" | "submodule" | "mode" | "deleted"), null when it has hunks. */
+    data class GitHunks(
+        val sessionId: String,
+        val requestId: String? = null,
+        val ok: Boolean,
+        val code: String? = null,
+        val message: String? = null,
+        val path: String? = null,
+        val side: String? = null,
+        val hunks: List<com.tether.app.protocol.model.GitPanelHunk>? = null,
+        val total: Int? = null,
+        val wholeFile: String? = null,
+        val modes: com.tether.app.protocol.model.GitFileModes? = null,
+        val preview: List<String>? = null,
+    ) : ServerMessage
+
+    /** The answer to one `git-write`: the fresh [status] on success, [code] / [message] / git's own [output] on a refusal; [hook] names the commit hook that refused. */
+    data class GitResult(
+        val sessionId: String,
+        val requestId: String,
+        val ok: Boolean,
+        val code: String? = null,
+        val message: String? = null,
+        val output: String? = null,
+        val hook: String? = null,
+        val commit: com.tether.app.protocol.model.GitCommitInfo? = null,
+        val switched: com.tether.app.protocol.model.GitSwitched? = null,
+        val fetched: com.tether.app.protocol.model.GitFetched? = null,
+        val pulled: com.tether.app.protocol.model.GitPulled? = null,
+        val pushed: com.tether.app.protocol.model.GitPushed? = null,
+        val remotes: List<String>? = null,
+        val status: com.tether.app.protocol.model.GitPanelStatus? = null,
+    ) : ServerMessage
+
     /** v154 `supervisor_status`: the agent supervisor is [state] "down" or "up" (any other value is carried, acted on by none). */
     data class SupervisorStatus(val state: String) : ServerMessage
 
@@ -1029,6 +1084,52 @@ private object ServerDecoders {
                     val name = p.str("name") ?: return@mapNotNull null
                     BrowserProfileInfo(id, name, p.long("created") ?: 0L, p.long("lastUsed") ?: 0L, p.str("heldBy"))
                 },
+            )
+        },
+        "git-status" to { r ->
+            ServerMessage.GitStatus(
+                r.str("sessionId"), r.o.str("requestId"), r.o.boolTrue("ok"), r.o.str("code"), r.o.str("message"),
+                r.o.obj("status")?.let(com.tether.app.protocol.model.GitPanelWire::status),
+            )
+        },
+        "git-branches" to { r ->
+            ServerMessage.GitBranches(
+                r.str("sessionId"), r.o.str("requestId"), r.o.boolTrue("ok"), r.o.str("code"), r.o.str("message"),
+                r.o.obj("branches")?.let(com.tether.app.protocol.model.GitPanelWire::branches),
+            )
+        },
+        "git-hunks" to { r ->
+            ServerMessage.GitHunks(
+                sessionId = r.str("sessionId"),
+                requestId = r.o.str("requestId"),
+                ok = r.o.boolTrue("ok"),
+                code = r.o.str("code"),
+                message = r.o.str("message"),
+                path = r.o.str("path"),
+                side = r.o.str("side"),
+                hunks = r.o.objList("hunks")?.mapNotNull(com.tether.app.protocol.model.GitPanelWire::hunk),
+                total = r.o.intOrNull("total"),
+                wholeFile = r.o.str("wholeFile"),
+                modes = com.tether.app.protocol.model.GitPanelWire.modes(r.o.obj("modes")),
+                preview = r.o.strList("preview"),
+            )
+        },
+        "git-result" to { r ->
+            ServerMessage.GitResult(
+                sessionId = r.str("sessionId"),
+                requestId = r.str("requestId"),
+                ok = r.o.boolTrue("ok"),
+                code = r.o.str("code"),
+                message = r.o.str("message"),
+                output = r.o.str("output"),
+                hook = r.o.str("hook"),
+                commit = com.tether.app.protocol.model.GitPanelWire.commit(r.o.obj("commit")),
+                switched = com.tether.app.protocol.model.GitPanelWire.switched(r.o.obj("switched")),
+                fetched = com.tether.app.protocol.model.GitPanelWire.fetched(r.o.obj("fetched")),
+                pulled = com.tether.app.protocol.model.GitPanelWire.pulled(r.o.obj("pulled")),
+                pushed = com.tether.app.protocol.model.GitPanelWire.pushed(r.o.obj("pushed")),
+                remotes = r.o.strList("remotes"),
+                status = r.o.obj("status")?.let(com.tether.app.protocol.model.GitPanelWire::status),
             )
         },
         "supervisor_status" to { r -> ServerMessage.SupervisorStatus(r.str("state")) },

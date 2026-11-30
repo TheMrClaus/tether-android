@@ -3163,6 +3163,7 @@ class RealTetherClient(
         socketOpen = false
         handshakeDone = false
         supervisorDownState.value = false
+        settleGitWaitersLocked(GitPanelApi.DROPPED_TEXT)
         // R3: a re-attach still waiting belongs to this socket; the next one re-attaches on its ready.
         deferredAttach?.timer?.cancel()
         deferredAttach = null
@@ -3720,6 +3721,7 @@ class RealTetherClient(
     // ------------------------------------------------------------------
 
     private fun handleFrame(webSocket: WebSocket, message: ServerMessage) {
+        if (gitFrame(webSocket, message)) return
         when (message) {
             is ServerMessage.Ready -> onReady(webSocket, message)
             is ServerMessage.VersionMismatch -> haltForVersion(Compatibility.fromMismatch(message))
@@ -5742,6 +5744,137 @@ class RealTetherClient(
             return withTimeoutOrNull(browserProfilesTimeoutMs) { waiter.await() } ?: BrowserProfilesReply.Unavailable
         } finally {
             synchronized(lock) { browserProfileWaiters.remove(requestId) }
+        }
+    }
+
+    // Git panel (v177, GH #311) ------------------------------------------------------------------------------------------
+
+    /** One call waiting for its answer: [fail] builds the refusal-shaped stand-in for the same frame type. */
+    private class GitWaiter(val answer: CompletableDeferred<Any>, val fail: (String) -> Any)
+
+    /** requestId -> the git call waiting for its reply (and the draft call, keyed the same way). Guarded by [lock]. */
+    private val gitWaiters = HashMap<String, GitWaiter>()
+    private val gitDraftWaiters = HashMap<String, CompletableDeferred<GitDraftReply>>()
+    internal var gitRequestIds: () -> String = { "gp-" + UUID.randomUUID().toString() }
+    internal var gitReadTimeoutMs: Long = 30_000L
+    internal var gitDraftTimeoutMs: Long = 120_000L
+
+    /** Caller holds [lock]. The link went down: every call in flight ends with [text]. */
+    private fun settleGitWaitersLocked(text: String) {
+        if (gitWaiters.isEmpty() && gitDraftWaiters.isEmpty()) return
+        for (waiter in gitWaiters.values) waiter.answer.complete(waiter.fail(text))
+        gitWaiters.clear()
+        for (waiter in gitDraftWaiters.values) waiter.complete(GitDraftReply.Failed(text))
+        gitDraftWaiters.clear()
+    }
+
+    /**
+     * The frames the panel's calls wait on: the four answers (settled by their requestId only, so a reply for another request is
+     * ignored), an `error` that echoes a git request's id (a refusal: owner grade, malformed), and the draft's own reply. True when
+     * the frame is the panel's and nothing else reads it.
+     */
+    private fun gitFrame(webSocket: WebSocket, message: ServerMessage): Boolean {
+        val requestId = when (message) {
+            is ServerMessage.GitStatus -> message.requestId
+            is ServerMessage.GitBranches -> message.requestId
+            is ServerMessage.GitHunks -> message.requestId
+            is ServerMessage.GitResult -> message.requestId
+            else -> null
+        }
+        if (message is ServerMessage.GitStatus || message is ServerMessage.GitBranches || message is ServerMessage.GitHunks || message is ServerMessage.GitResult) {
+            ifCurrent(webSocket) { requestId?.let { gitWaiters.remove(it) }?.answer?.complete(message) }
+            return true
+        }
+        if (message is ServerMessage.ErrorFrame) {
+            val id = message.requestId ?: return false
+            var taken = false
+            ifCurrent(webSocket) { gitWaiters.remove(id)?.let { it.answer.complete(it.fail(message.message)); taken = true } }
+            return taken
+        }
+        if (message is ServerMessage.MetadataDraftResult || message is ServerMessage.MetadataDraftError) {
+            val id = if (message is ServerMessage.MetadataDraftResult) message.requestId else (message as ServerMessage.MetadataDraftError).requestId
+            var taken = false
+            ifCurrent(webSocket) {
+                val waiter = gitDraftWaiters.remove(id) ?: return@ifCurrent
+                taken = true
+                waiter.complete(
+                    when (message) {
+                        is ServerMessage.MetadataDraftResult -> (message.result as? com.tether.app.protocol.MetadataDraft.CommitMessage)?.let { GitDraftReply.Text(it.text) }
+                            ?: GitDraftReply.Failed((message.result as? com.tether.app.protocol.MetadataDraft.Failure)?.error ?: "The draft could not be generated.")
+                        is ServerMessage.MetadataDraftError -> GitDraftReply.Failed(message.error)
+                        else -> GitDraftReply.Failed("The draft could not be generated.")
+                    },
+                )
+            }
+            return taken
+        }
+        return false
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> gitCall(frame: ClientMessage, requestId: String, readTimeoutMs: Long?, fail: (String) -> T): T {
+        val answer = CompletableDeferred<Any>()
+        val sent = synchronized(lock) {
+            val ws = (if (socketOpen && handshakeDone && !haltedLocked()) socket else null) ?: return@synchronized false
+            gitWaiters[requestId] = GitWaiter(answer, fail)
+            ws.send(frame.encode())
+        }
+        if (!sent) {
+            synchronized(lock) { gitWaiters.remove(requestId) }
+            return fail(GitPanelApi.NOT_SENT_TEXT)
+        }
+        try {
+            return if (readTimeoutMs == null) {
+                answer.await() as T
+            } else {
+                (withTimeoutOrNull(readTimeoutMs) { answer.await() } as T?) ?: fail(GitPanelApi.TIMED_OUT_TEXT)
+            }
+        } finally {
+            synchronized(lock) { gitWaiters.remove(requestId) }
+        }
+    }
+
+    override fun gitPanel(sessionId: String): GitPanelApi = object : GitPanelApi {
+        override suspend fun status(): ServerMessage.GitStatus {
+            val id = gitRequestIds()
+            return gitCall(ClientMessage.GitStatusRequest(sessionId, id), id, gitReadTimeoutMs) { ServerMessage.GitStatus(sessionId, id, ok = false, message = it) }
+        }
+
+        override suspend fun branches(): ServerMessage.GitBranches {
+            val id = gitRequestIds()
+            return gitCall(ClientMessage.GitBranchesRequest(sessionId, id), id, gitReadTimeoutMs) { ServerMessage.GitBranches(sessionId, id, ok = false, message = it) }
+        }
+
+        override suspend fun hunks(path: String, side: String, limit: Int?): ServerMessage.GitHunks {
+            val id = gitRequestIds()
+            return gitCall(ClientMessage.GitHunksRequest(sessionId, path, side, limit, id), id, gitReadTimeoutMs) { ServerMessage.GitHunks(sessionId, id, ok = false, message = it) }
+        }
+
+        // A write waits for its answer: hooks may run tests.
+        override suspend fun write(fields: GitWriteFields, requestId: String): ServerMessage.GitResult =
+            gitCall(fields.frame(sessionId, requestId), requestId, null) { ServerMessage.GitResult(sessionId, requestId, ok = false, message = it) }
+
+        override fun stop(requestId: String) {
+            sendFrame(ClientMessage.GitStop(sessionId, requestId))
+        }
+
+        override suspend fun draftCommitMessage(): GitDraftReply {
+            val id = draftRequestIds()
+            val waiter = CompletableDeferred<GitDraftReply>()
+            val sent = synchronized(lock) {
+                val ws = (if (socketOpen && handshakeDone && !haltedLocked()) socket else null) ?: return@synchronized false
+                gitDraftWaiters[id] = waiter
+                ws.send(ClientMessage.MetadataDraftRequest(id, "commitMessage", sessionId).encode())
+            }
+            if (!sent) {
+                synchronized(lock) { gitDraftWaiters.remove(id) }
+                return GitDraftReply.Failed(GitPanelApi.NOT_SENT_TEXT)
+            }
+            try {
+                return withTimeoutOrNull(gitDraftTimeoutMs) { waiter.await() } ?: GitDraftReply.Failed("The draft took too long.")
+            } finally {
+                synchronized(lock) { gitDraftWaiters.remove(id) }
+            }
         }
     }
 
