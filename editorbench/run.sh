@@ -41,7 +41,7 @@ cleanup() { kill "$logcat_pid" "$reader_pid" 2>/dev/null || true; rm -f "$fifo";
 trap cleanup EXIT
 rc=0
 ./gradlew :editorbench:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.hostLoad="$load" \
-  -Dorg.gradle.jvmargs='-Xmx6g' --max-workers=2 --no-daemon || rc=$?
+  -Dorg.gradle.jvmargs='-Xmx6g' --max-workers=2 --no-daemon >&2 || rc=$?
 sleep 1
 adbq logcat -d -s EDITORBENCH:I | grep -E 'FLING |first_editable_ms' | tail -4 >&2 || true
 if [ "$rc" -ne 0 ]; then echo "editorbench/run.sh: the measurement run FAILED (exit $rc); see the message above (a fling that did not scroll fails the run)" >&2; exit "$rc"; fi
