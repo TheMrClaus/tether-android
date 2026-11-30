@@ -321,10 +321,12 @@ class EditorBenchTest {
 
             // 5. Typing in a block mid-document: put the caret at the middle line (the bar types at the middle line), 10 warm-up + 50 timed keys.
             mark("settle")
+            // The document now holds the 110 keys typed at the top, so its offsets are not the generated file's: read the live text.
+            val liveText = onUi { doc.text() }
             val lines = doc.lineCount
             val midLine = BenchStats.middleLine(lines)
-            val midLen = BenchStats.lineLength(text, midLine)
-            val midOffset = BenchStats.lineStartOffset(text, midLine)
+            val midLen = BenchStats.lineLength(liveText, midLine)
+            val midOffset = BenchStats.lineStartOffset(liveText, midLine)
             check(midOffset >= 0 && midLen in 1..1000) { "the middle line $midLine is not an ordinary line (length $midLen)" }
             val typedBefore = onUi { doc.slice(midOffset, midOffset + 60) }
             var landed = 0
