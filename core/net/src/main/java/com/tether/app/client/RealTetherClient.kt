@@ -2115,7 +2115,7 @@ class RealTetherClient(
             // Only into the binding that asked (ta-hra L-2): a late pre-wipe bind never publishes
             // the old sign-in's list or cursors into a new binding of the same origin.
             if (mirrorOrigin != origin || currentOriginLocked() != origin || mirrorGeneration != generation) return
-            // ta-81s0: a row the server no longer has is not re-attached (the server refuses it: a toast).
+            // A row the server no longer has is not re-attached (the server refuses it: a toast).
             val gone = index.sessions.filter { it.goneFromServer }.mapTo(HashSet()) { it.sessionId }
             for ((sessionId, cursor) in index.cursors) {
                 if (sessionId in gone) continue
@@ -4038,7 +4038,7 @@ class RealTetherClient(
             ids.addAll(tracker.attachedSessions().filter { it !in seededFromMirror })
             ids.addAll(seededFromMirror)
             ids.retainAll { retention.isRetained(it) }
-            // ta-81s0: only what this server lists (or the open session) is attached; a mirror id the
+            // Only what this server lists (or the open session) is attached; a mirror id the
             // server no longer has would be refused with "That session no longer exists." Pending
             // input (added below) stays exempt.
             ids.retainAll { it in listedSessionIds || it in subscribed }

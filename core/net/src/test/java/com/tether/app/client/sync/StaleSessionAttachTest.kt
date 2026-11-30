@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * ta-81s0: a session the server no longer lists, restored from the saved copy with a cursor, is not
+ * A session the server no longer lists, restored from the saved copy with a cursor, is not
  * re-attached on ready (the server refuses it with "That session no longer exists."); a listed one is.
  */
 @RunWith(RobolectricTestRunner::class)
