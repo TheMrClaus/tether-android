@@ -76,6 +76,56 @@ object BenchStats {
         marks.lastOrNull { it.first <= vsyncNs }?.second ?: "setup"
 }
 
+/**
+ * One frame's FrameMetrics stage durations, in ns. ui = INPUT_HANDLING + ANIMATION + LAYOUT_MEASURE + DRAW (the main thread's part),
+ * render = SYNC + COMMAND_ISSUE + SWAP_BUFFERS (the render thread's part), swap = SWAP_BUFFERS alone, unknown = UNKNOWN_DELAY.
+ */
+class FrameStages(val total: Long, val ui: Long, val render: Long, val swap: Long, val unknown: Long) {
+    /** What the UI and render stages do not account for (the delay before the frame, and anything else in the total). */
+    val gap: Long get() = total - ui - render
+}
+
+/** The stage split of a set of frames as a JSON object: p50/p90 of each part, the jank share from the same frames, the gap. */
+object StageStats {
+    private fun f(v: Double) = String.format(Locale.ROOT, "%.1f", v)
+    private fun ms(v: List<Long>, p: Int) = f(BenchStats.percentile(v.map { it / 1e6 }, p).let { if (it.isNaN()) 0.0 else it })
+
+    fun json(frames: List<FrameStages>): String {
+        val t = frames.map { it.total }; val u = frames.map { it.ui }; val r = frames.map { it.render }
+        val s = frames.map { it.swap }; val g = frames.map { it.gap }; val k = frames.map { it.unknown }
+        return "{\"frames\":${frames.size},\"janky\":${BenchStats.jankyFrames(t, BenchStats.BAR_JANK_NS)},\"jank_pct\":${f(BenchStats.barJankPct(t))}," +
+            "\"total_p50_ms\":${ms(t, 50)},\"total_p90_ms\":${ms(t, 90)},\"ui_p50_ms\":${ms(u, 50)},\"ui_p90_ms\":${ms(u, 90)}," +
+            "\"render_p50_ms\":${ms(r, 50)},\"render_p90_ms\":${ms(r, 90)},\"swap_p50_ms\":${ms(s, 50)},\"swap_p90_ms\":${ms(s, 90)}," +
+            "\"gap_p50_ms\":${ms(g, 50)},\"gap_p90_ms\":${ms(g, 90)},\"unknown_p50_ms\":${ms(k, 50)}}"
+    }
+}
+
+/** The control run's numbers (a plain list of text rows over the same file): one JSON line, same fling fields as [BenchRun]. */
+data class ControlRun(
+    val jankPct: Double,
+    val flingFrames: Int,
+    val flingJankyFrames: Int,
+    val flingFirstLineBefore: Int,
+    val flingFirstLineAfter: Int,
+    val flingThresholdLines: Double,
+    val flingRowsPerLine: Double,
+    val stagesJson: String,
+    val debuggable: Boolean,
+    val fileBytes: Int,
+    val device: String,
+    val api: Int,
+    val hostLoad: String,
+) {
+    private fun f(v: Double) = String.format(Locale.ROOT, "%.1f", v)
+
+    fun toJson(): String =
+        "{\"target\":\"control\",\"jank_pct\":${f(jankPct)},\"fling_frames\":$flingFrames,\"fling_janky_frames\":$flingJankyFrames," +
+            "\"fling_first_line_before\":$flingFirstLineBefore,\"fling_first_line_after\":$flingFirstLineAfter," +
+            "\"fling_scroll_lines\":${flingFirstLineAfter - flingFirstLineBefore},\"fling_threshold_lines\":${f(flingThresholdLines)}," +
+            "\"fling_rows_per_line\":${f(flingRowsPerLine)},\"stages\":$stagesJson,\"debuggable\":$debuggable,\"file_bytes\":$fileBytes," +
+            "\"device\":\"${device.replace("\"", "'")}\",\"api\":$api,\"host_load\":\"${hostLoad.replace("\"", "'")}\"}"
+}
+
 /** One run's numbers: one line of JSON ([toJson]) or tab-separated ([toTsv], columns in [TSV_HEADER]). */
 data class BenchRun(
     val firstEditableMs: Double,
@@ -103,11 +153,12 @@ data class BenchRun(
     val device: String,
     val api: Int,
     val hostLoad: String,
+    val stagesJson: String = "{}",
 ) {
     private fun f(v: Double) = String.format(Locale.ROOT, "%.1f", v)
 
     fun toJson(): String =
-        "{\"first_editable_ms\":${f(firstEditableMs)},\"first_editable_warm_ms\":${f(firstEditableWarmMs)}," +
+        "{\"target\":\"editor\",\"first_editable_ms\":${f(firstEditableMs)},\"first_editable_warm_ms\":${f(firstEditableWarmMs)}," +
             "\"typing_p50_ms\":${f(typingP50Ms)},\"typing_p95_ms\":${f(typingP95Ms)},\"typing_top_p50_ms\":${f(typingTopP50Ms)}," +
             "\"jank_pct\":${f(jankPct)},\"fling_frames\":$flingFrames,\"fling_janky_frames\":$flingJankyFrames," +
             "\"fling_first_line_before\":$flingFirstLineBefore,\"fling_first_line_after\":$flingFirstLineAfter,\"fling_last_line_after\":$flingLastLineAfter," +
@@ -115,7 +166,7 @@ data class BenchRun(
             "\"ime_visible_at_fling\":$imeVisibleAtFling,\"mid_line\":$midLine,\"mid_typed_line\":$midTypedLine,\"mid_chars_landed\":$midCharsLanded," +
             "\"jank_1667_typing_scroll_pct\":${f(jank1667TypingScrollPct)}," +
             "\"frames\":$frames,\"keystrokes\":$keystrokes,\"debuggable\":$debuggable,\"file_bytes\":$fileBytes," +
-            "\"device\":\"${device.replace("\"", "'")}\",\"api\":$api,\"host_load\":\"${hostLoad.replace("\"", "'")}\"}"
+            "\"device\":\"${device.replace("\"", "'")}\",\"api\":$api,\"host_load\":\"${hostLoad.replace("\"", "'")}\",\"stages\":$stagesJson}"
 
     fun toTsv(): String = listOf(
         f(firstEditableMs), f(firstEditableWarmMs), f(typingP50Ms), f(typingP95Ms), f(typingTopP50Ms), f(jankPct),

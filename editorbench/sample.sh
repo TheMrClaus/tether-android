@@ -16,8 +16,9 @@ for i in $(seq 1 "$n"); do
   if EDITORBENCH_SHOTS="$out/run$i" "$here/run.sh" ${serial:+"$serial"} > "$out/run$i.json" 2> "$out/run$i.log"; then
     jq -c --argjson run "$i" --arg load "$load" '. + {run: $run, load_start: $load, valid: true}' "$out/run$i.json" >> "$out/runs.jsonl"
   else
-    echo "   run $i INVALID (exit $?): $(grep -E 'did not scroll|did not all|FAILED' "$out/run$i.log" | head -2 | tr '\n' ' ')"
-    jq -nc --argjson run "$i" --arg load "$load" '{run: $run, load_start: $load, valid: false}' >> "$out/runs.jsonl"
+    reason="$(cat "$out/run$i/reason.txt" 2>/dev/null || echo "no reason recorded (see run$i.log)")"
+    echo "   run $i INVALID: $reason"
+    jq -nc --argjson run "$i" --arg load "$load" --arg reason "$reason" '{run: $run, load_start: $load, valid: false, reason: $reason}' >> "$out/runs.jsonl"
   fi
   uptime | sed 's/^/   uptime after: /'
 done
@@ -26,7 +27,7 @@ done
   jq -r '. as $r | if .valid then [.run, .load_start, "yes", .fling_frames, .fling_janky_frames, .jank_pct,
       "\(.fling_first_line_before)->\(.fling_first_line_after) (\(.fling_scroll_lines))", .fling_threshold_lines, .typing_p50_ms, .mid_line, .mid_chars_landed,
       (if .fling_frames < 300 then "LOW (<300 fling frames)" else "" end)] | @tsv
-    else [.run, .load_start, "NO (INVALID: no scroll or typing missed)"] | @tsv end' "$out/runs.jsonl"
+    else [.run, .load_start, "NO (INVALID: \(.reason // "no reason recorded"))"] | @tsv end' "$out/runs.jsonl"
   echo "--- valid runs only:"
   jq -s -r -f "$here/summary.jq" "$out/runs.jsonl"
 } | tee "$out/table.txt"

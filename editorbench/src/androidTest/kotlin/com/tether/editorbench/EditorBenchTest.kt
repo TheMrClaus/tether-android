@@ -19,6 +19,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.sp
+import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalTetherTypography
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,7 +84,10 @@ class EditorBenchTest {
     private val text = BenchFile.generate(5 * 1024 * 1024)
     private val main = Handler(Looper.getMainLooper())
 
-    private class Frame(val vsync: Long, val total: Long)
+    /** The control target's rows: the same generated file, one row per line (no gutter, no editing). */
+    private val controlLines: List<String> by lazy(LazyThreadSafetyMode.NONE) { text.split('\n') }
+
+    private class Frame(val vsync: Long, val total: Long, val stages: FrameStages)
 
     private val frames = ArrayList<Frame>()
 
@@ -170,6 +184,32 @@ class EditorBenchTest {
         return blockMs to (System.nanoTime() - posted) / 1e6
     }
 
+    private class FlingLog(val swipes: Int, val tFling: Long, val tEnd: Long, val blockMs: List<Double>, val wallMs: List<Double>)
+
+    /** The fling phase, the same for both targets: [FLING_SECONDS] of full-speed swipes inside [body], one about every 250 ms. */
+    private fun flingPhase(activity: ComponentActivity, body: Rect): FlingLog {
+        mark("fling")
+        val tFling = System.nanoTime()
+        var swipes = 0
+        val blockMs = ArrayList<Double>(); val wallMs = ArrayList<Double>()
+        while (System.nanoTime() - tFling < 6_000_000_000L) {
+            swipeUp(activity, body).let { blockMs += it.first; wallMs += it.second }; swipes++
+            val next = tFling + swipes * 250_000_000L
+            val wait = (next - System.nanoTime()) / 1_000_000L
+            if (wait > 0) Thread.sleep(wait)
+        }
+        return FlingLog(swipes, tFling, System.nanoTime(), blockMs, wallMs)
+    }
+
+    /** A sample of fling frames (every [every]th) with their stage parts, to check that UI + render + unknown delay is the total. */
+    private fun logStageSample(fling: List<Frame>, every: Int = 40) {
+        fling.filterIndexed { i, _ -> i % every == 0 }.take(12).forEach {
+            val s = it.stages
+            Log.i("EDITORBENCH", "STAGE total=${"%.1f".format(s.total / 1e6)} ui=${"%.1f".format(s.ui / 1e6)} render=${"%.1f".format(s.render / 1e6)} " +
+                "swap=${"%.1f".format(s.swap / 1e6)} unknown=${"%.1f".format(s.unknown / 1e6)} total-ui-render-unknown=${"%.1f".format((s.total - s.ui - s.render - s.unknown) / 1e6)}")
+        }
+    }
+
     private class Rect(val left: Float, val top: Float, val width: Float, val height: Float)
 
     /** What the editor list shows right now: its rectangle in the window, the first and last visible document line, rows per line. */
@@ -240,6 +280,68 @@ class EditorBenchTest {
     /** Ask the host to take a screencap named [name] (run.sh watches this tag) and wait for it, untimed. */
     private fun shot(name: String) { Log.i("EDITORBENCH", "SHOT $name"); Thread.sleep(2500) }
 
+    /** The control's list: its rectangle, the first and last visible row (= document line), and the rows (screen lines) per document line. */
+    private fun controlSeen(activity: ComponentActivity, ls: LazyListState, rowPx: Float): Seen = onUi {
+        val nodes = ArrayList<SemanticsNode>().also { collect(semanticsRoot(activity), it) }
+        val bodyNode = checkNotNull(nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == FileEditorTags.Body }) { "the control list is not on screen" }
+        val pos = bodyNode.positionInWindow
+        val vis = ls.layoutInfo.visibleItemsInfo
+        check(vis.isNotEmpty()) { "no control row is composed" }
+        Seen(Rect(pos.x, pos.y, bodyNode.size.width.toFloat(), bodyNode.size.height.toFloat()), vis.first().index, vis.last().index, vis.map { it.size }.average() / rowPx, false)
+    }
+
+    /** The control run: the same stimulus, phases, frame accounting and 20 ms bar as the editor's fling, over a plain list of text rows. */
+    private fun controlMeasure(activity: ComponentActivity, ls: LazyListState, ctx: android.content.Context, hostLoad: String, debuggable: Boolean) {
+        val dm = activity.resources.displayMetrics
+        val rowPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 24f, dm)
+        mark("prepare")
+        awaitAfter(System.nanoTime(), activity, nudgeMs = 20)
+        val before = controlSeen(activity, ls, rowPx)
+        val body = before.body
+        assertTrue("the control list has no height (${body.height} px)", body.height > 100f)
+        val fl = flingPhase(activity, body)
+        mark("tail")
+        val afterFling = controlSeen(activity, ls, rowPx)
+        Thread.sleep(2000)
+        val afterTail = controlSeen(activity, ls, rowPx)
+        mark("shot")
+        shot("after-fling")
+        val maxFling = ViewConfiguration.get(ctx).scaledMaximumFlingVelocity.toFloat()
+        val threshold = BenchStats.flingThresholdLines(maxFling, BenchStats.FLING_SECONDS, rowPx.toDouble(), afterTail.rowsPerLine)
+        val scrolled = BenchStats.flingScrolled(before.firstLine, afterTail.firstLine, threshold)
+        val snapshot = synchronized(frames) { frames.toList() }
+        val phases = synchronized(marks) { marks.toList() }
+        val fling = snapshot.filter { BenchStats.phaseOf(phases, it.vsync) == "fling" }
+        val run = ControlRun(
+            jankPct = BenchStats.barJankPct(fling.map { it.total }),
+            flingFrames = fling.size,
+            flingJankyFrames = BenchStats.jankyFrames(fling.map { it.total }, BenchStats.BAR_JANK_NS),
+            flingFirstLineBefore = before.firstLine,
+            flingFirstLineAfter = afterTail.firstLine,
+            flingThresholdLines = threshold,
+            flingRowsPerLine = afterTail.rowsPerLine,
+            stagesJson = StageStats.json(fling.map { it.stages }),
+            debuggable = debuggable,
+            fileBytes = text.toByteArray(Charsets.UTF_8).size,
+            device = "${Build.MANUFACTURER} ${Build.MODEL}",
+            api = Build.VERSION.SDK_INT,
+            hostLoad = hostLoad,
+        )
+        Log.i("EDITORBENCH", run.toJson())
+        logStageSample(fling)
+        Log.i(
+            "EDITORBENCH",
+            "FLING target=control swipes=${fl.swipes} seconds=${(fl.tEnd - fl.tFling) / 1e9} body=${body.top}+${body.height} maxFlingPxPerS=$maxFling rowPx=$rowPx " +
+                "firstLine before=${before.firstLine} afterFling=${afterFling.firstLine} afterTail=${afterTail.firstLine} lastLineAfterTail=${afterTail.lastLine} " +
+                "tailLines=${afterTail.firstLine - afterFling.firstLine} swipeBlockMs=${fl.blockMs.joinToString(",") { "%.1f".format(it) }} thresholdLines=$threshold",
+        )
+        assertTrue(
+            "the control fling did not scroll the list: first visible row ${before.firstLine} -> ${afterTail.firstLine} (needs >= ${"%.0f".format(threshold)} rows)",
+            scrolled,
+        )
+        assertTrue("no frames were drawn during the control fling", fling.isNotEmpty())
+    }
+
     @Test fun measure() {
         val args = InstrumentationRegistry.getArguments()
         val hostLoad = args.getString("hostLoad") ?: "unknown"
@@ -247,21 +349,39 @@ class EditorBenchTest {
         val debuggable = (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         assertFalse("the app under test is debuggable: run the benchmark build type (editorbench/run.sh)", debuggable)
 
+        val target = args.getString("target") ?: "editor"
+        require(target == "editor" || target == "control") { "target must be editor or control, not $target" }
         var current by mutableStateOf(newState())
+        val controlState = LazyListState()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             lateinit var activity: ComponentActivity
             scenario.onActivity { a ->
                 activity = a
-                a.setContent { TetherTheme(TetherSkin.Studio.mode) { Box(Modifier.fillMaxSize()) { FileEditorScreen(current, onClose = {}) } } }
+                a.setContent {
+                    TetherTheme(TetherSkin.Studio.mode) {
+                        Box(Modifier.fillMaxSize()) { if (target == "control") ControlList(controlLines, controlState) else FileEditorScreen(current, onClose = {}) }
+                    }
+                }
             }
             val ht = HandlerThread("editorbench-frames").also { it.start() }
             activity.window.addOnFrameMetricsAvailableListener({ _, m, _ ->
-                val f = Frame(m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP), m.getMetric(FrameMetrics.TOTAL_DURATION))
+                val total = m.getMetric(FrameMetrics.TOTAL_DURATION)
+                val ui = m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION) + m.getMetric(FrameMetrics.ANIMATION_DURATION) +
+                    m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION) + m.getMetric(FrameMetrics.DRAW_DURATION)
+                val swap = m.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION)
+                val render = m.getMetric(FrameMetrics.SYNC_DURATION) + m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION) + swap
+                val f = Frame(m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP), total, FrameStages(total, ui, render, swap, m.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION)))
                 synchronized(frames) { frames += f }
             }, Handler(ht.looper))
             val dm = activity.resources.displayMetrics
             val w = dm.widthPixels.toFloat(); val h = dm.heightPixels.toFloat()
             Thread.sleep(1500) // the first frames of the empty screen are not the editor's
+
+            if (target == "control") {
+                controlMeasure(activity, controlState, ctx, hostLoad, debuggable)
+                ht.quitSafely()
+                return@use
+            }
 
             /** Open [state] and return ms from the start of the file read to the first frame after the focusing tap. */
             fun firstEditable(state: FileEditorState): Double {
@@ -295,17 +415,8 @@ class EditorBenchTest {
             val body = before.body
             assertTrue("the editor list has no height (${body.height} px)", body.height > 100f)
             // Timed: 6 s of full-speed swipes inside that rectangle, one about every 250 ms; only these 6 s are the "fling" phase.
-            mark("fling")
-            val tFling = System.nanoTime()
-            var swipes = 0
-            val swipeBlockMs = ArrayList<Double>(); val swipeWallMs = ArrayList<Double>()
-            while (System.nanoTime() - tFling < 6_000_000_000L) {
-                swipeUp(activity, body).let { swipeBlockMs += it.first; swipeWallMs += it.second }; swipes++
-                val next = tFling + swipes * 250_000_000L
-                val wait = (next - System.nanoTime()) / 1_000_000L
-                if (wait > 0) Thread.sleep(wait)
-            }
-            val tEnd = System.nanoTime()
+            val fl = flingPhase(activity, body)
+            val swipes = fl.swipes; val tFling = fl.tFling; val tEnd = fl.tEnd; val swipeBlockMs = fl.blockMs; val swipeWallMs = fl.wallMs
             mark("tail") // the 2 s after the last swipe (the final fling settling) is its own phase
             val afterFling = seen(activity, doc)
             Thread.sleep(2000)
@@ -381,8 +492,10 @@ class EditorBenchTest {
                 device = "${Build.MANUFACTURER} ${Build.MODEL}",
                 api = Build.VERSION.SDK_INT,
                 hostLoad = hostLoad,
+                stagesJson = StageStats.json(snapshot.filter { BenchStats.phaseOf(phases, it.vsync) == "fling" }.map { it.stages }),
             )
             Log.i("EDITORBENCH", run.toJson())
+            logStageSample(snapshot.filter { BenchStats.phaseOf(phases, it.vsync) == "fling" })
             Log.i(
                 "EDITORBENCH",
                 "FLING swipes=$swipes seconds=${(tEnd - tFling) / 1e9} body=${body.top}+${body.height} maxFlingPxPerS=$maxFling rowPx=$rowPx " +
@@ -403,5 +516,22 @@ class EditorBenchTest {
             assertEquals("the middle-document keys did not all land on line $midLine (caret ended on line $midTypedLine)", midLine, midTypedLine)
             assertEquals("not all 60 typed characters landed at the middle line", 60, landed)
         }
+    }
+}
+
+/** The control target: a plain list of [Text]-style rows in the editor's font, size and line height, with no gutter and no editing. */
+@Composable
+private fun ControlList(lines: List<String>, state: LazyListState) {
+    val t = LocalTetherTokens.current
+    val style = TextStyle(
+        fontFamily = LocalTetherTypography.current.mono,
+        fontSize = 14.sp,
+        lineHeight = 24.sp,
+        color = t.white,
+        fontFeatureSettings = "liga 0, calt 0",
+        textDirection = TextDirection.Ltr,
+    )
+    LazyColumn(state = state, modifier = Modifier.fillMaxWidth().testTag(FileEditorTags.Body)) {
+        items(count = lines.size) { i -> BasicText(lines[i].ifEmpty { " " }, style = style) }
     }
 }

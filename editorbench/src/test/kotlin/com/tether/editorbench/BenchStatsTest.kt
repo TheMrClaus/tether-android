@@ -86,12 +86,12 @@ class BenchStatsTest {
     @Test fun reportLinesCarryEveryColumn() {
         val r = BenchRun(812.34, 301.0, 12.5, 31.0, 14.0, 7.14, 150, 11, 0, 1450, 1490, 500.0, 1.9, false, 37_000, 37_000, 60, 88.2, 210, 100, false, 5_242_880, "sdk_gphone64_x86_64", 36, "load 1.50")
         assertEquals(BenchRun.TSV_HEADER.split('\t').size, r.toTsv().split('\t').size)
-        assertTrue(r.toJson().startsWith("{\"first_editable_ms\":812.3,"))
+        assertTrue(r.toJson().startsWith("{\"target\":\"editor\",\"first_editable_ms\":812.3,"))
         assertTrue(r.toJson().contains("\"jank_pct\":7.1,\"fling_frames\":150,\"fling_janky_frames\":11,\"fling_first_line_before\":0,\"fling_first_line_after\":1450,\"fling_last_line_after\":1490,"))
         assertTrue(r.toJson().contains("\"fling_scroll_lines\":1450,\"fling_threshold_lines\":500.0,\"fling_rows_per_line\":1.9,\"ime_visible_at_fling\":false,\"mid_line\":37000,\"mid_typed_line\":37000,\"mid_chars_landed\":60,"))
         assertTrue(r.toJson().contains("\"jank_1667_typing_scroll_pct\":88.2,\"frames\":210"))
         assertTrue(r.toJson().contains("\"debuggable\":false"))
-        assertTrue(r.toJson().endsWith("\"api\":36,\"host_load\":\"load 1.50\"}"))
+        assertTrue(r.toJson().endsWith("\"api\":36,\"host_load\":\"load 1.50\",\"stages\":{}}"))
     }
 
     @Test fun generatedFileIsAboutFiveMiBWithMixedLinesAndOneLongLine() {
@@ -101,5 +101,23 @@ class BenchStatsTest {
         assertEquals(1, lines.count { it.length >= BenchFile.LONG_LINE_CHARS })
         assertTrue(lines.any { it.isEmpty() } && lines.any { it.length in 1..30 } && lines.any { it.length > 150 })
         assertEquals(text, BenchFile.generate(5 * 1024 * 1024))
+    }
+
+    @Test fun stageSplitReportsPercentilesJankAndTheGapFromTheSameFrames() {
+        // 10 frames: totals 10..100 ms; ui 1 ms, render = total - 3 ms, so the gap is 2 ms (the unknown delay) on every frame.
+        val ms = 1_000_000L
+        val frames = (1..10).map { FrameStages(total = it * 10 * ms, ui = 1 * ms, render = (it * 10 - 3) * ms, swap = (it * 10 - 5) * ms, unknown = 2 * ms) }
+        assertTrue(frames.all { it.gap == 2 * ms })
+        val j = StageStats.json(frames)
+        assertTrue(j, j.startsWith("{\"frames\":10,\"janky\":8,\"jank_pct\":80.0,\"total_p50_ms\":50.0,\"total_p90_ms\":90.0,\"ui_p50_ms\":1.0,\"ui_p90_ms\":1.0,"))
+        assertTrue(j, j.contains("\"render_p50_ms\":47.0,\"render_p90_ms\":87.0,\"swap_p50_ms\":45.0,\"swap_p90_ms\":85.0,\"gap_p50_ms\":2.0,\"gap_p90_ms\":2.0,\"unknown_p50_ms\":2.0}"))
+        assertTrue(StageStats.json(emptyList()).startsWith("{\"frames\":0,\"janky\":0,\"jank_pct\":0.0,"))
+    }
+
+    @Test fun controlRunLineCarriesTheTargetAndTheStages() {
+        val c = ControlRun(4.2, 360, 15, 0, 1200, 450.0, 1.5, StageStats.json(emptyList()), false, 5_242_880, "sdk", 36, "load 2.00")
+        assertTrue(c.toJson().startsWith("{\"target\":\"control\",\"jank_pct\":4.2,\"fling_frames\":360,\"fling_janky_frames\":15,"))
+        assertTrue(c.toJson().contains("\"fling_scroll_lines\":1200,\"fling_threshold_lines\":450.0,"))
+        assertTrue(c.toJson().endsWith("\"host_load\":\"load 2.00\"}"))
     }
 }
