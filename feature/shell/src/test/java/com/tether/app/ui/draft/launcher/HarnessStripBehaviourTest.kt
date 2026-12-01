@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -18,6 +19,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -127,5 +131,48 @@ class HarnessStripBehaviourTest {
             assertTrue("$p has a verified mark and must be ringed", harnessLogoHasRing(p))
         }
         assertFalse("a letter tile must not be ringed", harnessLogoHasRing("kimi"))
+    }
+
+    @Test fun theStripExposesSelectableGroupSemantics() {
+        show()
+        assertTrue(rule.onNodeWithTag(HARNESS_STRIP_TAG).fetchSemanticsNode().config.contains(SemanticsProperties.SelectableGroup))
+    }
+
+    @Test fun aLetterTileShowsItsGlyphAndAnUnsetGlyphFallsBackToTheLabelInitial() {
+        show(tiles = listOf(
+            HarnessTileUi("kimi", "Kimi", "Q", available = true, accountCount = 1),
+            HarnessTileUi("mistral", "Mistral", null, available = true, accountCount = 1),
+        ))
+        rule.onNodeWithTag(harnessLogoTag("kimi"), useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Q", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("K", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("M", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theRowLeavesFocusRingRoomAndTheFirstTileStaysOnTheCallersEdge() {
+        show()
+        val strip = rule.onNodeWithTag(HARNESS_STRIP_TAG).getUnclippedBoundsInRoot()
+        val first = rule.onNodeWithTag(harnessTileTag("claude")).getUnclippedBoundsInRoot()
+        assertEquals("first tile on the 12dp edge", 12f, first.left.value, 0.5f)
+        assertEquals("row widened 4dp to the left", 8f, strip.left.value, 0.5f)
+        assertEquals("row widened 4dp to the right", 412f - 8f, strip.right.value, 0.5f)
+    }
+
+    @Test fun aFlingSettlesWithATileAtTheStartEdge() {
+        val many = (1..9).map { HarnessTileUi("p$it", "Harness$it", null, available = true, accountCount = 1) }
+        show(tiles = many)
+        rule.onNodeWithTag(HARNESS_STRIP_TAG).performTouchInput { swipeWithVelocity(Offset(right - 20f, centerY), Offset(right - 500f, centerY), endVelocity = 4000f) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(3000)
+        rule.waitForIdle()
+        val d = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val tiles = rule.onAllNodes(SemanticsMatcher("a tile") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("launcher-harness-p") == true
+        }).fetchSemanticsNodes().map { it.boundsInRoot }
+        // Robolectric measurement (snap on): the first whole tile settles at ~23dp (strip edge 8dp + padding 4dp + one
+        // gap-ish remainder); a free fling (snap removed) leaves it at ~64dp. 30dp separates the two.
+        val firstWhole = tiles.first { it.width / d > 100f }
+        assertTrue("the first whole tile did not settle at the start edge: ${firstWhole.left / d}dp", firstWhole.left / d < 30f)
+        rule.onNodeWithTag(harnessTileTag("p1")).assertDoesNotExist() // it scrolled
     }
 }

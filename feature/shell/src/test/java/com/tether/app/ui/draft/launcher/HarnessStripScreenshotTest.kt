@@ -1,6 +1,9 @@
 package com.tether.app.ui.draft.launcher
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import kotlinx.coroutines.runBlocking
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,7 +35,7 @@ private val logoTiles = listOf(
     HarnessTileUi("opencode", "OpenCode", null, true, 1),
 )
 
-/** Reasonix / dsh / pi: the paper and ink tiles, scrolled into view by selecting the last one. */
+/** Pi / Reasonix / DSH (ink and paper tiles) then OpenCode, so its mark is in frame too (selected: Reasonix). */
 private val moreLogoTiles = listOf(
     HarnessTileUi("pi", "Pi", null, true, 1),
     HarnessTileUi("reasonix", "Reasonix", null, true, 1),
@@ -49,21 +52,30 @@ private val letterTiles = listOf(
 
 enum class StripShot(val id: String, val tiles: List<HarnessTileUi>, val selected: String?) {
     Logos("launcher-strip", logoTiles, "claude"),
-    LogosSelectedPaper("launcher-strip-paper", moreLogoTiles + logoTiles.take(1), "reasonix"),
+    LogosSelectedPaper("launcher-strip-paper", moreLogoTiles + logoTiles.last(), "reasonix"),
     LetterUnavailable("launcher-strip-letter-unavailable", letterTiles, "kimi"),
 }
 
-private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.snapStrip(shot: StripShot, skin: TetherSkin, name: String) {
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.snapStrip(
+    shot: StripShot,
+    skin: TetherSkin,
+    name: String,
+    sources: Map<String, MutableInteractionSource> = emptyMap(),
+    before: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit = {},
+) {
     mainClock.autoAdvance = false
     setContent {
         TetherTheme(skin.mode) {
-            CompositionLocalProvider(LocalReducedMotion provides true) {
+            CompositionLocalProvider(LocalReducedMotion provides true, LocalHarnessTileSources provides sources) {
                 Box(Modifier.fillMaxWidth().background(LocalTetherTokens.current.mineral).padding(12.dp)) {
                     HarnessStrip(shot.tiles, shot.selected, onSelect = {})
                 }
             }
         }
     }
+    mainClock.advanceTimeBy(700)
+    waitForIdle()
+    before()
     mainClock.advanceTimeBy(700)
     waitForIdle()
     onRoot().captureRoboImage("src/test/screenshots/$name/${skin.id}-phone.png", roborazziOptions = exactCompare)
@@ -97,5 +109,26 @@ class HarnessStripFontScaleScreenshotTest(private val shot: StripShot, private v
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> =
             listOf(StripShot.Logos, StripShot.LetterUnavailable).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+    }
+}
+
+/** The keyboard-focus ring on the first tile (Claude, selected): all four sides must show, left included. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class HarnessStripFocusScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun focus() {
+        // A clickable takes real focus only outside touch mode, which Robolectric does not give: drive the source.
+        val source = MutableInteractionSource()
+        rule.snapStrip(StripShot.Logos, skin, "launcher-strip-focus", sources = mapOf("claude" to source)) {
+            runBlocking { source.emit(FocusInteraction.Focus()) }
+        }
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
     }
 }

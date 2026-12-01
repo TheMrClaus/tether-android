@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -24,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,6 +58,9 @@ data class HarnessTileUi(
     val accountCount: Int,
 )
 
+/** Test seam only: a tile's interaction source by provider, so a golden can drive the focus ring (empty in the app). */
+internal val LocalHarnessTileSources = androidx.compose.runtime.compositionLocalOf<Map<String, MutableInteractionSource>> { emptyMap() }
+
 /** The test tag of the strip, and of tile [provider]. */
 const val HARNESS_STRIP_TAG = "launcher-harness-strip"
 fun harnessTileTag(provider: String) = "launcher-harness-$provider"
@@ -81,11 +87,14 @@ fun HarnessStrip(
 ) {
     val state = rememberLazyListState()
     LazyRow(
-        modifier = modifier.selectableGroup().semantics { contentDescription = "Harness" }.testTag(HARNESS_STRIP_TAG),
+        modifier = modifier.bleedHorizontally(4.dp).selectableGroup().semantics { contentDescription = "Harness" }.testTag(HARNESS_STRIP_TAG),
         state = state,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        // 4dp vertical room so the 2dp focus ring (2dp offset) is not clipped by the row.
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
+        // 4dp room on every side so the 2dp focus ring (2dp offset) is not clipped by the row; the row is
+        // widened 4dp each way ([bleedHorizontally]) so the first tile still sits on the caller's edge.
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        // Spec §3: snaps to start (a fling never leaves a tile cut at the leading edge).
+        flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(tiles, key = { it.provider }) { tile ->
@@ -94,11 +103,24 @@ fun HarnessStrip(
     }
 }
 
+/** Measures [by] wider on each side and places at -[by]: the content grows outward, the layout slot is unchanged. */
+private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, c ->
+    val px = by.roundToPx()
+    val wide = c.copy(
+        minWidth = if (c.hasBoundedWidth) c.minWidth + px * 2 else c.minWidth,
+        maxWidth = if (c.hasBoundedWidth) c.maxWidth + px * 2 else c.maxWidth,
+    )
+    val p = measurable.measure(wide)
+    val w = if (c.hasBoundedWidth) (p.width - px * 2).coerceAtLeast(0) else p.width
+    layout(w, p.height) { p.place(-px, 0) }
+}
+
 @Composable
 private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(TetherDimens.radiusMd)
-    val source = remember { MutableInteractionSource() }
+    val injected = LocalHarnessTileSources.current[tile.provider]
+    val source = remember(injected) { injected ?: MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
     val fill = when {
