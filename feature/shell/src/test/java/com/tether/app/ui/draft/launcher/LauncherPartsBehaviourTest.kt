@@ -19,6 +19,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
@@ -167,6 +176,108 @@ class LauncherPartsBehaviourTest {
         val cell = launcherGridCells(LauncherFixtures.claude("bypassPermissions"), "/w", "Local checkout", "").first { it.kind == LauncherCellKind.Mode }
         assertTrue(cell.danger)
         assertEquals("Auto", cell.value)
+    }
+
+    // ---- P4-FIX1: fill the well, focus ring, shared label line, 60dp floor ----
+
+    private fun w(d: androidx.compose.ui.unit.Dp) = d.value
+
+    @Test fun effortRowOf4FillsTheWell() = rowFills(4)
+    @Test fun effortRowOf6FillsTheWell() = rowFills(6)
+    @Test fun effortRowOf8FillsTheWell() = rowFills(8)
+
+    private fun rowFills(n: Int) {
+        run {
+            show { SegmentedEffort(LauncherFixtures.effort(n), null, {}) }
+            val values = LauncherFixtures.effort(n).options.map { it.value.ifEmpty { "default" } }
+            val well = rule.onNodeWithTag(LauncherEffortTags.Group).getUnclippedBoundsInRoot()
+            val boxes = values.map { rule.onNodeWithTag(LauncherEffortTags.segment(it)).getUnclippedBoundsInRoot() }
+            for ((_, row) in boxes.groupBy { it.top.value.toInt() }) {
+                // Compose rounds each weighted segment down to a whole pixel: allow 1px per segment.
+                assertEquals("row of $n fills to the well's end edge", w(well.right), row.maxOf { w(it.right) }, row.size / rule.density.density + 0.1f)
+            }
+        }
+    }
+
+    @Test fun noEffortLabelOverflowsItsSegmentAt13() {
+        show { SegmentedEffort(LauncherFixtures.effort(8), null, {}) }
+        for (v in listOf("default", "off", "low", "medium", "high", "xhigh", "max", "ultra")) {
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithTag(LauncherEffortTags.segment(v), useUnmergedTree = true).fetchSemanticsNode().children
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) }?.action?.invoke(out)
+            val seg = rule.onNodeWithTag(LauncherEffortTags.segment(v)).getUnclippedBoundsInRoot()
+            val room = (w(seg.right) - w(seg.left) - 20f) * rule.density.density
+            assertTrue("$v: one line and its line width ${out.firstOrNull()?.let { it.getLineRight(0) - it.getLineLeft(0) }} fits the ${room}px of its segment", out.isNotEmpty() && out[0].lineCount == 1 && out[0].getLineRight(0) - out[0].getLineLeft(0) <= room + 1f)
+        }
+    }
+
+    private fun androidx.compose.ui.graphics.ImageBitmap.px(xDp: Float, yDp: Float, density: Float): Int =
+        toPixelMap()[(xDp * density).toInt(), (yDp * density).toInt()].toArgb()
+
+    private fun ringAbove(tag: String): Boolean {
+        val node = rule.onNodeWithTag(tag)
+        val b = node.getBoundsInRoot()
+        val img = rule.onRoot().captureToImage()
+        val d = rule.density.density
+        val c = img.px((w(b.left) + w(b.right)) / 2f, w(b.top) - 3f, d)
+        return c == accentArgb
+    }
+
+    private var accentArgb = 0
+    private var inputMode: androidx.compose.ui.input.InputModeManager? = null
+
+    /** A clickable only takes focus in keyboard mode (touch mode has no focus): the D-pad / keyboard case. */
+    private fun keyboardFocus(tag: String) {
+        rule.runOnIdle { inputMode!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag).assertIsFocused()
+    }
+
+    private fun showWithAccent(content: @Composable () -> Unit) = rule.setContent {
+        TetherTheme(TetherSkin.Studio.mode) {
+            accentArgb = com.tether.app.ui.theme.LocalTetherTokens.current.accent.toArgb()
+            inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(12.dp)) { content() }
+        }
+    }
+
+    @Test fun aFocusedSegmentDrawsTheAccentRing() {
+        showWithAccent { SegmentedEffort(LauncherFixtures.effort(4), null, {}) }
+        assertTrue("no ring before focus", !ringAbove(LauncherEffortTags.segment("low")))
+        keyboardFocus(LauncherEffortTags.segment("low"))
+        assertTrue("2dp accent ring above the focused segment", ringAbove(LauncherEffortTags.segment("low")))
+    }
+
+    @Test fun aFocusedCellDrawsTheAccentRing() {
+        showWithAccent { Grid(LauncherFixtures.claude()) }
+        assertTrue("no ring before focus", !ringAbove(LauncherGridTags.Mode))
+        keyboardFocus(LauncherGridTags.Mode)
+        assertTrue("2dp accent ring above the focused cell", ringAbove(LauncherGridTags.Mode))
+    }
+
+    private fun labelTops(o: com.tether.app.client.DraftSessionOptions): List<Float> {
+        show { Grid(o, autoChip = if (o.mode != null) ({ Text("AUTO", modifier = androidx.compose.ui.Modifier.padding(top = 30.dp)) }) else null) }
+        val labels = rule.onAllNodesWithTag(LauncherGridTags.Label, useUnmergedTree = true)
+        return (0 until labels.fetchSemanticsNodes().size).map { w(labels[it].getUnclippedBoundsInRoot().top) }
+    }
+
+    private fun assertRowsShareALine(tops: List<Float>) {
+        for (row in tops.chunked(2).filter { it.size == 2 }) assertEquals("labels of a row share a top", row[0], row[1], 0.5f)
+    }
+
+    @Config(fontScale = 1.0f)
+    @Test fun cellLabelsShareALinePerRow10() { assertRowsShareALine(labelTops(LauncherFixtures.opencode())) }
+
+    @Test fun cellLabelsShareALinePerRow13() { assertRowsShareALine(labelTops(LauncherFixtures.opencode())) }
+
+    @Config(fontScale = 1.0f)
+    @Test fun claudeLabelsShareALinePerRow10() { assertRowsShareALine(labelTops(LauncherFixtures.claude())) }
+
+    @Config(fontScale = 0.8f)
+    @Test fun aMinimalCellStillHolds60dp() {
+        show { Grid(LauncherFixtures.claude()) }
+        for (tag in listOf(LauncherGridTags.Isolation, LauncherGridTags.Mode)) rule.onNodeWithTag(tag).assertHeightIsAtLeast(60.dp)
     }
 
     @Composable

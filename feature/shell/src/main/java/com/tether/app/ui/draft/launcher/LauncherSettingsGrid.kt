@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.DraftSessionOptions
+import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -60,6 +63,7 @@ object LauncherGridTags {
     const val Approvals = "launcher-cell-approvals"
     const val Name = "launcher-cell-name"
     const val NameField = "launcher-cell-name-field"
+    const val Label = "launcher-cell-label"
 }
 
 /** What a grid cell is: a select-opening cell, or the Name text field. */
@@ -139,7 +143,7 @@ private fun CellLabel(text: String) {
         style = LocalTetherTypography.current.body.copy(fontFamily = LocalTetherTypography.current.mono, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.08.em),
         maxLines = 1,
         overflow = TextOverflow.Clip,
-        modifier = Modifier.clearAndSetSemantics { },
+        modifier = Modifier.clearAndSetSemantics { testTag = LauncherGridTags.Label },
     )
 }
 
@@ -156,7 +160,7 @@ private fun RowScope.CellFrame(modifier: Modifier, content: @Composable () -> Un
             .background(t.graphite)
             .border(1.dp, t.line, shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.TopStart,
     ) { content() }
 }
 
@@ -166,10 +170,13 @@ private fun RowScope.SelectCell(cell: LauncherCell, onClick: () -> Unit, below: 
     val type = LocalTetherTypography.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val focused by source.collectIsFocusedAsState()
     val mono = cell.kind == LauncherCellKind.Workspace
     CellFrame(
         Modifier
             .defaultMinSize(minHeight = TetherDimens.touchTargetDp)
+            // Spec section 3: focus = 2dp accent outline, 2dp offset (radius md 12).
+            .focusRing(focused, RoundedCornerShape(12.dp), t.accent)
             .background(if (pressed) t.pressShade else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = cell.description }

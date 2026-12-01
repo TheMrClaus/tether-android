@@ -3,6 +3,7 @@ package com.tether.app.ui.draft.launcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.SelectControl
+import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherDimens
@@ -93,8 +95,7 @@ fun SegmentedEffort(
             FlowRow(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(t.graphiteRaised)
+                    .background(t.graphiteRaised, RoundedCornerShape(8.dp))
                     .border(1.dp, t.line, RoundedCornerShape(8.dp))
                     .padding(2.dp)
                     .selectableGroup()
@@ -118,11 +119,15 @@ private fun androidx.compose.foundation.layout.FlowRowScope.EffortSegment(label:
     val type = LocalTetherTypography.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val focused by source.collectIsFocusedAsState()
     val shape = RoundedCornerShape(6.dp)
     val base = type.body.copy(fontSize = 13.sp, textAlign = TextAlign.Center)
     Box(
         Modifier
+            .weight(1f)
             .defaultMinSize(minWidth = 56.dp, minHeight = TetherDimens.touchTargetDp)
+            // Spec section 3: focus = 2dp accent outline, 2dp offset; outside the clip so it is not cut.
+            .focusRing(focused, shape, t.accent)
             .clip(shape)
             .background(if (selected) t.accentWash else if (pressed) t.pressShade else androidx.compose.ui.graphics.Color.Transparent)
             .selectable(selected = selected, interactionSource = source, indication = null, role = Role.RadioButton, onClick = onClick)
