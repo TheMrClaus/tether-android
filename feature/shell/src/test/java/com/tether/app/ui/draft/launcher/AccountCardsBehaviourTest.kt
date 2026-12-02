@@ -163,6 +163,59 @@ abstract class AccountCardsBehaviourBase {
         ).assertIsSelected()
     }
 
+    private fun assertSpoken(key: String, expected: String, selected: Boolean = true) {
+        val n = rule.onNodeWithTag(AccountCardsTags.card(key))
+        n.assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(expected)))
+        if (selected) n.assertIsSelected()
+    }
+
+    private val claude = "Default. 5-hour window 12 percent used. Weekly window 25 percent used"
+
+    @Test fun aSelectedDefaultCardIsSpokenWithoutTheSelectedWord() {
+        show(AccountCardsFixtures.two())
+        assertSpoken("claude", claude)
+    }
+
+    @Test fun anAutoDefaultSingleCardIsSpokenWithoutTheSelectedWord() {
+        show(AccountCardsFixtures.oneLoaded())
+        assertSpoken("claude", claude)
+    }
+
+    @Test fun aLoadingSelectedCardIsSpokenWithoutTheSelectedWord() {
+        show(AccountCardsFixtures.oneLoading())
+        assertSpoken("claude", "Default. Reading usage")
+    }
+
+    @Test fun aSelectedNamedCardIsSpokenWithoutTheSelectedWord() {
+        show(AccountCardsFixtures.two(), selected = "work")
+        assertSpoken("work", "Work. 5-hour window 40 percent used. Weekly window 61 percent used")
+    }
+
+    @Test fun anExpiredSelectedCardKeepsItsStrongerTagOnce() {
+        show(AccountCardsFixtures.unavailable(), selected = "exp")
+        assertSpoken("exp", "Expired, exp. 5-hour window 3 percent used. Weekly window 4 percent used, sign-in expired")
+    }
+
+    @Test fun noCardIsEverSpokenAsSelected() {
+        val fixtures = listOf(
+            AccountCardsFixtures.two(), AccountCardsFixtures.three(), AccountCardsFixtures.oneLoaded(), AccountCardsFixtures.oneLoading(),
+            AccountCardsFixtures.oneUnreported(), AccountCardsFixtures.stale(), AccountCardsFixtures.unavailable(),
+        )
+        val word = Regex("\\bselected\\b", RegexOption.IGNORE_CASE)
+        val state = mutableStateOf(fixtures.first() to fixtures.first().defaultAccountKey)
+        rule.setContent { TetherTheme { Box(Modifier.width(380.dp)) { AccountCards(state.value.first, state.value.second, {}) } } }
+        fixtures.forEach { h ->
+            h.accounts.filter { it.selectable }.forEach { pick ->
+                state.value = h to pick.key
+                rule.waitForIdle()
+                h.accounts.forEach { a ->
+                    val d = rule.onNodeWithTag(AccountCardsTags.card(a.key)).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+                    assertTrue("'$d' (selected=${pick.key})", !word.containsMatchIn(d))
+                }
+            }
+        }
+    }
+
     @Test fun anUnavailableCardStillSaysUnavailableOnce() {
         show(AccountCardsFixtures.unavailable())
         val d = rule.onNodeWithTag(AccountCardsTags.card("old")).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()

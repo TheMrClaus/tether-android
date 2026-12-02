@@ -147,8 +147,9 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
         append(account.label)
         if (LauncherAccounts.showIdentity(account)) append(", ").append(account.identity)
         append(". ").append(if (loading) "Reading usage" else account.readout)
-        // The readout already says "near limit" / "almost out"; "selected" is TalkBack's own state announcement.
-        if (tag != null && !spokenHas(account, loading, tag.text)) append(", ").append(tag.text.lowercase())
+        // The readout already says "near limit" / "almost out"; "selected" is TalkBack's own state announcement,
+        // so the Selected chip is never spoken (filtered by kind, loading or not).
+        if (tag != null && tag.kind != TagKind.Selected && !spokenHas(account, loading, tag.text)) append(", ").append(tag.text.lowercase())
     }
     val fill = if (selected) t.accentWash else t.graphite
     Column(
