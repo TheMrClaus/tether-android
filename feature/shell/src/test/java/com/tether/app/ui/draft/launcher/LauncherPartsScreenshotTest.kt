@@ -42,14 +42,14 @@ enum class PartShot(val id: String) {
 private val exact = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
 
 @Composable
-private fun Part(shot: PartShot) {
+internal fun Part(shot: PartShot, effortValue: String = "ultra") {
     val panel = LocalTetherTokens.current.graphite
     Box(Modifier.fillMaxWidth().background(LocalTetherTokens.current.mineralDeep).padding(12.dp)) {
         Column(Modifier.fillMaxWidth().background(panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (shot) {
                 PartShot.Effort4 -> SegmentedEffort(LauncherFixtures.effort(4), null, {})
                 PartShot.Effort6 -> SegmentedEffort(LauncherFixtures.effort(6, "xhigh"), null, {})
-                PartShot.Effort8 -> SegmentedEffort(LauncherFixtures.effort(8, "ultra"), null, {})
+                PartShot.Effort8 -> SegmentedEffort(LauncherFixtures.effort(8, effortValue), null, {})
                 PartShot.EffortNone -> SegmentedEffort(null, "This model has no effort setting", {})
                 PartShot.GridClaude -> grid(LauncherFixtures.claude("bypassPermissions"), name = "")
                 PartShot.GridOpencodeAuto -> grid(LauncherFixtures.opencode(autoOn = true), name = "Sidebar rework", chip = true)

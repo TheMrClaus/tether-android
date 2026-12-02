@@ -211,6 +211,39 @@ class LauncherPartsBehaviourTest {
         }
     }
 
+    /** P4-FIX2: the golden's own Part(Effort8) at 1.3x; every value selected in turn (600 weight on that label). */
+    @Test fun noLabelOfTheGoldensOwnEffort8ClipsAt13() {
+        val sel = mutableStateOf("ultra")
+        rule.setContent { TetherTheme(TetherSkin.Studio.mode) { Part(PartShot.Effort8, sel.value) } }
+        val d = rule.density.density
+        val values = listOf("default", "off", "low", "medium", "high", "xhigh", "max", "ultra")
+        val fails = mutableListOf<String>()
+        for (pick in values) {
+            sel.value = if (pick == "default") "" else pick
+            rule.waitForIdle()
+            val img = rule.onRoot().captureToImage().toPixelMap()
+            for (v in values) {
+                val node = rule.onNodeWithTag(LauncherEffortTags.segment(v), useUnmergedTree = true)
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.fetchSemanticsNode().children.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) }?.action?.invoke(out)
+                val b = node.getBoundsInRoot()
+                val segW = (w(b.right) - w(b.left)) * d
+                val lineW = if (out.isEmpty()) -1f else out[0].getLineRight(0) - out[0].getLineLeft(0)
+                val need = kotlin.math.ceil(lineW.toDouble()).toFloat() + 20f * d
+                if (out.isEmpty() || out[0].lineCount != 1 || segW < need - 0.5f) fails += "sel=$pick $v: segment ${segW}px < label ${lineW}px + 20dp (${need}px), lines=${out.firstOrNull()?.lineCount}"
+                // ink probe: the 2px columns just inside the content bounds (segment minus 10dp padding)
+                val cL = ((w(b.left) + 10f) * d).toInt(); val cR = ((w(b.right) - 10f) * d).toInt()
+                val bg = img[((w(b.left) + 4f) * d).toInt(), ((w(b.top) + w(b.bottom)) / 2f * d).toInt()]
+                val y0 = ((w(b.top) + w(b.bottom)) / 2f * d).toInt() - 6; val y1 = y0 + 12
+                for (x in (cL until cL + 2) + (cR - 2 until cR)) for (y in y0..y1) {
+                    val c = img[x, y]
+                    if (kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue) > 0.15f) { fails += "sel=$pick $v: label ink at content-edge column x=$x y=$y"; break }
+                }
+            }
+        }
+        assertTrue(fails.joinToString("\n"), fails.isEmpty())
+    }
+
     private fun androidx.compose.ui.graphics.ImageBitmap.px(xDp: Float, yDp: Float, density: Float): Int =
         toPixelMap()[(xDp * density).toInt(), (yDp * density).toInt()].toArgb()
 
