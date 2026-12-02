@@ -8,8 +8,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,7 +58,6 @@ object LauncherEffortTags {
  * selected = `accentWash` + `accent` text at 600 weight (never colour alone: the radio state is
  * announced); each segment reserves its 600-weight width so a pick never reflows the row.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SegmentedEffort(
     effort: SelectControl?,
@@ -92,7 +91,7 @@ fun SegmentedEffort(
                 Text(noneHint.orEmpty(), color = t.muted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.clearAndSetSemantics { })
             }
         } else {
-            FlowRow(
+            EffortWell(
                 Modifier
                     .fillMaxWidth()
                     .background(t.graphiteRaised, RoundedCornerShape(8.dp))
@@ -101,8 +100,6 @@ fun SegmentedEffort(
                     .selectableGroup()
                     .semantics { contentDescription = "Effort" }
                     .testTag(LauncherEffortTags.Group),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 for (o in effort.options) {
                     EffortSegment(o.label, selected = o.value == effort.value, tag = LauncherEffortTags.segment(o.value.ifEmpty { "default" }), onClick = { onSelect(o.value) })
@@ -112,9 +109,8 @@ fun SegmentedEffort(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun androidx.compose.foundation.layout.FlowRowScope.EffortSegment(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun EffortSegment(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val source = remember { MutableInteractionSource() }
@@ -124,7 +120,6 @@ private fun androidx.compose.foundation.layout.FlowRowScope.EffortSegment(label:
     val base = type.body.copy(fontSize = 13.sp, textAlign = TextAlign.Center)
     Box(
         Modifier
-            .weight(1f)
             .defaultMinSize(minWidth = 56.dp, minHeight = TetherDimens.touchTargetDp)
             // Spec section 3: focus = 2dp accent outline, 2dp offset; outside the clip so it is not cut.
             .focusRing(focused, shape, t.accent)
@@ -138,5 +133,76 @@ private fun androidx.compose.foundation.layout.FlowRowScope.EffortSegment(label:
         // The 600-weight width is reserved by an invisible copy, so the selected segment never grows.
         Text(label, style = base.copy(fontWeight = FontWeight(600)), color = t.ink, softWrap = false, maxLines = 1, modifier = Modifier.alpha(0f).clearAndSetSemantics { testTag = LauncherEffortTags.Reserve })
         Text(label, style = base.copy(fontWeight = if (selected) FontWeight(600) else FontWeight.Normal), color = if (selected) t.accent else t.ink, softWrap = false, maxLines = 1)
+    }
+}
+
+private const val MinSegmentDp = 56
+private val SegmentGapDp = 2.dp
+
+/**
+ * Greedy row packing on each segment's natural width ([naturals], px, already >= the 56dp floor):
+ * a row takes segments while they fit with [gap]. Returns the segment count of each row.
+ */
+internal fun effortRows(naturals: List<Int>, gap: Int, width: Int): List<Int> {
+    val rows = mutableListOf<Int>()
+    var count = 0
+    var used = 0
+    for (n in naturals) {
+        val next = if (count == 0) n else used + gap + n
+        if (count > 0 && next > width) { rows += count; count = 0; used = 0 }
+        used = if (count == 0) n else used + gap + n
+        count++
+    }
+    if (count > 0) rows += count
+    return rows
+}
+
+/**
+ * The widths of one row of [naturals] filling [avail] px (gaps already taken out): equal shares when
+ * they cover every natural width; otherwise each = max(natural, a common level L) with L set so the row
+ * ends exactly at the well's end. Whole pixels; the remainder goes to the last segment.
+ */
+internal fun effortRowWidths(naturals: List<Int>, avail: Int): List<Int> {
+    val n = naturals.size
+    val sorted = naturals.sorted()
+    val suffix = IntArray(n + 1)
+    for (i in n - 1 downTo 0) suffix[i] = suffix[i + 1] + sorted[i]
+    var level = avail.toFloat() / n
+    for (j in 1..n) { // the j smallest sit at the level
+        val l = (avail - suffix[j]).toFloat() / j
+        if (l >= sorted[j - 1] && (j == n || l <= sorted[j])) { level = l; break }
+    }
+    val out = naturals.map { maxOf(it, kotlin.math.floor(level).toInt()) }.toMutableList()
+    out[n - 1] += avail - out.sum()
+    return out
+}
+
+/** A plain Layout for the Effort well: rows of [effortRows], each filled by [effortRowWidths]. */
+@Composable
+private fun EffortWell(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = SegmentGapDp.roundToPx()
+        val width = constraints.maxWidth
+        val floor = MinSegmentDp.dp.roundToPx()
+        val naturals = measurables.map { maxOf(it.maxIntrinsicWidth(Constraints.Infinity), floor) }
+        val rows = effortRows(naturals, gap, width)
+        val placed = mutableListOf<List<androidx.compose.ui.layout.Placeable>>()
+        var i = 0
+        for (count in rows) {
+            val widths = effortRowWidths(naturals.subList(i, i + count), width - gap * (count - 1))
+            val first = measurables.subList(i, i + count).mapIndexed { k, m -> m.measure(Constraints.fixedWidth(widths[k])) }
+            val h = first.maxOf { it.height }
+            placed += measurables.subList(i, i + count).mapIndexed { k, m -> m.measure(Constraints.fixed(widths[k], h)) }
+            i += count
+        }
+        val height = placed.sumOf { r -> r.maxOf { it.height } } + gap * (placed.size - 1).coerceAtLeast(0)
+        layout(width, height.coerceIn(constraints.minHeight, constraints.maxHeight.coerceAtLeast(constraints.minHeight))) {
+            var y = 0
+            for (row in placed) {
+                var x = 0
+                for (p in row) { p.placeRelative(x, y); x += p.width + gap }
+                y += row.maxOf { it.height } + gap
+            }
+        }
     }
 }
