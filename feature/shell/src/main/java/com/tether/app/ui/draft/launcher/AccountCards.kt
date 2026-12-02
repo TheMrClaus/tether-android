@@ -3,6 +3,7 @@ package com.tether.app.ui.draft.launcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import com.tether.app.client.LauncherAccounts.WindowKind
 import com.tether.app.client.LauncherHarness
 import com.tether.app.client.UsageBarUi
 import com.tether.app.client.UsageTone
+import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.FiraCode
 import com.tether.app.ui.theme.Archivo
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -72,9 +74,30 @@ internal fun captionStatus(harness: LauncherHarness): UsageStatus = when {
     else -> UsageStatus.Ready
 }
 
+/** The caption text of a harness's account block ("Used · 5h / Weekly", "Reading usage…", "Usage not available"). */
+fun accountsCaption(harness: LauncherHarness): String = LauncherAccounts.usageCaption(captionStatus(harness))
+
 /**
- * W10d-A P3 (spec §4): a harness's account cards, wrapped [columns] per row (a lone card spans the row), under the
- * usage caption. While usage loads ([LauncherHarness.usageLoading], decision D3) every card holds its slot with the
+ * The block's right caption (spec §2 "right caption same style" as the label row: mono 11sp/650, +0.08em, `muted`,
+ * mixed case). The launcher draws it at the end of the block label row; [AccountCards] does not draw it. Polite live
+ * text, tagged [AccountCardsTags.Caption].
+ */
+@Composable
+fun AccountsCaption(harness: LauncherHarness, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    Text(
+        accountsCaption(harness),
+        modifier.testTag(AccountCardsTags.Caption).semantics { liveRegion = LiveRegionMode.Polite },
+        style = TextStyle(fontFamily = FiraCode, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.88.sp, color = t.muted),
+    )
+}
+
+/** Test seam: a card's interaction source by account key (a touch-mode Robolectric golden cannot take real focus). */
+internal val LocalAccountCardSources = androidx.compose.runtime.compositionLocalOf<Map<String, MutableInteractionSource>> { emptyMap() }
+
+/**
+ * W10d-A P3 (spec §4): a harness's account cards, wrapped [columns] per row (a lone card spans the row); the usage
+ * caption is [AccountsCaption], drawn by the caller on the block's label row. While usage loads ([LauncherHarness.usageLoading], decision D3) every card holds its slot with the
  * same rows (values "—", track only), so the block never changes height when the reading lands.
  * [selectedKey] is the chosen account; an unselectable (unavailable) card is disabled and announced as such.
  */
@@ -87,13 +110,7 @@ fun AccountCards(
     columns: Int = PHONE_ACCOUNT_COLUMNS,
 ) {
     val t = LocalTetherTokens.current
-    val status = captionStatus(harness)
     Column(modifier.testTag(AccountCardsTags.Block), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            LauncherAccounts.usageCaption(status),
-            Modifier.testTag(AccountCardsTags.Caption).semantics { liveRegion = LiveRegionMode.Polite },
-            style = TextStyle(fontFamily = FiraCode, fontSize = 11.sp, color = t.muted),
-        )
         Column(
             Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "${harness.label} account" },
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,8 +136,10 @@ fun AccountCards(
 private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusMd)
-    val source = remember { MutableInteractionSource() }
+    val injected = LocalAccountCardSources.current[account.key]
+    val source = remember(injected) { injected ?: MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val focused by source.collectIsFocusedAsState()
     val enabled = account.selectable
     val tag = LauncherAccounts.accountTag(account, selected)
     val textColor = if (enabled) t.white else t.faint
@@ -128,18 +147,17 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
         append(account.label)
         if (LauncherAccounts.showIdentity(account)) append(", ").append(account.identity)
         append(". ").append(if (loading) "Reading usage" else account.readout)
-        if (tag != null) append(", ").append(tag.text.lowercase())
+        // The readout already says "near limit" / "almost out"; "selected" is TalkBack's own state announcement.
+        if (tag != null && !spokenHas(account, loading, tag.text)) append(", ").append(tag.text.lowercase())
     }
-    val fill = when {
-        selected -> t.accentWash
-        pressed -> t.pressShade
-        else -> t.graphite
-    }
+    val fill = if (selected) t.accentWash else t.graphite
     Column(
         modifier
             .testTag(AccountCardsTags.card(account.key))
             .heightIn(min = 44.dp)
+            .focusRing(focused, shape, t.accent)
             .background(fill, shape)
+            .then(if (pressed && !selected) Modifier.background(t.pressShade, shape) else Modifier)
             .border(if (selected) 2.dp else 1.dp, if (selected) t.accent else t.line, shape)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, interactionSource = source, indication = null, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = spoken }
@@ -164,6 +182,9 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
         }
     }
 }
+
+private fun spokenHas(account: LauncherAccount, loading: Boolean, tagText: String): Boolean =
+    !loading && account.readout.contains(tagText, ignoreCase = true)
 
 private val readoutStyle = TextStyle(fontFamily = FiraCode, fontSize = 12.sp, fontFeatureSettings = "tnum")
 

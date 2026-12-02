@@ -6,6 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -40,19 +50,39 @@ abstract class AccountCardsBehaviourBase {
         }
     }
 
-    /** T-A (D3): a one-account usage-reporting harness holds the same block height while usage loads and after it lands. */
+    /**
+     * T-A (D3): a one-account usage-reporting harness holds the same block height while usage loads and after it lands.
+     * The height is the FIRST assertion that can fail, so a change that only alters the loading height turns exactly this red.
+     */
     @Test fun oneAccountBlockKeepsItsHeightWhileUsageLoads() {
         val state = mutableStateOf(AccountCardsFixtures.oneLoading())
         rule.setContent { TetherTheme { Box(Modifier.width(380.dp)) { AccountCards(state.value, state.value.defaultAccountKey, {}) } } }
         rule.waitForIdle()
-        rule.onNodeWithTag(AccountCardsTags.Caption).assertTextEquals("Reading usage…")
         val loading = rule.onNodeWithTag(AccountCardsTags.Block).getBoundsInRoot().height.value
         state.value = AccountCardsFixtures.oneLoaded()
         rule.waitForIdle()
-        rule.onNodeWithTag(AccountCardsTags.Caption).assertTextEquals("Used · 5h / Weekly")
         val loaded = rule.onNodeWithTag(AccountCardsTags.Block).getBoundsInRoot().height.value
-        assertTrue("loading block must not be empty", loading > 44f)
         assertEquals("block height loading vs loaded", loaded, loading, 0.5f)
+        assertTrue("loading block must not be empty", loading > 44f)
+    }
+
+    /** The caption is no longer drawn by the block; the exposed composable carries its text and live-region tag. */
+    @Test fun theBlockDrawsNoCaption() {
+        show(AccountCardsFixtures.oneLoaded())
+        rule.onAllNodesWithTag(AccountCardsTags.Caption).assertCountEquals(0)
+    }
+
+    @Test fun theCaptionNamesTheStateAndIsAPoliteLiveRegion() {
+        val state = mutableStateOf(AccountCardsFixtures.oneLoading())
+        rule.setContent { TetherTheme { AccountsCaption(state.value) } }
+        rule.onNodeWithTag(AccountCardsTags.Caption).assertTextEquals("Reading usage…")
+            .assert(SemanticsMatcher("polite live region") { it.config.getOrNull(SemanticsProperties.LiveRegion) == androidx.compose.ui.semantics.LiveRegionMode.Polite })
+        state.value = AccountCardsFixtures.oneLoaded()
+        rule.waitForIdle()
+        rule.onNodeWithTag(AccountCardsTags.Caption).assertTextEquals("Used · 5h / Weekly")
+        state.value = AccountCardsFixtures.oneUnreported()
+        rule.waitForIdle()
+        rule.onNodeWithTag(AccountCardsTags.Caption).assertTextEquals("Usage not available")
     }
 
     @Test fun tappingASelectableCardSelectsItAndMarksItSelected() {
@@ -122,9 +152,52 @@ abstract class AccountCardsBehaviourBase {
         }
     }
 
-    @Test fun captionNamesTheState() {
-        show(AccountCardsFixtures.oneUnreported())
-        rule.onNodeWithTag(AccountCardsTags.Caption).assertTextEquals("Usage not available")
+    /** Spoken text (verifier note 1): the limit once, no ", selected" (TalkBack reads the selected state). */
+    @Test fun aWarnCardIsSpokenWithTheLimitOnceAndNoSelectedWord() {
+        show(AccountCardsFixtures.three(), selected = "team4")
+        rule.onNodeWithTag(AccountCardsTags.card("team4")).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf("Team 4 bigstars, team4. 5-hour window 80 percent used, near limit. Weekly window 10 percent used"),
+            ),
+        ).assertIsSelected()
+    }
+
+    @Test fun anUnavailableCardStillSaysUnavailableOnce() {
+        show(AccountCardsFixtures.unavailable())
+        val d = rule.onNodeWithTag(AccountCardsTags.card("old")).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(d, 1, Regex("unavailable", RegexOption.IGNORE_CASE).findAll(d).count())
+    }
+
+    // ---- focus (DD B2): a keyboard / D-pad focused card draws the strip's 2dp accent ring at a 2dp offset ----
+
+    private var accentArgb = 0
+    private var inputMode: androidx.compose.ui.input.InputModeManager? = null
+
+    private fun showFramed(h: LauncherHarness) = rule.setContent {
+        TetherTheme {
+            accentArgb = com.tether.app.ui.theme.LocalTetherTokens.current.accent.toArgb()
+            inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+            Box(Modifier.padding(12.dp).width(380.dp)) { AccountCards(h, h.defaultAccountKey, {}) }
+        }
+    }
+
+    private fun ringAbove(tag: String): Boolean {
+        val b = rule.onNodeWithTag(tag).getBoundsInRoot()
+        val img = rule.onRoot().captureToImage().toPixelMap()
+        val d = rule.density.density
+        return img[(((b.left.value + b.right.value) / 2f) * d).toInt(), ((b.top.value - 3f) * d).toInt()].toArgb() == accentArgb
+    }
+
+    @Test fun aFocusedCardDrawsTheAccentRing() {
+        showFramed(AccountCardsFixtures.two())
+        val tag = AccountCardsTags.card("work")
+        assertTrue("no ring before focus", !ringAbove(tag))
+        rule.runOnIdle { inputMode!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag).assertIsFocused()
+        assertTrue("2dp accent ring above the focused card", ringAbove(tag))
     }
 }
 

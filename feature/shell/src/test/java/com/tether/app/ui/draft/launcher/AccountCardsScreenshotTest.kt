@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -74,5 +75,38 @@ class AccountCardsFontScaleScreenshotTest(private val shot: AccountsShot, privat
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> =
             listOf(AccountsShot.ThreeWarnCritical, AccountsShot.OneLoading, AccountsShot.OneLoaded).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+    }
+}
+
+/** DD B2: the selected card keyboard-focused; the ring (2dp accent, 2dp offset) shows on all four sides inside the frame. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class AccountCardsFocusScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun focus() {
+        val source = androidx.compose.foundation.interaction.MutableInteractionSource()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            TetherTheme(choiceFor(skin)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalAccountCardSources provides mapOf("claude" to source)) {
+                    Box(Modifier.testTag("focus-frame").width(412.dp).background(LocalTetherTokens.current.mineral).padding(16.dp)) {
+                        AccountCards(AccountCardsFixtures.two(), "claude", {})
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
+        kotlinx.coroutines.runBlocking { source.emit(androidx.compose.foundation.interaction.FocusInteraction.Focus()) }
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
+        rule.onNodeWithTag("focus-frame").captureRoboImage("src/test/screenshots/launcher-accounts-focus/${skin.id}-phone.png", roborazziOptions = exact)
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
     }
 }
