@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -94,7 +95,7 @@ fun HarnessStrip(
         // widened 4dp each way ([bleedHorizontally]) so the first tile still sits on the caller's edge.
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
         // Spec §3: snaps to start (a fling never leaves a tile cut at the leading edge).
-        flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
+        flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(tiles, key = { it.provider }) { tile ->

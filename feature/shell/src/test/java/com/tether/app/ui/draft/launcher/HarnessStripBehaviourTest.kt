@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
@@ -158,21 +159,83 @@ class HarnessStripBehaviourTest {
         assertEquals("row widened 4dp to the right", 412f - 8f, strip.right.value, 0.5f)
     }
 
-    @Test fun aFlingSettlesWithATileAtTheStartEdge() {
-        val many = (1..9).map { HarnessTileUi("p$it", "Harness$it", null, available = true, accountCount = 1) }
-        show(tiles = many)
-        rule.onNodeWithTag(HARNESS_STRIP_TAG).performTouchInput { swipeWithVelocity(Offset(right - 20f, centerY), Offset(right - 500f, centerY), endVelocity = 4000f) }
+    // Unequal widths: label length drives the tile width.
+    private val unequal = listOf("A", "Mid label", "Longer harness name", "Bo", "Quite a long label here", "Cy", "Medium one", "Z", "Another long harness")
+        .mapIndexed { i, l -> HarnessTileUi("p${i + 1}", l, null, available = true, accountCount = 1) }
+
+    private data class Edge(val left: Float, val right: Float, val tag: String)
+
+    private fun tileEdges(): List<Edge> {
+        val d = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        return rule.onAllNodes(SemanticsMatcher("a tile") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.let { t -> t.startsWith("launcher-harness-p") } == true
+        }).fetchSemanticsNodes().map { Edge(it.boundsInRoot.left / d, it.boundsInRoot.right / d, it.config.getOrNull(SemanticsProperties.TestTag)!!) }
+    }
+
+    private fun settle() {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(3000)
         rule.waitForIdle()
-        val d = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
-        val tiles = rule.onAllNodes(SemanticsMatcher("a tile") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("launcher-harness-p") == true
-        }).fetchSemanticsNodes().map { it.boundsInRoot }
-        // Robolectric measurement (snap on): the first whole tile settles at ~23dp (strip edge 8dp + padding 4dp + one
-        // gap-ish remainder); a free fling (snap removed) leaves it at ~64dp. 30dp separates the two.
-        val firstWhole = tiles.first { it.width / d > 100f }
-        assertTrue("the first whole tile did not settle at the start edge: ${firstWhole.left / d}dp", firstWhole.left / d < 30f)
-        rule.onNodeWithTag(harnessTileTag("p1")).assertDoesNotExist() // it scrolled
+    }
+
+    private fun position() = tileEdges().minBy { it.left }.let { it.tag to it.left }
+
+    private fun assertSnapped(what: String, edge: Float, before: Pair<String, Float>?) {
+        val lefts = tileEdges().map { it.left }
+        assertTrue("$what: no tile left edge within 1dp of $edge: $lefts", lefts.any { kotlin.math.abs(it - edge) <= 1f })
+        if (before != null) assertTrue("$what: the list did not scroll (still $before)", position() != before)
+    }
+
+    @Test fun aFlingAlwaysRestsATileOnTheStartEdgeWhateverTheDistanceAndVelocity() {
+        show(tiles = unequal)
+        val edge = rule.onNodeWithTag(harnessTileTag("p1")).getUnclippedBoundsInRoot().left.value // measured, before any scroll
+        assertEquals("first tile on the 12dp edge", 12f, edge, 0.5f)
+        val strip = rule.onNodeWithTag(HARNESS_STRIP_TAG)
+        fun fwd(dist: Float, v: Float) {
+            val before = position()
+            strip.performTouchInput { swipeWithVelocity(Offset(right - 20f, centerY), Offset(right - 20f - dist, centerY), endVelocity = v) }
+            settle()
+            assertSnapped("forward fling dist=$dist v=$v", edge, before)
+        }
+        fwd(300f, 1500f)
+        fwd(500f, 4000f)
+        fwd(200f, 800f)
+        val before = position()
+        strip.performTouchInput { swipeWithVelocity(Offset(left + 20f, centerY), Offset(left + 20f + 400f, centerY), endVelocity = 2500f) }
+        settle()
+        assertSnapped("backward fling", edge, before)
+        // a slow drag released mid-tile
+        val b2 = position()
+        strip.performTouchInput { swipe(Offset(right - 20f, centerY), Offset(right - 20f - 230f, centerY), durationMillis = 1500) }
+        settle()
+        assertSnapped("slow drag", edge, b2)
+    }
+
+    @Test fun theListEndsWithTheLastTileWholeAndFlingingBackReturnsTileOneToTheEdge() {
+        show(tiles = unequal)
+        val edge = rule.onNodeWithTag(harnessTileTag("p1")).getUnclippedBoundsInRoot().left.value
+        val strip = rule.onNodeWithTag(HARNESS_STRIP_TAG)
+        val stripRight = strip.getUnclippedBoundsInRoot().right.value
+        fun assertLastWhole(what: String) {
+            val last = tileEdges().firstOrNull { it.tag == harnessTileTag("p9") }
+            assertTrue("$what: the last tile is not composed", last != null)
+            assertTrue("$what: the last tile is cut: right ${last!!.right}dp > ${stripRight - 4f}dp", last.right <= stripRight - 4f + 0.5f)
+        }
+        repeat(6) { strip.performTouchInput { swipeWithVelocity(Offset(right - 20f, centerY), Offset(right - 520f, centerY), endVelocity = 5000f) }; settle() }
+        assertLastWhole("after fling to the end")
+        val atEnd = position()
+        settle()
+        assertEquals("the end position moved after settling", atEnd, position())
+        // a slow drag to the end from a mid position
+        repeat(8) { strip.performTouchInput { swipe(Offset(left + 20f, centerY), Offset(left + 20f + 500f, centerY), durationMillis = 600) }; settle() }
+        assertTrue("did not return to the start", tileEdges().any { it.tag == harnessTileTag("p1") })
+        repeat(8) { strip.performTouchInput { swipe(Offset(right - 20f, centerY), Offset(right - 20f - 300f, centerY), durationMillis = 2000) }; settle() }
+        assertLastWhole("after slow drags to the end")
+        val atEnd2 = position(); settle()
+        assertEquals("the end position moved after settling", atEnd2, position())
+        // back to the start
+        repeat(8) { strip.performTouchInput { swipeWithVelocity(Offset(left + 20f, centerY), Offset(left + 20f + 500f, centerY), endVelocity = 5000f) }; settle() }
+        val first = tileEdges().first { it.tag == harnessTileTag("p1") }
+        assertEquals("tile 1 on the edge after flinging back", edge, first.left, 1f)
     }
 }
