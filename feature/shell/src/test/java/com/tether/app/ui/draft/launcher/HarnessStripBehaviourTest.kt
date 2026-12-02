@@ -169,7 +169,7 @@ class HarnessStripBehaviourTest {
         val d = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
         return rule.onAllNodes(SemanticsMatcher("a tile") {
             it.config.getOrNull(SemanticsProperties.TestTag)?.let { t -> t.startsWith("launcher-harness-p") } == true
-        }).fetchSemanticsNodes().map { Edge(it.boundsInRoot.left / d, it.boundsInRoot.right / d, it.config.getOrNull(SemanticsProperties.TestTag)!!) }
+        }).fetchSemanticsNodes().map { Edge(it.positionInRoot.x / d, (it.positionInRoot.x + it.size.width) / d, it.config.getOrNull(SemanticsProperties.TestTag)!!) }
     }
 
     private fun settle() {
@@ -178,7 +178,7 @@ class HarnessStripBehaviourTest {
         rule.waitForIdle()
     }
 
-    private fun position() = tileEdges().minBy { it.left }.let { it.tag to it.left }
+    private fun position() = tileEdges().filter { it.right > 0f }.minBy { it.left }.let { it.tag to it.left }
 
     private fun assertSnapped(what: String, edge: Float, before: Pair<String, Float>?) {
         val lefts = tileEdges().map { it.left }
@@ -206,7 +206,7 @@ class HarnessStripBehaviourTest {
         assertSnapped("backward fling", edge, before)
         // a slow drag released mid-tile
         val b2 = position()
-        strip.performTouchInput { swipe(Offset(right - 20f, centerY), Offset(right - 20f - 230f, centerY), durationMillis = 1500) }
+        strip.performTouchInput { swipe(Offset(right - 20f, centerY), Offset(right - 20f - 420f, centerY), durationMillis = 1500) }
         settle()
         assertSnapped("slow drag", edge, b2)
     }
@@ -229,7 +229,7 @@ class HarnessStripBehaviourTest {
         // a slow drag to the end from a mid position
         repeat(8) { strip.performTouchInput { swipe(Offset(left + 20f, centerY), Offset(left + 20f + 500f, centerY), durationMillis = 600) }; settle() }
         assertTrue("did not return to the start", tileEdges().any { it.tag == harnessTileTag("p1") })
-        repeat(8) { strip.performTouchInput { swipe(Offset(right - 20f, centerY), Offset(right - 20f - 300f, centerY), durationMillis = 2000) }; settle() }
+        repeat(8) { strip.performTouchInput { swipe(Offset(right - 20f, centerY), Offset(right - 20f - 600f, centerY), durationMillis = 2500) }; settle() }
         assertLastWhole("after slow drags to the end")
         val atEnd2 = position(); settle()
         assertEquals("the end position moved after settling", atEnd2, position())
