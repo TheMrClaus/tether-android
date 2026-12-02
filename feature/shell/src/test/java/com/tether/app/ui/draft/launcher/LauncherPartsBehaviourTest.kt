@@ -228,16 +228,20 @@ class LauncherPartsBehaviourTest {
                 node.fetchSemanticsNode().children.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) }?.action?.invoke(out)
                 val b = node.getBoundsInRoot()
                 val segW = (w(b.right) - w(b.left)) * d
-                val lineW = if (out.isEmpty()) -1f else out[0].getLineRight(0) - out[0].getLineLeft(0)
+                // the label's FULL width: re-measure its own text and style unconstrained, one line, so an ellipsized or clipped label still reports what it needs
+                val lineW = if (out.isEmpty()) -1f else out[0].layoutInput.let { li ->
+                    androidx.compose.ui.text.TextMeasurer(li.fontFamilyResolver, li.density, li.layoutDirection)
+                        .measure(li.text, li.style, softWrap = false, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip).let { it.getLineRight(0) - it.getLineLeft(0) }
+                }
                 val need = kotlin.math.ceil(lineW.toDouble()).toFloat() + 20f * d
                 if (out.isEmpty() || out[0].lineCount != 1 || segW < need - 0.5f) fails += "sel=$pick $v: segment ${segW}px < label ${lineW}px + 20dp (${need}px), lines=${out.firstOrNull()?.lineCount}"
-                // ink probe: the 2px columns just inside the content bounds (segment minus 10dp padding)
-                val cL = ((w(b.left) + 10f) * d).toInt(); val cR = ((w(b.right) - 10f) * d).toInt()
+                // ink probe: the 2px columns just OUTSIDE the content bounds (inside the 10dp padding); a label wider than its content box inks there
+                val cL = kotlin.math.floor((w(b.left) + 10f) * d).toInt(); val cR = kotlin.math.ceil((w(b.right) - 10f) * d).toInt()
                 val bg = img[((w(b.left) + 4f) * d).toInt(), ((w(b.top) + w(b.bottom)) / 2f * d).toInt()]
                 val y0 = ((w(b.top) + w(b.bottom)) / 2f * d).toInt() - 6; val y1 = y0 + 12
-                for (x in (cL until cL + 2) + (cR - 2 until cR)) for (y in y0..y1) {
+                for (x in (cL - 2 until cL) + (cR until cR + 2)) for (y in y0..y1) {
                     val c = img[x, y]
-                    if (kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue) > 0.15f) { fails += "sel=$pick $v: label ink at content-edge column x=$x y=$y"; break }
+                    if (kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue) > 0.15f) { fails += "sel=$pick $v: label ink in the padding column x=$x y=$y"; break }
                 }
             }
         }

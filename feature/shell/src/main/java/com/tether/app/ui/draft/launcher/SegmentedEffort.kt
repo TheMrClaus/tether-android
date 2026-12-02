@@ -190,8 +190,7 @@ private fun EffortWell(modifier: Modifier, content: @Composable () -> Unit) {
         var i = 0
         for (count in rows) {
             val widths = effortRowWidths(naturals.subList(i, i + count), width - gap * (count - 1))
-            val first = measurables.subList(i, i + count).mapIndexed { k, m -> m.measure(Constraints.fixedWidth(widths[k])) }
-            val h = first.maxOf { it.height }
+            val h = measurables.subList(i, i + count).mapIndexed { k, m -> m.minIntrinsicHeight(widths[k]) }.max()
             placed += measurables.subList(i, i + count).mapIndexed { k, m -> m.measure(Constraints.fixed(widths[k], h)) }
             i += count
         }
