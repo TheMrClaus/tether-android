@@ -360,7 +360,8 @@ class LauncherAutoChip412Font13Test : LauncherDesignBase() {
         showWith(build(options = LauncherFixtures.opencode()))
         val cell = unclipped(DraftOptionsTags.Mode)
         val chip = unclipped(DraftOptionsTags.Auto)
-        assertTrue("the Mode cell grew past its 60dp floor: ${cell.bottom - cell.top}", cell.bottom - cell.top > 60.dp)
+        assertTrue("the Mode cell grew well past its 60dp floor: ${cell.bottom - cell.top}", cell.bottom - cell.top > 80.dp)
+        assertTrue("the chip keeps its whole height (two lines at 1.3): ${chip.bottom - chip.top}", chip.bottom - chip.top > 30.dp)
         assertTrue("the chip is inside the cell: $chip in $cell",
             chip.left >= cell.left - 0.5.dp && chip.right <= cell.right + 0.5.dp && chip.top >= cell.top - 0.5.dp && chip.bottom <= cell.bottom + 0.5.dp)
         val grid = unclipped(LauncherGridTags.Grid)
