@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -148,6 +149,13 @@ import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.sidebar.SidebarController
 import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.text.codeLabel
+import com.tether.app.ui.draft.launcher.LauncherBody
+import com.tether.app.ui.draft.launcher.LauncherHairline
+import com.tether.app.ui.draft.launcher.rememberLauncherPrompt
+import com.tether.app.ui.draft.launcher.PROMPT_CHROME
+import com.tether.app.ui.draft.launcher.PROMPT_LINE_HEIGHT
+import com.tether.app.ui.draft.launcher.PROMPT_MIN_LINES
+import com.tether.app.ui.draft.launcher.promptBoxCap
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.util.compactPath
@@ -215,6 +223,9 @@ object DraftComposerTags {
     const val Send = "draft-send"
     /** The sheet's foot (inside its padding): the sheet's bottom less this one's is the composer's bottom padding. */
     const val Composer = "draft-composer"
+    /** The prompt box (the field and its attach row) and, on the expanded card, the footer's Cancel. */
+    const val PromptBox = "draft-prompt-box"
+    const val Cancel = "draft-cancel"
     /** W34: the Session name row (label, field, helper) and, in handover mode, the isolation note, explainer, Pi note, CTA. */
     const val NameRow = "draft-name-row"
     const val NameField = "draft-name"
@@ -251,8 +262,8 @@ internal fun draftHintFor(config: android.content.res.Configuration): String =
         DRAFT_HINT_TOUCH
     }
 
-/** ta-y3dw: the header bar and its Close key (the 48dp touch target overflows the 20dp slot, never the bar's height). */
-private val DRAFT_BAR = 28.dp
+/** The header bar (56dp, spec §2) and its Close key (a 20dp slot, a 16dp glyph, a 48dp touch target). */
+private val DRAFT_BAR = 56.dp
 private val DRAFT_CLOSE_KEY = 20.dp
 private val DRAFT_CLOSE_GLYPH = 16.dp
 private val DRAFT_CLOSE_TARGET = 48.dp
@@ -605,9 +616,10 @@ fun draftBrowserInputs(
 internal val DraftDialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
 
 /**
- * The sheet in place (the inline form the goldens shoot). [TetherLayoutClass.Phone]: docked to the
- * bottom over the scrim, its top corners rounded, at most `100dvh - 3rem` of the space above the keyboard. [TetherLayoutClass.Expanded]: `.draft-dialog`, centred on the skin's scrim at
- * `min(46rem, 100vw - 1.5rem)`, at most `100dvh - 3rem` tall, a tap on the scrim closes it.
+ * The sheet in place (the inline form the goldens shoot). At 640dp and under: the full-height sheet, edge to edge from
+ * the status-bar inset to the keyboard, square, no scrim; header and footer `graphite` bars over a `mineral` body.
+ * Wider: `.draft-dialog`, the centred card on the skin's scrim at `min(46rem, 100vw - 1.5rem)`, at most `100dvh - 3rem`
+ * tall, a tap on the scrim closes it.
  */
 @Composable
 fun DraftComposerFrame(
@@ -618,8 +630,8 @@ fun DraftComposerFrame(
     /** ta-xki: the live row (from 64rem) or, below, the settings sheet's trigger row. */
     wideRow: Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= LIVE_ROW_MIN_WIDTH_DP,
     /**
-     * ta-ny88: the 40rem frame (globals.css:8884 `(max-width: 40rem)`): docked to the bottom, a top border only,
-     * no subtitle. It is not the 48rem Phone class: the inner metrics below key on [layout], this on the width.
+     * ta-ny88: the 40rem frame (globals.css:8884 `(max-width: 40rem)`): the full-height sheet, no scrim, no subtitle.
+     * It is not the 48rem Phone class: the inner metrics below key on [layout], this on the width.
      */
     sheet: Boolean = windowWidthDp() <= DRAFT_SHEET_MAX_WIDTH_DP,
 ) {
@@ -627,25 +639,26 @@ fun DraftComposerFrame(
     val narrow = layout == TetherLayoutClass.Phone
     val keyboard = LocalKeyboardInset.current.current()
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .background(dialogScrim(t))
-            // `.draft-dialog` closes on a press on its backdrop (onMouseDown target === currentTarget).
-            .pointerInput(Unit) { detectTapGestures { actions.onClose() } }
+            // The sheet is edge to edge and has no backdrop: the header's colour runs up behind the status bar.
+            .background(if (sheet) t.graphite else dialogScrim(t))
+            // `.draft-dialog` closes on a press on its backdrop (onMouseDown target === currentTarget); the full-height sheet has none.
+            .then(if (sheet) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { actions.onClose() } })
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             // r2 (F1): the keyboard lifts the whole sheet (Compose dialogs do not resize their window):
-            // the phone sheet docks on the keyboard, the expanded card centres in what it leaves.
+            // the sheet's foot docks on the keyboard, the expanded card centres in what it leaves.
             .padding(bottom = keyboard),
-        // globals.css (max-width: 40rem): the phone sheet docks to the bottom, "so the composer sits
-        // where the thumb already is and the on-screen keyboard pushes nothing off-screen".
-        contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.Center,
+        contentAlignment = if (sheet) Alignment.TopCenter else Alignment.Center,
     ) {
-        val shape = if (sheet) RoundedCornerShape(topStart = t.radiusLg, topEnd = t.radiusLg) else RoundedCornerShape(t.radiusLg)
+        // Full height: the sheet runs from the status-bar inset to the keyboard (or the nav bar), square.
+        val shape = if (sheet) RoundedCornerShape(0.dp) else RoundedCornerShape(t.radiusLg)
         // `max-height: calc(100dvh - 3rem)`, of the space the keyboard leaves.
         val maxSheet = (maxHeight - 48.dp).coerceAtLeast(0.dp)
         val case = if (sheet) {
-            Modifier.fillMaxWidth().heightIn(max = maxSheet)
+            Modifier.fillMaxSize()
         } else {
             // `min(46rem, 100vw - 1.5rem)` under the UA's `dialog:modal { max-width: calc(100% - 2em - 6px) }`:
             // 100% - 38px wins up to 774 (globals.css:8800; the captures at 641-773).
@@ -653,13 +666,16 @@ fun DraftComposerFrame(
         }
         // `.draft-dialog-head p` is hidden from 40rem down, 640 included (globals.css:8884-8906).
         val subtitle = !sheet
+        // The window's height (the space above the keyboard plus the keyboard and the status bar) drives the prompt's cap.
+        val windowHeight = maxHeight + keyboard + statusTop
+        val expanded = layout == TetherLayoutClass.Expanded
         // ta-y3dw: the Close target's rectangle (window coordinates) and the sheet's own origin: a tap on the part of
         // the 48dp target that lies outside the header bar's bounds is answered here (see DraftCloseButton).
         var closeTarget by remember { mutableStateOf<Rect?>(null) }
         var sheetOrigin by remember { mutableStateOf(Offset.Zero) }
-        // ta-y3dw: the sheet owns its initial focus, a non-text target (the card itself), so no text field is ever auto-focused
-        // on open (touch or key mode, first open or reopen) and the keyboard stays down. A tap on the message box still
-        // focuses it and raises the IME; Tab / D-pad move on from the card into the keys and the box as before.
+        // ta-y3dw: the sheet owns its initial focus, a non-text target (the sheet card itself, never an account card), so no text field
+        // is ever auto-focused on open (touch or key mode, first open or reopen) and the keyboard stays down. A tap on the prompt box
+        // still focuses it and raises the IME; Tab / D-pad move on from the card into the keys and the box as before.
         val initialFocus = remember { androidx.compose.ui.focus.FocusRequester() }
         LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
         Column(
@@ -669,9 +685,8 @@ fun DraftComposerFrame(
                 .onGloballyPositioned { sheetOrigin = it.positionInRoot() }
                 .testTag(DraftComposerTags.Sheet)
                 .semantics { paneTitle = inputs.draft.handover?.let { com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(it.sourceName) + "\u2069") } ?: DRAFT_TITLE }
-                // Phone: `border-width: 1px 0 0` (a top edge only); desktop: the 1px case.
-                .cssSurface(shape, t.graphite, if (sheet) null else CssBorder(1.dp, t.lineStrong), if (sheet) emptyList() else StudioDialog.shadows)
-                .then(if (sheet) Modifier.drawBehind { drawRect(t.lineStrong, Offset.Zero, Size(size.width, 1.dp.toPx())) } else Modifier)
+                // The body is `mineral`; the header and the footer are `graphite` bars over it (m06). The card keeps its 1dp case.
+                .cssSurface(shape, t.mineral, if (sheet) null else CssBorder(1.dp, t.lineStrong), if (sheet) emptyList() else StudioDialog.shadows)
                 .clip(shape)
                 // The card swallows taps (only the scrim, Close and Back close it); a gesture sink,
                 // not a clickable, so its text is never merged into one node.
@@ -681,14 +696,24 @@ fun DraftComposerFrame(
         ) {
             DraftHeader(narrow, actions.onClose, { closeTarget = it }, inputs.draft.handover)
             val side = if (narrow) t.css.spaceMd else t.css.spaceXl
-            // The options scroll; the message well stays put at the sheet's foot (r2, F1), so Send is
+            val handover = inputs.draft.handover
+            // The options scroll in their own slot; the prompt box and the foot stay put (r2, F1), so Launch is
             // always on screen, above the keyboard, whatever the rows above it hold.
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = side, end = side, top = if (narrow) t.css.spaceMd else t.css.spaceLg),
+            val fieldMin = with(LocalDensity.current) { PROMPT_LINE_HEIGHT.toDp() * PROMPT_MIN_LINES }
+            val promptSlots = if (handover != null) null else rememberLauncherPrompt(
+                draft = inputs.draft,
+                hint = if (expanded) draftHintFor(androidx.compose.ui.platform.LocalConfiguration.current) else null,
+                fieldMax = promptBoxCap(windowHeight, keyboard, expanded, fieldMin) - PROMPT_CHROME,
+                onText = actions.onText,
+                onSubmit = { if (!sendDisabled(inputs.draft, inputs.readiness)) actions.onSubmit() },
+                onAttach = actions.onAttach,
+            )
+            LauncherBody(
+                side = side,
+                top = if (narrow) t.css.spaceMd else t.css.spaceXl,
+                bottom = if (narrow) t.css.spaceMd else t.css.spaceLg,
+                modifier = Modifier.weight(1f, fill = sheet).fillMaxWidth(),
+                prompt = promptSlots,
             ) {
                 DraftComposerOptions(inputs, actions, narrow, wideRow, subtitle)
             }
@@ -701,22 +726,22 @@ fun DraftComposerFrame(
                 sheet -> maxOf(t.css.spaceMd, navBottom)
                 else -> t.css.spaceMd
             }
-            Column(Modifier.fillMaxWidth().padding(start = side, end = side, bottom = bottom).testTag(DraftComposerTags.Composer)) {
-                DraftComposerFoot(inputs, actions, narrow, keyboardOpen = sheet && keyboard > 0.dp)
+            Column(Modifier.fillMaxWidth().background(t.graphite).padding(bottom = bottom).testTag(DraftComposerTags.Composer)) {
+                DraftComposerFoot(inputs, actions, side, expanded)
             }
         }
     }
 }
 
-/** `.draft-dialog-head` (Studio): the title over its subtitle, and Close. */
+/** `.draft-dialog-head`: a 56dp `graphite` bar with a 1dp `line` hairline under it, the title and Close. */
 @Composable
 private fun DraftHeader(narrow: Boolean, onClose: () -> Unit, onCloseTarget: (Rect) -> Unit, handover: HandoverDraftState? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     // W34 (hu:32): `Hand over “{source name}”`, the name bidi-isolated; it wraps anywhere and clamps to 2 lines on the sheet.
     val title = if (handover != null) com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(handover.sourceName) + "\u2069") else DRAFT_TITLE
-    // ta-y3dw: a 28dp bar (+ the 1dp hairline = 29dp, down from 77). zIndex keeps the Close target above the options.
-    Column(Modifier.zIndex(1f).testTag(DraftComposerTags.Header)) {
+    // zIndex keeps the Close target above the options.
+    Column(Modifier.zIndex(1f).background(t.graphite).testTag(DraftComposerTags.Header)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -732,8 +757,8 @@ private fun DraftHeader(narrow: Boolean, onClose: () -> Unit, onCloseTarget: (Re
                 color = t.white,
                 style = androidx.compose.ui.text.TextStyle(
                     fontFamily = type.ui,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight(700),
                     letterSpacing = (-0.02).em,
                 ),
@@ -743,7 +768,7 @@ private fun DraftHeader(narrow: Boolean, onClose: () -> Unit, onCloseTarget: (Re
                 DraftCloseButton(onClose, if (handover != null) com.tether.app.client.Handover.MODE_CLOSE_LABEL else "Close new session", onCloseTarget)
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+        LauncherHairline(t.line)
     }
 }
 
@@ -824,11 +849,10 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
                 IsolationNote()
             }
         } else {
-            // ta-y3dw: workspace, isolation and the GitHub pair on one line where they fit (see DraftProjectRow).
+            // ta-y3dw: workspace and isolation on one line where they fit (see DraftProjectRow); the GitHub pair is in the footer.
             DraftProjectRow(
                 workspace = { WorkspaceSelector(draft.cwd(), inputs.quickPicks, inputs.workspaceRoot, actions.onPickFolder, actions.onBrowse) },
                 isolation = { WorktreeSelect(draft.form, actions.onSelectIsolation, maxWidth = ROW_ISO_MAX) },
-                github = { GitHubWorkButtons(draft.cwd(), draft.creating, actions.onGitHub) },
             )
         }
     }
@@ -871,18 +895,24 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
     }
 }
 
-/** The sheet's foot: the message well with the paperclip and Send, and why Send is disabled. */
+/**
+ * The sheet's foot (on `graphite`, a 1dp `line` hairline over it): why Launch is disabled, then Issues and PRs at the start and
+ * Launch at the end (the expanded card adds Cancel and the long label). A handover shows its well here instead.
+ */
 @Composable
-private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActions, narrow: Boolean, keyboardOpen: Boolean) {
+private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActions, side: Dp, expanded: Boolean) {
     val t = LocalTetherTokens.current
     val draft = inputs.draft
     val handover = draft.handover
+    val narrow = !expanded
+    LauncherHairline(t.line)
     if (handover != null) {
         // W34 (dc:624-644): no message box, no attach, no Enter hint: the current lead writes the first message.
-        HandoverWell(handover, (draft.form["provider"] as? JsStr)?.value.orEmpty().ifEmpty { inputs.options.provider }, narrow, actions.onSubmitHandover)
+        Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = t.css.spaceSm)) {
+            HandoverWell(handover, (draft.form["provider"] as? JsStr)?.value.orEmpty().ifEmpty { inputs.options.provider }, narrow, actions.onSubmitHandover)
+        }
         return
     }
-    MessageWell(draft, inputs.readiness, narrow, keyboardOpen, actions)
     // App addition: the web only disables Send; the reason it is disabled is said in words here.
     if (draft.error.isEmpty() && inputs.readiness.isNotEmpty()) {
         Text(
@@ -890,12 +920,49 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
             color = t.muted,
             style = LocalTetherTypography.current.body.copy(fontSize = 12.sp),
             modifier = Modifier
-                .padding(top = t.css.spaceSm)
+                .padding(start = side, end = side, top = t.css.spaceSm)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag(DraftComposerTags.Readiness),
         )
     }
+    val disabled = sendDisabled(draft, inputs.readiness)
+    val submit = { if (!sendDisabled(draft, inputs.readiness)) actions.onSubmit() }
+    Row(
+        Modifier.fillMaxWidth().padding(start = side, end = side, top = t.css.spaceSm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+    ) {
+        GitHubWorkButtons(draft.cwd(), draft.creating, issuesLabel = FOOTER_ISSUES, pullRequestsLabel = FOOTER_PULL_REQUESTS, onOpen = actions.onGitHub)
+        Box(Modifier.weight(1f))
+        if (expanded) {
+            TetherKey(
+                onClick = actions.onClose,
+                classes = KeyClasses.ButtonSecondary,
+                label = "Cancel",
+                minHeight = 44.dp,
+                modifier = Modifier.testTag(DraftComposerTags.Cancel),
+            )
+        }
+        TetherKey(
+            onClick = submit,
+            classes = KeyClasses.ChatSend,
+            label = when {
+                draft.creating -> "Creating…"
+                draft.setupChecking -> "Checking…"
+                expanded -> "Launch session →"
+                else -> "Launch →"
+            },
+            enabled = !disabled,
+            minHeight = 44.dp,
+            contentDescription = if (draft.creating) "Creating session…" else if (draft.setupChecking) "Checking the project's setup…" else "Launch session — start session and send",
+            modifier = Modifier.widthIn(min = 88.dp).testTag(DraftComposerTags.Send),
+        )
+    }
 }
+
+/** The footer's own labels (spec §7); the buttons' accessible names stay the GitHub copy. */
+private const val FOOTER_ISSUES = "Issues"
+private const val FOOTER_PULL_REQUESTS = "PRs"
 
 /** `.section-label`: mono 0.62rem / 650, tracked, uppercase, `--faint`. */
 @Composable
@@ -928,110 +995,6 @@ private fun StatusLine(icon: androidx.compose.ui.graphics.vector.ImageVector, te
         Icon(icon, contentDescription = null, tint = t.warning, modifier = (if (topAligned) Modifier.padding(top = 2.dp) else Modifier).size(14.dp))
         // ta-28i: the server's words (a refusal) are prose: any bidi control is a token.
         Text(com.tether.app.ui.text.proseText(text), style = type.body.copy(fontSize = 12.48.sp), color = t.ink)
-    }
-}
-
-/**
- * `.draft-message-well` (Studio): one well holding the text box across the top and, on its lower
- * deck, the paperclip, the key hint and Send. The text box is 6rem tall on a phone (2.75rem while the
- * keyboard is up), 8rem on a desktop, growing to 30% of the screen. ta-y3dw: the keyboard model is
- * [composerEnter]'s: a hardware Enter sends and Shift+Enter breaks the line; the soft keyboard's return
- * key is a newline and the Send key sends. The sheet opens without focus (a tap raises the keyboard).
- */
-@Composable
-private fun MessageWell(draft: DraftComposerState, readiness: String, narrow: Boolean, keyboardOpen: Boolean, actions: DraftSheetActions) {
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val hint = draftHintFor(androidx.compose.ui.platform.LocalConfiguration.current)
-    // The engine owns the text; the field keeps its own selection while the two agree.
-    var field by remember { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
-    if (field.text != draft.text) field = TextFieldValue(draft.text, TextRange(draft.text.length))
-    val disabled = sendDisabled(draft, readiness)
-    val submit = { if (!sendDisabled(draft, readiness)) actions.onSubmit() }
-    val shape = RoundedCornerShape(t.radiusMd)
-    val minInput: Dp = when {
-        narrow && keyboardOpen -> 44.dp
-        narrow -> 96.dp
-        else -> 128.dp
-    }
-    val maxInput = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.3f).dp.coerceAtLeast(minInput)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .cssSurface(shape, t.mineralDeep, CssBorder(1.dp, if (focused) t.violetStrong else t.lineStrong), emptyList())
-            .padding(t.css.spaceSm),
-        verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-    ) {
-        val style = type.body.copy(fontSize = 16.sp, lineHeight = 25.6.sp)
-        BasicTextField(
-            value = field,
-            onValueChange = { next ->
-                field = next
-                if (next.text != draft.text) actions.onText(next.text)
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = minInput, max = maxInput)
-                .composerKeys { event ->
-                    when (composerEnter(event, field)) {
-                        ComposerEnter.Submit -> {
-                            submit()
-                            true
-                        }
-                        ComposerEnter.Newline -> {
-                            field = field.insertNewline()
-                            actions.onText(field.text)
-                            true
-                        }
-                        ComposerEnter.Swallow -> true
-                        ComposerEnter.Ignore -> false
-                    }
-                }
-                .semantics { contentDescription = DRAFT_INPUT_LABEL }
-                .testTag(DraftComposerTags.Input),
-            textStyle = style.copy(color = t.ink),
-            cursorBrush = SolidColor(t.violet),
-            // ta-y3dw: a multi-line field's native return key (a newline); the Send key beside it sends.
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-            interactionSource = interaction,
-            decorationBox = { inner ->
-                Box(Modifier.padding(t.css.spaceSm)) {
-                    if (field.text.isEmpty()) Text(DRAFT_PLACEHOLDER, style = style, color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    inner()
-                }
-            },
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
-            TetherKey(
-                onClick = actions.onAttach,
-                classes = KeyClasses.Attach,
-                icon = TetherIcons.Paperclip,
-                iconSize = 18.dp,
-                contentDescription = "Attach a file or image",
-                modifier = Modifier.size(44.dp).testTag(DraftComposerTags.Attach),
-                contentPadding = 0.dp,
-            )
-            // `.draft-message-hint` (clears its own semantics: it is a hint): the rule that is true for the keyboard in use.
-            Text(
-                hint,
-                color = t.muted,
-                style = type.body.copy(fontSize = if (narrow) 10.08.sp else 10.88.sp),
-                modifier = Modifier.weight(1f).clearAndSetSemantics { },
-            )
-            TetherKey(
-                onClick = submit,
-                classes = KeyClasses.ChatSend,
-                label = if (draft.creating) "Creating…" else if (draft.setupChecking) "Checking…" else "Send",
-                icon = TetherIcons.Send,
-                iconSize = 18.dp,
-                enabled = !disabled,
-                minHeight = 44.dp,
-                contentDescription = if (draft.creating) "Creating session…" else if (draft.setupChecking) "Checking the project's setup…" else "Start session and send",
-                modifier = Modifier.widthIn(min = 44.dp).testTag(DraftComposerTags.Send),
-            )
-        }
     }
 }
 
@@ -1084,37 +1047,29 @@ internal fun WorkspaceSelector(cwd: String, quickPicks: List<WorkspaceQuickPick>
 }
 
 /**
- * ta-y3dw: the project row, workspace then isolation then the GitHub pair, in that order at every tier.
- * Tier 1: one line (the folder label shrinks first, then the isolation label, never below
- * [ROW_ISO_MIN] / a readable folder). Tier 2: workspace and isolation on line 1, the GitHub pair on line 2.
- * Tier 3: each on its own line. Children are measured once; the GitHub labels are never truncated.
+ * ta-y3dw: the project row, workspace then isolation, at every tier. Tier 1: one line (the folder label shrinks first,
+ * then the isolation label, never below [ROW_ISO_MIN] / a readable folder). Tier 2: each on its own line.
+ * Children are measured once. (The GitHub pair left this row for the footer.)
  */
 @Composable
-private fun DraftProjectRow(workspace: @Composable () -> Unit, isolation: @Composable () -> Unit, github: @Composable () -> Unit, modifier: Modifier = Modifier) {
+private fun DraftProjectRow(workspace: @Composable () -> Unit, isolation: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
     val gap = with(LocalDensity.current) { t.css.spaceSm.roundToPx() }
     val lineGap = with(LocalDensity.current) { t.css.spaceXs.roundToPx() }
-    Layout(content = { workspace(); isolation(); github() }, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
+    Layout(content = { workspace(); isolation() }, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE / 4
         val wsMax = minOf(measurables[0].maxIntrinsicWidth(Int.MAX_VALUE), ROW_WS_MAX.roundToPx())
         val isoMax = minOf(measurables[1].maxIntrinsicWidth(Int.MAX_VALUE), ROW_ISO_MAX.roundToPx())
-        val pair = measurables[2].maxIntrinsicWidth(Int.MAX_VALUE).coerceAtMost(width)
         val isoMin = ROW_ISO_MIN.roundToPx()
         val wsTarget = ROW_WS_TARGET.roundToPx()
         // The folder is readable down to its chrome (pill padding, glyph, gaps) plus about five characters.
         val wsReadable = minOf(wsMax, 50.dp.roundToPx() + 30.sp.roundToPx())
         // Shrink the folder first (to its target), then the isolation label (to its floor), then the folder again.
         fun splitIso(room: Int) = minOf(isoMax, maxOf(isoMin, room - minOf(wsMax, wsTarget))).coerceAtLeast(0)
-        fun fit(room: Int): Pair<Int, Int>? {
-            val i = splitIso(room)
-            val w = minOf(wsMax, room - gap - i)
-            return if (w >= wsReadable) w to i else null
-        }
-        val one = fit(width - pair - gap)
-        val two = if (one == null) fit(width) else null
-        val tier1 = one != null
-        val tier2 = two != null
-        val split = one ?: two
+        val i = splitIso(width)
+        val w = minOf(wsMax, width - gap - i)
+        val split = if (w >= wsReadable) w to i else null
+        val tier1 = split != null
         val ws: Placeable
         val iso: Placeable
         if (split != null) {
@@ -1124,35 +1079,16 @@ private fun DraftProjectRow(workspace: @Composable () -> Unit, isolation: @Compo
             ws = measurables[0].measure(Constraints(maxWidth = minOf(wsMax, width)))
             iso = measurables[1].measure(Constraints(maxWidth = minOf(isoMax, width)))
         }
-        val gh = measurables[2].measure(Constraints(maxWidth = width))
-        val line1 = if (tier1) maxOf(ws.height, iso.height, gh.height) else if (tier2) maxOf(ws.height, iso.height) else ws.height
-        val height = when {
-            tier1 -> line1
-            tier2 -> line1 + lineGap + gh.height
-            else -> ws.height + lineGap + iso.height + lineGap + gh.height
-        }
-        val used = when {
-            tier1 -> ws.width + gap + iso.width + gap + gh.width
-            tier2 -> maxOf(ws.width + gap + iso.width, gh.width)
-            else -> maxOf(ws.width, iso.width, gh.width)
-        }
+        val line1 = maxOf(ws.height, iso.height)
+        val height = if (tier1) line1 else ws.height + lineGap + iso.height
+        val used = if (tier1) ws.width + gap + iso.width else maxOf(ws.width, iso.width)
         layout(if (constraints.hasBoundedWidth) constraints.maxWidth else used, height) {
-            when {
-                tier1 -> {
-                    ws.placeRelative(0, (line1 - ws.height) / 2)
-                    iso.placeRelative(ws.width + gap, (line1 - iso.height) / 2)
-                    gh.placeRelative(ws.width + gap + iso.width + gap, (line1 - gh.height) / 2)
-                }
-                tier2 -> {
-                    ws.placeRelative(0, (line1 - ws.height) / 2)
-                    iso.placeRelative(ws.width + gap, (line1 - iso.height) / 2)
-                    gh.placeRelative(0, line1 + lineGap)
-                }
-                else -> {
-                    ws.placeRelative(0, 0)
-                    iso.placeRelative(0, ws.height + lineGap)
-                    gh.placeRelative(0, ws.height + lineGap + iso.height + lineGap)
-                }
+            if (tier1) {
+                ws.placeRelative(0, (line1 - ws.height) / 2)
+                iso.placeRelative(ws.width + gap, (line1 - iso.height) / 2)
+            } else {
+                ws.placeRelative(0, 0)
+                iso.placeRelative(0, ws.height + lineGap)
             }
         }
     }

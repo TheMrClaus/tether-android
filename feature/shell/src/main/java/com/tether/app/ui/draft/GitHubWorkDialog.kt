@@ -100,14 +100,21 @@ object GitHubWorkTags {
 
 /** draft-composer.tsx :347-355 / github-work-dialog.tsx :171-193: the two buttons, `disabled={disabled || !cwd}`. */
 @Composable
-internal fun GitHubWorkButtons(cwd: String, creating: Boolean, onOpen: (GitHubWorkTab) -> Unit) {
+internal fun GitHubWorkButtons(
+    cwd: String,
+    creating: Boolean,
+    /** The visible words; the accessible names stay [GitHubWorkCopy.ISSUES_BUTTON] / [GitHubWorkCopy.PULL_REQUESTS_BUTTON]. */
+    issuesLabel: String = GitHubWorkCopy.ISSUES_BUTTON_SHORT,
+    pullRequestsLabel: String = GitHubWorkCopy.PULL_REQUESTS_BUTTON_SHORT,
+    onOpen: (GitHubWorkTab) -> Unit,
+) {
     val enabled = !creating && cwd.isNotEmpty()
     // ta-y3dw: one group (both open the same dialog, on different tabs): short visible labels, the full names
     // stay the accessible names; the GitHub mark is white on a dark skin, black on a light one.
     val mark = if (LocalTetherTokens.current.skin.isDark) Color.White else Color.Black
     Row(horizontalArrangement = Arrangement.spacedBy(LocalTetherTokens.current.css.spaceXs), verticalAlignment = Alignment.CenterVertically) {
         ControlPill(
-            label = GitHubWorkCopy.ISSUES_BUTTON_SHORT,
+            label = issuesLabel,
             enabled = enabled,
             contentDescription = GitHubWorkCopy.ISSUES_BUTTON,
             onClick = { onOpen(GitHubWorkTab.Issues) },
@@ -120,7 +127,7 @@ internal fun GitHubWorkButtons(cwd: String, creating: Boolean, onOpen: (GitHubWo
             testTag = GitHubWorkTags.IssuesButton,
         )
         ControlPill(
-            label = GitHubWorkCopy.PULL_REQUESTS_BUTTON_SHORT,
+            label = pullRequestsLabel,
             enabled = enabled,
             contentDescription = GitHubWorkCopy.PULL_REQUESTS_BUTTON,
             onClick = { onOpen(GitHubWorkTab.PullRequests) },

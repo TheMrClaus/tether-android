@@ -613,6 +613,37 @@ class DraftComposerSheetBehaviourTest {
         assertTrue(client.creates.isEmpty())
     }
 
+    /** T-E, Tether's half (spec S8): with no keyboard up, one Back closes the sheet once. */
+    @Test
+    fun backClosesTheSheetOnce() {
+        openSheet()
+        rule.waitForIdle()
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitForIdle()
+        until("the sheet is closed") { !vm.draftOpen.value }
+        awaitGone(DraftComposerTags.Sheet)
+        assertTrue(client.creates.isEmpty())
+    }
+
+    /**
+     * T-E: with the field focused (the keyboard up) the first Back only puts the keyboard away and the sheet stays; the
+     * second Back closes it and the draft keeps its text. (The platform's IME handling is exercised for real on the emulator.)
+     */
+    @Test
+    fun backPutsTheKeyboardAwayFirstThenClosesAndKeepsTheDraftText() {
+        openSheet()
+        type("Keep this text")
+        rule.waitForIdle()
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitForIdle()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertTrue("the first Back leaves the sheet open", vm.draftOpen.value)
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitForIdle()
+        until("the second Back closes the sheet") { !vm.draftOpen.value }
+        assertEquals("Keep this text", composer.state.value.text)
+    }
+
     @Test
     fun theKeyboardShrinksTheTextBox() {
         launch(keyboard = FixedKeyboardInset(320.dp))
@@ -628,6 +659,7 @@ class DraftComposerSheetBehaviourTest {
         rule.runOnUiThread { vm.openDraft() }
         awaitTag(DraftComposerTags.Input)
         val closed = rule.onNodeWithTag(DraftComposerTags.Input).getBoundsInRoot()
-        assertTrue("6rem on a phone: ${closed.height}", closed.height >= 95.dp)
+        // W10d-A: the field is two lines (48dp at font 1.0); the box around it takes the spare room, not the field.
+        assertTrue("two lines on a phone: ${closed.height}", closed.height >= 47.dp)
     }
 }
