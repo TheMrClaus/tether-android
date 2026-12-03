@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.tether.app.client.DraftComposerModel
-import com.tether.app.ui.components.LocalReducedMotion
+import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.draft.DraftComposerFrame
 import com.tether.app.ui.draft.DraftComposerTags
@@ -23,7 +23,7 @@ import com.tether.app.ui.draft.workspaceQuickPicks
 import com.tether.app.ui.prefs.InMemoryDraftStore
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
-import com.tether.app.ui.theme.choiceFor
+import com.tether.app.ui.shell.choiceFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
