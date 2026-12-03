@@ -146,7 +146,7 @@ class LauncherUsageOpeningTest {
     private fun reading(at: Long) = UsageCall.Ok(AccountsUsage(at.toDouble(), emptyList(), emptyList(), null), "o")
 
     @Test
-    fun aReadingElevenMinutesOldIsFetchedAgainAndAFreshOneIsNot() = runBlocking {
+    fun aReadingElevenMinutesOldIsFetchedAgainAndAFreshOneIsNot() = runBlocking<Unit> {
         val calls = AtomicInteger()
         val now = 1_700_000_000_000L
         var at = now
@@ -164,7 +164,7 @@ class LauncherUsageOpeningTest {
     }
 
     @Test
-    fun noSecondFetchWhileOneRuns() = runBlocking {
+    fun noSecondFetchWhileOneRuns() = runBlocking<Unit> {
         val calls = AtomicInteger()
         val gate = CompletableDeferred<Unit>()
         val state = UsageAccountsState(CoroutineScope(Dispatchers.Unconfined + job), { Source(calls, { reading(0) }, gate) }, { "o" })
