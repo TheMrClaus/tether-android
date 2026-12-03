@@ -1,6 +1,11 @@
 package com.tether.app.ui.draft.launcher
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableStateOf
@@ -195,6 +200,9 @@ class LauncherPartsBehaviourTest {
             for ((_, row) in boxes.groupBy { it.top.value.toInt() }) {
                 // Compose rounds each weighted segment down to a whole pixel: allow 1px per segment.
                 assertEquals("row of $n fills to the well's end edge", w(well.right), row.maxOf { w(it.right) }, row.size / rule.density.density + 0.1f)
+                // and the row's LAST segment ends exactly on the well's end: the remainder pixels belong to it (0px tolerance at the row end)
+                val d = rule.density.density
+                assertEquals("row of $n: last segment ends exactly at the well's end", Math.round(w(well.right) * d), Math.round(row.maxOf { w(it.right) } * d))
             }
         }
     }
@@ -214,35 +222,72 @@ class LauncherPartsBehaviourTest {
     /** P4-FIX2: the golden's own Part(Effort8) at 1.3x; every value selected in turn (600 weight on that label). */
     @Test fun noLabelOfTheGoldensOwnEffort8ClipsAt13() {
         val sel = mutableStateOf("ultra")
-        rule.setContent { TetherTheme(TetherSkin.Studio.mode) { Part(PartShot.Effort8, sel.value) } }
+        // reference labels: each segment's own text and style, drawn unconstrained below the Part, to measure the ink a label SHOULD have
+        val refs = mutableStateOf<Map<String, Pair<androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.TextStyle>>>(emptyMap())
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                androidx.compose.foundation.layout.Column {
+                    Part(PartShot.Effort8, sel.value)
+                    for ((v, ts) in refs.value) {
+                        val bgc = if (ts.second.color.luminance() < 0.5f) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+                        androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier.testTag("ref-$v").fillMaxWidth().height(60.dp).background(bgc),
+                            contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+                        ) {
+                            Text(ts.first, style = ts.second, softWrap = false, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                                modifier = androidx.compose.ui.Modifier.padding(start = 10.dp).wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true))
+                        }
+                    }
+                }
+            }
+        }
         val d = rule.density.density
         val values = listOf("default", "off", "low", "medium", "high", "xhigh", "max", "ultra")
         val fails = mutableListOf<String>()
+        fun layoutOf(v: String): androidx.compose.ui.text.TextLayoutResult? {
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithTag(LauncherEffortTags.segment(v), useUnmergedTree = true).fetchSemanticsNode().children
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) }?.action?.invoke(out)
+            return out.firstOrNull()
+        }
+        /** Horizontal ink span (first, last column) of pixels that differ from bg inside the box, or null. */
+        fun inkSpan(px: androidx.compose.ui.graphics.PixelMap, x0: Int, x1: Int, yMid: Int, bg: androidx.compose.ui.graphics.Color): IntRange? {
+            var lo = Int.MAX_VALUE; var hi = Int.MIN_VALUE
+            for (x in x0..x1) for (y in (yMid - 20)..(yMid + 20)) {
+                val c = px[x, y]
+                if (kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue) > 0.15f) { lo = minOf(lo, x); hi = maxOf(hi, x); break }
+            }
+            return if (lo > hi) null else lo..hi
+        }
         for (pick in values) {
             sel.value = if (pick == "default") "" else pick
             rule.waitForIdle()
+            refs.value = values.mapNotNull { v -> layoutOf(v)?.layoutInput?.let { v to (it.text to it.style) } }.toMap()
+            rule.waitForIdle()
             val img = rule.onRoot().captureToImage().toPixelMap()
             for (v in values) {
-                val node = rule.onNodeWithTag(LauncherEffortTags.segment(v), useUnmergedTree = true)
-                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-                node.fetchSemanticsNode().children.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) }?.action?.invoke(out)
-                val b = node.getBoundsInRoot()
+                val out = layoutOf(v)
+                val b = rule.onNodeWithTag(LauncherEffortTags.segment(v), useUnmergedTree = true).getBoundsInRoot()
                 val segW = (w(b.right) - w(b.left)) * d
                 // the label's FULL width: re-measure its own text and style unconstrained, one line, so an ellipsized or clipped label still reports what it needs
-                val lineW = if (out.isEmpty()) -1f else out[0].layoutInput.let { li ->
+                val lineW = if (out == null) -1f else out.layoutInput.let { li ->
                     androidx.compose.ui.text.TextMeasurer(li.fontFamilyResolver, li.density, li.layoutDirection)
                         .measure(li.text, li.style, softWrap = false, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip).let { it.getLineRight(0) - it.getLineLeft(0) }
                 }
                 val need = kotlin.math.ceil(lineW.toDouble()).toFloat() + 20f * d
-                if (out.isEmpty() || out[0].lineCount != 1 || segW < need - 0.5f) fails += "sel=$pick $v: segment ${segW}px < label ${lineW}px + 20dp (${need}px), lines=${out.firstOrNull()?.lineCount}"
-                // ink probe: the 2px columns just OUTSIDE the content bounds (inside the 10dp padding); a label wider than its content box inks there
-                val cL = kotlin.math.floor((w(b.left) + 10f) * d).toInt(); val cR = kotlin.math.ceil((w(b.right) - 10f) * d).toInt()
-                val bg = img[((w(b.left) + 4f) * d).toInt(), ((w(b.top) + w(b.bottom)) / 2f * d).toInt()]
-                val y0 = ((w(b.top) + w(b.bottom)) / 2f * d).toInt() - 6; val y1 = y0 + 12
-                for (x in (cL - 2 until cL) + (cR until cR + 2)) for (y in y0..y1) {
-                    val c = img[x, y]
-                    if (kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue) > 0.15f) { fails += "sel=$pick $v: label ink in the padding column x=$x y=$y"; break }
-                }
+                if (out == null || out.lineCount != 1 || segW < need - 0.5f) fails += "sel=$pick $v: segment ${segW}px < label ${lineW}px + 20dp (${need}px), lines=${out?.lineCount}"
+                // ink probe: the label's RENDERED ink span (inside its segment) must be at least its unconstrained ink span - 1px
+                val yMid = ((w(b.top) + w(b.bottom)) / 2f * d).toInt()
+                val segBg = img[((w(b.left) + 4f) * d).toInt(), yMid]
+                val got = inkSpan(img, kotlin.math.ceil(w(b.left) * d).toInt() + 1, kotlin.math.floor(w(b.right) * d).toInt() - 2, yMid, segBg)
+                val rb = rule.onNodeWithTag("ref-$v", useUnmergedTree = true).getBoundsInRoot()
+                val rMid = ((w(rb.top) + w(rb.bottom)) / 2f * d).toInt()
+                val refBg = img[2, ((w(rb.top)) * d).toInt() + 2]
+                val want = inkSpan(img, 0, (w(rb.right) * d).toInt() - 1, rMid, refBg)
+                if (want == null) { fails += "sel=$pick $v: no reference ink"; continue }
+                val gotW = if (got == null) 0 else got.last - got.first + 1
+                val wantW = want.last - want.first + 1
+                if (gotW < wantW - 1) fails += "sel=$pick $v: rendered label ink ${gotW}px < unconstrained ink ${wantW}px - 1px"
             }
         }
         assertTrue(fails.joinToString("\n"), fails.isEmpty())
