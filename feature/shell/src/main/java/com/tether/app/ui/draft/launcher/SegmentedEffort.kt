@@ -32,8 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.SelectControl
 import com.tether.app.ui.components.focusRing
@@ -68,11 +68,12 @@ fun SegmentedEffort(
     if (effort == null && noneHint == null) return
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    val sink = LocalLabelStyleSink.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             "Effort",
-            color = t.muted,
-            style = type.body.copy(fontFamily = type.mono, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.08.em),
+            style = launcherLabelStyle(),
+            onTextLayout = { sink?.invoke("effort", it.layoutInput.style) },
             modifier = Modifier.clearAndSetSemantics { },
         )
         if (effort == null) {
@@ -131,8 +132,8 @@ private fun EffortSegment(label: String, selected: Boolean, tag: String, onClick
         contentAlignment = Alignment.Center,
     ) {
         // The 600-weight width is reserved by an invisible copy, so the selected segment never grows.
-        Text(label, style = base.copy(fontWeight = FontWeight(600)), color = t.ink, softWrap = false, maxLines = 1, modifier = Modifier.alpha(0f).clearAndSetSemantics { testTag = LauncherEffortTags.Reserve })
-        Text(label, style = base.copy(fontWeight = if (selected) FontWeight(600) else FontWeight.Normal), color = if (selected) t.accent else t.ink, softWrap = false, maxLines = 1)
+        Text(label, style = base.copy(fontWeight = FontWeight(600)), color = t.ink, softWrap = true, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f).clearAndSetSemantics { testTag = LauncherEffortTags.Reserve })
+        Text(label, style = base.copy(fontWeight = if (selected) FontWeight(600) else FontWeight.Normal), color = if (selected) t.accent else t.ink, softWrap = true, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -140,10 +141,28 @@ private const val MinSegmentDp = 56
 private val SegmentGapDp = 2.dp
 
 /**
- * Greedy row packing on each segment's natural width ([naturals], px, already >= the 56dp floor):
- * a row takes segments while they fit with [gap]. Returns the segment count of each row.
+ * Row packing on each segment's natural width ([naturals], px, already >= the 56dp floor and clamped to
+ * the well): greedy first (a row takes segments while they fit with [gap]) to find the row count r, then
+ * the same r rows balanced to ceil(n/r) / floor(n/r) segments, the earlier rows taking the larger count,
+ * so a lone "Max" never sits on its own row. If a balanced row's naturals do not fit, the greedy split
+ * stands. Returns the segment count of each row.
  */
 internal fun effortRows(naturals: List<Int>, gap: Int, width: Int): List<Int> {
+    val greedy = greedyRows(naturals, gap, width)
+    val r = greedy.size
+    if (r < 2) return greedy
+    val n = naturals.size
+    val balanced = List(r) { n / r + if (it < n % r) 1 else 0 }
+    var i = 0
+    for (count in balanced) {
+        val row = naturals.subList(i, i + count)
+        if (row.sum() + gap * (count - 1) > width) return greedy
+        i += count
+    }
+    return balanced
+}
+
+internal fun greedyRows(naturals: List<Int>, gap: Int, width: Int): List<Int> {
     val rows = mutableListOf<Int>()
     var count = 0
     var used = 0
@@ -184,7 +203,8 @@ private fun EffortWell(modifier: Modifier, content: @Composable () -> Unit) {
         val gap = SegmentGapDp.roundToPx()
         val width = constraints.maxWidth
         val floor = MinSegmentDp.dp.roundToPx()
-        val naturals = measurables.map { maxOf(it.maxIntrinsicWidth(Constraints.Infinity), floor) }
+        // a natural width never exceeds the well: a longer label wraps inside its segment
+        val naturals = measurables.map { maxOf(it.maxIntrinsicWidth(Constraints.Infinity), floor).coerceAtMost(width) }
         val rows = effortRows(naturals, gap, width)
         val placed = mutableListOf<List<androidx.compose.ui.layout.Placeable>>()
         var i = 0
