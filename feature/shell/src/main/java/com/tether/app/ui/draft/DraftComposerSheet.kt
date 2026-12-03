@@ -914,7 +914,11 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         DraftSettingsGrid(inputs, actions, expanded)
         if (handover != null) IsolationNote()
     }
-    Box(Modifier.height(t.css.spaceMd))
+    // The scroll's own bottom padding is the one 12dp gap above the prompt box (p56-notes); a gap here only separates the blocks from
+    // the status lines and attachments that follow them.
+    if (draft.setupConfirmation != null || draft.setupChecking || handover?.blockedLine != null || draft.error.isNotEmpty() || inputs.notice != null || draft.staged.isNotEmpty()) {
+        Box(Modifier.height(t.css.spaceMd))
+    }
 
     // ta-m7ef (draft-composer.tsx 1bf4a465): the project's setup, waiting for the operator's approval, and the
     // check between Send and create.
