@@ -56,14 +56,6 @@ object LauncherBlockTags {
     const val StripPlaceholder = "launcher-strip-placeholder"
 }
 
-/** The block label row's text style (spec section 2): mono 11sp / 650, +0.08em, `muted`; the label uppercases, the caption does not. */
-@Composable
-private fun blockLabelStyle(): TextStyle {
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    return type.body.copy(fontFamily = type.mono, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.08.em, color = t.muted)
-}
-
 /**
  * A block's label row (spec section 2, p56-notes): the label at the start and the optional [caption] at the end on one
  * baseline when label + 8dp + caption fit one line; otherwise the caption on its own line under the label, end-aligned,
@@ -71,9 +63,10 @@ private fun blockLabelStyle(): TextStyle {
  */
 @Composable
 internal fun LauncherBlockHead(label: String, modifier: Modifier = Modifier, caption: (@Composable () -> Unit)? = null) {
+    val sink = LocalLabelStyleSink.current
     Layout(
         content = {
-            Text(label.uppercase(), style = blockLabelStyle(), modifier = Modifier.semantics { heading() }.testTag(LauncherBlockTags.Head))
+            Text(label.uppercase(), style = launcherLabelStyle(), onTextLayout = { sink?.invoke("block", it.layoutInput.style) }, modifier = Modifier.semantics { heading() }.testTag(LauncherBlockTags.Head))
             if (caption != null) caption()
         },
         modifier = modifier.fillMaxWidth(),
@@ -165,7 +158,7 @@ internal fun LauncherModelPanel(
             .then(panel),
     ) {
         LauncherBlockHead("$number · Model", caption = {
-            Text("$accountLabel catalog", style = blockLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
+            Text("$accountLabel catalog", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
         })
         Spacer(Modifier.height(6.dp))
         val source = remember { MutableInteractionSource() }

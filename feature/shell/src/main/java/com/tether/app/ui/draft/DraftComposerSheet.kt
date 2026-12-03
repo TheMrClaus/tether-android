@@ -862,7 +862,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
     }
     val selected = harnesses.firstOrNull { h -> h.accounts.any { it.key == key } }
     val tiles = harnesses.map { h ->
-        HarnessTileUi(provider = h.provider, label = h.label, glyph = null, available = h.available, accountCount = h.accountCount)
+        HarnessTileUi(id = h.id, provider = h.provider, label = h.label, glyph = null, available = h.available, accountCount = h.accountCount)
     }
     val showCards = selected?.showAccountCards == true
     Column(Modifier.pendingDim(pending), verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -875,9 +875,9 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
             } else {
                 HarnessStrip(
                     tiles = tiles,
-                    selected = selected?.provider,
-                    onSelect = { provider ->
-                        harnesses.firstOrNull { it.provider == provider }?.let { h ->
+                    selected = selected?.id,
+                    onSelect = { id ->
+                        harnesses.firstOrNull { it.id == id }?.let { h ->
                             resolveSelectedAccountKey(h, key)?.let(actions.onSelectAccount)
                         }
                     },

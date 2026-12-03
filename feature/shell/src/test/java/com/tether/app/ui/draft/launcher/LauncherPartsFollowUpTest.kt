@@ -111,6 +111,8 @@ class LauncherPartsFollowUpTest {
                     androidx.compose.foundation.layout.Column {
                         AccountsCaption(AccountCardsFixtures.two())
                         SegmentedEffort(LauncherFixtures.effort(4), null, {})
+                        LauncherBlockHead("1 · Harness")
+                        LauncherSettingsGrid(LauncherFixtures.claude(), "~/git/tether", "Local checkout", "", {}, {})
                     }
                 }
             }
@@ -120,6 +122,8 @@ class LauncherPartsFollowUpTest {
         val want = key(shared!!)
         assertEquals("caption", want, key(seen["caption"]!!))
         assertEquals("effort label", want, key(seen["effort"]!!))
+        assertEquals("block label", want, key(seen["block"]!!))
+        assertEquals("grid cell label", want, key(seen["grid"]!!))
         assertEquals(11f, shared!!.fontSize.value, 0f)
         assertEquals(650, shared!!.fontWeight!!.weight)
     }

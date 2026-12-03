@@ -328,6 +328,22 @@ class LauncherCaptionRow412Font13Test : LauncherDesignBase() {
     }
 }
 
+/** T-R3-7 (:43): at fontScale 1.3 on a 412dp phone the Mode cell grows and the real Auto chip stays whole inside it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi", fontScale = 1.3f)
+class LauncherAutoChip412Font13Test : LauncherDesignBase() {
+    @Test fun theAutoChipWrapsInsideTheGrownModeCell() {
+        showWith(build(options = LauncherFixtures.opencode()))
+        val cell = unclipped(DraftOptionsTags.Mode)
+        val chip = unclipped(DraftOptionsTags.Auto)
+        assertTrue("the Mode cell grew past its 60dp floor: ${cell.bottom - cell.top}", cell.bottom - cell.top > 60.dp)
+        assertTrue("the chip is inside the cell: $chip in $cell",
+            chip.left >= cell.left - 0.5.dp && chip.right <= cell.right + 0.5.dp && chip.top >= cell.top - 0.5.dp && chip.bottom <= cell.bottom + 0.5.dp)
+        val grid = unclipped(LauncherGridTags.Grid)
+        assertTrue("the cell stays inside the grid", cell.right <= grid.right + 0.5.dp && cell.left >= grid.left - 0.5.dp)
+    }
+}
+
 /** T-R3-7 (:37, spec §2): three account cards per row at Expanded (>= 768dp), two on a phone. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")

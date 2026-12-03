@@ -187,11 +187,11 @@ fun LauncherSettingsGrid(
 
 @Composable
 private fun CellLabel(text: String) {
-    val t = LocalTetherTokens.current
+    val sink = LocalLabelStyleSink.current
     Text(
         text.uppercase(),
-        color = t.muted,
-        style = LocalTetherTypography.current.body.copy(fontFamily = LocalTetherTypography.current.mono, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.08.em),
+        style = launcherLabelStyle(),
+        onTextLayout = { sink?.invoke("grid", it.layoutInput.style) },
         maxLines = 1,
         overflow = TextOverflow.Clip,
         modifier = Modifier.clearAndSetSemantics { testTag = LauncherGridTags.Label },
