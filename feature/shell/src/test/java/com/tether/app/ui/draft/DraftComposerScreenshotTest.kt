@@ -67,6 +67,9 @@ enum class BrowserShot(val id: String) {
     Settings("model-browser-settings"),
     Empty("model-browser-empty"),
     Letter("model-browser-letter"),
+
+    /** The launcher's browser: an account card picked, then the Model trigger: only that account's models, no list to go back to. */
+    Scoped("model-browser-scoped"),
 }
 
 /** ta-coik.49: a harness with no verified mark (the letter fallback), offered beside the fixtures. */
@@ -192,13 +195,21 @@ private class Seed(shot: DraftShot, val browser: BrowserShot? = null, val option
         state = model.state.value.let { if (shot == DraftShot.Error) it.copy(error = REFUSAL) else it }
     }
 
-    fun browserInputs() = draftBrowserInputs(state, client.providerCatalog.value, client.providers.value, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), NOW)
+    fun browserInputs() = draftBrowserInputs(
+        state,
+        client.providerCatalog.value,
+        client.providers.value,
+        com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US),
+        NOW,
+        scopeKey = if (browser == BrowserShot.Scoped) state.key() else null,
+    )
 
     fun browserState() = when (browser) {
         BrowserShot.Provider -> ModelBrowserState(open = true, view = BrowserView.Provider("work"))
         BrowserShot.Error -> ModelBrowserState(open = true, view = BrowserView.Provider("codex"))
         BrowserShot.Settings -> ModelBrowserState(open = true, view = BrowserView.Provider("claude"), settingsOpen = true)
         BrowserShot.Letter -> ModelBrowserState(open = true, view = BrowserView.Provider("acp"))
+        BrowserShot.Scoped -> ModelBrowserState().also { it.openOn(browserInputs().entries, state.key()) }
         else -> ModelBrowserState(open = true)
     }
 

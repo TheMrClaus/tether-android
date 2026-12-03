@@ -262,7 +262,7 @@ internal const val DRAFT_SHEET_MAX_WIDTH_DP = 640
 
 /** dashboard.tsx `.draft-dialog-head`. */
 internal const val DRAFT_TITLE = "New session"
-internal const val DRAFT_SUBTITLE = "Pick a provider and model, choose the folder, then send the first message."
+internal const val DRAFT_SUBTITLE = "Choose harness, account, model and folder, then send the first message."
 
 /** draft-composer.tsx textarea: placeholder and accessible name. */
 internal const val DRAFT_PLACEHOLDER = "Message the new session…"
