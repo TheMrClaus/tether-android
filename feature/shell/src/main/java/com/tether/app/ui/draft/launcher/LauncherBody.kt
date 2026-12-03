@@ -118,7 +118,7 @@ private val PROMPT_PAD = 12.dp
 private val PROMPT_DECK_H = 44.dp
 private val PROMPT_GAP = 8.dp
 
-/** The fixed gap between the options' viewport and what is under it: with the 4dp ring room inside the scroll it makes the 12dp block gap. */
+/** The fixed gap between the options' viewport and what is under it: with the 4dp ring room inside the scroll it makes the 12dp block gap (the Expanded card passes 12dp for its 16dp). */
 internal val OPTIONS_GAP = 8.dp
 
 /**
@@ -133,6 +133,7 @@ internal fun LauncherBody(
     side: Dp,
     top: Dp,
     bottom: Dp,
+    optionsGap: Dp = OPTIONS_GAP,
     modifier: Modifier = Modifier,
     prompt: LauncherPromptSlots?,
     status: (@Composable () -> Unit)? = null,
@@ -163,7 +164,7 @@ internal fun LauncherBody(
         val maxH = if (bounded) constraints.maxHeight else Constraints.Infinity
         val options = measurables[0]
         val statusM = measurables[1]
-        val gapPx = OPTIONS_GAP.roundToPx()
+        val gapPx = optionsGap.roundToPx()
         if (measurables.size == 2) {
             val st = statusM.measure(Constraints(minWidth = w, maxWidth = w))
             val gapAbove = gapPx

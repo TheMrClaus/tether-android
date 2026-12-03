@@ -118,6 +118,7 @@ import com.tether.app.ui.chat.ControlSelect
 import com.tether.app.ui.draft.launcher.AccountCards
 import com.tether.app.ui.draft.launcher.AccountsCaption
 import com.tether.app.ui.draft.launcher.EXPANDED_ACCOUNT_COLUMNS
+import com.tether.app.ui.draft.launcher.RING_ROOM
 import com.tether.app.ui.draft.launcher.HarnessStrip
 import com.tether.app.ui.draft.launcher.HarnessStripPlaceholder
 import com.tether.app.ui.draft.launcher.HarnessTileUi
@@ -734,6 +735,8 @@ fun DraftComposerFrame(
                 side = side,
                 top = if (narrow) t.css.spaceMd else t.css.spaceXl,
                 bottom = if (narrow) t.css.spaceMd else t.css.spaceLg,
+                // The block gap to the prompt box: 12 below 768dp, 16 on the Expanded card (4dp of it is the ring room in the scroll).
+                optionsGap = (if (expanded) t.css.spaceLg else t.css.spaceMd) - RING_ROOM,
                 modifier = Modifier.weight(1f, fill = sheet).fillMaxWidth(),
                 prompt = promptSlots,
                 status = { DraftComposerStatus(inputs) },

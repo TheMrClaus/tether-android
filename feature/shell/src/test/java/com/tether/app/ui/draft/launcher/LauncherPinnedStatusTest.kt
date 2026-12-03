@@ -141,6 +141,27 @@ class LauncherOptionsGapTest : PinnedStatusBase() {
     }
 }
 
+/** The Expanded card (>= 768dp): the block gap to the prompt box is 16 at rest (4 ring room + 12 fixed) and 12 when the list is cut. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w1280dp-h800dp-420dpi")
+class LauncherOptionsGapExpandedTest : PinnedStatusBase() {
+    private fun check(w: Dp, h: Dp) {
+        showWith(build(), w = w, h = h, layout = com.tether.app.ui.components.TetherLayoutClass.Expanded, sheet = false)
+        assertOverflows()
+        val viewport = options()
+        val box = unclipped(DraftComposerTags.PromptBox)
+        assertEquals("expanded $w: options viewport -> prompt box (a cut list)", 12f, (box.top - viewport.bottom).value, 0.5f)
+        rule.onNodeWithTag(LauncherBodyTags.Options, useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100000f) }
+        rule.waitForIdle()
+        val lastBottom = maxOf(unclipped(DraftComposerTags.NameRow).bottom, unclipped(com.tether.app.ui.draft.DraftOptionsTags.Mode).bottom)
+        assertEquals("expanded $w: last item at rest -> prompt box", 16f, (box.top - lastBottom).value, 0.5f)
+    }
+
+    @Test fun at1280TheViewportEndsTwelveDpAboveTheBoxAndTheLastItemAtRestIsSixteenAbove() = check(1280.dp, 420.dp)
+
+    @Test fun justAt768TheGapIsTheSame() = check(768.dp, 420.dp)
+}
+
 /** DD B1: the setup panel stays in the scroll and is brought into view when it appears (412 x 915, the options overflow). */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
