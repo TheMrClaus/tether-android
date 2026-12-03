@@ -198,9 +198,8 @@ import kotlinx.coroutines.launch
  * rows: it opens the model browser ([ModelBrowserFrame]), whose "all" view lists those rows, and a
  * pick sets the draft's row (provider / profile) and model together, as on the web.
  *
- * ta-xki (slice 4): the live row's Effort and Mode beside the chip (from 64rem), and below 64rem the
- * SessionSettingsSheet trigger row that carries Model, Effort and Mode instead ([DraftLiveRow],
- * [DraftSettingsTriggerRow], [DraftSettingsFrame]; the model chip opens the sheet on the browser).
+ * ta-xki (slice 4), W10d-A: Effort and Mode are launcher controls now (the Effort segments under the Model trigger and the
+ * Mode cell of the settings grid); the old settings hub is gone, and the Model trigger opens the browser scoped to the account.
  *
  * ta-23f (slice 5): the worktree select beside the folder chip and its detail row under the project
  * row ([WorktreeSelect], [WorktreeDetails]); while isolation is on the sheet asks the server what the
