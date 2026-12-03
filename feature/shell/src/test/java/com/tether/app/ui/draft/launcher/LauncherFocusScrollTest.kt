@@ -153,7 +153,7 @@ class MovingKeyboardInset(start: Dp) : com.tether.app.ui.components.KeyboardInse
 
 /** Inset 0, focus the Session name, THEN the keyboard opens: the cell and its ring must be revealed again (V finding A and B). */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w393dp-h660dp-420dpi")
+@Config(qualifiers = "w412dp-h915dp-420dpi")
 class LauncherFocusScrollKeyboardAfterFocusTest : FocusRingScrollBase() {
     private fun focusThenOpenKeyboard(): Triple<DpRect, DpRect, DpRect> {
         val inset = MovingKeyboardInset(0.dp)
@@ -161,7 +161,7 @@ class LauncherFocusScrollKeyboardAfterFocusTest : FocusRingScrollBase() {
         rule.setContent {
             TetherTheme(TetherSkin.Studio.mode) {
                 CompositionLocalProvider(LocalKeyboardInset provides inset) {
-                    Box(Modifier.size(393.dp, 660.dp)) {
+                    Box(Modifier.fillMaxSize()) {
                         DraftComposerFrame(i, DraftSheetActions(), layout = com.tether.app.ui.components.TetherLayoutClass.Phone, sheet = true)
                     }
                 }

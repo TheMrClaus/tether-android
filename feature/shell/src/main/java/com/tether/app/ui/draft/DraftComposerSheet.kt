@@ -985,7 +985,8 @@ private fun WorktreeDetailsInView(form: JsObj, source: com.tether.app.client.Wor
             requester.bringIntoView()
         }
     }
-    Box(Modifier.bringIntoViewRequester(requester)) { WorktreeDetails(form, source, onField) }
+    // Nothing is emitted while the session is local: an empty child would still take a spacing slot in the grid.
+    if (on) Box(Modifier.bringIntoViewRequester(requester)) { WorktreeDetails(form, source, onField) }
 }
 
 /** The worktree mode is on and the server says the folder is not a repository: its note is a pinned status, not part of the details. */
