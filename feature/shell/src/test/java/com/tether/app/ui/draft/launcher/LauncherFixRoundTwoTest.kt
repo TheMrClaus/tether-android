@@ -118,7 +118,9 @@ class LauncherAutoChipInlineTest : LauncherDesignBase() {
         val cell = unclipped(DraftOptionsTags.Mode)
         val chip = unclipped(DraftOptionsTags.Auto)
         assertTrue("the cell is wide: ${cell.right - cell.left}", cell.right - cell.left > 300.dp)
-        assertTrue("one line, the cell keeps near its floor: ${cell.bottom - cell.top}", cell.bottom - cell.top < 75.dp)
+        // Inline the cell is label + one row of the 48dp chip (80dp); under the value it was 104dp.
+        assertTrue("one line of content, not two: ${cell.bottom - cell.top}", cell.bottom - cell.top < 90.dp)
+        assertTrue("the chip starts level with the value row: ${chip.top - cell.top}", chip.top - cell.top < 36.dp)
         assertTrue("the chip is beside the value, not under it: chip.left ${chip.left} cell.left ${cell.left}", chip.left > cell.left + 60.dp)
         assertTrue("and inside the cell", chip.right <= cell.right && chip.top >= cell.top && chip.bottom <= cell.bottom + 0.5.dp)
     }
@@ -144,7 +146,7 @@ class LauncherSelectedTileInViewTest : LauncherDesignBase() {
     }
 
     @Test fun opencodeIsInView() {
-        showWith(build(options = LauncherFixtures.opencode(), catalog = DraftFixtures.catalog.map { if (it.id == "opencode") entry("opencode") else it }, pick = "opencode" to "m1"))
+        showWith(build(options = LauncherFixtures.opencode(), catalog = DraftFixtures.catalog.map { if (it.provider == "opencode") entry("opencode") else it }, pick = "opencode" to "m1"))
         assertWhole("opencode")
     }
 
