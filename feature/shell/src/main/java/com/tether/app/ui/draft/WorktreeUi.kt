@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import com.tether.app.ui.components.focusRing
+import com.tether.app.ui.draft.launcher.ringRoom
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -260,6 +262,8 @@ private fun WorktreeInput(
                 }),
                 interactionSource = interaction,
                 modifier = Modifier
+                    // First: focus reveals the field with its ring, not flush under the keyboard.
+                    .ringRoom()
                     .width(176.dp)
                     .heightIn(min = 44.dp)
                     .semantics { contentDescription = label }
@@ -268,7 +272,8 @@ private fun WorktreeInput(
                     Box(
                         Modifier
                             .heightIn(min = 44.dp)
-                            .cssSurface(RoundedCornerShape(8.dp), t.mineralDeep, CssBorder(1.dp, if (focused) t.violetStrong else t.lineStrong), emptyList())
+                            .focusRing(focused, RoundedCornerShape(8.dp), t.accent)
+                            .cssSurface(RoundedCornerShape(8.dp), t.mineralDeep, CssBorder(1.dp, t.lineStrong), emptyList())
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {

@@ -135,6 +135,8 @@ private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> U
     val ringColor = t.accent
     Row(
         modifier = Modifier
+            // First, so a focus-driven scroll reveals the tile with its ring (4dp each side), not flush on the strip's edge.
+            .ringRoom()
             .heightIn(min = TetherDimens.touchTargetDp)
             .widthIn(min = TetherDimens.touchTargetDp)
             .testTag(harnessTileTag(tile.id))
