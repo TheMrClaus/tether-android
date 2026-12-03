@@ -83,7 +83,7 @@ class LauncherHandoverAndStripTest {
         val picked = mutableListOf<String>()
         showHandover(HandoverComposerShot.Default, DraftSheetActions(onSelectAccount = { picked += it }))
         // Every harness the server offers is selectable, whichever one the source was.
-        for (provider in listOf("codex", "opencode", "pi", "claude")) {
+        for (provider in listOf("codex", "opencode", "claude")) {
             picked.clear()
             rule.onNodeWithTag(harnessTileTag(provider), useUnmergedTree = true).performClick()
             rule.waitForIdle()

@@ -118,7 +118,7 @@ internal fun LauncherBlockHead(label: String, modifier: Modifier = Modifier, cap
 @Composable
 internal fun HarnessStripPlaceholder(modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
-    Box(modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(LauncherBlockTags.StripPlaceholder)) {
+    Box(modifier.fillMaxWidth().testTag(LauncherBlockTags.StripPlaceholder).padding(vertical = 4.dp)) {
         Box(Modifier.fillMaxWidth().height(TetherDimens.touchTargetDp).background(t.slate, RoundedCornerShape(12.dp)))
     }
 }
