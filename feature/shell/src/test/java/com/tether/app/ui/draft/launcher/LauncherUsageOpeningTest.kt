@@ -25,7 +25,6 @@ import com.tether.app.ui.draft.DraftComposerTags
 import com.tether.app.ui.draft.DraftTestClient
 import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.theme.TetherTheme
-import com.tether.app.ui.usage.AccountsTags
 import com.tether.app.ui.usage.UsageAccountsModel
 import com.tether.app.ui.usage.UsageAccountsState
 import java.io.File
@@ -49,7 +48,7 @@ import org.robolectric.annotation.Config
 
 /**
  * W10d-A T-G (D8): opening the launcher asks for the Accounts usage once (never twice on a recomposition, not at all while a
- * fresh reading is in), never raises the Accounts dialog, and a failed fetch ends the "Reading usage" placeholder.
+ * fresh reading is in), never raises the Accounts dialog (the shell no longer hosts it; the seam test pins `visible` = false), and a failed fetch ends the "Reading usage" placeholder.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
@@ -112,7 +111,6 @@ class LauncherUsageOpeningTest {
         rule.onNodeWithTag(DraftComposerTags.Input).performTextReplacement("hello")
         rule.waitForIdle()
         assertEquals("exactly one fetch", 1, client.usageCalls.get())
-        assertFalse("the Accounts dialog stays hidden", exists(AccountsTags.Dialog))
     }
 
     @Test
@@ -128,7 +126,6 @@ class LauncherUsageOpeningTest {
         until("the sheet is back") { exists(DraftComposerTags.Sheet) }
         rule.waitForIdle()
         assertEquals("a fresh reading is not fetched again", 1, client.usageCalls.get())
-        assertFalse(exists(AccountsTags.Dialog))
     }
 
     @Test
@@ -138,7 +135,6 @@ class LauncherUsageOpeningTest {
         until("one fetch went out") { client.usageCalls.get() >= 1 }
         pickClaude()
         until("the caption left 'Reading usage'") { caption() == LauncherAccounts.usageCaption(UsageStatus.Error) }
-        assertFalse(exists(AccountsTags.Dialog))
     }
 
     // ---- the seam: UsageAccountsState.refreshIfStale (the MainShell lambda's body) ----
