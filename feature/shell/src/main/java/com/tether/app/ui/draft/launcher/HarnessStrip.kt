@@ -64,7 +64,7 @@ data class HarnessTileUi(
 /** Test seam only: a tile's interaction source by tile id, so a golden can drive the focus ring (empty in the app). */
 internal val LocalHarnessTileSources = androidx.compose.runtime.compositionLocalOf<Map<String, MutableInteractionSource>> { emptyMap() }
 
-/** The test tag of the strip, and of tile [provider]. */
+/** The test tag of the strip, and of the tile with this id (the provider unless the tile sets one). */
 const val HARNESS_STRIP_TAG = "launcher-harness-strip"
 fun harnessTileTag(provider: String) = "launcher-harness-$provider"
 

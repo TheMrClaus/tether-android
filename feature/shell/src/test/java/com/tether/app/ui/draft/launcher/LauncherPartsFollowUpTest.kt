@@ -21,6 +21,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -176,6 +178,44 @@ class LauncherPartsFollowUpTest {
         assertEquals(listOf("acp:b"), got)
         rule.onNodeWithTag(harnessTileTag("acp:b")).assertIsSelected()
         rule.onNodeWithTag(harnessTileTag("acp:a")).assertIsNotSelected()
+    }
+
+    @Test fun twoTilesOfOneProviderBothShowTheProvidersLogo() {
+        show { HarnessStrip(acp, null, {}) }
+        rule.onAllNodesWithTag(harnessLogoTag("acp"), useUnmergedTree = true).assertCountEquals(2)
+        rule.onAllNodesWithTag(harnessLogoTag("acp:a"), useUnmergedTree = true).assertCountEquals(0)
+        rule.onAllNodesWithTag(harnessLogoTag("acp:b"), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun anInjectedSourceUnderATileIdDrivesOnlyThatTile() {
+        val src = MutableInteractionSource()
+        var graphite: Color = Color.Unspecified
+        var shade: Color = Color.Unspecified
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                val t = LocalTetherTokens.current
+                graphite = t.graphite; shade = t.pressShade
+                Box(Modifier.background(t.mineral).padding(12.dp)) {
+                    CompositionLocalProvider(LocalHarnessTileSources provides mapOf("acp:b" to src)) {
+                        HarnessStrip(acp, null, {})
+                    }
+                }
+            }
+        }
+        rule.runOnIdle { src.tryEmit(PressInteraction.Press(Offset.Zero)) }
+        rule.waitForIdle()
+        val img = rule.onRoot().captureToImage().toPixelMap()
+        fun px(tag: String): Int {
+            val b = rule.onNodeWithTag(harnessTileTag(tag)).getUnclippedBoundsInRoot()
+            return img[((b.left.value + 6f) * d()).toInt(), ((b.top.value + b.bottom.value) / 2f * d()).toInt()].toArgb()
+        }
+        assertTrue("acp:b is pressed", close(px("acp:b"), shade.compositeOver(graphite).toArgb()))
+        assertTrue("acp:a is untouched", close(px("acp:a"), graphite.toArgb()))
+    }
+
+    @Test fun anOddCountBalancesWithTheEarlierRowsLarger() {
+        assertEquals(listOf(4, 3), effortRows(List(7) { 150 }, 5, 800))
+        assertEquals(listOf(3, 2, 2), effortRows(List(7) { 150 }, 5, 480))
     }
 
     @Test fun theDefaultIdIsTheProvider() {
