@@ -5,6 +5,8 @@ import java.net.ProtocolException
 import java.net.SocketTimeoutException
 import java.security.SecureRandom
 import java.util.ArrayDeque
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -95,6 +97,7 @@ internal class TetherWebSocket private constructor(
     private var nextPingNanos = 0L
     private var awaitingPong = false
     private var sentPings = 0
+    private var graceTask: ScheduledFuture<*>? = null
 
     private sealed class Outgoing {
         class Message(val opcode: Int, val data: ByteString) : Outgoing()
@@ -138,6 +141,35 @@ internal class TetherWebSocket private constructor(
         messages.add(Outgoing.Close(code, reason))
         changed.signalAll()
         return true
+    }
+
+    /**
+     * Ends the link with a close frame the server can read, without waiting for what is queued: the
+     * close frame goes out before every message still queued (those are dropped; a message already
+     * being written finishes its fragments first), then the socket is cancelled when the server's
+     * close arrives or after [CLOSE_NOW_GRACE_MS], whichever is first. The cancel is on a timer of
+     * its own, so a writer blocked on a dead path cannot hold it back; the caller never waits.
+     * Returns false when the socket had already ended.
+     */
+    fun closeNow(code: Int, reason: String?): Boolean {
+        WebSocketFrames.closeCodeProblem(code)?.let { throw IllegalArgumentException(it) }
+        val reasonBytes = reason?.encodeUtf8()
+        require(reasonBytes == null || reasonBytes.size <= WebSocketFrames.CLOSE_REASON_MAX) { "close reason is over ${WebSocketFrames.CLOSE_REASON_MAX} bytes" }
+        return lock.withLock {
+            if (failed || finished) return false
+            if (graceTask == null) {
+                graceTask = GRACE_TIMER.schedule({ cancel() }, CLOSE_NOW_GRACE_MS, TimeUnit.MILLISECONDS)
+            }
+            if (closeWritten) return true
+            while (true) {
+                val queued = messages.poll() ?: break
+                if (queued is Outgoing.Message) queueSize -= queued.data.size
+            }
+            enqueuedClose = true
+            messages.add(Outgoing.Close(code, reasonBytes))
+            changed.signalAll()
+            true
+        }
     }
 
     /** Ends the socket now: the handshake is abandoned, or the connection is closed under the writer. */
@@ -389,6 +421,7 @@ internal class TetherWebSocket private constructor(
         lock.withLock {
             if (failed || finished) return
             finished = true
+            graceTask?.cancel(false)
             changed.signalAll()
             code = receivedCloseCode
             reason = receivedCloseReason
@@ -406,6 +439,7 @@ internal class TetherWebSocket private constructor(
         lock.withLock {
             if (failed || finished) return
             failed = true
+            graceTask?.cancel(false)
             messages.clear()
             pongs.clear()
             changed.signalAll()
@@ -431,6 +465,13 @@ internal class TetherWebSocket private constructor(
 
         /** A message larger than this goes as fragments of this size (the last one shorter). */
         const val FRAGMENT_BYTES: Int = 64 * 1024
+
+        /** [closeNow]: how long the server has to echo the close before the socket is cut. */
+        const val CLOSE_NOW_GRACE_MS: Long = 1000
+
+        private val GRACE_TIMER = ScheduledThreadPoolExecutor(1) { r ->
+            Thread(r, "Tether WebSocket close grace").apply { isDaemon = true }
+        }.apply { removeOnCancelPolicy = true }
 
         // Writer steps (see nextStepLocked).
         private val STOP = Any()
@@ -642,4 +683,26 @@ internal object WebSocketFrames {
             if (messageOpcode == OPCODE_TEXT) callback.onText(messageBuffer.readUtf8()) else callback.onBinary(messageBuffer.readByteString())
         }
     }
+}
+
+/**
+ * The close code and reason the app gives the server when IT ends a link (one per cause, so the
+ * server's `ws.disconnect` line names the cause by its code). 4010-4019 are the app's; never 4001 /
+ * 4002, which the app itself reads as "revoked" on receive. Reasons are ASCII and short.
+ */
+internal enum class LinkClose(val code: Int, val reason: String) {
+    ProbeTimeout(4010, "app:probe-timeout"),
+    HalfOpen(4011, "app:half-open"),
+    ReplaceResume(4012, "app:replace-resume"),
+    ReplaceNetwork(4013, "app:replace-network"),
+    Superseded(4014, "app:superseded"),
+    ResumePingTimeout(4015, "app:resume-ping-timeout"),
+}
+
+/** Ends [this] with [cause]'s code and reason (a close frame, then a bounded cancel); a plain cancel if it cannot. */
+internal fun WebSocket.closeLink(cause: LinkClose) = closeLink(cause.code, cause.reason)
+
+internal fun WebSocket.closeLink(code: Int, reason: String) {
+    if (this is TetherWebSocket && runCatching { closeNow(code, reason) }.isSuccess) return
+    cancel()
 }

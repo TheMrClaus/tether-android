@@ -98,6 +98,48 @@ class LinkCloseThreadTest {
         assertTrue("the seeded idle pooled socket was closed (not vacuous)", mine.isNotEmpty())
         assertEquals("no close of it on the caller thread", emptyList<String>(), mine.filter { it.thread == "net-sim" }.map { it.thread })
     }
+
+    /** The upgraded WebSocket's own connection: the one the client made for the upgrade, closed by the replace. */
+    private fun connectedOnSocket(): Int {
+        h.enqueueConnect()
+        h.newClient()
+        h.client.start()
+        h.handshake(h.nextSocket())
+        return created.last()
+    }
+
+    private fun awaitCloseOf(id: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (System.nanoTime() < deadline && closes.none { it.socketId == id }) Thread.sleep(5)
+    }
+
+    @Test
+    fun theReplacedWebSocketsOwnConnectionIsClosedOffTheCallerThreadOnAResume() {
+        val wsId = connectedOnSocket()
+        closes.clear()
+        h.client.setAppForeground(false)
+        h.now.addAndGet(ConnectionTimings.BACKGROUND_WIRE_FRESH_MS)
+        h.enqueueConnect()
+        onCallerThread("main-sim") { h.client.setAppForeground(true) }
+        h.handshake(h.nextSocket())
+        awaitCloseOf(wsId)
+        val mine = closes.filter { it.socketId == wsId }
+        assertTrue("the replaced websocket's connection was closed (not vacuous)", mine.isNotEmpty())
+        assertEquals("no close of it on the caller thread", emptyList<String>(), mine.filter { it.thread == "main-sim" }.map { it.thread })
+    }
+
+    @Test
+    fun theReplacedWebSocketsOwnConnectionIsClosedOffTheCallerThreadOnANetworkChange() {
+        val wsId = connectedOnSocket()
+        closes.clear()
+        h.enqueueConnect()
+        onCallerThread("net-sim") { h.client.onDefaultNetworkChanged() }
+        h.handshake(h.nextSocket())
+        awaitCloseOf(wsId)
+        val mine = closes.filter { it.socketId == wsId }
+        assertTrue("the replaced websocket's connection was closed (not vacuous)", mine.isNotEmpty())
+        assertEquals("no close of it on the caller thread", emptyList<String>(), mine.filter { it.thread == "net-sim" }.map { it.thread })
+    }
 }
 
 /**

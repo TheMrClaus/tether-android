@@ -42,6 +42,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -998,6 +999,119 @@ class TetherWebSocketTest {
             throw e
         }
         fail("expected ${T::class.java.simpleName}")
+    }
+
+    // ------------------------------------------------------------------
+    // closeNow: a close frame the server can read, ahead of the queue, cut after a bounded grace
+    // ------------------------------------------------------------------
+
+    @Test
+    fun eachCauseWritesACloseFrameWithItsOwnCodeAndReasonAndNeverTheRevokedCodes() {
+        val seen = LinkClose.values().map { it.code }
+        assertEquals("one code per cause", seen.size, seen.toSet().size)
+        for (cause in LinkClose.values()) {
+            val server = RawServer()
+            val events = Recorder()
+            val ws = connect(server.url, events)
+            server.accept()
+            assertEquals("open", events.next())
+            ws.closeLink(cause)
+            val f = server.readFrameOrNull()
+            assertNotNull("$cause: the server reads a close frame, not a dropped connection", f)
+            assertEquals(WebSocketFrames.OPCODE_CLOSE, f!!.opcode)
+            val code = ((f.payload[0].toInt() and 0xff) shl 8) or (f.payload[1].toInt() and 0xff)
+            val reason = String(f.payload, 2, f.payload.size - 2, Charsets.UTF_8)
+            assertEquals(cause.code, code)
+            assertEquals(cause.reason, reason)
+            assertTrue("$cause: 4010-4015 only", code in 4010..4015)
+            assertTrue("$cause: never the codes the app reads as revoked", code != 4001 && code != 4002)
+            assertTrue("$cause: ASCII reason", reason.all { it.code in 0x20..0x7e })
+            assertTrue("$cause: reason within the limit", reason.toByteArray().size <= WebSocketFrames.CLOSE_REASON_MAX)
+        }
+    }
+
+    @Test
+    fun aCloseNowThatCannotBeSentFallsBackToACancelInsteadOfThrowing() {
+        val server = RawServer()
+        val events = Recorder()
+        val ws = connect(server.url, events)
+        server.accept()
+        assertEquals("open", events.next())
+        // A reason over the limit cannot be sent: closeNow refuses it, the helper cancels instead.
+        assertTrue(runCatching { ws.closeNow(4010, "x".repeat(WebSocketFrames.CLOSE_REASON_MAX + 1)) }.isFailure)
+        ws.closeLink(4010, "x".repeat(WebSocketFrames.CLOSE_REASON_MAX + 1))
+        assertTrue(events.next().startsWith("failure:"))
+    }
+
+    @Test
+    fun theCloseFrameIsNotStuckBehindWhatIsQueued() {
+        val server = RawServer()
+        val events = Recorder()
+        // Queued before the upgrade completes: the order is the queue's alone.
+        val ws = connect(server.url, events)
+        assertTrue(ws.send(text(3 * TetherWebSocket.FRAGMENT_BYTES, 1)))
+        assertTrue(ws.send(text(2 * TetherWebSocket.FRAGMENT_BYTES + 7, 2)))
+        assertTrue(ws.closeNow(4012, "app:replace-resume"))
+        assertEquals("what was queued is dropped, with its bytes", 0L, ws.queueSize())
+        server.accept()
+        assertEquals("open", events.next())
+        val first = server.readFrame()
+        assertEquals("the close frame is the first thing on the wire", WebSocketFrames.OPCODE_CLOSE, first.opcode)
+        assertFalse("nothing is sent after the close", ws.send("after"))
+    }
+
+    @Test
+    fun aServerThatNeverEchoesTheCloseIsCutOffWithinTheGraceAndTheCallerIsNotHeld() {
+        val server = RawServer()
+        val events = Recorder()
+        val ws = connect(server.url, events)
+        server.accept()
+        assertEquals("open", events.next())
+        val t0 = System.nanoTime()
+        assertTrue(ws.closeNow(4010, "app:probe-timeout"))
+        val held = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
+        assertTrue("the caller does not wait: ${held} ms", held < 200)
+        assertEquals(WebSocketFrames.OPCODE_CLOSE, server.readFrame().opcode)
+        // The server stays silent: the socket ends at the grace, not at OkHttp's 60 s close timeout.
+        val ended = events.events.poll(TetherWebSocket.CLOSE_NOW_GRACE_MS + 1500, TimeUnit.MILLISECONDS)
+        val took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
+        assertNotNull("the socket ended", ended)
+        assertTrue("ended at the grace: $took ms", took <= TetherWebSocket.CLOSE_NOW_GRACE_MS + 1000)
+    }
+
+    @Test
+    fun aWriterBlockedOnADeadPathDoesNotHoldBackTheCut() {
+        val server = RawServer()
+        val events = Recorder()
+        val ws = connect(server.url, events)
+        server.accept()
+        assertEquals("open", events.next())
+        // The peer never reads: the writer fills the socket buffers and blocks inside this message.
+        assertTrue(ws.send(text(32 * 1024 * 1024)))
+        Thread.sleep(500)
+        val t0 = System.nanoTime()
+        assertTrue(ws.closeNow(4011, "app:half-open"))
+        val ended = events.events.poll(TetherWebSocket.CLOSE_NOW_GRACE_MS + 1500, TimeUnit.MILLISECONDS)
+        val took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
+        assertNotNull("the socket ended although the writer was blocked", ended)
+        assertTrue("ended at the grace: $took ms", took <= TetherWebSocket.CLOSE_NOW_GRACE_MS + 1000)
+    }
+
+    @Test
+    fun theServersEchoEndsTheSocketBeforeTheGrace() {
+        val server = RawServer()
+        val events = Recorder()
+        val ws = connect(server.url, events)
+        server.accept()
+        assertEquals("open", events.next())
+        val t0 = System.nanoTime()
+        assertTrue(ws.closeNow(4013, "app:replace-network"))
+        assertEquals(WebSocketFrames.OPCODE_CLOSE, server.readFrame().opcode)
+        server.writeFrame(WebSocketFrames.OPCODE_CLOSE, server.closePayload(4013))
+        assertEquals("closing:4013", events.next())
+        assertEquals("closed:4013", events.next())
+        val took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
+        assertTrue("ended on the echo: $took ms", took < TetherWebSocket.CLOSE_NOW_GRACE_MS)
     }
 }
 
