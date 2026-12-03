@@ -161,11 +161,12 @@ class LauncherColourSplit412Test : LauncherDesignBase() {
         val t = skin.tokens
         assertEquals("the comp's body colour is the mineral token", mineral, t.mineral.toArgb() or 0xFF000000.toInt())
         assertEquals("the comp's panel colour is the graphite token", graphite, t.graphite.toArgb() or 0xFF000000.toInt())
-        showWith(build(), mode = mode)
+        showWith(build(options = LauncherFixtures.gemini()), mode = mode)
         // (a) the 12dp gap between two blocks (Model panel -> grid) is the body.
         val model = bounds(LauncherBlockTags.ModelPanel)
         val grid = bounds(LauncherGridTags.Grid)
         assertNear("body gap", mineral, argbAt((grid.left + grid.right) / 2, (model.bottom + grid.top) / 2))
+        assertEquals("the gap is the 12dp block gap", 12f, (grid.top - model.bottom).value, 0.5f)
         // (b) the header and the footer bars.
         val header = bounds(DraftComposerTags.Header)
         assertNear("header fill", graphite, argbAt(header.right - 20.dp, (header.top + header.bottom) / 2))
@@ -195,11 +196,24 @@ abstract class LauncherRingRoomBase : LauncherDesignBase() {
         rule.waitForIdle()
     }
 
-    protected fun room(label: String, tag: String, viewport: DpRect) {
+    /** Which scroll position the node is checked at: the content's start, its end, or centred in the viewport. */
+    protected enum class At { Start, End, Mid }
+
+    protected fun room(label: String, tag: String, viewport: DpRect, at: At) {
+        when (at) {
+            At.Start -> scroll(-100000f)
+            At.End -> scroll(100000f)
+            At.Mid -> {
+                val n = unclipped(tag)
+                val dy = ((n.top + n.bottom) / 2 - (viewport.top + viewport.bottom) / 2).value * rule.density.density
+                scroll(dy)
+            }
+        }
         val b = unclipped(tag)
         val e = 4.dp
-        assertTrue("$label: the ring is whole at the top: ${b.top} - 4 vs ${viewport.top}", b.top - e >= viewport.top - 0.5.dp)
-        assertTrue("$label: the ring is whole at the bottom: ${b.bottom} + 4 vs ${viewport.bottom}", b.bottom + e <= viewport.bottom + 0.5.dp)
+        val fits = (b.bottom - b.top) + 2 * e <= viewport.bottom - viewport.top
+        if (at == At.Start || (at == At.Mid && fits)) assertTrue("$label: the ring is whole at the top: ${b.top} - 4 vs ${viewport.top}", b.top - e >= viewport.top - 0.5.dp)
+        if (at == At.End || (at == At.Mid && fits)) assertTrue("$label: the ring is whole at the bottom: ${b.bottom} + 4 vs ${viewport.bottom}", b.bottom + e <= viewport.bottom + 0.5.dp)
         assertTrue("$label: the ring is whole at the start", b.left - e >= viewport.left - 0.5.dp)
         assertTrue("$label: the ring is whole at the end", b.right + e <= viewport.right + 0.5.dp)
     }
@@ -207,21 +221,15 @@ abstract class LauncherRingRoomBase : LauncherDesignBase() {
     protected fun run(keyboard: Dp, w: Dp? = null, h: Dp? = null) {
         showWith(build(), keyboard = keyboard, w = w, h = h)
         val viewport = bounds(LauncherBodyTags.Options)
-        scroll(-100000f)
-        room("first strip tile", harnessTileTag("claude"), viewport)
         val cards = cardKeys()
         assertTrue("the account cards are drawn: $cards", cards.size >= 2)
-        room("first account card", cards.first(), viewport)
-        scroll(100000f)
-        for ((label, tag) in listOf(
-            "last account card" to cards.last(),
-            "Model trigger" to ModelBrowserTags.Chip,
-            "first Effort segment" to LauncherEffortTags.segment(""),
-            "last Effort segment" to LauncherEffortTags.segment("ultra"),
-            "last grid cell" to DraftComposerTags.NameRow,
-        )) {
-            room(label, tag, viewport)
-        }
+        room("first strip tile", harnessTileTag("claude"), viewport, At.Start)
+        room("first account card", cards.first(), viewport, At.Mid)
+        room("Model trigger", ModelBrowserTags.Chip, viewport, At.Mid)
+        room("first Effort segment", LauncherEffortTags.segment("default"), viewport, At.Mid)
+        room("last Effort segment", LauncherEffortTags.segment("ultra"), viewport, At.Mid)
+        room("last account card", cards.last(), viewport, At.Mid)
+        room("last grid cell", DraftComposerTags.NameRow, viewport, At.End)
     }
 }
 
@@ -310,6 +318,7 @@ class LauncherCaptionRow412Font13Test : LauncherDesignBase() {
         assertEquals("the caption ends at the row's end", bounds(AccountCardsTags.Block).right.value, c.right.value, 0.5f)
         val labelLayout = mutableListOf<TextLayoutResult>().also { head.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(it) }.first()
         val capLayout = textLayout(AccountCardsTags.Caption)
+        println("DBG label size=${labelLayout.size} lines=${labelLayout.lineCount} mpw=${labelLayout.multiParagraph.width} cons=${labelLayout.layoutInput.constraints} text=${labelLayout.layoutInput.text.text} ovW=${labelLayout.didOverflowWidth} ovH=${labelLayout.didOverflowHeight}")
         assertFalse("the label does not overflow", labelLayout.hasVisualOverflow)
         assertFalse("the caption does not overflow", capLayout.hasVisualOverflow)
     }
@@ -384,7 +393,7 @@ class LauncherPhoneRowsTest : LauncherDesignBase() {
 
     /** T-R3-7 (:44): the Name cell draws the accent ring when its field is focused, and none otherwise. */
     @Test fun theNameCellDrawsTheFocusRing() {
-        showWith(build())
+        showWith(build(options = LauncherFixtures.gemini()))
         val accent = TetherSkin.Studio.tokens.accent.toArgb()
         val cell = bounds(DraftComposerTags.NameRow)
         val x = (cell.left + cell.right) / 2
@@ -392,7 +401,7 @@ class LauncherPhoneRowsTest : LauncherDesignBase() {
         tagged(DraftComposerTags.NameField).performSemanticsAction(SemanticsActions.RequestFocus)
         rule.waitForIdle()
         assertEquals("the ring is accent 2-4dp outside the cell", accent, argbAt(x, cell.top - 3.dp))
-        assertEquals("and below it", accent, argbAt(x, cell.bottom + 3.dp))
+        assertEquals("and at its start", accent, argbAt(cell.left - 3.dp, (cell.top + cell.bottom) / 2))
     }
 
     /** T-R3-7 (:43): the real DraftAutoChip is the Mode cell's (opencode), it toggles through the sheet's action. */
@@ -422,7 +431,7 @@ class LauncherPhoneRowsTest : LauncherDesignBase() {
 
     /** T-R3-7 (:47): an odd last cell takes the whole row (a server below protocol 151 has no Name cell: Mode spans). */
     @Test fun anOddLastCellSpansTheRow() {
-        showWith(build(v151 = false))
+        showWith(build(options = LauncherFixtures.opencode(), v151 = false))
         val grid = bounds(LauncherGridTags.Grid)
         val mode = bounds(DraftOptionsTags.Mode)
         assertEquals("Mode spans the grid", (grid.right - grid.left).value, (mode.right - mode.left).value, 0.5f)

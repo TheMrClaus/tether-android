@@ -160,8 +160,9 @@ internal fun LauncherModelPanel(
         Modifier
             .weight(if (split) 4f else 1f)
             .then(if (split) Modifier.fillMaxHeight() else Modifier)
-            .then(panel)
-            .testTag(LauncherBlockTags.ModelPanel),
+            // The tag is the panel's own bounds (outside its padding), what the colour and ring-room tests measure.
+            .testTag(LauncherBlockTags.ModelPanel)
+            .then(panel),
     ) {
         LauncherBlockHead("$number · Model", caption = {
             Text("$accountLabel catalog", style = blockLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
@@ -201,7 +202,7 @@ internal fun LauncherModelPanel(
         }
     }
     if (split) {
-        Column(Modifier.weight(3f).fillMaxHeight().then(panel).testTag(LauncherBlockTags.EffortPanel)) { effortPanel() }
+        Column(Modifier.weight(3f).fillMaxHeight().testTag(LauncherBlockTags.EffortPanel).then(panel)) { effortPanel() }
     }
     }
 }
