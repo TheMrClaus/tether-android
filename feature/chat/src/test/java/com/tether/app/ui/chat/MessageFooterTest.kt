@@ -43,7 +43,7 @@ class MessageFooterTest {
 
     private fun px(v: Float) = v / dp
 
-    @Test fun t1_alignment_agentTimeAtTextStart_userTimeAtBubbleContentEnd() {
+    @Test fun t1_alignment_agentAndUserTimeBothAtBubbleContentEnd() {
         rule.setContent {
             ChatHost(TetherSkin.Studio) {
                 Column {
@@ -58,7 +58,12 @@ class MessageFooterTest {
         assertEquals("user time right edge = bubble content end", px(userText.right), px(userTime.right), 0.5f)
         val agentText = rule.onNodeWithText("Agent reply words").fetchSemanticsNode().boundsInRoot
         val agentTime = rule.onNodeWithText("03:00").fetchSemanticsNode().boundsInRoot
-        assertEquals("agent time left edge = agent text start", px(agentText.left), px(agentTime.left), 0.5f)
+        assertEquals("agent time right edge = bubble content end (same as the user's)", px(agentText.right), px(agentTime.right), 0.5f)
+        assertTrue("agent time is not at the text start", px(agentTime.left) > px(agentText.left) + 4f)
+        val agentCopy = rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG))[1].fetchSemanticsNode().boundsInRoot
+        val userCopy = rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG))[0].fetchSemanticsNode().boundsInRoot
+        assertTrue("agent order is Copy then time", agentCopy.center.x < agentTime.center.x)
+        assertTrue("user order is Copy then time", userCopy.center.x < userTime.center.x)
     }
 
     @Test fun t2_copyPutsTheStoredTextExactly() {

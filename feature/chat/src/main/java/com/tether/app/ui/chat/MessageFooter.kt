@@ -70,11 +70,11 @@ internal val MessageCopyTouch = 44.dp
 private enum class CopyState { Idle, Copied, Failed }
 
 /**
- * W10c-A: `.chat-msg-footer` under the bubble's own side. User: [Copy][time] at the end; agent: [time][Copy] at the start.
+ * The message footer, the same for user and agent bubbles: [Copy][time] at the bubble's end edge.
  * [copyText] is the STORED message text (null or blank: no Copy). The row is exactly the time text's height.
  */
 @Composable
-internal fun MessageFooter(label: String, ink: Color, userSide: Boolean, copyText: String?) {
+internal fun MessageFooter(label: String, ink: Color, copyText: String?) {
     val type = LocalTetherTypography.current
     Spacer(Modifier.height(3.2.dp))
     val time: @Composable () -> Unit = {
@@ -83,21 +83,16 @@ internal fun MessageFooter(label: String, ink: Color, userSide: Boolean, copyTex
     val copy = !copyText.isNullOrBlank()
     Row(
         Modifier.fillMaxWidth().testTag(MESSAGE_FOOTER_TAG),
-        horizontalArrangement = if (userSide) Arrangement.End else Arrangement.Start,
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (userSide) {
-            if (copy) { MessageCopyButton(copyText!!, userSide = true); Spacer(Modifier.width(12.dp)) }
-            time()
-        } else {
-            time()
-            if (copy) { Spacer(Modifier.width(12.dp)); MessageCopyButton(copyText!!, userSide = false) }
-        }
+        if (copy) { MessageCopyButton(copyText!!); Spacer(Modifier.width(12.dp)) }
+        time()
     }
 }
 
 @Composable
-private fun MessageCopyButton(text: String, userSide: Boolean) {
+private fun MessageCopyButton(text: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val context = LocalContext.current
@@ -137,11 +132,11 @@ private fun MessageCopyButton(text: String, userSide: Boolean) {
             }
             if (state != CopyState.Idle) {
                 val failed = state == CopyState.Failed
-                // Beside the key, out of the row's layout: agent to the right, user inward (left).
+                // Beside the key, out of the row's layout, inward (left) on both sides.
                 Box(
                     Modifier
-                        .wrapContentSize(if (userSide) Alignment.CenterEnd else Alignment.CenterStart, unbounded = true)
-                        .offset(x = if (userSide) -(MessageCopyVisual + 4.dp) else MessageCopyVisual + 4.dp),
+                        .wrapContentSize(Alignment.CenterEnd, unbounded = true)
+                        .offset(x = -(MessageCopyVisual + 4.dp)),
                 ) {
                     Text(
                         if (failed) MESSAGE_COPY_FAILED else MESSAGE_COPIED,

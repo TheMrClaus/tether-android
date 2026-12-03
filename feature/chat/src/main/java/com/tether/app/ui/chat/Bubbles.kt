@@ -191,7 +191,7 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         val attachments = block.attachments
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
         if (block.steered == true) SteeredStamp(look.ink)
-        if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, userSide = true, copyText = copyText)
+        if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, copyText = copyText)
     }
 }
 
@@ -289,7 +289,7 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
             }
         }
         val label = if (done) timeLabel else ""
-        if (label.isNotEmpty()) MessageFooter(label, look.ink, userSide = false, copyText = copyText)
+        if (label.isNotEmpty()) MessageFooter(label, look.ink, copyText = copyText)
     }
 }
 
