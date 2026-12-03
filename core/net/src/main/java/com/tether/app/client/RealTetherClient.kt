@@ -2571,7 +2571,8 @@ class RealTetherClient(
             }
             socketGone
         }
-        ws?.cancel()
+        // stop() is a deliberate end by the app, not a failure: a clean close, cut after the grace.
+        ws?.closeLink(1000, "app stopped")
         // A2 (R4): a sign-out cancels every background upload and deletes the photos' spooled bytes.
         attachmentUploads?.cancelAll()
         clearSignInViews()
@@ -2977,7 +2978,7 @@ class RealTetherClient(
                 }
                 stale != null -> {
                     trace.mark("replace-socket")
-                    replaceSocketNow(stale!!)
+                    replaceSocketNow(stale!!, LinkClose.ReplaceResume)
                 }
                 verify -> {
                     trace.mark("verify-socket")
@@ -3022,14 +3023,14 @@ class RealTetherClient(
         }
         // tth-1om0: the eviction and the cancel are off this (connectivity) thread; see retireLinkConnections.
         retireLinkConnections(abandoned)
-        if (stale != null) replaceSocketNow(stale) else connectNow()
+        if (stale != null) replaceSocketNow(stale, LinkClose.ReplaceNetwork) else connectNow()
     }
 
     /**
      * ta-coik.32 (R1): [ws] is presumed dead (another network, or a long absence): it is let go and a
      * new link is opened at once, with no ping wait and no backoff. Its late callbacks find it retired.
      */
-    private fun replaceSocketNow(ws: WebSocket) {
+    private fun replaceSocketNow(ws: WebSocket, cause: LinkClose) {
         val halted = synchronized(lock) {
             if (socket !== ws) return
             detachSocketLocked()
@@ -3038,8 +3039,8 @@ class RealTetherClient(
             reconnectTask = null
             haltedLocked()
         }
-        // Let go, so cancelled on every path (halted or not).
-        ws.cancel()
+        // Let go, so closed on every path (halted or not): a close frame naming the cause, then cut.
+        ws.closeLink(cause)
         if (halted) return
         connectionState.value = ConnectionState.Disconnected
         connectNow()
@@ -3516,7 +3517,7 @@ class RealTetherClient(
                     pingTask = null
                     socket === ws && socketOpen && lastInboundAt < sentAt
                 }
-                if (dead) dropSocket(ws)
+                if (dead) dropSocket(ws, if (supersede) LinkClose.ResumePingTimeout else LinkClose.ProbeTimeout)
             }
         }
     }
@@ -3534,9 +3535,9 @@ class RealTetherClient(
     internal fun lastServerFrameAtForTest(): Long = lastInboundAt
 
     /** Force a presumed-dead socket down and hand over to the reconnect path. */
-    private fun dropSocket(ws: WebSocket) {
-        ws.cancel()
-        // cancel() normally reports onFailure, but do not depend on it.
+    private fun dropSocket(ws: WebSocket, cause: LinkClose) {
+        ws.closeLink(cause)
+        // The close ends the socket (a cancel after the grace) and normally reports onFailure, but do not depend on it.
         handleSocketGone(ws)
     }
 
@@ -3599,7 +3600,7 @@ class RealTetherClient(
                 clearBrowseLocked()
                 false
             }
-            if (reject) webSocket.cancel() else trace.mark("socket-open")
+            if (reject) webSocket.closeLink(LinkClose.Superseded) else trace.mark("socket-open")
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -4889,7 +4890,7 @@ class RealTetherClient(
                     null
                 }
             }
-            toCancel?.let { dropSocket(it) }
+            toCancel?.let { dropSocket(it, LinkClose.HalfOpen) }
             // T8.2 (:1286-1294): a single lost `discover` on a live link is redelivered once it has
             // gone unconfirmed past the watchdog window (an idempotent read subscription).
             val redeliverOn = synchronized(lock) {
