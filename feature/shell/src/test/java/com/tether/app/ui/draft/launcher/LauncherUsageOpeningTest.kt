@@ -93,6 +93,13 @@ class LauncherUsageOpeningTest {
         until("the sheet") { exists(DraftComposerTags.Sheet) }
     }
 
+    /** Claude's account block (and its caption) is drawn once the Claude harness is the pick. */
+    private fun pickClaude() {
+        until("the claude tile") { exists(harnessTileTag("claude")) }
+        rule.onNodeWithTag(harnessTileTag("claude"), useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        until("the account block") { exists(AccountCardsTags.Caption) }
+    }
+
     private fun fresh() = UsageCall.Ok(AccountsUsage(System.currentTimeMillis().toDouble(), emptyList(), emptyList(), null), "https://example.test")
 
     @Test
@@ -113,6 +120,7 @@ class LauncherUsageOpeningTest {
         client.usageAnswer = fresh()
         openSheet()
         until("one fetch went out") { client.usageCalls.get() == 1 }
+        pickClaude()
         until("the reading is in") { caption() == LauncherAccounts.usageCaption(UsageStatus.Error) || caption() == LauncherAccounts.usageCaption(UsageStatus.Ready) }
         rule.onNodeWithTag(DraftComposerTags.Close, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
         until("the sheet closed") { !vm.draftOpen.value }
@@ -128,6 +136,7 @@ class LauncherUsageOpeningTest {
         client.usageAnswer = UsageCall.Failed(UsageFailure.Unreachable)
         openSheet()
         until("one fetch went out") { client.usageCalls.get() >= 1 }
+        pickClaude()
         until("the caption left 'Reading usage'") { caption() == LauncherAccounts.usageCaption(UsageStatus.Error) }
         assertFalse(exists(AccountsTags.Dialog))
     }
