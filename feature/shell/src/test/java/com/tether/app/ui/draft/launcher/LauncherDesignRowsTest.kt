@@ -395,6 +395,14 @@ class LauncherPhoneRowsTest : LauncherDesignBase() {
         assertTrue("under the prompt box: ${line.top} vs ${box.bottom}", line.top >= box.bottom - 0.5.dp)
     }
 
+    /** p56-notes (:18): the one 12dp gap between the options and the prompt box is the scroll's own bottom padding, not two gaps. */
+    @Test fun theGapBetweenTheOptionsAndThePromptBoxIsTwelve() {
+        showWith(build(options = LauncherFixtures.gemini()))
+        val last = bounds(DraftComposerTags.NameRow)
+        val box = bounds(DraftComposerTags.PromptBox)
+        assertEquals("options -> prompt box gap", 12f, (box.top - last.bottom).value, 0.5f)
+    }
+
     /** T-R3-7 (:44): the Name cell draws the accent ring when its field is focused, and none otherwise. */
     @Test fun theNameCellDrawsTheFocusRing() {
         showWith(build(options = LauncherFixtures.gemini()))
