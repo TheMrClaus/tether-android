@@ -43,6 +43,7 @@ class LinkCloseCodeTest {
     @Test
     fun aProbeThatIsNotAnsweredClosesWithTheProbeTimeoutCode() {
         connected()
+        h.now.addAndGet(ConnectionTimings.PING_TIMEOUT_MS)
         h.client.reconnectIfIdle()
         h.expectFrame("ping")
         h.enqueueConnect()
