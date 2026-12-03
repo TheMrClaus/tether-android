@@ -84,11 +84,12 @@ fun accountsCaption(harness: LauncherHarness): String = LauncherAccounts.usageCa
  */
 @Composable
 fun AccountsCaption(harness: LauncherHarness, modifier: Modifier = Modifier) {
-    val t = LocalTetherTokens.current
+    val sink = LocalLabelStyleSink.current
     Text(
         accountsCaption(harness),
         modifier.testTag(AccountCardsTags.Caption).semantics { liveRegion = LiveRegionMode.Polite },
-        style = TextStyle(fontFamily = FiraCode, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.88.sp, color = t.muted),
+        style = launcherLabelStyle(),
+        onTextLayout = { sink?.invoke("caption", it.layoutInput.style) },
     )
 }
 

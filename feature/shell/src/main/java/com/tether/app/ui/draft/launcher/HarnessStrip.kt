@@ -57,12 +57,14 @@ data class HarnessTileUi(
     val glyph: String?,
     val available: Boolean,
     val accountCount: Int,
+    /** What selection compares and reports; two tiles of one provider (ACP agents) differ here. Defaults to [provider]. */
+    val id: String = provider,
 )
 
-/** Test seam only: a tile's interaction source by provider, so a golden can drive the focus ring (empty in the app). */
+/** Test seam only: a tile's interaction source by tile id, so a golden can drive the focus ring (empty in the app). */
 internal val LocalHarnessTileSources = androidx.compose.runtime.compositionLocalOf<Map<String, MutableInteractionSource>> { emptyMap() }
 
-/** The test tag of the strip, and of tile [provider]. */
+/** The test tag of the strip, and of the tile with this id (the provider unless the tile sets one). */
 const val HARNESS_STRIP_TAG = "launcher-harness-strip"
 fun harnessTileTag(provider: String) = "launcher-harness-$provider"
 
@@ -76,7 +78,7 @@ fun harnessTileDescription(tile: HarnessTileUi): String = when {
 }
 
 /**
- * `1 · Harness`: a sideways strip of one tile per harness (spec §3). Tap selects [HarnessTileUi.provider];
+ * `1 · Harness`: a sideways strip of one tile per harness (spec §3). Tap selects [HarnessTileUi.id];
  * an unavailable tile is disabled. Selected = `accentWash` fill + a 2dp `accent` edge (weight, not colour only).
  */
 @Composable
@@ -98,8 +100,8 @@ fun HarnessStrip(
         flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(tiles, key = { it.provider }) { tile ->
-            HarnessTile(tile, selected = tile.provider == selected, onClick = { onSelect(tile.provider) })
+        items(tiles, key = { it.id }) { tile ->
+            HarnessTile(tile, selected = tile.id == selected, onClick = { onSelect(tile.id) })
         }
     }
 }
@@ -120,13 +122,12 @@ private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, 
 private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(TetherDimens.radiusMd)
-    val injected = LocalHarnessTileSources.current[tile.provider]
+    val injected = LocalHarnessTileSources.current[tile.id]
     val source = remember(injected) { injected ?: MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
     val fill = when {
         selected -> t.accentWash
-        pressed -> t.pressShade
         else -> t.graphite
     }
     val edge = if (selected) CssBorder(2.dp, t.accent) else CssBorder(1.dp, t.line)
@@ -136,7 +137,7 @@ private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> U
         modifier = Modifier
             .heightIn(min = TetherDimens.touchTargetDp)
             .widthIn(min = TetherDimens.touchTargetDp)
-            .testTag(harnessTileTag(tile.provider))
+            .testTag(harnessTileTag(tile.id))
             .drawBehind {
                 if (focused) {
                     // 2dp `accent` outline, 2dp offset (spec §3).
@@ -151,6 +152,8 @@ private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> U
                 }
             }
             .background(fill, shape)
+            // pressed: the translucent shade goes over the tile's own fill, never in place of it
+            .then(if (pressed && !selected) Modifier.background(t.pressShade, shape) else Modifier)
             .border(edge.width, edge.color, shape)
             .selectable(
                 selected = selected,
