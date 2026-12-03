@@ -141,4 +141,40 @@ class LinkCloseCodeTest {
         h.client.stop()
         assertEquals(1000, serverSaw())
     }
+
+    /** Holds every task until [release]: the abandoned upgrade is not cancelled by the retire step, so it still opens. */
+    private class Hold : kotlinx.coroutines.CoroutineDispatcher() {
+        private val held = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+            held.add(block)
+        }
+        fun release() {
+            while (true) Thread(held.poll() ?: break).start()
+        }
+    }
+
+    @Test
+    fun anUpgradeThatOpensAfterItsLinkWasGivenUpIsClosedWithTheSupersededCode() {
+        val hold = Hold()
+        h.ioDispatcher = hold
+        h.server.enqueue(
+            okhttp3.mockwebserver.MockResponse().setResponseCode(200).setBody("""{"authenticated":true}"""),
+        )
+        h.server.enqueue(h.upgradeResponse().setHeadersDelay(1_500, TimeUnit.MILLISECONDS))
+        h.newClient()
+        h.client.start()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (h.server.requestCount < 2 && System.nanoTime() < deadline) Thread.sleep(10)
+        assertEquals("the probe and the (slow) upgrade reached the server", 2, h.server.requestCount)
+        // The network changes while the upgrade is in flight: that attempt is retired (its cancel is held
+        // back, so the upgrade still completes) and a new one starts.
+        h.enqueueConnect()
+        h.client.onDefaultNetworkChanged()
+        try {
+            assertEquals(LinkClose.Superseded.code, serverSaw())
+            assertEquals(4014, LinkClose.Superseded.code)
+        } finally {
+            hold.release()
+        }
+    }
 }
