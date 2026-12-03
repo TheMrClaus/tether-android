@@ -23,6 +23,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -169,12 +171,12 @@ class DraftComposerSheetBehaviourTest {
      * the browser's "all" view now), as the web does: the provider row, then the model row.
      */
     private fun pick(key: String, model: String = "m1") {
+        val provider = DraftFixtures.catalog.first { it.key == key }.provider
+        tap(com.tether.app.ui.draft.launcher.harnessTileTag(provider))
+        if (exists(com.tether.app.ui.draft.launcher.AccountCardsTags.card(key))) tap(com.tether.app.ui.draft.launcher.AccountCardsTags.card(key))
+        until("selected $key") { formKey() == key }
         tap(ModelBrowserTags.Chip)
         awaitTag(ModelBrowserTags.Browser)
-        if (!exists(ModelBrowserTags.row(key, model))) {
-            if (exists(ModelBrowserTags.Back)) tap(ModelBrowserTags.Back)
-            tap(NEW_SESSION_ROW_TAG + key)
-        }
         tap(ModelBrowserTags.row(key, model))
         awaitGone(ModelBrowserTags.Browser)
         until("the draft picked $key / $model") { formKey() == key && formModel() == model }
@@ -476,18 +478,17 @@ class DraftComposerSheetBehaviourTest {
         rule.runOnUiThread { client.push(DraftFixtures.catalog) }
         reason(READINESS_NEED_CWD)
         // A disabled Send sends nothing, however it is reached.
-        rule.onNodeWithTag(DraftComposerTags.Send, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithTag(DraftComposerTags.Send, useUnmergedTree = true).assertIsNotEnabled()
+        rule.onNodeWithTag(DraftComposerTags.Send, useUnmergedTree = true).performTouchInput { click() }
         rule.waitForIdle()
         assertTrue(client.creates.isEmpty())
         // The server's root arrives: ready.
         rule.runOnUiThread { client.workspaceRoot.value = DraftFixtures.ROOT }
         awaitGone(DraftComposerTags.Readiness)
         until("Send enabled") { runCatching { rule.onNodeWithTag(DraftComposerTags.Send, useUnmergedTree = true).assertIsEnabled() }.isSuccess }
-        // An unavailable row cannot be opened in the browser.
-        tap(ModelBrowserTags.Chip)
-        tap(ModelBrowserTags.Back)
-        awaitTag(NEW_SESSION_ROW_TAG + "pi")
-        rule.onNodeWithTag(NEW_SESSION_ROW_TAG + "pi", useUnmergedTree = true).assertIsNotEnabled()
+        // An unavailable harness cannot be picked from the strip.
+        awaitTag(com.tether.app.ui.draft.launcher.harnessTileTag("pi"))
+        rule.onNodeWithTag(com.tether.app.ui.draft.launcher.harnessTileTag("pi"), useUnmergedTree = true).assertIsNotEnabled()
     }
 
     @Test

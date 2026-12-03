@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -105,11 +106,14 @@ abstract class DraftHeaderAndRowBase {
     private fun assertWithin(what: String, actual: Dp, expected: Dp, tolerance: Dp = 0.6.dp) =
         assertTrue("$what: $actual vs $expected", kotlin.math.abs(actual.value - expected.value) <= tolerance.value)
 
-    /** T-C: the bar is 56dp (the owner's 56dp header card); the tag wraps the bar and its 1dp hairline. */
+    /** The centred card (641dp and wider): spec section 2's 64dp bar with the subtitle; the phone keeps the owner's 56dp. */
+    protected open val card = false
+
+    /** T-C: 56dp on the phone, 64dp at card widths; the tag wraps the bar and its 1dp hairline. */
     @Test
-    fun theHeaderIs56dp() {
+    fun theHeaderMatchesTheSpecForItsWidthClass() {
         show()
-        assertWithin("header bar height", bounds(DraftComposerTags.Header).let { it.bottom - it.top } - 1.dp, 56.dp, 0.5.dp)
+        assertWithin("header bar height", bounds(DraftComposerTags.Header).let { it.bottom - it.top } - 1.dp, if (card) 64.dp else 56.dp, 0.5.dp)
     }
 
     @Test
@@ -133,11 +137,14 @@ abstract class DraftHeaderAndRowBase {
 
     private fun assertRow(cwd: String?, isolation: String?, branch: String?) {
         show(cwd, isolation, branch)
+        // The body scrolls: bring both cells into the window first (an unplaced node reads a zero rect).
+        rule.onNodeWithTag(WorktreeTags.Select, useUnmergedTree = true).performScrollTo()
+        rule.onNodeWithTag(DraftComposerTags.WorkspaceChip, useUnmergedTree = true).performScrollTo()
         val sheet = bounds(DraftComposerTags.Sheet)
         val ws = bounds(DraftComposerTags.WorkspaceChip)
         val iso = bounds(WorktreeTags.Select)
         // The order is the reading order, whichever way the row breaks.
-        assertTrue("workspace then isolation", ws.left < iso.left || ws.top < iso.top)
+        assertTrue("workspace then isolation: $ws / $iso", ws.left < iso.left || ws.top < iso.top)
         for ((name, b) in listOf("workspace" to ws, "isolation" to iso)) {
             assertTrue("$name right edge ${b.right} within ${sheet.right}", b.right <= sheet.right - 12.dp + 0.6.dp || sheet.right - sheet.left > 640.dp)
             assertTrue("$name left edge ${b.left}", b.left >= sheet.left)
@@ -203,4 +210,6 @@ class DraftHeaderAndRow360Font13Test : DraftHeaderAndRowBase() {
 /** The centred card (800dp): the row's controls sit on one line at their natural widths. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w800dp-h900dp-mdpi")
-class DraftHeaderAndRow800Test : DraftHeaderAndRowBase()
+class DraftHeaderAndRow800Test : DraftHeaderAndRowBase() {
+    override val card = true
+}

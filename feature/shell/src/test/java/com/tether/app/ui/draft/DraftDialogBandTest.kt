@@ -63,9 +63,9 @@ abstract class DraftDialogBandBase(private val width: Int) {
             assert(sheet.bottom.value < root.bottom.value - 1f) { "a centred card does not touch the window's foot: $sheet in $root" }
             rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
         }
-        // The title's inset from the sheet's edge: the inner metrics, keyed at 48rem.
+        // The title follows the Close target (spec section 2): bar padding (4 / 12dp, keyed at 48rem) + the 48dp target + a 4dp gap.
         val title = rule.onAllNodesWithText(DRAFT_TITLE)[0].getBoundsInRoot()
-        assertEquals("title inset", if (width < 768) 16f else 24f, title.left.value - sheet.left.value, 0.5f)
+        assertEquals("title inset", if (width < 768) 56f else 64f, title.left.value - sheet.left.value, 0.5f)
     }
 }
 

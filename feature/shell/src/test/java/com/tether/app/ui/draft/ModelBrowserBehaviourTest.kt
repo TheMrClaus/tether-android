@@ -1,6 +1,9 @@
 package com.tether.app.ui.draft
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.tether.app.ui.components.TetherLayoutClass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -111,13 +114,36 @@ class ModelBrowserBehaviourTest {
 
     private fun formModel() = (composer.state.value.form["model"] as? JsStr)?.value.orEmpty()
 
+    /**
+     * The browser's OWN behaviour (the all-providers list, its search, retry, custom ids) is tested on [ModelBrowserFrame]
+     * over the draft model, unscoped: the launcher's Model trigger opens the scoped view (one account, no list; its own
+     * tests are below), so the list is no longer reachable from the sheet (W10d-A spec section 5, D2).
+     */
     private fun openBrowser() {
         rule.setContent {
-            TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { MainShell(vm, prefs) } }
+            TetherTheme {
+                CompositionLocalProvider(LocalWindowInfo provides window) {
+                    val draft by composer.state.collectAsState()
+                    val catalog by client.providerCatalog.collectAsState()
+                    val state = androidx.compose.runtime.saveable.rememberSaveable(saver = ModelBrowserState.Saver) { ModelBrowserState(open = true) }
+                    val inputs = draftBrowserInputs(draft, catalog, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), System.currentTimeMillis())
+                    if (state.open) {
+                        ModelBrowserFrame(
+                            inputs, state,
+                            ModelBrowserActions(
+                                onSelect = { entryKey, modelId -> composer.selectProviderAndModel(entryKey, modelId); state.close() },
+                                onRetry = { key -> client.refreshProviders(key, 0L) },
+                                onAddModel = composer::addCustomModel,
+                                onRemoveModel = composer::removeCustomModel,
+                                onClose = state::close,
+                            ),
+                            TetherLayoutClass.Phone,
+                        )
+                    }
+                }
+            }
         }
         rule.runOnUiThread { vm.openDraft() }
-        awaitTag(DraftComposerTags.Sheet)
-        tap(ModelBrowserTags.Chip)
         awaitTag(ModelBrowserTags.Browser)
     }
 
@@ -138,7 +164,7 @@ class ModelBrowserBehaviourTest {
     @Test
     fun theSearchCoversEveryModelAndAPickClosesTheBrowser() {
         openBrowser()
-        until("the chip says nothing is picked") { spoken(ModelBrowserTags.Chip).contains("Select model") }
+        assertEquals("nothing is picked yet", "", formModel())
         awaitTag(ModelBrowserTags.SearchAll)
         typeInto(ModelBrowserTags.SearchAll, "Model 2")
         // Every provider's "Model 2", from one search.
@@ -151,7 +177,6 @@ class ModelBrowserBehaviourTest {
         tap(ModelBrowserTags.row("codex", "m2"))
         awaitGone(ModelBrowserTags.Browser)
         until("the pick set the row and the model") { formKey() == "codex" && formModel() == "m2" }
-        until("the chip names it") { spoken(ModelBrowserTags.Chip).contains("Model 2") }
     }
 
     @Test

@@ -189,8 +189,8 @@ abstract class DraftOptionsLauncherTests(width: Int, height: Int) : DraftOptions
     fun modeAndEffortPickedInTheLauncherRideTheCreate() {
         open()
         pick("work")
-        for (v in listOf("default", "low", "medium", "high")) awaitTag(LauncherEffortTags.segment(v))
-        until("Effort reads Default untouched") { selected(LauncherEffortTags.segment("default")) }
+        for (v in listOf("low", "medium", "high")) awaitTag(LauncherEffortTags.segment(v))
+        until("Effort untouched: no level is selected (the engine's default)") { listOf("low", "medium", "high").none { selected(LauncherEffortTags.segment(it)) } }
         tap(LauncherEffortTags.segment("high"))
         until("High is the selected segment") { selected(LauncherEffortTags.segment("high")) && form("reasoningEffort") == "high" }
         tap(DraftOptionsTags.Mode)
