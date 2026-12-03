@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,9 +89,17 @@ data class LauncherCell(
  * opencode have a Mode select, Reasonix its Approvals, any other harness neither; a handover carries no Approvals so
  * it simply has none), Name. Pure.
  */
-fun launcherGridCells(options: DraftSessionOptions, workspacePath: String, isolationLabel: String, name: String): List<LauncherCell> = buildList {
+fun launcherGridCells(
+    options: DraftSessionOptions,
+    workspacePath: String,
+    isolationLabel: String,
+    name: String,
+    showIsolation: Boolean = true,
+    showName: Boolean = true,
+    nameLabel: String = "Name",
+): List<LauncherCell> = buildList {
     add(LauncherCell(LauncherCellKind.Workspace, "Workspace", workspacePath, "Workspace, $workspacePath", tag = LauncherGridTags.Workspace))
-    add(LauncherCell(LauncherCellKind.Isolation, "Isolation", isolationLabel, "Isolation, $isolationLabel", tag = LauncherGridTags.Isolation))
+    if (showIsolation) add(LauncherCell(LauncherCellKind.Isolation, "Isolation", isolationLabel, "Isolation, $isolationLabel", tag = LauncherGridTags.Isolation))
     options.mode?.let { m ->
         val word = m.current?.label ?: m.label
         add(LauncherCell(LauncherCellKind.Mode, "Mode", word, "${options.modeAriaLabel}, $word", danger = options.modeDanger, tag = LauncherGridTags.Mode))
@@ -94,8 +107,26 @@ fun launcherGridCells(options: DraftSessionOptions, workspacePath: String, isola
     options.approvals?.let { a ->
         add(LauncherCell(LauncherCellKind.Approvals, "Approvals", a.word, "${a.ariaLabel}, ${a.word}", danger = a.danger, tag = LauncherGridTags.Approvals))
     }
-    add(LauncherCell(LauncherCellKind.Name, "Name", name, "Session name", tag = LauncherGridTags.Name))
+    if (showName) add(LauncherCell(LauncherCellKind.Name, nameLabel, name, "Session name", tag = LauncherGridTags.Name))
 }
+
+/**
+ * The Name cell's wiring when the sheet hosts the field (W34 pins): the label is merged into the field's own node, the helper line
+ * is the field's description and a block of its own under the field, a pending request disables it, and the IME key is Next (to the
+ * message box) or Done (handover). The defaults are the plain launcher cell of P4.
+ */
+data class LauncherNameSpec(
+    val label: String = "Name",
+    val hint: String? = null,
+    val enabled: Boolean = true,
+    val imeDone: Boolean = false,
+    val merged: Boolean = false,
+    val rowTag: String = LauncherGridTags.Name,
+    val fieldTag: String = LauncherGridTags.NameField,
+    val hintTag: String = "launcher-cell-name-hint",
+    val onNext: () -> Unit = {},
+    val maxChars: Int = Int.MAX_VALUE,
+)
 
 /** Cells flow [columns]-up; an odd last cell takes the whole last row (it "spans"). */
 fun launcherGridRows(cells: List<LauncherCell>, columns: Int = 2): List<List<LauncherCell>> = cells.chunked(columns.coerceAtLeast(1))
@@ -116,16 +147,38 @@ fun LauncherSettingsGrid(
     modifier: Modifier = Modifier,
     columns: Int = 2,
     autoChip: (@Composable () -> Unit)? = null,
+    /** Spec section 6 (the sheet passes true): the chip sits beside the Mode value when the cell is wide enough and wraps under it when narrow. False: always under (the P4 grid). */
+    chipInline: Boolean = false,
     worktreeDetails: (@Composable () -> Unit)? = null,
+    /** False in a handover: no Isolation cell (the sheet says "works in this folder" instead). */
+    showIsolation: Boolean = true,
+    /** False below protocol 151: no Name cell. */
+    showName: Boolean = true,
+    /** Test tag per select cell (the sheet keeps the tags its older tests pin); absent = the cell's own. */
+    tags: Map<LauncherCellKind, String> = emptyMap(),
+    nameSpec: LauncherNameSpec = LauncherNameSpec(),
+    /**
+     * Hosts a select cell: gets the cell's kind and the cell itself (a function of its click), so the sheet can wrap it in the
+     * existing select, whose popup opens from this cell. Null: the cell just calls [onOpen].
+     */
+    cellHost: (@Composable (kind: LauncherCellKind, cell: @Composable (onClick: () -> Unit) -> Unit) -> Unit)? = null,
 ) {
-    val cells = launcherGridCells(options, workspacePath, isolationLabel, name)
+    val cells = launcherGridCells(options, workspacePath, isolationLabel, name, showIsolation, showName, nameSpec.label)
     Column(modifier.fillMaxWidth().testTag(LauncherGridTags.Grid), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in launcherGridRows(cells, columns)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (cell in row) {
-                    when (cell.kind) {
-                        LauncherCellKind.Name -> NameCell(cell, name, onName)
-                        else -> SelectCell(cell, onClick = { onOpen(cell.kind) }, below = if (cell.kind == LauncherCellKind.Mode) autoChip else null)
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        when (cell.kind) {
+                            LauncherCellKind.Name -> NameCell(cell, name, onName, nameSpec)
+                            else -> {
+                                val drawn = cell.copy(tag = tags[cell.kind] ?: cell.tag)
+                                val body: @Composable (() -> Unit) -> Unit = { click ->
+                                    SelectCell(drawn, onClick = click, below = if (cell.kind == LauncherCellKind.Mode) autoChip else null, inline = chipInline)
+                                }
+                                if (cellHost != null) cellHost(cell.kind) { click -> body(click) } else body { onOpen(cell.kind) }
+                            }
+                        }
                     }
                 }
             }
@@ -136,11 +189,11 @@ fun LauncherSettingsGrid(
 
 @Composable
 private fun CellLabel(text: String) {
-    val t = LocalTetherTokens.current
+    val sink = LocalLabelStyleSink.current
     Text(
         text.uppercase(),
-        color = t.muted,
-        style = LocalTetherTypography.current.body.copy(fontFamily = LocalTetherTypography.current.mono, fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.08.em),
+        style = launcherLabelStyle(),
+        onTextLayout = { sink?.invoke("grid", it.layoutInput.style) },
         maxLines = 1,
         overflow = TextOverflow.Clip,
         modifier = Modifier.clearAndSetSemantics { testTag = LauncherGridTags.Label },
@@ -148,13 +201,12 @@ private fun CellLabel(text: String) {
 }
 
 @Composable
-private fun RowScope.CellFrame(modifier: Modifier, content: @Composable () -> Unit) {
+private fun CellFrame(modifier: Modifier, content: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
-            .weight(1f)
-            .fillMaxHeight()
+            .fillMaxSize()
             .defaultMinSize(minHeight = 60.dp)
             .clip(shape)
             .background(t.graphite)
@@ -164,8 +216,9 @@ private fun RowScope.CellFrame(modifier: Modifier, content: @Composable () -> Un
     ) { content() }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun RowScope.SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composable () -> Unit)?) {
+private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composable () -> Unit)?, inline: Boolean = false) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val source = remember { MutableInteractionSource() }
@@ -184,34 +237,53 @@ private fun RowScope.SelectCell(cell: LauncherCell, onClick: () -> Unit, below: 
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CellLabel(cell.label)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    cell.value,
-                    color = if (cell.danger) t.danger else t.white,
-                    // Honest-Mono: only the path is mono (web C6); the path ellipsizes at its start, everything else wraps.
-                    style = (if (mono) type.body.copy(fontFamily = type.mono) else type.body).copy(fontSize = 14.sp),
-                    maxLines = if (mono) 1 else Int.MAX_VALUE,
-                    overflow = if (mono) TextOverflow.StartEllipsis else TextOverflow.Clip,
-                    modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
-                )
-                Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+            val valueRow: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        cell.value,
+                        color = if (cell.danger) t.danger else t.white,
+                        // Honest-Mono: only the path is mono (web C6); the path ellipsizes at its start, everything else wraps.
+                        style = (if (mono) type.body.copy(fontFamily = type.mono) else type.body).copy(fontSize = 14.sp),
+                        maxLines = if (mono) 1 else Int.MAX_VALUE,
+                        overflow = if (mono) TextOverflow.StartEllipsis else TextOverflow.Clip,
+                        modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
+                    )
+                    Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+                }
+
             }
-            below?.invoke()
+            if (inline && below != null) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) { valueRow(); below() }
+            } else {
+                valueRow()
+                below?.invoke()
+            }
         }
     }
 }
 
 @Composable
-private fun RowScope.NameCell(cell: LauncherCell, value: String, onValue: (String) -> Unit) {
+private fun NameCell(cell: LauncherCell, value: String, onValue: (String) -> Unit, spec: LauncherNameSpec) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val focus = remember { FocusRequester() }
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(12.dp)
     CellFrame(
         Modifier
+            // First: focusing the field reveals the whole cell and its ring, and again when the keyboard opens after it.
+            .ringRoom()
             .defaultMinSize(minHeight = TetherDimens.touchTargetDp)
+            // The Name cell is a focusable like every other cell: the same 2dp accent ring, 2dp off (the field's own focus).
+            .focusRing(focused, shape, t.accent)
             // The spare space of the cell focuses the field (no click semantics: the field is the control).
-            .pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
-            .testTag(cell.tag),
+            .pointerInput(spec.enabled) { if (spec.enabled) detectTapGestures { focus.requestFocus() } }
+            .testTag(spec.rowTag),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CellLabel(cell.label)
@@ -221,17 +293,42 @@ private fun RowScope.NameCell(cell: LauncherCell, value: String, onValue: (Strin
                 }
                 BasicTextField(
                     value = value,
-                    onValueChange = onValue,
+                    onValueChange = { next -> onValue(next.filter { it != '\n' }.take(spec.maxChars)) },
+                    enabled = spec.enabled,
                     singleLine = true,
                     textStyle = type.body.copy(fontSize = 16.sp, color = t.white),
                     cursorBrush = SolidColor(t.accent),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = if (spec.merged) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+                        autoCorrectEnabled = spec.merged.not(),
+                        imeAction = if (spec.imeDone || !spec.merged) ImeAction.Done else ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(onNext = { spec.onNext() }, onDone = { }),
+                    interactionSource = source,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
-                        .semantics { contentDescription = cell.description }
-                        .testTag(LauncherGridTags.NameField),
+                        .semantics {
+                            if (spec.merged) {
+                                // W34: the field's name is its label, the helper is its description (aria-describedby); no description masks the value.
+                                text = AnnotatedString(spec.label)
+                                if (spec.hint != null) stateDescription = spec.hint
+                            } else {
+                                contentDescription = cell.description
+                            }
+                        }
+                        .testTag(spec.fieldTag),
                 )
+            }
+            if (spec.hint != null) {
+                SelectionContainer {
+                    Text(
+                        spec.hint,
+                        color = t.muted,
+                        style = type.ui.let { type.body.copy(fontFamily = it, fontSize = 12.sp, lineHeight = 1.4.em) },
+                        modifier = Modifier.fillMaxWidth().testTag(spec.hintTag),
+                    )
+                }
             }
         }
     }

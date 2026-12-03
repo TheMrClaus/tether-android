@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import com.tether.app.ui.components.focusRing
+import com.tether.app.ui.draft.launcher.ringRoom
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -111,7 +113,14 @@ private fun JsObj.s(key: String): String = (this[key] as? JsStr)?.value.orEmpty(
  * `is-active` while isolated; its rows and their descriptions verbatim ([WorktreeModes.OPTIONS]).
  */
 @Composable
-internal fun WorktreeSelect(form: JsObj, onSelect: (String) -> Unit, modifier: Modifier = Modifier, maxWidth: Dp = Dp.Unspecified) {
+internal fun WorktreeSelect(
+    form: JsObj,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = Dp.Unspecified,
+    /** The launcher's grid cell as the trigger (null = the pill, unchanged). */
+    trigger: (@Composable (label: String, open: Boolean, onToggle: () -> Unit) -> Unit)? = null,
+) {
     Box(modifier) {
         ControlSelect(
             maxWidth = maxWidth,
@@ -123,6 +132,7 @@ internal fun WorktreeSelect(form: JsObj, onSelect: (String) -> Unit, modifier: M
             testTag = WorktreeTags.Select,
             icon = TetherIcons.Split,
             active = form["useWorktree"] == JsBool.TRUE,
+            trigger = trigger,
         )
     }
 }
@@ -182,6 +192,13 @@ private fun WorktreeFields(form: JsObj, mode: String, source: WorktreeSourceInfo
     WorktreeInput(WorktreeCopy.NAME, form.s(WorktreeField.Slug.key), WorktreeCopy.NAME_PLACEHOLDER, WorktreeField.Slug, emptyList(), onField)
     source?.let(WorktreeCopy::setupNote)?.let { WorktreeNote(it, WorktreeTags.SetupNote, status = false) }
     source?.configWarnings.orEmpty().forEachIndexed { i, warning -> WorktreeNote(warning, WorktreeTags.warning(i), status = true) }
+}
+
+/** The "not a Git repository" note as a pinned status line under the options (the launcher body's status slot). */
+@Composable
+internal fun WorktreeNoteLine(text: String) {
+    val t = LocalTetherTokens.current
+    Box(Modifier.fillMaxWidth().padding(bottom = t.css.spaceSm)) { WorktreeNote(text, WorktreeTags.NotRepo, status = true) }
 }
 
 /** `.draft-worktree-note`: a full-width line in the row's muted ink; `role=status` ones are announced. */
@@ -252,6 +269,8 @@ private fun WorktreeInput(
                 }),
                 interactionSource = interaction,
                 modifier = Modifier
+                    // First: focus reveals the field with its ring, not flush under the keyboard.
+                    .ringRoom()
                     .width(176.dp)
                     .heightIn(min = 44.dp)
                     .semantics { contentDescription = label }
@@ -260,7 +279,8 @@ private fun WorktreeInput(
                     Box(
                         Modifier
                             .heightIn(min = 44.dp)
-                            .cssSurface(RoundedCornerShape(8.dp), t.mineralDeep, CssBorder(1.dp, if (focused) t.violetStrong else t.lineStrong), emptyList())
+                            .focusRing(focused, RoundedCornerShape(8.dp), t.accent)
+                            .cssSurface(RoundedCornerShape(8.dp), t.mineralDeep, CssBorder(1.dp, t.lineStrong), emptyList())
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {

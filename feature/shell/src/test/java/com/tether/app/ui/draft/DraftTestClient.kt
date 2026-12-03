@@ -60,6 +60,17 @@ class DraftTestClient(
     private val failOnSend: Boolean = false,
 ) : TetherClient by inner {
     override val providers = MutableStateFlow(DraftFixtures.providers)
+
+    /** W10d-A (T-G): every `GET /api/usage/accounts` the launcher's opening asked for, and what the server answers. */
+    val usageCalls = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile var usageAnswer: com.tether.app.client.UsageCall<com.tether.app.client.AccountsUsage> =
+        com.tether.app.client.UsageCall.Failed(com.tether.app.client.UsageFailure.Unreachable)
+    override val usage: com.tether.app.client.UsageSource = object : com.tether.app.client.UsageSource by com.tether.app.client.UsageSource.Unavailable {
+        override suspend fun accounts(origin: String?, force: String?): com.tether.app.client.UsageCall<com.tether.app.client.AccountsUsage> {
+            usageCalls.incrementAndGet()
+            return usageAnswer
+        }
+    }
     /** W34: the server's protocol (null = unknown, as every older fixture; a handover test sets 151). */
     override val serverProtocolVersion = MutableStateFlow<Int?>(null)
     override val snapshotSeq = MutableStateFlow(1L)

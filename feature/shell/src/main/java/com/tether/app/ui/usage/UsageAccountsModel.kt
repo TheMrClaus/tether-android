@@ -244,6 +244,16 @@ class UsageAccountsState(
         visible = false
     }
 
+    /**
+     * W10d-A D8: the launcher's opening asks for a reading only when there is none or it is older than
+     * [UsageAccountsModel.USAGE_STALE_MS], and not while one is running. It never shows the dialog (that is [open]).
+     */
+    fun refreshIfStale(now: Long = System.currentTimeMillis()) {
+        val reading = data
+        val old = reading == null || now - reading.generatedAt > UsageAccountsModel.USAGE_STALE_MS
+        if (!loading && old) refresh()
+    }
+
     private fun cancelRetry() {
         retryJob?.cancel()
         retryJob = null

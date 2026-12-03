@@ -87,8 +87,17 @@ fun HarnessStrip(
     selected: String?,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The sheet passes true: on first composition the selected tile is scrolled whole into view (12dp from the strip's edge). The strip alone keeps starting at tile one. */
+    revealSelected: Boolean = false,
 ) {
     val state = rememberLazyListState()
+    if (revealSelected) {
+        val offset = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val index = tiles.indexOfFirst { it.id == selected }
+            if (index > 0) state.scrollToItem(index, -offset)
+        }
+    }
     LazyRow(
         modifier = modifier.bleedHorizontally(4.dp).selectableGroup().semantics { contentDescription = "Harness" }.testTag(HARNESS_STRIP_TAG),
         state = state,
@@ -135,6 +144,8 @@ private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> U
     val ringColor = t.accent
     Row(
         modifier = Modifier
+            // First, so a focus-driven scroll reveals the tile with its ring (4dp each side), not flush on the strip's edge.
+            .ringRoom()
             .heightIn(min = TetherDimens.touchTargetDp)
             .widthIn(min = TetherDimens.touchTargetDp)
             .testTag(harnessTileTag(tile.id))

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,9 +34,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * ta-y3dw: the sheet's 29dp header, its 48dp Close target and the one-line project row (workspace,
- * isolation, GH issues, PR), measured on the real frame at 360 / 412 dp, at the 1.3 font scale and on the
- * centred card. The seeds go through the real engine; no action may fire but Close.
+ * ta-y3dw: the sheet's header (56dp since W10d-A), its 48dp Close target, the one-line project row (workspace,
+ * isolation) and the footer's one line (Issues, PRs, Launch), measured on the real frame at 360 / 412 dp, at the
+ * 1.3 font scale and on the centred card. The seeds go through the real engine; no action may fire but Close.
  */
 private const val LONG_FOLDER = "/home/dev/projects/tether-android-companion"
 
@@ -80,7 +81,7 @@ abstract class DraftHeaderAndRowBase {
     private var seed: FrameSeed? = null
     protected var closes = 0
 
-    /** True where the row must hold all four controls on one line (every width but the 1.3x phone cases). */
+    /** True where the project row must hold both controls (workspace, isolation) on one line (every width but the 1.3x phone cases). */
     protected open fun oneLine(isolation: String?) = true
 
     @After fun release() { seed?.close() }
@@ -105,10 +106,14 @@ abstract class DraftHeaderAndRowBase {
     private fun assertWithin(what: String, actual: Dp, expected: Dp, tolerance: Dp = 0.6.dp) =
         assertTrue("$what: $actual vs $expected", kotlin.math.abs(actual.value - expected.value) <= tolerance.value)
 
+    /** The centred card (641dp and wider): spec section 2's 64dp bar with the subtitle; the phone keeps the owner's 56dp. */
+    protected open val card = false
+
+    /** T-C: 56dp on the phone, 64dp at card widths; the tag wraps the bar and its 1dp hairline. */
     @Test
-    fun theHeaderIs29dp() {
+    fun theHeaderMatchesTheSpecForItsWidthClass() {
         show()
-        assertWithin("header height", bounds(DraftComposerTags.Header).let { it.bottom - it.top }, 29.dp)
+        assertWithin("header bar height", bounds(DraftComposerTags.Header).let { it.bottom - it.top } - 1.dp, if (card) 64.dp else 56.dp, 0.5.dp)
     }
 
     @Test
@@ -119,7 +124,7 @@ abstract class DraftHeaderAndRowBase {
         val boxWidth = box.right - box.left
         val boxHeight = box.bottom - box.top
         assertTrue("target $boxWidth x $boxHeight", boxWidth >= 47.5.dp && boxHeight >= 47.5.dp)
-        // 4dp inside the lower edge: below the 29dp header, answered by the sheet's own tap handler.
+        // 4dp inside the lower edge: the 48dp target now sits whole inside the 56dp bar.
         node.performTouchInput { click(Offset(width / 2f, height - 4.dp.toPx())) }
         rule.waitForIdle()
         assertEquals(1, closes)
@@ -132,29 +137,43 @@ abstract class DraftHeaderAndRowBase {
 
     private fun assertRow(cwd: String?, isolation: String?, branch: String?) {
         show(cwd, isolation, branch)
+        // The body scrolls: bring both cells into the window first (an unplaced node reads a zero rect).
+        rule.onNodeWithTag(WorktreeTags.Select, useUnmergedTree = true).performScrollTo()
+        rule.onNodeWithTag(DraftComposerTags.WorkspaceChip, useUnmergedTree = true).performScrollTo()
         val sheet = bounds(DraftComposerTags.Sheet)
         val ws = bounds(DraftComposerTags.WorkspaceChip)
         val iso = bounds(WorktreeTags.Select)
-        val issues = bounds(GitHubWorkTags.IssuesButton)
-        val prs = bounds(GitHubWorkTags.PullRequestsButton)
         // The order is the reading order, whichever way the row breaks.
-        assertTrue("workspace then isolation", ws.left < iso.left || ws.top < iso.top)
-        assertTrue("issues then PRs", issues.left < prs.left)
-        for ((name, b) in listOf("workspace" to ws, "isolation" to iso, "issues" to issues, "prs" to prs)) {
+        assertTrue("workspace then isolation: $ws / $iso", ws.left < iso.left || ws.top < iso.top)
+        for ((name, b) in listOf("workspace" to ws, "isolation" to iso)) {
             assertTrue("$name right edge ${b.right} within ${sheet.right}", b.right <= sheet.right - 12.dp + 0.6.dp || sheet.right - sheet.left > 640.dp)
             assertTrue("$name left edge ${b.left}", b.left >= sheet.left)
         }
         // No overlap on a shared line.
         assertTrue("workspace clear of isolation", ws.top != iso.top || ws.right <= iso.left + 0.6.dp)
-        assertTrue("issues clear of PRs", issues.right <= prs.left + 0.6.dp)
-        if (oneLine(isolation)) {
-            assertWithin("isolation top", iso.top, ws.top)
-            assertWithin("issues top", issues.top, ws.top)
-            assertWithin("prs top", prs.top, ws.top)
+        if (oneLine(isolation)) assertWithin("isolation top", iso.top, ws.top)
+        assertFooterLine(sheet)
+    }
+
+    /** Issues, PRs and Launch on ONE footer line, in that order, each whole (never clipped) and inside the sheet. */
+    private fun assertFooterLine(sheet: androidx.compose.ui.unit.DpRect) {
+        val issues = bounds(GitHubWorkTags.IssuesButton)
+        val prs = bounds(GitHubWorkTags.PullRequestsButton)
+        val launch = bounds(DraftComposerTags.Send)
+        assertWithin("PRs top", prs.top, issues.top)
+        assertWithin("Launch centre", (launch.top + launch.bottom) / 2, (issues.top + issues.bottom) / 2)
+        assertTrue("issues then PRs", issues.right <= prs.left + 0.6.dp)
+        assertTrue("PRs then Launch", prs.right <= launch.left + 0.6.dp)
+        for ((name, tag) in listOf("issues" to GitHubWorkTags.IssuesButton, "prs" to GitHubWorkTags.PullRequestsButton, "launch" to DraftComposerTags.Send)) {
+            val node = rule.onNodeWithTag(tag, useUnmergedTree = true)
+            assertEquals("$name is drawn whole", node.getUnclippedBoundsInRoot(), node.getBoundsInRoot())
+            val b = bounds(tag)
+            assertTrue("$name left edge ${b.left}", b.left >= sheet.left)
+            assertTrue("$name right edge ${b.right} within ${sheet.right}", b.right <= sheet.right + 0.1.dp)
         }
-        // The GitHub labels are whole.
-        assertEquals("GH issues", said(GitHubWorkTags.IssuesButton))
-        assertEquals("PR", said(GitHubWorkTags.PullRequestsButton))
+        // The footer's own words are whole (the accessible names stay the GitHub copy).
+        assertEquals("Issues", said(GitHubWorkTags.IssuesButton))
+        assertEquals("PRs", said(GitHubWorkTags.PullRequestsButton))
     }
 
     @Test fun rowWithTheDefaultFolderLocal() = assertRow(null, null, null)
@@ -191,4 +210,6 @@ class DraftHeaderAndRow360Font13Test : DraftHeaderAndRowBase() {
 /** The centred card (800dp): the row's controls sit on one line at their natural widths. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w800dp-h900dp-mdpi")
-class DraftHeaderAndRow800Test : DraftHeaderAndRowBase()
+class DraftHeaderAndRow800Test : DraftHeaderAndRowBase() {
+    override val card = true
+}
