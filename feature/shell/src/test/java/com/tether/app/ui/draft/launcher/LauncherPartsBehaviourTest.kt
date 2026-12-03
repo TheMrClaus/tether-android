@@ -276,6 +276,14 @@ class LauncherPartsBehaviourTest {
                 }
                 val need = kotlin.math.ceil(lineW.toDouble()).toFloat() + 20f * d
                 if (out == null || out.lineCount != 1 || segW < need - 0.5f) fails += "sel=$pick $v: segment ${segW}px < label ${lineW}px + 20dp (${need}px), lines=${out?.lineCount}"
+                // placement probe: the 2px columns just OUTSIDE the content bounds (inside the 10dp padding); a label wider than or shifted out of its content box inks there
+                val cL = kotlin.math.floor((w(b.left) + 10f) * d).toInt(); val cR = kotlin.math.ceil((w(b.right) - 10f) * d).toInt()
+                val pbg = img[((w(b.left) + 4f) * d).toInt(), ((w(b.top) + w(b.bottom)) / 2f * d).toInt()]
+                val py0 = ((w(b.top) + w(b.bottom)) / 2f * d).toInt() - 6; val py1 = py0 + 12
+                for (x in (cL - 2 until cL) + (cR until cR + 2)) for (y in py0..py1) {
+                    val c = img[x, y]
+                    if (kotlin.math.abs(c.red - pbg.red) + kotlin.math.abs(c.green - pbg.green) + kotlin.math.abs(c.blue - pbg.blue) > 0.15f) { fails += "sel=$pick $v: label ink in the padding column x=$x y=$y"; break }
+                }
                 // ink probe: the label's RENDERED ink span (inside its segment) must be at least its unconstrained ink span - 1px
                 val yMid = ((w(b.top) + w(b.bottom)) / 2f * d).toInt()
                 val segBg = img[((w(b.left) + 4f) * d).toInt(), yMid]
