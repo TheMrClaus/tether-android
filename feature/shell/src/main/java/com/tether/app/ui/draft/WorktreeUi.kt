@@ -111,7 +111,14 @@ private fun JsObj.s(key: String): String = (this[key] as? JsStr)?.value.orEmpty(
  * `is-active` while isolated; its rows and their descriptions verbatim ([WorktreeModes.OPTIONS]).
  */
 @Composable
-internal fun WorktreeSelect(form: JsObj, onSelect: (String) -> Unit, modifier: Modifier = Modifier, maxWidth: Dp = Dp.Unspecified) {
+internal fun WorktreeSelect(
+    form: JsObj,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = Dp.Unspecified,
+    /** The launcher's grid cell as the trigger (null = the pill, unchanged). */
+    trigger: (@Composable (label: String, open: Boolean, onToggle: () -> Unit) -> Unit)? = null,
+) {
     Box(modifier) {
         ControlSelect(
             maxWidth = maxWidth,
@@ -123,6 +130,7 @@ internal fun WorktreeSelect(form: JsObj, onSelect: (String) -> Unit, modifier: M
             testTag = WorktreeTags.Select,
             icon = TetherIcons.Split,
             active = form["useWorktree"] == JsBool.TRUE,
+            trigger = trigger,
         )
     }
 }

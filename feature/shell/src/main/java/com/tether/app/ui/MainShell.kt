@@ -909,13 +909,25 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // a block's "+", the Overview's, the empty stage's); the draft it draws is the view model's.
     // T8.4: "Set up GitHub connection" (github-work-dialog.tsx :251-254, dashboard.tsx openFullSettings)
     // opens Settings on Advanced, where the GitHub connection is (ta-coik.21); the draft stays.
-    com.tether.app.ui.draft.DraftComposerHost(vm, prefs, onOpenGitHubSettings = {
-        settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute(
-            com.tether.app.ui.settings.RuntimeDeskDestinations.ServerIntegrations,
-            level = com.tether.app.ui.settings.RuntimeDeskLevel.Detail,
-        )
-        settingsOpen = true
-    })
+    com.tether.app.ui.draft.DraftComposerHost(
+        vm, prefs,
+        onOpenGitHubSettings = {
+            settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute(
+                com.tether.app.ui.settings.RuntimeDeskDestinations.ServerIntegrations,
+                level = com.tether.app.ui.settings.RuntimeDeskLevel.Detail,
+            )
+            settingsOpen = true
+        },
+        // The launcher's account cards read the Accounts usage; the sheet's opening asks for a reading only when there is none
+        // or it is older than 10 minutes, and never shows the Accounts dialog (plan D8).
+        usage = { accounts.data },
+        usageFailed = { accounts.error.isNotEmpty() },
+        onOpened = {
+            val reading = accounts.data
+            val old = reading == null || System.currentTimeMillis() - reading.generatedAt > com.tether.app.ui.usage.UsageAccountsModel.USAGE_STALE_MS
+            if (!accounts.loading && old) accounts.refresh()
+        },
+    )
 
     // ta-m7ef (dashboard.tsx 1bf4a465 :1933-1941): ending an isolated session asks about its teardown first; the
     // client holds the pending end (EndSessionFlow), this draws its confirmation.

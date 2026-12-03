@@ -469,6 +469,11 @@ fun ControlSelect(
     active: Boolean = false,
     /** ta-coik.55: the pin / unpin key on `pinned` / `pinnable` rows (TetherSelect onPinAction); keeps the menu open. */
     onPin: ((String) -> Unit)? = null,
+    /**
+     * The launcher's settings grid draws its own cell as the trigger (W10d-A): [trigger] gets the pill's label, whether the menu is
+     * open and the toggle, and replaces the [ControlPill]. Null = today's pill, byte-identical.
+     */
+    trigger: (@Composable (label: String, open: Boolean, onToggle: () -> Unit) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     var opensUp by remember { mutableStateOf(true) }
@@ -477,19 +482,23 @@ fun ControlSelect(
     val label = control.current?.label ?: emptyLabel ?: control.label.ifEmpty { control.options.firstOrNull()?.label ?: "" }
     val maxPill = if (maxWidth != Dp.Unspecified) maxWidth else (LocalConfiguration.current.screenWidthDp * 0.3f).dp
     Box {
-        ControlPill(
-            label = label,
-            enabled = enabled,
-            contentDescription = "$name: $label",
-            stateDescription = lockCopy ?: if (open) "Expanded" else "Collapsed",
-            onClick = { open = !open },
-            glyphProvider = glyphProvider,
-            danger = danger,
-            maxWidth = maxPill,
-            testTag = testTag,
-            icon = icon,
-            active = active,
-        )
+        if (trigger != null) {
+            trigger(label, open) { open = !open }
+        } else {
+            ControlPill(
+                label = label,
+                enabled = enabled,
+                contentDescription = "$name: $label",
+                stateDescription = lockCopy ?: if (open) "Expanded" else "Collapsed",
+                onClick = { open = !open },
+                glyphProvider = glyphProvider,
+                danger = danger,
+                maxWidth = maxPill,
+                testTag = testTag,
+                icon = icon,
+                active = active,
+            )
+        }
         if (open) {
             val provider = remember(gap) {
                 object : PopupPositionProvider {
