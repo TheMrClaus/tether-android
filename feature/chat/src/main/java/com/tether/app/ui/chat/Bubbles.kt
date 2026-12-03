@@ -165,20 +165,6 @@ private fun HandoverAttributionLabel(attribution: UserAttribution, ink: Color) {
     )
 }
 
-/** `.chat-msg-time`: block, 0.2rem above, right-aligned, 0.65rem tabular, the bubble ink at 0.55. */
-@Composable
-private fun MessageTime(label: String, ink: Color) {
-    val type = LocalTetherTypography.current
-    Spacer(Modifier.height(3.2.dp))
-    Text(
-        label,
-        style = type.timestamp,
-        color = ink,
-        textAlign = TextAlign.End,
-        modifier = Modifier.fillMaxWidth().alpha(0.55f),
-    )
-}
-
 /**
  * USER bubble (chat-view.tsx:556-606): the operator's words as plain pre-wrap text (never
  * markdown), the attachments (T7.4: pictures as thumbnails, other files as chips), and the send time. [timeLabel] is `messageClockTime(block.ts ??
@@ -190,7 +176,7 @@ fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Strin
 
 /** #273: [attribution] is the handover label over the text ("HANDOVER FROM <name>" / "HANDOVER INSTRUCTION · FROM TETHER"). */
 @Composable
-internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?) {
+internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?, copyText: String? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val look = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
@@ -205,7 +191,7 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         val attachments = block.attachments
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
         if (block.steered == true) SteeredStamp(look.ink)
-        if (timeLabel.isNotEmpty()) MessageTime(timeLabel, look.ink)
+        if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, userSide = true, copyText = copyText)
     }
 }
 
@@ -262,7 +248,7 @@ private class IntrinsicQueryProbe(private val onQuery: () -> Unit) : androidx.co
  * with neither text nor the interrupted mark.
  */
 @Composable
-fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null) {
+fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null) {
     val text = block.text.orEmpty()
     if (text.isEmpty() && block.aborted != true) return
     val t = LocalTetherTokens.current
@@ -303,7 +289,7 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
             }
         }
         val label = if (done) timeLabel else ""
-        if (label.isNotEmpty()) MessageTime(label, look.ink)
+        if (label.isNotEmpty()) MessageFooter(label, look.ink, userSide = false, copyText = copyText)
     }
 }
 
