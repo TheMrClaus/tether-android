@@ -111,6 +111,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.disabled
 import com.tether.app.ui.components.tetherWell
 import com.tether.app.client.WorktreeModes
+import com.tether.app.client.WorktreeCopy
 import com.tether.app.client.resolveSelectedAccountKey
 import com.tether.app.ui.chat.ApprovalsControlTags
 import com.tether.app.ui.chat.ControlSelect
