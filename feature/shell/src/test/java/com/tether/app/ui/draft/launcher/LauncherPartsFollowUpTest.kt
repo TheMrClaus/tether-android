@@ -64,7 +64,8 @@ class LauncherPartsFollowUpTest {
     }
 
     @Test fun theRealSixLevelRowIs3Plus3AtFontScale1() {
-        show { SegmentedEffort(LauncherFixtures.effort(6), null, {}) }
+        // the golden's nesting (12dp + 12dp panel padding): a 364dp well, where six levels do not fit one row
+        show { Box(Modifier.padding(12.dp)) { SegmentedEffort(LauncherFixtures.effort(6), null, {}) } }
         val tops = listOf("default", "low", "medium", "high", "xhigh", "max")
             .map { rule.onNodeWithTag(LauncherEffortTags.segment(it)).getUnclippedBoundsInRoot().top.value }
         val rows = tops.groupBy { it.toInt() }.values.map { it.size }
@@ -79,7 +80,7 @@ class LauncherPartsFollowUpTest {
         val effort = SelectControl("a", listOf(ControlOption("a", long), ControlOption("b", "Low")))
         show { SegmentedEffort(effort, null, {}) }
         val well = rule.onNodeWithTag(LauncherEffortTags.Group).getUnclippedBoundsInRoot()
-        val innerRight = well.right.value - 3f // 1dp border + 2dp padding
+        val innerRight = well.right.value // the tag sits inside the border and padding: this is the row's own width
         for (v in listOf("a", "b")) {
             val seg = rule.onNodeWithTag(LauncherEffortTags.segment(v)).getUnclippedBoundsInRoot()
             assertTrue("$v: segment right ${seg.right.value} <= well inner right $innerRight", seg.right.value <= innerRight + 0.5f)
