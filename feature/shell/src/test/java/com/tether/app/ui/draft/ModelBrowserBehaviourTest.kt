@@ -127,11 +127,12 @@ class ModelBrowserBehaviourTest {
                 CompositionLocalProvider(LocalWindowInfo provides window) {
                     val draft by composer.state.collectAsState()
                     val catalog by client.providerCatalog.collectAsState()
+                    val live by client.providerCatalogLive.collectAsState()
                     val state = androidx.compose.runtime.saveable.rememberSaveable(saver = ModelBrowserState.Saver) { ModelBrowserState(open = true) }
                     hostState = state
                     // The sheet draws on the socket it saw (linkEpoch) and a retry goes out on that one.
                     val epoch by client.linkEpoch.collectAsState()
-                    val inputs = draftBrowserInputs(draft, catalog, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), System.currentTimeMillis())
+                    val inputs = draftBrowserInputs(draft, if (live) catalog else null, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), System.currentTimeMillis())
                     if (state.open) {
                         ModelBrowserFrame(
                             inputs, state,
