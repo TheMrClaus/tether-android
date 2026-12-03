@@ -58,6 +58,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.test.performScrollToNode
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -78,8 +79,10 @@ abstract class LauncherDesignBase : LauncherSheetBase() {
         text: String = "",
         usageFailed: Boolean = false,
         providerLabels: Map<String, String> = emptyMap(),
+        catalog: List<com.tether.app.client.ProviderCatalogEntry> = DraftFixtures.catalog,
     ): DraftSheetInputs {
-        val model = DraftComposerModel(DraftTestClient(failOnSend = true), InMemoryDraftStore(), CoroutineScope(Dispatchers.Unconfined + job2), currentWorkspace = { null })
+        val client = DraftTestClient(failOnSend = true).also { it.providerCatalog.value = catalog }
+        val model = DraftComposerModel(client, InMemoryDraftStore(), CoroutineScope(Dispatchers.Unconfined + job2), currentWorkspace = { null })
         model.onOrigin(DraftFixtures.ORIGIN)
         model.refresh()
         model.selectProvider("work")
@@ -87,7 +90,7 @@ abstract class LauncherDesignBase : LauncherSheetBase() {
         val state = model.state.value
         return DraftSheetInputs(
             state,
-            draftBrowserInputs(state, DraftFixtures.catalog, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), 0L),
+            draftBrowserInputs(state, catalog, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), 0L),
             workspaceQuickPicks(emptyList(), "", DraftFixtures.ROOT, DraftFixtures.ROOT),
             DraftFixtures.ROOT,
             model.readiness(),
@@ -325,6 +328,27 @@ class LauncherCaptionRow412Font13Test : LauncherDesignBase() {
             for (line in 0 until layout.lineCount) assertFalse("the $name's line $line is not ellipsized", layout.isLineEllipsized(line))
             assertEquals("every character of the $name is laid out", layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
         }
+    }
+}
+
+/** Two ACP agents share the provider `acp`: each tile has its own id, and picking one picks that agent's account. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class LauncherAcpTilesTest : LauncherDesignBase() {
+    @Test fun twoAgentsOfOneProviderGetTheirOwnTilesAndPicks() {
+        fun acp(key: String, label: String) = com.tether.app.client.ProviderCatalogEntry(
+            key, "acp", "ready", listOf(com.tether.app.protocol.SessionModelOption("m1", "Model 1")), label = label,
+        )
+        val picked = mutableListOf<String>()
+        showWith(build(catalog = DraftFixtures.catalog + acp("agent-a", "Agent A") + acp("agent-b", "Agent B")), actions = DraftSheetActions(onSelectAccount = { picked += it }))
+        val strip = rule.onNodeWithTag(HARNESS_STRIP_TAG, useUnmergedTree = true)
+        strip.performScrollToNode(androidx.compose.ui.test.hasTestTag(harnessTileTag("acp:agent-a")))
+        assertTrue("a tile for agent A", exists(harnessTileTag("acp:agent-a")))
+        strip.performScrollToNode(androidx.compose.ui.test.hasTestTag(harnessTileTag("acp:agent-b")))
+        assertTrue("a tile for agent B", exists(harnessTileTag("acp:agent-b")))
+        tagged(harnessTileTag("acp:agent-b")).performClick()
+        rule.waitForIdle()
+        assertEquals("the second agent's tile picks the second agent", listOf("agent-b"), picked)
     }
 }
 
