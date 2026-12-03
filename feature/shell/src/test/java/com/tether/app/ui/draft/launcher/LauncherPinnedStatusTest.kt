@@ -64,10 +64,11 @@ abstract class PinnedStatusBase : LauncherDesignBase() {
     protected fun pinned(tag: String) {
         val viewport = options()
         val node = unclipped(tag)
-        val box = unclipped(DraftComposerTags.PromptBox)
+        // The prompt box, or (a handover has none) the footer bar.
+        val box = unclipped(if (exists(DraftComposerTags.PromptBox)) DraftComposerTags.PromptBox else DraftComposerTags.Composer)
         assertTrue("$tag is shown", exists(tag))
         assertTrue("$tag starts under the options viewport: ${node.top} vs ${viewport.bottom}", node.top >= viewport.bottom - 0.5.dp)
-        assertTrue("$tag ends above the prompt box: ${node.bottom} vs ${box.top}", node.bottom <= box.top + 0.5.dp)
+        assertTrue("$tag ends above the prompt box or footer: ${node.bottom} vs ${box.top}", node.bottom <= box.top + 0.5.dp)
         val window = rule.onNodeWithTag(DraftComposerTags.Sheet, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("$tag is inside the window: $node in $window", node.top >= window.top && node.bottom <= window.bottom)
     }
@@ -120,26 +121,6 @@ class LauncherPinnedStatusTest : PinnedStatusBase() {
         pinned(DraftComposerTags.Blocked)
         seed.close()
     }
-
-    @Test fun theSetupConfirmationIsBroughtIntoViewWhenItAppears() {
-        val i = build()
-        var current by mutableStateOf(i)
-        rule.setContent {
-            TetherTheme(TetherSkin.Studio.mode) {
-                CompositionLocalProvider(LocalKeyboardInset provides FixedKeyboardInset(340.dp)) {
-                    Box(Modifier.size(393.dp, 660.dp)) { DraftComposerFrame(current, DraftSheetActions(), layout = com.tether.app.ui.components.TetherLayoutClass.Phone, sheet = true) }
-                }
-            }
-        }
-        rule.waitForIdle()
-        assertOverflows()
-        assertTrue("the panel is not drawn yet", !exists(DraftComposerTags.SetupConfirm))
-        rule.runOnIdle { current = with(i, i.draft.copy(setupConfirmation = DraftSetupConfirmation(approval, prNumber = 42, branch = null))) }
-        rule.waitForIdle()
-        val viewport = options()
-        val panel = unclipped(DraftComposerTags.SetupConfirm)
-        assertTrue("the panel's top is inside the viewport: ${panel.top} in $viewport", panel.top >= viewport.top - 0.5.dp && panel.top < viewport.bottom - 48.dp)
-    }
 }
 
 /** DD B2: a cut list keeps a visible gap above the prompt box (4dp ring room inside the scroll + 8dp fixed outside it). */
@@ -154,8 +135,34 @@ class LauncherOptionsGapTest : PinnedStatusBase() {
         assertEquals("options viewport -> prompt box (a cut list)", 8f, (box.top - viewport.bottom).value, 0.5f)
         rule.onNodeWithTag(LauncherBodyTags.Options, useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100000f) }
         rule.waitForIdle()
-        val last = unclipped(DraftComposerTags.NameRow)
-        assertEquals("last item at rest -> prompt box", 12f, (box.top - last.bottom).value, 0.5f)
+        // The last grid row ends with the taller of its two cells (the Mode cell grows with the Auto chip).
+        val lastBottom = maxOf(unclipped(DraftComposerTags.NameRow).bottom, unclipped(com.tether.app.ui.draft.DraftOptionsTags.Mode).bottom)
+        assertEquals("last item at rest -> prompt box", 12f, (box.top - lastBottom).value, 0.5f)
+    }
+}
+
+/** DD B1: the setup panel stays in the scroll and is brought into view when it appears (412 x 915, the options overflow). */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class LauncherSetupInViewTest : PinnedStatusBase() {
+    @Test fun theSetupConfirmationIsBroughtIntoViewWhenItAppears() {
+        val i = build()
+        var current by mutableStateOf(i)
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalKeyboardInset provides FixedKeyboardInset(0.dp)) {
+                    Box(Modifier.fillMaxSize()) { DraftComposerFrame(current, DraftSheetActions(), layout = com.tether.app.ui.components.TetherLayoutClass.Phone, sheet = true) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertOverflows()
+        assertTrue("the panel is not drawn yet", !exists(DraftComposerTags.SetupConfirm))
+        rule.runOnIdle { current = with(i, i.draft.copy(setupConfirmation = DraftSetupConfirmation(approval, prNumber = 42, branch = null))) }
+        rule.waitForIdle()
+        val viewport = options()
+        val panel = unclipped(DraftComposerTags.SetupConfirm)
+        assertTrue("the panel's top is inside the viewport: ${panel.top} in $viewport", panel.top >= viewport.top - 0.5.dp && panel.top < viewport.bottom - 48.dp)
     }
 }
 

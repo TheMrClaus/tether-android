@@ -141,6 +141,46 @@ class LauncherFocusScrollStripTest : FocusRingScrollBase() {
     }
 }
 
+/** A keyboard whose height the test changes after the sheet is up (the device opens it after focus lands). */
+class MovingKeyboardInset(start: Dp) : com.tether.app.ui.components.KeyboardInset {
+    var height by androidx.compose.runtime.mutableStateOf(start)
+
+    @androidx.compose.runtime.Composable
+    override fun current(): Dp = height
+}
+
+/** Inset 0, focus the Session name, THEN the keyboard opens: the cell and its ring must be revealed again (V finding A and B). */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h660dp-420dpi")
+class LauncherFocusScrollKeyboardAfterFocusTest : FocusRingScrollBase() {
+    private fun focusThenOpenKeyboard(): Triple<DpRect, DpRect, DpRect> {
+        val inset = MovingKeyboardInset(0.dp)
+        val i = build()
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalKeyboardInset provides inset) {
+                    Box(Modifier.size(393.dp, 660.dp)) {
+                        DraftComposerFrame(i, DraftSheetActions(), layout = com.tether.app.ui.components.TetherLayoutClass.Phone, sheet = true)
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        tabUntil { focusedHas(DraftComposerTags.NameRow) && rule.onAllNodes(isFocused() and hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnIdle { inset.height = 340.dp }
+        rule.waitForIdle()
+        val viewport = bounds(LauncherBodyTags.Options).let { DpRect(it.left, it.top, it.right, it.bottom) }
+        return Triple(unclipped(DraftComposerTags.NameRow), viewport, unclipped(DraftComposerTags.PromptBox))
+    }
+
+    @Test fun theNameCellIsRevealedAgainWhenTheKeyboardOpensAfterFocus() {
+        val (cell, viewport, box) = focusThenOpenKeyboard()
+        wholeIn(cell, viewport, "Session name cell, keyboard opened after focus")
+        // 4dp ring room inside the scroll + the 8dp fixed gap: 12dp of body between the cell and the prompt box.
+        assertTrue("12dp between the cell and the prompt box: ${cell.bottom} vs ${box.top}", cell.bottom + 12.dp <= box.top + 0.5.dp)
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class LauncherFocusScrollNameTest : FocusRingScrollBase() {
