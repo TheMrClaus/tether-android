@@ -80,12 +80,13 @@ abstract class LauncherDesignBase : LauncherSheetBase() {
         usageFailed: Boolean = false,
         providerLabels: Map<String, String> = emptyMap(),
         catalog: List<com.tether.app.client.ProviderCatalogEntry> = DraftFixtures.catalog,
+        pick: Pair<String, String>? = null,
     ): DraftSheetInputs {
         val client = DraftTestClient(failOnSend = true).also { it.providerCatalog.value = catalog }
         val model = DraftComposerModel(client, InMemoryDraftStore(), CoroutineScope(Dispatchers.Unconfined + job2), currentWorkspace = { null })
         model.onOrigin(DraftFixtures.ORIGIN)
         model.refresh()
-        model.selectProvider("work")
+        if (pick != null) model.selectProviderAndModel(pick.first, pick.second) else model.selectProvider("work")
         model.setText(text)
         val state = model.state.value
         return DraftSheetInputs(

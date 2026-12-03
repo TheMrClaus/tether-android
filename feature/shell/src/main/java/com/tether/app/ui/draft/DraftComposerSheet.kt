@@ -230,6 +230,7 @@ object DraftComposerTags {
     const val Error = "draft-error"
     const val Notice = "draft-notice"
     const val Readiness = "draft-readiness"
+    const val SendBusy = "draft-send-busy"
     /** ta-m7ef: the setup check's "Checking what this project's setup would run…" line. */
     const val SetupChecking = "draft-setup-checking"
     /** ta-m7ef: the setup confirmation panel and its keys. */
@@ -881,6 +882,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
                 HarnessStrip(
                     tiles = tiles,
                     selected = selected?.id,
+                    revealSelected = true,
                     onSelect = { id ->
                         harnesses.firstOrNull { it.id == id }?.let { h ->
                             resolveSelectedAccountKey(h, key)?.let(actions.onSelectAccount)
@@ -1015,6 +1017,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
         onName = actions.onName,
         onOpen = {},
         columns = if (expanded) 4 else 2,
+        chipInline = true,
         autoChip = options.auto?.let { auto -> { DraftAutoChip(auto.on, { actions.onToggleAuto(options.provider) }) } },
         worktreeDetails = if (handover == null && !worktreeNotRepo(inputs)) ({ WorktreeDetailsInView(draft.form, draft.worktreeSource, actions.onWorktreeField) }) else null,
         showIsolation = handover == null,
@@ -1076,6 +1079,8 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
     )
 }
 
+internal const val SETUP_CONFIRM_READINESS = "Review the project's setup above to launch"
+
 /**
  * App addition (the web only disables Send): why Launch is disabled, said in words. Spec section 7: it sits ABOVE the footer bar
  * (on the body, under the prompt box), polite; not in a handover (its well says what is missing) and not while an error shows.
@@ -1083,9 +1088,11 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
 @Composable
 private fun LauncherReadiness(inputs: DraftSheetInputs, side: Dp) {
     val t = LocalTetherTokens.current
-    if (inputs.draft.handover != null || inputs.draft.error.isNotEmpty() || inputs.readiness.isEmpty()) return
+    // The setup confirmation disables Launch with no engine reason of its own: say it (the panel is in the options above).
+    val reason = inputs.readiness.ifEmpty { if (inputs.draft.setupConfirmation != null) SETUP_CONFIRM_READINESS else "" }
+    if (inputs.draft.handover != null || inputs.draft.error.isNotEmpty() || reason.isEmpty()) return
     Text(
-        inputs.readiness,
+        reason,
         color = t.muted,
         style = LocalTetherTypography.current.body.copy(fontSize = 12.sp),
         modifier = Modifier
@@ -1155,7 +1162,13 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = t.faint, maxLines = 1, style = LocalTetherTypography.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Spec section 7: busy "Creating…"/"Checking…" carries a spinner (16dp, faint).
+                    if (draft.creating || draft.setupChecking) {
+                        Icon(TetherIcons.Loader, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendBusy))
+                    }
+                    Text(label, color = t.faint, maxLines = 1, style = LocalTetherTypography.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
+                }
             }
         } else {
             TetherKey(

@@ -147,6 +147,8 @@ fun LauncherSettingsGrid(
     modifier: Modifier = Modifier,
     columns: Int = 2,
     autoChip: (@Composable () -> Unit)? = null,
+    /** Spec section 6 (the sheet passes true): the chip sits beside the Mode value when the cell is wide enough and wraps under it when narrow. False: always under (the P4 grid). */
+    chipInline: Boolean = false,
     worktreeDetails: (@Composable () -> Unit)? = null,
     /** False in a handover: no Isolation cell (the sheet says "works in this folder" instead). */
     showIsolation: Boolean = true,
@@ -172,7 +174,7 @@ fun LauncherSettingsGrid(
                             else -> {
                                 val drawn = cell.copy(tag = tags[cell.kind] ?: cell.tag)
                                 val body: @Composable (() -> Unit) -> Unit = { click ->
-                                    SelectCell(drawn, onClick = click, below = if (cell.kind == LauncherCellKind.Mode) autoChip else null)
+                                    SelectCell(drawn, onClick = click, below = if (cell.kind == LauncherCellKind.Mode) autoChip else null, inline = chipInline)
                                 }
                                 if (cellHost != null) cellHost(cell.kind) { click -> body(click) } else body { onOpen(cell.kind) }
                             }
@@ -214,8 +216,9 @@ private fun CellFrame(modifier: Modifier, content: @Composable () -> Unit) {
     ) { content() }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composable () -> Unit)?) {
+private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composable () -> Unit)?, inline: Boolean = false) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val source = remember { MutableInteractionSource() }
@@ -234,19 +237,31 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CellLabel(cell.label)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    cell.value,
-                    color = if (cell.danger) t.danger else t.white,
-                    // Honest-Mono: only the path is mono (web C6); the path ellipsizes at its start, everything else wraps.
-                    style = (if (mono) type.body.copy(fontFamily = type.mono) else type.body).copy(fontSize = 14.sp),
-                    maxLines = if (mono) 1 else Int.MAX_VALUE,
-                    overflow = if (mono) TextOverflow.StartEllipsis else TextOverflow.Clip,
-                    modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
-                )
-                Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+            val valueRow: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        cell.value,
+                        color = if (cell.danger) t.danger else t.white,
+                        // Honest-Mono: only the path is mono (web C6); the path ellipsizes at its start, everything else wraps.
+                        style = (if (mono) type.body.copy(fontFamily = type.mono) else type.body).copy(fontSize = 14.sp),
+                        maxLines = if (mono) 1 else Int.MAX_VALUE,
+                        overflow = if (mono) TextOverflow.StartEllipsis else TextOverflow.Clip,
+                        modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
+                    )
+                    Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+                }
+
             }
-            below?.invoke()
+            if (inline && below != null) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) { valueRow(); below() }
+            } else {
+                valueRow()
+                below?.invoke()
+            }
         }
     }
 }
