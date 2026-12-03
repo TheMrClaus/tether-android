@@ -201,7 +201,7 @@ private class Seed(shot: DraftShot, val browser: BrowserShot? = null, val option
         client.providers.value,
         com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US),
         NOW,
-        scopeKey = if (browser == BrowserShot.Scoped) state.key() else null,
+        scopeKey = if (browser == BrowserShot.Scoped) "work" else null,
     )
 
     fun browserState() = when (browser) {
@@ -209,7 +209,7 @@ private class Seed(shot: DraftShot, val browser: BrowserShot? = null, val option
         BrowserShot.Error -> ModelBrowserState(open = true, view = BrowserView.Provider("codex"))
         BrowserShot.Settings -> ModelBrowserState(open = true, view = BrowserView.Provider("claude"), settingsOpen = true)
         BrowserShot.Letter -> ModelBrowserState(open = true, view = BrowserView.Provider("acp"))
-        BrowserShot.Scoped -> ModelBrowserState().also { it.openOn(browserInputs().entries, state.key()) }
+        BrowserShot.Scoped -> ModelBrowserState().also { it.openOn(browserInputs().entries, "work") }
         else -> ModelBrowserState(open = true)
     }
 
