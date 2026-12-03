@@ -125,9 +125,9 @@ class LauncherPartsFollowUpTest {
 
     private fun pressedPixel(skin: TetherSkin): Triple<Int, Color, Color> {
         val src = MutableInteractionSource()
-        lateinit var graphite: Color
-        lateinit var shade: Color
-        lateinit var mineral: Color
+        var graphite: Color = Color.Unspecified
+        var shade: Color = Color.Unspecified
+        var mineral: Color = Color.Unspecified
         rule.setContent {
             TetherTheme(skin.mode) {
                 val t = LocalTetherTokens.current
