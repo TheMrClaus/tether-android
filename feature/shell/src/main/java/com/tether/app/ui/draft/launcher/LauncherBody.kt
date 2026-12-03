@@ -118,9 +118,13 @@ private val PROMPT_PAD = 12.dp
 private val PROMPT_DECK_H = 44.dp
 private val PROMPT_GAP = 8.dp
 
+/** The fixed gap between the options' viewport and what is under it: with the 4dp ring room inside the scroll it makes the 12dp block gap. */
+internal val OPTIONS_GAP = 8.dp
+
 /**
- * Two slots: [options] in their own vertical scroll with the body padding inside (so a focus ring on the
- * last row is never cut by the scroll's edge), and the optional [prompt] box under them. A null [prompt]
+ * Three slots: [options] in their own vertical scroll with the ring room inside (so a focus ring on the
+ * last row is never cut by the scroll's edge), the one-line [status] lines pinned under the viewport (an
+ * [OPTIONS_GAP] below it, so a cut list still shows a gap), and the optional [prompt] box under them. A null [prompt]
  * (handover) gives the options the whole body. The prompt's field and deck are measured once at their natural
  * size, the options get what is left, and the box (its chrome) then fills all the room the options leave.
  */
@@ -131,6 +135,7 @@ internal fun LauncherBody(
     bottom: Dp,
     modifier: Modifier = Modifier,
     prompt: LauncherPromptSlots?,
+    status: (@Composable () -> Unit)? = null,
     options: @Composable () -> Unit,
 ) {
     Layout(
@@ -141,8 +146,10 @@ internal fun LauncherBody(
                     // The tag sits OUTSIDE the scroll so its bounds are the viewport the ring-room test measures against.
                     .testTag(LauncherBodyTags.Options)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = side, end = side, top = top, bottom = bottom),
+                    .padding(start = side, end = side, top = top, bottom = RING_ROOM),
             ) { options() }
+            // Under the viewport, always in view: the web's order (the status lines sit directly above the prompt box).
+            Column(Modifier.fillMaxWidth().padding(start = side, end = side)) { status?.invoke() }
             if (prompt != null) {
                 Box { prompt.field() }
                 Box { prompt.deck() }
@@ -155,10 +162,17 @@ internal fun LauncherBody(
         val bounded = constraints.hasBoundedHeight
         val maxH = if (bounded) constraints.maxHeight else Constraints.Infinity
         val options = measurables[0]
-        if (measurables.size == 1) {
-            val o = options.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = maxH))
-            val h = minOf(maxOf(o.height, constraints.minHeight), if (bounded) constraints.maxHeight else Int.MAX_VALUE)
-            layout(w, h) { o.placeRelative(0, 0) }
+        val statusM = measurables[1]
+        val gapPx = OPTIONS_GAP.roundToPx()
+        if (measurables.size == 2) {
+            val st = statusM.measure(Constraints(minWidth = w, maxWidth = w))
+            val gapAbove = gapPx
+            val o = options.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = if (bounded) (maxH - st.height - gapAbove).coerceAtLeast(0) else maxH))
+            val h = minOf(maxOf(o.height + gapAbove + st.height, constraints.minHeight), if (bounded) constraints.maxHeight else Int.MAX_VALUE)
+            layout(w, h) {
+                o.placeRelative(0, 0)
+                st.placeRelative(0, o.height + gapAbove)
+            }
         } else {
             val sidePx = side.roundToPx()
             val bottomPx = bottom.roundToPx()
@@ -167,19 +181,24 @@ internal fun LauncherBody(
             val deckH = PROMPT_DECK_H.roundToPx()
             val boxW = (w - 2 * sidePx).coerceAtLeast(0)
             val innerW = (boxW - 2 * pad).coerceAtLeast(0)
-            val field = measurables[1].measure(Constraints(minWidth = innerW, maxWidth = innerW))
-            val deck = measurables[2].measure(Constraints(minWidth = innerW, maxWidth = innerW, minHeight = deckH, maxHeight = deckH))
+            val field = measurables[2].measure(Constraints(minWidth = innerW, maxWidth = innerW))
+            val deck = measurables[3].measure(Constraints(minWidth = innerW, maxWidth = innerW, minHeight = deckH, maxHeight = deckH))
             val natural = 2 * pad + field.height + gap + deckH
-            val room = if (bounded) (maxH - natural - bottomPx).coerceAtLeast(0) else Constraints.Infinity
+            val st = statusM.measure(Constraints(minWidth = w, maxWidth = w))
+            // The fixed gap sits under the viewport whatever follows (the status lines or the prompt box).
+            val below = gapPx + st.height
+            val room = if (bounded) (maxH - natural - bottomPx - below).coerceAtLeast(0) else Constraints.Infinity
             val o = options.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = room))
-            val total = minOf(maxOf(o.height + natural + bottomPx, constraints.minHeight), if (bounded) constraints.maxHeight else Int.MAX_VALUE)
-            val boxH = maxOf(natural, total - o.height - bottomPx)
-            val chrome = measurables[3].measure(Constraints.fixed(boxW, boxH))
-            layout(w, o.height + boxH + bottomPx) {
+            val top = o.height + below
+            val total = minOf(maxOf(top + natural + bottomPx, constraints.minHeight), if (bounded) constraints.maxHeight else Int.MAX_VALUE)
+            val boxH = maxOf(natural, total - top - bottomPx)
+            val chrome = measurables[4].measure(Constraints.fixed(boxW, boxH))
+            layout(w, top + boxH + bottomPx) {
                 o.placeRelative(0, 0)
-                chrome.placeRelative(sidePx, o.height)
-                field.placeRelative(sidePx + pad, o.height + pad)
-                deck.placeRelative(sidePx + pad, o.height + boxH - pad - deckH)
+                st.placeRelative(0, o.height + gapPx)
+                chrome.placeRelative(sidePx, top)
+                field.placeRelative(sidePx + pad, top + pad)
+                deck.placeRelative(sidePx + pad, top + boxH - pad - deckH)
             }
         }
     }

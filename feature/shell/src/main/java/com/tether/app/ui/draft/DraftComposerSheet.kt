@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -135,6 +136,8 @@ import com.tether.app.client.DraftSubmitResult
 import com.tether.app.client.NewSessionGuard
 import com.tether.app.client.NewSessionRow
 import com.tether.app.protocol.model.ProviderInfo
+import com.tether.app.protocol.tree.JsBool
+import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.ui.FolderPickerDialog
 import com.tether.app.ui.TetherViewModel
@@ -731,6 +734,7 @@ fun DraftComposerFrame(
                 bottom = if (narrow) t.css.spaceMd else t.css.spaceLg,
                 modifier = Modifier.weight(1f, fill = sheet).fillMaxWidth(),
                 prompt = promptSlots,
+                status = { DraftComposerStatus(inputs) },
             ) {
                 DraftComposerOptions(inputs, actions, narrow, expanded)
             }
@@ -843,7 +847,7 @@ private fun DraftCloseButton(onClose: () -> Unit, description: String, onTarget:
 /**
  * The launcher's blocks, in spec order: 1 Harness strip, 2 account cards (when the harness shows them), Model panel with
  * its Effort, the settings grid (Workspace, Isolation, Mode or Approvals, Name; the worktree details under it), then the
- * statuses and staged attachments. One path for every width: only the card counts (3 at Expanded) and the gaps change.
+ * setup panel and staged attachments (the one-line statuses are pinned under the scroll). One path for every width: only the card counts (3 at Expanded) and the gaps change.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -914,25 +918,20 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         DraftSettingsGrid(inputs, actions, expanded)
         if (handover != null) IsolationNote()
     }
-    // The scroll's own bottom padding is the one 12dp gap above the prompt box (p56-notes); a gap here only separates the blocks from
-    // the status lines and attachments that follow them.
-    if (draft.setupConfirmation != null || draft.setupChecking || handover?.blockedLine != null || draft.error.isNotEmpty() || inputs.notice != null || draft.staged.isNotEmpty()) {
+    // A gap only separates the blocks from the setup panel and the attachments that follow them.
+    if (draft.setupConfirmation != null || draft.staged.isNotEmpty()) {
         Box(Modifier.height(t.css.spaceMd))
     }
 
-    // ta-m7ef (draft-composer.tsx 1bf4a465): the project's setup, waiting for the operator's approval, and the
-    // check between Send and create.
-    draft.setupConfirmation?.let { SetupConfirmation(it, actions.onConfirmSetup, actions.onCancelSetup) }
-    if (draft.setupChecking) {
-        StatusLine(TetherIcons.Loader, "Checking what this project's setup would run…", DraftComposerTags.SetupChecking)
-    }
-    // draft-composer.tsx: the hook's error, else the attachment flash.
-    // W34 (dc:584-592): the source changed while choosing (polite), then the refusal (ASSERTIVE in this mode).
-    handover?.blockedLine?.let { StatusLine(TetherIcons.TriangleAlert, it, DraftComposerTags.Blocked, topAligned = true) }
-    if (draft.error.isNotEmpty()) {
-        StatusLine(TetherIcons.TriangleAlert, draft.error, DraftComposerTags.Error, assertive = handover != null, topAligned = inputs.v151 || handover != null)
-    } else if (inputs.notice != null) {
-        StatusLine(TetherIcons.Paperclip, inputs.notice, DraftComposerTags.Notice)
+    // ta-m7ef (draft-composer.tsx 1bf4a465): the project's setup, waiting for the operator's approval. The panel is long, so it stays
+    // in the scroll and is brought into view the moment it appears (its one-line neighbours are pinned: [DraftComposerStatus]).
+    draft.setupConfirmation?.let { confirmation ->
+        val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        LaunchedEffect(Unit) {
+            androidx.compose.runtime.withFrameNanos { }
+            requester.bringIntoView()
+        }
+        Box(Modifier.bringIntoViewRequester(requester)) { SetupConfirmation(confirmation, actions.onConfirmSetup, actions.onCancelSetup) }
     }
     if (draft.staged.isNotEmpty()) {
         FlowRow(
@@ -947,6 +946,52 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
             draft.staged.forEach { item -> StagedAttachmentChip(item, onRemove = { actions.onRemoveAttachment(item.id) }) }
         }
     }
+}
+
+/**
+ * The one-line statuses, pinned between the options' viewport and the prompt box (the web's order, draft-composer.tsx): the setup
+ * check, the handover's blocked line, the error else the attachment flash, and the worktree's "not a Git repository" line. Always
+ * in view, whatever the options hold, so a disabled or refused Launch says why.
+ */
+@Composable
+private fun DraftComposerStatus(inputs: DraftSheetInputs) {
+    val draft = inputs.draft
+    val handover = draft.handover
+    if (draft.setupChecking) {
+        StatusLine(TetherIcons.Loader, "Checking what this project's setup would run…", DraftComposerTags.SetupChecking)
+    }
+    // W34 (dc:584-592): the source changed while choosing (polite), then the refusal (ASSERTIVE in this mode).
+    handover?.blockedLine?.let { StatusLine(TetherIcons.TriangleAlert, it, DraftComposerTags.Blocked, topAligned = true) }
+    if (draft.error.isNotEmpty()) {
+        StatusLine(TetherIcons.TriangleAlert, draft.error, DraftComposerTags.Error, assertive = handover != null, topAligned = inputs.v151 || handover != null)
+    } else if (inputs.notice != null) {
+        StatusLine(TetherIcons.Paperclip, inputs.notice, DraftComposerTags.Notice)
+    }
+    if (worktreeNotRepo(inputs)) {
+        WorktreeNoteLine(WorktreeCopy.notARepo((draft.form["cwd"] as? JsStr)?.value.orEmpty()))
+    }
+}
+
+/** The details panel, brought into view when Isolation turns a worktree mode on (or changes it): the fields appear under the grid, below the fold. */
+@Composable
+private fun WorktreeDetailsInView(form: JsObj, source: com.tether.app.client.WorktreeSourceInfo?, onField: (com.tether.app.client.WorktreeField, String) -> Unit) {
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val on = form["useWorktree"] == JsBool.TRUE
+    val mode = WorktreeModes.selected(form)
+    LaunchedEffect(on, mode) {
+        if (on) {
+            androidx.compose.runtime.withFrameNanos { }
+            requester.bringIntoView()
+        }
+    }
+    Box(Modifier.bringIntoViewRequester(requester)) { WorktreeDetails(form, source, onField) }
+}
+
+/** The worktree mode is on and the server says the folder is not a repository: its note is a pinned status, not part of the details. */
+private fun worktreeNotRepo(inputs: DraftSheetInputs): Boolean {
+    val draft = inputs.draft
+    val source = draft.worktreeSource
+    return draft.handover == null && draft.form["useWorktree"] == JsBool.TRUE && source != null && !source.isRepo
 }
 
 /** The settings grid wired to the existing selects: each cell is the trigger of the select it opens (the select's menu stays its own). */
@@ -969,7 +1014,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
         onOpen = {},
         columns = if (expanded) 4 else 2,
         autoChip = options.auto?.let { auto -> { DraftAutoChip(auto.on, { actions.onToggleAuto(options.provider) }) } },
-        worktreeDetails = if (handover == null) ({ WorktreeDetails(draft.form, draft.worktreeSource, actions.onWorktreeField) }) else null,
+        worktreeDetails = if (handover == null && !worktreeNotRepo(inputs)) ({ WorktreeDetailsInView(draft.form, draft.worktreeSource, actions.onWorktreeField) }) else null,
         showIsolation = handover == null,
         showName = inputs.v151 || handover != null,
         tags = mapOf(

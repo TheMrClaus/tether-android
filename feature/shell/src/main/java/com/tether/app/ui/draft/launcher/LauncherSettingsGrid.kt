@@ -261,8 +261,8 @@ private fun NameCell(cell: LauncherCell, value: String, onValue: (String) -> Uni
     val shape = RoundedCornerShape(12.dp)
     CellFrame(
         Modifier
-            // First: focusing the field reveals the whole cell, its ring and the body's 12dp bottom padding (the keyboard case).
-            .ringRoom(bottom = 12.dp)
+            // First: focusing the field reveals the whole cell and its ring, and again when the keyboard opens after it.
+            .ringRoom()
             .defaultMinSize(minHeight = TetherDimens.touchTargetDp)
             // The Name cell is a focusable like every other cell: the same 2dp accent ring, 2dp off (the field's own focus).
             .focusRing(focused, shape, t.accent)

@@ -194,6 +194,13 @@ private fun WorktreeFields(form: JsObj, mode: String, source: WorktreeSourceInfo
     source?.configWarnings.orEmpty().forEachIndexed { i, warning -> WorktreeNote(warning, WorktreeTags.warning(i), status = true) }
 }
 
+/** The "not a Git repository" note as a pinned status line under the options (the launcher body's status slot). */
+@Composable
+internal fun WorktreeNoteLine(text: String) {
+    val t = LocalTetherTokens.current
+    Box(Modifier.fillMaxWidth().padding(bottom = t.css.spaceSm)) { WorktreeNote(text, WorktreeTags.NotRepo, status = true) }
+}
+
 /** `.draft-worktree-note`: a full-width line in the row's muted ink; `role=status` ones are announced. */
 @Composable
 private fun WorktreeNote(text: String, tag: String, status: Boolean) {
