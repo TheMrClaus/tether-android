@@ -240,6 +240,9 @@ object DraftComposerTags {
     const val Composer = "draft-composer"
     /** The prompt box (the field and its attach row) and, on the expanded card, the footer's Cancel. */
     const val PromptBox = "draft-prompt-box"
+
+    /** The prompt box's keyboard hint (Expanded only): a tag on a node with no text, the hint stays out of the accessibility tree. */
+    const val Hint = "draft-message-hint"
     const val Cancel = "draft-cancel"
     /** W34: the Session name row (label, field, helper) and, in handover mode, the isolation note, explainer, Pi note, CTA. */
     const val NameRow = "draft-name-row"
@@ -734,6 +737,7 @@ fun DraftComposerFrame(
             // `.draft-dialog .chat-composer` (Studio) bottom: phone max(space-md, safe-area-bottom),
             // space-sm over the keyboard (the sheet already sits on it); desktop space-xl.
             // The keyboard and the nav bar are the docked sheet's: the centred card (641+) keeps space-md (ta-ny88).
+            LauncherReadiness(inputs, side)
             val bottom = when {
                 !narrow -> t.css.spaceXl
                 sheet && keyboard > 0.dp -> t.css.spaceSm
@@ -904,6 +908,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
             noneHint = options.effortNoneHint,
             onEffort = actions.onSelectEffort,
             triggerTag = ModelBrowserTags.Chip,
+            sideBySide = expanded,
         )
         // The grid
         DraftSettingsGrid(inputs, actions, expanded)
@@ -1021,7 +1026,27 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
 }
 
 /**
- * The sheet's foot (on `graphite`, a 1dp `line` hairline over it): why Launch is disabled, then Issues and PRs at the start and
+ * App addition (the web only disables Send): why Launch is disabled, said in words. Spec section 7: it sits ABOVE the footer bar
+ * (on the body, under the prompt box), polite; not in a handover (its well says what is missing) and not while an error shows.
+ */
+@Composable
+private fun LauncherReadiness(inputs: DraftSheetInputs, side: Dp) {
+    val t = LocalTetherTokens.current
+    if (inputs.draft.handover != null || inputs.draft.error.isNotEmpty() || inputs.readiness.isEmpty()) return
+    Text(
+        inputs.readiness,
+        color = t.muted,
+        style = LocalTetherTypography.current.body.copy(fontSize = 12.sp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = side, end = side, bottom = t.css.spaceSm)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag(DraftComposerTags.Readiness),
+    )
+}
+
+/**
+ * The sheet's foot (on `graphite`, a 1dp `line` hairline over it): Issues and PRs at the start and
  * Launch at the end (the expanded card adds Cancel and the long label). A handover shows its well here instead.
  */
 @Composable
@@ -1037,18 +1062,6 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
             HandoverWell(handover, (draft.form["provider"] as? JsStr)?.value.orEmpty().ifEmpty { inputs.options.provider }, narrow, actions.onSubmitHandover)
         }
         return
-    }
-    // App addition: the web only disables Send; the reason it is disabled is said in words here.
-    if (draft.error.isEmpty() && inputs.readiness.isNotEmpty()) {
-        Text(
-            inputs.readiness,
-            color = t.muted,
-            style = LocalTetherTypography.current.body.copy(fontSize = 12.sp),
-            modifier = Modifier
-                .padding(start = side, end = side, top = t.css.spaceSm)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag(DraftComposerTags.Readiness),
-        )
     }
     val disabled = sendDisabled(draft, inputs.readiness)
     val submit = { if (!sendDisabled(draft, inputs.readiness)) actions.onSubmit() }

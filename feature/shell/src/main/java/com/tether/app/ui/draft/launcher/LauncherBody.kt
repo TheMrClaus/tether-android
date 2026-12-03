@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -71,6 +72,11 @@ import kotlin.math.floor
  * the rest, so the prompt and the footer are always on screen and, with the keyboard up, the options scroll
  * in what remains.
  */
+
+/** Test tags of the launcher body. */
+object LauncherBodyTags {
+    const val Options = "launcher-options"
+}
 
 /** The prompt box's own chrome around its field: padding 12 + gap 8 + the 44dp attach row + padding 12. */
 internal val PROMPT_CHROME = 76.dp
@@ -132,6 +138,8 @@ internal fun LauncherBody(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    // The tag sits OUTSIDE the scroll so its bounds are the viewport the ring-room test measures against.
+                    .testTag(LauncherBodyTags.Options)
                     .verticalScroll(rememberScrollState())
                     .padding(start = side, end = side, top = top, bottom = bottom),
             ) { options() }
@@ -265,7 +273,7 @@ internal fun rememberLauncherPrompt(
                             hint,
                             color = t.muted,
                             style = type.body.copy(fontSize = 10.88.sp),
-                            modifier = Modifier.widthIn(min = 0.dp).clearAndSetSemantics { },
+                            modifier = Modifier.widthIn(min = 0.dp).clearAndSetSemantics { testTag = DraftComposerTags.Hint },
                         )
                     }
                 }

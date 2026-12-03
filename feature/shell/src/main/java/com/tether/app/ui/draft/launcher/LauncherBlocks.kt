@@ -8,7 +8,9 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +52,7 @@ object LauncherBlockTags {
     const val Head = "launcher-block-head"
     const val ModelPanel = "launcher-model-panel"
     const val ModelTrigger = "launcher-model-trigger"
+    const val EffortPanel = "launcher-effort-panel"
     const val StripPlaceholder = "launcher-strip-placeholder"
 }
 
@@ -139,16 +142,25 @@ internal fun LauncherModelPanel(
     onEffort: (String) -> Unit,
     modifier: Modifier = Modifier,
     triggerTag: String = LauncherBlockTags.ModelTrigger,
+    /** The tablet's layout (spec section 2): the Model panel and the Effort panel side by side, 4 : 3, 16dp apart. */
+    sideBySide: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(12.dp)
+    val hasEffort = effort != null || noneHint != null
+    val split = sideBySide && hasEffort
+    val panel = Modifier.background(t.graphite, shape).border(1.dp, t.line, shape).padding(12.dp)
+    val effortPanel: @Composable () -> Unit = { SegmentedEffort(effort, noneHint, onEffort) }
+    Row(
+        modifier.fillMaxWidth().then(if (split) Modifier.height(IntrinsicSize.Max) else Modifier),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+    ) {
     Column(
-        modifier
-            .fillMaxWidth()
-            .background(t.graphite, shape)
-            .border(1.dp, t.line, shape)
-            .padding(12.dp)
+        Modifier
+            .weight(if (split) 4f else 1f)
+            .then(if (split) Modifier.fillMaxHeight() else Modifier)
+            .then(panel)
             .testTag(LauncherBlockTags.ModelPanel),
     ) {
         LauncherBlockHead("$number · Model", caption = {
@@ -183,9 +195,13 @@ internal fun LauncherModelPanel(
             )
             Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
         }
-        if (effort != null || noneHint != null) {
+        if (hasEffort && !split) {
             Spacer(Modifier.height(8.dp))
-            SegmentedEffort(effort, noneHint, onEffort)
+            effortPanel()
         }
+    }
+    if (split) {
+        Column(Modifier.weight(3f).fillMaxHeight().then(panel).testTag(LauncherBlockTags.EffortPanel)) { effortPanel() }
+    }
     }
 }
