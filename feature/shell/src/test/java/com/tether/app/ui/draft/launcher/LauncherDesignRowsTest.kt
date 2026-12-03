@@ -318,9 +318,13 @@ class LauncherCaptionRow412Font13Test : LauncherDesignBase() {
         assertEquals("the caption ends at the row's end", bounds(AccountCardsTags.Block).right.value, c.right.value, 0.5f)
         val labelLayout = mutableListOf<TextLayoutResult>().also { head.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(it) }.first()
         val capLayout = textLayout(AccountCardsTags.Caption)
-        println("DBG label size=${labelLayout.size} lines=${labelLayout.lineCount} mpw=${labelLayout.multiParagraph.width} cons=${labelLayout.layoutInput.constraints} text=${labelLayout.layoutInput.text.text} ovW=${labelLayout.didOverflowWidth} ovH=${labelLayout.didOverflowHeight}")
-        assertFalse("the label does not overflow", labelLayout.hasVisualOverflow)
-        assertFalse("the caption does not overflow", capLayout.hasVisualOverflow)
+        // hasVisualOverflow is true for any shrink-wrapped single-line text here (size 875 < paragraph width 1017 px), so the claim
+        // "neither text is cut" is pinned directly: no line ellipsized, no height overflow, every character laid out.
+        for ((name, layout) in listOf("label" to labelLayout, "caption" to capLayout)) {
+            assertFalse("the $name is not cut by height", layout.didOverflowHeight)
+            for (line in 0 until layout.lineCount) assertFalse("the $name's line $line is not ellipsized", layout.isLineEllipsized(line))
+            assertEquals("every character of the $name is laid out", layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+        }
     }
 }
 
