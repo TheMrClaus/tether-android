@@ -211,7 +211,7 @@ abstract class LauncherRingRoomBase : LauncherDesignBase() {
         }
         val b = unclipped(tag)
         val e = 4.dp
-        val fits = (b.bottom - b.top) + 2 * e <= viewport.bottom - viewport.top
+        val fits = (b.bottom - b.top) + e * 2 <= viewport.bottom - viewport.top
         if (at == At.Start || (at == At.Mid && fits)) assertTrue("$label: the ring is whole at the top: ${b.top} - 4 vs ${viewport.top}", b.top - e >= viewport.top - 0.5.dp)
         if (at == At.End || (at == At.Mid && fits)) assertTrue("$label: the ring is whole at the bottom: ${b.bottom} + 4 vs ${viewport.bottom}", b.bottom + e <= viewport.bottom + 0.5.dp)
         assertTrue("$label: the ring is whole at the start", b.left - e >= viewport.left - 0.5.dp)
