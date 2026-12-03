@@ -83,7 +83,6 @@ private val failingWorktreeActions = DraftSheetActions(
     onSelectEffort = { noSend("pick an effort") },
     onSelectMode = { _, _ -> noSend("pick a mode") },
     onToggleAuto = { noSend("toggle Auto") },
-    onOpenSettings = { noSend("open the settings sheet") },
     onSelectIsolation = { noSend("pick an isolation mode") },
     onWorktreeField = { _, _ -> noSend("type a worktree field") },
 )

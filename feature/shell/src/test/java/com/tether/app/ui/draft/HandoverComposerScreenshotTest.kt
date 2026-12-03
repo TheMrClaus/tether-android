@@ -139,7 +139,7 @@ class HandoverComposerSeed(shot: HandoverComposerShot) {
     fun close() = job.cancel()
 }
 
-fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin: TetherSkin, phone: Boolean, settingsMode: Boolean = false) {
+fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin: TetherSkin, phone: Boolean) {
     mainClock.autoAdvance = false
     val seed = HandoverComposerSeed(shot)
     val layout = if (phone) TetherLayoutClass.Phone else TetherLayoutClass.Expanded
@@ -151,17 +151,7 @@ fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin
             else ExpandedShellUnderTest(skin, PhoneShellState(), null, emptyStage = stage, slots = slots)
             TetherTheme(choiceFor(skin)) {
                 CompositionLocalProvider(LocalReducedMotion provides true, LocalKeyboardInset provides FixedKeyboardInset(0.dp)) {
-                    if (settingsMode) {
-                        DraftSettingsFrame(
-                            seed.inputs(),
-                            DraftSettingsState(open = true, view = if (shot == HandoverComposerShot.Reasonix) DraftSettingsView.Root else DraftSettingsView.Mode),
-                            DraftSettingsActions(
-                                browser = ModelBrowserActions(onSelect = { _, _ -> }, onRetry = {}, onAddModel = { _, _ -> true }, onRemoveModel = { _, _ -> }, onClose = {}),
-                                onSelectEffort = { true }, onSelectMode = { _, _ -> true }, onToggleAuto = { true }, onClose = {},
-                            ),
-                            layout,
-                        )
-                    } else {
+                    run {
                         DraftComposerFrame(seed.inputs(), DraftSheetActions(), layout = layout)
                     }
                 }
@@ -179,8 +169,7 @@ fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin
 class HandoverComposerPhoneScreenshotTest(private val shot: HandoverComposerShot, private val skin: TetherSkin) {
     @get:Rule val rule = createComposeRule()
 
-    // The phone's Mode view is the settings sheet, so the codex-custom golden shoots it open on Mode (the Reasonix one on the hub).
-    @Test fun sheet() = rule.snapHandoverComposer(shot, skin, phone = true, settingsMode = shot == HandoverComposerShot.CodexCustom || shot == HandoverComposerShot.Reasonix)
+    @Test fun sheet() = rule.snapHandoverComposer(shot, skin, phone = true)
 
     companion object {
         @JvmStatic
