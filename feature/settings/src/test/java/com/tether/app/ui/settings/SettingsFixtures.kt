@@ -98,9 +98,11 @@ fun SettingsUnderTest(
     serverUrl: kotlinx.coroutines.flow.StateFlow<String?>? = null,
     /** T12.2: the push registration the Devices tab's push row reads (registered by default). */
     push: com.tether.app.push.PushRegistration = FakePushRegistration(),
+    /** The Tether server update the section reads (null: none, the section draws nothing). */
+    serverUpdate: com.tether.app.client.ServerUpdateController? = null,
 ) {
     TetherTheme(mode) {
-        CompositionLocalProvider(LocalReducedMotion provides true, LocalPushRegistration provides push) {
+        CompositionLocalProvider(LocalReducedMotion provides true, LocalPushRegistration provides push, LocalServerUpdate provides serverUpdate) {
             SettingsFrame(
                 prefs = prefs,
                 serverUrl = serverUrl ?: NoServerUrl,

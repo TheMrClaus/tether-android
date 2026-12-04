@@ -169,7 +169,8 @@ class ServerUpdateControllerTest {
         val s = c.state.value
         assertTrue(s.sectionVisible)
         assertTrue(s.refusal!!.contains("This needs an owner sign-in"))
-        assertTrue(s.refusal!!.startsWith("The server refused this:"))
+        // the server's own sentence, as sent (the row's title says what it needs)
+        assertEquals("This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app).", s.refusal)
         assertFalse(s.bannerVisible)
     }
 
@@ -185,6 +186,46 @@ class ServerUpdateControllerTest {
         assertTrue(s.startNote!!.contains("This needs an owner sign-in"))
         assertFalse(s.starting)
         assertTrue(s.view is UpdateView.Pending)
+    }
+
+    // ── a new server or credential drops the old run and result ──
+
+    @Test fun anotherServerOrCredentialClearsTheTrackedRunAndTheLastResult() = runTest {
+        val finished = ok(ServerUpdateFixtures.doc(pending = "false", current = "v0.2.7", deploy = d(id = "u9", state = "ok", phase = "done", index = 5, message = "Updated to v0.2.7.", updated = "2026-11-30T12:00:00.000Z")))
+        val src = Scripted(listOf(ok(ServerUpdateFixtures.doc()), finished), ans(202, id = "u9"))
+        var who: Any? = "http://h" to "cred-a"
+        val c = ServerUpdateController(src, { "http://h" }, this, clock = { T0 + currentTime }, identity = { who })
+        backgroundScope.launch { c.run() }
+        runCurrent()
+        c.start(); runCurrent()
+        advanceTimeBy(1_500)
+        assertEquals("v0.2.7", (c.state.value.view as UpdateView.Done).version)
+        // re-paired with another credential: the old "Updated to v0.2.7" is gone, and the same run is not followed again
+        who = "http://h" to "cred-b"
+        c.syncIdentity()
+        assertEquals(UpdateView.Idle, c.state.value.view)
+        assertNull(c.state.value.doc)
+        advanceTimeBy(60_000)
+        assertNotNull(c.state.value.doc)
+        assertEquals(UpdateView.Idle, c.state.value.view)
+        // the same credential again changes nothing
+        c.syncIdentity()
+        assertNotNull(c.state.value.doc)
+    }
+
+    @Test fun signingOutClearsWhatTheRunTracked() = runTest {
+        val finished = ok(ServerUpdateFixtures.doc(pending = "false", current = "v0.2.7", deploy = d(id = "u9", state = "ok", phase = "done", index = 5, message = "Updated to v0.2.7.", updated = "2026-11-30T12:00:00.000Z")))
+        val src = Scripted(listOf(ok(ServerUpdateFixtures.doc()), finished), ans(202, id = "u9"))
+        var who: Any? = "http://h" to "cred-a"
+        val c = ServerUpdateController(src, { who?.let { "http://h" } }, this, clock = { T0 + currentTime }, identity = { who })
+        backgroundScope.launch { c.run() }
+        runCurrent()
+        c.start(); runCurrent()
+        advanceTimeBy(1_500)
+        assertTrue(c.state.value.view is UpdateView.Done)
+        who = null
+        c.syncIdentity()
+        assertEquals(UpdateView.Idle, c.state.value.view)
     }
 
     // ── start: every reply the web maps ──

@@ -182,7 +182,15 @@ object ServerUpdateCopy {
     fun youHave(current: String?) = if (current != null) "The server is on $current." else ""
     fun updated(version: String?) = "Updated to ${version ?: "the new version"}"
     fun nowOn(version: String?) = if (version != null) "The server is now on $version." else "The server restarted on the new version."
-    fun refusedSentence(text: String) = "The server refused this: ${LabelText.error(text).ifEmpty { "this sign-in cannot manage updates." }}"
+    const val REFUSED_TITLE = "Needs an owner sign-in"
+    const val BANNER_DISMISS_A11Y = "Dismiss server update notice"
+
+    /** The server's own sentence for a 403, as sent (the row's title says it needs an owner sign-in; the sentence is the caption). */
+    fun refusedSentence(text: String) = LabelText.error(text).ifEmpty { "This sign-in cannot manage updates." }
+
+    /** The banner's own titles: never the app-update banner's "Update available" / "Update failed". */
+    fun bannerAvailable(latest: String?) = if (latest != null) "Server update available: $latest" else "Server update available"
+    fun bannerFailed(title: String) = "Server u" + title.removePrefix("U")
     fun cantStart(reason: String) = "Couldn't start the update: $reason."
 
     /** The running view's one-line detail (`update-badge.tsx` UpdateWindow). */

@@ -2,7 +2,9 @@ package com.tether.app.ui.update
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -37,21 +40,23 @@ import com.tether.app.ui.theme.TetherWeights
 object ServerUpdateBannerTags {
     const val Banner = "server-update-banner"
     const val Action = "server-update-banner-action"
+    const val Dismiss = "server-update-banner-dismiss"
 }
 
 /** The words of one banner state: title, body, key label and its TalkBack label, icon. Null when the banner is not shown. */
-data class ServerUpdateBannerModel(val title: String, val body: String, val action: String, val actionA11y: String, val icon: ImageVector, val tone: Tone) {
+data class ServerUpdateBannerModel(val title: String, val body: String, val action: String, val actionA11y: String, val icon: ImageVector, val tone: Tone, val dismissible: Boolean = false) {
     enum class Tone { Info, Ok, Bad }
 
     companion object {
-        fun of(state: ServerUpdateState): ServerUpdateBannerModel? {
+        /** [dismissedKey]: the version the user waved off ([ServerUpdateState.availableKey]); only the "available" banner can be. */
+        fun of(state: ServerUpdateState, dismissedKey: String? = null): ServerUpdateBannerModel? {
             if (!state.bannerVisible) return null
             val doc = state.doc ?: return null
             return when (val v = state.view) {
                 UpdateView.Idle -> null
-                is UpdateView.Pending -> ServerUpdateBannerModel(
-                    ServerUpdateCopy.available(doc.latestVersion), "A new Tether release is ready for the server.${doc.currentVersion?.let { " It is on $it." }.orEmpty()}",
-                    ServerUpdateCopy.BANNER_ACTION, ServerUpdateCopy.BANNER_ACTION_A11Y, TetherIcons.Download, Tone.Info,
+                is UpdateView.Pending -> if (dismissedKey != null && dismissedKey == state.availableKey) null else ServerUpdateBannerModel(
+                    ServerUpdateCopy.bannerAvailable(doc.latestVersion), "A new Tether release is ready for the server.${doc.currentVersion?.let { " It is on $it." }.orEmpty()}",
+                    ServerUpdateCopy.BANNER_ACTION, ServerUpdateCopy.BANNER_ACTION_A11Y, TetherIcons.Download, Tone.Info, dismissible = true,
                 )
                 is UpdateView.Running -> ServerUpdateBannerModel(
                     "Updating the Tether server${v.version?.let { " to $it" }.orEmpty()}",
@@ -64,7 +69,7 @@ data class ServerUpdateBannerModel(val title: String, val body: String, val acti
                     ServerUpdateCopy.BANNER_VIEW, ServerUpdateCopy.BANNER_DONE_A11Y, TetherIcons.Check, Tone.Ok,
                 )
                 is UpdateView.Failed -> ServerUpdateBannerModel(
-                    v.title, v.line, ServerUpdateCopy.BANNER_VIEW, ServerUpdateCopy.BANNER_DONE_A11Y, TetherIcons.TriangleAlert, Tone.Bad,
+                    ServerUpdateCopy.bannerFailed(v.title), v.line, ServerUpdateCopy.BANNER_VIEW, ServerUpdateCopy.BANNER_DONE_A11Y, TetherIcons.TriangleAlert, Tone.Bad,
                 )
             }
         }
@@ -76,8 +81,15 @@ data class ServerUpdateBannerModel(val title: String, val body: String, val acti
  * a 44 dp key (never colour alone), announced politely. The key only opens Settings on the update: nothing starts from here.
  */
 @Composable
-fun ServerUpdateBanner(state: ServerUpdateState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val m = ServerUpdateBannerModel.of(state) ?: return
+fun ServerUpdateBanner(
+    state: ServerUpdateState,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissedKey: String? = null,
+    /** Hides the "available" banner for the version on offer; the other states have no such control. */
+    onDismiss: () -> Unit = {},
+) {
+    val m = ServerUpdateBannerModel.of(state, dismissedKey) ?: return
     val t = LocalTetherTokens.current
     val edge = when (m.tone) {
         ServerUpdateBannerModel.Tone.Info -> t.accent
@@ -108,5 +120,17 @@ fun ServerUpdateBanner(state: ServerUpdateState, onOpen: () -> Unit, modifier: M
             label = m.action,
             minHeight = TetherDimens.touchTargetDp,
         )
+        if (m.dismissible) {
+            Box(
+                Modifier
+                    .size(TetherDimens.touchTargetDp)
+                    .clickable(role = Role.Button, onClickLabel = ServerUpdateCopy.BANNER_DISMISS_A11Y, onClick = onDismiss)
+                    .testTag(ServerUpdateBannerTags.Dismiss)
+                    .semantics { contentDescription = ServerUpdateCopy.BANNER_DISMISS_A11Y },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }

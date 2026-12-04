@@ -5535,6 +5535,7 @@ class RealTetherClient(
         }),
         origin = { synchronized(lock) { baseUrlValue to credentialValue }.let { (base, credential) -> if (base == null || credential == null) null else serverOrigin(base.toString()) } },
         scope = scope,
+        identity = { synchronized(lock) { baseUrlValue?.toString() to credentialValue } },
     )
 
     /**

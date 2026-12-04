@@ -1,6 +1,13 @@
 package com.tether.app.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -52,6 +59,8 @@ object ServerUpdateTags {
     const val Progress = "server-update-progress"
     const val Dismiss = "server-update-dismiss"
     const val Retry = "server-update-retry"
+    const val CurrentStep = "server-update-current-step"
+    const val ResultIcon = "server-update-result-icon"
 }
 
 /** The client's server update, provided by [SettingsScreen] (null in previews): the section reads it from here, not through every binding. */
@@ -63,6 +72,11 @@ internal fun ServerUpdateSection(narrow: Boolean) {
     val c = LocalServerUpdate.current ?: return
     val state by c.state.collectAsStateWithLifecycle()
     LaunchedEffect(c) { c.check() }
+    // The banner's Review/View asks for this section: bring it into view (once per press), whenever it is on screen.
+    val reveal = remember { BringIntoViewRequester() }
+    val opens by c.openRequests.collectAsStateWithLifecycle()
+    val visible = state.sectionVisible
+    LaunchedEffect(opens, visible) { if (visible && c.takeRevealRequest()) reveal.bringIntoView() }
     ServerUpdateRows(
         state = state,
         narrow = narrow,
@@ -71,6 +85,7 @@ internal fun ServerUpdateSection(narrow: Boolean) {
         onDismiss = c::dismiss,
         onFinish = c::finish,
         onNoteClear = c::clearStartNote,
+        modifier = Modifier.bringIntoViewRequester(reveal),
     )
 }
 
@@ -85,18 +100,28 @@ internal fun ServerUpdateRows(
     onFinish: () -> Unit = {},
     onNoteClear: () -> Unit = {},
     confirming: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     if (!state.sectionVisible) return
     var confirm by remember { mutableStateOf(confirming) }
     val doc = state.doc
     val view = state.view
-    SettingsSection(ServerUpdateCopy.TITLE, AnnotatedString(ServerUpdateCopy.CAPTION), narrow, modifier = Modifier.testTag(ServerUpdateTags.Section)) {
-        val statusRow: @Composable (String, String?, (@Composable (Modifier) -> Unit)?) -> Unit = { title, caption, control ->
+    SettingsSection(ServerUpdateCopy.TITLE, AnnotatedString(ServerUpdateCopy.CAPTION), narrow, modifier = modifier.testTag(ServerUpdateTags.Section)) {
+        val statusRow: @Composable (String, String?, Pair<ImageVector, Color>?, (@Composable (Modifier) -> Unit)?) -> Unit = { title, caption, result, control ->
             SettingsRow(
                 kind = RowKind.Server,
                 narrow = narrow,
                 text = { m ->
-                    SettingsRowText(title, caption?.let(::AnnotatedString), m.testTag(ServerUpdateTags.Status).semantics { liveRegion = LiveRegionMode.Polite })
+                    val words = Modifier.testTag(ServerUpdateTags.Status).semantics { liveRegion = LiveRegionMode.Polite }
+                    if (result == null) {
+                        SettingsRowText(title, caption?.let(::AnnotatedString), m.then(words))
+                    } else {
+                        // A result pairs its icon with the words (never colour alone).
+                        Row(m, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(result.first, contentDescription = null, tint = result.second, modifier = Modifier.padding(top = 2.dp).size(16.dp).testTag(ServerUpdateTags.ResultIcon))
+                            SettingsRowText(title, caption?.let(::AnnotatedString), Modifier.weight(1f).then(words))
+                        }
+                    }
                 },
                 control = control,
             )
@@ -114,15 +139,15 @@ internal fun ServerUpdateRows(
         }
         state.refusal?.let {
             // The server said no to this sign-in: its own sentence, in plain words (never a quiet nothing).
-            statusRow("Not allowed", it, null)
+            statusRow(ServerUpdateCopy.REFUSED_TITLE, it, null, null)
             return@SettingsSection
         }
         if (state.signedOut) {
-            statusRow("Signed out", ServerUpdateCopy.SIGNED_OUT, null)
+            statusRow("Signed out", ServerUpdateCopy.SIGNED_OUT, null, null)
             return@SettingsSection
         }
         if (doc == null) {
-            statusRow(if (state.readFailed) "Server update" else "Checking", if (state.readFailed) ServerUpdateCopy.UNREACHABLE else ServerUpdateCopy.CHECKING, if (state.readFailed) checkKey else null)
+            statusRow(if (state.readFailed) "Server update" else "Checking", if (state.readFailed) ServerUpdateCopy.UNREACHABLE else ServerUpdateCopy.CHECKING, null, if (state.readFailed) checkKey else null)
             return@SettingsSection
         }
         when (view) {
@@ -153,20 +178,21 @@ internal fun ServerUpdateRows(
             is UpdateView.Done -> statusRow(
                 ServerUpdateCopy.updated(view.version),
                 ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version) + (view.tookSec?.let { " Took ${it / 60}:${"%02d".format(it % 60)}." } ?: ""),
+                TetherIcons.Check to LocalTetherTokens.current.running,
             ) { m ->
                 TetherKey(onClick = onFinish, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = m.testTag(ServerUpdateTags.Dismiss))
             }
-            is UpdateView.Failed -> statusRow(view.title, view.line) { m ->
+            is UpdateView.Failed -> statusRow(view.title, view.line, TetherIcons.X to LocalTetherTokens.current.danger) { m ->
                 TetherKey(onClick = { onDismiss(view.runId) }, classes = KeyClasses.ButtonSecondary, label = ServerUpdateCopy.DONE_KEY, modifier = m.testTag(ServerUpdateTags.Dismiss))
             }
             is UpdateView.Pending, UpdateView.Idle -> {
                 val latest = doc.latestVersion
                 when {
-                    view is UpdateView.Pending && view.refused -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.REFUSED_CHANGES, checkKey)
-                    view is UpdateView.Pending && doc.installedAhead -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.AHEAD, checkKey)
-                    view is UpdateView.Pending && !doc.deployAvailable -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.UNAVAILABLE, checkKey)
+                    view is UpdateView.Pending && view.refused -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.REFUSED_CHANGES, null, checkKey)
+                    view is UpdateView.Pending && doc.installedAhead -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.AHEAD, null, checkKey)
+                    view is UpdateView.Pending && !doc.deployAvailable -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.UNAVAILABLE, null, checkKey)
                     view is UpdateView.Pending -> {
-                        statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.youHave(doc.currentVersion).ifEmpty { null }) { m ->
+                        statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.youHave(doc.currentVersion).ifEmpty { null }, null) { m ->
                             TetherKey(
                                 onClick = { onNoteClear(); confirm = true },
                                 enabled = !state.starting && !confirm,
@@ -190,21 +216,23 @@ internal fun ServerUpdateRows(
                                 narrow = narrow,
                                 text = { m -> SettingsRowText(ServerUpdateCopy.CONFIRM_TITLE, AnnotatedString(ServerUpdateCopy.RESTART_LINE), m.testTag(ServerUpdateTags.Confirm)) },
                                 control = { m ->
+                                    // Stacked under its text (phone) the pair fills the row like every other key here, half each.
+                                    val fills = LocalSettingsRowsStack.current
                                     Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TetherKey(
                                             onClick = { confirm = false; onStart() },
                                             enabled = !state.starting,
                                             classes = KeyClasses.ButtonPrimary,
                                             label = ServerUpdateCopy.CONFIRM,
-                                            modifier = Modifier.testTag(ServerUpdateTags.ConfirmKey),
+                                            modifier = (if (fills) Modifier.weight(1f) else Modifier).testTag(ServerUpdateTags.ConfirmKey),
                                         )
-                                        TetherKey(onClick = { confirm = false }, classes = KeyClasses.ButtonSecondary, label = ServerUpdateCopy.CANCEL, modifier = Modifier.testTag(ServerUpdateTags.Cancel))
+                                        TetherKey(onClick = { confirm = false }, classes = KeyClasses.ButtonSecondary, label = ServerUpdateCopy.CANCEL, modifier = (if (fills) Modifier.weight(1f) else Modifier).testTag(ServerUpdateTags.Cancel))
                                     }
                                 },
                             )
                         }
                     }
-                    else -> statusRow(ServerUpdateCopy.upToDate(doc.currentVersion), null, checkKey)
+                    else -> statusRow(ServerUpdateCopy.upToDate(doc.currentVersion), null, null, checkKey)
                 }
             }
         }
@@ -232,11 +260,15 @@ private fun UpdateSteps(index: Int, count: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         repeat(count) { i ->
+            val shape = RoundedCornerShape(2.dp)
+            // Done = accent fill; current = accent-soft fill with a 1.5 dp accent edge (web `.step[data-s="current"]`); to do = faint. Amber is for waiting/warning only.
+            val seg = Modifier.weight(1f).height(if (i == index) 6.dp else 4.dp)
             Box(
-                Modifier.weight(1f).height(4.dp).background(
-                    if (i < index) t.accent else if (i == index) t.warning else t.muted.copy(alpha = 0.3f),
-                    RoundedCornerShape(2.dp),
-                ),
+                when {
+                    i < index -> seg.background(t.accent, shape)
+                    i == index -> seg.background(t.css.accentSoft, shape).border(1.5.dp, t.accent, shape).testTag(ServerUpdateTags.CurrentStep)
+                    else -> seg.background(t.muted.copy(alpha = 0.3f), shape)
+                },
             )
         }
     }

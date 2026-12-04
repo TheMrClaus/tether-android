@@ -596,6 +596,8 @@ object PreferenceKeys {
     const val PREFERENCES_BY_ORIGIN_JSON = "preferences_by_origin_json"
     /** ta-coik.52: the web's `tether:overviewFilters` per server origin, JSON ([OverviewFilters]). */
     const val OVERVIEW_FILTERS_BY_ORIGIN_JSON = "overview_filters_by_origin_json"
+    /** The Tether server update version whose "available" banner was dismissed, per server origin, JSON (`{ origin: version }`). */
+    const val DISMISSED_SERVER_UPDATE_BY_ORIGIN_JSON = "dismissed_server_update_by_origin_json"
     /** ta-coik.47: the web's `tether:lastView` per server origin, JSON; replaces `last_view` (read only to migrate). */
     const val LAST_VIEW_BY_ORIGIN_JSON = "last_view_by_origin_json"
     const val SIDEBAR_ACTIVE_ONLY = "sidebar_active_only"

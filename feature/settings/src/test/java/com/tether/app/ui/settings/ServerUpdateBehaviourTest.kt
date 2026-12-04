@@ -43,6 +43,21 @@ class ServerUpdateBehaviourTest {
         compose.waitForIdle()
     }
 
+    private fun showStacked(state: ServerUpdateState, confirming: Boolean = false) {
+        compose.setContent {
+            TetherTheme(ThemeMode.Dark) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowsStack provides true) {
+                    ServerUpdateRows(state, narrow = true, confirming = confirming)
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun SemanticsNodeInteraction.getBoundsInRoot() = fetchSemanticsNode().boundsInRoot.let { b ->
+        androidx.compose.ui.unit.DpRect(androidx.compose.ui.unit.Dp(b.left), androidx.compose.ui.unit.Dp(b.top), androidx.compose.ui.unit.Dp(b.right), androidx.compose.ui.unit.Dp(b.bottom))
+    }
+
     private fun tag(t: String): SemanticsNodeInteraction = compose.onNodeWithTag(t, useUnmergedTree = true)
     private fun exists(t: String) = compose.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun text(t: String): String = tag(t).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
@@ -111,6 +126,38 @@ class ServerUpdateBehaviourTest {
         assertTrue(allText(ServerUpdateTags.Status).contains("Server restarting…"))
     }
 
+    @Test fun aResultPairsItsIconWithTheWords() {
+        show(ServerUpdateStates.done)
+        assertTrue(exists(ServerUpdateTags.ResultIcon))
+        assertTrue(allText(ServerUpdateTags.Status).contains("Updated to v0.2.7"))
+    }
+
+    @Test fun aFailureCarriesItsIconToo() {
+        show(ServerUpdateStates.failed)
+        assertTrue(exists(ServerUpdateTags.ResultIcon))
+    }
+
+    @Test fun aRowThatIsNotAResultHasNoResultIcon() {
+        show(ServerUpdateStates.available)
+        assertFalse(exists(ServerUpdateTags.ResultIcon))
+    }
+
+    @Test fun theRunningStepBarMarksTheCurrentStepWithTheAccentEdgeNotAmber() {
+        show(ServerUpdateStates.running)
+        assertTrue(exists(ServerUpdateTags.CurrentStep))
+    }
+
+    @Test fun stackedAtPhoneWidthTheConfirmPairFillsTheRow() {
+        showStacked(ServerUpdateStates.available, confirming = true)
+        val text = tag(ServerUpdateTags.Confirm).getBoundsInRoot()
+        val yes = tag(ServerUpdateTags.ConfirmKey).getBoundsInRoot()
+        val no = tag(ServerUpdateTags.Cancel).getBoundsInRoot()
+        // half each, edge to edge with the row's own text column, 8 dp between
+        assertEquals(yes.width.value, no.width.value, 1f)
+        assertEquals(text.right.value, no.right.value, 1f)
+        assertEquals(text.left.value, yes.left.value, 1f)
+    }
+
     @Test fun doneNamesTheNewVersionAndTheKeyAcknowledges() {
         show(ServerUpdateStates.done)
         assertTrue(allText(ServerUpdateTags.Status).contains("Updated to v0.2.7"))
@@ -129,12 +176,14 @@ class ServerUpdateBehaviourTest {
     @Test fun aRefusedSignInIsToldPlainlyNotHidden() {
         show(ServerUpdateStates.refused)
         tag(ServerUpdateTags.Section).assertIsDisplayed()
-        assertTrue(allText(ServerUpdateTags.Status).contains("This needs an owner sign-in"))
+        assertTrue(allText(ServerUpdateTags.Status).contains("Needs an owner sign-in"))
+        assertTrue(allText(ServerUpdateTags.Status).contains("This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app)."))
+        assertFalse(allText(ServerUpdateTags.Status).contains("The server refused this"))
         assertFalse(exists(ServerUpdateTags.Update))
     }
 
     @Test fun aRefusedStartPutsTheServersSentenceInARow() {
-        show(ServerUpdateStates.available.copy(startNote = "The server refused this: This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app)."))
+        show(ServerUpdateStates.available.copy(startNote = "This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app)."))
         assertTrue(allText(ServerUpdateTags.Note).contains("This needs an owner sign-in"))
     }
 }

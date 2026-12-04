@@ -27,6 +27,10 @@ data class ServerUpdateState(
     val startNote: String? = null,
     val readFailed: Boolean = false,
 ) {
+    /** What the "available" banner is dismissed by: the version on offer (its sha when it has no name). Null when nothing is on offer. */
+    val availableKey: String?
+        get() = doc?.let { it.latestVersion ?: it.latestSha }
+
     /** The Settings section draws: something to say about the server's update (404 and `enabled:false` draw nothing). */
     val sectionVisible: Boolean
         get() = !unsupported && (refusal != null || signedOut || (doc?.enabled == true) || (doc == null && readFailed))
@@ -54,18 +58,33 @@ class ServerUpdateController(
     private val clock: () -> Long = System::currentTimeMillis,
     private val idleMs: Long = IDLE_MS,
     private val fastMs: Long = FAST_MS,
+    /** Who the answers are for: the server and the credential. When it changes, what was tracked or shown belongs to someone else and is dropped. */
+    private val identity: () -> Any? = origin,
+    /** A state to start from (a picture's: no read is made, since [origin] is null there). */
+    seed: ServerUpdateState = ServerUpdateState(),
 ) {
-    private val _state = MutableStateFlow(ServerUpdateState())
+    private val _state = MutableStateFlow(seed)
+    private var seenIdentity: Any? = identity()
     val state: StateFlow<ServerUpdateState> = _state.asStateFlow()
 
     /** A banner press asks the shell to open Settings on the server update; the shell takes it with [takeOpenRequest]. */
     private val _openRequests = MutableStateFlow(0)
     val openRequests: StateFlow<Int> = _openRequests.asStateFlow()
     private var openTaken = 0
+    private var revealTaken = 0
 
     private var memory = UpdateMemory()
     private val kick = Channel<Unit>(Channel.CONFLATED)
     private var inflightStart = false
+
+    /** Another server or credential: the tracked run and the last result are cleared, so an old "Updated to vX" never shows for a new pairing. */
+    fun syncIdentity() {
+        val now = identity()
+        if (now == seenIdentity) return
+        seenIdentity = now
+        memory = UpdateMemory()
+        _state.value = ServerUpdateState()
+    }
 
     fun requestOpen() { _openRequests.update { it + 1 } }
 
@@ -74,6 +93,14 @@ class ServerUpdateController(
         val n = _openRequests.value
         if (n == openTaken) return false
         openTaken = n
+        return true
+    }
+
+    /** True once per banner press, for the Settings section that scrolls itself into view (taken apart from the shell's open request). */
+    fun takeRevealRequest(): Boolean {
+        val n = _openRequests.value
+        if (n == revealTaken) return false
+        revealTaken = n
         return true
     }
 
@@ -97,12 +124,16 @@ class ServerUpdateController(
     private enum class Read { Ok, Other, SignedOut }
 
     private suspend fun read(): Read {
+        syncIdentity()
         val o = origin()
         if (o == null) {
             _state.update { it.copy(signedOut = true, outage = false) }
             return Read.SignedOut
         }
+        val asked = identity()
         val r = try { source.document(o) } catch (e: CancellationException) { throw e } catch (_: Exception) { UpdateReply.Failed(null) }
+        // An answer for the previous server or credential is not this one's.
+        if (identity() != asked) return Read.Other
         return apply(r)
     }
 
@@ -137,6 +168,7 @@ class ServerUpdateController(
 
     /** A real check against the remote (Settings asks when it opens, and on Check now). */
     fun check() {
+        syncIdentity()
         val o = origin() ?: return
         if (_state.value.checking) return
         scope.launch {
@@ -156,6 +188,7 @@ class ServerUpdateController(
 
     /** POST deploy with the latest sha, mapped as the web's `start` maps it, plus the refusal text shown plainly. */
     fun start() {
+        syncIdentity()
         val o = origin() ?: return
         val latest = _state.value.doc?.latestSha
         if (latest == null) {

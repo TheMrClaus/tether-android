@@ -57,6 +57,19 @@ class UiPrefsPersistenceTest {
         withStore(draftsFile) { block(DataStoreDraftStore(it)) }
 
     @Test
+    fun aDismissedServerUpdateIsKeptPerServerAndSurvivesARestart() = runBlocking {
+        withPrefs { it.setDismissedServerUpdate(A, "v0.2.7") }
+        withPrefs { prefs ->
+            assertEquals("v0.2.7", prefs.dismissedServerUpdate(kotlinx.coroutines.flow.flowOf(A)).first())
+            // another server has not dismissed it, and a newer release is a different key
+            assertEquals(null, prefs.dismissedServerUpdate(kotlinx.coroutines.flow.flowOf(B)).first())
+            assertTrue("v0.2.8" != prefs.dismissedServerUpdate(kotlinx.coroutines.flow.flowOf(A)).first())
+            prefs.setDismissedServerUpdate(B, "v0.2.9")
+            assertEquals("v0.2.7", prefs.dismissedServerUpdate(kotlinx.coroutines.flow.flowOf(A)).first())
+        }
+    }
+
+    @Test
     fun everyFieldRoundTripsAcrossARestart() = runBlocking {
         val edited = TetherPreferences(
             themeMode = ThemeMode.Dark,

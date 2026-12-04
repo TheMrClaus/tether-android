@@ -24,7 +24,7 @@ object ServerUpdateStates {
     val restarting = ServerUpdateState(doc = doc.copy(deploy = deploy), view = UpdateView.Running(3, 6, "restarting", 1_000L, null, null, "v0.2.7", "u1"), outage = true)
     val done = ServerUpdateState(doc = doc.copy(currentVersion = "v0.2.7", pending = UpdatePending.No), view = UpdateView.Done("v0.2.7", 190L, "u1"))
     val failed = ServerUpdateState(doc = doc, view = UpdateView.Failed("Update failed", "The build failed. Nothing changed; still on v0.2.6.", "u1"))
-    val refused = ServerUpdateState(refusal = "The server refused this: This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app).")
+    val refused = ServerUpdateState(refusal = "This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app).")
     val notActionable = ServerUpdateState(doc = doc.copy(deployAvailable = false), view = UpdateView.Pending(false))
     val hidden404 = ServerUpdateState(unsupported = true)
     val disabled = ServerUpdateState(doc = doc.copy(enabled = false), view = UpdateView.Idle)

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import com.tether.app.client.ClaudeAccount
@@ -63,6 +65,10 @@ enum class SettingsShot(
     val browserProfiles: List<com.tether.app.protocol.BrowserProfileInfo>? = null,
     /** T12.2: the push registration's status behind the Devices tab's push row. */
     val push: com.tether.app.push.PushRegistrationStatus = com.tether.app.push.PushRegistrationStatus.Registered,
+    /** The Tether server update section's seeded state (the controller starts from it and asks for nothing). */
+    val serverUpdate: com.tether.app.client.ServerUpdateState? = null,
+    /** The one tap of the Confirm shot: the Update key, so the "Update the server?" pair is open. */
+    val pressUpdate: Boolean = false,
     /** v144: the Authentication shots (ServerSecretScreenshotTest sets their own sizes and skins; the generic classes skip them). */
     val own: Boolean = false,
 ) {
@@ -128,6 +134,13 @@ enum class SettingsShot(
     AdvancedBrowserInstallFailed("settings-advanced-browser-install-failed", SettingsTab.Advanced, server = ServerShot.Browser, browser = BrowserShot.InstallFailed),
     AdvancedBrowserInstallFailedLong("settings-advanced-browser-install-failed-long-output", SettingsTab.Advanced, server = ServerShot.Browser, browser = BrowserShot.InstallFailedLong),
     AdvancedBrowserInstallNotFound("settings-advanced-browser-install-not-found", SettingsTab.Advanced, server = ServerShot.Browser, browser = BrowserShot.InstallNotFound),
+    AdvancedServerUpdateAvailable("settings-advanced-server-update-available", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.available),
+    AdvancedServerUpdateConfirm("settings-advanced-server-update-confirm", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.available, pressUpdate = true),
+    AdvancedServerUpdateRunning("settings-advanced-server-update-running", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.running),
+    AdvancedServerUpdateRestarting("settings-advanced-server-update-restarting", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.restarting),
+    AdvancedServerUpdateDone("settings-advanced-server-update-done", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.done),
+    AdvancedServerUpdateFailed("settings-advanced-server-update-failed", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.failed),
+    AdvancedServerUpdateRefused("settings-advanced-server-update-refused", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.refused),
     AdvancedBrowserInstall409("settings-advanced-browser-install-409", SettingsTab.Advanced, server = ServerShot.Browser, browser = BrowserShot.Install409),
     Metadata("settings-metadata", SettingsTab.Metadata, server = ServerShot.Metadata),
     MetadataText("settings-metadata-text", SettingsTab.Metadata, server = ServerShot.MetadataText),
@@ -326,6 +339,8 @@ enum class ServerShot(val scrollTo: String? = null) {
     BrowserTools(BrowserTags.Section),
     /** v171: the Browser section scrolled to the profiles block, on a server that speaks it. */
     BrowserProfiles(BrowserProfilesTags.Block),
+    /** The Tether server update section, brought to the top of the frame. */
+    ServerUpdate(ServerUpdateTags.Section),
     ;
 
     fun binding(): ServerSettingsBinding = when (this) {
@@ -577,9 +592,13 @@ fun ComposeContentTestRule.snapSettings(
         val github = shot.github?.let { g -> androidx.compose.runtime.remember { GitHubConnectionController(NeverCalledGitHub, ServerFixtures.ORIGIN, githubScope, seed = g.seed()) } }
         val browser = shot.browser?.let { b -> androidx.compose.runtime.remember { BrowserRuntimeController(NeverCalledBrowser, ServerFixtures.ORIGIN, githubScope, seed = b.seed()) } }
         val profiles = shot.browserProfiles?.let { l -> androidx.compose.runtime.remember { BrowserProfilesController({ error("the picture asks for nothing") }, githubScope, seed = l) } }
+        val updateController = shot.serverUpdate?.let { u ->
+            androidx.compose.runtime.remember { com.tether.app.client.ServerUpdateController(com.tether.app.client.ServerUpdateSource.Unavailable, { null }, githubScope, seed = u) }
+        }
         SettingsUnderTest(
             store.prefs,
             state,
+            serverUpdate = updateController,
             mode = skin.mode,
             layout = layout,
             restartRequired = shot.restart,
@@ -616,6 +635,11 @@ fun ComposeContentTestRule.snapSettings(
     }
     mainClock.advanceTimeBy(600)
     waitForIdle()
+    if (shot.pressUpdate) {
+        onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).performScrollTo().performClick()
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
+    }
     if (shot.accounts != null) {
         // ta-7rh: a field that took focus on opening (Add, Rename) is drawn at rest: no cursor in the shot.
         runOnIdle { focus?.clearFocus(force = true) }

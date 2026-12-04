@@ -7,7 +7,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.tether.app.client.DeployState
+import com.tether.app.client.ServerUpdateCopy
 import com.tether.app.client.ServerUpdateState
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import com.tether.app.client.UpdateDeploy
 import com.tether.app.client.UpdateDoc
 import com.tether.app.client.UpdatePending
@@ -58,7 +63,7 @@ class ServerUpdateBannerBehaviourTest {
 
     @Test fun aReadyReleaseShowsAndItsKeyOnlyOpens() {
         show(ServerUpdateBannerStates.available)
-        assertTrue(words().contains("Update available: v0.2.7"))
+        assertTrue(words().contains("Server update available: v0.2.7"))
         compose.onNodeWithTag(ServerUpdateBannerTags.Action, useUnmergedTree = true).performClick()
         assertEquals(1, opened)
     }
@@ -77,6 +82,47 @@ class ServerUpdateBannerBehaviourTest {
 
     @Test fun failedShowsTheMessage() {
         show(ServerUpdateBannerStates.failed); assertTrue(words().contains("The build failed"))
+    }
+
+    @Test fun theFailedTitleSaysServerNotTheAppsOwnUpdate() {
+        show(ServerUpdateBannerStates.failed)
+        assertTrue(words().contains("Server update failed"))
+        assertEquals("Server update failed, rolled back to v0.2.6", ServerUpdateCopy.bannerFailed("Update failed, rolled back to v0.2.6"))
+    }
+
+    private fun dismissShown() = compose.onAllNodesWithTag(ServerUpdateBannerTags.Dismiss, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun theAvailableBannerCanBeDismissedWithA44dpLabelledControl() {
+        var dismissedCount = 0
+        compose.setContent { TetherTheme(ThemeMode.Dark) { ServerUpdateBanner(ServerUpdateBannerStates.available, onOpen = {}, onDismiss = { dismissedCount++ }) } }
+        compose.waitForIdle()
+        val node = compose.onNodeWithTag(ServerUpdateBannerTags.Dismiss, useUnmergedTree = true)
+        val size = node.fetchSemanticsNode().size
+        val dp = androidx.compose.ui.unit.Density(compose.activity.resources.displayMetrics.density)
+        assertTrue(size.width >= with(dp) { 44.dp.roundToPx() } && size.height >= with(dp) { 44.dp.roundToPx() })
+        node.assertContentDescriptionEquals("Dismiss server update notice")
+        node.performClick()
+        assertEquals(1, dismissedCount)
+    }
+
+    @Test fun runningDoneAndFailedCannotBeDismissed() {
+        for (s in listOf(ServerUpdateBannerStates.running, ServerUpdateBannerStates.restarting, ServerUpdateBannerStates.done, ServerUpdateBannerStates.failed)) {
+            assertFalse(ServerUpdateBannerModel.of(s)!!.dismissible)
+        }
+        show(ServerUpdateBannerStates.running)
+        assertFalse(dismissShown())
+    }
+
+    @Test fun aDismissedVersionHidesItsBannerOnlyAndANewerOneShowsAgain() {
+        val v7 = ServerUpdateBannerStates.available
+        assertEquals("v0.2.7", v7.availableKey)
+        assertNull(ServerUpdateBannerModel.of(v7, dismissedKey = "v0.2.7"))
+        assertNotNull(ServerUpdateBannerModel.of(v7, dismissedKey = "v0.2.6"))
+        val v8 = v7.copy(doc = ServerUpdateBannerStates.doc.copy(latestVersion = "v0.2.8", latestSha = "c".repeat(40)))
+        assertNotNull(ServerUpdateBannerModel.of(v8, dismissedKey = "v0.2.7"))
+        // a run's own banners ignore a dismissed key
+        assertNotNull(ServerUpdateBannerModel.of(ServerUpdateBannerStates.running, dismissedKey = "v0.2.7"))
+        assertNotNull(ServerUpdateBannerModel.of(ServerUpdateBannerStates.failed, dismissedKey = "v0.2.7"))
     }
 
     @Test fun nothingShowsForIdleRefusedSignedOutUnsupportedOrANonDeployableServer() {

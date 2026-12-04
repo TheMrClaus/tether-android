@@ -117,6 +117,7 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) {
         val lastSeenByOriginJson = stringPreferencesKey(PreferenceKeys.LAST_SEEN_BY_ORIGIN_JSON)
         val preferencesByOriginJson = stringPreferencesKey(PreferenceKeys.PREFERENCES_BY_ORIGIN_JSON)
         val overviewFiltersByOriginJson = stringPreferencesKey(PreferenceKeys.OVERVIEW_FILTERS_BY_ORIGIN_JSON)
+        val dismissedServerUpdateByOriginJson = stringPreferencesKey(PreferenceKeys.DISMISSED_SERVER_UPDATE_BY_ORIGIN_JSON)
         val sidebarActiveOnly = booleanPreferencesKey(PreferenceKeys.SIDEBAR_ACTIVE_ONLY)
         val sidebarUnreadOnly = booleanPreferencesKey(PreferenceKeys.SIDEBAR_UNREAD_ONLY)
         val sidebarHideAgentRuns = booleanPreferencesKey(PreferenceKeys.SIDEBAR_HIDE_AGENT_RUNS)
@@ -232,6 +233,22 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) {
             save { prefs ->
                 val all = overviewFiltersJson(prefs[Keys.overviewFiltersByOriginJson]) + (origin.orEmpty() to filters)
                 prefs[Keys.overviewFiltersByOriginJson] = buildJsonObject { for ((o, f) in all) put(o, f.toJson()) }.toString()
+            }
+        }
+    }
+
+    /**
+     * The Tether server update the user waved off on the server at [serverUrl] (the version, or the sha when it has no name):
+     * the "available" banner stays hidden for that one only, so a newer release shows it again. Fail-soft like the rest.
+     */
+    fun dismissedServerUpdate(serverUrl: Flow<String?>): Flow<String?> =
+        combine(data, serverUrl) { prefs, origin -> viewsJson(prefs[Keys.dismissedServerUpdateByOriginJson])[origin.orEmpty()] }.distinctUntilChanged()
+
+    suspend fun setDismissedServerUpdate(origin: String?, key: String) {
+        runCatching {
+            save { prefs ->
+                val all = viewsJson(prefs[Keys.dismissedServerUpdateByOriginJson]) + (origin.orEmpty() to key)
+                prefs[Keys.dismissedServerUpdateByOriginJson] = buildJsonObject { for ((o, v) in all) put(o, JsonPrimitive(v)) }.toString()
             }
         }
     }
