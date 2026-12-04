@@ -98,8 +98,8 @@ class ServerUpdateBannerBehaviourTest {
         compose.waitForIdle()
         val node = compose.onNodeWithTag(ServerUpdateBannerTags.Dismiss, useUnmergedTree = true)
         val size = node.fetchSemanticsNode().size
-        val dp = androidx.compose.ui.unit.Density(compose.activity.resources.displayMetrics.density)
-        assertTrue(size.width >= with(dp) { 44.dp.roundToPx() } && size.height >= with(dp) { 44.dp.roundToPx() })
+        val target = with(compose.density) { 44.dp.roundToPx() }
+        assertTrue(size.width >= target && size.height >= target)
         node.assertContentDescriptionEquals("Dismiss server update notice")
         node.performClick()
         assertEquals(1, dismissedCount)
