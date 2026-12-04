@@ -228,6 +228,61 @@ class ServerUpdateControllerTest {
         assertEquals(UpdateView.Idle, c.state.value.view)
     }
 
+    // ── an answer for the previous server or credential is dropped, never shown for the new one ──
+
+    /** Each call waits for [gate] before it answers, so a test can change who is signed in while the answer is on its way. */
+    private class Held(val doc: UpdateReply<UpdateDoc>, val reply: UpdateReply<*>) : ServerUpdateSource {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var holdReads = false
+        var holdChecks = false
+        var holdDeploys = false
+        override suspend fun document(origin: String): UpdateReply<UpdateDoc> { if (holdReads) gate.await(); return doc }
+        @Suppress("UNCHECKED_CAST")
+        override suspend fun check(origin: String): UpdateReply<UpdateDoc> { if (holdChecks) gate.await(); return reply as UpdateReply<UpdateDoc> }
+        @Suppress("UNCHECKED_CAST")
+        override suspend fun deploy(origin: String, expectSha: String): UpdateReply<DeployAnswer> { if (holdDeploys) gate.await(); return reply as UpdateReply<DeployAnswer> }
+    }
+
+    @Test fun aReadAnsweredAfterTheCredentialChangedIsDropped() = runTest {
+        val src = Held(ok(ServerUpdateFixtures.doc()), UpdateReply.Failed(null)).also { it.holdReads = true }
+        var who: Any? = "http://h" to "cred-a"
+        val c = ServerUpdateController(src, { "http://h" }, this, clock = { T0 + currentTime }, identity = { who })
+        backgroundScope.launch { c.run() }
+        runCurrent()
+        who = "http://h" to "cred-b"
+        src.gate.complete(Unit); runCurrent()
+        assertNull(c.state.value.doc)
+        assertEquals(UpdateView.Idle, c.state.value.view)
+    }
+
+    @Test fun aCheckAnsweredAfterTheCredentialChangedIsDropped() = runTest {
+        val src = Held(ok(ServerUpdateFixtures.doc()), UpdateReply.Refused(403, "old credential's answer")).also { it.holdChecks = true }
+        var who: Any? = "http://h" to "cred-a"
+        val c = ServerUpdateController(src, { "http://h" }, this, clock = { T0 + currentTime }, identity = { who })
+        c.check(); runCurrent()
+        assertTrue(c.state.value.checking)
+        who = "http://h" to "cred-b"
+        src.gate.complete(Unit); runCurrent()
+        assertNull(c.state.value.refusal)
+        assertFalse(c.state.value.checking)
+    }
+
+    @Test fun aStartAnsweredAfterTheCredentialChangedIsDropped() = runTest {
+        val src = Held(ok(ServerUpdateFixtures.doc()), UpdateReply.Refused(403, "old credential's answer"))
+        var who: Any? = "http://h" to "cred-a"
+        val c = ServerUpdateController(src, { "http://h" }, this, clock = { T0 + currentTime }, identity = { who })
+        backgroundScope.launch { c.run() }
+        runCurrent()
+        assertNotNull(c.state.value.doc)
+        src.holdDeploys = true
+        c.start(); runCurrent()
+        assertTrue(c.state.value.starting)
+        who = "http://h" to "cred-b"
+        src.gate.complete(Unit); runCurrent()
+        assertNull(c.state.value.startNote)
+        assertFalse(c.state.value.starting)
+    }
+
     // ── start: every reply the web maps ──
 
     private suspend fun TestScope.startWith(reply: UpdateReply<DeployAnswer>, checkReply: UpdateReply<UpdateDoc>? = null): Pair<ServerUpdateController, Scripted> {

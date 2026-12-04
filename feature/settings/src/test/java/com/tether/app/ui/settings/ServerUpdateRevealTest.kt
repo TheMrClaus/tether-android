@@ -4,6 +4,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import com.tether.app.client.ServerUpdateController
 import com.tether.app.client.ServerUpdateSource
 import com.tether.app.ui.prefs.PreferenceKeys
@@ -51,5 +54,60 @@ class ServerUpdateRevealTest {
         rule.runOnIdle { controller.requestOpen() }
         rule.waitForIdle()
         rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** A Browser read that waits for [gate]: the cold server's 300 ms, with the rows arriving after the first frame. */
+    private class LateBrowser(val gate: kotlinx.coroutines.CompletableDeferred<Unit>) : com.tether.app.client.BrowserRuntimeSource {
+        override suspend fun status(origin: String): com.tether.app.client.SecurityResult<com.tether.app.client.BrowserRuntimeStatus> {
+            gate.await()
+            return com.tether.app.client.SecurityResult.Ok(BrowserFixtures.MISSING, origin, null)
+        }
+    }
+
+    private fun showWithLateBrowser(gate: kotlinx.coroutines.CompletableDeferred<Unit>): ServerUpdateController {
+        val shot = SettingsShot.AdvancedServerUpdateAvailable
+        store.seed(PreferenceKeys.THEME_MODE to TetherSkin.Studio.mode.id)
+        val stored = runBlocking { store.prefs.preferences.first() }
+        val controller = ServerUpdateController(ServerUpdateSource.Unavailable, { null }, CoroutineScope(Job()), seed = ServerUpdateStates.available)
+        rule.setContent {
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val browser = androidx.compose.runtime.remember { BrowserRuntimeController(LateBrowser(gate), ServerFixtures.ORIGIN, scope) }
+            SettingsUnderTest(
+                store.prefs,
+                SettingsDialogState(shot.tab, GeneralDraft.of(stored), RuntimeDeskRoute.fromLegacyTab(shot.tab)),
+                initialPreferences = stored,
+                serverSettings = ServerShot.ServerUpdate.binding(),
+                browser = BrowserBinding(browser),
+                serverUpdate = controller,
+            )
+        }
+        rule.waitForIdle()
+        return controller
+    }
+
+    @Test fun theSectionStaysInViewWhenTheBrowserRowsArriveAfterThePress() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val controller = showWithLateBrowser(gate)
+        rule.runOnIdle { controller.requestOpen() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsDisplayed()
+        // the Browser rows land now and push the section down a screen
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun aScrollByTheUserDuringThePendingWindowIsNotFoughtOver() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val controller = showWithLateBrowser(gate)
+        rule.runOnIdle { controller.requestOpen() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsDisplayed()
+        repeat(4) { rule.onRoot().performTouchInput { swipeDown() } }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsNotDisplayed()
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsNotDisplayed()
     }
 }

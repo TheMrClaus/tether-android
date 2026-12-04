@@ -171,9 +171,12 @@ class ServerUpdateController(
         syncIdentity()
         val o = origin() ?: return
         if (_state.value.checking) return
+        val asked = identity()
         scope.launch {
             _state.update { it.copy(checking = true) }
             val r = try { source.check(o) } catch (e: CancellationException) { throw e } catch (_: Exception) { UpdateReply.Failed(null) }
+            // An answer for the previous server or credential is not this one's.
+            if (identity() != asked) { syncIdentity(); return@launch }
             when (r) {
                 is UpdateReply.Ok -> apply(r)
                 UpdateReply.SignedOut -> apply(r)
@@ -197,10 +200,13 @@ class ServerUpdateController(
         }
         if (inflightStart) return
         inflightStart = true
+        val asked = identity()
         scope.launch {
             _state.update { it.copy(starting = true, startNote = null) }
             try {
                 val r = try { source.deploy(o, latest) } catch (e: CancellationException) { throw e } catch (_: Exception) { UpdateReply.Failed(null) }
+                // An answer for the previous server or credential is not this one's.
+                if (identity() != asked) { syncIdentity(); return@launch }
                 val note = startNoteFor(r)
                 _state.update { it.copy(startNote = note) }
             } finally {

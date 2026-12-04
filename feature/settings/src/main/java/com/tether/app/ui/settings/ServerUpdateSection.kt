@@ -24,6 +24,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.takeWhile
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -76,7 +79,20 @@ internal fun ServerUpdateSection(narrow: Boolean) {
     val reveal = remember { BringIntoViewRequester() }
     val opens by c.openRequests.collectAsStateWithLifecycle()
     val visible = state.sectionVisible
-    LaunchedEffect(opens, visible) { if (visible && c.takeRevealRequest()) reveal.bringIntoView() }
+    val touches = LocalUserTouches.current
+    val layout = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(opens, visible) {
+        if (!visible || !c.takeRevealRequest()) return@LaunchedEffect
+        // Pending until the tab settles: content above that arrives late (the Browser rows) moves the section, so the reveal is asked again
+        // at each move for a bounded time. The user's own touch or wheel ends it.
+        val touched = touches?.intValue
+        kotlinx.coroutines.withTimeoutOrNull(REVEAL_MS) {
+            androidx.compose.runtime.snapshotFlow { layout.intValue to touches?.intValue }
+                .takeWhile { it.second == touched }
+                .collect { reveal.bringIntoView() }
+        }
+    }
+    val lastAt = remember { arrayOf(androidx.compose.ui.geometry.Offset.Unspecified) }
     ServerUpdateRows(
         state = state,
         narrow = narrow,
@@ -85,9 +101,15 @@ internal fun ServerUpdateSection(narrow: Boolean) {
         onDismiss = c::dismiss,
         onFinish = c::finish,
         onNoteClear = c::clearStartNote,
-        modifier = Modifier.bringIntoViewRequester(reveal),
+        modifier = Modifier.bringIntoViewRequester(reveal).onGloballyPositioned {
+            val at = it.positionInRoot()
+            if (at != lastAt[0]) { lastAt[0] = at; layout.intValue++ }
+        },
     )
 }
+
+/** How long a reveal stays pending for the tab's content to settle. */
+private const val REVEAL_MS = 2_500L
 
 /** The rows for [state]: the goldens and behaviour tests draw this directly. */
 @Composable

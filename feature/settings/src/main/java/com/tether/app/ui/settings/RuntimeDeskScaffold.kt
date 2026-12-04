@@ -32,7 +32,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -189,7 +194,7 @@ private fun ExpandedRuntimeDesk(
             banner?.invoke()
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val detailWidth = maxWidth
-                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { detail(detailWidth) }
+                UserTouchScope { Box(Modifier.fillMaxSize().then(it).verticalScroll(rememberScrollState())) { detail(detailWidth) } }
             }
             footer?.let {
                 HorizontalRule()
@@ -255,6 +260,8 @@ private fun CompactRuntimeDesk(
     }
     val paneFocus = remember { FocusRequester() }
     val detailScroll = rememberScrollState()
+    val touches = remember { mutableIntStateOf(0) }
+    val touchCounter = Modifier.countUserTouches(touches)
     LaunchedEffect(effectiveLevel, selected, selectedEntity) { runCatching { paneFocus.requestFocus() } }
     LaunchedEffect(effectiveLevel, selected, selectedEntity) {
         if (effectiveLevel == RuntimeDeskLevel.Detail) detailScroll.scrollTo(0)
@@ -286,9 +293,10 @@ private fun CompactRuntimeDesk(
                 Modifier
                     .keepRuntimeDeskMounted(effectiveLevel == RuntimeDeskLevel.Detail)
                     .fillMaxSize()
+                    .then(touchCounter)
                     .verticalScroll(detailScroll),
             ) {
-                detail(detailWidth)
+                CompositionLocalProvider(LocalUserTouches provides touches) { detail(detailWidth) }
             }
         }
         footer?.let {
@@ -536,4 +544,22 @@ private fun HorizontalRule() {
 @Composable
 private fun VerticalRule() {
     Box(Modifier.fillMaxHeight().width(1.dp).background(LocalTetherTokens.current.line))
+}
+
+/** Counts the user's own presses and wheel moves in the tab (the initial pass, never consumed), so a reveal still settling gives way to a hand on the screen. */
+internal val LocalUserTouches = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableIntState?> { null }
+
+internal fun Modifier.countUserTouches(touches: androidx.compose.runtime.MutableIntState): Modifier = pointerInput(touches) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.type == PointerEventType.Press || e.type == PointerEventType.Scroll) touches.intValue++
+        }
+    }
+}
+
+@Composable
+private fun UserTouchScope(content: @Composable (Modifier) -> Unit) {
+    val touches = remember { mutableIntStateOf(0) }
+    CompositionLocalProvider(LocalUserTouches provides touches) { content(Modifier.countUserTouches(touches)) }
 }
