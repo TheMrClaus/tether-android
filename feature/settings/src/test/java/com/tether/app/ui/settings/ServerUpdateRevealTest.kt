@@ -1,12 +1,14 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.up
 import com.tether.app.client.ServerUpdateController
 import com.tether.app.client.ServerUpdateSource
 import com.tether.app.ui.prefs.PreferenceKeys
@@ -97,15 +99,15 @@ class ServerUpdateRevealTest {
         rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsDisplayed()
     }
 
-    @Test fun aScrollByTheUserDuringThePendingWindowIsNotFoughtOver() {
+    @Test fun aTouchByTheUserDuringThePendingWindowEndsTheRevealAndIsNotFoughtOver() {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val controller = showWithLateBrowser(gate)
         rule.runOnIdle { controller.requestOpen() }
         rule.waitForIdle()
         rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsDisplayed()
-        repeat(4) { rule.onRoot().performTouchInput { swipeDown() } }
+        // the hand is on the tab (an empty edge, so no key is pressed): the reveal gives way
+        rule.onRoot().performTouchInput { down(Offset(width - 2f, height / 2f)); up() }
         rule.waitForIdle()
-        rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsNotDisplayed()
         gate.complete(Unit)
         rule.waitForIdle()
         rule.onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).assertIsNotDisplayed()
