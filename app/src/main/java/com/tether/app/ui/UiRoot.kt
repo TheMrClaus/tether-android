@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tether.app.client.ConnectionState
 import com.tether.app.client.TetherClient
@@ -202,6 +203,13 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
     // Network changes are process-wide (ProcessNetworkWatch, wired in TetherApp): they reach the client
     // inside the background grace too, with no Activity.
 
+    // The server update is polled only while signed in and the activity is on screen; a return to the foreground reads at once.
+    val updateLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(configured, client, updateLifecycle) {
+        if (!configured) return@LaunchedEffect
+        updateLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { client.serverUpdate.run() }
+    }
+
     TetherTheme(mode = themeMode) {
         val tokens = LocalTetherTokens.current
         val phase = localNetwork.model.phase
@@ -222,6 +230,16 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                 )
             }
+            // The Tether server update (not this app's own update): a release is ready, or a run is going, done or failed.
+            val serverUpdate by client.serverUpdate.state.collectAsStateWithLifecycle()
+            val updateBanner = surface == RootSurface.Shell && mismatch == null && com.tether.app.ui.update.ServerUpdateBannerModel.of(serverUpdate) != null
+            if (updateBanner) {
+                com.tether.app.ui.update.ServerUpdateBanner(
+                    state = serverUpdate,
+                    onOpen = client.serverUpdate::requestOpen,
+                    modifier = Modifier.fillMaxWidth().then(if (denied) Modifier else Modifier.statusBarsPadding()),
+                )
+            }
             if (mismatch != null) {
                 CompatibilityBanner(
                     incompatibility = mismatch.incompatibility,
@@ -234,7 +252,7 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     .weight(1f)
                     .fillMaxWidth()
                     // A notice already cleared the status bar.
-                    .then(if (denied || mismatch != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+                    .then(if (denied || mismatch != null || updateBanner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
             ) {
                 val wizardUrl = setupUrl
                 if (needsSetup && wizardUrl != null) {

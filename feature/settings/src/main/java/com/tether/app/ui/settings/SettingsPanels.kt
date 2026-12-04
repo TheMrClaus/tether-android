@@ -430,6 +430,7 @@ private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBind
             }
             GitHubConnectionSection(github, narrow)
             BrowserRuntimeSection(browser, narrow, binding, view)
+            ServerUpdateSection(narrow)
         }
     }
 }

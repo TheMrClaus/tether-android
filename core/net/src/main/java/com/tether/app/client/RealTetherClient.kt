@@ -5523,6 +5523,20 @@ class RealTetherClient(
         }
     })
 
+    /** The Tether server update: one controller for the app run, over the same per-call (server, credential) read as [browserRuntime]. */
+    override val serverUpdate: ServerUpdateController = ServerUpdateController(
+        HttpServerUpdate(authHttp, authority = {
+            val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+            when {
+                base == null || credential == null -> FilesAuthority.SignedOut
+                blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+                else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+            }
+        }),
+        origin = { synchronized(lock) { baseUrlValue to credentialValue }.let { (base, credential) -> if (base == null || credential == null) null else serverOrigin(base.toString()) } },
+        scope = scope,
+    )
+
     /**
      * T8.4: the GitHub issues / pull requests reads, over [authHttp] with the same per-call (server,
      * credential) read as [githubConnection]; each call is made only when that server is the one the

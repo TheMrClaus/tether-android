@@ -855,6 +855,9 @@ interface TetherClient {
     /** Settings' Browser section: the server's browser runtime status (`GET /api/browser/runtime-status`), a read on a fixed route. The default refuses without touching the network. */
     val browserRuntime: BrowserRuntimeSource get() = BrowserRuntimeSource.Unavailable
 
+    /** The Tether server update (`/api/update*`, owner grade): the state the Settings section and the banner draw, and its calls. The default sends nothing. */
+    val serverUpdate: ServerUpdateController get() = ServerUpdateController.None
+
     /**
      * v171: one owner-grade named-browser-profile request on the main socket, answered by the reply carrying the same request id
      * (a refusal keeps the server's own sentence). Resolves with a refusal-shaped reply when the frame could not be sent or no

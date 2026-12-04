@@ -277,6 +277,17 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     var settingsRoute by rememberSaveable(stateSaver = com.tether.app.ui.settings.RuntimeDeskRoute.Saver) {
         mutableStateOf(com.tether.app.ui.settings.RuntimeDeskRoute.Root)
     }
+    // The app-level server update banner's key: Settings opens on Advanced's integrations, where the Tether server update is.
+    val serverUpdateOpens by vm.client.serverUpdate.openRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(serverUpdateOpens) {
+        if (vm.client.serverUpdate.takeOpenRequest()) {
+            settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute(
+                com.tether.app.ui.settings.RuntimeDeskDestinations.ServerIntegrations,
+                level = com.tether.app.ui.settings.RuntimeDeskLevel.Detail,
+            )
+            settingsOpen = true
+        }
+    }
     // ta-3e7: the Studio welcome's "Open workspace" (dashboard.tsx folderDialogRef), at shell level.
     var workspacePickerOpen by rememberSaveable { mutableStateOf(false) }
     // ta-coik.52 (overview.tsx 90fbb9f :24, :43-62): the filter choice is kept per server, as the web's

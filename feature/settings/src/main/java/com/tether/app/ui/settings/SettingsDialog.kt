@@ -282,7 +282,7 @@ fun SettingsScreen(
     // T8.2: the home "Browse folders" picker (settings-dialog.tsx 90fbb9f :2457-2480).
     val homePicker = remember(client) { HomeFolderPicker.of(client) }
     Box(Modifier.fillMaxSize()) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalHomeFolderPicker provides homePicker) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalHomeFolderPicker provides homePicker, LocalServerUpdate provides client.serverUpdate) {
             SettingsFrame(
                 prefs = prefs,
                 serverUrl = client.serverUrl,
