@@ -1,0 +1,415 @@
+package com.tether.app.client
+
+import java.time.Instant
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.OkHttpClient
+
+// ─────────────────────────────────────────────────────────────────────────────
+// "Tether server update": the app's twin of the web console's Update button (tether
+// components/update-badge.tsx, hooks/use-update-status.ts, lib/update-view.ts). Not the app's own
+// APK update (ReleaseCheck / CompatCopy.UPDATE_*): this installs a new Tether release ON THE SERVER.
+//   GET  /api/update          the check state, notes, `deployAvailable` and the deploy status
+//   POST /api/update/check    an on-demand refresh, answers the same document
+//   POST /api/update/deploy   {"expectSha": latest.sha} -> 202 {id} | 409 {code} | 400 | 403 | 500 | 502
+// All three are owner grade (lib/server/update-http.ts `requireOwnerGrade`: password / passkey / SSO /
+// the paired app's device token or app-passkey session). A refusal answers 403 with the server's own
+// sentence and is shown as such, never swallowed. Every call goes through [FixedRouteHttp]: a JSON POST
+// with no Origin / Sec-Fetch-Site, which the origin guard (lib/origin-guard.ts rule 3) accepts for a
+// cookie sign-in, and which a bearer-only request never meets at all (server.mjs, not ambient).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** `status.json`'s `state`. */
+enum class DeployState(val wire: String) {
+    Running("running"), Ok("ok"), Failed("failed"), RolledBack("rolled-back"), Refused("refused");
+
+    companion object {
+        fun of(wire: String?): DeployState? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** The deploy runner's status (the server's `projectStatus`); times are epoch milliseconds read from ISO strings. */
+data class UpdateDeploy(
+    val id: String,
+    val state: DeployState,
+    val phase: String,
+    val phaseIndex: Int,
+    val phaseCount: Int,
+    val version: String?,
+    val toSha: String?,
+    val startedAt: Long?,
+    val updatedAt: Long?,
+    val endedAt: Long?,
+    val drainInFlight: Int?,
+    val drainDeadline: Long?,
+    val message: String,
+    val reason: String?,
+    val productionTouched: Boolean,
+)
+
+enum class UpdatePending { Yes, No, Unknown }
+
+/** `GET /api/update`'s document, as much of it as the app draws. */
+data class UpdateDoc(
+    val enabled: Boolean,
+    val currentVersion: String?,
+    val currentSha: String?,
+    val latestSha: String?,
+    val latestVersion: String?,
+    val pending: UpdatePending,
+    val checkedAt: Long?,
+    val installedAhead: Boolean,
+    /** Absent from a server that predates the field: taken as true (the 409 `deploy_unavailable` still answers). */
+    val deployAvailable: Boolean,
+    /** The newest version's notes, flat, bounded. */
+    val notes: List<String>,
+    val deploy: UpdateDeploy?,
+) {
+    /** The app offers the Update key: the server can deploy, the install is a release, a newer one is waiting. */
+    val actionable: Boolean get() = enabled && deployAvailable && !installedAhead && pending == UpdatePending.Yes && latestSha != null
+}
+
+/** The runner's six steps (tether lib/update-view.ts `UPDATE_PHASES`; what scripts/tether-deploy.mjs writes). */
+object UpdatePhases {
+    val LABELS = listOf("Preparing", "Building", "Waiting for background work", "Restarting", "Verifying", "Done")
+    const val COUNT = 6
+    const val RESTARTING = 3
+    private val KEYS = listOf("preparing", "building", "draining", "restarting", "verifying", "done")
+    fun indexOfKey(key: String): Int = KEYS.indexOf(key).coerceAtLeast(0)
+    fun label(index: Int): String = LABELS[index.coerceIn(0, LABELS.lastIndex)]
+}
+
+/** What this install remembers about its own deploy: the run it started or saw running, the failure it already showed, and a launch not yet reported. */
+data class UpdateMemory(val trackedId: String? = null, val dismissedId: String? = null, val launched: Launch? = null) {
+    data class Launch(val id: String, val at: Long)
+}
+
+/** One of the web's five views (`UpdateView`). */
+sealed interface UpdateView {
+    data object Idle : UpdateView
+    data class Pending(val refused: Boolean) : UpdateView
+    data class Running(
+        val index: Int,
+        val count: Int,
+        val phase: String,
+        val startedAt: Long?,
+        val drainInFlight: Int?,
+        val drainDeadline: Long?,
+        val version: String?,
+        val runId: String,
+    ) : UpdateView
+    data class Done(val version: String?, val tookSec: Long?, val runId: String) : UpdateView
+    data class Failed(val title: String, val line: String, val runId: String) : UpdateView
+}
+
+object ServerUpdateRules {
+    /** A "running" status this old is a runner that died without a terminal write (web `RUNNING_STALE_MS`). */
+    const val RUNNING_STALE_MS = 30 * 60_000L
+
+    /** A launch the runner never reported on for this long is shown as not started (web `LAUNCH_SILENT_MS`). */
+    const val LAUNCH_SILENT_MS = 90_000L
+
+    private fun clean(s: String) = s.trim().replace(Regex("\\s+"), " ")
+    private fun sentence(s: String) = if (s.isEmpty()) "" else if (s.last() in ".!?") s else "$s."
+
+    /** tether lib/update-view.ts `deriveUpdateView` (no page-sha rule: the app has no page to reload). */
+    fun derive(doc: UpdateDoc?, memory: UpdateMemory, now: Long): UpdateView {
+        if (doc == null || !doc.enabled) return UpdateView.Idle
+        val d = doc.deploy
+        val pending = doc.pending == UpdatePending.Yes
+        val old = doc.currentVersion
+        if (d != null && d.state == DeployState.Running && (d.updatedAt == null || now - d.updatedAt < RUNNING_STALE_MS)) {
+            return UpdateView.Running(d.phaseIndex, d.phaseCount, d.phase, d.startedAt, d.drainInFlight, d.drainDeadline, d.version ?: doc.latestVersion, d.id)
+        }
+        val launched = memory.launched
+        if (launched != null && (d == null || d.id != launched.id)) {
+            if (now - launched.at < LAUNCH_SILENT_MS) {
+                return UpdateView.Running(0, UpdatePhases.COUNT, "preparing", launched.at, null, null, doc.latestVersion, launched.id)
+            }
+            return UpdateView.Failed("Update failed", "The update did not report back. Nothing changed${old?.let { "; still on $it" }.orEmpty()}.", launched.id)
+        }
+        if (d != null && d.state != DeployState.Running) {
+            if (d.state == DeployState.Refused && d.reason == "not-ancestor" && doc.latestSha != null && d.toSha == doc.latestSha && pending) return UpdateView.Pending(true)
+            if (memory.trackedId == d.id && memory.dismissedId != d.id) {
+                if (d.state == DeployState.Ok) {
+                    val took = if (d.startedAt != null && d.endedAt != null) maxOf(0L, Math.round((d.endedAt - d.startedAt) / 1000.0)) else null
+                    return UpdateView.Done(d.version, took, d.id)
+                }
+                val message = sentence(clean(d.message))
+                val nothing = if (d.state == DeployState.RolledBack || d.productionTouched) "" else " Nothing changed${old?.let { "; still on $it" }.orEmpty()}."
+                val title = if (d.state == DeployState.RolledBack) "Update failed, rolled back to ${old ?: "the previous version"}" else "Update failed"
+                return UpdateView.Failed(title, "$message$nothing".trim(), d.id)
+            }
+        }
+        return if (pending) UpdateView.Pending(false) else UpdateView.Idle
+    }
+}
+
+/** The words of the server-update surfaces (the web's own where it has them; named so they are never taken for the app's own update). */
+object ServerUpdateCopy {
+    const val TITLE = "Tether server update"
+    const val CAPTION = "Installs the newest Tether release on the server from here, as the web console's Update button does. This is not an update of this app."
+    const val RESTART_LINE = "Idle sessions keep running; busy ones restart and get a message. May wait up to 10 min for background work."
+    const val CHECKING = "Checking for a server update…"
+    const val CHECK = "Check now"
+    const val CHECKING_KEY = "Checking…"
+    const val CONFIRM_TITLE = "Update the server?"
+    const val CONFIRM = "Update now"
+    const val CANCEL = "Cancel"
+    const val DONE_KEY = "Done"
+    const val TRY_AGAIN = "Try again"
+    const val AHEAD = "This install runs unreleased code, so it can't update from here."
+    const val UNAVAILABLE = "This server can't update itself from the app: it is not running as a service."
+    const val REFUSED_CHANGES = "Can't update from here: the server has changes that are not on main."
+    const val SIGNED_OUT = "Signed out. Sign in again to see the server update."
+    const val UNREACHABLE = "Could not read the server update status."
+    const val RESTARTING = "Server restarting…"
+    const val RECONNECTING = "Reconnecting to the server…"
+    const val STAYS_OPEN = "You can leave this screen; the update keeps going on the server."
+    const val STALE_NOTE = "A newer version came out; this is the latest. Review it, then update."
+    const val BANNER_ACTION = "Review"
+    const val BANNER_ACTION_A11Y = "Open the Tether server update"
+    const val BANNER_VIEW = "View"
+    const val BANNER_VIEW_A11Y = "Open the Tether server update progress"
+    const val BANNER_DONE_A11Y = "Open the Tether server update result"
+
+    fun available(latest: String?) = if (latest != null) "Update available: $latest" else "Update available"
+    fun updateKey(latest: String?) = if (latest != null) "Update server to $latest" else "Update server"
+    fun upToDate(current: String?) = if (current != null) "Up to date: $current." else "Up to date."
+    fun youHave(current: String?) = if (current != null) "The server is on $current." else ""
+    fun updated(version: String?) = "Updated to ${version ?: "the new version"}"
+    fun nowOn(version: String?) = if (version != null) "The server is now on $version." else "The server restarted on the new version."
+    fun refusedSentence(text: String) = "The server refused this: ${LabelText.error(text).ifEmpty { "this sign-in cannot manage updates." }}"
+    fun cantStart(reason: String) = "Couldn't start the update: $reason."
+
+    /** The running view's one-line detail (`update-badge.tsx` UpdateWindow). */
+    fun detail(v: UpdateView.Running): String = when (v.index) {
+        0 -> "Checking this install and the new version."
+        1 -> if (v.version != null) "Building ${v.version} next to the running version." else "Building the new version next to the running one."
+        2 -> if (v.drainInFlight != null) {
+            "${v.drainInFlight} busy ${if (v.drainInFlight == 1) "session is" else "sessions are"} finishing background work." +
+                (v.drainDeadline?.let { " Waits until ${clock(it)} at most." } ?: "")
+        } else {
+            "Waiting for busy sessions to finish background work."
+        }
+        3 -> "The server drops for a moment and reconnects by itself."
+        4 -> "Checking that the new version is serving."
+        else -> "Finishing up."
+    }
+
+    private fun clock(at: Long): String {
+        val t = java.time.LocalTime.ofInstant(Instant.ofEpochMilli(at), java.time.ZoneId.systemDefault())
+        return "%02d:%02d".format(t.hour, t.minute)
+    }
+}
+
+// ───────────────────────────── the wire ─────────────────────────────
+
+/** The answer of one call. [Ok] carries the parsed value; the rest are the quiet outcomes the controller maps. */
+sealed interface UpdateReply<out T> {
+    data class Ok<T>(val value: T) : UpdateReply<T>
+
+    /** 404: a server from before the route. */
+    data object Unsupported : UpdateReply<Nothing>
+
+    /** No credential, or Tether's own 401. */
+    data object SignedOut : UpdateReply<Nothing>
+
+    /** 403 (owner grade, origin guard) or a sign-in gateway: [text] is the server's own sentence, or ours for a gateway. */
+    data class Refused(val code: Int, val text: String) : UpdateReply<Nothing>
+
+    /** Not reachable, a 5xx / 502 with no JSON, a body without the shape, another server than the screen's. */
+    data class Failed(val code: Int?) : UpdateReply<Nothing>
+}
+
+/** POST /api/update/deploy's answer: [status] with the server's [code] / [error], the new run's [id] (202), or the fresh target of a 409 `stale`. */
+data class DeployAnswer(
+    val status: Int,
+    val code: String?,
+    val error: String?,
+    val id: String?,
+    val latestSha: String?,
+    val latestVersion: String?,
+)
+
+interface ServerUpdateSource {
+    suspend fun document(origin: String): UpdateReply<UpdateDoc>
+    suspend fun check(origin: String): UpdateReply<UpdateDoc>
+    suspend fun deploy(origin: String, expectSha: String): UpdateReply<DeployAnswer>
+
+    object Unavailable : ServerUpdateSource {
+        override suspend fun document(origin: String): UpdateReply<UpdateDoc> = UpdateReply.SignedOut
+        override suspend fun check(origin: String): UpdateReply<UpdateDoc> = UpdateReply.SignedOut
+        override suspend fun deploy(origin: String, expectSha: String): UpdateReply<DeployAnswer> = UpdateReply.SignedOut
+    }
+
+    companion object {
+        const val PATH = "/api/update"
+        const val CHECK_PATH = "/api/update/check"
+        const val DEPLOY_PATH = "/api/update/deploy"
+        const val MAX_BODY_BYTES: Long = 256L * 1024L
+        const val CALL_TIMEOUT_MS: Long = 20_000L
+
+        /** The deploy POST re-reads the remote tip (git ls-remote) before it answers. */
+        const val DEPLOY_TIMEOUT_MS: Long = 40_000L
+    }
+}
+
+/** [ServerUpdateSource] over [FixedRouteHttp], with the client's per-call (server, credential) read. */
+class HttpServerUpdate(
+    http: OkHttpClient,
+    private val authority: () -> FilesAuthority,
+    maxBytes: Long = ServerUpdateSource.MAX_BODY_BYTES,
+    callTimeoutMs: Long = ServerUpdateSource.CALL_TIMEOUT_MS,
+    deployTimeoutMs: Long = ServerUpdateSource.DEPLOY_TIMEOUT_MS,
+) : ServerUpdateSource {
+    private val route = FixedRouteHttp(http, maxBytes, callTimeoutMs)
+    private val deployRoute = FixedRouteHttp(http, maxBytes, deployTimeoutMs)
+
+    override suspend fun document(origin: String): UpdateReply<UpdateDoc> =
+        call(route, origin, FixedRouteHttp.Method.GET, ServerUpdateSource.PATH, null, ServerUpdateJson::document)
+
+    override suspend fun check(origin: String): UpdateReply<UpdateDoc> =
+        call(route, origin, FixedRouteHttp.Method.POST, ServerUpdateSource.CHECK_PATH, null, ServerUpdateJson::document)
+
+    override suspend fun deploy(origin: String, expectSha: String): UpdateReply<DeployAnswer> =
+        call(
+            deployRoute, origin, FixedRouteHttp.Method.POST, ServerUpdateSource.DEPLOY_PATH,
+            JsonObject(mapOf("expectSha" to JsonPrimitive(expectSha))), ServerUpdateJson::deployAnswer,
+            answers = setOf(202, 400, 409, 413, 500, 502),
+        )
+
+    private suspend fun <T> call(
+        route: FixedRouteHttp,
+        origin: String,
+        method: FixedRouteHttp.Method,
+        path: String,
+        body: JsonObject?,
+        parse: (Int, JsonObject) -> T?,
+        answers: Set<Int> = setOf(200),
+    ): UpdateReply<T> =
+        when (val out = route.call(authority(), origin, method, path, body)) {
+            FixedRouteHttp.Outcome.SignedOut -> UpdateReply.SignedOut
+            FixedRouteHttp.Outcome.LocalNetworkBlocked -> UpdateReply.Failed(null)
+            is FixedRouteHttp.Outcome.OtherOrigin -> UpdateReply.Failed(null)
+            is FixedRouteHttp.Outcome.NotBuilt -> UpdateReply.Failed(null)
+            // A sign-in page answered instead of Tether: nothing was followed; the person is told so.
+            is FixedRouteHttp.Outcome.Blocked -> UpdateReply.Refused(out.code, "A sign-in page answered instead of Tether. Sign in again.")
+            is FixedRouteHttp.Outcome.Unreachable -> UpdateReply.Failed(null)
+            is FixedRouteHttp.Outcome.Answered -> answered(out, parse, answers)
+        }
+
+    private fun <T> answered(out: FixedRouteHttp.Outcome.Answered, parse: (Int, JsonObject) -> T?, answers: Set<Int>): UpdateReply<T> {
+        val json = out.json
+        val error = json?.let(DeviceSecurityJson::errorSentence)
+        return when {
+            out.code in answers -> json?.let { parse(out.code, it) }?.let { UpdateReply.Ok(it) } ?: UpdateReply.Failed(out.code)
+            out.code == 401 && out.jsonType -> UpdateReply.SignedOut
+            out.code == 404 -> UpdateReply.Unsupported
+            out.code == 403 -> UpdateReply.Refused(403, error.orEmpty())
+            else -> UpdateReply.Failed(out.code)
+        }
+    }
+}
+
+/** The tolerant, bounded read of the three answers: a field of the wrong type is absent; every string is cut before it is kept. */
+object ServerUpdateJson {
+    const val MAX_TEXT = 300
+    const val MAX_NOTES = 5
+    const val MAX_NOTE = 200
+
+    /** Null without a boolean `enabled`: not the route's answer (a gateway's `{"error": …}` at 200), so it never replaces a good document. */
+    fun document(@Suppress("UNUSED_PARAMETER") code: Int, o: JsonObject): UpdateDoc? {
+        val enabled = bool(o["enabled"]) ?: return null
+        val current = o["current"] as? JsonObject
+        val latest = o["latest"] as? JsonObject
+        val pending = when (bool(o["pending"])) {
+            true -> UpdatePending.Yes
+            false -> UpdatePending.No
+            null -> UpdatePending.Unknown
+        }
+        return UpdateDoc(
+            enabled = enabled,
+            currentVersion = string(current?.get("version"), 40)?.takeIf { it.isNotBlank() },
+            currentSha = string(current?.get("sha"), 64),
+            latestSha = string(latest?.get("sha"), 64)?.takeIf { it.isNotBlank() },
+            latestVersion = string(latest?.get("version"), 40)?.takeIf { it.isNotBlank() },
+            pending = pending,
+            checkedAt = long(o["checkedAt"]),
+            installedAhead = bool(o["installedAhead"]) == true,
+            deployAvailable = bool(o["deployAvailable"]) ?: true,
+            notes = (o["notes"] as? JsonArray).orEmpty().mapNotNull { string(it, MAX_NOTE)?.trim()?.takeIf { n -> n.isNotEmpty() } }.take(MAX_NOTES),
+            deploy = (o["deploy"] as? JsonObject)?.let(::deploy),
+        )
+    }
+
+    fun deploy(o: JsonObject): UpdateDeploy? {
+        val id = string(o["id"], 128) ?: return null
+        val state = DeployState.of(string(o["state"], 16)) ?: return null
+        val phase = string(o["phase"], 32).orEmpty()
+        val count = long(o["phaseCount"])?.takeIf { it > 0 }?.toInt() ?: UpdatePhases.COUNT
+        val index = (long(o["phaseIndex"])?.toInt() ?: UpdatePhases.indexOfKey(phase)).coerceIn(0, count - 1)
+        val drain = o["drain"] as? JsonObject
+        val inFlight = long(drain?.get("inFlight"))?.toInt()
+        return UpdateDeploy(
+            id = id,
+            state = state,
+            phase = phase,
+            phaseIndex = index,
+            phaseCount = count,
+            version = string(o["version"], 40),
+            toSha = string(o["toSha"], 64),
+            startedAt = iso(o["startedAt"]),
+            updatedAt = iso(o["updatedAt"]),
+            endedAt = iso(o["endedAt"]),
+            drainInFlight = inFlight,
+            drainDeadline = if (inFlight != null) iso(drain?.get("deadline")) else null,
+            message = string(o["message"], MAX_TEXT).orEmpty(),
+            reason = string(o["reason"], 64),
+            productionTouched = bool(o["productionTouched"]) == true,
+        )
+    }
+
+    /** Any JSON object is an answer; [DeployAnswer.status] and `code` say which. */
+    fun deployAnswer(status: Int, o: JsonObject): DeployAnswer {
+        val latest = o["latest"] as? JsonObject
+        return DeployAnswer(
+            status = status,
+            code = string(o["code"], 64),
+            error = string(o["error"], MAX_TEXT)?.takeIf { it.isNotBlank() },
+            id = string(o["id"], 128)?.takeIf { it.isNotBlank() },
+            latestSha = string(latest?.get("sha"), 64)?.takeIf { it.isNotBlank() },
+            latestVersion = string(latest?.get("version"), 40)?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun iso(element: JsonElement?): Long? {
+        val s = string(element, 40) ?: return null
+        return try { Instant.parse(s).toEpochMilli() } catch (_: Exception) { null }
+    }
+
+    private fun long(element: JsonElement?): Long? {
+        val p = element as? JsonPrimitive ?: return null
+        if (p.isString || p is JsonNull) return null
+        return p.content.toLongOrNull()
+    }
+
+    private fun string(element: JsonElement?, max: Int): String? {
+        val p = element as? JsonPrimitive ?: return null
+        if (!p.isString) return null
+        return TextCut.cut(p.content, max)
+    }
+
+    private fun bool(element: JsonElement?): Boolean? {
+        val p = element as? JsonPrimitive ?: return null
+        if (p.isString || p is JsonNull) return null
+        return when (p.content) {
+            "true" -> true
+            "false" -> false
+            else -> null
+        }
+    }
+}
