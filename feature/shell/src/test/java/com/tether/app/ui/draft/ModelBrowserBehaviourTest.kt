@@ -1,6 +1,9 @@
 package com.tether.app.ui.draft
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.tether.app.ui.components.TetherLayoutClass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -111,12 +114,60 @@ class ModelBrowserBehaviourTest {
 
     private fun formModel() = (composer.state.value.form["model"] as? JsStr)?.value.orEmpty()
 
+    /**
+     * The browser's OWN behaviour (the all-providers list, its search, retry, custom ids) is tested on [ModelBrowserFrame]
+     * over the draft model, unscoped: the launcher's Model trigger opens the scoped view (one account, no list; its own
+     * tests are below), so the list is no longer reachable from the sheet (W10d-A spec section 5, D2).
+     */
+    private var hostState: ModelBrowserState? = null
+
     private fun openBrowser() {
+        rule.setContent {
+            TetherTheme {
+                CompositionLocalProvider(LocalWindowInfo provides window) {
+                    val draft by composer.state.collectAsState()
+                    val catalog by client.providerCatalog.collectAsState()
+                    val live by client.providerCatalogLive.collectAsState()
+                    val state = androidx.compose.runtime.saveable.rememberSaveable(saver = ModelBrowserState.Saver) { ModelBrowserState(open = true) }
+                    hostState = state
+                    // The sheet draws on the socket it saw (linkEpoch) and a retry goes out on that one.
+                    val epoch by client.linkEpoch.collectAsState()
+                    val inputs = draftBrowserInputs(draft, if (live) catalog else null, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), System.currentTimeMillis())
+                    if (state.open) {
+                        ModelBrowserFrame(
+                            inputs, state,
+                            ModelBrowserActions(
+                                onSelect = { entryKey, modelId -> composer.selectProviderAndModel(entryKey, modelId); state.close() },
+                                onRetry = { key -> client.refreshProviders(key, epoch) },
+                                onAddModel = composer::addCustomModel,
+                                onRemoveModel = composer::removeCustomModel,
+                                onClose = state::close,
+                            ),
+                            TetherLayoutClass.Phone,
+                        )
+                    }
+                }
+            }
+        }
+        rule.runOnUiThread { vm.openDraft() }
+        awaitTag(ModelBrowserTags.Browser)
+    }
+
+    /** The real shell with the sheet open (the launcher's own path to the browser). */
+    private fun openSheet() {
         rule.setContent {
             TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { MainShell(vm, prefs) } }
         }
         rule.runOnUiThread { vm.openDraft() }
         awaitTag(DraftComposerTags.Sheet)
+    }
+
+    /** The launcher's way to a provider's models: the harness tile, the account card (when it has cards), the Model trigger. */
+    private fun openScopedBrowser(key: String) {
+        val provider = DraftFixtures.catalog.first { it.key == key }.provider
+        tap(com.tether.app.ui.draft.launcher.harnessTileTag(provider))
+        if (exists(com.tether.app.ui.draft.launcher.AccountCardsTags.card(key))) tap(com.tether.app.ui.draft.launcher.AccountCardsTags.card(key))
+        until("selected $key") { formKey() == key }
         tap(ModelBrowserTags.Chip)
         awaitTag(ModelBrowserTags.Browser)
     }
@@ -138,7 +189,7 @@ class ModelBrowserBehaviourTest {
     @Test
     fun theSearchCoversEveryModelAndAPickClosesTheBrowser() {
         openBrowser()
-        until("the chip says nothing is picked") { spoken(ModelBrowserTags.Chip).contains("Select model") }
+        assertEquals("nothing is picked yet", "", formModel())
         awaitTag(ModelBrowserTags.SearchAll)
         typeInto(ModelBrowserTags.SearchAll, "Model 2")
         // Every provider's "Model 2", from one search.
@@ -151,7 +202,6 @@ class ModelBrowserBehaviourTest {
         tap(ModelBrowserTags.row("codex", "m2"))
         awaitGone(ModelBrowserTags.Browser)
         until("the pick set the row and the model") { formKey() == "codex" && formModel() == "m2" }
-        until("the chip names it") { spoken(ModelBrowserTags.Chip).contains("Model 2") }
     }
 
     @Test
@@ -166,8 +216,13 @@ class ModelBrowserBehaviourTest {
         tap(ModelBrowserTags.Back)
         awaitTag(NEW_SESSION_ROW_TAG + "claude")
         until("the search was cleared") { rule.onNodeWithTag(ModelBrowserTags.SearchAll, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text == "" }
-        // Reopened after a pick, the browser starts on the picked row (resolveInitialModelBrowserView).
-        tap(NEW_SESSION_ROW_TAG + "personal")
+    }
+
+    /** Was the tail of the provider-view test: reopened after a pick, the browser starts on the picked row (now the scoped view). */
+    @Test
+    fun aReopenedBrowserStartsOnThePickedRow() {
+        openSheet()
+        openScopedBrowser("personal")
         tap(ModelBrowserTags.row("personal", "m2"))
         awaitGone(ModelBrowserTags.Browser)
         tap(ModelBrowserTags.Chip)
@@ -179,8 +234,8 @@ class ModelBrowserBehaviourTest {
 
     @Test
     fun thePickedRowAndModelRideTheCreate() {
-        openBrowser()
-        tap(NEW_SESSION_ROW_TAG + "work")
+        openSheet()
+        openScopedBrowser("work")
         tap(ModelBrowserTags.row("work", "m2"))
         awaitGone(ModelBrowserTags.Browser)
         until("picked") { formKey() == "work" && formModel() == "m2" }
@@ -282,8 +337,8 @@ class ModelBrowserBehaviourTest {
         val evilId = "x\u202Egpj.exe"
         val evilName = "\u202E" + "A".repeat(10_000)
         client.push(DraftFixtures.catalog.map { if (it.key == "claude") it.copy(label = "Claude\u2066\u202E (evil)", models = listOf(SessionModelOption(evilId, evilName))) else it })
-        openBrowser()
-        tap(NEW_SESSION_ROW_TAG + "claude")
+        openSheet()
+        openScopedBrowser("claude")
         val row = ModelBrowserTags.row("claude", evilId)
         awaitTag(row)
         val said = spoken(row)
@@ -310,9 +365,9 @@ class ModelBrowserBehaviourTest {
             client.consentOrigin.value = "https://other.test"
         }
         until("the draft is dropped") { formKey().isEmpty() }
-        rule.runOnUiThread { vm.openDraft() }
-        awaitTag(DraftComposerTags.Sheet)
-        tap(ModelBrowserTags.Chip)
+        // Reopened (the all view, as the proposal surface opens it): the pending list.
+        rule.runOnUiThread { hostState!!.openOn(client.providerCatalog.value, formKey()) }
+        awaitTag(ModelBrowserTags.Browser)
         awaitTag(NEW_SESSION_PENDING_TAG)
         awaitTag(NEW_SESSION_ROW_TAG + "claude")
         assertFalse("no profile row of the old server", exists(NEW_SESSION_ROW_TAG + "work") || exists(NEW_SESSION_ROW_TAG + "personal"))
@@ -354,15 +409,17 @@ class ModelBrowserBehaviourTest {
         assertTrue("claude's glyph is a terracotta tile", (claudeRow[BRAND_CLAUDE] ?: 0) > 400)
         val codexRow = colours(NEW_SESSION_ROW_TAG + "codex")
         assertTrue("codex's glyph is an ink tile", (codexRow[BRAND_INK] ?: 0) > 400)
-        typeInto(ModelBrowserTags.SearchAll, "Model 2")
-        awaitTag(ModelBrowserTags.row("codex", "m2"))
-        tap(ModelBrowserTags.row("codex", "m2"))
-        awaitGone(ModelBrowserTags.Browser)
-        until("the chip names it") { spoken(ModelBrowserTags.Chip).contains("Model 2") }
+    }
+
+    /** The old chip's glyph (spec section 5: the Model trigger carries no logo) is now the harness tile's: the brand tile on the strip. */
+    @Test
+    fun theHarnessTileCarriesTheBrandTile() {
+        openSheet()
+        awaitTag(com.tether.app.ui.draft.launcher.harnessTileTag("codex"))
         rule.waitForIdle()
-        val chip = colours(ModelBrowserTags.Chip)
-        assertTrue("the chip's glyph is an ink tile", (chip[BRAND_INK] ?: 0) > 400)
-        assertTrue("with a paper mark", (chip[BRAND_PAPER] ?: 0) > 0)
+        val tile = colours(com.tether.app.ui.draft.launcher.harnessTileTag("codex"))
+        assertTrue("codex's tile has an ink glyph tile: ${tile.entries.sortedByDescending { it.value }.take(5)}", (tile[BRAND_INK] ?: 0) > 100)
+        assertTrue("with a paper mark", (tile[BRAND_PAPER] ?: 0) > 0)
     }
 
     private companion object {

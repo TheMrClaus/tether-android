@@ -63,9 +63,9 @@ abstract class DraftDialogBandBase(private val width: Int) {
             assert(sheet.bottom.value < root.bottom.value - 1f) { "a centred card does not touch the window's foot: $sheet in $root" }
             rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
         }
-        // The title's inset from the sheet's edge: the inner metrics, keyed at 48rem.
+        // The title follows the Close target (spec section 2): bar padding (4 / 12dp, keyed at 48rem) + the 48dp target + a 4dp gap.
         val title = rule.onAllNodesWithText(DRAFT_TITLE)[0].getBoundsInRoot()
-        assertEquals("title inset", if (width < 768) 16f else 24f, title.left.value - sheet.left.value, 0.5f)
+        assertEquals("title inset", if (width < 768) 56f else 64f, title.left.value - sheet.left.value, 0.5f)
     }
 }
 
@@ -80,8 +80,8 @@ abstract class DraftDialogBandBase(private val width: Int) {
 
 /**
  * The docked sheet's keyboard and nav-bar handling is the docked sheet's: with the keyboard up (and a 3-button
- * nav bar) the card above 640 keeps the web's 12 dp composer padding and 96 dp message well, and the sheet at
- * 640 keeps its docked values (space-sm over the keyboard, a 44 dp well, max(12, nav bar) without one).
+ * nav bar) the card above 640 keeps the web's 12 dp composer padding and the sheet at 640 keeps its docked values
+ * (space-sm over the keyboard, max(12, nav bar) without one). W10d-A: the prompt field is two lines (48 dp) in every case.
  */
 abstract class DraftDockInsetBase(private val keyboard: Dp, private val nav: Dp) {
     @get:Rule val rule = createComposeRule()
@@ -128,7 +128,7 @@ class DraftDockInsets700Test : DraftDockInsetBase(keyboard = 300.dp, nav = 48.dp
     @Test fun theCentredCardKeepsTheWebsPaddingAndWell() {
         val (bottomPadding, well) = measure()
         assertEquals("composer bottom padding (space-md)", 12f, bottomPadding, 0.5f)
-        assertEquals("message well min-height", 96f, well, 0.5f)
+        assertEquals("prompt field: two lines", 48f, well, 0.5f)
     }
 }
 
@@ -138,7 +138,7 @@ class DraftDockInsets640Test : DraftDockInsetBase(keyboard = 300.dp, nav = 48.dp
     @Test fun theDockedSheetKeepsItsDockedValues() {
         val (bottomPadding, well) = measure()
         assertEquals("space-sm over the keyboard", 8f, bottomPadding, 0.5f)
-        assertEquals("a 44 dp well with the keyboard up", 44f, well, 0.5f)
+        assertEquals("prompt field: two lines with the keyboard up", 48f, well, 0.5f)
     }
 }
 
@@ -149,7 +149,7 @@ class DraftDockNavInset640Test : DraftDockInsetBase(keyboard = 0.dp, nav = 48.dp
     @Test fun theDockedSheetClearsTheNavBar() {
         val (bottomPadding, well) = measure()
         assertEquals("max(space-md, nav bar)", 48f, bottomPadding, 0.5f)
-        assertEquals(96f, well, 0.5f)
+        assertEquals("prompt field: two lines", 48f, well, 0.5f)
     }
 }
 

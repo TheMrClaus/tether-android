@@ -131,8 +131,8 @@ class GitHubWorkDialogBehaviourTest {
         // ta-y3dw: the visible labels are short, the accessible names stay whole (the label rides as the node's text for voice control).
         fun shown(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
-        assertEquals("GH issues", shown(GitHubWorkTags.IssuesButton))
-        assertEquals("PR", shown(GitHubWorkTags.PullRequestsButton))
+        assertEquals("Issues", shown(GitHubWorkTags.IssuesButton))
+        assertEquals("PRs", shown(GitHubWorkTags.PullRequestsButton))
         tap(GitHubWorkTags.PullRequestsButton)
         awaitTag(GitHubWorkTags.Dialog)
         rule.onNodeWithTag(GitHubWorkTags.tab(GitHubWorkTab.PullRequests), useUnmergedTree = true).assertIsSelected()

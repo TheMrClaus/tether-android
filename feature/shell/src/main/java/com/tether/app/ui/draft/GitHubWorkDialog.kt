@@ -1,6 +1,11 @@
 package com.tether.app.ui.draft
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -100,14 +105,32 @@ object GitHubWorkTags {
 
 /** draft-composer.tsx :347-355 / github-work-dialog.tsx :171-193: the two buttons, `disabled={disabled || !cwd}`. */
 @Composable
-internal fun GitHubWorkButtons(cwd: String, creating: Boolean, onOpen: (GitHubWorkTab) -> Unit) {
+internal fun GitHubWorkButtons(
+    cwd: String,
+    creating: Boolean,
+    /** The visible words; the accessible names stay [GitHubWorkCopy.ISSUES_BUTTON] / [GitHubWorkCopy.PULL_REQUESTS_BUTTON]. */
+    issuesLabel: String = GitHubWorkCopy.ISSUES_BUTTON_SHORT,
+    pullRequestsLabel: String = GitHubWorkCopy.PULL_REQUESTS_BUTTON_SHORT,
+    /** The launcher's footer: the same two buttons as 44dp bordered rects (radius md, 1dp `line`), one height with Launch. */
+    footer: Boolean = false,
+    onOpen: (GitHubWorkTab) -> Unit,
+) {
     val enabled = !creating && cwd.isNotEmpty()
+    if (footer) {
+        val t = LocalTetherTokens.current
+        val mark = if (t.skin.isDark) Color.White else Color.Black
+        Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalAlignment = Alignment.CenterVertically) {
+            FooterGitHubButton(issuesLabel, GitHubWorkCopy.ISSUES_BUTTON, BrandMarks.GitHub, mark, enabled, GitHubWorkTags.IssuesButton) { onOpen(GitHubWorkTab.Issues) }
+            FooterGitHubButton(pullRequestsLabel, GitHubWorkCopy.PULL_REQUESTS_BUTTON, TetherIcons.GitPullRequest, Color.Unspecified, enabled, GitHubWorkTags.PullRequestsButton) { onOpen(GitHubWorkTab.PullRequests) }
+        }
+        return
+    }
     // ta-y3dw: one group (both open the same dialog, on different tabs): short visible labels, the full names
     // stay the accessible names; the GitHub mark is white on a dark skin, black on a light one.
     val mark = if (LocalTetherTokens.current.skin.isDark) Color.White else Color.Black
     Row(horizontalArrangement = Arrangement.spacedBy(LocalTetherTokens.current.css.spaceXs), verticalAlignment = Alignment.CenterVertically) {
         ControlPill(
-            label = GitHubWorkCopy.ISSUES_BUTTON_SHORT,
+            label = issuesLabel,
             enabled = enabled,
             contentDescription = GitHubWorkCopy.ISSUES_BUTTON,
             onClick = { onOpen(GitHubWorkTab.Issues) },
@@ -120,7 +143,7 @@ internal fun GitHubWorkButtons(cwd: String, creating: Boolean, onOpen: (GitHubWo
             testTag = GitHubWorkTags.IssuesButton,
         )
         ControlPill(
-            label = GitHubWorkCopy.PULL_REQUESTS_BUTTON_SHORT,
+            label = pullRequestsLabel,
             enabled = enabled,
             contentDescription = GitHubWorkCopy.PULL_REQUESTS_BUTTON,
             onClick = { onOpen(GitHubWorkTab.PullRequests) },
@@ -132,6 +155,36 @@ internal fun GitHubWorkButtons(cwd: String, creating: Boolean, onOpen: (GitHubWo
             modifier = Modifier.widthIn(min = 48.dp),
             testTag = GitHubWorkTags.PullRequestsButton,
         )
+    }
+}
+
+/** One footer button (spec §7: secondary, glyph + word, 44dp): the pill's spoken name, visible text and click label, drawn as a bordered rect. */
+@Composable
+private fun FooterGitHubButton(label: String, name: String, icon: ImageVector, tint: Color, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val t = LocalTetherTokens.current
+    val shape = RoundedCornerShape(t.radiusMd)
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .widthIn(min = 48.dp)
+            .alpha(if (enabled) 1f else 0.5f)
+            .clip(shape)
+            .background(t.graphite)
+            .border(1.dp, t.line, shape)
+            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = name
+                text = androidx.compose.ui.text.AnnotatedString(label)
+                if (!enabled) disabled() else onClick(name) { onClick(); true }
+                testTagProperty = tag
+            }
+            .padding(horizontal = t.css.spaceMd),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+    ) {
+        Icon(icon, contentDescription = null, tint = if (tint == Color.Unspecified) t.white else tint, modifier = Modifier.size(16.dp))
+        Text(label, color = t.white, style = LocalTetherTypography.current.body.copy(fontSize = 14.sp, fontWeight = FontWeight(600)), maxLines = 1)
     }
 }
 

@@ -67,6 +67,9 @@ enum class BrowserShot(val id: String) {
     Settings("model-browser-settings"),
     Empty("model-browser-empty"),
     Letter("model-browser-letter"),
+
+    /** The launcher's browser: an account card picked, then the Model trigger: only that account's models, no list to go back to. */
+    Scoped("model-browser-scoped"),
 }
 
 /** ta-coik.49: a harness with no verified mark (the letter fallback), offered beside the fixtures. */
@@ -97,21 +100,6 @@ enum class OptionsShot(val id: String) {
 
     /** Reasonix with YOLO picked: the pill and the hub trigger take the warning tone and the word YOLO. */
     ReasonixYolo("draft-options-reasonix-yolo"),
-}
-
-/**
- * ta-xki: the phone's settings sheet over the draft. `hub` = Claude's (Model, Effort High, Mode Auto);
- * `codex-mode` = Codex's three presets; `opencode-mode` = Build / Plan and the Auto row, Auto on.
- */
-enum class SettingsShot(val id: String, val options: OptionsShot, val view: DraftSettingsView) {
-    Hub("draft-settings-hub", OptionsShot.Claude, DraftSettingsView.Root),
-    CodexMode("draft-settings-codex-mode", OptionsShot.Codex, DraftSettingsView.Mode),
-    OpencodeMode("draft-settings-opencode-mode", OptionsShot.Opencode, DraftSettingsView.Mode),
-    HubNone("draft-settings-hub-none", OptionsShot.ClaudeNone, DraftSettingsView.Root),
-    HubGap("draft-settings-hub-gap", OptionsShot.ClaudeGap, DraftSettingsView.Root),
-    HubReasonix("draft-settings-hub-reasonix", OptionsShot.Reasonix, DraftSettingsView.Root),
-    HubReasonixYolo("draft-settings-hub-reasonix-yolo", OptionsShot.ReasonixYolo, DraftSettingsView.Root),
-    ApprovalsReasonixYolo("draft-settings-approvals-reasonix-yolo", OptionsShot.ReasonixYolo, DraftSettingsView.Approvals),
 }
 
 enum class DraftShot(val id: String) {
@@ -207,13 +195,21 @@ private class Seed(shot: DraftShot, val browser: BrowserShot? = null, val option
         state = model.state.value.let { if (shot == DraftShot.Error) it.copy(error = REFUSAL) else it }
     }
 
-    fun browserInputs() = draftBrowserInputs(state, client.providerCatalog.value, client.providers.value, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), NOW)
+    fun browserInputs() = draftBrowserInputs(
+        state,
+        client.providerCatalog.value,
+        client.providers.value,
+        com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US),
+        NOW,
+        scopeKey = if (browser == BrowserShot.Scoped) "work" else null,
+    )
 
     fun browserState() = when (browser) {
         BrowserShot.Provider -> ModelBrowserState(open = true, view = BrowserView.Provider("work"))
         BrowserShot.Error -> ModelBrowserState(open = true, view = BrowserView.Provider("codex"))
         BrowserShot.Settings -> ModelBrowserState(open = true, view = BrowserView.Provider("claude"), settingsOpen = true)
         BrowserShot.Letter -> ModelBrowserState(open = true, view = BrowserView.Provider("acp"))
+        BrowserShot.Scoped -> ModelBrowserState().also { it.openOn(browserInputs().entries, "work") }
         else -> ModelBrowserState(open = true)
     }
 
@@ -244,21 +240,6 @@ private val failingActions = DraftSheetActions(
     onSelectEffort = { noSend("pick an effort") },
     onSelectMode = { _, _ -> noSend("pick a mode") },
     onToggleAuto = { noSend("toggle Auto") },
-    onOpenSettings = { noSend("open the settings sheet") },
-)
-
-private val failingSettingsActions = DraftSettingsActions(
-    browser = ModelBrowserActions(
-        onSelect = { _, _ -> noSend("pick a model") },
-        onRetry = { noSend("retry") },
-        onAddModel = { _, _ -> noSend("add a model") },
-        onRemoveModel = { _, _ -> noSend("remove a model") },
-        onClose = { noSend("close the browser") },
-    ),
-    onSelectEffort = { noSend("pick an effort") },
-    onSelectMode = { _, _ -> noSend("pick a mode") },
-    onToggleAuto = { noSend("toggle Auto") },
-    onClose = { noSend("close the sheet") },
 )
 
 private fun launchingSlots(phone: Boolean, seed: Seed): PhoneShellSlots {
@@ -288,14 +269,13 @@ fun ComposeContentTestRule.snapDraft(
     name: String,
     browser: BrowserShot? = null,
     options: OptionsShot? = null,
-    settings: SettingsShot? = null,
     /** T8.4: drawn over the sheet (the GitHub dialog's shots). */
     overlay: (@Composable () -> Unit)? = null,
     /** ta-ny88: the file's size word when it is not the phone/tablet pair (the 640/641/700 band shots). */
     size: String? = null,
 ) {
     mainClock.autoAdvance = false
-    val seed = Seed(shot, browser, options ?: settings?.options)
+    val seed = Seed(shot, browser, options)
     val layout = if (phone) TetherLayoutClass.Phone else TetherLayoutClass.Expanded
     setContent {
         val shell: @Composable () -> Unit = {
@@ -313,15 +293,7 @@ fun ComposeContentTestRule.snapDraft(
                     ) {
                         DraftComposerFrame(seed.inputs(), failingActions, layout = layout)
                         when {
-                            // ta-xki: below 64rem the model chip opens the settings sheet on the browser.
-                            browser != null && phone -> DraftSettingsFrame(
-                                seed.inputs(),
-                                DraftSettingsState(open = true, view = DraftSettingsView.Model, browser = seed.browserState()),
-                                failingSettingsActions,
-                                layout,
-                            )
                             browser != null -> ModelBrowserFrame(seed.browserInputs(), seed.browserState(), failingBrowserActions, layout)
-                            settings != null -> DraftSettingsFrame(seed.inputs(), DraftSettingsState(open = true, view = settings.view), failingSettingsActions, layout)
                         }
                         overlay?.invoke()
                     }
@@ -455,21 +427,6 @@ class DraftOptionsExpandedScreenshotTest(private val shot: OptionsShot, private 
     }
 }
 
-/** ta-xki: the phone's settings sheet (hub, Codex presets, opencode with Auto) × both Studio skins. */
-@RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(qualifiers = "w412dp-h915dp-420dpi")
-class DraftSettingsPhoneScreenshotTest(private val shot: SettingsShot, private val skin: TetherSkin) {
-    @get:Rule val rule = createComposeRule()
-
-    @Test fun sheet() = rule.snapDraft(DraftShot.Empty, skin, phone = true, shot.id, settings = shot)
-
-    companion object {
-        @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = SettingsShot.entries.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
-    }
-}
-
 /** ta-xki, PLAN §4: 1.3× font scale on a phone: Claude's trigger row and the settings hub. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", fontScale = 1.3f)
@@ -477,14 +434,13 @@ class DraftOptionsFontScaleScreenshotTest(private val shot: String, private val 
     @get:Rule val rule = createComposeRule()
 
     @Test fun options() = when (shot) {
-        "options" -> rule.snapDraft(DraftShot.Empty, skin, phone = true, "${OptionsShot.Claude.id}-font-1.3x", options = OptionsShot.Claude)
-        else -> rule.snapDraft(DraftShot.Empty, skin, phone = true, "${SettingsShot.Hub.id}-font-1.3x", settings = SettingsShot.Hub)
+        else -> rule.snapDraft(DraftShot.Empty, skin, phone = true, "${OptionsShot.Claude.id}-font-1.3x", options = OptionsShot.Claude)
     }
 
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = listOf("options", "settings").flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+        fun params(): List<Array<Any>> = listOf("options").flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }
 

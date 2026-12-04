@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 class DraftStateSaversTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun theBrowserAndTheSettingsSheetRoundTripTheirTypedState() {
+    @Test fun theBrowserRoundTripsItsTypedState() {
         val scope = SaverScope { true }
         val browser = ModelBrowserState(open = true, view = BrowserView.Provider("claude"), search = "opus", settingsOpen = true, addDraft = "my-model")
         val back = with(ModelBrowserState.Saver) { restore(scope.save(browser)!!)!! }
@@ -30,14 +30,6 @@ class DraftStateSaversTest {
         assertEquals("opus", back.search)
         assertTrue(back.settingsOpen)
         assertEquals("my-model", back.addDraft)
-
-        val sheet = DraftSettingsState(open = true, view = DraftSettingsView.Effort, entry = DraftSettingsView.Root, search = "son", browser = ModelBrowserState(addDraft = "x", view = BrowserView.All))
-        val sheetBack = with(DraftSettingsState.Saver) { restore(scope.save(sheet)!!)!! }
-        assertEquals(DraftSettingsView.Effort, sheetBack.view)
-        assertEquals(DraftSettingsView.Root, sheetBack.entry)
-        assertEquals("son", sheetBack.search)
-        assertEquals("x", sheetBack.browser.addDraft)
-        assertEquals(BrowserView.All, sheetBack.browser.view)
     }
 
     @Test fun aRotationKeepsTheBrowsersSearch() {
