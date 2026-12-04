@@ -35,7 +35,9 @@ class ServerUpdateBehaviourTest {
     private fun show(state: ServerUpdateState, confirming: Boolean = false) {
         compose.setContent {
             TetherTheme(ThemeMode.Dark) {
-                ServerUpdateRows(state, narrow = true, onCheck = { checks++ }, onStart = { starts++ }, onDismiss = { dismissed = it }, onFinish = { finished++ }, confirming = confirming)
+                androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowsStack provides false) {
+                    ServerUpdateRows(state, narrow = true, onCheck = { checks++ }, onStart = { starts++ }, onDismiss = { dismissed = it }, onFinish = { finished++ }, confirming = confirming)
+                }
             }
         }
         compose.waitForIdle()

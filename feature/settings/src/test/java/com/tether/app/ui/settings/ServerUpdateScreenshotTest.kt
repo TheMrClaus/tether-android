@@ -40,7 +40,7 @@ abstract class ServerUpdateShotBase(private val shot: ServerUpdateShot, private 
         rule.mainClock.autoAdvance = false
         rule.setContent {
             TetherTheme(skin.mode) {
-                CompositionLocalProvider(LocalReducedMotion provides true) {
+                CompositionLocalProvider(LocalReducedMotion provides true, LocalSettingsRowsStack provides false) {
                     Box(Modifier.background(LocalTetherTokens.current.mineral).padding(horizontal = 18.dp)) {
                         ServerUpdateRows(shot.state, narrow = size == "phone", confirming = shot.confirming)
                     }
