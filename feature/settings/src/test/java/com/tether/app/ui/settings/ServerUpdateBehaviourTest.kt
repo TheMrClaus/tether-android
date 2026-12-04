@@ -54,9 +54,7 @@ class ServerUpdateBehaviourTest {
         compose.waitForIdle()
     }
 
-    private fun SemanticsNodeInteraction.getBoundsInRoot() = fetchSemanticsNode().boundsInRoot.let { b ->
-        androidx.compose.ui.unit.DpRect(androidx.compose.ui.unit.Dp(b.left), androidx.compose.ui.unit.Dp(b.top), androidx.compose.ui.unit.Dp(b.right), androidx.compose.ui.unit.Dp(b.bottom))
-    }
+    private fun SemanticsNodeInteraction.getBoundsInRoot() = fetchSemanticsNode().boundsInRoot
 
     private fun tag(t: String): SemanticsNodeInteraction = compose.onNodeWithTag(t, useUnmergedTree = true)
     private fun exists(t: String) = compose.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -153,9 +151,9 @@ class ServerUpdateBehaviourTest {
         val yes = tag(ServerUpdateTags.ConfirmKey).getBoundsInRoot()
         val no = tag(ServerUpdateTags.Cancel).getBoundsInRoot()
         // half each, edge to edge with the row's own text column, 8 dp between
-        assertEquals(yes.width.value, no.width.value, 1f)
-        assertEquals(text.right.value, no.right.value, 1f)
-        assertEquals(text.left.value, yes.left.value, 1f)
+        assertEquals(yes.width, no.width, 1f)
+        assertEquals(text.right, no.right, 1f)
+        assertEquals(text.left, yes.left, 1f)
     }
 
     @Test fun doneNamesTheNewVersionAndTheKeyAcknowledges() {
