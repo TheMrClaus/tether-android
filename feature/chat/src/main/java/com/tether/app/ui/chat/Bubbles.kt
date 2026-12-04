@@ -123,8 +123,23 @@ internal fun bubbleLook(t: TetherTokens, type: TetherTypography, user: Boolean, 
 }
 
 @Composable
-internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, shrinkToFit: Boolean = true, content: @Composable () -> Unit) {
+internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, shrinkToFit: Boolean = true, footer: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart) {
+        if (footer != null) {
+            // The agent footer sits at the message column's right edge for any reply length: the column is the
+            // full width, the content inside stays as wide as its widest line, and the footer row spans the column.
+            Column(
+                Modifier
+                    .maxWidthFraction(look.maxFraction)
+                    .cssSurface(look.shape, background = look.background, border = look.border, shadows = look.shadows)
+                    .padding(look.border?.width ?: 0.dp)
+                    .padding(look.padding),
+            ) {
+                Column(if (shrinkToFit) Modifier.widthMaxContent() else Modifier) { content() }
+                footer()
+            }
+            return@Box
+        }
         Column(
             Modifier
                 .maxWidthFraction(look.maxFraction)
@@ -256,7 +271,9 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
     val look = bubbleLook(t, type, user = false, phone = currentLayoutClass() == TetherLayoutClass.Phone)
     val done = block.done == true
     val onIntrinsic = LocalStreamingTextObserver.current
-    BubbleBox(look, alignEnd = false, modifier, shrinkToFit = done) {
+    val label = if (done) timeLabel else ""
+    val footer: (@Composable () -> Unit)? = if (label.isNotEmpty()) ({ MessageFooter(label, look.ink, copyText = copyText) }) else null
+    BubbleBox(look, alignEnd = false, modifier, shrinkToFit = done, footer = footer) {
         if (text.isNotEmpty()) {
             if (done) {
                 val blocks = remember(text) { parseMarkdown(text) }
@@ -288,8 +305,6 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
                 )
             }
         }
-        val label = if (done) timeLabel else ""
-        if (label.isNotEmpty()) MessageFooter(label, look.ink, copyText = copyText)
     }
 }
 

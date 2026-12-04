@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,12 +44,12 @@ class MessageFooterTest {
 
     private fun px(v: Float) = v / dp
 
-    @Test fun t1_alignment_agentAndUserTimeBothAtBubbleContentEnd() {
+    @Test fun t1_alignment_userAtBubbleEnd_agentAtColumnRightEdge() {
         rule.setContent {
             ChatHost(TetherSkin.Studio) {
-                Column {
+                Column(Modifier.fillMaxWidth().testTag("message-column")) {
                     UserBubble(userBlock, timeLabel = "02:00", attribution = null, copyText = userBlock.text)
-                    AgentBubble(TurnBlock("t1:m1", "message", text = "Agent reply words", done = true), timeLabel = "03:00", copyText = "Agent reply words")
+                    AgentBubble(TurnBlock("t1:m1", "message", text = "Hello", done = true), timeLabel = "03:00", copyText = "Hello")
                 }
             }
         }
@@ -56,10 +57,12 @@ class MessageFooterTest {
         val userText = rule.onNodeWithText("Please run the whole suite now.").fetchSemanticsNode().boundsInRoot
         val userTime = rule.onNodeWithText("02:00").fetchSemanticsNode().boundsInRoot
         assertEquals("user time right edge = bubble content end", px(userText.right), px(userTime.right), 0.5f)
-        val agentText = rule.onNodeWithText("Agent reply words").fetchSemanticsNode().boundsInRoot
+        val agentText = rule.onNodeWithText("Hello").fetchSemanticsNode().boundsInRoot
+        val column = rule.onNodeWithTag("message-column").fetchSemanticsNode().boundsInRoot
         val agentTime = rule.onNodeWithText("03:00").fetchSemanticsNode().boundsInRoot
-        assertEquals("agent time right edge = bubble content end (same as the user's)", px(agentText.right), px(agentTime.right), 0.5f)
-        assertTrue("agent time is not at the text start", px(agentTime.left) > px(agentText.left) + 4f)
+        // CHANGED (was: agent time right edge = text end): a one-word reply's footer sits at the message column's right edge.
+        assertEquals("agent time right edge = message column right edge", px(column.right), px(agentTime.right), 0.5f)
+        assertTrue("a one-word reply's text ends well before the column edge", px(column.right) - px(agentText.right) > 40f)
         val agentCopy = rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG))[1].fetchSemanticsNode().boundsInRoot
         val userCopy = rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG))[0].fetchSemanticsNode().boundsInRoot
         assertTrue("agent order is Copy then time", agentCopy.center.x < agentTime.center.x)
