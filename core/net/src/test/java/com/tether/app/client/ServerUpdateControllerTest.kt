@@ -189,8 +189,8 @@ class ServerUpdateControllerTest {
 
     // ── start: every reply the web maps ──
 
-    private suspend fun TestScope.startWith(reply: UpdateReply<DeployAnswer>): Pair<ServerUpdateController, Scripted> {
-        val src = Scripted(listOf(ok(ServerUpdateFixtures.doc())), reply)
+    private suspend fun TestScope.startWith(reply: UpdateReply<DeployAnswer>, checkReply: UpdateReply<UpdateDoc>? = null): Pair<ServerUpdateController, Scripted> {
+        val src = Scripted(listOf(ok(ServerUpdateFixtures.doc())), reply).also { it.checkReply = checkReply }
         val c = controller(src)
         backgroundScope.launch { c.run() }
         runCurrent()
@@ -218,7 +218,7 @@ class ServerUpdateControllerTest {
     }
 
     @Test fun aStaleAnswerShowsTheNewTargetAndNothingStarts() = runTest {
-        val (c, _) = startWith(ans(409, "stale", sha = "c".repeat(40), ver = "v0.2.8"))
+        val (c, _) = startWith(ans(409, "stale", sha = "c".repeat(40), ver = "v0.2.8"), checkReply = ok(ServerUpdateFixtures.doc(latest = "v0.2.8")))
         assertEquals("v0.2.8", c.state.value.doc!!.latestVersion)
         assertEquals(ServerUpdateCopy.STALE_NOTE, c.state.value.startNote)
         assertTrue(c.state.value.view is UpdateView.Pending)
