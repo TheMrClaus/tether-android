@@ -8,8 +8,6 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import com.tether.app.client.ClaudeAccount
@@ -636,7 +634,7 @@ fun ComposeContentTestRule.snapSettings(
     mainClock.advanceTimeBy(600)
     waitForIdle()
     if (shot.pressUpdate) {
-        onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).performScrollTo().performClick()
+        onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
         mainClock.advanceTimeBy(600)
         waitForIdle()
     }
