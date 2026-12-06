@@ -59,6 +59,9 @@ exits 13, so re-read instead of retrying.
 <!-- app-orchestration:begin (managed by ~/bin/game-orchestration --fleet app — do not edit by hand) -->
 ## Orchestration
 
+Address the owner as **Lord Claus** or **Your Lordship** in every message, report and
+handover.
+
 A run has one lead. Claim the run with `~/bin/lead-lock` before dispatch. The lead plans and integrates. A maker delivers one bounded piece and a different actor verifies it. Outside a run the lead may make one small single-file edit under routing rule 3.
 
 Leads dispatch pinned repo roles by name. Started in Codex? Use the owner's model and dispatch Codex agents only, preserving role duties and independence. Give each lane its task ID, Goal, Done and Return when. Commit by explicit path. Twice-failed problems and night decisions go to `advisor` (routing rule 11).

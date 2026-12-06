@@ -49,5 +49,6 @@ Context limits (W = window): lead soft min(200k, 0.60 x W) = drain and checkpoin
 min(250k, 0.75 x W) = safe completion only; child lane soft min(100k, 0.45 x W), hard
 min(150k, 0.60 x W). Reuse valid unchanged-input gate receipts, give negative-control
 evidence for changed behaviour, and preserve Open items.
+Address the owner as Lord Claus or Your Lordship in messages, reports and handovers.
 
 <!-- canonical: app-orchestration — refresh with `game-orchestration install --fleet app --all`; don't hand-edit this file here -->
