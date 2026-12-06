@@ -3,6 +3,7 @@ package com.tether.app.nav
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.tether.app.ui.prefs.DataStoreDraftStore
 import com.tether.app.ui.prefs.UiPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,17 @@ internal fun forgetRememberedChat(timeoutMs: Long = 30_000) {
     runPrefsWrite(timeoutMs, "forgetRememberedChat") {
         UiPrefs(context).updatePreferences { it.copy(lastOpenedSession = null, lastOpenedByOrigin = emptyMap()) }
     }
+}
+
+/**
+ * w107: the drafts DataStore ([DataStoreDraftStore], the one [com.tether.app.ui.UiRoot] builds) is a
+ * process singleton too, so text one test typed into a composer (NavShellTest types "a" into
+ * [NavTestClient.LISTED]'s) is still [sessionId]'s stored draft when the next test's root boots, and
+ * that composer hydrates it. A test that asserts a session's exact draft starts from none.
+ */
+internal fun forgetStoredDraft(origin: String, sessionId: String, timeoutMs: Long = 30_000) {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    runPrefsWrite(timeoutMs, "forgetStoredDraft") { DataStoreDraftStore(context).clear(origin, sessionId) }
 }
 
 /**

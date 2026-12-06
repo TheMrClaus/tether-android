@@ -1,5 +1,6 @@
 package com.tether.app.share
 
+import com.tether.app.nav.forgetStoredDraft
 import com.tether.app.nav.runPrefsWrite
 
 import android.content.Context
@@ -51,6 +52,8 @@ class ShareFlowTest {
         runPrefsWrite {
             com.tether.app.ui.prefs.UiPrefs(ApplicationProvider.getApplicationContext<Context>()).setLastView(serverOrigin(NavTestClient.PAIRED), "sessions")
         }
+        // w107: the drafts store outlives a test; a draft another test typed for LISTED would be hydrated under the share.
+        forgetStoredDraft(serverOrigin(NavTestClient.PAIRED)!!, LISTED)
         clearInbox()
         rule.setContent { UiRoot(client = client) }
         rule.waitForIdle()
