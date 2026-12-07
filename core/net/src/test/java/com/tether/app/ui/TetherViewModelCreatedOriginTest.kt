@@ -41,6 +41,15 @@ class TetherViewModelCreatedOriginTest {
         Dispatchers.resetMain()
     }
 
+    /**
+     * ta-1f4t: the client sets [com.tether.app.client.TetherClient.createdSessions] on the socket's
+     * thread just BEFORE it emits the same reply to `createdReplies`, the stream the view model
+     * collects; a test thread woken by the first can run Main before the second is queued. So Main
+     * runs until [done] (bounded by the fixture's 10 s), never once on the state flow's word alone.
+     */
+    private fun runMainUntil(done: () -> Boolean) =
+        fx.awaitCondition("the view model never handled the reply") { main.scheduler.advanceUntilIdle(); done() }
+
     @Test
     fun aResumeReplyFromTheOldServerHandledAfterTheSwitchOpensAndAttachesNothing() {
         val aws = fx.connectedToA()
@@ -63,7 +72,7 @@ class TetherViewModelCreatedOriginTest {
         // Positive control: B's own resume reply opens and attaches on B.
         bws.send(createdFrame("s-on-b", null))
         fx.await(fx.client.createdSessions) { it?.session?.id == "s-on-b" }
-        main.scheduler.advanceUntilIdle()
+        runMainUntil { vm.selectedSessionId.value == "s-on-b" }
         assertEquals("s-on-b", vm.selectedSessionId.value)
         val attach = fx.framesUntilBarrier(fx.b).single { it.type() == "attach" }
         assertEquals("s-on-b", (attach["sessionId"] as JsonPrimitive).content)
@@ -98,7 +107,7 @@ class TetherViewModelCreatedOriginTest {
         // Positive control: signed in again, A's own resume reply opens and attaches.
         ws.send(createdFrame("s-after", null))
         fx.await(fx.client.createdSessions) { it?.session?.id == "s-after" }
-        main.scheduler.advanceUntilIdle()
+        runMainUntil { vm.selectedSessionId.value == "s-after" }
         assertEquals("s-after", vm.selectedSessionId.value)
         val attach = fx.framesUntilBarrier(fx.a).single { it.type() == "attach" }
         assertEquals("s-after", (attach["sessionId"] as JsonPrimitive).content)
