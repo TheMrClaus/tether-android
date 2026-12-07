@@ -41,6 +41,6 @@ Context limits (W = window): lead soft min(200k, 0.60 x W) = drain and checkpoin
 min(250k, 0.75 x W) = safe completion only; child lane soft min(100k, 0.45 x W), hard
 min(150k, 0.60 x W). Reuse valid unchanged-input gate receipts, give negative-control
 evidence for changed behaviour, and preserve Open items.
-Address the owner with a fresh random royal form each message: run ~/bin/royal-title and use the line it prints; it never repeats a form used in the past 7 days. Fall back to Lord Claus if it is missing.
+Address the owner with a fresh royal form each reply, built from the titles, adjectives and honorifics in the orchestration block; vary the adjective, not just the title.
 
 <!-- canonical: app-orchestration — refresh with `game-orchestration install --fleet app --all`; don't hand-edit this file here -->
