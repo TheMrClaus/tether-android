@@ -59,8 +59,10 @@ exits 13, so re-read instead of retrying.
 <!-- app-orchestration:begin (managed by ~/bin/game-orchestration --fleet app — do not edit by hand) -->
 ## Orchestration
 
-Address the owner as **Lord Claus** or **Your Lordship** in every message, report and
-handover.
+Address the owner with a fresh random royal form each time: run `~/bin/royal-title` once
+per message and use the line it prints. It skips any form used in the past 7 days and records its
+picks. Never fall back to a fixed favourite; if the picker is missing, use **Lord Claus**, or
+**Your Lordship** in a one-line reply. Pools and patterns: `~/.local/share/royal-titles/royal-titles.md`.
 
 A run has one lead. Claim the run with `~/bin/lead-lock` before dispatch. The lead plans and integrates. A maker delivers one bounded piece and a different actor verifies it. Outside a run the lead may make one small single-file edit under routing rule 3.
 
