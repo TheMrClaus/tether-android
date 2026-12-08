@@ -160,7 +160,6 @@ internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, 
 /** #273: first line of a handover row's bubble: 0.7rem muted, uppercase with 0.04em tracking (the name keeps its casing). */
 @Composable
 private fun HandoverAttributionLabel(attribution: UserAttribution, ink: Color) {
-    val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shown = when (attribution.kind) {
         UserAttribution.Kind.Instruction -> androidx.compose.ui.text.AnnotatedString(attribution.label.uppercase())
@@ -172,11 +171,33 @@ private fun HandoverAttributionLabel(attribution: UserAttribution, ink: Color) {
     Text(
         shown,
         style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(600), letterSpacing = 0.04.em, lineHeight = 1.25.em),
-        color = t.muted,
+        color = ink,
         modifier = Modifier
             .padding(bottom = 4.dp)
             .semantics { contentDescription = attribution.label }
             .testTag("handover-attribution"),
+    )
+}
+
+/**
+ * w114-A (W110 V1, chat-view.tsx f9ac19b4 :640-660): the head of a message another session sent: "<name> · agent" (the
+ * name keeps its casing, " · agent" is uppercase like `.chat-user-attribution`), in the peer ink. Never "You".
+ */
+@Composable
+private fun PeerSenderLabel(peer: PeerSender, ink: Color) {
+    val type = LocalTetherTypography.current
+    val name = peer.name ?: PEER_SENDER_UNNAMED
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(name)
+            append(PEER_SENDER_SUFFIX.uppercase())
+        },
+        style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(600), letterSpacing = 0.04.em, lineHeight = 1.25.em),
+        color = ink,
+        modifier = Modifier
+            .padding(bottom = 4.dp)
+            .semantics { contentDescription = "$name$PEER_SENDER_SUFFIX, session ${peer.sessionId}" }
+            .testTag(PEER_SENDER_TAG),
     )
 }
 
@@ -194,10 +215,18 @@ fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Strin
 internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?, copyText: String? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val look = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
+    val base = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
+    // W110 V1: a message the operator did not type (a peer message, a handover row) is the peer well, its head in the peer ink.
+    val peer = remember(block) { peerSender(block) }
+    val peerInk = if (peer != null) peerLook(t) else null
+    val look = if (peerInk == null) base else BubbleLook(
+        base.maxFraction, base.padding, base.shape, peerInk.background, CssBorder(1.dp, peerInk.border), base.shadows, t.ink, base.style,
+    )
     BubbleBox(look, alignEnd = true, modifier) {
-        if (attribution != null) HandoverAttributionLabel(attribution, look.ink)
-        val text = block.text
+        if (attribution != null) HandoverAttributionLabel(attribution, peerInk?.ink ?: t.muted)
+        else if (peer != null) PeerSenderLabel(peer, peerInk!!.ink)
+        // The head names the sender, so the shown text drops the server's prefix (Copy keeps the whole text).
+        val text = if (peer != null && attribution == null) peer.shownText else block.text
         if (!text.isNullOrEmpty()) {
             // T5.3: `HighlightedText` — the find marks over the plain text, when it has any.
             // ta-blf: prose ([com.tether.app.ui.text.SafeText]): an override or embedding shows as a token.

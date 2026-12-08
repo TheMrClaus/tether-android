@@ -251,6 +251,8 @@ private fun foldQueuedDelivered(state: JsObj, event: JsObj): JsObj {
     val blockId = JsStr("user:${jsToString(event["turnId"])}:${jsToString(event["queueId"])}")
     if (state["turnsById"].obj?.prop(event["turnId"]).obj?.get("blocksById").obj?.get(blockId.value) != null) return state
     val attachments = event["attachments"]
+    // v183 (W110 V1, tth-tzaz; events.ts f9ac19b4 :4139): the sender of a steered peer row, so it is never "You". Key only when present.
+    val deliveredFrom = peerFrom(event["from"])
     val afterTurn = updateTurn(state) { turn ->
         upsertBlock(turn, blockId) {
             JsObj.of(
@@ -261,6 +263,7 @@ private fun foldQueuedDelivered(state: JsObj, event: JsObj): JsObj {
                 "queueId" to event["queueId"],
             ).spread(blockEventTs(event))
                 .spread(if (attachments is JsArr && attachments.isNotEmpty()) JsObj.of("attachments" to attachments) else JsObj.EMPTY)
+                .spread(if (deliveredFrom != null) JsObj.of("from" to deliveredFrom) else JsObj.EMPTY)
         }
     }
     val queueId = event["queueId"] ?: JsNull
