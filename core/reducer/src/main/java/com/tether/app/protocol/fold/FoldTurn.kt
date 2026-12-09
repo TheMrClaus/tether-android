@@ -341,7 +341,7 @@ private fun foldCancelled(state: JsObj, event: JsObj): JsObj {
             } else {
                 JsObj.EMPTY
             },
-        )
+        ).spread(forkAnchorKey(event))
     }
     return next.with(
         "status" to js(Limits.SESSION_STATUS.READY),
@@ -486,7 +486,7 @@ private fun foldTurnEnd(state: JsObj, event: JsObj): JsObj {
         ).spread(
             // events.ts (v167): the boot reconcile's mark that nothing starts on its own after this cut turn; a key only when stamped.
             if (event["resume"].str == "notice") JsObj.of("restartResume" to js("notice")) else JsObj.EMPTY,
-        )
+        ).spread(forkAnchorKey(event))
         if (state["provider"].str == "codex" && event["outcome"].str == Limits.TURN_OUTCOMES.OK) {
             putCodexFinalReportLast(completed)
         } else {
@@ -506,6 +506,11 @@ private fun foldTurnEnd(state: JsObj, event: JsObj): JsObj {
         "accountAuth" to accountAuth,
     )
 }
+
+// events.ts f9ac19b4 :1426 / :3747 / :3907 (v183, W110 Fork from here): the engine's fork point of an ended or interrupted turn,
+// a non-empty string bounded like an id. Key only when stamped.
+private fun forkAnchorKey(event: JsObj): JsObj =
+    boundedIdentifier(event["forkAnchor"])?.let { JsObj.of("forkAnchor" to js(it)) } ?: JsObj.EMPTY
 
 // events.mjs:496
 internal fun legacyUnknownErrorMessage(raw: JsValue?): String? {

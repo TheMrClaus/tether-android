@@ -81,6 +81,55 @@ object ForkActions {
         return out
     }
 
+    /** lastAgentMessageBlockId: the turn's LAST finished agent message block with text (the one that carries Fork), or null. */
+    fun lastAgentMessageBlockId(turn: com.tether.app.protocol.model.TurnProjection?): String? {
+        val ids = turn?.blocks ?: return null
+        for (index in ids.indices.reversed()) {
+            val block = turn.blocksById[ids[index]] ?: continue
+            if (block.kind == "message" && block.done == true && !block.text.isNullOrEmpty()) return ids[index]
+        }
+        return null
+    }
+
+    /** chat-view.tsx f9ac19b4 :1734-1738: a fork has a conversation of its own once a turn after its copied prefix exists. */
+    fun forkHasOwnTurn(origin: com.tether.app.protocol.model.ForkOrigin?, projection: com.tether.app.protocol.model.SessionProjection?): Boolean =
+        dividerTurnId(origin, projection) != null
+
+    /** chat-view.tsx :1760-1764: the "Forked here" divider sits before the fork's first turn of its own (none before the first send). */
+    fun dividerTurnId(origin: com.tether.app.protocol.model.ForkOrigin?, projection: com.tether.app.protocol.model.SessionProjection?): String? {
+        if (origin == null || projection == null) return null
+        val at = projection.turnOrder.indexOf(origin.throughTurnId)
+        return if (at >= 0 && at + 1 < projection.turnOrder.size) projection.turnOrder[at + 1] else null
+    }
+
+    /** chat-view.tsx :1743-1749: the session facts of [session] ([capable] = its provider's capabilities.fork). */
+    fun factsOf(
+        session: com.tether.app.protocol.model.AgentSession,
+        projection: com.tether.app.protocol.model.SessionProjection?,
+        capable: Boolean,
+    ): Facts {
+        val origin = session.forkOrigin
+        val native = session.nativeSessionId ?: projection?.nativeSessionId
+        return Facts(
+            capable = capable,
+            readOnly = session.readOnly,
+            hasConversation = native != null || (if (origin != null) forkHasOwnTurn(origin, projection) && session.forkFailedReason == null else true),
+            unkeptSideChat = session.sideChatKept == false,
+            archived = session.runtimeArchived,
+        )
+    }
+
+    /** The footer's Fork placement: turnId -> the block id of its last finished agent message, for every forkable turn. */
+    fun forkBlocks(projection: com.tether.app.protocol.model.SessionProjection?, facts: Facts): Map<String, String> {
+        if (projection == null) return emptyMap()
+        val turns = projection.turnOrder.map { id -> projection.turnsById[id].let { Turn(id, it?.status, it?.forkAnchor) } }
+        val out = LinkedHashMap<String, String>()
+        for (turnId in forkableTurnIds(turns, projection.activeTurnId, facts)) {
+            lastAgentMessageBlockId(projection.turnsById[turnId])?.let { out[turnId] = it }
+        }
+        return out
+    }
+
     private val REASONS: Map<String, String> = mapOf(
         "fork_bad_turn" to "no fork point is recorded for that turn. The latest turn can always be forked.",
         "fork_turn_unavailable" to "on an older chat only the latest turn can be forked, while the session is idle.",
@@ -104,3 +153,16 @@ object ForkActions {
         return "Could not fork: ${text.ifEmpty { "the fork could not be created." }}"
     }
 }
+
+/** W110 (use-tether.ts f9ac19b4 ForkRequest): this device's fork in flight, from [sessionId] through turn [turnId]. */
+data class ForkRequest(val sessionId: String, val turnId: String, val requestId: String)
+
+/** W110 (use-tether.ts ForkRefusal): the last refusal of this device's fork; [seq] grows per refusal (a newer one reopens the confirmation). */
+data class ForkRefusal(val sessionId: String, val turnId: String, val text: String, val seq: Long)
+
+/** W110: the client's fork state: at most one fork in flight per device, and its last refusal. */
+data class ForkState(val pending: ForkRequest? = null, val refusal: ForkRefusal? = null)
+
+/** use-tether.ts :1868: the refusal shown when the link drops before the fork answered (the fork may still have been made). */
+const val FORK_LINK_DROPPED_TEXT =
+    "Could not fork: the secure link dropped before the fork answered. Check the session list before you try again."

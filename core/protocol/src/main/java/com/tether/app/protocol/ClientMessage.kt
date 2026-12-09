@@ -945,6 +945,19 @@ sealed interface ClientMessage {
     }
 
     /**
+     * v183 (W110 Fork from here, lib/protocol.ts :1226): fork [sessionId] through the end of turn [throughTurnId] into a NEW
+     * top-level session. Answered by the existing `created` frame or an `error` frame, both echoing [requestId]. Sent only to a
+     * server at protocol >= 183.
+     */
+    data class SessionFork(val sessionId: String, val throughTurnId: String, val requestId: String) : ClientMessage {
+        override fun toJsonObject() = frame("session-fork") {
+            put("sessionId", sessionId)
+            put("throughTurnId", throughTurnId)
+            put("requestId", requestId)
+        }
+    }
+
+    /**
      * v175 (tether #293): the operator's answer to a new-session proposal card, one frame per button. `proposal-start` carries
      * the final create-shaped [settings] (never prompt text: the server holds the prompt), `proposal-here` and
      * `proposal-dismiss` only the ids. [sessionId] is the PROPOSING session. A refusal is an `error` frame "<code>: text"
@@ -1397,6 +1410,7 @@ private object ClientDecoders {
         "queue-remove" to { r -> ClientMessage.QueueRemove(r.str("sessionId"), r.str("queueId")) },
         "interrupt" to { r -> ClientMessage.Interrupt(r.str("sessionId"), r.o.boolTrue("stopBackground"), r.o.str("queueId")) },
         "queue-steer" to { r -> ClientMessage.QueueSteer(r.str("sessionId"), r.str("queueId")) },
+        "session-fork" to { r -> ClientMessage.SessionFork(r.str("sessionId"), r.str("throughTurnId"), r.str("requestId")) },
         "git-status" to { r -> ClientMessage.GitStatusRequest(r.str("sessionId"), r.o.str("requestId")) },
         "git-branches" to { r -> ClientMessage.GitBranchesRequest(r.str("sessionId"), r.o.str("requestId")) },
         "git-hunks" to { r ->

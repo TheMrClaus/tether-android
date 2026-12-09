@@ -308,6 +308,25 @@ class TetherViewModel(
     /** The chip's X (or a send that carried it): the next send answers nothing. */
     fun clearReply(sessionId: String) = _replyChips.update { it - sessionId }
 
+    // W110 (v183 Fork from here): the requestIds of this device's forks; the `created` echoing one opens the new session.
+    private val forkRequestIds = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+
+    /** W110: this device's fork in flight ("Forking…" on its Fork key) and its last refusal (shown in the confirmation). */
+    val forkState: StateFlow<com.tether.app.client.ForkState> get() = client.forkState
+
+    /**
+     * W110 (use-tether.ts f9ac19b4 forkSession): fork [sessionId] through the end of turn [turnId] into a new top-level session,
+     * which opens when the server answers. False when it was not sent (a fork in flight, a server below 183, no live link).
+     */
+    fun forkSession(sessionId: String, turnId: String): Boolean {
+        val requestId = client.forkSession(sessionId, turnId) ?: return false
+        synchronized(forkRequestIds) {
+            forkRequestIds.add(requestId)
+            while (forkRequestIds.size > FORK_REQUEST_IDS_KEPT) forkRequestIds.remove(forkRequestIds.first())
+        }
+        return true
+    }
+
     private val _composerInserts = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /**
@@ -1258,6 +1277,11 @@ class TetherViewModel(
     private fun onCreated(reply: CreatedReply?, seenAtStart: Long) {
         if (reply == null || reply.seq <= maxOf(seenAtStart, followedCreatedSeq)) return
         followedCreatedSeq = reply.seq
+        // W110 (dashboard.tsx f9ac19b4, the createdSession effect): this device's fork opens like its own create.
+        if (reply.requestId != null && forkRequestIds.remove(reply.requestId)) {
+            openCreated(reply.session.id, reply.origin)
+            return
+        }
         if (reply.requestId != null) {
             draftComposer.onCreated(reply)
             return
@@ -1389,6 +1413,9 @@ const val RESTORE_GRACE_MS = 2_000L
 
 /** T7.4: attachments handed to the text-only send (the composer never does; nothing is sent). */
 internal const val ATTACHMENTS_REFUSED_COPY = "Not connected — the message and its attachments were not sent."
+
+/** W110: how many of this device's fork requestIds are remembered for their `created` answer (one is in flight at a time). */
+private const val FORK_REQUEST_IDS_KEPT = 16
 
 /** T6.7: an error toast's words, and whether a server wrote them ([TetherViewModel.toast]). */
 data class Toast(val text: String, val fromServer: Boolean, val origin: String? = null)

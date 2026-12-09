@@ -3713,6 +3713,7 @@ class RealTetherClient(
             (worked && inForeground) || consumeResumeRetryLocked()
         }
         connectionState.value = ConnectionState.Disconnected
+        failForkOnLinkLoss()
         trace.mark(if (immediate) "socket-lost reconnect-now" else "socket-lost backoff")
         if (immediate) scheduleReconnect(delayMs = 0) else scheduleReconnect()
     }
@@ -3734,6 +3735,7 @@ class RealTetherClient(
                 createdSeq += 1
                 // ta-2ew (R1): stamped with the server this socket was opened for, now, with the frame.
                 val reply = CreatedReply(message.session, createdSeq, message.requestId, epoch, socketOrigin)
+                settleForkCreated(message.requestId)
                 createdState.value = reply
                 createdRepliesFlow.tryEmit(reply)
                 message.requestId?.let {
@@ -3824,6 +3826,8 @@ class RealTetherClient(
                 }
             }
             is ServerMessage.ErrorFrame -> {
+                // W110 (use-tether.ts :1777-1785): a refused `session-fork` echoes its requestId; the confirmation shows it, nothing else.
+                if (takeForkRefusal(message)) return
                 // v154: `supervisor_down` naming a pending send / queue-add is FINAL for it: failed at once, text
                 // kept, never redelivered (the record leaves the store and its key is tombstoned).
                 if (message.code == ERROR_CODE_SUPERVISOR_DOWN) refuseSupervisorDown(webSocket, message.recordKey)
@@ -6574,6 +6578,55 @@ class RealTetherClient(
         }
         return sent
     }
+
+    // W110 (v183 Fork from here, use-tether.ts f9ac19b4 :426-429, :1245-1248, :1778-1785, :1862-1869, :2556-2565).
+    private val forkStateFlow = MutableStateFlow(ForkState())
+    override val forkState: StateFlow<ForkState> = forkStateFlow
+    private var forkRefusalSeq = 0L
+    internal var forkRequestIds: () -> String = { UUID.randomUUID().toString() }
+
+    override fun forkSession(sessionId: String, turnId: String): String? {
+        if (!forkSupported(serverProtocolVersionState.value)) return null
+        val request = ForkRequest(sessionId, turnId, forkRequestIds())
+        var claimed = false
+        forkStateFlow.update { current ->
+            claimed = current.pending == null
+            if (claimed) ForkState(pending = request, refusal = null) else current
+        }
+        if (!claimed) return null
+        if (sendFrame(ClientMessage.SessionFork(sessionId, turnId, request.requestId))) return request.requestId
+        forkStateFlow.update { current -> if (current.pending == request) current.copy(pending = null) else current }
+        return null
+    }
+
+    /** A `created` echoing the fork's requestId ends it (the caller opens the session). */
+    private fun settleForkCreated(requestId: String?) {
+        if (requestId == null) return
+        forkStateFlow.update { current -> if (current.pending?.requestId == requestId) current.copy(pending = null) else current }
+    }
+
+    /** True when [message] refuses this device's fork: it becomes the fork's refusal ("Could not fork: <reason>"), never a toast. */
+    private fun takeForkRefusal(message: ServerMessage.ErrorFrame): Boolean {
+        val requestId = message.requestId ?: return false
+        var taken = false
+        forkStateFlow.update { current ->
+            val pending = current.pending?.takeIf { it.requestId == requestId }
+            taken = pending != null
+            if (pending == null) current
+            else ForkState(pending = null, refusal = ForkRefusal(pending.sessionId, pending.turnId, ForkActions.errorText(message.code, message.message), nextForkRefusalSeq()))
+        }
+        return taken
+    }
+
+    /** The link dropped with a fork in flight: its `created` went to the lost socket, so the fork may still have been made. */
+    private fun failForkOnLinkLoss() {
+        forkStateFlow.update { current ->
+            val pending = current.pending ?: return@update current
+            ForkState(pending = null, refusal = ForkRefusal(pending.sessionId, pending.turnId, FORK_LINK_DROPPED_TEXT, nextForkRefusalSeq()))
+        }
+    }
+
+    @Synchronized private fun nextForkRefusalSeq(): Long = ++forkRefusalSeq
 
     /** True when [requestId] was a proposal frame's: its refusal is kept on the proposal's local state, nothing else shows it. */
     private fun takeProposalRefusal(requestId: String, message: String): Boolean {

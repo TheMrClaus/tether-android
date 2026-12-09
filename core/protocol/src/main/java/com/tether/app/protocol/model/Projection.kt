@@ -136,6 +136,8 @@ data class TurnProjection(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val errorCause: String? = null,
     /** v167: "notice" on a turn the boot reconcile ended as cut off by a Tether restart when nothing starts on its own after it; absent otherwise. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val restartResume: String? = null,
+    /** v183 (W110 Fork from here): the engine's fork point of this turn, from turn_end / cancelled `.forkAnchor`; absent = none recorded. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val forkAnchor: String? = null,
     /** v145 (#256): the first `error` event's journal ts; absent on a pre-#256 projection. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val errorAt: Long? = null,
     /** v145 (#256): the turn_end journal ts; absent until the turn ended (and on a pre-#256 projection). */

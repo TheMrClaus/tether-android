@@ -121,7 +121,34 @@ data class AgentSession(
     val handoverChange: JsonElement? = null,
     /** v146 r4 (w3:112): Reasonix's live mode id (additive, reasonix only). Raw; read it with [agentModeId]. */
     val agentMode: JsonElement? = null,
+    /**
+     * v183 (W110 Fork from here): the session this one was forked from, `{ sessionId, name?, throughTurnId, at }`. Display metadata.
+     * Raw so a malformed value never drops the session row; read it with [forkOrigin].
+     */
+    val forkedFrom: JsonElement? = null,
+    /** v183: the native fork was refused, `{ reason }`; absent otherwise. Raw; read it with [forkFailedReason]. */
+    val forkFailed: JsonElement? = null,
+    /** v183: this session is the side chat of session `of`, `{ of, kept }`. Raw; read it with [sideChatKept]. */
+    val sideChat: JsonElement? = null,
 ) {
+    /** [forkedFrom] decoded tolerantly: null unless `sessionId` and `throughTurnId` are strings and `at` is a number. */
+    val forkOrigin: ForkOrigin?
+        get() = ForkOrigin.of(forkedFrom)
+
+    /** [forkFailed] `.reason` when the row carries a failed fork ("" for a reasonless one), else null. */
+    val forkFailedReason: String?
+        get() {
+            val o = forkFailed as? JsonObject ?: return null
+            return (o["reason"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: ""
+        }
+
+    /** [sideChat] `.kept`: null when this is no side chat, else whether it was kept. */
+    val sideChatKept: Boolean?
+        get() {
+            val o = sideChat as? JsonObject ?: return null
+            return (o["kept"] as? JsonPrimitive)?.takeIf { !it.isString }?.content == "true"
+        }
+
     /** [toolApproval] decoded tolerantly; null when absent or not an object. */
     val toolApprovalState: ToolApprovalState?
         get() = ToolApprovalState.of(toolApproval)
@@ -154,6 +181,18 @@ data class AgentSession(
     /** [createdVia] when it is a JSON string (an unknown future stamp is kept as-is), else null. */
     val createdViaStamp: String?
         get() = (createdVia as? JsonPrimitive)?.takeIf { it.isString }?.content
+}
+
+/** v183 `AgentSession.forkedFrom`: the source session, its [name] at the fork, the last kept turn and the fork instant (ms epoch). */
+data class ForkOrigin(val sessionId: String, val name: String?, val throughTurnId: String, val at: Long) {
+    companion object {
+        fun of(element: JsonElement?): ForkOrigin? {
+            val o = element as? JsonObject ?: return null
+            fun str(key: String) = (o[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val at = (o["at"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+            return ForkOrigin(str("sessionId") ?: return null, str("name"), str("throughTurnId") ?: return null, at.toLong())
+        }
+    }
 }
 
 /**
@@ -344,6 +383,8 @@ data class ProviderCapabilities(
     val commandRunner: Boolean = false,
     /** v155 (delivery L1, w1:104): the engine can take a message into the RUNNING turn (steer). Absent = false. */
     val steer: Boolean = false,
+    /** v183 (W110 Fork from here): the engine can fork a conversation (`session-fork`). Absent = false. */
+    val fork: Boolean = false,
 )
 
 @Serializable

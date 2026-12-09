@@ -1053,6 +1053,16 @@ interface TetherClient {
     /** v175: per proposal id, what this device sent and has no state change for yet (the press in flight), or its refusal. */
     val proposalLocal: StateFlow<Map<String, ProposalLocalState>> get() = NO_PROPOSAL_LOCAL
 
+    /**
+     * W110 (v183 Fork from here, use-tether.ts f9ac19b4 forkSession): sends `session-fork` for [sessionId] through turn [turnId] and
+     * returns its requestId, or null when it was not sent (a server below 183, a fork already in flight, no live link). The answer is
+     * a `created` echoing the requestId (the caller opens it) or an `error` echoing it ([forkState]'s refusal, never a toast).
+     */
+    fun forkSession(sessionId: String, turnId: String): String? = null
+
+    /** W110: this device's fork in flight and its last refusal. */
+    val forkState: StateFlow<ForkState> get() = NO_FORK_STATE
+
     /** v151: the source session id of each refused `handover-cancel` (use-tether.ts handoverStopRefusal). */
     val handoverStopRefusals: SharedFlow<String> get() = NO_STOP_REFUSALS
 
@@ -1420,6 +1430,7 @@ private val NO_NODES: StateFlow<List<NodeSummary>> = MutableStateFlow(emptyList(
 private val NO_NODE_RESULT: StateFlow<NodeActionResult?> = MutableStateFlow(null)
 private val NO_HANDOVER_REFUSALS: SharedFlow<Unit> = MutableSharedFlow()
 private val NO_PROPOSAL_LOCAL: StateFlow<Map<String, ProposalLocalState>> = MutableStateFlow(emptyMap())
+private val NO_FORK_STATE: StateFlow<ForkState> = MutableStateFlow(ForkState())
 private val NO_STOP_REFUSALS: SharedFlow<String> = MutableSharedFlow()
 private val NO_SERVER_PROTOCOL: StateFlow<Int?> = MutableStateFlow(null)
 private val NO_GIT_FILE_DIFFS: StateFlow<Map<String, Map<String, ServerMessage.GitDiffFile>>> = MutableStateFlow(emptyMap())
