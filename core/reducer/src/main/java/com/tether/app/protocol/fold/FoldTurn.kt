@@ -98,6 +98,7 @@ private fun foldUserMessageAccepted(state: JsObj, event: JsObj): JsObj {
     val blockId = JsStr("user:${jsToString(event["turnId"])}")
     val attachments = event["attachments"]
     val from = peerFrom(event["from"])
+    val context = messageContextExcerptOf(event["context"])
     return updateTurn(state) { turn ->
         upsertBlockKeep(turn, blockId) {
             JsObj.of(
@@ -113,8 +114,26 @@ private fun foldUserMessageAccepted(state: JsObj, event: JsObj): JsObj {
             ).spread(if (from != null) JsObj.of("from" to from) else JsObj.EMPTY)
                 .spread(blockEventTs(event))
                 .spread(if (attachments is JsArr && attachments.isNotEmpty()) JsObj.of("attachments" to attachments) else JsObj.EMPTY)
+                // v183 (W110 Reply; events.ts f9ac19b4 :3269): the "Replying to" stub's display form. Key only when present.
+                .spread(if (context != null) JsObj.of("context" to context) else JsObj.EMPTY)
         }
     }
+}
+
+// engines/events.ts :1376-1424 (v183, W110): a message's reply / selection context, display form. An unknown kind or a
+// non-string excerpt drops the whole context; the excerpt is bounded to 200 characters, the source ids like any identifier.
+private const val CONTEXT_EXCERPT_CHARS = 200
+
+internal fun messageContextExcerptOf(value: JsValue?): JsObj? {
+    val o = value as? JsObj ?: return null
+    val kind = (o["kind"] as? JsStr)?.value?.takeIf { it == "reply" || it == "selection" } ?: return null
+    if (o["excerpt"] !is JsStr) return null
+    val excerpt = boundedDisplayText(o["excerpt"], CONTEXT_EXCERPT_CHARS) ?: return null
+    val sourceTurnId = boundedIdentifier(o["sourceTurnId"])
+    val sourceBlockId = boundedIdentifier(o["sourceBlockId"])
+    return JsObj.of("kind" to js(kind), "excerpt" to js(excerpt))
+        .spread(if (sourceTurnId != null) JsObj.of("sourceTurnId" to js(sourceTurnId)) else JsObj.EMPTY)
+        .spread(if (sourceBlockId != null) JsObj.of("sourceBlockId" to js(sourceBlockId)) else JsObj.EMPTY)
 }
 
 // engines/events.ts peerFrom (v149, fe4aa8c0): `{ sessionId, name }` bounded; a missing or empty id drops the whole `from`.

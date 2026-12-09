@@ -729,7 +729,7 @@ private fun ChatRowContent(
                 LocalFileMentionAnchor provides remember(item.turnId, item.block.blockId) { FileMentionAnchor(item.turnId, item.block.blockId) },
             ) { when (item.block.kind) {
                 Vocab.BLOCK_USER_MESSAGE -> UserBubble(item.block, timeLabel = item.timeLabel, find = find, attribution = item.attribution, copyText = item.block.text)
-                Vocab.BLOCK_MESSAGE -> AgentBubble(item.block, timeLabel = item.timeLabel, find = find, copyText = item.block.text)
+                Vocab.BLOCK_MESSAGE -> AgentBubble(item.block, timeLabel = item.timeLabel, find = find, copyText = item.block.text, turnId = item.turnId)
                 // ta-a5jl: a tool call and a thinking block are one compact row; the card / text is in the detail sheet.
                 Vocab.BLOCK_THINKING -> ActivityThinkingRow(item.block, item.activityKey)
                 Vocab.BLOCK_TOOL -> ActivityToolRow(item.raw ?: remember(item.block) { item.block.asTree() }, item.activityKey, item.grouped, toolRender.showThinking)

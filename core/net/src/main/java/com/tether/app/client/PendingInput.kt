@@ -50,6 +50,8 @@ object PendingInput {
         attachments: List<Attachment>? = null,
         /** T7.3: a v103 delegate mention riding this send (the web port shape-checks it again). */
         mention: com.tether.app.protocol.DelegateMention? = null,
+        /** W110 (v183): the Reply / selection context riding this send or queue-add (persisted like a mention). */
+        context: com.tether.app.protocol.MessageContext? = null,
     ): AddResult {
         val input = JsObj.of(
             "key" to js(key),
@@ -58,6 +60,7 @@ object PendingInput {
             "text" to js(text),
             "attachments" to attachments?.let { list -> JsArr.of(list.map(::attachmentTree)) },
             "mention" to mention?.let(::mentionTree),
+            "context" to context?.let(::contextTree),
         )
         val result = Web.addRecord(store.tree, input, now.toDouble())
         return AddResult(PendingStore(result["store"] as JsObj), records(result["evicted"]))
@@ -366,6 +369,14 @@ object PendingInput {
         "mode" to js(m.mode),
     )
 
+    private fun contextTree(c: com.tether.app.protocol.MessageContext): JsObj = JsObj.of(
+        "kind" to js(c.kind),
+        "text" to js(c.text),
+        "sourceSessionId" to c.sourceSessionId?.let(::js),
+        "sourceTurnId" to c.sourceTurnId?.let(::js),
+        "sourceBlockId" to c.sourceBlockId?.let(::js),
+    )
+
     private fun attachmentTree(a: Attachment): JsObj =
         JsObj.of("name" to js(a.name), "mediaType" to js(a.mediaType), "data" to js(a.data))
 }
@@ -401,6 +412,18 @@ class PendingRecord internal constructor(val tree: JsObj) {
         val provider = obj["provider"].str ?: return null
         val mode = obj["mode"].str ?: return null
         return com.tether.app.protocol.DelegateMention(provider, mode, obj["model"].str, obj["reasoningEffort"].str)
+    }
+
+    /** W110 (v183): the Reply / selection context the record carries (the port kept it only when well-formed). */
+    val context: com.tether.app.protocol.MessageContext? get() {
+        val obj = tree["context"] as? JsObj ?: return null
+        return com.tether.app.protocol.MessageContext(
+            obj["kind"].str ?: return null,
+            obj["text"].str ?: return null,
+            obj["sourceSessionId"].str,
+            obj["sourceTurnId"].str,
+            obj["sourceBlockId"].str,
+        )
     }
 
     override fun equals(other: Any?): Boolean = other is PendingRecord && other.tree == tree

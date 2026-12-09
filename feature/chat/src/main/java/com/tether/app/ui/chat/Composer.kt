@@ -289,6 +289,8 @@ fun Composer(
     browser: ComposerBrowser? = null,
     /** T8.6 part 2: the elements picked in the browser pane, riding the next send (null: none can be). */
     browserPicks: ComposerPicks? = null,
+    /** W110 (v183 Reply): the agent message the next send answers (the well's first row); null = none. */
+    reply: ComposerReply? = null,
 ) {
     RecompositionProbe("Composer")
     val t = LocalTetherTokens.current
@@ -1269,6 +1271,7 @@ fun Composer(
 
                 val liveControls = composerControls?.takeIf { it.live && session != null }
                 ComposerWell(metrics = metrics, inputFocused = inputFocused, command = commandMode) {
+                    reply?.let { ComposerReplyChip(it) }
                     ComposerInput(
                         value = field,
                         onValueChange = { next ->

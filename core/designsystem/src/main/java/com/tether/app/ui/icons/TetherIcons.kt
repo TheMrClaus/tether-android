@@ -65,6 +65,7 @@ import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.FolderPlus
 import com.composables.icons.lucide.Gauge
 import com.composables.icons.lucide.GitBranch
+import com.composables.icons.lucide.GitFork
 import com.composables.icons.lucide.GitCommitHorizontal
 import com.composables.icons.lucide.GitPullRequest
 import com.composables.icons.lucide.GitPullRequestArrow
@@ -109,6 +110,7 @@ import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Radio
 import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Reply
 import com.composables.icons.lucide.RotateCcw
 import com.composables.icons.lucide.RotateCw
 import com.composables.icons.lucide.Search
@@ -223,6 +225,7 @@ object TetherIcons {
     val FolderPlus: ImageVector get() = Lucide.FolderPlus
     val Gauge: ImageVector get() = Lucide.Gauge
     val GitBranch: ImageVector get() = Lucide.GitBranch
+    val GitFork: ImageVector get() = Lucide.GitFork
     val GitCommitHorizontal: ImageVector get() = Lucide.GitCommitHorizontal
     val GitPullRequest: ImageVector get() = Lucide.GitPullRequest
     val GitPullRequestArrow: ImageVector get() = Lucide.GitPullRequestArrow
@@ -291,6 +294,7 @@ object TetherIcons {
     val Timer: ImageVector get() = Lucide.Timer
     val Trash2: ImageVector get() = Lucide.Trash2
     val TriangleAlert: ImageVector get() = Lucide.TriangleAlert
+    val Reply: ImageVector get() = Lucide.Reply
     val Undo2: ImageVector get() = Lucide.Undo2
     val Upload: ImageVector get() = Lucide.Upload
     val UserRound: ImageVector get() = Lucide.UserRound

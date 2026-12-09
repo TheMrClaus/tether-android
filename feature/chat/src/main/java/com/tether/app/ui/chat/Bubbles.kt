@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -225,6 +227,8 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
     BubbleBox(look, alignEnd = true, modifier) {
         if (attribution != null) HandoverAttributionLabel(attribution, peerInk?.ink ?: t.muted)
         else if (peer != null) PeerSenderLabel(peer, peerInk!!.ink)
+        // W110 (v183 Reply): what this message answers, between the head and the text.
+        block.context?.let { ReplyStub(it, look.ink) }
         // The head names the sender, so the shown text drops the server's prefix (Copy keeps the whole text).
         val text = if (peer != null && attribution == null) peer.shownText else block.text
         if (!text.isNullOrEmpty()) {
@@ -236,6 +240,37 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
         if (block.steered == true) SteeredStamp(look.ink)
         if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, copyText = copyText)
+    }
+}
+
+internal const val REPLY_STUB_TAG = "reply-stub"
+internal const val REPLYING_TO = "Replying to"
+
+/**
+ * W110 (globals.css f9ac19b4 .chat-reply-stub): the sent "Replying to" stub: a 2dp rule at the start, the Reply glyph, the label
+ * and the one-line excerpt, all in the muted ink.
+ */
+@Composable
+private fun ReplyStub(context: com.tether.app.protocol.model.MessageContextExcerpt, ink: Color) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val excerpt = remember(context.excerpt) { com.tether.app.client.ReplyExcerpt.display(context.excerpt) }
+    val style = type.chatBody.copy(fontSize = 12.sp, lineHeight = 1.35.em)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(top = 2.dp, bottom = 6.dp)
+            .height(IntrinsicSize.Min)
+            .semantics(mergeDescendants = true) {}
+            .testTag(REPLY_STUB_TAG),
+    ) {
+        Box(Modifier.fillMaxHeight().width(2.dp).background(t.lineStrong))
+        Spacer(Modifier.width(8.dp))
+        Icon(TetherIcons.Reply, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(REPLYING_TO, style = style.copy(fontWeight = FontWeight(650)), color = t.muted, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(6.dp))
+        Text(excerpt, style = style, color = t.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -292,7 +327,7 @@ private class IntrinsicQueryProbe(private val onQuery: () -> Unit) : androidx.co
  * with neither text nor the interrupted mark.
  */
 @Composable
-fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null) {
+fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null, turnId: String? = null) {
     val text = block.text.orEmpty()
     if (text.isEmpty() && block.aborted != true) return
     val t = LocalTetherTokens.current
@@ -301,7 +336,16 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
     val done = block.done == true
     val onIntrinsic = LocalStreamingTextObserver.current
     val label = if (done) timeLabel else ""
-    val footer: (@Composable () -> Unit)? = if (label.isNotEmpty()) ({ MessageFooter(label, look.ink, copyText = copyText) }) else null
+    // W110: Reply on a finished agent message with text, Fork on the last one of a forkable turn (v183 servers only: the chat
+    // provides [LocalMessageActions] there and nowhere else).
+    val actions = LocalMessageActions.current
+    val reply = if (actions != null && turnId != null && done && text.isNotEmpty()) {
+        MessageReplyAction(actions.replyingTo == block.blockId) { actions.onReply(turnId, block.blockId, text) }
+    } else {
+        null
+    }
+    val fork = if (actions != null && turnId != null && done && actions.forkBlocks[turnId] == block.blockId) MessageForkAction { actions.onFork(turnId) } else null
+    val footer: (@Composable () -> Unit)? = if (label.isNotEmpty()) ({ MessageFooter(label, look.ink, copyText = copyText, reply = reply, fork = fork) }) else null
     BubbleBox(look, alignEnd = false, modifier, shrinkToFit = done, footer = footer) {
         if (text.isNotEmpty()) {
             if (done) {

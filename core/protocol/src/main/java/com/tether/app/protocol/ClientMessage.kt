@@ -388,6 +388,8 @@ sealed interface ClientMessage {
          * [attachments]: the server refuses a frame that carries both, so the builder of the frame picks one.
          */
         val attachmentIds: List<String>? = null,
+        /** v183 (W110 Reply): the reply / selection context; omitted when null. Never sent to a server below 183 (the caller gates it). */
+        val context: MessageContext? = null,
     ) : ClientMessage {
         override fun toJsonObject() = frame("send") {
             put("sessionId", sessionId)
@@ -409,6 +411,7 @@ sealed interface ClientMessage {
             }
             if (mention != null) put("mention", mention.toJsonObject())
             putIds(attachmentIds)
+            if (context != null) put("context", context.toJsonObject())
         }
     }
 
@@ -443,12 +446,15 @@ sealed interface ClientMessage {
         val text: String,
         /** v155 (delivery L1): ids of attachments already uploaded; omitted when null or empty. */
         val attachmentIds: List<String>? = null,
+        /** v183 (W110 Reply): the reply / selection context; omitted when null. */
+        val context: MessageContext? = null,
     ) : ClientMessage {
         override fun toJsonObject() = frame("queue-add") {
             put("sessionId", sessionId)
             put("queueId", queueId)
             put("text", text)
             putIds(attachmentIds)
+            if (context != null) put("context", context.toJsonObject())
         }
     }
 
@@ -1068,6 +1074,37 @@ data class DelegateMention(
 }
 
 /**
+ * v183 (W110 Reply, lib/protocol.ts `send.context`): what a message answers. [kind] is "reply" | "selection"; [text] is non-empty
+ * and at most [TEXT_UNITS] UTF-16 units (the server frames the engine text from it at delivery); the source ids are optional.
+ */
+data class MessageContext(
+    val kind: String,
+    val text: String,
+    val sourceSessionId: String? = null,
+    val sourceTurnId: String? = null,
+    val sourceBlockId: String? = null,
+) {
+    fun toJsonObject(): JsonObject = buildJsonObject {
+        put("kind", kind)
+        put("text", text)
+        opt("sourceSessionId", sourceSessionId)
+        opt("sourceTurnId", sourceTurnId)
+        opt("sourceBlockId", sourceBlockId)
+    }
+
+    companion object {
+        /** LIMITS.CONTEXT_TEXT_CHARS: the wire refuses a longer context.text. */
+        const val TEXT_UNITS: Int = 16000
+
+        internal fun from(r: Req): MessageContext {
+            val kind = r.str("kind")
+            if (kind != "reply" && kind != "selection") throw MalformedFrame("context.kind must be \"reply\" or \"selection\"")
+            return MessageContext(kind, r.str("text"), r.o.str("sourceSessionId"), r.o.str("sourceTurnId"), r.o.str("sourceBlockId"))
+        }
+    }
+}
+
+/**
  * Provider-neutral permission subset (approval.grantedPermissions; also
  * ApprovalRequestMetadata.requestedPermissions). A null list = absent key.
  */
@@ -1340,6 +1377,7 @@ private object ClientDecoders {
                 },
                 mention = r.nested("mention")?.let(DelegateMention::from),
                 attachmentIds = r.o.strList("attachmentIds"),
+                context = r.nested("context")?.let(MessageContext::from),
             )
         },
         "run-command" to { r ->
@@ -1347,7 +1385,7 @@ private object ClientDecoders {
         },
         "background-command" to { r -> ClientMessage.BackgroundCommand(r.str("sessionId")) },
         "stop-command" to { r -> ClientMessage.StopCommand(r.str("sessionId"), r.str("commandId")) },
-        "queue-add" to { r -> ClientMessage.QueueAdd(r.str("sessionId"), r.str("queueId"), r.str("text"), r.o.strList("attachmentIds")) },
+        "queue-add" to { r -> ClientMessage.QueueAdd(r.str("sessionId"), r.str("queueId"), r.str("text"), r.o.strList("attachmentIds"), r.nested("context")?.let(MessageContext::from)) },
         "queue-edit" to { r -> ClientMessage.QueueEdit(r.str("sessionId"), r.str("queueId"), r.str("text")) },
         "handover-request" to { r ->
             ClientMessage.HandoverRequest(r.str("sessionId"), r.o.obj("successor"), r.o.str("requestId"))

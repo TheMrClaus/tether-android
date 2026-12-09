@@ -294,6 +294,20 @@ class TetherViewModel(
         draftOrigin?.let { draftWrites.trySend(DraftWrite(it, sessionId, text)) }
     }
 
+    private val _replyChips = MutableStateFlow<Map<String, com.tether.app.client.ReplyChip>>(emptyMap())
+
+    /**
+     * W110 (v183 Reply): the agent message each session's composer is replying to (the "Replying to" chip), by session id.
+     * Kept in memory for this run of the app; a send that carried it clears it.
+     */
+    val replyChips: StateFlow<Map<String, com.tether.app.client.ReplyChip>> = _replyChips.asStateFlow()
+
+    /** The Reply chip under an agent message: the next send from [sessionId]'s composer answers [chip]. */
+    fun replyTo(sessionId: String, chip: com.tether.app.client.ReplyChip) = _replyChips.update { it + (sessionId to chip) }
+
+    /** The chip's X (or a send that carried it): the next send answers nothing. */
+    fun clearReply(sessionId: String) = _replyChips.update { it - sessionId }
+
     private val _composerInserts = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /**
@@ -1077,14 +1091,19 @@ class TetherViewModel(
             reportLocalError(ATTACHMENTS_REFUSED_COPY)
             return false
         }
+        // W110 (chat-view.tsx f9ac19b4 :3893-3898): the session's Reply chip rides this send (idle, queued or held) as its
+        // context, to a server at v183 or newer only; a slash text goes out unchanged and keeps the chip.
+        val chip = _replyChips.value[sessionId]?.takeIf { !text.startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
+        val context = chip?.context(sessionId)
         val projection = client.projections.value[sessionId]
         // W34 (chat-view.tsx 62ceca46 :3488 `holding ? queueMessage : sendText`): while a handover is underway (v151) a
         // message is HELD, not sent, even when no turn runs (waiting_background); the server moves it to the new session.
         if (projection?.activeTurnId != null || holding) {
-            client.queueAdd(sessionId, text)
-            return true
+            if (context != null) client.queueAddWithContext(sessionId, text, context) else client.queueAdd(sessionId, text)
+        } else {
+            if (context != null) client.sendWithContext(sessionId, text, context) else client.send(sessionId, text)
         }
-        client.send(sessionId, text)
+        if (context != null) clearReply(sessionId)
         return true
     }
 

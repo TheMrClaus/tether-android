@@ -253,6 +253,8 @@ private fun foldQueuedDelivered(state: JsObj, event: JsObj): JsObj {
     val attachments = event["attachments"]
     // v183 (W110 V1, tth-tzaz; events.ts f9ac19b4 :4139): the sender of a steered peer row, so it is never "You". Key only when present.
     val deliveredFrom = peerFrom(event["from"])
+    // v183 (W110 Reply; events.ts f9ac19b4 :4136): the steered row's context, display form. Key only when present.
+    val deliveredContext = messageContextExcerptOf(event["context"])
     val afterTurn = updateTurn(state) { turn ->
         upsertBlock(turn, blockId) {
             JsObj.of(
@@ -263,6 +265,7 @@ private fun foldQueuedDelivered(state: JsObj, event: JsObj): JsObj {
                 "queueId" to event["queueId"],
             ).spread(blockEventTs(event))
                 .spread(if (attachments is JsArr && attachments.isNotEmpty()) JsObj.of("attachments" to attachments) else JsObj.EMPTY)
+                .spread(if (deliveredContext != null) JsObj.of("context" to deliveredContext) else JsObj.EMPTY)
                 .spread(if (deliveredFrom != null) JsObj.of("from" to deliveredFrom) else JsObj.EMPTY)
         }
     }

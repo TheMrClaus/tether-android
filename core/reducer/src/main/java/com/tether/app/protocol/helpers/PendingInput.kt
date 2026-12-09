@@ -44,6 +44,24 @@ object PendingInput {
             (effort == null || effort is JsStr)
     }
 
+    // lib/pending-input.ts f9ac19b4 :139-165 (W110, v183): a Reply / selection context, shape-checked at every entry into the
+    // store like a mention; a corrupt one is shed (the text still goes). Only the wire keys are kept.
+    private const val CONTEXT_TEXT_CHARS = 16000
+    private const val ID_LENGTH = 128
+
+    private fun contextOf(value: JsValue?): JsObj? {
+        if (value !is JsObj) return null
+        if (!value["kind"].isStr("reply") && !value["kind"].isStr("selection")) return null
+        val text = value["text"] as? JsStr ?: return null
+        if (text.value.isEmpty() || text.value.length > CONTEXT_TEXT_CHARS) return null
+        val ids = listOf("sourceSessionId", "sourceTurnId", "sourceBlockId")
+        for (key in ids) {
+            val id = value[key] ?: continue
+            if (id !is JsStr || id.value.isEmpty() || id.value.length > ID_LENGTH) return null
+        }
+        return JsObj.of("kind" to value["kind"], "text" to text, *ids.map { it to value[it] }.toTypedArray())
+    }
+
     // lib/pending-input.mjs:123
     fun emptyStore(): JsObj = JsObj.of("records" to JsArr.EMPTY)
 
@@ -86,6 +104,8 @@ object PendingInput {
             // `...(attachments && attachments.length ? { attachments } : {})`
             "attachments" to (if (truthy(attachments) && ((attachments as? JsArr)?.isNotEmpty() ?: truthy(attachments["length"]))) attachments else null),
             "mention" to (if (isDelegateMention(mention)) mention else null),
+            // W110: the Reply / selection context, persisted like the mention (a reload must not send the reply unframed).
+            "context" to contextOf(input["context"]),
             "sentAt" to js(0),
             "tries" to js(0),
             "firstQueuedAt" to js(now),
@@ -293,6 +313,7 @@ object PendingInput {
                     "sessionId" to record["sessionId"],
                     "text" to record["text"],
                     "mention" to (if (isDelegateMention(record["mention"])) record["mention"] else null),
+                    "context" to contextOf(record["context"]),
                     "sentAt" to js(0),
                     "tries" to record["tries"],
                     "firstQueuedAt" to record["firstQueuedAt"],

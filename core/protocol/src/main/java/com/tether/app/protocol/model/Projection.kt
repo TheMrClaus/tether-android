@@ -179,6 +179,17 @@ data class TurnBlock(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val steered: Boolean? = null,
     /** v155: the id of the queue row a steered block came from. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val queueId: String? = null,
+    /** v183 (W110 Reply): the display form of what a `user_message` answers (the "Replying to" stub). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val context: MessageContextExcerpt? = null,
+)
+
+/** v183 `TurnBlock.context`: [kind] "reply" | "selection", [excerpt] at most 200 characters, the source ids when known. */
+@Serializable
+data class MessageContextExcerpt(
+    val kind: String,
+    val excerpt: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sourceTurnId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sourceBlockId: String? = null,
 )
 
 /** v149 `from`: the sending session of a peer message. */

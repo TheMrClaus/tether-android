@@ -4677,6 +4677,14 @@ class RealTetherClient(
         recordAndDrain(PendingInput.KIND_QUEUE, sessionId, text)
     }
 
+    override fun sendWithContext(sessionId: String, text: String, context: com.tether.app.protocol.MessageContext?) {
+        recordAndDrain(PendingInput.KIND_SEND, sessionId, text, context = context)
+    }
+
+    override fun queueAddWithContext(sessionId: String, text: String, context: com.tether.app.protocol.MessageContext?) {
+        recordAndDrain(PendingInput.KIND_QUEUE, sessionId, text, context = context)
+    }
+
     /**
      * ta-8cv r2 (security F1): the draft composer's first message, recorded in the SAME step that
      * checks, under the lock, that the outbox, the live socket and [expectedOrigin] are one server and
@@ -4736,8 +4744,9 @@ class RealTetherClient(
         text: String,
         attachments: List<Attachment>? = null,
         mention: com.tether.app.protocol.DelegateMention? = null,
+        context: com.tether.app.protocol.MessageContext? = null,
     ) {
-        val evicted = synchronized(lock) { recordLocked(kind, sessionId, text, attachments, mention) }
+        val evicted = synchronized(lock) { recordLocked(kind, sessionId, text, attachments, mention, context) }
         afterRecord(evicted)
     }
 
@@ -4748,8 +4757,9 @@ class RealTetherClient(
         text: String,
         attachments: List<Attachment>?,
         mention: com.tether.app.protocol.DelegateMention?,
+        context: com.tether.app.protocol.MessageContext? = null,
     ): GivenUp {
-        val result = PendingInput.addRecord(pendingStore, PendingInput.newKey(), kind, sessionId, text, clock(), attachments, mention)
+        val result = PendingInput.addRecord(pendingStore, PendingInput.newKey(), kind, sessionId, text, clock(), attachments, mention, context)
         pendingStore = result.store
         forgetLocked(result.evicted.map { it.key })
         return givenUpLocked(result.evicted)
@@ -4827,16 +4837,18 @@ class RealTetherClient(
      */
     private fun frameForRecord(record: PendingRecord): ClientMessage? {
         val gate = attachmentUploads?.gate(record.key) ?: UploadGate.None
+        // W110 (lib/protocol.ts :1236-1237): a v183 `context` never goes to a server below 183, a redelivery included.
+        val context = record.context?.takeIf { messageContextSupported(serverProtocolVersionState.value) }
         return when (gate) {
             UploadGate.Waiting, is UploadGate.Failed -> null
             is UploadGate.Ready ->
-                if (record.kind == PendingInput.KIND_SEND) ClientMessage.Send(record.sessionId, record.text, record.key, null, record.mention, gate.ids)
-                else ClientMessage.QueueAdd(record.sessionId, record.key, record.text, gate.ids)
+                if (record.kind == PendingInput.KIND_SEND) ClientMessage.Send(record.sessionId, record.text, record.key, null, record.mention, gate.ids, context)
+                else ClientMessage.QueueAdd(record.sessionId, record.key, record.text, gate.ids, context)
             UploadGate.Inline, UploadGate.None ->
                 if (record.kind == PendingInput.KIND_SEND) {
-                    ClientMessage.Send(record.sessionId, record.text, record.key, record.attachments, record.mention)
+                    ClientMessage.Send(record.sessionId, record.text, record.key, record.attachments, record.mention, context = context)
                 } else {
-                    ClientMessage.QueueAdd(record.sessionId, record.key, record.text)
+                    ClientMessage.QueueAdd(record.sessionId, record.key, record.text, context = context)
                 }
         }
     }

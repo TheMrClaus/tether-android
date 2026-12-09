@@ -276,6 +276,15 @@ interface TetherClient {
     val uploads: AttachmentUploads? get() = null
 
     fun queueAdd(sessionId: String, text: String)
+
+    /**
+     * W110 (v183 Reply): [send] / [queueAdd] with the message's `context` (what it answers). The context rides only to a server
+     * at [MESSAGE_CONTEXT_MIN_PROTOCOL] or newer ([messageContextSupported]); to an older one the text goes alone. Defaults
+     * drop the context (a client that cannot carry it sends the plain text).
+     */
+    fun sendWithContext(sessionId: String, text: String, context: com.tether.app.protocol.MessageContext?) = send(sessionId, text)
+    fun queueAddWithContext(sessionId: String, text: String, context: com.tether.app.protocol.MessageContext?) = queueAdd(sessionId, text)
+
     fun queueEdit(sessionId: String, queueId: String, text: String)
     fun queueRemove(sessionId: String, queueId: String)
 

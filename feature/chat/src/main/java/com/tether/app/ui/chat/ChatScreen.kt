@@ -332,6 +332,10 @@ fun ChatScreen(
     // W34: the v151 stage strip (Legacy = the W33 notice, as shipped).
     val handoverStrip by remember(vm, session?.id) { session?.id?.let { vm.handoverStrip(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(initialValue = null)
     val chatProtocol by vm.client.serverProtocolVersion.collectAsStateWithLifecycle()
+    // W110 (v183): Reply and Fork exist only at a server that speaks 183 (lib/protocol.ts :1236-1237); below it neither shows.
+    val replyChips by vm.replyChips.collectAsStateWithLifecycle()
+    val replyChip = session?.id?.let { replyChips[it] }?.takeIf { com.tether.app.client.messageContextSupported(chatProtocol) }
+    val messageActions = messageActionsFor(vm, session, projection, chatProtocol, replyChip)
     val handoverStage = (handoverStrip as? com.tether.app.client.Handover.Strip.Stage)?.view
     val handoverUnderWay by remember(vm, session?.id) { session?.id?.let { vm.handoverUnderWay(it) } ?: kotlinx.coroutines.flow.flowOf(false) }.collectAsStateWithLifecycle(initialValue = false)
     // T8.5 (chat-view.tsx 90fbb9f :156-165, dashboard.tsx :1683-1686): the `@` picker's takeover —
@@ -440,7 +444,7 @@ fun ChatScreen(
             floor = if (transcriptShown) spacingNow.padding.calculateTopPadding() + spacingNow.padding.calculateBottomPadding() else 0.dp,
             wellColor = if (transcriptShown) chatWellColor(t) else androidx.compose.ui.graphics.Color.Unspecified,
             transcript = {
-            CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence) {
+            CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence, LocalMessageActions provides messageActions) {
             when {
                 session == null -> EmptyCentered(
                     title = "No session selected",
@@ -596,6 +600,7 @@ fun ChatScreen(
                 takeover = takeover,
                 browser = composerBrowser,
                 browserPicks = composerPicks,
+                reply = replyChip?.let { chip -> ComposerReply(chip.excerpt) { session?.let { vm.clearReply(it.id) } } },
             )
             },
         )
