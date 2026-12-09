@@ -19,6 +19,7 @@ import com.tether.app.protocol.model.MessageContextExcerpt
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.ui.theme.TetherSkin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,6 +105,18 @@ class MessageReplyBehaviourTest {
         rule.onNodeWithText("Done. The notes now read: Reply to an agent message from its footer.").assertExists()
         rule.onNodeWithTag(COMPOSER_REPLY_REMOVE_TAG).performClick()
         assertEquals(1, cleared)
+    }
+
+    @Test
+    fun theChipsXHasA44dpTouchBoxAndTheChipStays40dpTall() {
+        rule.setContent { ReplyComposer(TetherSkin.Studio, ComposerReply("Done. The notes now read: Reply to an agent message from its footer.") {}) }
+        rule.waitForIdle()
+        val dp = rule.density.density
+        val x = rule.onNodeWithTag(COMPOSER_REPLY_REMOVE_TAG).fetchSemanticsNode().boundsInRoot
+        val chip = rule.onNodeWithTag(COMPOSER_REPLY_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue("X touch width ${x.width / dp}dp >= 44", x.width / dp >= 44f - 0.5f)
+        assertTrue("X touch height ${x.height / dp}dp >= 44", x.height / dp >= 44f - 0.5f)
+        assertEquals("the chip stays 40dp tall", 40f, chip.height / dp, 0.5f)
     }
 
     @Test

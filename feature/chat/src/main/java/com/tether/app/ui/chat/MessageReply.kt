@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.TetherDimens
 import com.tether.app.ui.theme.LocalTetherTypography
 
 /** W110 (v183 Reply): the composer's "Replying to" chip: the one-line [excerpt] of the message it answers, and its X. */
@@ -39,7 +41,7 @@ internal const val COMPOSER_REPLY_REMOVE_DESCRIPTION = "Stop replying"
 
 /**
  * globals.css f9ac19b4 .composer-context (pointer: coarse): the well's first row, one 40dp chip on the raised surface, the Reply
- * glyph, "Replying to" in the muted ink, the excerpt ellipsized, and a 40dp X.
+ * glyph, "Replying to" in the muted ink, the excerpt ellipsized, and an X in a 40dp place with a 44dp touch box.
  */
 @Composable
 internal fun ComposerReplyChip(reply: ComposerReply) {
@@ -73,15 +75,19 @@ internal fun ComposerReplyChip(reply: ComposerReply) {
                 modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clickable(role = Role.Button, onClick = reply.onClear)
-                    .semantics { contentDescription = COMPOSER_REPLY_REMOVE_DESCRIPTION }
-                    .testTag(COMPOSER_REPLY_REMOVE_TAG),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+            // The X keeps its 40dp place in the chip; its touch box is the app's 44dp, centred and overflowing it (no height added).
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .wrapContentSize(Alignment.Center, unbounded = true)
+                        .size(TetherDimens.touchTargetDp)
+                        .clickable(role = Role.Button, onClick = reply.onClear)
+                        .semantics { contentDescription = COMPOSER_REPLY_REMOVE_DESCRIPTION }
+                        .testTag(COMPOSER_REPLY_REMOVE_TAG),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
