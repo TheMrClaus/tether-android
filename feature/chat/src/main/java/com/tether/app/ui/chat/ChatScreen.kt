@@ -335,7 +335,10 @@ fun ChatScreen(
     // W110 (v183): Reply and Fork exist only at a server that speaks 183 (lib/protocol.ts :1236-1237); below it neither shows.
     val replyChips by vm.replyChips.collectAsStateWithLifecycle()
     val replyChip = session?.id?.let { replyChips[it] }?.takeIf { com.tether.app.client.messageContextSupported(chatProtocol) }
-    val messageActions = messageActionsFor(vm, session, projection, chatProtocol, replyChip)
+    // W110 U2 (Fork from here): the Fork key, its confirmation, and a fork's origin band + "Forked here" divider (MessageFork.kt).
+    val forkChat = forkChatFor(vm, session, projection, providers, allSessions, chatProtocol, replyChip)
+    val messageActions = forkChat.actions
+    val forkLineage = forkChat.lineage
     val handoverStage = (handoverStrip as? com.tether.app.client.Handover.Strip.Stage)?.view
     val handoverUnderWay by remember(vm, session?.id) { session?.id?.let { vm.handoverUnderWay(it) } ?: kotlinx.coroutines.flow.flowOf(false) }.collectAsStateWithLifecycle(initialValue = false)
     // T8.5 (chat-view.tsx 90fbb9f :156-165, dashboard.tsx :1683-1686): the `@` picker's takeover —
@@ -444,7 +447,7 @@ fun ChatScreen(
             floor = if (transcriptShown) spacingNow.padding.calculateTopPadding() + spacingNow.padding.calculateBottomPadding() else 0.dp,
             wellColor = if (transcriptShown) chatWellColor(t) else androidx.compose.ui.graphics.Color.Unspecified,
             transcript = {
-            CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence, LocalMessageActions provides messageActions) {
+            CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence, LocalMessageActions provides messageActions, LocalForkLineage provides forkLineage) {
             when {
                 session == null -> EmptyCentered(
                     title = "No session selected",

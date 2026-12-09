@@ -252,7 +252,15 @@ private fun ChatTranscriptBody(
     val onToggleGroup: (ChatItem.ToolGroup) -> Unit = remember(groupToggles) { { group -> groupToggles.toggle(group) } }
     val toolRender = remember(richCodex, richOpencode, showThinking) { ToolRenderFlags(richCodex, richOpencode, showThinking) }
     // #273: the successor's "Continued from" strip is the list's first item, before the roster.
-    val fromStrip = if (!handedOffFrom.isNullOrEmpty()) 1 else 0
+    // W110 U2: a fork's origin band leads the list the same way (chat-view.tsx f9ac19b4 :4125-4140).
+    val forkLineage = LocalForkLineage.current
+    val forkBand = forkLineage?.origin
+    val handoffStrip = !handedOffFrom.isNullOrEmpty()
+    val fromStrip = (if (handoffStrip) 1 else 0) + (if (forkBand != null) 1 else 0)
+    // The "Forked here" divider sits above the first row of the fork's first turn of its own.
+    val forkDividerRow = remember(host, forkLineage?.dividerTurnId) {
+        forkLineage?.dividerTurnId?.let { turnId -> host.rows.indexOfFirst { it.item.key.startsWith("$turnId/") }.takeIf { it >= 0 } }
+    }
     val leading = (if (roster != null) 1 else 0) + fromStrip
 
     // Story points: the conversation timeline rail (T6.5) indexes operator prompts. They come from
@@ -497,7 +505,12 @@ private fun ChatTranscriptBody(
                 .testTag("chat-transcript"),
             contentPadding = layoutPadding,
         ) {
-            if (fromStrip == 1) {
+            if (forkBand != null) {
+                item(key = "fork-origin", contentType = "fork-origin") {
+                    ForkOriginBand(forkBand, onOpenSession, Modifier.padding(top = t.css.spaceMd))
+                }
+            }
+            if (handoffStrip) {
                 item(key = "handoff-from", contentType = "handoff-from") {
                     HandoffNotice(HandoffVariant.From, handoffPeer, onOpenSession, Modifier.padding(top = t.css.spaceMd), change = handoverChange)
                 }
@@ -518,10 +531,12 @@ private fun ChatTranscriptBody(
                     null
                 }
                 CompositionLocalProvider(LocalNoticeTrailingActionClearance provides noticeTrailingActionClearance) {
+                    val forkDivider = index == forkDividerRow
+                    if (forkDivider) ForkDivider(Modifier.padding(top = gap + t.css.spaceMd))
                     ChatRow(
                         item = item,
                         onFetchTurns = onFetchTurns,
-                        modifier = Modifier.padding(top = gap),
+                        modifier = Modifier.padding(top = if (forkDivider) t.css.spaceMd else gap),
                         find = marks,
                         toolRender = toolRender,
                         onToggleGroup = onToggleGroup,

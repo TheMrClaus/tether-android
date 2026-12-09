@@ -344,7 +344,7 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
     } else {
         null
     }
-    val fork = if (actions != null && turnId != null && done && actions.forkBlocks[turnId] == block.blockId) MessageForkAction { actions.onFork(turnId) } else null
+    val fork = if (actions != null && turnId != null && done && actions.forkBlocks[turnId] == block.blockId) MessageForkAction(busy = actions.forkBusyTurn == turnId) { actions.onFork(turnId) } else null
     val footer: (@Composable () -> Unit)? = if (label.isNotEmpty()) ({ MessageFooter(label, look.ink, copyText = copyText, reply = reply, fork = fork) }) else null
     BubbleBox(look, alignEnd = false, modifier, shrinkToFit = done, footer = footer) {
         if (text.isNotEmpty()) {

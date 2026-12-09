@@ -77,8 +77,8 @@ internal const val MESSAGE_FORK_DESCRIPTION = "Fork from here"
 /** W110 (message-copy.tsx f9ac19b4 MessageReplyAction): [active] = this message is the one in the composer's "Replying to" chip. */
 internal class MessageReplyAction(val active: Boolean, val onReply: () -> Unit)
 
-/** W110 U2: the footer's Fork key opens the confirmation ([onFork]). */
-internal class MessageForkAction(val onFork: () -> Unit)
+/** W110 U2: the footer's Fork key opens the confirmation ([onFork]); [busy] = this device's fork from here is in flight. */
+internal class MessageForkAction(val busy: Boolean = false, val onFork: () -> Unit)
 
 /**
  * W110: what a finished agent message's footer may offer, by message: Reply on any finished agent message, Fork on the last agent
@@ -90,6 +90,8 @@ internal class MessageActions(
     /** turnId -> the block id of that turn's last finished agent message, for every forkable turn. */
     val forkBlocks: Map<String, String>,
     val onFork: (turnId: String) -> Unit,
+    /** The turn whose fork this device has in flight ("Forking…": the key spins and takes no press); null = none. */
+    val forkBusyTurn: String? = null,
 )
 
 internal val LocalMessageActions = staticCompositionLocalOf<MessageActions?> { null }
@@ -112,7 +114,10 @@ internal fun MessageFooter(label: String, ink: Color, copyText: String?, reply: 
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (fork != null) { MessageActionKey(TetherIcons.GitFork, MESSAGE_FORK_DESCRIPTION, MESSAGE_FORK_TAG, active = false, onClick = fork.onFork); Spacer(Modifier.width(12.dp)) }
+        if (fork != null) {
+            MessageActionKey(if (fork.busy) TetherIcons.Loader else TetherIcons.GitFork, MESSAGE_FORK_DESCRIPTION, MESSAGE_FORK_TAG, active = false, busy = fork.busy, onClick = fork.onFork)
+            Spacer(Modifier.width(12.dp))
+        }
         if (reply != null) { MessageActionKey(TetherIcons.Reply, MESSAGE_REPLY_DESCRIPTION, MESSAGE_REPLY_TAG, active = reply.active, onClick = reply.onReply); Spacer(Modifier.width(12.dp)) }
         if (copy) { MessageCopyButton(copyText!!); Spacer(Modifier.width(12.dp)) }
         time()
@@ -121,7 +126,7 @@ internal fun MessageFooter(label: String, ink: Color, copyText: String?, reply: 
 
 /** A footer action key (Reply, Fork): Copy's visual and touch box; [active] draws it in the accent (the reply in the composer). */
 @Composable
-private fun MessageActionKey(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, active: Boolean, onClick: () -> Unit) {
+private fun MessageActionKey(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, active: Boolean, busy: Boolean = false, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     DisableSelection {
         Box(Modifier.size(MessageCopyVisual), contentAlignment = Alignment.Center) {
@@ -129,11 +134,12 @@ private fun MessageActionKey(icon: androidx.compose.ui.graphics.vector.ImageVect
                 Modifier
                     .wrapContentSize(Alignment.Center, unbounded = true)
                     .size(MessageCopyTouch)
-                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+                    .clickable(remember { MutableInteractionSource() }, indication = null, enabled = !busy, role = Role.Button, onClick = onClick)
                     .testTag(tag)
                     .semantics {
                         contentDescription = description
                         if (active) stateDescription = "Replying"
+                        if (busy) stateDescription = "Forking"
                     },
                 contentAlignment = Alignment.Center,
             ) {

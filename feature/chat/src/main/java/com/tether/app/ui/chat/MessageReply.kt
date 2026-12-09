@@ -98,15 +98,20 @@ internal fun messageActionsFor(
     projection: com.tether.app.protocol.model.SessionProjection?,
     serverProtocol: Int?,
     chip: com.tether.app.client.ReplyChip?,
+    /** W110 U2: turnId -> the block id carrying Fork ([forkBlocksOf]); the Fork key opens the confirmation ([onFork]). */
+    forkBlocks: Map<String, String> = emptyMap(),
+    onFork: (turnId: String) -> Unit = {},
+    forkBusyTurn: String? = null,
 ): MessageActions? {
     val sessionId = session?.id ?: return null
     if (!com.tether.app.client.messageContextSupported(serverProtocol)) return null
-    return androidx.compose.runtime.remember(vm, sessionId, chip?.blockId) {
+    return androidx.compose.runtime.remember(vm, sessionId, chip?.blockId, forkBlocks, onFork, forkBusyTurn) {
         MessageActions(
             onReply = { turnId, blockId, text -> vm.replyTo(sessionId, com.tether.app.client.ReplyChip(turnId, blockId, text)) },
             replyingTo = chip?.blockId,
-            forkBlocks = emptyMap(),
-            onFork = {},
+            forkBlocks = forkBlocks,
+            onFork = onFork,
+            forkBusyTurn = forkBusyTurn,
         )
     }
 }
