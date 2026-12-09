@@ -52,6 +52,9 @@ data class UpdateDeploy(
 
 enum class UpdatePending { Yes, No, Unknown }
 
+/** One group of a version's release notes (web lib/update-view.ts `NoteGroup`): "What's new" or "Bug fixes". */
+data class UpdateNoteGroup(val category: String, val title: String, val notes: List<String>)
+
 /** `GET /api/update`'s document, as much of it as the app draws. */
 data class UpdateDoc(
     val enabled: Boolean,
@@ -67,6 +70,11 @@ data class UpdateDoc(
     /** The newest version's notes, flat, bounded. */
     val notes: List<String>,
     val deploy: UpdateDeploy?,
+    /**
+     * The running version's own release notes (web `currentNotes`), shown by the version window when no update is offered.
+     * Null: the server predates the field. Empty: the server knows none (it sent `null` or no usable group).
+     */
+    val currentNotes: List<UpdateNoteGroup>? = null,
 ) {
     /** The app offers the Update key: the server can deploy, the install is a release, a newer one is waiting. */
     val actionable: Boolean get() = enabled && deployAvailable && !installedAhead && pending == UpdatePending.Yes && latestSha != null
@@ -351,8 +359,29 @@ object ServerUpdateJson {
             deployAvailable = bool(o["deployAvailable"]) ?: true,
             notes = (o["notes"] as? JsonArray).orEmpty().mapNotNull { string(it, MAX_NOTE)?.trim()?.takeIf { n -> n.isNotEmpty() } }.take(MAX_NOTES),
             deploy = (o["deploy"] as? JsonObject)?.let(::deploy),
+            currentNotes = if (o.containsKey("currentNotes")) groups(o["currentNotes"]) else null,
         )
     }
+
+    /** web `parseGroups`: at most one "whats-new" and one "bug-fixes" group, each with at least one usable note; anything else is dropped. */
+    fun groups(element: JsonElement?): List<UpdateNoteGroup> {
+        val out = mutableListOf<UpdateNoteGroup>()
+        for (g in (element as? JsonArray).orEmpty()) {
+            if (out.size >= MAX_GROUPS) break
+            val o = g as? JsonObject ?: continue
+            val category = string(o["category"], 16) ?: continue
+            val title = GROUP_TITLES[category] ?: continue
+            if (out.any { it.category == category }) continue
+            val notes = (o["notes"] as? JsonArray).orEmpty().mapNotNull { string(it, MAX_NOTE)?.trim()?.takeIf { n -> n.isNotEmpty() } }.take(MAX_GROUP_NOTES)
+            if (notes.isEmpty()) continue
+            out += UpdateNoteGroup(category, title, notes)
+        }
+        return out
+    }
+
+    private const val MAX_GROUPS = 2
+    private const val MAX_GROUP_NOTES = 40
+    private val GROUP_TITLES = mapOf("whats-new" to "What's new", "bug-fixes" to "Bug fixes")
 
     fun deploy(o: JsonObject): UpdateDeploy? {
         val id = string(o["id"], 128) ?: return null
