@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,7 +19,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -185,6 +189,32 @@ class MessageForkBehaviourTest {
         assertEquals(listOf("src"), opened)
         rule.onNodeWithTag(FORK_DIVIDER_TAG).assertExists()
         rule.onNodeWithContentDescription(FORK_DIVIDER_LABEL).assertExists()
+    }
+
+    @Test
+    fun theOriginLinkHasA44dpTouchBoxThatOverflowsItsLine() {
+        val opened = mutableListOf<String>()
+        val origin = forkLineageOf(forkOf("t1"), forkedTranscript.projection, listOf(source), ZoneOffset.UTC)!!.origin!!
+        rule.setContent {
+            ChatHost(TetherSkin.Studio) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ForkOriginBand(origin, { opened += it }, Modifier.testTag("linked"))
+                    ForkOriginBand(ForkOriginView(origin.lead, origin.name, null, origin.time), {}, Modifier.testTag("words"))
+                }
+            }
+        }
+        rule.waitForIdle()
+        val dp = rule.density.density
+        val link = rule.onNodeWithTag(FORK_ORIGIN_LINK_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue("link touch width ${link.width / dp}dp >= 44", link.width / dp >= 44f - 0.5f)
+        assertTrue("link touch height ${link.height / dp}dp >= 44", link.height / dp >= 44f - 0.5f)
+        val linked = rule.onNodeWithTag("linked").fetchSemanticsNode().boundsInRoot
+        val words = rule.onNodeWithTag("words").fetchSemanticsNode().boundsInRoot
+        assertEquals("the link's touch box adds no height to the band", words.height / dp, linked.height / dp, 0.5f)
+        // Presses 3dp inside the touch box's top and bottom edges, well off the name's own 18dp line, open the source.
+        rule.onNodeWithTag(FORK_ORIGIN_LINK_TAG).performTouchInput { click(Offset(centerX, 3f * dp)) }
+        rule.onNodeWithTag(FORK_ORIGIN_LINK_TAG).performTouchInput { click(Offset(centerX, height - 3f * dp)) }
+        assertEquals(listOf("src", "src"), opened)
     }
 
     @Test
