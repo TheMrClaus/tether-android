@@ -104,9 +104,11 @@ class PeerSenderPhoneScreenshotTest(private val skin: TetherSkin) {
     fun bubble() {
         rule.setContent {
             ComposerHost(skin) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    UserBubble(TurnBlock(blockId = "user:t1", kind = "user_message", text = "start the release"), timeLabel = "18:13")
-                    UserBubble(peerBlock(structured = true, steered = true), timeLabel = "18:13")
+                OnChatWell {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        UserBubble(TurnBlock(blockId = "user:t1", kind = "user_message", text = "start the release"), timeLabel = "18:13")
+                        UserBubble(peerBlock(structured = true, steered = true), timeLabel = "18:13")
+                    }
                 }
             }
         }

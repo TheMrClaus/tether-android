@@ -161,9 +161,11 @@ class MessageReplyPhoneScreenshotTest(private val skin: TetherSkin) {
         rule.setContent {
             ComposerHost(skin) {
                 CompositionLocalProvider(LocalMessageActions provides actions(replyingTo = "msg-1")) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        AgentBubble(agentBlock, timeLabel = "13:59", copyText = DRAFTS, turnId = "t1")
-                        UserBubble(replyBlock, timeLabel = "14:01")
+                    OnChatWell {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            AgentBubble(agentBlock, timeLabel = "13:59", copyText = DRAFTS, turnId = "t1")
+                            UserBubble(replyBlock, timeLabel = "14:01")
+                        }
                     }
                 }
             }

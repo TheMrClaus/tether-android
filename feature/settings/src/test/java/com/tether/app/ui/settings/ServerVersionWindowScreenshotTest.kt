@@ -26,6 +26,7 @@ import org.robolectric.annotation.Config
 /** The server version window over the Settings row that opens it, and the row at rest: phone, both skins. */
 enum class ServerVersionShot(val id: String, val state: ServerUpdateState, val open: Boolean) {
     WindowUpdate("server-version-window-update", ServerUpdateStates.available, open = true),
+    WindowAhead("server-version-window-ahead", ServerUpdateStates.ahead, open = true),
     WindowNotes("server-version-window-notes", ServerUpdateStates.currentWithNotes, open = true),
     WindowOldServer("server-version-window-old-server", ServerUpdateStates.upToDate, open = true),
     RowUpToDate("server-version-row-up-to-date", ServerUpdateStates.currentWithNotes, open = false),

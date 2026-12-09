@@ -284,7 +284,7 @@ class MessageForkPhoneScreenshotTest(private val skin: TetherSkin) {
         rule.setContent {
             ComposerHost(skin) {
                 CompositionLocalProvider(LocalMessageActions provides actions()) {
-                    Column(Modifier.padding(16.dp)) { AgentBubble(agentBlock, timeLabel = "13:59", copyText = DRAFTS, turnId = "t1") }
+                    OnChatWell { Column(Modifier.padding(16.dp)) { AgentBubble(agentBlock, timeLabel = "13:59", copyText = DRAFTS, turnId = "t1") } }
                 }
             }
         }

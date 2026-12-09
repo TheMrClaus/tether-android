@@ -36,6 +36,8 @@ object ServerUpdateStates {
     val done = ServerUpdateState(doc = doc.copy(currentVersion = "v0.2.7", pending = UpdatePending.No), view = UpdateView.Done("v0.2.7", 190L, "u1"))
     val failed = ServerUpdateState(doc = doc, view = UpdateView.Failed("Update failed", "The build failed. Nothing changed; still on v0.2.6.", "u1"))
     val refused = ServerUpdateState(refusal = "This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app).")
+    /** An update is listed but this install runs unreleased code: the window says why and offers no Update key (plate `-ahead`). */
+    val ahead = ServerUpdateState(doc = doc.copy(installedAhead = true, currentVersion = "v0.2.6+bc5dc2f"), view = UpdateView.Pending(false))
     val notActionable = ServerUpdateState(doc = doc.copy(deployAvailable = false), view = UpdateView.Pending(false))
     val hidden404 = ServerUpdateState(unsupported = true)
     /** No update; the running version's own notes (a server with `currentNotes`). */

@@ -229,6 +229,12 @@ fun ChatHost(
 
 const val WellTag = "chat-well"
 
+/** The chat well's own page behind transcript content hosted in [ComposerHost] (full width, content height), so a dark record is drawn on the dark page. */
+@Composable
+fun OnChatWell(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().background(chatWellColor(LocalTetherTokens.current))) { content() }
+}
+
 /** The web phone shot's transcript well: y 310..2090 px at 2.625 px/dp ≈ 678dp. */
 val WellHeightPhone: Dp = 678.dp
 
