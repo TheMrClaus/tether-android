@@ -4,6 +4,7 @@ import com.tether.app.client.DeployState
 import com.tether.app.client.ServerUpdateState
 import com.tether.app.client.UpdateDeploy
 import com.tether.app.client.UpdateDoc
+import com.tether.app.client.UpdateNoteGroup
 import com.tether.app.client.UpdatePending
 import com.tether.app.client.UpdateView
 
@@ -27,5 +28,16 @@ object ServerUpdateStates {
     val refused = ServerUpdateState(refusal = "This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app).")
     val notActionable = ServerUpdateState(doc = doc.copy(deployAvailable = false), view = UpdateView.Pending(false))
     val hidden404 = ServerUpdateState(unsupported = true)
+    /** No update; the running version's own notes (a server with `currentNotes`). */
+    val currentWithNotes = ServerUpdateState(
+        doc = doc.copy(
+            currentVersion = "v0.2.7", latestVersion = "v0.2.7", pending = UpdatePending.No, notes = emptyList(),
+            currentNotes = listOf(
+                UpdateNoteGroup("whats-new", "What's new", listOf("Faster session list.")),
+                UpdateNoteGroup("bug-fixes", "Bug fixes", listOf("Fixed a blank Usage page.")),
+            ),
+        ),
+        view = UpdateView.Idle,
+    )
     val disabled = ServerUpdateState(doc = doc.copy(enabled = false), view = UpdateView.Idle)
 }

@@ -122,12 +122,16 @@ internal fun ServerUpdateRows(
     onFinish: () -> Unit = {},
     onNoteClear: () -> Unit = {},
     confirming: Boolean = false,
+    /** Goldens: the version window drawn open. */
+    windowOpen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (!state.sectionVisible) return
     var confirm by remember { mutableStateOf(confirming) }
+    var window by remember { mutableStateOf(windowOpen) }
     val doc = state.doc
     val view = state.view
+    if (window) ServerVersionWindow(state, onStart = { onNoteClear(); onStart() }, onDismiss = { window = false })
     SettingsSection(ServerUpdateCopy.TITLE, AnnotatedString(ServerUpdateCopy.CAPTION), narrow, modifier = modifier.testTag(ServerUpdateTags.Section)) {
         val statusRow: @Composable (String, String?, Pair<ImageVector, Color>?, (@Composable (Modifier) -> Unit)?) -> Unit = { title, caption, result, control ->
             SettingsRow(
@@ -143,6 +147,20 @@ internal fun ServerUpdateRows(
                             Icon(result.first, contentDescription = null, tint = result.second, modifier = Modifier.padding(top = 2.dp).size(16.dp).testTag(ServerUpdateTags.ResultIcon))
                             SettingsRowText(title, caption?.let(::AnnotatedString), Modifier.weight(1f).then(words))
                         }
+                    }
+                },
+                control = control,
+            )
+        }
+        // Idle and Pending: the server's version under the words opens the version window (the web's version button and badge).
+        val versionRow: @Composable (String, String?, (@Composable (Modifier) -> Unit)?) -> Unit = { title, caption, control ->
+            SettingsRow(
+                kind = RowKind.Server,
+                narrow = narrow,
+                text = { m ->
+                    Column(m) {
+                        SettingsRowText(title, caption?.let(::AnnotatedString), Modifier.testTag(ServerUpdateTags.Status).semantics { liveRegion = LiveRegionMode.Polite })
+                        ServerVersionLink(doc?.currentVersion, pending = view is UpdateView.Pending, onOpen = { window = true })
                     }
                 },
                 control = control,
@@ -210,11 +228,11 @@ internal fun ServerUpdateRows(
             is UpdateView.Pending, UpdateView.Idle -> {
                 val latest = doc.latestVersion
                 when {
-                    view is UpdateView.Pending && view.refused -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.REFUSED_CHANGES, null, checkKey)
-                    view is UpdateView.Pending && doc.installedAhead -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.AHEAD, null, checkKey)
-                    view is UpdateView.Pending && !doc.deployAvailable -> statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.UNAVAILABLE, null, checkKey)
+                    view is UpdateView.Pending && view.refused -> versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.REFUSED_CHANGES, checkKey)
+                    view is UpdateView.Pending && doc.installedAhead -> versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.AHEAD, checkKey)
+                    view is UpdateView.Pending && !doc.deployAvailable -> versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.UNAVAILABLE, checkKey)
                     view is UpdateView.Pending -> {
-                        statusRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.youHave(doc.currentVersion).ifEmpty { null }, null) { m ->
+                        versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.youHave(doc.currentVersion).ifEmpty { null }) { m ->
                             TetherKey(
                                 onClick = { onNoteClear(); confirm = true },
                                 enabled = !state.starting && !confirm,
@@ -254,7 +272,7 @@ internal fun ServerUpdateRows(
                             )
                         }
                     }
-                    else -> statusRow(ServerUpdateCopy.upToDate(doc.currentVersion), null, null, checkKey)
+                    else -> versionRow(ServerUpdateCopy.upToDate(doc.currentVersion), null, checkKey)
                 }
             }
         }
