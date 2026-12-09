@@ -170,6 +170,7 @@ class DraftTestClient(
         mention: com.tether.app.protocol.DelegateMention?,
         expectedOrigin: String?,
         expectedEpoch: Long?,
+        context: com.tether.app.protocol.MessageContext?,
     ): AttachmentSendResult {
         refuseInGolden("attachments")
         attachmentSends += Triple(sessionId, text, attachments)

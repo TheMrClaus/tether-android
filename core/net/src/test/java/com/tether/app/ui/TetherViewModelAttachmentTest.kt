@@ -47,7 +47,7 @@ class TetherViewModelAttachmentTest {
         Dispatchers.resetMain()
     }
 
-    private class Call(val sessionId: String, val text: String, val attachments: List<Attachment>, val mention: DelegateMention?, val origin: String?)
+    private class Call(val sessionId: String, val text: String, val attachments: List<Attachment>, val mention: DelegateMention?, val origin: String?, val context: com.tether.app.protocol.MessageContext? = null)
 
     private class AttachClient : StubClient() {
         val url = MutableStateFlow<String?>(URL_A)
@@ -63,8 +63,10 @@ class TetherViewModelAttachmentTest {
         override val connection: StateFlow<ConnectionState> get() = conn
         override val sessions: StateFlow<List<AgentSession>> get() = list
         override val configured: StateFlow<Boolean> get() = conf
-        override fun sendAttachments(sessionId: String, text: String, attachments: List<Attachment>, mention: DelegateMention?, expectedOrigin: String?, expectedEpoch: Long?): AttachmentSendResult {
-            calls += Call(sessionId, text, attachments, mention, expectedOrigin)
+        val protocol = MutableStateFlow<Int?>(183)
+        override val serverProtocolVersion: StateFlow<Int?> get() = protocol
+        override fun sendAttachments(sessionId: String, text: String, attachments: List<Attachment>, mention: DelegateMention?, expectedOrigin: String?, expectedEpoch: Long?, context: com.tether.app.protocol.MessageContext?): AttachmentSendResult {
+            calls += Call(sessionId, text, attachments, mention, expectedOrigin, context)
             return answer
         }
         override fun send(sessionId: String, text: String, attachments: List<Attachment>) {
@@ -319,6 +321,60 @@ class TetherViewModelAttachmentTest {
         // Before the logout's own call returns (nothing has run yet on Main).
         assertTrue(vm.stagedAttachments.generation > g)
         advanceUntilIdle()
+    }
+
+    // ── W110 Reply: the chip rides attachments and browser picks as the web's do (chat-view.tsx f9ac19b4 :3893-3966) ──
+
+    private val chip = com.tether.app.client.ReplyChip("t0", "msg-1", "Here are three drafts:")
+    private val replyContext = com.tether.app.protocol.MessageContext("reply", "Here are three drafts:", sourceSessionId = "s1", sourceTurnId = "t0", sourceBlockId = "msg-1")
+
+    @Test
+    fun aReplyWithAttachmentsCarriesItsContextAndTheChipClears() = runTest(dispatcher) {
+        val (vm, client) = vm()
+        vm.stage()
+        vm.replyTo("s1", chip)
+        assertEquals(AttachmentSendResult.Sent, vm.sendAttachments("s1", "Look at this.", null, A))
+        assertEquals(replyContext, client.calls.single().context)
+        assertEquals(null, vm.replyChips.value["s1"])
+    }
+
+    @Test
+    fun aReplyWithBrowserPickScreenshotsCarriesItsContextAndTheChipClears() = runTest(dispatcher) {
+        val (vm, client) = vm()
+        vm.replyTo("s1", chip)
+        assertEquals(AttachmentSendResult.Sent, vm.sendAttachments("s1", "<picked>\n\nFix this.", null, A, extra = listOf(pic)))
+        assertEquals(replyContext, client.calls.single().context)
+        assertEquals(null, vm.replyChips.value["s1"])
+    }
+
+    @Test
+    fun aRefusedSendKeepsTheChip() = runTest(dispatcher) {
+        val (vm, client) = vm()
+        vm.stage()
+        vm.replyTo("s1", chip)
+        client.answer = AttachmentSendResult.NotConnected
+        vm.sendAttachments("s1", "Look at this.", null, A)
+        assertEquals(chip, vm.replyChips.value["s1"])
+    }
+
+    @Test
+    fun aDelegationLikeTheWebsCarriesNoContextAndKeepsTheChip() = runTest(dispatcher) {
+        val (vm, client) = vm()
+        vm.stage()
+        vm.replyTo("s1", chip)
+        vm.sendAttachments("s1", "Review it.", DelegateMention("claude", "review"), A)
+        assertEquals(null, client.calls.single().context)
+        assertEquals(chip, vm.replyChips.value["s1"])
+    }
+
+    @Test
+    fun aServerBelow183GetsNoContextWithAttachments() = runTest(dispatcher) {
+        val (vm, client) = vm()
+        client.protocol.value = 182
+        vm.stage()
+        vm.replyTo("s1", chip)
+        vm.sendAttachments("s1", "Look at this.", null, A)
+        assertEquals(null, client.calls.single().context)
     }
 
     private companion object {

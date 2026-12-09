@@ -4539,7 +4539,8 @@ class RealTetherClient(
         mention: com.tether.app.protocol.DelegateMention?,
         expectedOrigin: String?,
         expectedEpoch: Long?,
-    ): AttachmentSendResult = sendWithUploads(sessionId, text, attachments, emptyList(), mention, expectedOrigin, expectedEpoch)
+        context: com.tether.app.protocol.MessageContext?,
+    ): AttachmentSendResult = sendWithUploads(sessionId, text, attachments, emptyList(), mention, expectedOrigin, expectedEpoch, context)
 
     override fun sendUploaded(
         sessionId: String,
@@ -4549,7 +4550,8 @@ class RealTetherClient(
         mention: com.tether.app.protocol.DelegateMention?,
         expectedOrigin: String?,
         expectedEpoch: Long?,
-    ): AttachmentSendResult = sendWithUploads(sessionId, text, attachments, uploadIds, mention, expectedOrigin, expectedEpoch)
+        context: com.tether.app.protocol.MessageContext?,
+    ): AttachmentSendResult = sendWithUploads(sessionId, text, attachments, uploadIds, mention, expectedOrigin, expectedEpoch, context)
 
     private fun sendWithUploads(
         sessionId: String,
@@ -4559,8 +4561,11 @@ class RealTetherClient(
         mention: com.tether.app.protocol.DelegateMention?,
         expectedOrigin: String?,
         expectedEpoch: Long?,
+        requestedContext: com.tether.app.protocol.MessageContext?,
     ): AttachmentSendResult {
         if (attachments.isEmpty()) return AttachmentSendResult.Empty
+        // W110 (lib/protocol.ts :1236-1237): a v183 `context` never goes to a server below 183.
+        val context = requestedContext?.takeIf { messageContextSupported(serverProtocolVersionState.value) }
         if (sessionId.isEmpty()) return AttachmentSendResult.Locked
         // A2: ids only when there is a ledger and every attachment was uploaded at pick (the ledger re-checks the
         // origin and session when it binds them below); anything else is the inline frame, never both.
@@ -4574,11 +4579,11 @@ class RealTetherClient(
         val queueHint = turnRunning(sessionId)
         if (queueHint && (uploadIds.isEmpty() || mention != null)) return AttachmentSendResult.NotQueueable
         val frame = if (queueHint) {
-            ClientMessage.QueueAdd(sessionId, key, text, uploadIds).encode()
+            ClientMessage.QueueAdd(sessionId, key, text, uploadIds, context).encode()
         } else if (uploadIds.isEmpty()) {
-            ClientMessage.Send(sessionId, text, key, attachments, mention).encode()
+            ClientMessage.Send(sessionId, text, key, attachments, mention, context = context).encode()
         } else {
-            ClientMessage.Send(sessionId, text, key, null, mention, uploadIds).encode()
+            ClientMessage.Send(sessionId, text, key, null, mention, uploadIds, context).encode()
         }
         val frameBytes = AttachmentFrame.utf8Length(frame)
         if (frameBytes > AttachmentFrame.MAX_SEND_FRAME_BYTES) return AttachmentSendResult.TooLarge
@@ -4617,7 +4622,7 @@ class RealTetherClient(
             // web's does; with one their bytes are spooled to app-private storage by the next persist), and it is
             // redelivered like any record: after its session's snapshot is reconciled on a new
             // connection, under the same key, until MAX_TRIES / MAX_AGE_MS (expireRecords).
-            val added = PendingInput.addRecord(pendingStore, key, kind, sessionId, text, clock(), attachments, mention)
+            val added = PendingInput.addRecord(pendingStore, key, kind, sessionId, text, clock(), attachments, mention, context)
             // A2: bind the uploaded photos to this record (a refusal = they are not this message's: it goes inline).
             val bound = uploadIds.isNotEmpty() && hub!!.bind(uploadIds, key, kind, expectedOrigin ?: socketOrigin, sessionId)
             // A3: a queue-add whose photos could not be bound is withdrawn, never sent inline.
@@ -4626,7 +4631,7 @@ class RealTetherClient(
                 forgetLocked(listOf(key))
                 return@synchronized AttachmentSendResult.NotLive
             }
-            val inlineFrame = if (uploadIds.isEmpty()) frame else ClientMessage.Send(sessionId, text, key, attachments, mention).encode()
+            val inlineFrame = if (uploadIds.isEmpty()) frame else ClientMessage.Send(sessionId, text, key, attachments, mention, context = context).encode()
             val drain = PendingInput.sendableRecords(added.store, reconciledSessions).mapNotNull { record ->
                 // Not bound to uploads: the inline frame built above. Bound: whatever its uploads allow now.
                 if (record.key == key && !bound) return@mapNotNull record.key to inlineFrame

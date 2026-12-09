@@ -254,6 +254,8 @@ interface TetherClient {
         mention: com.tether.app.protocol.DelegateMention?,
         expectedOrigin: String?,
         expectedEpoch: Long? = null,
+        /** W110 (v183 Reply): the message's context; the caller gates it on [messageContextSupported]. */
+        context: com.tether.app.protocol.MessageContext? = null,
     ): AttachmentSendResult = AttachmentSendResult.NotConnected
 
     /**
@@ -270,7 +272,8 @@ interface TetherClient {
         mention: com.tether.app.protocol.DelegateMention?,
         expectedOrigin: String?,
         expectedEpoch: Long? = null,
-    ): AttachmentSendResult = sendAttachments(sessionId, text, attachments, mention, expectedOrigin, expectedEpoch)
+        context: com.tether.app.protocol.MessageContext? = null,
+    ): AttachmentSendResult = sendAttachments(sessionId, text, attachments, mention, expectedOrigin, expectedEpoch, context)
 
     /** ta-delivery A2: the background upload ledger, or null when this client uploads nothing (it sends inline). */
     val uploads: AttachmentUploads? get() = null

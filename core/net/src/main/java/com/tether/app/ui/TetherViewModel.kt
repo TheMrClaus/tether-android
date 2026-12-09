@@ -1110,10 +1110,7 @@ class TetherViewModel(
             reportLocalError(ATTACHMENTS_REFUSED_COPY)
             return false
         }
-        // W110 (chat-view.tsx f9ac19b4 :3893-3898): the session's Reply chip rides this send (idle, queued or held) as its
-        // context, to a server at v183 or newer only; a slash text goes out unchanged and keeps the chip.
-        val chip = _replyChips.value[sessionId]?.takeIf { !text.startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
-        val context = chip?.context(sessionId)
+        val context = replyContext(sessionId, text)
         val projection = client.projections.value[sessionId]
         // W34 (chat-view.tsx 62ceca46 :3488 `holding ? queueMessage : sendText`): while a handover is underway (v151) a
         // message is HELD, not sent, even when no turn runs (waiting_background); the server moves it to the new session.
@@ -1125,6 +1122,15 @@ class TetherViewModel(
         if (context != null) clearReply(sessionId)
         return true
     }
+
+    /**
+     * W110 (chat-view.tsx f9ac19b4 :3893-3898): the session's Reply chip as the context of a send (idle, queued or held, with
+     * attachments or browser picks too), to a server at v183 or newer only; a slash text goes out unchanged and keeps the chip.
+     */
+    private fun replyContext(sessionId: String, text: String): com.tether.app.protocol.MessageContext? =
+        _replyChips.value[sessionId]
+            ?.takeIf { !text.startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
+            ?.context(sessionId)
 
     /**
      * T7.4: send [text] with the attachments staged for [sessionId] (and [mention], a delegation),
@@ -1162,11 +1168,14 @@ class TetherViewModel(
         // [extra] are not uploaded): the frame carries ids OR bytes, never both.
         val ids = staged?.items?.map { stagedUploadIds[it.id] }.orEmpty()
         val byId = client.uploads != null && extra.isEmpty() && ids.isNotEmpty() && ids.all { it != null }
+        // W110 (chat-view.tsx f9ac19b4 :3916-3925, :3958-3966): the Reply chip rides attachments and picks, never a delegation.
+        val context = if (mention == null) replyContext(sessionId, text) else null
         val result = if (byId) {
-            client.sendUploaded(sessionId, text, files, ids.filterNotNull(), mention, expectedOrigin)
+            client.sendUploaded(sessionId, text, files, ids.filterNotNull(), mention, expectedOrigin, context = context)
         } else {
-            client.sendAttachments(sessionId, text, files + extra, mention, expectedOrigin)
+            client.sendAttachments(sessionId, text, files + extra, mention, expectedOrigin, context = context)
         }
+        if (result == AttachmentSendResult.Sent && context != null) clearReply(sessionId)
         if (result == AttachmentSendResult.Sent && staged != null) {
             // The pending record owns the uploads now: the staged set going away must not cancel them.
             staged.items.forEach { stagedUploadIds.remove(it.id) }

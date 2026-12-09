@@ -72,6 +72,22 @@ class MessageContextClientTest {
         assertNull(frame["context"])
     }
 
+    private val picture = com.tether.app.protocol.Attachment("pic.png", "image/png", "iVBORw0KGgo=")
+
+    @Test fun aReplyWithAttachmentsCarriesItsContextOnTheSend() {
+        val (client, _) = connected(183, running = false)
+        assertEquals(AttachmentSendResult.Sent, client.sendAttachments("s1", "Look at this.", listOf(picture), null, client.consentOrigin.value, context = reply))
+        val frame = framesOf("send").single()
+        assertEquals("msg-1", frame["context"]!!.jsonObject["sourceBlockId"]!!.jsonPrimitive.content)
+        assertTrue(frame.containsKey("attachments"))
+    }
+
+    @Test fun aServerBelow183NeverSeesAContextOnAnAttachmentSend() {
+        val (client, _) = connected(182, running = false)
+        assertEquals(AttachmentSendResult.Sent, client.sendAttachments("s1", "Look at this.", listOf(picture), null, client.consentOrigin.value, context = reply))
+        assertNull(framesOf("send").single()["context"])
+    }
+
     @Test fun theGateFollowsTheConnectedServersProtocol() {
         assertFalse(messageContextSupported(null))
         assertFalse(messageContextSupported(182))

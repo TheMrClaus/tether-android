@@ -87,7 +87,7 @@ class DraftComposerModelTest {
 
         override fun createReply(requestId: String): CreateReplyRecord? = records[requestId]
 
-        override fun sendAttachments(sessionId: String, text: String, attachments: List<Attachment>, mention: com.tether.app.protocol.DelegateMention?, expectedOrigin: String?, expectedEpoch: Long?): AttachmentSendResult {
+        override fun sendAttachments(sessionId: String, text: String, attachments: List<Attachment>, mention: com.tether.app.protocol.DelegateMention?, expectedOrigin: String?, expectedEpoch: Long?, context: com.tether.app.protocol.MessageContext?): AttachmentSendResult {
             attachmentSends += Triple(sessionId, text, attachments.size)
             attachmentEpochs += expectedEpoch
             return attachmentResult
