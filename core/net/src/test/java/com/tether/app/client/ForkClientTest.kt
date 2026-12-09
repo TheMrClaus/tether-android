@@ -90,7 +90,7 @@ class ForkClientTest {
         client.forkSession("s1", "t2")
         ws.send("""{"type":"error","code":"fork_failed","message":"the engine said no","requestId":"fork-1"}""")
         val state = h.await(client.forkState) { it.refusal != null }
-        assertEquals("Could not fork: the engine refused to make this fork. Use Fork again to retry it, or start a new session.", state.refusal!!.text)
+        assertEquals("Could not fork: the engine refused to make this fork. Use the message's Fork key to retry it, or start a new session.", state.refusal!!.text)
     }
 
     @Test fun aDroppedLinkFailsTheForkInFlight() {

@@ -140,7 +140,7 @@ object ForkActions {
         "fork_preparing" to "the fork is still being prepared. Try again in a moment.",
         "fork_unavailable" to "the fork could not be created. Try again in a moment.",
         "fork_unsupported" to "this engine cannot fork a conversation.",
-        "fork_failed" to "the engine refused to make this fork. Use Fork again to retry it, or start a new session.",
+        "fork_failed" to "the engine refused to make this fork. Use the message's Fork key to retry it, or start a new session.",
         "grade_refused" to "this sign-in may not fork a session with these settings.",
     )
 
