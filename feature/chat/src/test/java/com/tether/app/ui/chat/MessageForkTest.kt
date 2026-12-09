@@ -36,6 +36,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +96,27 @@ class MessageForkBehaviourTest {
         rule.onAllNodesWithTag(MESSAGE_FORK_TAG).assertCountEquals(1)
         rule.onNodeWithTag(MESSAGE_FORK_TAG).performClick()
         assertEquals(listOf("t1"), forked)
+    }
+
+    @Test
+    fun eachFooterKeyOwnsItsOwn44dpTouchBox() {
+        rule.setContent {
+            ComposerHost(TetherSkin.Studio) {
+                CompositionLocalProvider(LocalMessageActions provides actions()) {
+                    AgentBubble(agentBlock, timeLabel = "13:59", copyText = DRAFTS, turnId = "t1")
+                }
+            }
+        }
+        rule.waitForIdle()
+        val dp = rule.density.density
+        val keys = listOf(MESSAGE_FORK_TAG, MESSAGE_REPLY_TAG, MESSAGE_COPY_TAG).map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        keys.forEachIndexed { i, b ->
+            assertTrue("key $i touch width ${b.width / dp}dp >= 44", b.width / dp >= 44f - 0.5f)
+            assertTrue("key $i touch height ${b.height / dp}dp >= 44", b.height / dp >= 44f - 0.5f)
+        }
+        keys.zipWithNext().forEachIndexed { i, (a, b) ->
+            assertTrue("keys $i and ${i + 1} overlap by ${(a.right - b.left) / dp}dp", a.right <= b.left + 0.5f)
+        }
     }
 
     @Test

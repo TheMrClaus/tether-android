@@ -67,6 +67,9 @@ internal const val MESSAGE_COPY_FAILED_MS = 2000L
 internal val MessageCopyVisual = 16.dp
 internal val MessageCopyTouch = 44.dp
 
+/** The gap between two footer keys: a 48dp pitch, so neighbouring 44dp touch boxes never overlap (design-director B1). */
+internal val MessageKeyGap = 32.dp
+
 private enum class CopyState { Idle, Copied, Failed }
 
 internal const val MESSAGE_REPLY_TAG = "message-reply"
@@ -114,11 +117,15 @@ internal fun MessageFooter(label: String, ink: Color, copyText: String?, reply: 
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Between two keys the gap is MessageKeyGap, so each key's 44dp touch box is its own (no overlap); before the time, 12dp.
         if (fork != null) {
             MessageActionKey(if (fork.busy) TetherIcons.Loader else TetherIcons.GitFork, MESSAGE_FORK_DESCRIPTION, MESSAGE_FORK_TAG, active = false, busy = fork.busy, onClick = fork.onFork)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (reply != null || copy) MessageKeyGap else 12.dp))
         }
-        if (reply != null) { MessageActionKey(TetherIcons.Reply, MESSAGE_REPLY_DESCRIPTION, MESSAGE_REPLY_TAG, active = reply.active, onClick = reply.onReply); Spacer(Modifier.width(12.dp)) }
+        if (reply != null) {
+            MessageActionKey(TetherIcons.Reply, MESSAGE_REPLY_DESCRIPTION, MESSAGE_REPLY_TAG, active = reply.active, onClick = reply.onReply)
+            Spacer(Modifier.width(if (copy) MessageKeyGap else 12.dp))
+        }
         if (copy) { MessageCopyButton(copyText!!); Spacer(Modifier.width(12.dp)) }
         time()
     }
