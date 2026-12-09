@@ -243,6 +243,7 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     dismissedKey = dismissedUpdate,
                     onDismiss = { serverUpdate.availableKey?.let { key -> updateScope.launch { prefs.setDismissedServerUpdate(client.serverUrl.value, key) } } },
                     onOpen = client.serverUpdate::requestOpen,
+                    onStart = { client.serverUpdate.clearStartNote(); client.serverUpdate.start() },
                     modifier = Modifier.fillMaxWidth().then(if (denied) Modifier else Modifier.statusBarsPadding()),
                 )
             }

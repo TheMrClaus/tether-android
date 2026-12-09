@@ -14,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,6 +36,7 @@ import com.tether.app.client.UpdateView
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.settings.ServerVersionWindow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.Manrope
 import com.tether.app.ui.theme.TetherDimens
@@ -78,7 +83,8 @@ data class ServerUpdateBannerModel(val title: String, val body: String, val acti
 
 /**
  * The app-level notice for the Tether server update: a release is ready, or a run is going, done or failed. Icon + title + body +
- * a 44 dp key (never colour alone), announced politely. The key only opens Settings on the update: nothing starts from here.
+ * a 44 dp key (never colour alone), announced politely. A release ready: the key opens the version window (the web's badge opens
+ * its window), whose Update key starts the run. A run going, done or failed: the key opens Settings on the update.
  */
 @Composable
 fun ServerUpdateBanner(
@@ -88,7 +94,11 @@ fun ServerUpdateBanner(
     dismissedKey: String? = null,
     /** Hides the "available" banner for the version on offer; the other states have no such control. */
     onDismiss: () -> Unit = {},
+    /** The version window's Update key. */
+    onStart: () -> Unit = {},
 ) {
+    var window by remember { mutableStateOf(false) }
+    if (window) ServerVersionWindow(state, onStart = onStart, onDismiss = { window = false })
     val m = ServerUpdateBannerModel.of(state, dismissedKey) ?: return
     val t = LocalTetherTokens.current
     val edge = when (m.tone) {
@@ -114,7 +124,7 @@ fun ServerUpdateBanner(
             Text(m.body, color = t.muted, fontFamily = Manrope, fontWeight = TetherWeights.body, fontSize = 12.5.sp)
         }
         TetherKey(
-            onClick = onOpen,
+            onClick = { if (state.view is UpdateView.Pending) window = true else onOpen() },
             modifier = Modifier.testTag(ServerUpdateBannerTags.Action).semantics { contentDescription = m.actionA11y },
             classes = KeyClasses.ButtonPrimary,
             label = m.action,

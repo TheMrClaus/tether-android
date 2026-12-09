@@ -61,11 +61,29 @@ class ServerUpdateBannerBehaviourTest {
         return out.toString()
     }
 
-    @Test fun aReadyReleaseShowsAndItsKeyOnlyOpens() {
-        show(ServerUpdateBannerStates.available)
+    private fun windowShown() = compose.onAllNodesWithTag(com.tether.app.ui.settings.ServerVersionTags.Window, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun aReadyReleasesKeyOpensTheVersionWindowNotSettings() {
+        var starts = 0
+        compose.setContent { TetherTheme(ThemeMode.Dark) { ServerUpdateBanner(ServerUpdateBannerStates.available, onOpen = { opened++ }, onStart = { starts++ }) } }
+        compose.waitForIdle()
         assertTrue(words().contains("Server update available: v0.2.7"))
+        assertFalse(windowShown())
         compose.onNodeWithTag(ServerUpdateBannerTags.Action, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertTrue(windowShown())
+        assertEquals(0, opened)
+        assertEquals(1, compose.onAllNodesWithTag(com.tether.app.ui.settings.ServerVersionTags.Link, useUnmergedTree = true).fetchSemanticsNodes().size.coerceAtMost(1))
+        compose.onNodeWithTag(com.tether.app.ui.settings.ServerVersionTags.Update, useUnmergedTree = true).performClick()
+        assertEquals(1, starts)
+    }
+
+    @Test fun aRunsKeyStillOpensSettings() {
+        show(ServerUpdateBannerStates.running)
+        compose.onNodeWithTag(ServerUpdateBannerTags.Action, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
         assertEquals(1, opened)
+        assertFalse(windowShown())
     }
 
     @Test fun runningDoneAndFailedShow() {
