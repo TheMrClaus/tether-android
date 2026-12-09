@@ -6,6 +6,7 @@ import com.tether.app.client.UpdateDeploy
 import com.tether.app.client.UpdateDoc
 import com.tether.app.client.UpdateNoteGroup
 import com.tether.app.client.UpdatePending
+import com.tether.app.client.UpdateVersion
 import com.tether.app.client.UpdateView
 
 /** The states the section and its goldens draw, built straight (no server). */
@@ -17,6 +18,15 @@ object ServerUpdateStates {
     val doc = UpdateDoc(
         enabled = true, currentVersion = "v0.2.6", currentSha = "b".repeat(40), latestSha = "a".repeat(40), latestVersion = "v0.2.7", pending = UpdatePending.Yes,
         checkedAt = 1L, installedAhead = false, deployAvailable = true, notes = listOf("Faster session resume.", "Fewer restarts after an update."), deploy = null,
+        versions = listOf(
+            UpdateVersion(
+                "v0.2.7",
+                listOf(
+                    UpdateNoteGroup("whats-new", "What's new", listOf("Faster session resume.")),
+                    UpdateNoteGroup("bug-fixes", "Bug fixes", listOf("Fewer restarts after an update.")),
+                ),
+            ),
+        ),
     )
     val available = ServerUpdateState(doc = doc, view = UpdateView.Pending(false))
     val upToDate = ServerUpdateState(doc = doc.copy(pending = UpdatePending.No), view = UpdateView.Idle)

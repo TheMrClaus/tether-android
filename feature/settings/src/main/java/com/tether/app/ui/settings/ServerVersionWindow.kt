@@ -77,6 +77,9 @@ sealed interface ServerVersionModel {
         override val title: String,
         val from: String?,
         val to: String?,
+        /** One version on offer (web `single`): its grouped notes, titled when there are two groups. Else empty. */
+        val groups: List<UpdateNoteGroup>,
+        /** An older server without `versions` (web `flat`), or several versions (their sections are not drawn yet): the flat notes. */
         val notes: List<String>,
         override val links: List<GithubLink>,
         /** Why the Update key is not offered (unreleased code, refused, not a service); null = the restart line and the key. */
@@ -127,7 +130,8 @@ sealed interface ServerVersionModel {
                     title = "What's changed",
                     from = doc.currentVersion,
                     to = doc.latestVersion,
-                    notes = doc.notes,
+                    groups = doc.versions.singleOrNull()?.groups.orEmpty(),
+                    notes = if (doc.versions.size == 1) emptyList() else doc.notes,
                     links = if (target != null && target.href != own.href) listOf(target, own) else listOf(own),
                     notice = notice,
                     updateLabel = ServerUpdateCopy.updateKey(doc.latestVersion),
@@ -203,7 +207,8 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?) {
                     modifier = Modifier.testTag(ServerVersionTags.Versions),
                 )
             }
-            if (model.notes.isNotEmpty()) NoteList(model.notes, Modifier.testTag(ServerVersionTags.Notes))
+            if (model.groups.isNotEmpty()) NoteGroups(model.groups, titled = model.groups.size > 1)
+            else if (model.notes.isNotEmpty()) NoteList(model.notes, Modifier.testTag(ServerVersionTags.Notes))
             else Text("Notes for this version aren't written yet. Updating still works.", color = t.muted, style = settingsText(type.ui, 14f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Empty))
             Links(model.links)
             if (model.notice != null) {
@@ -223,13 +228,21 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?) {
             if (model.empty != null) {
                 Text(model.empty, color = t.muted, style = settingsText(type.ui, 14f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Empty))
             }
-            model.groups.forEach { g ->
-                Column(Modifier.testTag(ServerVersionTags.Group), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(g.title, color = t.muted, style = settingsText(type.ui, 12f, 650, lineHeight = 1.4f), modifier = Modifier.semantics { heading() })
-                    NoteList(g.notes)
-                }
-            }
+            NoteGroups(model.groups, titled = true)
             Links(model.links)
+        }
+    }
+}
+
+/** A version's notes by group (web `NoteList`): "What's new", "Bug fixes", each over its own list; [titled] false = the list alone. */
+@Composable
+private fun NoteGroups(groups: List<UpdateNoteGroup>, titled: Boolean) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    groups.forEach { g ->
+        Column(Modifier.testTag(ServerVersionTags.Group), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (titled) Text(g.title, color = t.muted, style = settingsText(type.ui, 12f, 650, lineHeight = 1.4f), modifier = Modifier.semantics { heading() })
+            NoteList(g.notes)
         }
     }
 }

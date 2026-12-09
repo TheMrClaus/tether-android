@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -64,7 +65,9 @@ class ServerVersionWindowTest {
         assertEquals("What's changed", m.title)
         assertEquals("v0.2.6", m.from)
         assertEquals("v0.2.7", m.to)
-        assertEquals(listOf("Faster session resume.", "Fewer restarts after an update."), m.notes)
+        assertEquals(listOf("What's new", "Bug fixes"), m.groups.map { it.title })
+        assertEquals(listOf(listOf("Faster session resume."), listOf("Fewer restarts after an update.")), m.groups.map { it.notes })
+        assertEquals(emptyList<String>(), m.notes)
         assertEquals(
             listOf(
                 GithubLink("https://github.com/TheMrClaus/tether/releases/tag/v0.2.7", "v0.2.7 on GitHub"),
@@ -74,6 +77,24 @@ class ServerVersionWindowTest {
         )
         assertNull(m.notice)
         assertEquals(ServerUpdateCopy.updateKey("v0.2.7"), m.updateLabel)
+    }
+
+    @Test fun anOlderServerWithoutVersionsShowsTheFlatNotes() {
+        val old = ServerUpdateStates.available.copy(doc = ServerUpdateStates.doc.copy(versions = emptyList()))
+        val m = ServerVersionModel.of(old) as ServerVersionModel.Update
+        assertEquals(emptyList<Any>(), m.groups)
+        assertEquals(listOf("Faster session resume.", "Fewer restarts after an update."), m.notes)
+    }
+
+    @Test fun theUpdateWindowTitlesItsNoteGroupsWhatsNewAndBugFixes() {
+        rows(ServerUpdateStates.available)
+        compose.onNodeWithTag(ServerVersionTags.Open, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        val heads = compose.onAllNodes(isHeading(), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+        assertEquals(listOf("What's new", "Bug fixes"), heads.filter { it == "What's new" || it == "Bug fixes" })
+        assertEquals(2, compose.onAllNodesWithTag(ServerVersionTags.Group, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue(allText(ServerVersionTags.Group).contains("Fewer restarts after an update."))
     }
 
     @Test fun anUpdateThatCannotBeInstalledSaysWhyAndOffersNoKey() {
@@ -135,7 +156,7 @@ class ServerVersionWindowTest {
         rows(ServerUpdateStates.available)
         compose.onNodeWithTag(ServerVersionTags.Open, useUnmergedTree = true).performClick()
         compose.waitForIdle()
-        assertTrue(allText(ServerVersionTags.Notes).contains("Faster session resume."))
+        assertTrue(allText(ServerVersionTags.Group).contains("Faster session resume."))
         assertEquals(2, compose.onAllNodesWithTag(ServerVersionTags.Link, useUnmergedTree = true).fetchSemanticsNodes().size)
         compose.onNodeWithTag(ServerVersionTags.Update, useUnmergedTree = true).performClick()
         assertEquals(1, starts)

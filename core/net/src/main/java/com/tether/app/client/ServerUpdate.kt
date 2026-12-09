@@ -55,6 +55,9 @@ enum class UpdatePending { Yes, No, Unknown }
 /** One group of a version's release notes (web lib/update-view.ts `NoteGroup`): "What's new" or "Bug fixes". */
 data class UpdateNoteGroup(val category: String, val title: String, val notes: List<String>)
 
+/** One version the update would install, with its grouped notes (web lib/update-view.ts `UpdateVersion`). */
+data class UpdateVersion(val version: String, val groups: List<UpdateNoteGroup>)
+
 /** `GET /api/update`'s document, as much of it as the app draws. */
 data class UpdateDoc(
     val enabled: Boolean,
@@ -75,6 +78,8 @@ data class UpdateDoc(
      * Null: the server predates the field. Empty: the server knows none (it sent `null` or no usable group).
      */
     val currentNotes: List<UpdateNoteGroup>? = null,
+    /** The versions the update would install, newest first, each with its grouped notes (web `versions`); empty from an older server. */
+    val versions: List<UpdateVersion> = emptyList(),
 ) {
     /** The app offers the Update key: the server can deploy, the install is a release, a newer one is waiting. */
     val actionable: Boolean get() = enabled && deployAvailable && !installedAhead && pending == UpdatePending.Yes && latestSha != null
@@ -360,7 +365,23 @@ object ServerUpdateJson {
             notes = (o["notes"] as? JsonArray).orEmpty().mapNotNull { string(it, MAX_NOTE)?.trim()?.takeIf { n -> n.isNotEmpty() } }.take(MAX_NOTES),
             deploy = (o["deploy"] as? JsonObject)?.let(::deploy),
             currentNotes = if (o.containsKey("currentNotes")) groups(o["currentNotes"]) else null,
+            versions = versions(o["versions"]),
         )
+    }
+
+    /** web `parseVersions`: at most five, each with a non-blank version (trimmed, cut to 40) seen once, and its groups read by [groups]. */
+    fun versions(element: JsonElement?): List<UpdateVersion> {
+        val out = mutableListOf<UpdateVersion>()
+        for (v in (element as? JsonArray).orEmpty()) {
+            if (out.size >= MAX_VERSIONS) break
+            val o = v as? JsonObject ?: continue
+            val p = o["version"] as? JsonPrimitive ?: continue
+            if (!p.isString || p.content.isBlank()) continue
+            val version = p.content.trim().take(40)
+            if (out.any { it.version == version }) continue
+            out += UpdateVersion(version, groups(o["groups"]))
+        }
+        return out
     }
 
     /** web `parseGroups`: at most one "whats-new" and one "bug-fixes" group, each with at least one usable note; anything else is dropped. */
@@ -380,6 +401,7 @@ object ServerUpdateJson {
     }
 
     private const val MAX_GROUPS = 2
+    private const val MAX_VERSIONS = 5
     private const val MAX_GROUP_NOTES = 40
     private val GROUP_TITLES = mapOf("whats-new" to "What's new", "bug-fixes" to "Bug fixes")
 
