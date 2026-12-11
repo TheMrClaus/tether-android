@@ -213,7 +213,10 @@ internal fun ComposerInput(
             .fillMaxWidth()
             .heightIn(min = minHeight, max = maxHeight)
             .composerKeys(onKey)
-            .semantics { contentDescription = "Message the agent" },
+            .semantics { contentDescription = "Message the agent" }
+            // ta tth-jlci.14: the padding lives on the outer modifier, not in decorationBox, so the field's own scroll and
+            // the selection handle see one coordinate space (a decorationBox offset left the handle below the caret line).
+            .padding(start = padding.start, top = padding.top, end = padding.end, bottom = padding.bottom),
         enabled = enabled,
         textStyle = style.copy(color = t.ink),
         cursorBrush = SolidColor(t.violet),
@@ -221,7 +224,7 @@ internal fun ComposerInput(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
         interactionSource = interactionSource,
         decorationBox = { inner ->
-            Box(Modifier.padding(start = padding.start, top = padding.top, end = padding.end, bottom = padding.bottom)) {
+            Box {
                 if (value.text.isEmpty()) {
                     Text(placeholder, style = style, color = placeholderColor, maxLines = 1)
                 }
