@@ -7,6 +7,8 @@
 > `PARTIAL` = an equivalent exists but predates v128 or differs; every protocol row also needs
 > T1.1 (types + tolerant decode) and, for events, T2.1 (reducer conformance).
 
+> W117 AND-0 (2026-12-11): tether protocol is now 185 (native floor 129; SH-P1 removed the `sessionHost` and `sessionHostKeepBusy` settings fields). This app still advertises 143 (TARGET_PROTOCOL_VERSION) and never names those fields: old app on the 185 server is accepted and decodes settings without them; new app on an old server and new app on the 185 server are not built (no hello bump). Tests: ServerSettingsViewTest.settingsWithoutTheRemovedSessionHostFieldsDecode, RealTetherClientConnectionTest.theSessionHostlessV185ServerIsAccepted; server side tests/hello-compat.test.mjs (AND-0).
+
 ## Summary
 
 | Kind | Rows | MISSING | PARTIAL | DONE | N/A |

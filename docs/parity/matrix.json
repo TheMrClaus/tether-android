@@ -1,6 +1,7 @@
 {
  "parityBase": "29537e0",
  "protocolVersion": 143,
+ "notes": "W117 AND-0 (2026-12-11): tether protocol is now 185 (native floor 129; SH-P1 removed the `sessionHost` and `sessionHostKeepBusy` settings fields). This app still advertises 143 (TARGET_PROTOCOL_VERSION) and never names those fields: old app on the 185 server is accepted and decodes settings without them; new app on an old server and new app on the 185 server are not built (no hello bump). Tests: ServerSettingsViewTest.settingsWithoutTheRemovedSessionHostFieldsDecode, RealTetherClientConnectionTest.theSessionHostlessV185ServerIsAccepted; server side tests/hello-compat.test.mjs (AND-0).",
  "rows": [
   {
    "kind": "component",

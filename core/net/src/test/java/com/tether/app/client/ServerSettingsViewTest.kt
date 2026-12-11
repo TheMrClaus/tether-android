@@ -72,6 +72,26 @@ class ServerSettingsViewTest {
         assertFalse(empty.secretSet(ServerSetting.Password))
     }
 
+    // W117 AND-0: SH-P1 (server protocol 185) removed `sessionHost` and `sessionHostKeepBusy` from the
+    // settings frame. The app (TARGET_PROTOCOL_VERSION 143) never names them; a frame without them must
+    // decode and read as the web reads it, and an older server that still sends them must not break it.
+    @Test fun settingsWithoutTheRemovedSessionHostFieldsDecode() {
+        val without = """{"host":"127.0.0.1","claudePersistent":true,"warmMaxSessions":8,"messageInterruptMode":"end"}"""
+        val with = """{"host":"127.0.0.1","claudePersistent":true,"warmMaxSessions":8,"messageInterruptMode":"end","sessionHost":true,"sessionHostKeepBusy":true}"""
+        for (settings in listOf(without, with)) {
+            val v = view(settings)
+            assertEquals("127.0.0.1", v.text(ServerSetting.Host))
+            assertTrue(v.toggle(ServerSetting.ClaudePersistent))
+            assertEquals(8.0, v.number(ServerSetting.WarmMaxSessions))
+            assertEquals("end", v.choice(ServerSetting.MessageInterruptMode))
+            for (s in ServerSetting.entries) { v.toggle(s); v.text(s); v.has(s) }
+        }
+        val frame = frame("""{"type":"server-settings","settings":$without,"envForced":{},"restartRequired":false,"discovered":[],"detected":{}}""")
+        assertFalse(frame.settings.containsKey("sessionHost"))
+        assertFalse(frame.settings.containsKey("sessionHostKeepBusy"))
+        assertTrue(ServerSetting.entries.none { it.key == "sessionHost" || it.key == "sessionHostKeepBusy" })
+    }
+
     @Test fun onlyATrueEnvFlagLocks() {
         val v = view("{}", envForced = """{"host":true,"port":false,"password":"true"}""")
         assertEquals(setOf("host"), v.envForced)

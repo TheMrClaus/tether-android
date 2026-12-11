@@ -95,6 +95,15 @@ class RealTetherClientConnectionTest {
     }
 
     @Test
+    fun theSessionHostlessV185ServerIsAccepted() {
+        // W117 AND-0: the post-SH-P1 server advertises protocolVersion 185, native floor 129; this app
+        // (hello 143) is inside that window, so it reaches Connected and attaches as before.
+        val ws = connected(readyFrame(protocolVersion = 185, floor = 129))
+        assertEquals(ConnectionState.Connected, h.client.connection.value)
+        attachAndSnapshot(ws, "s1", 1)
+    }
+
+    @Test
     fun anyServerInsideTheNativeWindowIsAccepted() {
         // Strict ready.protocolVersion equality is gone: a newer server whose
         // floor still admits this app's version serves it.
