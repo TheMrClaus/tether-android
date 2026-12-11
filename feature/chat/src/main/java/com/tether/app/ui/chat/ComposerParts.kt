@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -206,29 +209,48 @@ internal fun ComposerInput(
     }
     // Studio sets the placeholder to `--faint` (studio.css:481-482).
     val placeholderColor = t.faint
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // tth-jlci.14: the padding sits on this wrapper, not in decorationBox, so the field's own scroll and the selection handle
+    // share one coordinate space. The wrapper turns a tap in the padding band into focus, so the whole former area still focuses.
+    Box(
+        Modifier
             .fillMaxWidth()
             .heightIn(min = minHeight, max = maxHeight)
-            .composerKeys(onKey)
-            .semantics { contentDescription = "Message the agent" },
-        enabled = enabled,
-        textStyle = style.copy(color = t.ink),
-        cursorBrush = SolidColor(t.violet),
-        // ta-y3dw: a multi-line field's native return key (a newline); the on-screen Send key sends.
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-        interactionSource = interactionSource,
-        decorationBox = { inner ->
-            Box(Modifier.padding(start = padding.start, top = padding.top, end = padding.end, bottom = padding.bottom)) {
-                if (value.text.isEmpty()) {
-                    Text(placeholder, style = style, color = placeholderColor, maxLines = 1)
+            .pointerInput(enabled) {
+                detectTapGestures {
+                    if (enabled) {
+                        fieldFocus.requestFocus()
+                        keyboard?.show()
+                    }
                 }
-                inner()
             }
-        },
-    )
+            .padding(start = padding.start, top = padding.top, end = padding.end, bottom = padding.bottom),
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier
+                .fillMaxWidth()
+                .focusRequester(fieldFocus)
+                .composerKeys(onKey)
+                .semantics { contentDescription = "Message the agent" },
+            enabled = enabled,
+            textStyle = style.copy(color = t.ink),
+            cursorBrush = SolidColor(t.violet),
+            // ta-y3dw: a multi-line field's native return key (a newline); the on-screen Send key sends.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+            interactionSource = interactionSource,
+            decorationBox = { inner ->
+                Box {
+                    if (value.text.isEmpty()) {
+                        Text(placeholder, style = style, color = placeholderColor, maxLines = 1)
+                    }
+                    inner()
+                }
+            },
+        )
+    }
 }
 
 private data class Pad(val start: Dp, val top: Dp, val end: Dp, val bottom: Dp)

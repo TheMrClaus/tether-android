@@ -1590,7 +1590,7 @@ internal fun AnsweredQuestionCard(view: AnsweredView, modifier: Modifier = Modif
                     }
                 }
             }
-            view.response?.let {
+            answeredResponseExtra(view)?.let {
                 Text(
                     proseText(it),
                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontWeight = FontWeight(500)),

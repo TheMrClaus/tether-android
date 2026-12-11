@@ -568,6 +568,18 @@ internal fun answeredView(obj: JsObj): AnsweredView = AnsweredView(
     response = obj["response"].truthyString()?.let(::cut),
 )
 
+/**
+ * The part of an answered card's `response` that no item answer already shows (web `answeredResponseExtra`, tth-m4h).
+ * A typed "Other" text is stored in both the item answer and `response`; only the non-blank, trimmed response lines that
+ * no item answer contains remain. Display only. Null when nothing remains.
+ */
+internal fun answeredResponseExtra(view: AnsweredView): String? {
+    val response = view.response ?: return null
+    val shown = view.items.map { it.answer.orEmpty() }
+    val rest = response.split("\n").filter { line -> line.isNotBlank() && shown.none { it.contains(line.trim()) } }
+    return if (rest.isEmpty()) null else rest.joinToString("\n")
+}
+
 // --- Permission denials -----------------------------------------------------------------------------
 
 /** One `PermissionDenialProjection` (events.mjs:2072 foldPermissionDenied). */
