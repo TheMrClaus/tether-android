@@ -48,7 +48,6 @@ class ComposerControlsModelTest {
         assertEquals(listOf("default", "acceptEdits", "plan", "bypassPermissions"), row.mode!!.options.map { it.value })
         assertEquals(listOf(false, false, false, true), row.mode!!.options.map { it.danger })
         assertEquals("Prompts before every gated tool (Bash, Write, Edit…)", row.hint)
-        assertFalse(row.hintDanger)
         assertNull("Claude's Auto is a Mode row (v100), no toggle", row.auto)
         assertEquals("Permission mode", row.modeAriaLabel)
         assertEquals(FastModeControl("off", null), row.fastMode)
@@ -61,7 +60,7 @@ class ComposerControlsModelTest {
         assertEquals(listOf("", "low", "high"), row.effort!!.options.map { it.value })
         assertEquals("Default", row.effort!!.label)
         assertEquals("Auto", row.mode!!.label)
-        assertTrue(row.hintDanger)
+        assertEquals("a dangerous mode shows no caption", "", row.hint)
     }
 
     @Test
@@ -73,8 +72,7 @@ class ComposerControlsModelTest {
             assertEquals("Unknown mode ($stored)", row.mode!!.label)
             assertTrue(row.mode!!.current!!.danger)
             assertTrue("shown, never selectable", row.mode!!.current!!.disabled)
-            assertEquals(ComposerControlsModel.UNKNOWN_MODE_HINT, row.hint)
-            assertTrue(row.hintDanger)
+            assertEquals("", row.hint)
             assertTrue(row.unknownMode)
         }
         // An opencode agent the static fallback (no controls reply yet) does not list.
@@ -84,7 +82,7 @@ class ComposerControlsModelTest {
         // An opencode approval policy that is neither null nor "never".
         val policy = derive(session("opencode", engine = OPENCODE_V2).copy(approvalPolicy = "on-request"), null)
         assertEquals("Unknown approval policy (on-request)", policy.mode!!.label)
-        assertTrue(policy.hintDanger)
+        assertEquals("", policy.hint)
         assertTrue(policy.unknownMode)
         // Known values stay as they were.
         assertFalse(derive(session("claude").copy(permissionMode = "plan"), claudeControls).unknownMode)
@@ -163,8 +161,7 @@ class ComposerControlsModelTest {
         val row = derive(serve, controls(modes = listOf(ModeOption("default", "Build", "b"), ModeOption("plan", "Plan", "p"))))
         assertEquals(AutoToggle(true, "Auto-approves permission requests that are not explicitly denied"), row.auto)
         assertEquals("default", row.mode!!.value) // Auto is not a Mode row for opencode
-        assertEquals(row.auto!!.hint, row.hint)
-        assertTrue(row.hintDanger)
+        assertEquals("", row.hint)
         assertEquals("Mode", row.modeAriaLabel)
         assertNull("opencode run-v1 has no toggle", derive(session("opencode"), null).auto)
     }
@@ -226,7 +223,7 @@ class ComposerControlsModelTest {
         val row = derive(session("opencode", engine = OPENCODE_V2).copy(permissionMode = "bypassPermissions"), null)
         assertEquals("Unknown mode (bypassPermissions)", row.mode!!.label)
         assertTrue(row.unknownMode)
-        assertTrue(row.hintDanger)
+        assertEquals("", row.hint)
         assertFalse(derive(session("opencode", engine = OPENCODE_V2).copy(permissionMode = "bypassPermissions", approvalPolicy = "never"), null).unknownMode)
     }
 

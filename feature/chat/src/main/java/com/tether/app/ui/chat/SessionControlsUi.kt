@@ -311,8 +311,8 @@ internal fun ComposerOptionsRow(
         }
         Text(
             controls.hint,
-            style = type.body.copy(fontSize = 11.52.sp, fontWeight = FontWeight(if (controls.hintDanger) 600 else 400)),
-            color = if (controls.hintDanger) t.warning else t.faint,
+            style = type.body.copy(fontSize = 11.52.sp, fontWeight = FontWeight.Normal),
+            color = t.faint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).widthIn(min = 0.dp),

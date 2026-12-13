@@ -114,9 +114,8 @@ data class ComposerControls(
     val fastMode: FastModeControl?,
     /** T6.6: the Auto-continue toggle, only on the live row of a Claude or Codex session. */
     val autoContinue: AutoContinueControl? = null,
-    /** The flex-1 `.chat-mode-hint`. */
+    /** The flex-1 `.chat-mode-hint`; empty for a dangerous mode (Auto and the like show no caption). */
     val hint: String,
-    val hintDanger: Boolean,
     /** Round 2 (M1): the stored mode / approval policy is one this app does not know. */
     val unknownMode: Boolean = false,
 )
@@ -340,8 +339,8 @@ object ComposerControlsModel {
             null
         }
         val hint = when {
-            auto?.on == true -> auto.hint
-            modeProviders -> currentMode?.hint ?: ""
+            auto?.on == true -> ""
+            modeProviders -> if (currentMode?.danger == true) "" else currentMode?.hint ?: ""
             codexV2 -> ""
             else -> currentEffortLabel
         }
@@ -360,7 +359,6 @@ object ComposerControlsModel {
             // chat-view.tsx:4331: inside the live row (never read-only), Claude and Codex only.
             autoContinue = if (live && (provider == "claude" || provider == "codex")) AutoContinueControl(session.autoContinueOnLimit) else null,
             hint = hint,
-            hintDanger = currentMode?.danger == true || autoOn,
             unknownMode = unknown != null,
         )
     }
