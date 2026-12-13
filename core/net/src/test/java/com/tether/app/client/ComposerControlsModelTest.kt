@@ -269,12 +269,15 @@ class ComposerControlsModelTest {
         assertNull(row.auto)
     }
 
-    /** T6.6 (chat-view.tsx:2477-2482, 4331): Auto-continue rides the live row of Claude and Codex v2 only. */
+    /** T6.6 (chat-view.tsx:2477-2482, 4331): Auto-continue rides the live row of Claude, Codex v2 and Antigravity only. */
     @Test
     fun autoContinueIsOnTheLiveRowOfClaudeAndCodexOnly() {
         assertEquals(AutoContinueControl(false), derive(session("claude"), claudeControls).autoContinue)
         assertEquals(AutoContinueControl(true), derive(session("claude").copy(autoContinueOnLimit = true), claudeControls).autoContinue)
         assertEquals(AutoContinueControl(false), derive(session("codex", CODEX_V2), null).autoContinue)
+        // w118d: Antigravity too (lib/auto-continue-providers.ts: claude, codex, antigravity).
+        assertEquals(AutoContinueControl(false), derive(session("antigravity"), null).autoContinue)
+        assertEquals(AutoContinueControl(true), derive(session("antigravity").copy(autoContinueOnLimit = true), null).autoContinue)
         // A legacy Codex thread has no live row; a read-only session none either.
         assertNull(derive(session("codex"), null).autoContinue)
         assertNull(derive(session("claude").copy(readOnly = true), claudeControls).autoContinue)
