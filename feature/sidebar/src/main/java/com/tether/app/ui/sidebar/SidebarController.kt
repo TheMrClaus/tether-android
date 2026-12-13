@@ -199,6 +199,8 @@ class SidebarController(
         onQuery: (String) -> Unit,
         onHarness: (String?) -> Unit,
         onNewSession: () -> Unit,
+        /** w118d: the "+" on a block opens the sheet on that folder (TetherViewModel.openDraftIn); absent: [onNewSession]. */
+        onNewSessionIn: ((String) -> Unit)? = null,
         onBrowseWorkspace: () -> Unit,
         onOpenSettings: () -> Unit,
         /** T5.3: dashboard.tsx:1157 openGlobalSearch (TetherViewModel.openGlobalSearch). */
@@ -212,7 +214,7 @@ class SidebarController(
         // dashboard.tsx:1141-1144 — "+" on a block: that workspace becomes current, then the composer.
         onNewSessionIn = { cwd ->
             if (cwd != current) makeCurrent(cwd, workspaces)
-            onNewSession()
+            if (onNewSessionIn != null) onNewSessionIn(cwd) else onNewSession()
         },
         onSessionQueryChange = onQuery,
         onHarnessFilterChange = onHarness,

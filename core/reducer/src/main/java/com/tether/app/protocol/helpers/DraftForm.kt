@@ -454,6 +454,10 @@ object DraftForm {
 
             "SET_CWD_FROM_USER" -> withForm(form.put("cwd", action["cwd"]), userModified.put("cwd", JsBool.TRUE))
 
+            // w118d (app-only action): the "+" on a workspace block sets the draft's folder for this opening and
+            // leaves it open to the workspace's own resolution (not a pick by the operator).
+            "SEED_CWD" -> withForm(form.put("cwd", action["cwd"]), userModified.put("cwd", JsBool.FALSE))
+
             "SET_WORKTREE_FROM_USER" ->
                 withForm(form.put("useWorktree", action["useWorktree"]), userModified.put("useWorktree", JsBool.TRUE))
 

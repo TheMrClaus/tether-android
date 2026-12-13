@@ -298,6 +298,35 @@ class TetherViewModelResumeTest {
         assertEquals("new", vm.selectedSessionId.value)
     }
 
+    // --- w118d: the plus on a workspace opens the sheet on THAT folder, every time -------------------
+
+    private fun TestScope.plusOn(vm: TetherViewModel, cwd: String): String {
+        vm.openDraftIn(cwd)
+        runCurrent()
+        val shown = (vm.draftComposer.state.value.form["cwd"] as? com.tether.app.protocol.tree.JsStr)?.value
+        vm.closeDraft()
+        return shown.orEmpty()
+    }
+
+    @Test fun plusOnAThenPlusOnBOpensOnB() = runTest(dispatcher) {
+        val vm = vm(ResumeClient())
+        runCurrent()
+        assertEquals("/a", plusOn(vm, "/a"))
+        assertEquals("/b", plusOn(vm, "/b"))
+        assertEquals("/a", plusOn(vm, "/a"))
+        assertEquals("/a", plusOn(vm, "/a"))
+    }
+
+    @Test fun plusAfterAFolderWasPickedInTheSheetStillOpensOnThePlusFolder() = runTest(dispatcher) {
+        val vm = vm(ResumeClient())
+        runCurrent()
+        vm.openDraftIn("/a")
+        runCurrent()
+        vm.draftComposer.setCwd("/picked")
+        vm.closeDraft()
+        assertEquals("/b", plusOn(vm, "/b"))
+    }
+
     // --- ta-abm: the new-session sheet's open flag (dashboard.tsx draftOpen) -------------------------
 
     @Test fun theSheetStaysOpenThroughItsCreateAndClosesOnItsCreated() = runTest(dispatcher) {
