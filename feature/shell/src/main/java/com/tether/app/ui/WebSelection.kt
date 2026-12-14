@@ -110,8 +110,18 @@ internal fun WebSelectionEffects(
     // live in a project no block owns; once listed, its block (or its own folder) becomes the current
     // workspace, re-checked on the same inputs as the web's effect while the target stays pending.
     val pendingCwd = pending?.let { id -> sessions.firstOrNull { it.id == id } }?.cwd
+    // tth-japi (web d3b6606f): ONCE per pending target. The id stays set until a row is clicked, and
+    // `current` is an input, so re-running pulled the workspace back to the open session's block after
+    // a "+" (or a project switch) on another block.
+    val focusedPending = remember { arrayOfNulls<String>(1) }
     LaunchedEffect(pending, pendingCwd, workspaces, current) {
-        if (pendingCwd != null) controller.focusWorkspaceFor(pendingCwd, workspaces, current)
+        if (pending == null) {
+            focusedPending[0] = null
+            return@LaunchedEffect
+        }
+        if (pendingCwd == null || focusedPending[0] == pending) return@LaunchedEffect
+        focusedPending[0] = pending
+        controller.focusWorkspaceFor(pendingCwd, workspaces, current)
     }
     // :829-835: remember the chat on screen.
     LaunchedEffect(session?.id, session?.cwd, origin) {
