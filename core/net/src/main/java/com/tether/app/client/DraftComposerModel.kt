@@ -573,7 +573,7 @@ class DraftComposerModel(
     fun setCwd(cwd: String) = dispatch(JsObj.of("type" to JsStr("SET_CWD_FROM_USER"), "cwd" to JsStr(cwd)))
 
     /** w118d: the "+" on a workspace block: this opening's folder, replacing a stale resolved or picked one. */
-    fun seedCwd(cwd: String) = dispatch(JsObj.of("type" to JsStr("SEED_CWD"), "cwd" to JsStr(cwd)))
+    fun seedCwd(cwd: String) = dispatch(JsObj.of("type" to JsStr("SET_CWD_FROM_WORKSPACE"), "cwd" to JsStr(cwd)))
 
     fun setUseWorktree(useWorktree: Boolean) = dispatch(JsObj.of("type" to JsStr("SET_WORKTREE_FROM_USER"), "useWorktree" to JsBool.of(useWorktree)))
 
