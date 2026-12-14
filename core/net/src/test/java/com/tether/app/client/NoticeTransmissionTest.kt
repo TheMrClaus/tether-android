@@ -250,6 +250,16 @@ class NoticeTransmissionTest {
         assertEquals(listOf("false"), frames("set-auto-continue-on-limit").map { it.str("enabled") })
     }
 
+    /** w118d: Antigravity offers and sends the auto-continue toggle like Claude and Codex (the server's list). */
+    @Test
+    fun anAntigravitySessionSendsTheAutoContinueToggle() {
+        val (client, ws) = connected()
+        ws.send("""{"type":"session","session":{"id":"s1","provider":"antigravity","name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":2,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":false,"mode":"headless"}}""")
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && it.provider == "antigravity" } }
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.AutoContinueOnLimit(true), client.consentOrigin.value))
+        assertEquals(listOf("true"), frames("set-auto-continue-on-limit").map { it.str("enabled") })
+    }
+
     @Test
     fun aReadOnlySessionCannotGrantAutoContinueButSendsEveryLimitChoice() = lockedSessionSendsNoGrant(""","readOnly":true""")
 

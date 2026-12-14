@@ -157,13 +157,34 @@ internal fun rateLimitRefusalCopy(result: ControlResult): String? = when (result
 /**
  * chat-view.tsx clockTime: `Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit",
  * timeZoneName: "short" })` — the locale's short time plus the zone's short name ("3:07 PM UTC").
+ *
+ * w118d r3: a reset that is not today also names its day, for a weekly limit that resets days away
+ * ("Tue, 2:01 AM UTC"); seven or more calendar days away it adds the date ("Mon, 21 Dec, 2:01 AM UTC",
+ * "Mon, Dec 21, ..." where the locale puts the month first). Same-day (and past) times are unchanged.
+ * Days are counted in [zone], against [nowMs].
  */
-internal fun limitClockTime(epochMs: Long, locale: Locale = Locale.getDefault(), zone: ZoneId = ZoneId.systemDefault()): String {
+internal fun limitClockTime(
+    epochMs: Long,
+    locale: Locale = Locale.getDefault(),
+    zone: ZoneId = ZoneId.systemDefault(),
+    nowMs: Long = System.currentTimeMillis(),
+): String {
     val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
-    val formatter = DateTimeFormatter.ofPattern("$pattern z", locale)
     // A bare UTC offset prints its id ("Z"); Intl names it "UTC".
     val shown = if (zone == java.time.ZoneOffset.UTC) ZoneId.of("UTC") else zone
-    return formatter.format(Instant.ofEpochMilli(epochMs).atZone(shown)).replace('\u202F', ' ')
+    val at = Instant.ofEpochMilli(epochMs).atZone(shown)
+    val daysAway = java.time.temporal.ChronoUnit.DAYS.between(Instant.ofEpochMilli(nowMs).atZone(shown).toLocalDate(), at.toLocalDate())
+    val day = when {
+        daysAway <= 0L -> ""
+        daysAway < 7L -> "EEE, "
+        else -> {
+            val datePattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale)
+            val monthFirst = datePattern.indexOf('M').let { m -> m >= 0 && m < datePattern.indexOf('d') }
+            if (monthFirst) "EEE, MMM d, " else "EEE, d MMM, "
+        }
+    }
+    val formatter = DateTimeFormatter.ofPattern("$day$pattern z", locale)
+    return formatter.format(at).replace('\u202F', ' ')
 }
 
 /**

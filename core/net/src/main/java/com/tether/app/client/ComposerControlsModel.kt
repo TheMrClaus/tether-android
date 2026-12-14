@@ -357,8 +357,8 @@ object ComposerControlsModel {
             modeAriaLabel = if (provider == "opencode" || provider == "reasonix" || codexV2) "Mode" else "Permission mode",
             auto = if (live) auto else null,
             fastMode = fastMode,
-            // chat-view.tsx:4331: inside the live row (never read-only), Claude and Codex only.
-            autoContinue = if (live && (provider == "claude" || provider == "codex")) AutoContinueControl(session.autoContinueOnLimit) else null,
+            // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
+            autoContinue = if (live && provider in AUTO_CONTINUE_PROVIDERS) AutoContinueControl(session.autoContinueOnLimit) else null,
             hint = hint,
             hintDanger = currentMode?.danger == true || autoOn,
             unknownMode = unknown != null,
@@ -407,3 +407,6 @@ object ComposerControlsModel {
     const val LEGACY_NOTE = "Not advertised by your CLI, so this list can be out of date and may include " +
         "models your account cannot use — the CLI validates on the next turn."
 }
+
+/** lib/auto-continue-providers.ts: the engines that run Auto-continue; keep in step with the server list. */
+private val AUTO_CONTINUE_PROVIDERS = setOf("claude", "codex", "antigravity")

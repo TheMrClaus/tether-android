@@ -174,6 +174,17 @@ class TetherViewModel(
         _draftOpen.value = true
     }
 
+    /**
+     * The "+" on a workspace block (dashboard.tsx:1141-1144): [cwd] becomes the current workspace and the sheet opens
+     * on it, every press. The draft keeps what the operator wrote, but its folder is this press's: a folder an earlier
+     * sheet resolved or the operator picked there must not outlive the press (w118d, the previous project came back).
+     */
+    fun openDraftIn(cwd: String) {
+        selectWorkspace(cwd)
+        draftComposer.seedCwd(cwd)
+        openDraft()
+    }
+
     /** dashboard.tsx closeDraft: the sheet goes; the draft (text, folder, provider, attachments) stays. */
     fun closeDraft() {
         // T8.5 (dashboard.tsx :320-322): cancelling the composer cancels the takeover.

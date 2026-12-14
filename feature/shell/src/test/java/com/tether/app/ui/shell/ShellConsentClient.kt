@@ -28,6 +28,9 @@ class ShellConsentClient : TetherClient {
     override fun controlSchedule(scheduleId: String, action: String): Boolean = scheduleControls.add(scheduleId to action)
     override val connection: StateFlow<ConnectionState> get() = link
     override val sessions = MutableStateFlow<List<AgentSession>>(emptyList())
+    /** tth-japi: tests post a `created` reply here (the VM reads it through createdReplies). */
+    val created = MutableStateFlow<com.tether.app.client.CreatedReply?>(null)
+    override val createdSessions: StateFlow<com.tether.app.client.CreatedReply?> get() = created
     /** ta-4711: tests set it (a provider without `interactiveApprovals` draws no approval card). */
     val providerList = MutableStateFlow<List<ProviderInfo>>(emptyList())
     override val providers: StateFlow<List<ProviderInfo>> get() = providerList

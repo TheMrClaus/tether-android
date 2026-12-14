@@ -224,6 +224,7 @@ fun SessionDrawer(
             onHarness = { harness = it },
             // ta-abm: the new-session sheet is the shell's (dashboard.tsx openDraft); the draft is the view model's.
             onNewSession = vm::openDraft,
+            onNewSessionIn = vm::openDraftIn,
             onBrowseWorkspace = {
                 folderPicker = true
                 client.browse(current ?: workspaceRoot)

@@ -146,7 +146,11 @@ class SidebarControllerTest {
 
     // ---- v67 order + the sidebar's callbacks -------------------------------------------------
 
-    private fun actions(orders: Map<String, List<String>> = emptyMap(), closed: MutableList<String> = mutableListOf()) = controller.actions(
+    private fun actions(
+        orders: Map<String, List<String>> = emptyMap(),
+        closed: MutableList<String> = mutableListOf(),
+        onNewSessionIn: ((String) -> Unit)? = null,
+    ) = controller.actions(
         workspaces = listOf(F.DOCS, F.APP),
         current = F.APP,
         pinned = listOf(F.DOCS, F.APP),
@@ -158,9 +162,28 @@ class SidebarControllerTest {
         onQuery = {},
         onHarness = {},
         onNewSession = { closed += "new" },
+        onNewSessionIn = onNewSessionIn,
         onBrowseWorkspace = {},
         onOpenSettings = {},
     )
+
+    // w118d r3: the "+" on the block the sidebar already shows as current (derived from preferences / the server root,
+    // the view model has no picked folder) skipped makeCurrent, so nothing told the sheet which folder was pressed.
+    @Test fun plusOnTheAlreadyCurrentBlockStillHandsItsFolderToTheSheet() {
+        val opened = mutableListOf<String>()
+        val log = mutableListOf<String>()
+        actions(closed = log, onNewSessionIn = { opened += it }).onNewSessionIn(F.APP)
+        assertEquals(listOf(F.APP), opened)
+        assertTrue("the folder-less opener is not used: $log", log.none { it == "new" })
+        assertTrue("already current: no discover", client.types().none { it == "discover" })
+    }
+
+    @Test fun plusOnAnotherBlockMakesItCurrentAndHandsItsFolderToTheSheet() {
+        val opened = mutableListOf<String>()
+        actions(onNewSessionIn = { opened += it }).onNewSessionIn(F.DOCS)
+        assertEquals(listOf(F.DOCS), selected)
+        assertEquals(listOf(F.DOCS), opened)
+    }
 
     @Test fun dragReorderSendsTheBlocksFullExplicitOrderAndResetSendsEmpty() {
         val a = actions()
