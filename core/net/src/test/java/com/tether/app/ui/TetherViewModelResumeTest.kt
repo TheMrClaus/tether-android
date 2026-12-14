@@ -317,6 +317,18 @@ class TetherViewModelResumeTest {
         assertEquals("/a", plusOn(vm, "/a"))
     }
 
+    @Test fun plusOnTheFolderTheSidebarShowsAsCurrentOpensOnItWithNoPickedWorkspace() = runTest(dispatcher) {
+        // The sidebar's current can be derived (preferences / root) while the view model has no picked folder
+        // (workspaceRoot is "/w"): the old path skipped makeCurrent for it and the sheet fell back to "/w".
+        val vm = vm(ResumeClient())
+        runCurrent()
+        vm.openDraft()
+        runCurrent()
+        assertEquals("old path: the root", "/w", (vm.draftComposer.state.value.form["cwd"] as? com.tether.app.protocol.tree.JsStr)?.value)
+        vm.closeDraft()
+        assertEquals("/x", plusOn(vm, "/x"))
+    }
+
     @Test fun plusAfterAFolderWasPickedInTheSheetStillOpensOnThePlusFolder() = runTest(dispatcher) {
         val vm = vm(ResumeClient())
         runCurrent()
