@@ -237,9 +237,11 @@ abstract class DraftOptionsLauncherTests(width: Int, height: Int) : DraftOptions
         pick("opencode")
         awaitTag(DraftOptionsTags.Auto)
         until("off") { state(DraftOptionsTags.Auto).startsWith("Off") }
+        assertEquals("Off — tap to run tools without asking", state(DraftOptionsTags.Auto))
         until("the Mode cell shows Build") { modeSpoken().endsWith(", Build") }
         tap(DraftOptionsTags.Auto)
         until("on") { form("mode") == "bypassPermissions" && state(DraftOptionsTags.Auto).startsWith("On") }
+        assertEquals("On — runs tools without asking; tap to turn off", state(DraftOptionsTags.Auto))
         until("the Mode cell still shows Build (modeDisplay)") { modeSpoken().endsWith(", Build") }
         typeAndSend("Go")
         assertEquals("never", client.creates.single().approvalPolicy?.value)

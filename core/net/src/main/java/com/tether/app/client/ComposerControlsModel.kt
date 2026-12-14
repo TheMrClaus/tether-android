@@ -270,8 +270,7 @@ object ComposerControlsModel {
         val autoSupported = provider == "claude" || (provider == "opencode" && session.engineGeneration == OPENCODE_V2) || codexV2
         val autoOn = if (codexV2 || provider == "opencode") session.approvalPolicy == "never" else session.permissionMode == ModeVocabulary.AUTO
         val autoHint = when {
-            codexV2 -> "Runs tools without asking and with no Codex sandbox"
-            provider == "opencode" -> "Auto-approves permission requests that are not explicitly denied"
+            codexV2 -> CODEX_AUTO_HINT
             else -> "Runs tools without asking"
         }
         val auto = if (autoSupported && provider != "claude") AutoToggle(autoOn, autoHint) else null
@@ -405,3 +404,8 @@ object ComposerControlsModel {
     const val LEGACY_NOTE = "Not advertised by your CLI, so this list can be out of date and may include " +
         "models your account cannot use — the CLI validates on the next turn."
 }
+
+/** Same words as the web client's CODEX_AUTO_COPY.sheetHint / the Codex Auto hint. */
+const val CODEX_AUTO_HINT = "Runs tools without asking and with no Codex sandbox"
+const val CODEX_AUTO_SHEET_HINT = "When on, Codex runs in Full access: tools run without asking and with no Codex sandbox. Turning it off puts back what you had. Your collaboration mode stays the same."
+const val AUTO_SHEET_HINT = "When on, the agent runs tools without asking. Your collaboration mode stays the same."

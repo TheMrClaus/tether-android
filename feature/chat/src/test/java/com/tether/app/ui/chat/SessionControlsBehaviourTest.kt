@@ -656,6 +656,7 @@ class SessionControlsTabletBehaviourTest {
         h.session = SessionControlFixtures.opencode.copy(approvalPolicy = "never")
         h.settle()
         rule.onAllNodesWithText("Auto-approves permission requests that are not explicitly denied").assertCountEquals(0) // no inline caption
+        rule.onNodeWithTag("control-auto").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On — runs tools without asking"))
         h.click("control-auto")
         assertEquals(SessionControl.Mode("default"), h.recorder.sent.last())
     }

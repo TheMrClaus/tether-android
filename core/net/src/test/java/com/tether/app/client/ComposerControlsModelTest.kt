@@ -159,7 +159,7 @@ class ComposerControlsModelTest {
     fun opencodeServeV2HasTheAutoToggle() {
         val serve = session("opencode", engine = OPENCODE_V2).copy(approvalPolicy = "never")
         val row = derive(serve, controls(modes = listOf(ModeOption("default", "Build", "b"), ModeOption("plan", "Plan", "p"))))
-        assertEquals(AutoToggle(true, "Auto-approves permission requests that are not explicitly denied"), row.auto)
+        assertEquals(AutoToggle(true, "Runs tools without asking"), row.auto)
         assertEquals("default", row.mode!!.value) // Auto is not a Mode row for opencode
         assertEquals("", row.hint)
         assertEquals("Mode", row.modeAriaLabel)
@@ -276,5 +276,20 @@ class ComposerControlsModelTest {
         assertNull(derive(session("codex"), null).autoContinue)
         assertNull(derive(session("claude").copy(readOnly = true), claudeControls).autoContinue)
         for (other in listOf("opencode", "reasonix", "pi", "dsh")) assertNull(other, derive(session(other), null).autoContinue)
+    }
+
+    @Test
+    fun theAutoWordingIsShortAndNeutralAndMatchesTheWeb() {
+        val auto = "Runs tools without asking"
+        assertEquals(auto, ModeVocabulary.PERMISSION.last().hint)
+        assertEquals(auto, ModeVocabulary.REASONIX.last().hint)
+        assertEquals(auto, ModeVocabulary.PI.last().hint)
+        assertEquals("$auto.", AUTO_HINT)
+        assertEquals("$auto and with no Codex sandbox", CODEX_AUTO_HINT)
+        assertEquals(
+            "When on, Codex runs in Full access: tools run without asking and with no Codex sandbox. Turning it off puts back what you had. Your collaboration mode stays the same.",
+            CODEX_AUTO_SHEET_HINT,
+        )
+        assertEquals("When on, the agent runs tools without asking. Your collaboration mode stays the same.", AUTO_SHEET_HINT)
     }
 }

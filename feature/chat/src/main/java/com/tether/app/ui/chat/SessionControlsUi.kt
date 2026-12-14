@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.tether.app.client.AUTO_SHEET_HINT
+import com.tether.app.client.CODEX_AUTO_SHEET_HINT
 import com.tether.app.client.CodexSnapshot
 import com.tether.app.client.ComposerControls
 import com.tether.app.client.ControlOption
@@ -985,7 +987,7 @@ internal fun SessionSettingsSheet(
                     }
                 }
                 SheetView.Approval -> controls.auto?.let { auto ->
-                    SheetHint("When on, the agent runs tools without asking. Your collaboration mode stays the same.")
+                    SheetHint(if (controls.codexV2) CODEX_AUTO_SHEET_HINT else AUTO_SHEET_HINT)
                     listOf(false, true).forEach { on ->
                         ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", danger = on), selected = auto.on == on, armedRow = true, divider = false) {
                             if (enabled && auto.on != on) handlers.setAutoApprove(on)
