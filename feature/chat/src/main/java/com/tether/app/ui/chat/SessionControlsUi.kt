@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.tether.app.client.AUTO_SHEET_HINT
+import com.tether.app.client.CODEX_AUTO_SHEET_HINT
 import com.tether.app.client.CodexSnapshot
 import com.tether.app.client.ComposerControls
 import com.tether.app.client.ControlOption
@@ -311,8 +313,8 @@ internal fun ComposerOptionsRow(
         }
         Text(
             controls.hint,
-            style = type.body.copy(fontSize = 11.52.sp, fontWeight = FontWeight(if (controls.hintDanger) 600 else 400)),
-            color = if (controls.hintDanger) t.warning else t.faint,
+            style = type.body.copy(fontSize = 11.52.sp, fontWeight = FontWeight.Normal),
+            color = t.faint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).widthIn(min = 0.dp),
@@ -773,7 +775,7 @@ private fun AutoChip(on: Boolean, enabled: Boolean, lockCopy: String?, onToggle:
             chevron = false,
             role = Role.Switch,
             contentDescription = "Auto mode",
-            stateDescription = lockCopy ?: if (on) "On — runs everything without asking" else "Off",
+            stateDescription = lockCopy ?: if (on) "On — runs tools without asking" else "Off",
             onClick = onToggle,
             modifier = guard,
             testTag = "control-auto",
@@ -985,7 +987,7 @@ internal fun SessionSettingsSheet(
                     }
                 }
                 SheetView.Approval -> controls.auto?.let { auto ->
-                    SheetHint("When on, the agent runs without asking, including destructive commands. Your collaboration mode stays the same.")
+                    SheetHint(if (controls.codexV2) CODEX_AUTO_SHEET_HINT else AUTO_SHEET_HINT)
                     listOf(false, true).forEach { on ->
                         ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", danger = on), selected = auto.on == on, armedRow = true, divider = false) {
                             if (enabled && auto.on != on) handlers.setAutoApprove(on)

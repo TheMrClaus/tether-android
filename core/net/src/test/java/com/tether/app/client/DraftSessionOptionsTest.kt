@@ -72,7 +72,7 @@ class DraftSessionOptionsTest {
         )
         assertEquals(listOf(false, false, true), DraftModes.options("codex")!!.map { it.danger })
         assertEquals(listOf("default" to "Build", "plan" to "Plan"), DraftModes.options("opencode")!!.map { it.value to it.label })
-        assertEquals("Runs every tool without asking — including destructive commands", DraftModes.options("claude")!!.last().hint)
+        assertEquals("Runs tools without asking", DraftModes.options("claude")!!.last().hint)
         for (other in listOf("pi", "reasonix", "acp", "dsh", "")) assertNull(other, DraftModes.options(other))
         assertTrue(DraftModes.hasAutoChip("opencode"))
         assertFalse("Claude's Auto is a Mode row", DraftModes.hasAutoChip("claude"))
