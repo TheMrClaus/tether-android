@@ -49,7 +49,7 @@ internal fun DraftAutoChip(on: Boolean, onToggle: () -> Unit, modifier: Modifier
         danger = on,
         chevron = false,
         role = Role.Switch,
-        stateDescription = if (on) "On — runs without asking; tap to turn off" else "Off — tap to run without asking, destructive commands included",
+        stateDescription = if (on) "On — runs tools without asking; tap to turn off" else "Off — tap to run tools without asking",
         testTag = DraftOptionsTags.Auto,
     )
 }

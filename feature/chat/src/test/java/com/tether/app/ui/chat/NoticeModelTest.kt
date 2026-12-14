@@ -381,7 +381,35 @@ class NoticeModelTest {
 
     @Test
     fun theClockReadsLikeIntlShortTimeWithTheZone() {
-        assertEquals("2:01 AM UTC", limitClockTime(NoticeFixtures.RESETS_AT, Locale.US, ZoneOffset.UTC))
+        assertEquals("2:01 AM UTC", limitClockTime(NoticeFixtures.RESETS_AT, Locale.US, ZoneOffset.UTC, NoticeFixtures.RESETS_AT - 3_600_000L))
+    }
+
+    // w118d r3: Mon 2026-12-14 09:00 UTC is "now"; a weekly reset that is not today names its day, beyond 6 days its date.
+    private val monNow = 1797238800_000L
+
+    @Test
+    fun aResetLaterTodayKeepsTheClockOnly() {
+        assertEquals("2:00 PM UTC", limitClockTime(1797256800_000L, Locale.US, ZoneOffset.UTC, monNow))
+    }
+
+    @Test
+    fun aResetOnAnotherDayWithinSixDaysNamesTheWeekday() {
+        assertEquals("Tue, 2:00 PM UTC", limitClockTime(1797343200_000L, Locale.US, ZoneOffset.UTC, monNow))
+        assertEquals("Sun, 11:00 PM UTC", limitClockTime(1797807600_000L, Locale.US, ZoneOffset.UTC, monNow))
+    }
+
+    @Test
+    fun aResetSevenDaysAwayOrMoreAddsTheDateInTheLocalesOrder() {
+        assertEquals("Mon, Dec 21, 2:00 PM UTC", limitClockTime(1797861600_000L, Locale.US, ZoneOffset.UTC, monNow))
+        assertEquals("Mon, 21 Dec, 14:00 UTC", limitClockTime(1797861600_000L, Locale.UK, ZoneOffset.UTC, monNow))
+    }
+
+    @Test
+    fun theDayIsCountedInTheShownZoneNotUtc() {
+        // 23:30 UTC Mon is already Tue 00:30 in Europe/Paris (UTC+1): "tomorrow" there.
+        val paris = java.time.ZoneId.of("Europe/Paris")
+        val at = 1797291000_000L // Mon 2026-12-14 23:30 UTC
+        assertEquals("Tue, 12:30 AM CET", limitClockTime(at, Locale.US, paris, monNow))
     }
 
     @Test

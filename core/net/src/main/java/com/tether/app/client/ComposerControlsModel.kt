@@ -18,7 +18,7 @@ object ModeVocabulary {
         ModeChoice("default", "Manual", "Prompts before every gated tool (Bash, Write, Edit…)"),
         ModeChoice("acceptEdits", "Accept Edits", "Auto-accepts file edits; still prompts for other tools"),
         ModeChoice("plan", "Plan", "Researches and proposes a plan without making changes"),
-        ModeChoice(AUTO, "Auto", "Runs every tool without asking — including destructive commands", danger = true),
+        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
     )
 
     /** The static fallback before / without the v62 discovered agents. */
@@ -30,7 +30,7 @@ object ModeVocabulary {
     val REASONIX: List<ModeChoice> = listOf(
         ModeChoice("default", "Ask", "Prompts before every gated tool (bash, edits…) via approval chips"),
         ModeChoice("plan", "Plan", "Reasonix plan mode — plans only, edits denied"),
-        ModeChoice(AUTO, "YOLO", "Runs everything without asking (tool_approval yolo)", danger = true),
+        ModeChoice(AUTO, "YOLO", "Runs tools without asking", danger = true),
     )
 
     /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS (tether 15f74ecd): agy's own words; no Auto row. */
@@ -44,7 +44,7 @@ object ModeVocabulary {
         ModeChoice("default", "Manual", "Prompts before every gated tool (bash, write, edit…)"),
         ModeChoice("acceptEdits", "Accept Edits", "Auto-accepts file writes/edits; still prompts for bash"),
         ModeChoice("plan", "Plan", "Blocks every mutating tool with a plan-mode reason"),
-        ModeChoice(AUTO, "Auto", "Runs everything without asking — including destructive commands", danger = true),
+        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
     )
 }
 
@@ -114,9 +114,8 @@ data class ComposerControls(
     val fastMode: FastModeControl?,
     /** T6.6: the Auto-continue toggle, only on the live row of a Claude or Codex session. */
     val autoContinue: AutoContinueControl? = null,
-    /** The flex-1 `.chat-mode-hint`. */
+    /** The flex-1 `.chat-mode-hint`; empty for a dangerous mode (Auto and the like show no caption). */
     val hint: String,
-    val hintDanger: Boolean,
     /** Round 2 (M1): the stored mode / approval policy is one this app does not know. */
     val unknownMode: Boolean = false,
 )
@@ -271,9 +270,8 @@ object ComposerControlsModel {
         val autoSupported = provider == "claude" || (provider == "opencode" && session.engineGeneration == OPENCODE_V2) || codexV2
         val autoOn = if (codexV2 || provider == "opencode") session.approvalPolicy == "never" else session.permissionMode == ModeVocabulary.AUTO
         val autoHint = when {
-            codexV2 -> "Runs everything without asking (never prompts)"
-            provider == "opencode" -> "Auto-approves permission requests that are not explicitly denied"
-            else -> "Runs everything without asking — including destructive commands"
+            codexV2 -> CODEX_AUTO_HINT
+            else -> "Runs tools without asking"
         }
         val auto = if (autoSupported && provider != "claude") AutoToggle(autoOn, autoHint) else null
 
@@ -340,8 +338,8 @@ object ComposerControlsModel {
             null
         }
         val hint = when {
-            auto?.on == true -> auto.hint
-            modeProviders -> currentMode?.hint ?: ""
+            auto?.on == true -> ""
+            modeProviders -> if (currentMode?.danger == true) "" else currentMode?.hint ?: ""
             codexV2 -> ""
             else -> currentEffortLabel
         }
@@ -357,10 +355,9 @@ object ComposerControlsModel {
             modeAriaLabel = if (provider == "opencode" || provider == "reasonix" || codexV2) "Mode" else "Permission mode",
             auto = if (live) auto else null,
             fastMode = fastMode,
-            // chat-view.tsx:4331: inside the live row (never read-only), Claude and Codex only.
-            autoContinue = if (live && (provider == "claude" || provider == "codex")) AutoContinueControl(session.autoContinueOnLimit) else null,
+            // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
+            autoContinue = if (live && provider in AUTO_CONTINUE_PROVIDERS) AutoContinueControl(session.autoContinueOnLimit) else null,
             hint = hint,
-            hintDanger = currentMode?.danger == true || autoOn,
             unknownMode = unknown != null,
         )
     }
@@ -407,3 +404,11 @@ object ComposerControlsModel {
     const val LEGACY_NOTE = "Not advertised by your CLI, so this list can be out of date and may include " +
         "models your account cannot use — the CLI validates on the next turn."
 }
+
+/** lib/auto-continue-providers.ts: the engines that run Auto-continue; keep in step with the server list. */
+private val AUTO_CONTINUE_PROVIDERS = setOf("claude", "codex", "antigravity")
+
+/** Same words as the web client's CODEX_AUTO_COPY.sheetHint / the Codex Auto hint. */
+const val CODEX_AUTO_HINT = "Runs tools without asking and with no Codex sandbox"
+const val CODEX_AUTO_SHEET_HINT = "When on, Codex runs in Full access: tools run without asking and with no Codex sandbox. Turning it off puts back what you had. Your collaboration mode stays the same."
+const val AUTO_SHEET_HINT = "When on, the agent runs tools without asking. Your collaboration mode stays the same."
