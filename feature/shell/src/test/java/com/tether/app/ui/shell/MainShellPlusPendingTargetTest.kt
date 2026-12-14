@@ -84,4 +84,16 @@ class MainShellPlusPendingTargetTest : NavigationBase(1200, 1000) {
         settleOnA()
         plusOnBOpensOnB()
     }
+
+    /** A NEW pending target after a "+" still focuses its own block (the once-only guard resets per target). */
+    @Test fun aSecondLinkAfterPlusStillFocusesItsBlock() {
+        client.show(session("s2").copy(cwd = "/c"), freshTree())
+        seed()
+        rule.runOnIdle { vm.openSession("s1") }
+        settleOnA()
+        plusOnBOpensOnB()
+        rule.runOnIdle { vm.closeDraft(); vm.openSession("s2") }
+        rule.waitUntil(5_000) { vm.currentWorkspace.value == "/c" }
+        assertEquals("/c", vm.currentWorkspace.value)
+    }
 }
