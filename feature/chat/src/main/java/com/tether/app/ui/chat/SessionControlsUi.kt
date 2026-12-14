@@ -773,7 +773,7 @@ private fun AutoChip(on: Boolean, enabled: Boolean, lockCopy: String?, onToggle:
             chevron = false,
             role = Role.Switch,
             contentDescription = "Auto mode",
-            stateDescription = lockCopy ?: if (on) "On — runs everything without asking" else "Off",
+            stateDescription = lockCopy ?: if (on) "On — runs tools without asking" else "Off",
             onClick = onToggle,
             modifier = guard,
             testTag = "control-auto",
@@ -985,7 +985,7 @@ internal fun SessionSettingsSheet(
                     }
                 }
                 SheetView.Approval -> controls.auto?.let { auto ->
-                    SheetHint("When on, the agent runs without asking, including destructive commands. Your collaboration mode stays the same.")
+                    SheetHint("When on, the agent runs tools without asking. Your collaboration mode stays the same.")
                     listOf(false, true).forEach { on ->
                         ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", danger = on), selected = auto.on == on, armedRow = true, divider = false) {
                             if (enabled && auto.on != on) handlers.setAutoApprove(on)

@@ -178,7 +178,7 @@ class ComposerControlsModelTest {
         assertEquals("low", row.effort!!.value) // the selected model's default effort
         assertEquals(listOf("low", "xhigh"), row.effort!!.options.map { it.value })
         assertEquals("default", row.mode!!.value) // no applied mode: Default, not the first row (Plan)
-        assertEquals(AutoToggle(false, "Runs everything without asking (never prompts)"), row.auto)
+        assertEquals(AutoToggle(false, "Runs tools without asking and with no Codex sandbox"), row.auto)
         assertEquals("", row.hint)
         val planned = derive(codex.copy(collaborationMode = CollaborationMode("plan", CollaborationSettings(null, null))), null, ProviderControlsState(codexSnapshot(), false, null))
         assertEquals("plan", planned.mode!!.value)

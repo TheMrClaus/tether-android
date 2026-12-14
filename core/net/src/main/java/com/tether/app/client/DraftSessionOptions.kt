@@ -187,7 +187,7 @@ object DraftSessionOptionsModel {
 const val AUTO_LABEL = "Auto"
 
 /** session-settings-sheet.tsx's default Auto row hint. */
-const val AUTO_HINT = "Runs without asking — including destructive commands."
+const val AUTO_HINT = "Runs tools without asking."
 
 /** draft-composer.tsx Mode select `ariaLabel`. */
 const val PERMISSION_ARIA = "Permission mode"

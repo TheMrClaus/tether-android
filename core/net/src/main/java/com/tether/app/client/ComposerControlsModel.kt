@@ -18,7 +18,7 @@ object ModeVocabulary {
         ModeChoice("default", "Manual", "Prompts before every gated tool (Bash, Write, Edit…)"),
         ModeChoice("acceptEdits", "Accept Edits", "Auto-accepts file edits; still prompts for other tools"),
         ModeChoice("plan", "Plan", "Researches and proposes a plan without making changes"),
-        ModeChoice(AUTO, "Auto", "Runs every tool without asking — including destructive commands", danger = true),
+        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
     )
 
     /** The static fallback before / without the v62 discovered agents. */
@@ -30,7 +30,7 @@ object ModeVocabulary {
     val REASONIX: List<ModeChoice> = listOf(
         ModeChoice("default", "Ask", "Prompts before every gated tool (bash, edits…) via approval chips"),
         ModeChoice("plan", "Plan", "Reasonix plan mode — plans only, edits denied"),
-        ModeChoice(AUTO, "YOLO", "Runs everything without asking (tool_approval yolo)", danger = true),
+        ModeChoice(AUTO, "YOLO", "Runs tools without asking", danger = true),
     )
 
     /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS (tether 15f74ecd): agy's own words; no Auto row. */
@@ -44,7 +44,7 @@ object ModeVocabulary {
         ModeChoice("default", "Manual", "Prompts before every gated tool (bash, write, edit…)"),
         ModeChoice("acceptEdits", "Accept Edits", "Auto-accepts file writes/edits; still prompts for bash"),
         ModeChoice("plan", "Plan", "Blocks every mutating tool with a plan-mode reason"),
-        ModeChoice(AUTO, "Auto", "Runs everything without asking — including destructive commands", danger = true),
+        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
     )
 }
 
@@ -270,9 +270,9 @@ object ComposerControlsModel {
         val autoSupported = provider == "claude" || (provider == "opencode" && session.engineGeneration == OPENCODE_V2) || codexV2
         val autoOn = if (codexV2 || provider == "opencode") session.approvalPolicy == "never" else session.permissionMode == ModeVocabulary.AUTO
         val autoHint = when {
-            codexV2 -> "Runs everything without asking (never prompts)"
+            codexV2 -> "Runs tools without asking and with no Codex sandbox"
             provider == "opencode" -> "Auto-approves permission requests that are not explicitly denied"
-            else -> "Runs everything without asking — including destructive commands"
+            else -> "Runs tools without asking"
         }
         val auto = if (autoSupported && provider != "claude") AutoToggle(autoOn, autoHint) else null
 
