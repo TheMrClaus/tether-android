@@ -90,6 +90,9 @@ data class FastModeControl(val state: String, val disabledReason: String?)
  */
 data class AutoContinueControl(val on: Boolean)
 
+/** v188: the per-session "suggested next message" switch (Claude, a server at 188+). [on] is the session's own choice (absent = on). */
+data class PromptSuggestionsControl(val on: Boolean)
+
 /** The row for a read-only or legacy-Codex session: what was restored from the native turn, never editable. */
 data class RestoredSettings(val model: String?, val effort: String?, val mode: String?)
 
@@ -114,6 +117,8 @@ data class ComposerControls(
     val fastMode: FastModeControl?,
     /** T6.6: the Auto-continue toggle, only on the live row of a Claude or Codex session. */
     val autoContinue: AutoContinueControl? = null,
+    /** v188: the Suggestions switch, only on the live row of a Claude session at a server speaking 188. */
+    val promptSuggestions: PromptSuggestionsControl? = null,
     /** The flex-1 `.chat-mode-hint`; empty for a dangerous mode (Auto and the like show no caption). */
     val hint: String,
     /** Round 2 (M1): the stored mode / approval policy is one this app does not know. */
@@ -229,6 +234,8 @@ object ComposerControlsModel {
         codex: ProviderControlsState<CodexSnapshot>?,
         pinnedModels: List<String>,
         opencode: ProviderControlsState<OpencodeSnapshot>? = null,
+        /** v188: the connected server's protocol (the Suggestions switch is drawn from 188). */
+        serverProtocol: Int? = null,
     ): ComposerControls {
         val provider = session.provider
         val codexV2 = provider == "codex" && session.engineGeneration == CODEX_V2
@@ -357,6 +364,7 @@ object ComposerControlsModel {
             fastMode = fastMode,
             // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
             autoContinue = if (live && provider in AUTO_CONTINUE_PROVIDERS) AutoContinueControl(session.autoContinueOnLimit) else null,
+            promptSuggestions = if (live && provider == "claude" && promptSuggestionsSupported(serverProtocol)) PromptSuggestionsControl(session.promptSuggestionsOn) else null,
             hint = hint,
             unknownMode = unknown != null,
         )

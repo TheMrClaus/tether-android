@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.tether.app.client.PromptSuggestionCopy
 import com.tether.app.client.AUTO_SHEET_HINT
 import com.tether.app.client.CODEX_AUTO_SHEET_HINT
 import com.tether.app.client.CodexSnapshot
@@ -189,6 +190,8 @@ internal class ControlHandlers(
     val openSheet: (SheetView) -> Unit = {},
     /** T6.6: set-auto-continue-on-limit (the flip of the drawn value; the Composer checks it). */
     val setAutoContinue: (Boolean) -> Unit = {},
+    /** v188: set-prompt-suggestions (the flip of the drawn value; the Composer checks it and the guard keeps it from a server below 188). */
+    val setPromptSuggestions: (Boolean) -> Unit = {},
     /**
      * ta-coik.55: pin / unpin a legacy model on this server (chat-view.tsx 90fbb9f :2281-2286
      * toggleModelPin), drawn by the wide row's Model menu only (the web's sheet has no pin key).
@@ -298,6 +301,24 @@ internal fun ComposerOptionsRow(
                     stateDescription = controlLockCopy(lock) ?: if (ac.on) "On" else "Off",
                     onClick = { handlers.setAutoContinue(!ac.on) },
                     testTag = "control-auto-continue",
+                )
+            }
+        }
+        // v188 (chat-view.tsx: the "Suggestions" checkbox, TextQuote when off, Check when on).
+        controls.promptSuggestions?.let { ps ->
+            StaleTapGuard("prompt-suggestions" to ps.on) { guard ->
+                ControlPill(
+                    label = PromptSuggestionCopy.SESSION_PILL,
+                    icon = if (ps.on) TetherIcons.Check else TetherIcons.TextQuote,
+                    enabled = enabled,
+                    modifier = guard,
+                    active = ps.on,
+                    chevron = false,
+                    role = Role.Checkbox,
+                    contentDescription = PromptSuggestionCopy.LABEL,
+                    stateDescription = controlLockCopy(lock) ?: if (ps.on) "On" else "Off",
+                    onClick = { handlers.setPromptSuggestions(!ps.on) },
+                    testTag = "control-prompt-suggestions",
                 )
             }
         }
@@ -870,7 +891,7 @@ internal fun SessionSettingsTrigger(
 }
 
 /** The sheet's views (session-settings-sheet.tsx SheetView, plus Android's provider-controls view). */
-enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue }
+enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, PromptSuggestions }
 
 /**
  * `SessionSettingsSheet` (components/session-settings-sheet.tsx) for a live session: a hub of rows
@@ -900,6 +921,7 @@ internal fun SessionSettingsSheet(
         SheetView.Approval -> "Auto approve"
         SheetView.Provider -> "Provider controls"
         SheetView.AutoContinue -> "Auto-continue"
+        SheetView.PromptSuggestions -> PromptSuggestionCopy.SESSION_ROW
     }
     val enabled = lock == null
     TetherSheet(
@@ -946,6 +968,9 @@ internal fun SessionSettingsSheet(
                         }
                         controls.autoContinue?.let { ac ->
                             HubRow(TetherIcons.Clock, "Auto-continue", if (ac.on) "On" else "Off") { view = SheetView.AutoContinue }
+                        }
+                        controls.promptSuggestions?.let { ps ->
+                            HubRow(TetherIcons.TextQuote, PromptSuggestionCopy.SESSION_ROW, if (ps.on) "On" else "Off") { view = SheetView.PromptSuggestions }
                         }
                         if (providerPanel != null) {
                             HubRow(TetherIcons.SlidersHorizontal, "Provider controls", "") {
@@ -1011,6 +1036,16 @@ internal fun SessionSettingsSheet(
                     }
                 }
                 SheetView.Provider -> providerPanel?.invoke()
+                // session-settings-sheet.tsx "suggestions": an Off / On list.
+                SheetView.PromptSuggestions -> controls.promptSuggestions?.let { ps ->
+                    SheetHint(PromptSuggestionCopy.SESSION_HINT)
+                    listOf(false, true).forEach { on ->
+                        ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", disabled = !enabled), selected = ps.on == on, armedRow = true, divider = false) {
+                            if (enabled && ps.on != on) handlers.setPromptSuggestions(on)
+                            done()
+                        }
+                    }
+                }
                 // session-settings-sheet.tsx:632-658: an Off / On list, like Fast.
                 SheetView.AutoContinue -> controls.autoContinue?.let { ac ->
                     SheetHint("When on, a rate/usage limit hit in this session schedules its own continuation for right after the reset instead of just showing the prompt.")

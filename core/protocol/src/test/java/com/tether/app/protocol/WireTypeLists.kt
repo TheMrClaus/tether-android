@@ -62,6 +62,8 @@ object WireTypeLists {
         "git-status", "git-branches", "git-hunks", "git-write", "git-stop",
         // v183 (Fork from here)
         "session-fork",
+        // v188 (suggested next message)
+        "set-prompt-suggestions",
     )
 
     /**
@@ -75,8 +77,8 @@ object WireTypeLists {
      */
     val SINCE_MATRIX_SERVER: Set<String> = setOf("server-settings-result", "supervisor_status", "queue_steer_result", "browser_profiles", "git-status", "git-branches", "git-hunks", "git-result")
 
-    val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork")
+    val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions")
 
     /** Client types newer than docs/parity/matrix.json (PROTOCOL 143): the v165 `queue-steer`. */
-    val SINCE_MATRIX_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork")
+    val SINCE_MATRIX_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions")
 }

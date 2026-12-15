@@ -764,6 +764,14 @@ sealed interface ClientMessage {
         }
     }
 
+    /** v188 (W118 SUGGEST-1, Claude): this session's own suggested-next-message switch (answered by the row's `promptSuggestions`). */
+    data class SetPromptSuggestions(val sessionId: String, val enabled: Boolean) : ClientMessage {
+        override fun toJsonObject() = frame("set-prompt-suggestions") {
+            put("sessionId", sessionId)
+            put("enabled", enabled)
+        }
+    }
+
     /** Ask for the session's models + slash-command list (reply: session-controls). v96 [warm]. */
     data class SessionControlsRequest(val sessionId: String, val warm: Boolean? = null) : ClientMessage {
         override fun toJsonObject() = frame("session-controls") {
@@ -1469,6 +1477,7 @@ private object ClientDecoders {
         "set-reasoning-effort" to { r -> ClientMessage.SetReasoningEffort(r.str("sessionId"), r.str("reasoningEffort")) },
         "set-fast-mode" to { r -> ClientMessage.SetFastMode(r.str("sessionId"), r.bool("enabled")) },
         "set-auto-continue-on-limit" to { r -> ClientMessage.SetAutoContinueOnLimit(r.str("sessionId"), r.bool("enabled")) },
+        "set-prompt-suggestions" to { r -> ClientMessage.SetPromptSuggestions(r.str("sessionId"), r.bool("enabled")) },
         "session-controls" to { r -> ClientMessage.SessionControlsRequest(r.str("sessionId"), r.o.boolOrNull("warm")) },
         "codex-controls" to { r -> ClientMessage.CodexControlsRequest(r.str("sessionId")) },
         "codex-control-action" to { r -> ClientMessage.CodexControlAction(r.str("sessionId"), r.obj("action")) },

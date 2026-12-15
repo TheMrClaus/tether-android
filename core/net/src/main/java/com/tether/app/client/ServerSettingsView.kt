@@ -77,6 +77,8 @@ enum class ServerSetting(val key: String, val kind: SettingKind, val maxBytes: I
     RestartResumeMessage("restartResumeMessage", SettingKind.Toggle),
     /** v168: whether agent sessions are offered the browser_* tools (default on); the server sends the key only from 168. */
     BrowserAgentTools("browserAgentTools", SettingKind.Toggle),
+    /** v188 (W118 SUGGEST-1): whether Claude sessions may show a suggested next message (default on); the server sends the key only from 188. */
+    PromptSuggestions("promptSuggestions", SettingKind.Toggle),
     MetadataGenerationEnabled("metadataGenerationEnabled", SettingKind.Toggle),
     MetadataGenerationMode("metadataGenerationMode", SettingKind.Choice),
     MetadataGenerationProvider("metadataGenerationProvider", SettingKind.Text),
@@ -385,6 +387,27 @@ const val BROWSER_TOOLS_MIN_PROTOCOL = 168
 /** v168: the "Browser tools for agents" row is drawn only when the server speaks it AND sent the key (an older server would show a switch stuck OFF). */
 fun browserToolsSupported(serverProtocol: Int?, view: ServerSettingsView): Boolean =
     serverProtocol != null && serverProtocol >= BROWSER_TOOLS_MIN_PROTOCOL && view.has(ServerSetting.BrowserAgentTools)
+
+/** v188: the first protocol whose server knows the suggested next message (`promptSuggestions` setting, the row field and `set-prompt-suggestions`); the one place the number lives. */
+const val PROMPT_SUGGESTIONS_MIN_PROTOCOL = 188
+
+/** v188: the server speaks the suggested next message (the per-session switch is never sent below it). */
+fun promptSuggestionsSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= PROMPT_SUGGESTIONS_MIN_PROTOCOL
+
+/** v188: the "Suggested next message" Settings row is drawn only when the server speaks it AND sent the key (an older server would show a switch stuck OFF). */
+fun promptSuggestionsRowSupported(serverProtocol: Int?, view: ServerSettingsView): Boolean =
+    promptSuggestionsSupported(serverProtocol) && view.has(ServerSetting.PromptSuggestions)
+
+/** The web's strings (lib/prompt-suggestions.ts, chat-view.tsx, session-settings-sheet.tsx), byte for byte. */
+object PromptSuggestionCopy {
+    const val LABEL = "Suggested next message"
+    const val CAPTION = "Applies to each session\u2019s next start; running sessions keep their setting."
+    const val TIP = "When on (default), Claude sessions can show a suggested next message in the empty message box after a reply; press Tab (or tap Use suggestion) to put it in the box. Nothing is sent for you. This applies to each session\u2019s next start; a session that is already running keeps what it has. You can also turn it off for one session in that session\u2019s settings."
+    const val CHIP_LABEL = "Use suggestion"
+    const val SESSION_ROW = "Suggested message"
+    const val SESSION_PILL = "Suggestions"
+    const val SESSION_HINT = "When on, after a reply this session can show a suggested next message in the empty message box. It applies from the session\u2019s next start. Nothing is sent for you."
+}
 
 /** v165: what an absent `queueSteerMode` means: a message queued during a turn goes in on its own. */
 const val QUEUE_STEER_MODE_DEFAULT = "auto"

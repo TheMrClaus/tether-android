@@ -133,6 +133,7 @@ import com.composables.icons.lucide.SquareTerminal
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.Sun
 import com.composables.icons.lucide.Terminal
+import com.composables.icons.lucide.TextQuote
 import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.TriangleAlert
@@ -317,6 +318,10 @@ object TetherIcons {
     // ta-coik.3: the attach sheet's "Take photo" row (native-only: the web reaches the camera through
     // Chrome's file-input chooser, so it imports no camera glyph).
     val Camera: ImageVector get() = Lucide.Camera
+
+    // v188 (W118 SUGGEST-1): the suggested-next-message chip and the Suggestions switch (the web's TextQuote). Not in [byWebName]:
+    // the vendored web inventory predates it (re-baselined with the corpus).
+    val TextQuote: ImageVector get() = Lucide.TextQuote
 
     /** Deprecated lucide-react names the web imports -> the canonical name used here. */
     val deprecatedAliases: Map<String, String> = linkedMapOf(

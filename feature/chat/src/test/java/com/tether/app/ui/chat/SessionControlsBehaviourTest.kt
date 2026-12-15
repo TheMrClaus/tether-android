@@ -80,9 +80,15 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
     var origin by mutableStateOf("https://tether.test")
     val requests = mutableListOf<String>()
     val prompts = mutableListOf<String>()
+    /** The stored draft the composer hydrates from (Composer's awaitDraft). */
+    var storedDraft = ""
     /** ta-coik.55: the per-server preference store the Model menu's pin key writes (null: no pin key). */
     var prefs: com.tether.app.ui.prefs.UiPrefs? = null
     var serverUrl by mutableStateOf("https://tether.test")
+    /** v188: the connected server's protocol (null = unknown). */
+    var serverProtocol by mutableStateOf<Int?>(null)
+    /** v188: the session's projection (idle unless a test makes it busy). */
+    var projection by mutableStateOf<com.tether.app.protocol.model.SessionProjection?>(ComposerFixtures.idle.projection)
 
     fun show() {
         rule.mainClock.autoAdvance = false
@@ -95,15 +101,17 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
             ComposerHost(TetherSkin.StudioDark) {
                 Composer(
                     session = session,
-                    projection = ComposerFixtures.idle.projection,
+                    projection = projection,
                     controls = controls,
                     serverNow = { ComposerFixtures.BUSY_NOW },
+                    serverProtocol = serverProtocol,
                     onSend = { text, _ -> prompts += text; true },
                     onInterrupt = { com.tether.app.client.InterruptResult.Sent },
                     onQueueEdit = { _, _ -> },
                     onQueueRemove = {},
                     onRequestControls = { requests += "session-controls" },
                     liveness = ComposerLiveness.Live,
+                    awaitDraft = { storedDraft },
                     controlActions = recorder.actions(lock, codex, opencode, origin),
                     pinnedModels = pins,
                     onToggleModelPin = store?.let { s -> { id -> scope.launch { s.toggleModelPin(com.tether.app.client.serverOrigin(serverUrl), id) } } },
