@@ -921,7 +921,7 @@ internal fun SessionSettingsSheet(
         SheetView.Approval -> "Auto approve"
         SheetView.Provider -> "Provider controls"
         SheetView.AutoContinue -> "Auto-continue"
-        SheetView.PromptSuggestions -> PromptSuggestionCopy.LABEL
+        SheetView.PromptSuggestions -> PromptSuggestionCopy.SESSION_ROW
     }
     val enabled = lock == null
     TetherSheet(

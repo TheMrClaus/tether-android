@@ -45,6 +45,15 @@ class PromptSuggestionBehaviourTest {
         rule.onNodeWithText(SUGGESTION).assertExists()
     }
 
+    @Test fun aRestoredNonEmptyDraftHidesTheChip() {
+        h.storedDraft = "half-written reply"
+        h.session = withSuggestion(SUGGESTION)
+        h.show()
+        h.settle()
+        assertEquals("half-written reply", inputText())
+        chips().assertCountEquals(0)
+    }
+
     @Test fun theChipHasAnAccessibilityLabelNamingTheSuggestion() {
         h.session = withSuggestion(SUGGESTION)
         h.show()

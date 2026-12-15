@@ -80,6 +80,8 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
     var origin by mutableStateOf("https://tether.test")
     val requests = mutableListOf<String>()
     val prompts = mutableListOf<String>()
+    /** The stored draft the composer hydrates from (Composer's awaitDraft). */
+    var storedDraft = ""
     /** ta-coik.55: the per-server preference store the Model menu's pin key writes (null: no pin key). */
     var prefs: com.tether.app.ui.prefs.UiPrefs? = null
     var serverUrl by mutableStateOf("https://tether.test")
@@ -109,6 +111,7 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
                     onQueueRemove = {},
                     onRequestControls = { requests += "session-controls" },
                     liveness = ComposerLiveness.Live,
+                    awaitDraft = { storedDraft },
                     controlActions = recorder.actions(lock, codex, opencode, origin),
                     pinnedModels = pins,
                     onToggleModelPin = store?.let { s -> { id -> scope.launch { s.toggleModelPin(com.tether.app.client.serverOrigin(serverUrl), id) } } },
