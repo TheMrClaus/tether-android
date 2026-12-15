@@ -829,7 +829,7 @@ private fun deepSeekCards(entry: DeepSeekUsage, generatedAt: Double): List<@Comp
             CardFrame(AccountsTags.DeepSeek) {
                 CardTitle("DeepSeek")
                 when {
-                    entry.reason == "no_key" -> EmptyLine("No DeepSeek API key configured — set DEEPSEEK_API_KEY or configure a key in dsh, Pi, OpenCode or Reasonix.")
+                    entry.reason == "no_key" -> EmptyLine(UsageAccountsModel.DEEPSEEK_NO_KEY)
                     entry.unavailable.isNotEmpty() -> UnavailableLines(entry.unavailable)
                     else -> EmptyLine("Could not read balance: ${entry.error?.takeIf { it.isNotEmpty() } ?: "unknown error"}.")
                 }

@@ -171,6 +171,9 @@ object UsageAccountsModel {
     }
 
     /** `DEEPSEEK_SOURCE_LABELS` / `deepSeekSourceList`. */
+    /** usage-accounts-dialog.tsx: the DeepSeek no-key line (the web names dsh, Pi and OpenCode; Reasonix is retired). */
+    const val DEEPSEEK_NO_KEY = "No DeepSeek API key configured — set DEEPSEEK_API_KEY or configure a key in dsh, Pi or OpenCode."
+
     fun deepSeekSources(sources: List<String>): String = sources.joinToString(", ") {
         when (it) {
             "env" -> "server env"
