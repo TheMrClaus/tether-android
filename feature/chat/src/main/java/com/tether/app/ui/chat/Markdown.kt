@@ -907,7 +907,10 @@ internal fun MdCodeBlock(block: MdBlock.Code, mark: BlockMarks? = null) {
         CopyKey(
             copied = copied,
             onClick = { if (copyExact(context, SafeText.code(block.code), notices, raw = block.code, label = "code")) copied = true },
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = -t.css.spaceXs, y = t.css.spaceXs),
+            // tth-jlci.33: the right-docked rail (an overlay, z 18) takes every touch over its column, so the key rides
+            // left of it (the clearance is the rail's width less the transcript's end padding) and its whole 44 dp square
+            // is the tap target, not the sliver left of the rail.
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = -maxOf(t.css.spaceXs, LocalNoticeTrailingActionClearance.current), y = t.css.spaceXs),
         )
     }
 }

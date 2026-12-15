@@ -78,7 +78,7 @@ class ChatBehaviourTest {
     @Test
     fun copyPutsTheExactFenceBodyOnTheClipboardAndSaysCopied() {
         show(ChatFixtures.markdown)
-        rule.onAllNodesWithContentDescription("Copy code").onFirst().clickLeftOfRail()
+        rule.onAllNodesWithContentDescription("Copy code").onFirst().clickRightEdge()
         val clipboard = rule.activity.getSystemService(ClipboardManager::class.java)
         assertEquals(
             "export function retry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {\n" +
@@ -96,7 +96,7 @@ class ChatBehaviourTest {
     fun theSecondFenceCopiesItsOwnBody() {
         show(ChatFixtures.markdown)
         val keys = rule.onAllNodesWithContentDescription("Copy code")
-        keys[1].clickLeftOfRail()
+        keys[1].clickRightEdge()
         val clipboard = rule.activity.getSystemService(ClipboardManager::class.java)
         assertEquals("npm run test:unit && npm run lint", clipboard.primaryClip!!.getItemAt(0).text.toString())
     }
@@ -225,8 +225,8 @@ class ChatBehaviourTest {
 }
 
 /**
- * ta-xxda: the phone's rows run to W - 16 and the right-docked rail (z 18, 53.6 dp) overlays them, as the web's does, so a control
- * at a row's right end is under the rail from its middle on: a touch takes the part of it left of the rail (4 dp in from its edge).
+ * tth-jlci.33: the Copy key's whole 44 dp square takes the tap. The phone's rows run to W - 16 and the right-docked rail (z 18, 54 dp)
+ * overlays them, so the key rides left of the rail; a touch 4 dp in from its RIGHT edge (the part the rail used to cover) copies.
  */
-private fun androidx.compose.ui.test.SemanticsNodeInteraction.clickLeftOfRail() =
-    performTouchInput { click(androidx.compose.ui.geometry.Offset(4.dp.toPx(), height / 2f)) }
+private fun androidx.compose.ui.test.SemanticsNodeInteraction.clickRightEdge() =
+    performTouchInput { click(androidx.compose.ui.geometry.Offset(width - 4.dp.toPx(), height / 2f)) }
