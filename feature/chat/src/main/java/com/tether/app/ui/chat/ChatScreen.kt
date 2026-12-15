@@ -1001,13 +1001,16 @@ private fun TranscriptOverComposer(
         val region = height - composerH
         val boxH = maxOf(region, floor.roundToPx())
         val transcriptP = slot(RegionSlot.Transcript)!!.measure(androidx.compose.ui.unit.Constraints.fixed(width, boxH))
-        val wellOffset = composerP[ComposerWellTop].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified }
-        // Where the box stops being painted: its own end, or the well's top edge when it reaches into the composer.
-        val visible = if (boxH <= region) boxH else minOf(boxH, region + (wellOffset ?: 0), height)
         val well = slot(RegionSlot.Well)?.measure(androidx.compose.ui.unit.Constraints.fixed(width, region))
         layout(width, height) {
             well?.place(0, 0)
             composerP.place(0, region)
+            // The well's top edge is read here, after the composer is placed, never during measurement: querying an alignment
+            // line while measuring makes Compose UI (1.12.x) place the composer's nodes before they are in its RectManager
+            // ("LayoutNode N not found in RectList", fixed upstream in 1.13.0-beta01, b/549552303).
+            val wellOffset = composerP[ComposerWellTop].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified }
+            // Where the box stops being painted: its own end, or the well's top edge when it reaches into the composer.
+            val visible = if (boxH <= region) boxH else minOf(boxH, region + (wellOffset ?: 0), height)
             transcriptP.placeWithLayer(0, 0, zIndex = 1f) {
                 if (visible < boxH) {
                     clip = true
