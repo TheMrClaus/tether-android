@@ -84,6 +84,7 @@ import com.tether.app.protocol.model.TurnProjection
 import com.tether.app.protocol.model.Vocab
 import com.tether.app.protocol.model.operatorQueuedMessages
 import com.tether.app.client.ComposerControlsModel
+import com.tether.app.client.PromptSuggestionChip
 import com.tether.app.client.ControlResult
 import com.tether.app.client.InterruptResult
 import com.tether.app.client.LEGACY_GROUP_VALUE
@@ -304,6 +305,10 @@ fun Composer(
     fun setDraft(text: String) {
         field = TextFieldValue(text, TextRange(text.length))
     }
+    // v188: the suggested next message. The row is the one source ([PromptSuggestionChip.textOf] reads null once a row arrives without
+    // it); typing, or taking it, dismisses THAT text (a different suggestion shows again).
+    val suggestionText = PromptSuggestionChip.textOf(session)
+    var dismissedSuggestion by rememberSaveable(session?.id) { mutableStateOf<String?>(null) }
     val currentOnDraftChange by rememberUpdatedState(onDraftChange)
     val currentAwaitDraft by rememberUpdatedState(awaitDraft)
     val currentInserts by rememberUpdatedState(inserts)
@@ -584,8 +589,8 @@ fun Composer(
 
     val models = controls?.models ?: emptyList()
     // T7.2: the row's state, derived from the session, its controls reply and the Codex catalog.
-    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels) {
-        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode) }
+    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, serverProtocol) {
+        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, serverProtocol) }
     }
     // The web swaps the pill row for the sheet key below 64rem of VIEWPORT (globals.css:7347-7352).
     val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
@@ -748,6 +753,11 @@ fun Composer(
             if (ac != null && enabled != ac.on && controlActions.lock == null) {
                 if (sendControl(SessionControl.AutoContinueOnLimit(enabled))) flash(if (enabled) AUTO_CONTINUE_ON_FLASH else AUTO_CONTINUE_OFF_FLASH)
             }
+        },
+        // v188: the per-session suggested-next-message switch; the flip of the drawn value, never while locked, never below 188 (the guard).
+        setPromptSuggestions = { enabled ->
+            val ps = composerControls?.promptSuggestions
+            if (ps != null && enabled != ps.on && controlActions.lock == null) sendControl(SessionControl.PromptSuggestions(enabled))
         },
         openProviderControls = if (providerV2) {
             {
@@ -1272,6 +1282,14 @@ fun Composer(
                 val liveControls = composerControls?.takeIf { it.live && session != null }
                 ComposerWell(metrics = metrics, inputFocused = inputFocused, command = commandMode) {
                     reply?.let { ComposerReplyChip(it) }
+                    if (suggestionText != null && PromptSuggestionChip.visible(suggestionText, dismissedSuggestion, draft, busy, readOnly, handoverHolding, reply != null)) {
+                        PromptSuggestionChipRow(suggestionText) {
+                            // Puts the text in the field; never sends it.
+                            setDraft(suggestionText)
+                            dismissedSuggestion = suggestionText
+                            runCatching { composerInputFocus.requestFocus() }
+                        }
+                    }
                     ComposerInput(
                         value = field,
                         onValueChange = { next ->
@@ -1279,6 +1297,7 @@ fun Composer(
                             // operator keeps editing a slash (web onDraftChange).
                             if (next.text != field.text && menuDismissed) menuDismissed = false
                             if (next.text != field.text && atDismissed) atDismissed = false
+                            dismissedSuggestion = PromptSuggestionChip.dismissedAfterInput(next.text, suggestionText, dismissedSuggestion)
                             field = next
                         },
                         placeholder = when {
@@ -1317,7 +1336,7 @@ fun Composer(
                         },
                         settingsKey = if (liveControls != null && !wideRow) {
                             { mod ->
-                                val hasOther = liveControls.effort != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || handlers.openProviderControls != null
+                                val hasOther = liveControls.effort != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || handlers.openProviderControls != null
                                 SessionSettingsTrigger(
                                     label = liveControls.model?.label?.ifEmpty { null } ?: "Select model",
                                     provider = session!!.provider,

@@ -6438,7 +6438,7 @@ class RealTetherClient(
             if (!session.handedOffTo.isNullOrEmpty() && !SessionControlsGuard.allowedWhileHandedOff(control)) return@synchronized ControlResult.Locked
             val codex = codexControlsState.value[sessionId]?.snapshot
             val opencode = opencodeControlsState.value[sessionId]?.snapshot
-            SessionControlsGuard.check(session, sessionControlsState.value[sessionId], codex, opencode, control, sessionStore.tree(sessionId))?.let { return@synchronized it }
+            SessionControlsGuard.check(session, sessionControlsState.value[sessionId], codex, opencode, control, sessionStore.tree(sessionId), serverProtocolVersionState.value)?.let { return@synchronized it }
             val frame = SessionControlsGuard.frame(sessionId, control, java.util.UUID.randomUUID().toString())
             if (!ws.send(frame.encode())) return@synchronized ControlResult.NotConnected
             // use-tether.ts executeCodexControl: the panel shows the action in flight until its result.

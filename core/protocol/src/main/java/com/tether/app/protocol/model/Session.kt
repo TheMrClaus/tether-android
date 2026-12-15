@@ -68,6 +68,16 @@ data class AgentSession(
     val approvalPolicy: String? = null,
     /** v101 (T6.6): Claude / Codex "auto-continue when the limit resets" (set-auto-continue-on-limit). */
     val autoContinueOnLimit: Boolean = false,
+    /**
+     * v188 (W118 SUGGEST-1, Claude): this session's own "suggested next message" choice; only `false` is sent (off for this session,
+     * absent = follows the server setting). Raw so a hostile type never drops the row; read it with [promptSuggestionsOn].
+     */
+    val promptSuggestions: JsonElement? = null,
+    /**
+     * v188: the CLI's latest suggested next message (one line, at most 400 chars; ephemeral, never journaled). A row that arrives
+     * without it means there is none now. Raw so a hostile type never drops the row; read it with [promptSuggestionText].
+     */
+    val promptSuggestion: JsonElement? = null,
     /** v74 (T9.1, lib/protocol.ts AgentSession): the generic `acp` engine's agent id; absent for other providers. */
     val acpAgentId: String? = null,
     /**
@@ -177,6 +187,14 @@ data class AgentSession(
     /** [handoverBlockedReason] when it is a non-empty JSON string (an unknown future code is kept), else null. */
     val handoverBlockedCode: String?
         get() = (handoverBlockedReason as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+
+    /** v188: false only when the row carries `promptSuggestions: false` (the session switch is off); anything else follows the setting. */
+    val promptSuggestionsOn: Boolean
+        get() = !((promptSuggestions as? JsonPrimitive)?.let { !it.isString && it.content == "false" } ?: false)
+
+    /** v188: the row's suggested next message, or null when absent, not a string, or blank (the web's `typeof === "string" && !== ""`). */
+    val promptSuggestionText: String?
+        get() = (promptSuggestion as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
 
     /** [createdVia] when it is a JSON string (an unknown future stamp is kept as-is), else null. */
     val createdViaStamp: String?

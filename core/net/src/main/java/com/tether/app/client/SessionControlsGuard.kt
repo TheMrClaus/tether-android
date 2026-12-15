@@ -57,6 +57,12 @@ sealed interface SessionControl {
     data class AutoContinueOnLimit(val enabled: Boolean) : SessionControl
 
     /**
+     * v188 `set-prompt-suggestions` (Claude): [enabled] is the flip of the value the switch was drawn with. Never sent to a server
+     * below 188 ([promptSuggestionsSupported]); refused once the session already holds the value.
+     */
+    data class PromptSuggestions(val enabled: Boolean) : SessionControl
+
+    /**
      * T6.6 `rate-limit-resume` (v88): one of the limit card's three choices, bound to the [resetsAt] of
      * the prompt it was drawn for. `schedule` / `resume-now` only while that prompt awaits a choice;
      * `dismiss` also cancels a scheduled resume (chat-view.tsx:3638-3652).
@@ -126,8 +132,10 @@ object SessionControlsGuard {
         control: SessionControl,
         /** T6.6: the session's current projection tree (the rate-limit prompt lives only there). */
         tree: JsObj? = null,
+        /** v188: the connected server's protocol; null (unknown) is below every floor. */
+        serverProtocol: Int? = null,
     ): ControlResult? {
-        val offered = ComposerControlsModel.derive(session, controls, codex?.let { ProviderControlsState(it, false, null) }, emptyList())
+        val offered = ComposerControlsModel.derive(session, controls, codex?.let { ProviderControlsState(it, false, null) }, emptyList(), serverProtocol = serverProtocol)
         val provider = session.provider
         if (control is SessionControl.ProviderAction) {
             val current = when (control) {
@@ -167,6 +175,11 @@ object SessionControlsGuard {
             is SessionControl.AutoContinueOnLimit ->
                 when {
                     offered.autoContinue == null || control.enabled == session.autoContinueOnLimit -> ControlResult.NotOffered
+                    else -> null
+                }
+            is SessionControl.PromptSuggestions ->
+                when {
+                    !promptSuggestionsSupported(serverProtocol) || offered.promptSuggestions == null || control.enabled == session.promptSuggestionsOn -> ControlResult.NotOffered
                     else -> null
                 }
             is SessionControl.RateLimitResume -> rateLimitResumeOffered(tree, control)
@@ -226,6 +239,7 @@ object SessionControlsGuard {
         is SessionControl.Effort -> ClientMessage.SetReasoningEffort(sessionId, control.value)
         is SessionControl.FastMode -> ClientMessage.SetFastMode(sessionId, control.enabled)
         is SessionControl.AutoContinueOnLimit -> ClientMessage.SetAutoContinueOnLimit(sessionId, control.enabled)
+        is SessionControl.PromptSuggestions -> ClientMessage.SetPromptSuggestions(sessionId, control.enabled)
         is SessionControl.RateLimitResume -> ClientMessage.RateLimitResume(sessionId, control.resetsAt, control.action)
         is SessionControl.CodexModelSelection -> codexAction(sessionId, control.revision, operatorActionId, "set-model-selection") {
             put("modelId", control.modelId)
