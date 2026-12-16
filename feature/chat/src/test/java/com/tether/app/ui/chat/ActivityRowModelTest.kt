@@ -46,6 +46,31 @@ class ActivityRowModelTest {
         check(row("collaboration:spawn_agent"), "Agents", ActivityGlyph.Boxes, "spawn_agent")
     }
 
+    @Test fun openCodeTwoLowercaseNamesMapLikeTheWeb() {
+        check(row("shell", """{"command":"ls -la"}"""), "Shell", ActivityGlyph.SquareTerminal, "ls -la")
+        check(row("bash", """{"command":"pwd"}"""), "Shell", ActivityGlyph.SquareTerminal, "pwd")
+        check(row("read", """{"filePath":"/a/b.kt"}"""), "Read", ActivityGlyph.Eye, "/a/b.kt")
+        check(row("edit", """{"filePath":"/a/b.kt"}"""), "Edit", ActivityGlyph.Pencil, "/a/b.kt")
+        check(row("patch", """{"path":"/a/p.kt"}"""), "Edit", ActivityGlyph.Pencil, "/a/p.kt")
+        check(row("write", """{"filePath":"/a/n.kt","content":"c"}"""), "Write", ActivityGlyph.FilePlus, "/a/n.kt")
+        check(row("grep", """{"pattern":"todo","path":"src"}"""), "Search", ActivityGlyph.Search, "todo  src")
+        check(row("glob", """{"pattern":"**/*.kt"}"""), "Find", ActivityGlyph.FolderOpen, "**/*.kt")
+        check(row("websearch", """{"query":"kotlin"}"""), "Search", ActivityGlyph.Search, "kotlin")
+        check(row("webfetch", """{"url":"https://x.test"}"""), "Fetch", ActivityGlyph.Network, "https://x.test")
+        check(row("subagent", """{"description":"Explore","prompt":"p"}"""), "Agent", ActivityGlyph.Bot, "Explore")
+    }
+
+    @Test fun antigravityNamesMapOnlyWithTheirOwnArgKeys() {
+        check(row("run_command", """{"CommandLine":"git log"}"""), "Shell", ActivityGlyph.SquareTerminal, "git log")
+        check(row("read_file", """{"Path":"/a/r.kt"}"""), "Read", ActivityGlyph.Eye, "/a/r.kt")
+        check(row("write_file", """{"Path":"/a/w.kt","Content":"x"}"""), "Write", ActivityGlyph.FilePlus, "/a/w.kt")
+        check(row("invoke_subagent", """{"Prompt":"Review it","Role":"reviewer"}"""), "Agent", ActivityGlyph.Bot, "Review it")
+        check(row("invoke_subagent", """{"Role":"reviewer"}"""), "Agent", ActivityGlyph.Bot, "")
+        // Without agy's own key the name is another engine's tool: the generic row.
+        check(row("run_command", """{"command":"x"}"""), "Tool", ActivityGlyph.Wrench, "run_command  command: x")
+        check(row("invoke_subagent", """{"prompt":"x"}"""), "Tool", ActivityGlyph.Wrench, "invoke_subagent  prompt: x")
+    }
+
     @Test fun aCodexFileChangeNamesItsFirstPathAndHowManyMoreFollow() {
         val two = """{"changes":[{"path":"/a/one.kt","kind":"update","diff":"d"},{"path":"/a/two.kt","kind":"add","diff":"d"},{"path":"/a/three.kt","kind":"add","diff":"d"}]}"""
         check(row("file_change", two), "Edit", ActivityGlyph.FileDiff, "/a/one.kt +2")

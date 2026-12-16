@@ -116,7 +116,7 @@ internal fun activityRowModel(block: JsObj): ActivityRowModel {
     val elapsed = if (state == ToolState.Running) Elapsed.elapsedLabel(block["elapsedSeconds"]) else ""
     fun row(verb: String, glyph: ActivityGlyph, arg: String) = ActivityRowModel(verb, glyph, capped(arg), state, elapsed)
     return when {
-        name == "Bash" || name == "command_execution" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "command"))
+        name == "Bash" || name == "command_execution" || name == "shell" || name == "bash" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "command"))
         name == "BashOutput" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "bash_id"))
         name == "KillShell" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "shell_id"))
         name == "Read" -> row("Read", ActivityGlyph.Eye, first(input, "file_path"))
@@ -138,6 +138,22 @@ internal fun activityRowModel(block: JsObj): ActivityRowModel {
         }
         name == "Task" || name == "Agent" || name == "TaskCreate" || name == "task" ->
             row("Agent", ActivityGlyph.Bot, first(input, "description", "prompt"))
+        // OpenCode 2.0 (and 1.x `bash`) lowercase names: the web's step-row table (`classify`), path from the web's `firstPath` keys.
+        name == "read" -> row("Read", ActivityGlyph.Eye, first(input, "file_path", "filePath", "path"))
+        name == "edit" || name == "patch" -> row("Edit", ActivityGlyph.Pencil, first(input, "file_path", "filePath", "path"))
+        name == "write" -> row("Write", ActivityGlyph.FilePlus, first(input, "file_path", "filePath", "path"))
+        name == "grep" -> row("Search", ActivityGlyph.Search, joinArgs(first(input, "pattern"), first(input, "path")))
+        name == "glob" -> row("Find", ActivityGlyph.FolderOpen, first(input, "pattern"))
+        name == "websearch" -> row("Search", ActivityGlyph.Search, first(input, "query"))
+        name == "webfetch" -> row("Fetch", ActivityGlyph.Network, first(input, "url"))
+        name == "subagent" -> row("Agent", ActivityGlyph.Bot, first(input, "description", "prompt"))
+        // Antigravity (agy) names its tools itself, with capitalised args; each row is gated on the name AND agy's own
+        // arg key (the web's `antigravityRow`), so no other engine's row changes.
+        name == "run_command" && input["CommandLine"] is JsStr -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "CommandLine"))
+        name == "read_file" && input["Path"] is JsStr -> row("Read", ActivityGlyph.Eye, first(input, "Path"))
+        name == "write_file" && input["Path"] is JsStr -> row("Write", ActivityGlyph.FilePlus, first(input, "Path"))
+        name == "invoke_subagent" && (input["Prompt"] is JsStr || input["Role"] is JsStr) ->
+            row("Agent", ActivityGlyph.Bot, first(input, "Prompt"))
         name == "TodoWrite" || name == "ExitPlanMode" -> row("Plan", ActivityGlyph.ListTodo, "")
         name.startsWith("mcp:") -> {
             val view = mcpView(block)

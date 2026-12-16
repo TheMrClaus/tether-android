@@ -111,16 +111,24 @@ data class SubagentRosterSummary(
 
 private const val TETHER_DELEGATE_LAUNCHER_NAME = "mcp__tether__delegate"
 private val CLAUDE_LAUNCHER_NAMES = setOf("Agent", "Task", TETHER_DELEGATE_LAUNCHER_NAME)
-private val OPENCODE_LAUNCHER_NAMES = setOf("task", TETHER_DELEGATE_LAUNCHER_NAME)
+// OpenCode 2.0's launcher is `subagent`; the 1.x name `task` stays (a journal/replay can hold both).
+private val OPENCODE_LAUNCHER_NAMES = setOf("subagent", "task", TETHER_DELEGATE_LAUNCHER_NAME)
 private val CODEX_LAUNCHER_NAMES = setOf("collaboration:spawnAgent", TETHER_DELEGATE_LAUNCHER_NAME)
 private val REASONIX_LAUNCHER_NAMES = setOf("task", "read_only_task", TETHER_DELEGATE_LAUNCHER_NAME)
+// Antigravity (agy): `invoke_subagent` launches one child conversation; agy relays Tether's delegate tool as
+// `mcp_tether_delegate` (single underscores): the same launcher, agy's spelling.
+private const val AGY_LAUNCHER_NAME = "invoke_subagent"
+private const val AGY_TETHER_DELEGATE_NAME = "mcp_tether_delegate"
+private val ANTIGRAVITY_LAUNCHER_NAMES = setOf(AGY_LAUNCHER_NAME, AGY_TETHER_DELEGATE_NAME, TETHER_DELEGATE_LAUNCHER_NAME)
 private val LAUNCHER_NAMES_BY_PROVIDER = linkedMapOf(
     "claude" to CLAUDE_LAUNCHER_NAMES,
     "opencode" to OPENCODE_LAUNCHER_NAMES,
     "codex" to CODEX_LAUNCHER_NAMES,
     "reasonix" to REASONIX_LAUNCHER_NAMES,
+    "antigravity" to ANTIGRAVITY_LAUNCHER_NAMES,
 )
-private val ALL_LAUNCHER_NAMES = LAUNCHER_NAMES_BY_PROVIDER.values.flatten().toSet()
+// agy's own names stay out of the fallback union: an unknown provider calling a tool `invoke_subagent` is not an agy launch.
+private val ALL_LAUNCHER_NAMES = listOf(CLAUDE_LAUNCHER_NAMES, OPENCODE_LAUNCHER_NAMES, CODEX_LAUNCHER_NAMES, REASONIX_LAUNCHER_NAMES).flatten().toSet()
 
 private val LIFECYCLE_KINDS = setOf("started", "interacted", "interrupted", "completed")
 
@@ -512,10 +520,12 @@ private fun threadItems(run: SubagentRun): List<LevelItem> {
 
 private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: Int, parent: SubagentRun?, task: JsObj?): SubagentRun {
     val input = block["input"] as? JsObj
-    val isDelegate = str(block["name"]) == TETHER_DELEGATE_LAUNCHER_NAME
+    val isDelegate = str(block["name"]) == TETHER_DELEGATE_LAUNCHER_NAME ||
+        (provider == "antigravity" && str(block["name"]) == AGY_TETHER_DELEGATE_NAME)
     val childProvider = if (isDelegate) (input?.let { str(it["provider"]) } ?: provider) else null
     val delegateMode = if (isDelegate) input?.let { str(it["mode"]) } else null
-    val agentType = input?.let { str(it["subagent_type"]) ?: (if (provider == "reasonix") str(it["profile"]) else null) }
+    val agentType = input?.let { str(it["subagent_type"]) ?: (if (provider == "reasonix") str(it["profile"]) else null)
+        ?: (if (provider == "opencode") str(it["agent"]) else null) }
     val subagent = block["subagent"] as? JsObj
     val usage = subagent?.get("usage") as? JsObj
     val label = if (parent != null) "${parent.index}.$index" else "$index"
