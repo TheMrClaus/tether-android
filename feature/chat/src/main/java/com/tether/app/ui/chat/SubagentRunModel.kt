@@ -261,6 +261,27 @@ private fun runTitle(input: JsValue?, agentType: String?, label: String): String
     return "Sub-agent $label"
 }
 
+/** An agy `invoke_subagent` launch's own capitalised fields (the web's `agyLaunchFields`). */
+private class AgyLaunchFields(val agentType: String?, val prompt: String?, val requestedModel: String?, val background: Boolean)
+
+private fun agyLaunchFields(input: JsObj?, task: JsObj?): AgyLaunchFields {
+    val model = input?.let { str(it["Model"])?.let(::jsTrim) }.orEmpty()
+    return AgyLaunchFields(
+        agentType = input?.let { str(it["TypeName"])?.let(::jsTrim) }?.ifEmpty { null },
+        prompt = input?.let { str(it["Prompt"]) },
+        requestedModel = if (model.isNotEmpty() && model.lowercase() != "inherit") model else null,
+        background = task != null,
+    )
+}
+
+/** agy writes a 2-4 word `Role` for each launch: the tab label. Then the agent type, the prompt's first line, and launch order. */
+private fun agyRunTitle(input: JsObj?, agentType: String?, label: String): String {
+    val role = input?.let { str(it["Role"])?.let(::jsTrim) }.orEmpty()
+    if (role.isNotEmpty()) return role
+    if (!agentType.isNullOrEmpty()) return agentType
+    return input?.let { promptTitle(it["Prompt"]) } ?: "Sub-agent $label"
+}
+
 private fun runOutput(provider: String?, output: JsValue?): JsValue? =
     if (provider == "opencode" && output is JsStr) JsStr(taskResultText(output.value)) else output
 
@@ -524,7 +545,9 @@ private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: 
         (provider == "antigravity" && str(block["name"]) == AGY_TETHER_DELEGATE_NAME)
     val childProvider = if (isDelegate) (input?.let { str(it["provider"]) } ?: provider) else null
     val delegateMode = if (isDelegate) input?.let { str(it["mode"]) } else null
-    val agentType = input?.let { str(it["subagent_type"]) ?: (if (provider == "reasonix") str(it["profile"]) else null)
+    // An agy `invoke_subagent` reads its own capitalised args (agyLaunchFields).
+    val agy = if (provider == "antigravity" && str(block["name"]) == AGY_LAUNCHER_NAME) agyLaunchFields(input, task) else null
+    val agentType = if (agy != null) agy.agentType else input?.let { str(it["subagent_type"]) ?: (if (provider == "reasonix") str(it["profile"]) else null)
         ?: (if (provider == "opencode") str(it["agent"]) else null) }
     val subagent = block["subagent"] as? JsObj
     val usage = subagent?.get("usage") as? JsObj
@@ -539,11 +562,11 @@ private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: 
         toolId = blockId,
         turnId = turnId,
         index = index,
-        title = runTitle(block["input"], agentType, label),
+        title = if (agy != null) agyRunTitle(input, agentType, label) else runTitle(block["input"], agentType, label),
         agentType = agentType,
-        prompt = input?.let { str(it["prompt"]) },
-        requestedModel = input?.let { str(it["model"]) },
-        requestedEffort = input?.let { str(it["effort"]) ?: str(it["reasoningEffort"]) },
+        prompt = if (agy != null) agy.prompt else input?.let { str(it["prompt"]) },
+        requestedModel = if (agy != null) agy.requestedModel else input?.let { str(it["model"]) },
+        requestedEffort = if (agy != null) null else input?.let { str(it["effort"]) ?: str(it["reasoningEffort"]) },
         childProvider = childProvider,
         delegateMode = delegateMode,
         provider = childProvider ?: provider,
@@ -551,7 +574,7 @@ private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: 
         usage = usage,
         totalTokens = usage?.let(::totalTokensOf),
         status = status,
-        background = isBackgroundLaunch(block),
+        background = agy?.background ?: isBackgroundLaunch(block),
         taskStatus = task?.let { str(it["status"]) },
         unconfirmed = status == RUN_RUNNING && (block["done"] as? JsBool)?.value == true && (task == null || !truthy(task["live"])),
         steps = if (truthy(block["subagent"])) (subagent?.get("order") as? JsArr)?.size ?: 0 else 0,
