@@ -111,16 +111,24 @@ data class SubagentRosterSummary(
 
 private const val TETHER_DELEGATE_LAUNCHER_NAME = "mcp__tether__delegate"
 private val CLAUDE_LAUNCHER_NAMES = setOf("Agent", "Task", TETHER_DELEGATE_LAUNCHER_NAME)
-private val OPENCODE_LAUNCHER_NAMES = setOf("task", TETHER_DELEGATE_LAUNCHER_NAME)
+// OpenCode 2.0's launcher is `subagent`; the 1.x name `task` stays (a journal/replay can hold both).
+private val OPENCODE_LAUNCHER_NAMES = setOf("subagent", "task", TETHER_DELEGATE_LAUNCHER_NAME)
 private val CODEX_LAUNCHER_NAMES = setOf("collaboration:spawnAgent", TETHER_DELEGATE_LAUNCHER_NAME)
 private val REASONIX_LAUNCHER_NAMES = setOf("task", "read_only_task", TETHER_DELEGATE_LAUNCHER_NAME)
+// Antigravity (agy): `invoke_subagent` launches one child conversation; agy relays Tether's delegate tool as
+// `mcp_tether_delegate` (single underscores): the same launcher, agy's spelling.
+private const val AGY_LAUNCHER_NAME = "invoke_subagent"
+private const val AGY_TETHER_DELEGATE_NAME = "mcp_tether_delegate"
+private val ANTIGRAVITY_LAUNCHER_NAMES = setOf(AGY_LAUNCHER_NAME, AGY_TETHER_DELEGATE_NAME, TETHER_DELEGATE_LAUNCHER_NAME)
 private val LAUNCHER_NAMES_BY_PROVIDER = linkedMapOf(
     "claude" to CLAUDE_LAUNCHER_NAMES,
     "opencode" to OPENCODE_LAUNCHER_NAMES,
     "codex" to CODEX_LAUNCHER_NAMES,
     "reasonix" to REASONIX_LAUNCHER_NAMES,
+    "antigravity" to ANTIGRAVITY_LAUNCHER_NAMES,
 )
-private val ALL_LAUNCHER_NAMES = LAUNCHER_NAMES_BY_PROVIDER.values.flatten().toSet()
+// agy's own names stay out of the fallback union: an unknown provider calling a tool `invoke_subagent` is not an agy launch.
+private val ALL_LAUNCHER_NAMES = listOf(CLAUDE_LAUNCHER_NAMES, OPENCODE_LAUNCHER_NAMES, CODEX_LAUNCHER_NAMES, REASONIX_LAUNCHER_NAMES).flatten().toSet()
 
 private val LIFECYCLE_KINDS = setOf("started", "interacted", "interrupted", "completed")
 
@@ -251,6 +259,27 @@ private fun runTitle(input: JsValue?, agentType: String?, label: String): String
     val fromPrompt = record?.let { promptTitle(it["prompt"]) }
     if (fromPrompt != null) return fromPrompt
     return "Sub-agent $label"
+}
+
+/** An agy `invoke_subagent` launch's own capitalised fields (the web's `agyLaunchFields`). */
+private class AgyLaunchFields(val agentType: String?, val prompt: String?, val requestedModel: String?, val background: Boolean)
+
+private fun agyLaunchFields(input: JsObj?, task: JsObj?): AgyLaunchFields {
+    val model = input?.let { str(it["Model"])?.let(::jsTrim) }.orEmpty()
+    return AgyLaunchFields(
+        agentType = input?.let { str(it["TypeName"])?.let(::jsTrim) }?.ifEmpty { null },
+        prompt = input?.let { str(it["Prompt"]) },
+        requestedModel = if (model.isNotEmpty() && model.lowercase() != "inherit") model else null,
+        background = task != null,
+    )
+}
+
+/** agy writes a 2-4 word `Role` for each launch: the tab label. Then the agent type, the prompt's first line, and launch order. */
+private fun agyRunTitle(input: JsObj?, agentType: String?, label: String): String {
+    val role = input?.let { str(it["Role"])?.let(::jsTrim) }.orEmpty()
+    if (role.isNotEmpty()) return role
+    if (!agentType.isNullOrEmpty()) return agentType
+    return input?.let { promptTitle(it["Prompt"]) } ?: "Sub-agent $label"
 }
 
 private fun runOutput(provider: String?, output: JsValue?): JsValue? =
@@ -512,10 +541,14 @@ private fun threadItems(run: SubagentRun): List<LevelItem> {
 
 private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: Int, parent: SubagentRun?, task: JsObj?): SubagentRun {
     val input = block["input"] as? JsObj
-    val isDelegate = str(block["name"]) == TETHER_DELEGATE_LAUNCHER_NAME
+    val isDelegate = str(block["name"]) == TETHER_DELEGATE_LAUNCHER_NAME ||
+        (provider == "antigravity" && str(block["name"]) == AGY_TETHER_DELEGATE_NAME)
     val childProvider = if (isDelegate) (input?.let { str(it["provider"]) } ?: provider) else null
     val delegateMode = if (isDelegate) input?.let { str(it["mode"]) } else null
-    val agentType = input?.let { str(it["subagent_type"]) ?: (if (provider == "reasonix") str(it["profile"]) else null) }
+    // An agy `invoke_subagent` reads its own capitalised args (agyLaunchFields).
+    val agy = if (provider == "antigravity" && str(block["name"]) == AGY_LAUNCHER_NAME) agyLaunchFields(input, task) else null
+    val agentType = if (agy != null) agy.agentType else input?.let { str(it["subagent_type"]) ?: (if (provider == "reasonix") str(it["profile"]) else null)
+        ?: (if (provider == "opencode") str(it["agent"]) else null) }
     val subagent = block["subagent"] as? JsObj
     val usage = subagent?.get("usage") as? JsObj
     val label = if (parent != null) "${parent.index}.$index" else "$index"
@@ -529,11 +562,11 @@ private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: 
         toolId = blockId,
         turnId = turnId,
         index = index,
-        title = runTitle(block["input"], agentType, label),
+        title = if (agy != null) agyRunTitle(input, agentType, label) else runTitle(block["input"], agentType, label),
         agentType = agentType,
-        prompt = input?.let { str(it["prompt"]) },
-        requestedModel = input?.let { str(it["model"]) },
-        requestedEffort = input?.let { str(it["effort"]) ?: str(it["reasoningEffort"]) },
+        prompt = if (agy != null) agy.prompt else input?.let { str(it["prompt"]) },
+        requestedModel = if (agy != null) agy.requestedModel else input?.let { str(it["model"]) },
+        requestedEffort = if (agy != null) null else input?.let { str(it["effort"]) ?: str(it["reasoningEffort"]) },
         childProvider = childProvider,
         delegateMode = delegateMode,
         provider = childProvider ?: provider,
@@ -541,7 +574,7 @@ private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: 
         usage = usage,
         totalTokens = usage?.let(::totalTokensOf),
         status = status,
-        background = isBackgroundLaunch(block),
+        background = agy?.background ?: isBackgroundLaunch(block),
         taskStatus = task?.let { str(it["status"]) },
         unconfirmed = status == RUN_RUNNING && (block["done"] as? JsBool)?.value == true && (task == null || !truthy(task["live"])),
         steps = if (truthy(block["subagent"])) (subagent?.get("order") as? JsArr)?.size ?: 0 else 0,
