@@ -635,12 +635,13 @@ private class ListItemPolicy(
         val content = measurables[1].measure(Constraints(maxWidth = maxContent))
         val marker = measurables[0].measure(Constraints())
         val width = if (constraints.hasBoundedWidth) max(constraints.minWidth, minOf(constraints.maxWidth, indentPx + content.width)) else indentPx + content.width
-        val baseline = content[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: content.height
         return layout(width, max(content.height, marker.height)) {
             content.place(indentPx, 0)
             if (ordered) {
                 marker.place(indentPx - marker.width, 0)
             } else {
+                // read here, not while measuring: an alignment-line read in measure crashes Compose 1.12.1 (b/549552303)
+                val baseline = content[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: content.height
                 val cx = indentPx - discCenterX.toPx()
                 val cy = baseline - discRise.toPx()
                 marker.place((cx - marker.width / 2f).toInt(), (cy - marker.height / 2f).toInt())
@@ -907,7 +908,10 @@ internal fun MdCodeBlock(block: MdBlock.Code, mark: BlockMarks? = null) {
         CopyKey(
             copied = copied,
             onClick = { if (copyExact(context, SafeText.code(block.code), notices, raw = block.code, label = "code")) copied = true },
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = -t.css.spaceXs, y = t.css.spaceXs),
+            // tth-jlci.33: the right-docked rail (an overlay, z 18) takes every touch over its column, so the key rides
+            // left of it (the clearance is the rail's width less the transcript's end padding) and its whole 44 dp square
+            // is the tap target, not the sliver left of the rail.
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = -maxOf(t.css.spaceXs, LocalNoticeTrailingActionClearance.current), y = t.css.spaceXs),
         )
     }
 }

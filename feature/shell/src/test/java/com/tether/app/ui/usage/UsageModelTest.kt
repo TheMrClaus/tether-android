@@ -123,6 +123,10 @@ class UsageModelTest {
         assertEquals("server env, dsh, Pi, OpenCode, Reasonix, other", UsageAccountsModel.deepSeekSources(listOf("env", "dsh", "pi", "opencode", "reasonix", "other")))
     }
 
+    @Test fun deepSeekNoKeyLineDoesNotNameReasonix() {
+        assertEquals("No DeepSeek API key configured — set DEEPSEEK_API_KEY or configure a key in dsh, Pi or OpenCode.", UsageAccountsModel.DEEPSEEK_NO_KEY)
+    }
+
     // codex-reset-credit-dialog.tsx:40-46, 131-132; claude-reset-grant-dialog.tsx:82-93
     @Test fun resetCopy() {
         assertEquals("Reset applied. Your 5-hour and weekly windows have been restored.", CodexResetCopy.outcome("reset", weeklyOnly = false))
