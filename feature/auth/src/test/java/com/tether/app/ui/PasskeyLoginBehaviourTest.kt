@@ -18,12 +18,15 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import com.tether.app.client.Credential
 import com.tether.app.client.InMemorySettings
 import com.tether.app.client.PasskeyAuthenticator
 import com.tether.app.client.PasskeyAutofillOffer
 import com.tether.app.client.PasskeyCeremony
 import com.tether.app.client.PasskeyLoginCopy
 import com.tether.app.client.RealTetherClient
+import com.tether.app.client.SignedOutReason
+import com.tether.app.client.TetherClient
 import com.tether.app.protocol.TetherJson
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
@@ -99,6 +102,8 @@ abstract class PasskeyLoginBehaviourBase(private val surface: LoginSurface) {
         /** The rpId the options name; null = the request's own host (a well-configured console). */
         @Volatile var rpId: String? = null
         @Volatile var verifyRefuses = false
+        /** PK-5: the stored session cookie is no longer accepted (its sign-in ended): the probe says `authenticated:false`. */
+        @Volatile var cookieExpired = false
         val verifies = ConcurrentLinkedQueue<JsonObject>()
         val logins = ConcurrentLinkedQueue<String>()
         val probes = java.util.concurrent.atomic.AtomicInteger()
@@ -133,7 +138,7 @@ abstract class PasskeyLoginBehaviourBase(private val surface: LoginSurface) {
 
         override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
             "/healthz" -> MockResponse().setBody("""{"ok":true,"protocolVersion":143,"nativeProtocolFloor":129}""")
-            "/api/auth/session" -> if (request.getHeader("Cookie") != null) {
+            "/api/auth/session" -> if (request.getHeader("Cookie") != null && !cookieExpired) {
                 MockResponse().setBody("""{"authenticated":true}""")
             } else {
                 optionsAtProbe += optionsCalls.get()
@@ -216,16 +221,25 @@ abstract class PasskeyLoginBehaviourBase(private val surface: LoginSurface) {
 
     private val base get() = server.url("/").toString().trimEnd('/')
 
-    private fun launch(authenticator: PasskeyAuthenticator = passkeys) {
+    private fun launch(
+        authenticator: PasskeyAuthenticator = passkeys,
+        /** PK-5: a session cookie this phone holds from an earlier sign-in; the client starts with it. */
+        storedCookie: String? = null,
+        /** PK-5: what the screen reads instead of the real client (a test's override of one flow). */
+        wrap: (RealTetherClient) -> TetherClient = { it },
+    ) {
         if (tls) server.useHttps(okhttp3.tls.HandshakeCertificates.Builder().heldCertificate(cert).build().sslSocketFactory(), false)
         server.start()
+        if (storedCookie != null) runBlocking { settings.setServer(base, Credential.Cookie(storedCookie)) }
         client = RealTetherClient(settings = settings, httpClient = tlsClient, scope = scope)
+        val shown = wrap(client)
         rule.setContent {
             val skin = if (surface == LoginSurface.Studio) TetherSkin.Studio else TetherSkin.StudioDark
             TetherTheme(skin.mode) {
-                LoginScreen(client = client, surface = surface, passkeys = authenticator)
+                LoginScreen(client = shown, surface = surface, passkeys = authenticator)
             }
         }
+        if (storedCookie != null) client.start()
     }
 
     private fun waitFor(timeout: Long = 10_000, condition: () -> Boolean) = rule.waitUntil(timeout) {
@@ -256,6 +270,88 @@ abstract class PasskeyLoginBehaviourBase(private val surface: LoginSurface) {
 
     private val waitingCopy get() = if (surface == LoginSurface.Studio) "Waiting for your passkey…" else "authenticating with passkey"
     private val successCopy get() = if (surface == LoginSurface.Studio) "You’re in. Opening your workspace…" else "ACCESS GRANTED"
+
+    // ---- PK-5: the ended sign-in (SignedOutReason.SessionExpired) -----------------------------------
+
+    /** The phone held a cookie whose sign-in has ended: the client lands on this screen with the URL kept. */
+    private fun launchExpired(wrap: (RealTetherClient) -> TetherClient = { it }) {
+        console.cookieExpired = true
+        launch(storedCookie = "expired", wrap = wrap)
+        waitFor { client.signedOutReason.value == SignedOutReason.SessionExpired }
+        waitFor { console.probes.get() > 0 && !shows("Connecting to your workspace…") && !shows("sign-in requirements · checking…") }
+        rule.waitForIdle()
+    }
+
+    private val continueLabel get() = if (surface == LoginSurface.Studio) PASSKEY_CONTINUE else "› continue with passkey"
+
+    private fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot.top
+    private fun passwordField() = field("Dashboard password")
+
+    /** PK-5: "Continue with passkey" leads, above the password, with the web's "expired" line. */
+    @Test fun anEndedSignInPutsThePasskeyFirst() {
+        launchExpired()
+        waitFor { offered() && shows(continueLabel) }
+        waitFor { shows(EXPIRED_PASSKEY_COPY) }
+        val key = rule.onNodeWithTag(LoginTags.Passkey, useUnmergedTree = true)
+        assertTrue("the passkey key is above the password", top(key) < top(passwordField()))
+        if (surface == LoginSurface.Studio) {
+            assertTrue("and above the password's key", top(key) < top(rule.onNodeWithTag(LoginTags.Submit, useUnmergedTree = true)))
+        }
+        tapPasskey()
+        waitFor { passkeys.pending() }
+        passkeys.answer(PasskeyCeremony.Done(ANSWER))
+        waitFor { shows(successCopy) }
+        assertEquals(1, console.verifies.size)
+        assertTrue("no password went out", console.logins.isEmpty())
+    }
+
+    /** PK-5: the password stays right below it: typed and sent in one tap, nothing to open first. */
+    @Test fun onAnEndedSignInThePasswordIsOneTapBelow() {
+        console.loginSucceeds = true
+        launchExpired()
+        waitFor { offered() }
+        passwordField().performScrollTo().performTextInput("pw")
+        if (surface == LoginSurface.Studio) {
+            rule.onNodeWithTag(LoginTags.Submit, useUnmergedTree = true).performScrollTo().assertIsEnabled().performClick()
+        } else {
+            passwordField().performImeAction()
+        }
+        waitFor { shows(successCopy) }
+        assertEquals(1, console.logins.size)
+        assertTrue("no passkey prompt", passkeys.requests.isEmpty())
+    }
+
+    /** PK-5: with no passkey ready the ended sign-in keeps the password form and its own line. */
+    @Test fun anEndedSignInWithNoPasskeyKeepsThePasswordForm() {
+        console.passkeyCount = 0
+        launchExpired()
+        waitFor { shows("Your session expired or was signed out. Sign in again.") }
+        assertFalse(offered())
+        assertFalse(shows(EXPIRED_PASSKEY_COPY))
+    }
+
+    /** PK-5 (owner C6 = A): the one quiet pairing line, for a phone whose password or passkey sign-in ended. */
+    @Test fun anEndedSignInSuggestsPairingInOneQuietLine() {
+        launchExpired()
+        waitFor { has(androidx.compose.ui.test.hasTestTag(LoginTags.PairingHint)) }
+        assertEquals(1, rule.onAllNodes(hasText(PAIRING_HINT), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    /** PK-5 (owner C6 = A): never on a paired device, nor on a plain first sign-in. */
+    @Test fun aPairedDeviceNeverSeesThePairingLine() {
+        val paired = kotlinx.coroutines.flow.MutableStateFlow(true)
+        launchExpired(wrap = { real -> object : TetherClient by real { override val signedOutPaired = paired } })
+        waitFor { shows(EXPIRED_PASSKEY_COPY) }
+        assertFalse("paired", has(androidx.compose.ui.test.hasTestTag(LoginTags.PairingHint)))
+    }
+
+    @Test fun aFirstSignInShowsNoPairingLine() {
+        launch()
+        typeUrlAndWaitForTheProbe()
+        waitFor { offered() }
+        assertFalse(has(androidx.compose.ui.test.hasTestTag(LoginTags.PairingHint)))
+        assertTrue("the first sign-in's own legend", !shows(PASSKEY_CONTINUE) && !shows("continue with passkey"))
+    }
 
     @Test fun aConsoleWithNoPasskeyRegisteredOffersNone() {
         console.passkeyCount = 0

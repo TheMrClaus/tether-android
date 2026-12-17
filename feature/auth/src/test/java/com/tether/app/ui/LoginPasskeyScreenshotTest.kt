@@ -22,6 +22,7 @@ import com.tether.app.client.LoginResult
 import com.tether.app.client.PasskeyAuthenticator
 import com.tether.app.client.PasskeyCeremony
 import com.tether.app.client.RealTetherClient
+import com.tether.app.client.SignedOutReason
 import com.tether.app.client.SignInRequirements
 import com.tether.app.client.TetherClient
 import com.tether.app.ui.theme.LocalReducedMotion
@@ -33,6 +34,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Rule
@@ -56,10 +59,18 @@ enum class LoginPasskeyShot(val id: String) {
 
     /** ta-coik.1: the passkey offered on the app's Pairing path too (Studio's key and separator, Retro's line and ⏎ hint). */
     Pairing("login-passkey-pairing"),
+
+    /**
+     * PK-5: the sign-in ended (SessionExpired) with a passkey ready: "Continue with passkey" leads, the
+     * password's key is secondary below it, the "expired" line, and the one quiet pairing line.
+     */
+    Expired("login-passkey-expired"),
 }
 
 /** The real client for everything the screen reads, with the probe and the passkey sign-in answered by the shot. */
-private class ShotClient(real: TetherClient, private val answer: CompletableDeferred<LoginResult>) : TetherClient by real {
+private class ShotClient(real: TetherClient, private val answer: CompletableDeferred<LoginResult>, expired: Boolean = false) : TetherClient by real {
+    override val signedOutReason: StateFlow<SignedOutReason?> = MutableStateFlow(if (expired) SignedOutReason.SessionExpired else null)
+
     override suspend fun signInRequirements(baseUrl: String): SignInRequirements =
         SignInRequirements(usernameRequired = false, passwordLoginEnabled = true, passkeyCount = 2, passkeysUsable = true)
 
@@ -82,7 +93,7 @@ private fun ComposeContentTestRule.snapLogin(
 ) {
     val answer = CompletableDeferred<LoginResult>()
     if (shot == LoginPasskeyShot.Dismissed) answer.complete(LoginResult.PasskeyDismissed)
-    val client = ShotClient(RealTetherClient(settings = InMemorySettings(), httpClient = OkHttpClient(), scope = scope), answer)
+    val client = ShotClient(RealTetherClient(settings = InMemorySettings(), httpClient = OkHttpClient(), scope = scope), answer, expired = shot == LoginPasskeyShot.Expired)
     var focus: FocusManager? = null
     mainClock.autoAdvance = false
     setContent {

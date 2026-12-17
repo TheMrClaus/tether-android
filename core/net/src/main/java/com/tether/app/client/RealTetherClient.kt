@@ -822,6 +822,8 @@ class RealTetherClient(
     )
     private val configuredState = MutableStateFlow(false)
     private val signedOutReasonState = MutableStateFlow<SignedOutReason?>(null)
+    // PK-5: whether the credential that [signedOutReasonState] ended was a pairing (device token).
+    private val signedOutPairedState = MutableStateFlow(false)
     private val serverUrlState = MutableStateFlow<String?>(null)
     private val nodesState = MutableStateFlow<List<NodeSummary>>(emptyList())
     private val nodeResultState = MutableStateFlow<NodeActionResult?>(null)
@@ -836,6 +838,7 @@ class RealTetherClient(
     private val serverProtocolVersionState = MutableStateFlow<Int?>(null)
     override val serverProtocolVersion: StateFlow<Int?> = serverProtocolVersionState
     override val signedOutReason: StateFlow<SignedOutReason?> = signedOutReasonState
+    override val signedOutPaired: StateFlow<Boolean> = signedOutPairedState
     override val serverUrl: StateFlow<String?> = serverUrlState
     override val connection: StateFlow<ConnectionState> = connectionState
     override val sessions: StateFlow<List<AgentSession>> = sessionsState
@@ -1609,6 +1612,7 @@ class RealTetherClient(
         if (switch != null) raceHook?.invoke(RacePoint.ServerMoved, null)
         if (previousWasOpen) previous?.close(1000, "signed in again") else previous?.cancel()
         signedOutReasonState.value = null
+        signedOutPairedState.value = false
         // A new sign-in (possibly to another server): its hello brings its own list.
         clearSignInViews()
         switch?.let(::completeOriginSwitch)
@@ -2716,6 +2720,7 @@ class RealTetherClient(
             if (credentialValue == null) {
                 // A user logout is not a server verdict: no "session expired" copy.
                 signedOutReasonState.value = null
+                signedOutPairedState.value = false
                 enterAuthRequired()
             }
         }
@@ -3357,6 +3362,8 @@ class RealTetherClient(
         wipeMirror()
         // State first: an observer that sees the reason must see the settled state.
         enterAuthRequired()
+        // PK-5: before the reason, so a screen that sees the reason sees which credential it ended.
+        signedOutPairedState.value = credential is Credential.DeviceToken
         signedOutReasonState.value = reason
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {

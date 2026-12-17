@@ -22,6 +22,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -532,6 +533,38 @@ class AuthFlowsTest {
         awaitValue({ h.settings.credential.first() }) { it == null }
         assertEquals(base, runBlocking { h.settings.baseUrl.first() })
         assertTrue(h.scheduler.pending().none { isReconnectDelay(it.delayMs) })
+    }
+
+    /** PK-5: an ended cookie sign-in (password or passkey) is not a pairing: the screen may suggest one. */
+    @Test
+    fun anExpiredCookieIsNotMarkedPaired() {
+        newClient(cookie = "expired")
+        h.server.enqueue(MockResponse().setBody("""{"authenticated":false}"""))
+        h.client.start()
+        h.await(h.client.signedOutReason) { it == SignedOutReason.SessionExpired }
+        assertFalse(h.client.signedOutPaired.value)
+    }
+
+    /**
+     * PK-5 (owner C6 = A): a 4002 close reads as SessionExpired whatever the credential, so the client
+     * says which one ended: on a paired device the screen never suggests pairing. A fresh sign-in clears it.
+     */
+    @Test
+    fun aPairedDeviceEndedBy4002IsMarkedPairedUntilTheNextSignIn() {
+        newClient(token = "tthr_paired")
+        h.enqueueConnect()
+        h.client.start()
+        val ws = h.nextSocket()
+        h.handshake(ws)
+        ws.close(4002, "session revoked")
+        assertEquals(SignedOutReason.SessionExpired, h.await(h.client.signedOutReason) { it != null })
+        assertTrue(h.client.signedOutPaired.value)
+        awaitValue({ h.settings.credential.first() }) { it == null }
+        h.server.enqueue(health())
+        h.server.enqueue(MockResponse().addHeader("Set-Cookie", "tether_session=fresh; Path=/").setBody("""{"ok":true}"""))
+        h.server.enqueue(MockResponse().setResponseCode(401)) // next probe, not under test
+        assertEquals(LoginResult.Success, runBlocking { h.client.login(base, "pw") })
+        h.await(h.client.signedOutPaired) { !it }
     }
 
     @Test

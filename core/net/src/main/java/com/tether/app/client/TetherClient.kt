@@ -160,6 +160,13 @@ interface TetherClient {
      */
     val signedOutReason: StateFlow<SignedOutReason?> get() = NO_SIGNED_OUT_REASON
 
+    /**
+     * PK-5: true when the credential the server ended ([signedOutReason]) was this device's pairing (a
+     * device token), false for a password or passkey sign-in (a session cookie) and with no reason. The
+     * expired-sign-in screen suggests pairing only to a phone that was not paired.
+     */
+    val signedOutPaired: StateFlow<Boolean> get() = NO_SIGNED_OUT_PAIRED
+
     /** The persisted server URL — kept across expiry and logout (login-screen prefill). */
     val serverUrl: StateFlow<String?> get() = NO_SERVER_URL
 
@@ -1498,6 +1505,7 @@ sealed interface ConnectionState {
 }
 
 private val NO_SIGNED_OUT_REASON: StateFlow<SignedOutReason?> = MutableStateFlow(null)
+private val NO_SIGNED_OUT_PAIRED: StateFlow<Boolean> = MutableStateFlow(false)
 private val NO_SERVER_URL: StateFlow<String?> = MutableStateFlow(null)
 private val NO_UNCONFIRMED: StateFlow<Set<String>> = MutableStateFlow(emptySet())
 private val NO_SYNC_STATES: StateFlow<Map<String, SessionSync>> = MutableStateFlow(emptyMap())

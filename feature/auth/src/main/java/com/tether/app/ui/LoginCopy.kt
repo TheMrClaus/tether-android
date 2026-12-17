@@ -193,9 +193,13 @@ fun pairErrorCopy(result: PairResult): String? = when (result) {
     is PairResult.VersionMismatch -> versionCopy(result.incompatibility)
 }
 
-/** Why the login screen is showing, when the server (not the user) ended the sign-in. */
-fun signedOutCopy(reason: SignedOutReason): String = when (reason) {
-    SignedOutReason.SessionExpired -> "Your session expired or was signed out. Sign in again."
+/**
+ * Why the login screen is showing, when the server (not the user) ended the sign-in. PK-5: an ended
+ * sign-in with a passkey ready ([passkeyReady]) points at it.
+ */
+fun signedOutCopy(reason: SignedOutReason, passkeyReady: Boolean = false): String = when (reason) {
+    SignedOutReason.SessionExpired ->
+        if (passkeyReady) EXPIRED_PASSKEY_COPY else "Your session expired or was signed out. Sign in again."
     SignedOutReason.DeviceUnpaired -> "This device is no longer paired with the server. Pair it again with a new code."
     SignedOutReason.GatewayRefused ->
         "Something in front of the server refused this sign-in (a proxy or SSO gateway). " +
@@ -222,3 +226,29 @@ fun validateAttempt(
     mode == AuthMode.Password && password.isEmpty() -> "Enter the password."
     else -> null
 }
+
+/** PK-5: the ended sign-in's line when a passkey is ready (the passkey key leads the screen). */
+const val EXPIRED_PASSKEY_COPY = "Your sign-in expired. Continue with your passkey."
+
+/** PK-5: the passkey key's legend on the ended-sign-in screen (the web's PK-2 "Continue with passkey"). */
+const val PASSKEY_CONTINUE = "Continue with passkey"
+
+/**
+ * PK-5 (owner C6 = A): the one quiet line on the ended-sign-in screen for a phone that signed in rather
+ * than paired. A paired phone never has to sign in again; a signed-in one does when its sign-in ends.
+ */
+const val PAIRING_HINT = "Pair this phone with a code from your browser to stay signed in."
+
+/**
+ * PK-5: the ended-sign-in screen ([SignedOutReason.SessionExpired]) puts the passkey first when one is
+ * offered: its key is the screen's one primary action, the password stays right below it.
+ */
+fun passkeyFirst(reason: SignedOutReason?, passkeyOffered: Boolean): Boolean =
+    reason == SignedOutReason.SessionExpired && passkeyOffered
+
+/**
+ * PK-5 (owner C6 = A): [PAIRING_HINT] shows on the ended-sign-in screen only when the sign-in that ended
+ * was a password or passkey one; never when it was this device's pairing ([paired]).
+ */
+fun pairingHintShown(reason: SignedOutReason?, paired: Boolean): Boolean =
+    reason == SignedOutReason.SessionExpired && !paired
