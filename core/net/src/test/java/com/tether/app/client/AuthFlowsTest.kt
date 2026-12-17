@@ -567,6 +567,55 @@ class AuthFlowsTest {
         h.await(h.client.signedOutPaired) { !it }
     }
 
+    // ------------------------------------------------------------------
+    // PK-4: the passkey offer's sign-in method
+    // ------------------------------------------------------------------
+
+    /** An offer every other input allows (https, a phone that can create one, usable, below the cap, nothing stored). */
+    private fun offerFor(method: SignInMethod?) = com.tether.app.client.PasskeyOfferRules.shouldOffer(
+        PasskeyOfferInput(method, "https://console.example.test:443", authenticatorAvailable = true, passkeysUsable = true, passkeyCount = 0, now = 1_000L),
+        com.tether.app.ui.prefs.PasskeyOfferState(),
+    )
+
+    @Test
+    fun aPasswordSignInIsOfferedAPasskey() {
+        newClient()
+        assertNull(h.client.signInMethod.value)
+        h.server.enqueue(health())
+        h.server.enqueue(MockResponse().addHeader("Set-Cookie", "tether_session=fresh; Path=/").setBody("""{"ok":true}"""))
+        h.server.enqueue(MockResponse().setResponseCode(401)) // next probe, not under test
+        assertEquals(LoginResult.Success, runBlocking { h.client.login(base, "pw") })
+        assertEquals(SignInMethod.Password, h.client.signInMethod.value)
+        assertTrue(offerFor(h.client.signInMethod.value))
+    }
+
+    @Test
+    fun aPairingIsNeverOfferedAPasskey() {
+        newClient()
+        h.server.enqueue(health(pairing = true))
+        h.server.enqueue(MockResponse().setBody("""{"ok":true,"token":"tthr_minted","device":{"id":"d1"}}"""))
+        h.server.enqueue(MockResponse().setResponseCode(401)) // the next probe; not under test
+        assertEquals(PairResult.Success, runBlocking { h.client.pair(base, "ab12-cd34", "Pixel") })
+        assertEquals(SignInMethod.Pairing, h.client.signInMethod.value)
+        assertFalse(offerFor(h.client.signInMethod.value))
+        assertFalse(offerFor(SignInMethod.Passkey))
+    }
+
+    @Test
+    fun aRestoredOrEndedSignInIsNeverOfferedAPasskey() {
+        newClient(cookie = "kept")
+        h.enqueueConnect()
+        h.client.start()
+        val ws = h.nextSocket()
+        h.handshake(ws)
+        // A sign-in this process did not make (a restored cookie): no method, no offer.
+        assertNull(h.client.signInMethod.value)
+        assertFalse(offerFor(h.client.signInMethod.value))
+        ws.close(4002, "session revoked")
+        h.await(h.client.signedOutReason) { it == SignedOutReason.SessionExpired }
+        assertNull(h.client.signInMethod.value)
+    }
+
     @Test
     fun aFreshLoginClearsTheSignedOutReason() {
         newClient(cookie = "expired")

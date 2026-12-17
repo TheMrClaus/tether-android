@@ -297,6 +297,8 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     CompositionLocalProvider(LocalLinkOpener provides linkOpener) {
                         MainShell(vm = vm, prefs = prefs)
                     }
+                    // PK-4: right after a password sign-in, the offer to add a passkey on this phone.
+                    PasskeyOfferHost(client = client, store = prefs)
                     share?.let { pending ->
                         val sessions by client.sessions.collectAsStateWithLifecycle()
                         com.tether.app.ui.share.ShareTargetDialog(

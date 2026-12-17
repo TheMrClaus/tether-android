@@ -669,7 +669,7 @@ private class AttemptOrder {
 }
 
 /** The activity hosting [this] context, or null (Credential Manager needs it for its prompt). */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

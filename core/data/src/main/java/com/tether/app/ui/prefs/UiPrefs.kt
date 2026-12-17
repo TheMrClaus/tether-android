@@ -60,7 +60,7 @@ private fun tetherUiDataStore(application: Context): DataStore<Preferences> = sy
  * DataStore-backed UI preferences: the web's `tether.preferences.v1` fields as one
  * [TetherPreferences] model (T2.3), plus the native-only push / permission state.
  */
-class UiPrefs internal constructor(private val store: DataStore<Preferences>) {
+class UiPrefs internal constructor(private val store: DataStore<Preferences>) : PasskeyOfferStore {
     constructor(context: Context) : this(tetherUiDataStore(context.applicationContext))
 
     /**
@@ -118,6 +118,7 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) {
         val preferencesByOriginJson = stringPreferencesKey(PreferenceKeys.PREFERENCES_BY_ORIGIN_JSON)
         val overviewFiltersByOriginJson = stringPreferencesKey(PreferenceKeys.OVERVIEW_FILTERS_BY_ORIGIN_JSON)
         val dismissedServerUpdateByOriginJson = stringPreferencesKey(PreferenceKeys.DISMISSED_SERVER_UPDATE_BY_ORIGIN_JSON)
+        val passkeyOfferByOriginJson = stringPreferencesKey(PreferenceKeys.PASSKEY_OFFER_BY_ORIGIN_JSON)
         val sidebarActiveOnly = booleanPreferencesKey(PreferenceKeys.SIDEBAR_ACTIVE_ONLY)
         val sidebarUnreadOnly = booleanPreferencesKey(PreferenceKeys.SIDEBAR_UNREAD_ONLY)
         val sidebarHideAgentRuns = booleanPreferencesKey(PreferenceKeys.SIDEBAR_HIDE_AGENT_RUNS)
@@ -249,6 +250,21 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) {
             save { prefs ->
                 val all = viewsJson(prefs[Keys.dismissedServerUpdateByOriginJson]) + (origin.orEmpty() to key)
                 prefs[Keys.dismissedServerUpdateByOriginJson] = buildJsonObject { for ((o, v) in all) put(o, JsonPrimitive(v)) }.toString()
+            }
+        }
+    }
+
+    /** PK-4: the passkey offer's state for [origin]; an unreadable store is no record (the offer's defaults). */
+    override suspend fun passkeyOffer(origin: String): PasskeyOfferState = runCatching {
+        PasskeyOfferState.allFromJson(data.first()[Keys.passkeyOfferByOriginJson])[origin]
+    }.getOrNull() ?: PasskeyOfferState()
+
+    /** PK-4: a refused write only costs persistence (kept in memory for this process, as every write). */
+    override suspend fun setPasskeyOffer(origin: String, state: PasskeyOfferState) {
+        runCatching {
+            save { prefs ->
+                val all = PasskeyOfferState.allFromJson(prefs[Keys.passkeyOfferByOriginJson]) + (origin to state)
+                prefs[Keys.passkeyOfferByOriginJson] = PasskeyOfferState.allToJson(all)
             }
         }
     }

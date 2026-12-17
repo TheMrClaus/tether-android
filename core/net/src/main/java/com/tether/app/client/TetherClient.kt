@@ -167,6 +167,13 @@ interface TetherClient {
      */
     val signedOutPaired: StateFlow<Boolean> get() = NO_SIGNED_OUT_PAIRED
 
+    /**
+     * PK-4: how the sign-in in force was made in THIS process (a password, a passkey, a pairing code);
+     * null before any sign-in here (a restored credential), after a logout and once the server ended it.
+     * The app offers to add a passkey only right after a password sign-in, never after a pairing.
+     */
+    val signInMethod: StateFlow<SignInMethod?> get() = NO_SIGN_IN_METHOD
+
     /** The persisted server URL — kept across expiry and logout (login-screen prefill). */
     val serverUrl: StateFlow<String?> get() = NO_SERVER_URL
 
@@ -1506,6 +1513,7 @@ sealed interface ConnectionState {
 
 private val NO_SIGNED_OUT_REASON: StateFlow<SignedOutReason?> = MutableStateFlow(null)
 private val NO_SIGNED_OUT_PAIRED: StateFlow<Boolean> = MutableStateFlow(false)
+private val NO_SIGN_IN_METHOD: StateFlow<SignInMethod?> = MutableStateFlow(null)
 private val NO_SERVER_URL: StateFlow<String?> = MutableStateFlow(null)
 private val NO_UNCONFIRMED: StateFlow<Set<String>> = MutableStateFlow(emptySet())
 private val NO_SYNC_STATES: StateFlow<Map<String, SessionSync>> = MutableStateFlow(emptyMap())
@@ -1514,6 +1522,9 @@ private val NO_CATALOG_LIVE: StateFlow<Boolean> = MutableStateFlow(false)
 private val NO_CODEX_CONTROLS: StateFlow<Map<String, ProviderControlsState<CodexSnapshot>>> = MutableStateFlow(emptyMap())
 private val NO_OPENCODE_CONTROLS: StateFlow<Map<String, ProviderControlsState<OpencodeSnapshot>>> = MutableStateFlow(emptyMap())
 private val SETTINGS_LOADED: StateFlow<Boolean> = MutableStateFlow(true)
+
+/** PK-4: how this process signed in ([TetherClient.signInMethod]). */
+enum class SignInMethod { Password, Passkey, Pairing }
 
 /** Why the server ended the sign-in; the login screen explains it. */
 enum class SignedOutReason {

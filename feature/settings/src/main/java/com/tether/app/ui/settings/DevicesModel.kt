@@ -16,8 +16,9 @@ import com.tether.app.client.OutstandingPairing
 import com.tether.app.client.PairedDevice
 import com.tether.app.client.Passkey
 import com.tether.app.client.PasskeyAuthenticator
-import com.tether.app.client.PasskeyCeremony
 import com.tether.app.client.PasskeyPolicySource
+import com.tether.app.client.PasskeyRegistered
+import com.tether.app.client.PasskeyRegistration
 import com.tether.app.client.PasskeyRules
 import com.tether.app.client.PasskeysView
 import com.tether.app.client.SecurityResult
@@ -451,38 +452,31 @@ class DevicesController(
         // r2 (security F1): no ceremony and no call for an http server.
         if (origin == null || !PasskeyRules.ceremonyAllowed(origin)) return false
         return write(DevicesArea.Security, DevicesAction.AddPasskey) { o ->
-            val options = source.passkeyRegistrationOptions(o)
-            if (!mine(options)) return@write
-            if (options !is SecurityResult.Ok) return@write settle(options, DevicesArea.Security, DevicesCopy.ADD_PASSKEY_FAILED)
-            val challenge = options.value
-            // ta-coik.1 r2: the server's own host exactly (canonical spelling), handed over as checked.
-            val request = PasskeyRules.ceremonyOptions(challenge, o) ?: return@write failLine(DevicesCopy.PASSKEY_WRONG_RP)
-            val answer = when (val ceremony = authenticator.register(request)) {
-                is PasskeyCeremony.Done -> PasskeyRules.response(ceremony) ?: return@write failLine(DevicesCopy.ADD_PASSKEY_FAILED)
-                PasskeyCeremony.Dismissed -> return@write failLine(DevicesCopy.PASSKEY_DISMISSED)
-                PasskeyCeremony.Duplicate -> return@write failLine(DevicesCopy.PASSKEY_DUPLICATE)
-                PasskeyCeremony.Unsupported, PasskeyCeremony.NoCredential -> return@write failLine(DevicesCopy.PASSKEY_UNSUPPORTED)
-                PasskeyCeremony.Failed -> return@write failLine(DevicesCopy.ADD_PASSKEY_FAILED)
-            }
-            // r2 (security F5): from here a passkey exists on this phone. Unless the server confirms it
-            // saved it, the line says so (whatever else went wrong), so the operator can remove it.
-            val r = try {
-                source.registerPasskey(o, challenge.challengeId, answer, label.trim().ifEmpty { DevicesCopy.DEFAULT_PASSKEY_LABEL })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return@write failLine(DevicesCopy.PASSKEY_ORPHANED)
-            }
-            if (r is SecurityResult.Ok && mine(r)) {
-                securityLine = DevicesLine(DevicesCopy.PASSKEY_ADDED, false)
-                passkeysAdded += 1
-                refreshSecurity()
-            } else {
-                if (r is SecurityResult.OwnerSignInNeeded && mine(r)) securityOwnerNeeded = true
-                // r3: Tether's own 401 still signs the panel out, as settle() does; the unsaved line stays.
-                if (r is SecurityResult.SignedOut && mine(r)) signedOut = true
-                val why = (r as? SecurityResult.Refused)?.takeIf { mine(it) }?.let { DevicesRules.failure(it, DevicesCopy.ADD_PASSKEY_FAILED) }
-                failLine(listOfNotNull(why, DevicesCopy.PASSKEY_ORPHANED).joinToString(" "))
+            // PK-4: the ceremony is shared with the offer after a password sign-in (core/net PasskeyRegistration).
+            val named = label.trim().ifEmpty { DevicesCopy.DEFAULT_PASSKEY_LABEL }
+            when (val done = PasskeyRegistration.register(source, authenticator, o, named, current = ::mine)) {
+                PasskeyRegistered.Stale -> Unit
+                is PasskeyRegistered.OptionsRefused -> settle(done.result, DevicesArea.Security, DevicesCopy.ADD_PASSKEY_FAILED)
+                // ta-coik.1 r2: the server's own host exactly (canonical spelling), handed over as checked.
+                PasskeyRegistered.WrongRelyingParty -> failLine(DevicesCopy.PASSKEY_WRONG_RP)
+                PasskeyRegistered.Dismissed -> failLine(DevicesCopy.PASSKEY_DISMISSED)
+                PasskeyRegistered.Duplicate -> failLine(DevicesCopy.PASSKEY_DUPLICATE)
+                PasskeyRegistered.Unsupported -> failLine(DevicesCopy.PASSKEY_UNSUPPORTED)
+                PasskeyRegistered.Failed -> failLine(DevicesCopy.ADD_PASSKEY_FAILED)
+                is PasskeyRegistered.Added -> {
+                    securityLine = DevicesLine(DevicesCopy.PASSKEY_ADDED, false)
+                    passkeysAdded += 1
+                    refreshSecurity()
+                }
+                // r2 (security F5): a passkey exists on this phone the server did not confirm saving.
+                is PasskeyRegistered.Orphaned -> {
+                    val r = done.result
+                    if (r is SecurityResult.OwnerSignInNeeded && mine(r)) securityOwnerNeeded = true
+                    // r3: Tether's own 401 still signs the panel out, as settle() does; the unsaved line stays.
+                    if (r is SecurityResult.SignedOut && mine(r)) signedOut = true
+                    val why = (r as? SecurityResult.Refused)?.takeIf { mine(it) }?.let { DevicesRules.failure(it, DevicesCopy.ADD_PASSKEY_FAILED) }
+                    failLine(listOfNotNull(why, DevicesCopy.PASSKEY_ORPHANED).joinToString(" "))
+                }
             }
         }
     }
