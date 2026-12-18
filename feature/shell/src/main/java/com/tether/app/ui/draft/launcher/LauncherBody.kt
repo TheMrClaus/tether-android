@@ -289,7 +289,7 @@ internal fun rememberLauncherPrompt(
                         modifier = Modifier.testTag(DraftComposerTags.Attach),
                         minHeight = 44.dp,
                     )
-                    Text("Paste image", color = t.css.inkMuted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.clearAndSetSemantics { testTag = DraftComposerTags.PasteHint })
+                    Text("Paste image", color = t.css.inkMuted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.testTag(DraftComposerTags.PasteHint))
                     // `.draft-message-hint` (clears its own semantics: it is a hint): only where a hardware keyboard is likely (Expanded).
                     if (hint != null) {
                         Text(
