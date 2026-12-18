@@ -63,6 +63,12 @@ class PhoneSessionBarTest {
         rule.onNodeWithTag(ShellTags.ConnectionReadout).assertIsDisplayed()
     }
 
+    /** D1-07 (topbar.module.css 578-588): at 390dp (below 26rem) the pill is the shield icon only, the word is not drawn. */
+    @Test fun belowTwentySixRemTheLinkWordIsNotDrawn() {
+        show(link = LinkReadout.Reconnecting)
+        rule.onNodeWithText("Reconnecting", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun theGaugeIsAPillThatOpensTheTelemetrySheet() {
         val state = PhoneShellState()
         show(state = state)
@@ -137,5 +143,17 @@ class PhoneSessionBarTest {
         val row = blocked.first { it.key == "handover" }
         assertTrue(!row.enabled)
         assertEquals("Why not", row.hint)
+    }
+}
+
+/** D1-07: from 26rem (416dp) the word shows beside the icon. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w416dp-h844dp-420dpi")
+class PhoneSessionBarLinkWordTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun fromTwentySixRemTheLinkWordIsDrawn() {
+        rule.setContent { ShellUnderTest(TetherSkin.Studio, PhoneShellState(), ShellFixtures.idle, link = LinkReadout.Reconnecting) }
+        rule.onNodeWithText("Reconnecting", useUnmergedTree = true).assertIsDisplayed()
     }
 }
