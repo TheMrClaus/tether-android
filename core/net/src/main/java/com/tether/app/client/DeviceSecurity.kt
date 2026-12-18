@@ -195,6 +195,10 @@ fun SecurityResult.SignedOut.withHandle(handle: SignInHandle?): SecurityResult.S
  * The panel's calls, with the paired credential. Every call names the server ([origin]) the screen
  * was drawn from; it goes only there. There is no other way to these routes from the UI.
  */
+/** PK-3: the two sources the server accepts for a passkey add (lib/auth-audit.ts PASSKEY_ADDED_SOURCES). */
+const val PASSKEY_SOURCE_SETTINGS = "settings"
+const val PASSKEY_SOURCE_SIGNIN_OFFER = "signin_offer"
+
 interface DeviceSecuritySource {
     suspend fun devices(origin: String): SecurityResult<DevicesList>
     suspend fun pair(origin: String): SecurityResult<FreshPairingCode>
@@ -214,7 +218,7 @@ interface DeviceSecuritySource {
      * T10.5: the authenticator's [response] to [challengeId], with the operator's [label] (step 3). The
      * new passkey on success. Nothing is sent by default.
      */
-    suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String): SecurityResult<Passkey> = SecurityResult.NotSent(origin)
+    suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String = PASSKEY_SOURCE_SETTINGS): SecurityResult<Passkey> = SecurityResult.NotSent(origin)
 
     /**
      * r2 (security F2): Tether has shown that the credential behind [handle] is dead (this phone was
@@ -237,7 +241,7 @@ interface DeviceSecuritySource {
         override suspend fun revokeSession(origin: String, sessionId: String): SecurityResult<Unit> = none()
         override suspend fun revokeOtherSessions(origin: String): SecurityResult<SessionsRevoked> = none()
         override suspend fun passkeyRegistrationOptions(origin: String): SecurityResult<PasskeyChallenge> = none()
-        override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String): SecurityResult<Passkey> = none()
+        override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String): SecurityResult<Passkey> = none()
     }
 
     companion object {
@@ -309,11 +313,13 @@ class HttpDeviceSecurity(
     override suspend fun passkeyRegistrationOptions(origin: String) =
         call(origin, FixedRouteHttp.Method.POST, DeviceSecuritySource.REGISTER_OPTIONS_PATH, JsonObject(emptyMap())) { o -> PasskeyRules.challenge(o, PasskeyPurpose.Register) }
 
-    override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String): SecurityResult<Passkey> {
+    override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String): SecurityResult<Passkey> {
         val body = buildJsonObject {
             put("challengeId", challengeId)
             put("response", response)
             put("label", TextCut.cut(label, DeviceSecurityJson.MAX_LABEL_SENT))
+            // PK-3 (web hooks/use-sign-in-security.ts:341-342, lib/auth-audit.ts:226): where the passkey was added from, one of the server's fixed set.
+            put("source", source)
         }
         return call(origin, FixedRouteHttp.Method.POST, DeviceSecuritySource.REGISTER_VERIFY_PATH, body) { o -> (o["passkey"] as? JsonObject)?.let(DeviceSecurityJson::passkey) }
     }

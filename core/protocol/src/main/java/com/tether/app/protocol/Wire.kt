@@ -42,9 +42,13 @@ import kotlinx.serialization.json.longOrNull
  * v150-v152 are additive too and ride this model without a hello bump (the hello stays 143, ta-ylh/ta-3uk precedent): v152
  * AgentSession.nameGenerated is understood additively (absent = false; ignoreUnknownKeys covers older readers).
  *
+ * L6 (parity run 20261218): the hello is now 191, the web's PROTOCOL_VERSION at tether v0.2.35. The server gates
+ * only on the window [floor, current] (lib/hello-compat.ts) and shims nothing for a native hello >= 146
+ * (lib/native-legacy-compat.mjs: reasonix session/schedule mode, pi schedule mode), so 191 sees the raw fields.
+ *
  * Also what the app advertises: [PROTOCOL_VERSION] is defined as this value.
  */
-const val TARGET_PROTOCOL_VERSION: Int = 143
+const val TARGET_PROTOCOL_VERSION: Int = 191
 
 /**
  * The protocol version the RUNTIME speaks: the `hello` this app sends. The

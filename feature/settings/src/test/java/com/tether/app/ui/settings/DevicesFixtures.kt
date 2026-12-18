@@ -138,7 +138,7 @@ class RecordingSecuritySource : DeviceSecuritySource {
 
     /** T10.5: the verify call's body parts, as sent (the answer as JSON text, the label as given). */
     val verified = CopyOnWriteArrayList<Triple<String, JsonObject, String>>()
-    override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String): SecurityResult<Passkey> {
+    override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String): SecurityResult<Passkey> {
         verified += Triple(challengeId, response, label)
         return record("registerVerify", origin, label)
     }
@@ -165,7 +165,7 @@ object NeverCalledSecurity : DeviceSecuritySource {
     override suspend fun revokeSession(origin: String, sessionId: String) = no()
     override suspend fun revokeOtherSessions(origin: String) = no()
     override suspend fun passkeyRegistrationOptions(origin: String) = no()
-    override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String) = no()
+    override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String) = no()
 }
 
 /** T10.5: the goldens' passkey prompt: available (as on a device), and any ceremony fails the shot. */

@@ -39,6 +39,9 @@ object PendingInput {
     /** Client-minted keys a (raw, journal-folded) projection proves were accepted. */
     fun acceptedKeys(projection: JsValue?): Set<String> = Web.acceptedKeys(projection)
 
+    /** Delivered OR withdrawn (web `settledKeys`): never re-sent; only [acceptedKeys] may retract a "Not delivered" bubble. */
+    fun settledKeys(projection: JsValue?): Set<String> = Web.settledKeys(projection)
+
     /** Record an outbound input before transmission; overflow (MAX_RECORDS) evicts oldest-first. */
     fun addRecord(
         store: PendingStore,

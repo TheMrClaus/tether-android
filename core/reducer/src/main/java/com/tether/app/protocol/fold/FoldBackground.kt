@@ -417,6 +417,10 @@ private fun normalizeSpawnedRun(event: JsObj): JsObj? {
 private fun sameSpawnedRun(a: JsObj, b: JsObj): Boolean =
     Limits.SPAWNED_RUN_COMPARED_FIELDS.all { strictEquals(a[it], b[it]) }
 
+/** events.ts `isPictureSide`: a positive whole number (v178 ToolMediaRef width / height). */
+internal fun pictureSide(value: JsValue?): JsNum? =
+    if (value is JsNum && value.value.isFinite() && value.value >= 1 && value.value == Math.floor(value.value)) value else null
+
 // events.mjs:1007
 private fun normalizeSpawnedRunMedia(item: JsValue?): JsObj? {
     if (item !is JsObj || !strictEquals(item["type"], JsStr("media_ref"))) return null
@@ -432,12 +436,17 @@ private fun normalizeSpawnedRunMedia(item: JsValue?): JsObj? {
     if (mediaKind == null || mediaType == null || !mediaType.startsWith("$mediaKind/")) return null
     val source = item["source"].str
     val label = item["label"]
+    // v178 (events.ts:1910): the picture's pixel size rides along only as a pair of positive whole numbers.
+    val width = pictureSide(item["width"])
+    val height = pictureSide(item["height"])
+    val size: Array<Pair<String, JsValue>> = if (width != null && height != null) arrayOf("width" to width, "height" to height) else emptyArray()
     return JsObj.of(
         "type" to js("media_ref"),
         "mediaKind" to js(mediaKind),
         "mediaType" to js(if (mediaType.length > 40) mediaType.substring(0, 40) else mediaType),
         "url" to js(url),
         "bytes" to (nonNegativeFiniteNumber(item["bytes"]) ?: js(0)),
+        *size,
         "source" to js(if (source != null && source in Limits.SPAWNED_RUN_MEDIA_SOURCES) source else "viewed"),
         "label" to if (label is JsStr && label.value.isNotEmpty()) {
             jsOrNull(boundedDisplayText(label, Limits.PROVIDER_PROJECTION_LIMITS.labelChars))

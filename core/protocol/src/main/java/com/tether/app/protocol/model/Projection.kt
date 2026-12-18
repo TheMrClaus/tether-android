@@ -260,6 +260,8 @@ data class ApprovalChoice(
     val description: String? = null,
     /** "exact" | "subset" */
     val permissionGrant: String? = null,
+    /** v172: "allow" | "deny" (the producer's polarity; absent when unknown). */
+    val kind: String? = null,
 )
 
 @Serializable
@@ -511,7 +513,8 @@ data class ReviewProjection(
 )
 
 @Serializable
-data class CompactionProjection(val itemId: String)
+/** v179: [afterBlockId] = the turn block the compaction followed (null = none yet; absent on older rows). Decoded only: the fold port still re-derives rows from the v155 corpus. */
+data class CompactionProjection(val itemId: String, val afterBlockId: String? = null)
 
 @Serializable
 data class McpHealthProjection(

@@ -55,6 +55,8 @@ object PasskeyRegistration {
         origin: String,
         label: String,
         current: (SecurityResult<*>) -> Boolean = { true },
+        /** PK-3: [PASSKEY_SOURCE_SETTINGS] (Settings > Sign-in security) or [PASSKEY_SOURCE_SIGNIN_OFFER] (the offer after a password sign-in). */
+        addedFrom: String = PASSKEY_SOURCE_SETTINGS,
     ): PasskeyRegistered {
         val options = source.passkeyRegistrationOptions(origin)
         if (!current(options)) return PasskeyRegistered.Stale
@@ -71,7 +73,7 @@ object PasskeyRegistration {
         // r2 (security F5): from here a passkey exists on this phone. Unless the server confirms it saved
         // it, the caller says so (whatever else went wrong), so the operator can remove it.
         val r = try {
-            source.registerPasskey(origin, challenge.challengeId, answer, label)
+            source.registerPasskey(origin, challenge.challengeId, answer, label, addedFrom)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

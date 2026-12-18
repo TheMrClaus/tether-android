@@ -823,6 +823,8 @@ data class ApprovalChoice(
     val label: String = "",
     val description: String? = null,
     val permissionGrant: String? = null,
+    /** v172: "allow" | "deny" (the producer's polarity; absent when unknown). */
+    val kind: String? = null,
 )
 
 /** `metadata-draft-result.result`: the three TS variants. */

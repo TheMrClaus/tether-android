@@ -55,7 +55,22 @@ internal data class ApprovalChoiceView(
     /** DISPLAY text, as [label]. */
     val description: String?,
     val permissionGrant: String?,
-)
+    /** v172: the choice's polarity, "allow" | "deny" (anything else, or absent, is null: no polarity known). */
+    val kind: String? = null,
+) {
+    /** web lib/approval-choice-glyph.ts `approvalChoiceGlyph`. */
+    val glyph: ChoiceGlyph? get() = approvalChoiceGlyph(kind, permissionGrant)
+}
+
+/** Which icon a provider-authored choice shows: polarity is a wire fact (`kind`), never inferred from the label. */
+internal enum class ChoiceGlyph { Check, Ban }
+
+/** lib/approval-choice-glyph.ts:8-13: an allow or a permission grant is a Check, a deny is a Ban, no known polarity shows none. */
+internal fun approvalChoiceGlyph(kind: String?, permissionGrant: String?): ChoiceGlyph? = when {
+    kind == "allow" || permissionGrant != null -> ChoiceGlyph.Check
+    kind == "deny" -> ChoiceGlyph.Ban
+    else -> null
+}
 
 /** `metadata.requestedPermissions` as the card lists it, plus the exact wire form ([exact]). */
 @Immutable
@@ -131,6 +146,7 @@ internal fun approvalView(requestId: String, obj: JsObj, activeTurnId: String, s
                 displayLine(c["label"].string().orEmpty(), 200),
                 c["description"].truthyString()?.let { displayLine(it, CARD_TEXT_MAX) },
                 c["permissionGrant"].string(),
+                c["kind"].string()?.takeIf { it == "allow" || it == "deny" },
             )
         },
         // Round 8 (Low-2): raw here; the card escapes FIRST and cuts after (displayText / displayPath).

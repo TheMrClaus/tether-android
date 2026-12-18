@@ -589,8 +589,8 @@ fun Composer(
 
     val models = controls?.models ?: emptyList()
     // T7.2: the row's state, derived from the session, its controls reply and the Codex catalog.
-    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, serverProtocol) {
-        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, serverProtocol) }
+    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, serverProtocol, busy) {
+        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, serverProtocol, busy) }
     }
     // The web swaps the pill row for the sheet key below 64rem of VIEWPORT (globals.css:7347-7352).
     val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
@@ -654,6 +654,15 @@ fun Composer(
     fun codexChooseModel(modelId: String) {
         val s = session ?: return
         val snapshot = controlActions.codex?.snapshot ?: return
+        if (modelId.isEmpty()) {
+            // chat-view.tsx:3030-3044 (v179): "Default" unpins a pinned session, keeping its effort; a no-op when nothing is pinned.
+            if (s.model.isNullOrEmpty()) return
+            val source = ComposerControlsModel.codexEffortModel(snapshot.models.items, ComposerControlsModel.codexPickerModel(snapshot.models.items, s.model, s.metrics?.model))
+            val effortId = (s.reasoningEffort ?: source?.defaultReasoningEffort).orEmpty()
+            if (effortId.isEmpty()) return
+            sendControl(SessionControl.CodexModelSelection(null, effortId, snapshot.revision))
+            return
+        }
         val model = snapshot.models.items.firstOrNull { it.id == modelId } ?: return
         // chat-view.tsx:2368-2372: keep the effort when the new model supports it, else its default.
         val wanted = s.reasoningEffort ?: model.defaultReasoningEffort
@@ -698,9 +707,15 @@ fun Composer(
     fun chooseEffort(value: String) {
         val c = composerControls ?: return
         if (c.codexV2) {
-            val modelId = c.model?.value?.takeIf { it.isNotEmpty() } ?: return
-            val revision = controlActions.codex?.snapshot?.revision ?: return
-            sendControl(SessionControl.CodexModelSelection(modelId, value, revision))
+            val snapshot = controlActions.codex?.snapshot ?: return
+            // lib/model-picker.ts:511-517 `codexEffortAction`: nothing pinned = only the effort changes (the thread keeps the model Codex resolves);
+            // pinned = the paired selection with the row the picker draws the levels from.
+            if (session?.model.isNullOrEmpty()) {
+                sendControl(SessionControl.CodexEffortOnly(value))
+                return
+            }
+            val source = ComposerControlsModel.codexEffortModel(snapshot.models.items, ComposerControlsModel.codexPickerModel(snapshot.models.items, session?.model, session?.metrics?.model)) ?: return
+            sendControl(SessionControl.CodexModelSelection(source.id, value, snapshot.revision))
             return
         }
         if (sendControl(SessionControl.Effort(value))) {
@@ -758,6 +773,11 @@ fun Composer(
         setPromptSuggestions = { enabled ->
             val ps = composerControls?.promptSuggestions
             if (ps != null && enabled != ps.on && controlActions.lock == null) sendControl(SessionControl.PromptSuggestions(enabled))
+        },
+        // v190 (chat-view.tsx:3158): "Ask first" sends set-approval-rules; no optimistic state, the row's echo moves the chip.
+        setAskFirst = { enabled ->
+            val af = composerControls?.askFirst
+            if (af != null && enabled != af.on && controlActions.lock == null) sendControl(SessionControl.AskFirst(enabled))
         },
         openProviderControls = if (providerV2) {
             {
@@ -1336,7 +1356,7 @@ fun Composer(
                         },
                         settingsKey = if (liveControls != null && !wideRow) {
                             { mod ->
-                                val hasOther = liveControls.effort != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || handlers.openProviderControls != null
+                                val hasOther = liveControls.effort != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || liveControls.askFirst != null || handlers.openProviderControls != null
                                 SessionSettingsTrigger(
                                     label = liveControls.model?.label?.ifEmpty { null } ?: "Select model",
                                     provider = session!!.provider,

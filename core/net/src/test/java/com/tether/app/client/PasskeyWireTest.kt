@@ -76,12 +76,25 @@ class PasskeyWireTest {
         assertTrue(second.getHeader("Content-Type")!!.startsWith("application/json"))
         // use-sign-in-security.ts: JSON.stringify({ challengeId, response, label }).
         val body = obj(second.body.readUtf8())
-        assertEquals(setOf("challengeId", "response", "label"), body.keys)
+        // PK-3: the add names where it came from; Settings is the default, the sign-in offer passes "signin_offer" (PasskeyRegistration addedFrom).
+        assertEquals(setOf("challengeId", "response", "label", "source"), body.keys)
+        assertEquals("settings", (body["source"] as kotlinx.serialization.json.JsonPrimitive).content)
         assertEquals(PasskeyFixtures.CHALLENGE_ID, (body["challengeId"] as kotlinx.serialization.json.JsonPrimitive).content)
         assertEquals(obj(PasskeyFixtures.REGISTRATION_RESPONSE), body["response"])
         assertEquals("Pixel", (body["label"] as kotlinx.serialization.json.JsonPrimitive).content)
         assertEquals(Passkey("dGV0aGVyLXRlc3QtY3JlZGVudGlhbC0wMDAx", "Pixel", 1759400000000, 0, backedUp = true), added.value)
         assertEquals(2, h.server.requestCount)
+    }
+
+    @Test fun aPasskeyAddedFromTheSignInOfferNamesThatSource() = runBlocking<Unit> {
+        val (source, origin) = security()
+        val answer = PasskeyRules.response(PasskeyCeremony.Done(PasskeyFixtures.REGISTRATION_RESPONSE))!!
+        h.server.enqueue(ok(PasskeyFixtures.PASSKEY_JSON))
+        source.registerPasskey(origin, PasskeyFixtures.CHALLENGE_ID, answer, "Pixel", PASSKEY_SOURCE_SIGNIN_OFFER)
+        var req = take()
+        while (req.path != "/api/auth/passkeys/register/verify") req = take()
+        val sent = obj(req.body.readUtf8())
+        assertEquals("signin_offer", (sent["source"] as kotlinx.serialization.json.JsonPrimitive).content)
     }
 
     @Test fun registrationAnswersAreToldApart() = runBlocking<Unit> {

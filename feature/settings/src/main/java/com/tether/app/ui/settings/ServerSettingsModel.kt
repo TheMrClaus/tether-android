@@ -153,6 +153,8 @@ object AdvancedRows {
     val preferSpawnAgent = ServerRow(ServerSetting.PreferSpawnAgent, "Detached agent launches", "What a Claude session does with a hand-rolled background codex exec / claude -p", "When a Claude session's Bash call starts an agent CLI in the background (nohup, setsid, disown, a trailing &, or run_in_background with codex exec / claude -p), Tether can refuse it and point the agent at the spawn_agent tool instead — a run linked to the session, with tracked status and a notice when it ends. Require spawn_agent refuses every such launch (the default). Steer once refuses only the first per session, for repos whose own recipe insists on the hand-rolled form. Off never refuses. Foreground runs are always allowed, and sessions without spawn_agent (delegate children, read-only sessions) are never refused. This is steering, not a sandbox. Applies immediately.")
     val agentHandoverChoice = ServerRow(ServerSetting.AgentHandoverChoice, "Agent model choice on handover", "An agent handing over can name another model or effort for the new session; off keeps the same ones", "When on (default), an agent that hands its session over may name a different model and/or effort for the new session, up or down, and a short reason; the choice is checked against the account's model list and an unlisted name is confirmed by the agent before it is used. When off, a handover that names a model or effort is refused with a note, and a handover without them works as before. A handover always keeps this session's model and effort unless one is named, and the settings you pick when you ask for the handover yourself always win. Applies immediately.")
     val promptSuggestions = ServerRow(ServerSetting.PromptSuggestions, com.tether.app.client.PromptSuggestionCopy.LABEL, com.tether.app.client.PromptSuggestionCopy.CAPTION, com.tether.app.client.PromptSuggestionCopy.TIP)
+    // v186: lib/claude-token-rotation-pure.ts:288-290 (shown only when the frame carries the key: web settings-dialog.tsx:3075).
+    val claudeTokenRotation = ServerRow(ServerSetting.ClaudeTokenRotation, "Keep Claude logins fresh", "Refreshes each account\u2019s login shortly before it expires, using the Claude CLI.", "When on (default), Tether runs the Claude CLI\u2019s own token refresh for the default login and each managed account shortly before its access token expires, so idle accounts keep working and the usage readings stay live. The CLI does all credential writes under its own lock. When off, a login refreshes only when that account\u2019s CLI next runs, as with the plain CLI.")
     val browserAgentTools = ServerRow(ServerSetting.BrowserAgentTools, "Browser tools for agents", "Applies to each session\u2019s next start; running sessions keep their tools.", "When on (default), agents can open pages and act in the in-console browser through the browser tools. When off, no agent session on any engine is offered them. This applies to each session\u2019s next start (a new session, or an existing one after its process ends); a session that is already running keeps the tools it has. Your own browser pane keeps working either way.")
 
     /** ServerRootsRow's two uses (settings-dialog.tsx:2358-2375). */
@@ -325,6 +327,9 @@ object EngineRows {
     const val HOME = "Home"
     const val COMMAND = "Command"
     const val LAUNCH = "Launch command"
+    const val WRAPPER_LOG = "Wrapper log"
+    const val WRAPPER_LOG_CAPTION = "Absolute path to the launch command\u2019s log file. If Claude dies before any output, the error shows its last 10 lines. Empty turns it off."
+    const val WRAPPER_LOG_PLACEHOLDER = "/path/to/wrapper.log"
     const val COMMAND_CAPTION = "CLI binary name or path"
     const val HOME_PLACEHOLDER = "/path/to/home"
     const val DETECTED_HOME = "Detected home"
@@ -360,7 +365,8 @@ object EngineRows {
     }
 
     /** A field's label (`aria-label`, :2178 / :2210 / :2227). */
-    fun fieldLabel(engine: EngineCard, setting: ServerSetting): String = "${engine.label} ${what(engine, setting)}"
+    fun fieldLabel(engine: EngineCard, setting: ServerSetting): String =
+        if (setting == ServerSetting.ClaudeWrapperLogPath) "Claude wrapper log" else "${engine.label} ${what(engine, setting)}"
 
     /** What [setting] is on [engine]'s card, in lower case. */
     fun what(engine: EngineCard, setting: ServerSetting): String = when (setting) {

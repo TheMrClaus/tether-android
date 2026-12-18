@@ -462,6 +462,9 @@ private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding
                 ServerSelectRow(AdvancedRows.queueSteerMode, AdvancedRows.queueSteerModes, view, binding, narrow, fallback = com.tether.app.client.QUEUE_STEER_MODE_DEFAULT)
             }
             ServerSelectRow(AdvancedRows.claudeModelFallback, AdvancedRows.claudeModelFallbacks, view, binding, narrow)
+            if (view.has(ServerSetting.ClaudeTokenRotation)) {
+                ServerToggleRow(AdvancedRows.claudeTokenRotation, view, binding, narrow)
+            }
             ServerNumberRow(AdvancedRows.autoArchiveIdleDays, view, binding, narrow)
             ServerToggleRow(AdvancedRows.archiveOnMerge, view, binding, narrow)
         }

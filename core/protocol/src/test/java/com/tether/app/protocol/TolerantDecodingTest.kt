@@ -158,7 +158,7 @@ class TolerantDecodingTest {
         assertEquals(setOf("type", "protocolVersion"), ClientMessage.Hello().toJsonObject().keys)
         // ta-koy: the native floor the app documents stays 129. ta-3uk: the wire types model v143
         // and the ADVERTISED hello is the same version — see the pin below.
-        assertEquals(143, TARGET_PROTOCOL_VERSION)
+        assertEquals(191, TARGET_PROTOCOL_VERSION)
         assertEquals(129, NATIVE_PROTOCOL_FLOOR)
     }
 
@@ -169,11 +169,11 @@ class TolerantDecodingTest {
      */
     @Test
     fun advertisedHelloVersionIsTheModelledVersion143() {
-        assertEquals(143, PROTOCOL_VERSION)
+        assertEquals(191, PROTOCOL_VERSION)
         assertEquals(TARGET_PROTOCOL_VERSION, PROTOCOL_VERSION)
-        assertEquals(143, ClientMessage.Hello(client = HELLO_CLIENT_ANDROID).protocolVersion)
+        assertEquals(191, ClientMessage.Hello(client = HELLO_CLIENT_ANDROID).protocolVersion)
         val sent = ClientMessage.Hello(PROTOCOL_VERSION, HELLO_CLIENT_ANDROID).toJsonObject()
-        assertEquals(143, sent["protocolVersion"]!!.jsonPrimitive.content.toInt())
+        assertEquals(191, sent["protocolVersion"]!!.jsonPrimitive.content.toInt())
         assertEquals("android", sent["client"]!!.jsonPrimitive.content)
     }
 

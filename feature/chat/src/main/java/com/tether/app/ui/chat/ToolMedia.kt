@@ -712,6 +712,11 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
         return
     }
     val image = rememberMediaImage(item)
+    // v178 (S2, chat-tool-render.tsx:151-156): a stored picture sits in a box reserved from the row's own size (or the default frame) before a byte loads.
+    if (item.isFramedPicture) {
+        FramedPicture(item, image, clickable, shape)
+        return
+    }
     when (val state = image) {
         is MediaImage.Ok -> {
             // CSS px = dp: a picture shows at its own size, capped at the row width and 320dp.
@@ -729,6 +734,43 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
         }
         else -> ImageUnavailable(state, clickable = Modifier.clip(shape))
+    }
+}
+
+/** globals.css:4691-4704 `.chat-tool-media-pic`: the reserved frame's size in dp for a row [maxWidth] wide (`100cqw`); null sizes = `.is-default`. */
+internal fun pictureFrameDp(width: Int?, height: Int?, maxWidth: Float): Pair<Float, Float> {
+    if (width == null || height == null) return min(maxWidth, DEFAULT_PICTURE_WIDTH) to DEFAULT_PICTURE_HEIGHT
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val pw = min(min(maxWidth, w), DEFAULT_PICTURE_HEIGHT * w / h)
+    return max(MIN_PICTURE_SIDE, pw) to max(MIN_PICTURE_SIDE, pw * h / w)
+}
+
+private const val DEFAULT_PICTURE_WIDTH = 568f
+private const val DEFAULT_PICTURE_HEIGHT = 320f
+private const val MIN_PICTURE_SIDE = 44f
+
+/** The box is fixed before a byte loads and never changes size on load or error (the quiet fill while loading, the picture centred once loaded, the notice in the same box on failure). */
+@Composable
+private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Modifier, shape: RoundedCornerShape) {
+    val t = LocalTetherTokens.current
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val (fw, fh) = pictureFrameDp(item.width, item.height, maxWidth.value)
+        val box = Modifier.size(fw.dp, fh.dp).testTag("tool-media-frame")
+        when (state) {
+            is MediaImage.Ok -> Box(box.then(clickable), contentAlignment = Alignment.Center) {
+                Image(
+                    bitmap = state.bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            null -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) {
+                SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
+            }
+            else -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
+        }
     }
 }
 

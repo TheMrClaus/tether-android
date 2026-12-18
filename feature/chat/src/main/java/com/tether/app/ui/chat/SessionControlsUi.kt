@@ -192,6 +192,8 @@ internal class ControlHandlers(
     val setAutoContinue: (Boolean) -> Unit = {},
     /** v188: set-prompt-suggestions (the flip of the drawn value; the Composer checks it and the guard keeps it from a server below 188). */
     val setPromptSuggestions: (Boolean) -> Unit = {},
+    /** v190: set-approval-rules (OpenCode "Ask first"; true = "ask"); the Composer checks the flip, the guard checks the row. */
+    val setAskFirst: (Boolean) -> Unit = {},
     /**
      * ta-coik.55: pin / unpin a legacy model on this server (chat-view.tsx 90fbb9f :2281-2286
      * toggleModelPin), drawn by the wide row's Model menu only (the web's sheet has no pin key).
@@ -265,6 +267,24 @@ internal fun ComposerOptionsRow(
         }
         controls.auto?.let { auto ->
             AutoChip(on = auto.on, enabled = enabled, lockCopy = controlLockCopy(lock), onToggle = handlers.toggleAuto)
+        }
+        // v190 (chat-view.tsx:5624-5637): the "Ask first" checkbox after Auto; ShieldCheck when on, Shield when off.
+        controls.askFirst?.let { af ->
+            StaleTapGuard("ask-first" to af.on) { guard ->
+                ControlPill(
+                    label = AskFirstCopy.LABEL,
+                    icon = if (af.on) TetherIcons.ShieldCheck else TetherIcons.Shield,
+                    enabled = enabled,
+                    modifier = guard,
+                    active = af.on,
+                    chevron = false,
+                    role = Role.Checkbox,
+                    contentDescription = AskFirstCopy.ARIA_LABEL,
+                    stateDescription = controlLockCopy(lock) ?: if (af.on) "On" else "Off",
+                    onClick = { handlers.setAskFirst(!af.on) },
+                    testTag = "control-ask-first",
+                )
+            }
         }
         // Round 2 (I6): the web's desktop row has no Fast control at all; from 64rem the app offers it
         // as a key that opens the sheet's Fast list (the only place the web sets it).
@@ -891,7 +911,16 @@ internal fun SessionSettingsTrigger(
 }
 
 /** The sheet's views (session-settings-sheet.tsx SheetView, plus Android's provider-controls view). */
-enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, PromptSuggestions }
+/** v190 (tth-l9im): the OpenCode "Ask first" copy, web chat-view.tsx:1531-1542 and session-settings-sheet.tsx:809-815. */
+object AskFirstCopy {
+    const val LABEL = "Ask first"
+    const val ARIA_LABEL = "Ask first (ask before acting)"
+    const val HINT = "Off: OpenCode\u2019s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed."
+    const val BUSY_TAIL = " A change applies when this turn ends."
+    fun hint(appliesNextMessage: Boolean): String = HINT + if (appliesNextMessage) BUSY_TAIL else ""
+}
+
+enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, PromptSuggestions, AskFirst }
 
 /**
  * `SessionSettingsSheet` (components/session-settings-sheet.tsx) for a live session: a hub of rows
@@ -922,6 +951,7 @@ internal fun SessionSettingsSheet(
         SheetView.Provider -> "Provider controls"
         SheetView.AutoContinue -> "Auto-continue"
         SheetView.PromptSuggestions -> PromptSuggestionCopy.SESSION_ROW
+        SheetView.AskFirst -> AskFirstCopy.LABEL
     }
     val enabled = lock == null
     TetherSheet(
@@ -971,6 +1001,10 @@ internal fun SessionSettingsSheet(
                         }
                         controls.promptSuggestions?.let { ps ->
                             HubRow(TetherIcons.TextQuote, PromptSuggestionCopy.SESSION_ROW, if (ps.on) "On" else "Off") { view = SheetView.PromptSuggestions }
+                        }
+                        // session-settings-sheet.tsx:629-636.
+                        controls.askFirst?.let { af ->
+                            HubRow(TetherIcons.ShieldCheck, AskFirstCopy.LABEL, if (af.on) "On" else "Off") { view = SheetView.AskFirst }
                         }
                         if (providerPanel != null) {
                             HubRow(TetherIcons.SlidersHorizontal, "Provider controls", "") {
@@ -1042,6 +1076,16 @@ internal fun SessionSettingsSheet(
                     listOf(false, true).forEach { on ->
                         ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", disabled = !enabled), selected = ps.on == on, armedRow = true, divider = false) {
                             if (enabled && ps.on != on) handlers.setPromptSuggestions(on)
+                            done()
+                        }
+                    }
+                }
+                // session-settings-sheet.tsx:809-834: an Off / On list.
+                SheetView.AskFirst -> controls.askFirst?.let { af ->
+                    SheetHint(AskFirstCopy.hint(af.appliesNextMessage))
+                    listOf(false, true).forEach { on ->
+                        ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", disabled = !enabled), selected = af.on == on, armedRow = true, divider = false) {
+                            if (enabled && af.on != on) handlers.setAskFirst(on)
                             done()
                         }
                     }
