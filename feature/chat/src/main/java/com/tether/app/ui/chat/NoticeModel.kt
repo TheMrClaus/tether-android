@@ -40,7 +40,7 @@ data class ProviderNoticeView(
 
 /** A Codex `context_compacted` record of one turn. */
 @Immutable
-internal data class CompactionView(val itemId: String, val dismissKey: String?)
+internal data class CompactionView(val itemId: String, val dismissKey: String?, val afterBlockId: String? = null)
 
 /** The session notices the transcript foot shows (external advancement, background loss). */
 @Immutable
@@ -175,8 +175,27 @@ internal fun compactions(turn: JsObj?): List<CompactionView> =
     (turn?.get("compactions") as? JsArr)?.mapNotNull { item ->
         val o = item as? JsObj ?: return@mapNotNull null
         val id = o["itemId"].str() ?: return@mapNotNull null
-        CompactionView(id, dismissKeyOf(o["dismissKey"]))
+        CompactionView(id, dismissKeyOf(o["dismissKey"]), o["afterBlockId"].str())
     }?.take(LabelText.MAX_ITEMS).orEmpty()
+
+/**
+ * v179 `placeCompactions` (chat-view.tsx:966-982): a note whose `afterBlockId` names a block of this turn follows that block
+ * ([byBlock]); every other note (no anchor, null, an id the turn does not hold) keeps the end-of-turn row ([trailing]).
+ */
+internal data class CompactionPlace(val byBlock: Map<String, List<CompactionView>>, val trailing: List<CompactionView>) {
+    val anchors: Set<String> get() = byBlock.keys
+}
+
+internal fun placeCompactions(turn: JsObj?): CompactionPlace {
+    val blocks = turn?.get("blocksById") as? JsObj
+    val byBlock = LinkedHashMap<String, MutableList<CompactionView>>()
+    val trailing = ArrayList<CompactionView>()
+    for (c in compactions(turn)) {
+        val anchor = c.afterBlockId
+        if (anchor != null && blocks?.has(anchor) == true) byBlock.getOrPut(anchor) { ArrayList() }.add(c) else trailing.add(c)
+    }
+    return CompactionPlace(byBlock, trailing)
+}
 
 /**
  * The provider whose notices the chat shows for this session, or null: a rich Codex session's

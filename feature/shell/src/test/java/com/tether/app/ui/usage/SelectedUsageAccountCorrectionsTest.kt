@@ -62,7 +62,7 @@ class SelectedUsageAccountCorrectionsTest {
             TetherTheme(ThemeMode.Light) {
                 CompositionLocalProvider(LocalUsageEnv provides UsageFixtures.env) {
                     val scope = rememberCoroutineScope()
-                    val state = remember { UsageAccountsState(scope, { source }, { UsageFixtures.ORIGIN }).also { it.seed(payload) } }
+                    val state = remember { UsageAccountsState(scope, { source }, { UsageFixtures.ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(payload) } }
                     UsageAccountsContent(
                         state = state,
                         onUseCredit = { error("selected account detail must not expose Codex reset actions") },

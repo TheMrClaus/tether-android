@@ -263,6 +263,20 @@ class PendingInputTest {
         assertEquals(listOf("k-lost", "k-other"), result.store.records.map { it.key })
     }
 
+    /** v145 (web lib/pending-input.ts:309-318, :432): a message withdrawn on another device is SETTLED: never re-sent, but never proof of delivery. */
+    @Test
+    fun aQueuedMessageWithdrawnOnAnotherDeviceIsClearedAndNeverReSent() {
+        var store = PendingInput.addRecord(PendingInput.emptyStore(), "q-w", PendingInput.KIND_QUEUE, "s1", "queued then withdrawn", 1_000).store
+        store = PendingInput.addRecord(store, "q-live", PendingInput.KIND_QUEUE, "s1", "still pending", 1_000).store
+        val tree = JsCodec.parse("""{"turnsById":{},"queuedMessages":[],"withdrawnQueueIds":["q-w"]}""")
+        val result = PendingInput.reconcileWithSnapshot(store, "s1", tree)
+        assertEquals(listOf("q-w"), result.cleared)
+        assertEquals(listOf("q-live"), result.store.records.map { it.key })
+        // The withdrawn id settles the record but is not an acceptance: the "Not delivered" retraction (acceptedKeys) must not take it.
+        assertFalse("q-w" in PendingInput.acceptedKeys(tree))
+        assertEquals(setOf("q-w"), PendingInput.settledKeys(tree))
+    }
+
     @Test
     fun attachmentRecordsDrainWithTheirPayloadButAreNeverPersisted() {
         var store = add(PendingInput.emptyStore(), "plain").store

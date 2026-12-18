@@ -5,6 +5,8 @@ import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.reduce.ev
 import com.tether.app.protocol.reduce.foldTree
 import com.tether.app.protocol.model.LegacyProjectionAdapter
+import com.tether.app.protocol.tree.JsCodec
+import com.tether.app.protocol.tree.JsObj
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -522,5 +524,26 @@ class ApprovalModelTest {
 
     private companion object {
         const val Q_DB = ApprovalFixtures.Q_DB
+    }
+
+    /** v172 (lib/approval-choice-glyph.ts, chat-view.tsx:1307-1326): the snapshot path carries each choice's polarity; anything else is no polarity. */
+    @Test fun aSnapshotApprovalChoiceKeepsItsPolarityAndTheGlyphFollowsIt() {
+        val json = JsCodec.stringify(ApprovalFixtures.choices.tree)
+        assertTrue(json.contains("\"label\":\"Allow once\""))
+        val withKind = json
+            .replace("\"label\":\"Allow once\"", "\"label\":\"Allow once\",\"kind\":\"allow\"")
+            .replace("\"label\":\"Decline\"", "\"label\":\"Decline\",\"kind\":\"deny\"")
+            .replace("\"label\":\"Allow for this session\"", "\"label\":\"Allow for this session\",\"kind\":\"maybe\"")
+        val view = pendingApprovals(JsCodec.parse(withKind) as JsObj).single()
+        assertEquals(listOf("allow", null, "deny"), view.choices.map { it.kind })
+        assertEquals(listOf(ChoiceGlyph.Check, null, ChoiceGlyph.Ban), view.choices.map { it.glyph })
+        assertEquals("no kind on the wire: no polarity, no icon", listOf(null, null, null), pendingApprovals(ApprovalFixtures.choices.tree).single().choices.map { it.glyph })
+    }
+
+    @Test fun aPermissionGrantIsAlwaysACheckAndADenyKindABan() {
+        assertEquals(ChoiceGlyph.Check, approvalChoiceGlyph(null, "exact"))
+        assertEquals(ChoiceGlyph.Check, approvalChoiceGlyph("allow", null))
+        assertEquals(ChoiceGlyph.Ban, approvalChoiceGlyph("deny", null))
+        assertNull(approvalChoiceGlyph(null, null))
     }
 }

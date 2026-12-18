@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.ClientMessage
 import com.tether.app.protocol.ModeOption
 import com.tether.app.protocol.ModelVariantOption
 import com.tether.app.protocol.ServerMessage
@@ -225,6 +226,24 @@ class SessionControlsGuardTest {
         assertEquals(ControlResult.NotOffered, check(claude.copy(model = "claude-sonnet-5"), claudeControls, SessionControl.FastMode(true)))
         assertEquals(ControlResult.NotOffered, check(session("opencode"), claudeControls, SessionControl.FastMode(true)))
         assertEquals(ControlResult.NotOffered, check(claude, null, SessionControl.FastMode(true)))
+    }
+
+    /** v179 (chat-view.tsx:3032-3044, lib/model-picker.ts:475-478): Default unpins (modelId null) and only an effort pick on an unpinned session changes the effort alone. */
+    @Test
+    fun codexUnpinIsOfferedOnlyOnAPinnedSessionAndAnEffortOnlyPickNeedsAListedLevel() {
+        val snap = codexSnapshot()
+        val pinned = session("codex", engine = CODEX_V2).copy(model = "gpt-5.5")
+        val unpinned = session("codex", engine = CODEX_V2)
+        assertNull(check(pinned, null, SessionControl.CodexModelSelection(null, "high", "catalog-3"), codex = snap))
+        assertEquals("nothing to unpin", ControlResult.NotOffered, check(unpinned, null, SessionControl.CodexModelSelection(null, "high", "catalog-3"), codex = snap))
+        assertEquals("the effort is kept", ControlResult.NotOffered, check(pinned, null, SessionControl.CodexModelSelection(null, "", "catalog-3"), codex = snap))
+        // Effort source with no pin and no served model is the catalog's first row (gpt-5.5: low/medium/high).
+        assertNull(check(unpinned, null, SessionControl.CodexEffortOnly("high"), codex = snap))
+        assertEquals(ControlResult.NotOffered, check(unpinned, null, SessionControl.CodexEffortOnly("xhigh"), codex = snap))
+        val unpin = SessionControlsGuard.frame("s1", SessionControl.CodexModelSelection(null, "high", "catalog-3"), "op-1").toJsonObject().toString()
+        assertTrue("modelId is an explicit null on the wire: $unpin", unpin.contains("\"modelId\":null"))
+        assertTrue(unpin.contains("\"reasoningEffortId\":\"high\""))
+        assertEquals("high", (SessionControlsGuard.frame("s1", SessionControl.CodexEffortOnly("high"), "op-2") as ClientMessage.SetReasoningEffort).reasoningEffort)
     }
 
     @Test

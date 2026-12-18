@@ -142,6 +142,11 @@ sealed interface ClientMessage {
          */
         val toolApproval: OrNull<String>? = null,
         val requestId: String? = null,
+        /**
+         * v190 (tth-l9im, lib/protocol.ts:1272): OpenCode only, "native" | "ask". Absent = the server decides (owner: "native", anyone else:
+         * "ask"). The web's create sends none (hooks/use-tether.ts), so the app's own create sends none either; the field is the wire.
+         */
+        val approvalRules: String? = null,
     ) : ClientMessage {
         override fun toJsonObject() = frame("create") {
             put("provider", provider)
@@ -159,6 +164,7 @@ sealed interface ClientMessage {
             if (approvalPolicy != null) put("approvalPolicy", approvalPolicy.value)
             if (approvalsReviewer != null) put("approvalsReviewer", approvalsReviewer.value)
             if (toolApproval != null) put("toolApproval", toolApproval.value)
+            opt("approvalRules", approvalRules)
             opt("requestId", requestId)
         }
 
@@ -772,6 +778,18 @@ sealed interface ClientMessage {
         }
     }
 
+    /**
+     * v190 (tth-l9im, web hooks/use-tether.ts:2658): OpenCode's per-session "Ask first" switch, [approvalRules] "native" | "ask"
+     * (answered by the row's own `approvalRules`; "native" from a non-owner is elevated server-side).
+     */
+    data class SetApprovalRules(val sessionId: String, val approvalRules: String, val requestId: String? = null) : ClientMessage {
+        override fun toJsonObject() = frame("set-approval-rules") {
+            put("sessionId", sessionId)
+            put("approvalRules", approvalRules)
+            opt("requestId", requestId)
+        }
+    }
+
     /** Ask for the session's models + slash-command list (reply: session-controls). v96 [warm]. */
     data class SessionControlsRequest(val sessionId: String, val warm: Boolean? = null) : ClientMessage {
         override fun toJsonObject() = frame("session-controls") {
@@ -1347,6 +1365,7 @@ private object ClientDecoders {
                 approvalsReviewer = r.orNull("approvalsReviewer"),
                 toolApproval = r.orNull("toolApproval"),
                 requestId = r.o.str("requestId"),
+                approvalRules = r.o.str("approvalRules"),
             )
         },
         "resume" to { r -> ClientMessage.Resume(r.str("historyId"), r.str("cwd"), r.o.str("profileId"), r.o.str("sandboxPolicy")) },
@@ -1477,6 +1496,7 @@ private object ClientDecoders {
         "set-reasoning-effort" to { r -> ClientMessage.SetReasoningEffort(r.str("sessionId"), r.str("reasoningEffort")) },
         "set-fast-mode" to { r -> ClientMessage.SetFastMode(r.str("sessionId"), r.bool("enabled")) },
         "set-auto-continue-on-limit" to { r -> ClientMessage.SetAutoContinueOnLimit(r.str("sessionId"), r.bool("enabled")) },
+        "set-approval-rules" to { r -> ClientMessage.SetApprovalRules(r.str("sessionId"), r.str("approvalRules"), r.o.str("requestId")) },
         "set-prompt-suggestions" to { r -> ClientMessage.SetPromptSuggestions(r.str("sessionId"), r.bool("enabled")) },
         "session-controls" to { r -> ClientMessage.SessionControlsRequest(r.str("sessionId"), r.o.boolOrNull("warm")) },
         "codex-controls" to { r -> ClientMessage.CodexControlsRequest(r.str("sessionId")) },

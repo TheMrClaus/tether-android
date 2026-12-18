@@ -298,6 +298,13 @@ private fun EngineCardView(engine: EngineCard, view: ServerSettingsView, binding
                     AnnotatedString("Full wrapper command — its last token is the claude binary. Applies to every spawned session.")
                 }
                 EngineValueRow(engine, launch, view, binding, narrow, title = EngineRows.LAUNCH, caption = caption, placeholder = "")
+                // v153: web settings-dialog.tsx:2862-2876, the wrapper log sits right under the launch command.
+                EngineValueRow(
+                    engine, ServerSetting.ClaudeWrapperLogPath, view, binding, narrow,
+                    title = EngineRows.WRAPPER_LOG,
+                    caption = AnnotatedString(EngineRows.WRAPPER_LOG_CAPTION),
+                    placeholder = EngineRows.WRAPPER_LOG_PLACEHOLDER,
+                )
             }
         }
     }

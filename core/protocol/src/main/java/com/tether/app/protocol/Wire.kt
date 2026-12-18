@@ -174,6 +174,7 @@ internal class Req(val o: JsonObject) {
 
     fun str(key: String): String = o.str(key) ?: missing(key, "string")
     fun long(key: String): Long = o.long(key) ?: missing(key, "number")
+    fun double(key: String): Double = o.num(key) ?: missing(key, "number")
     fun int(key: String): Int = o.long(key)?.toInt() ?: missing(key, "number")
     fun bool(key: String): Boolean = o.boolOrNull(key) ?: missing(key, "boolean")
     fun obj(key: String): JsonObject = o.obj(key) ?: missing(key, "object")

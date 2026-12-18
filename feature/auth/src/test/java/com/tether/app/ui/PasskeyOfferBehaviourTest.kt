@@ -108,7 +108,7 @@ class PasskeyOfferBehaviourTest {
             ) as JsonObject
             return SecurityResult.Ok(PasskeyRules.challenge(o, PasskeyPurpose.Register)!!, origin, null)
         }
-        override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String): SecurityResult<Passkey> {
+        override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String): SecurityResult<Passkey> {
             if (saveFails) throw java.io.IOException("the sign-in is gone")
             saved += label
             return SecurityResult.Ok(Passkey("new", label, 0L, 0L, false), origin, null)

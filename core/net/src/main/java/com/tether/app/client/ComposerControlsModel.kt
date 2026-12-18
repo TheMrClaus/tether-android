@@ -93,6 +93,12 @@ data class AutoContinueControl(val on: Boolean)
 /** v188: the per-session "suggested next message" switch (Claude, a server at 188+). [on] is the session's own choice (absent = on). */
 data class PromptSuggestionsControl(val on: Boolean)
 
+/**
+ * v190 (tth-l9im, web chat-view.tsx:3152-3158): OpenCode's "Ask first" switch. [on] = the row's `approvalRules == "ask"` (off = "native", OpenCode's own
+ * rules decide); [appliesNextMessage] = a turn runs, so a change applies when it ends (chat-view.tsx:5769). No optimistic state: the row's echo moves it.
+ */
+data class AskFirstControl(val on: Boolean, val appliesNextMessage: Boolean)
+
 /** The row for a read-only or legacy-Codex session: what was restored from the native turn, never editable. */
 data class RestoredSettings(val model: String?, val effort: String?, val mode: String?)
 
@@ -119,6 +125,8 @@ data class ComposerControls(
     val autoContinue: AutoContinueControl? = null,
     /** v188: the Suggestions switch, only on the live row of a Claude session at a server speaking 188. */
     val promptSuggestions: PromptSuggestionsControl? = null,
+    /** v190: OpenCode's Ask first, only on the live row of an opencode-serve-v2 session whose row carries the server's resolved value. */
+    val askFirst: AskFirstControl? = null,
     /** The flex-1 `.chat-mode-hint`; empty for a dangerous mode (Auto and the like show no caption). */
     val hint: String,
     /** Round 2 (M1): the stored mode / approval policy is one this app does not know. */
@@ -236,6 +244,8 @@ object ComposerControlsModel {
         opencode: ProviderControlsState<OpencodeSnapshot>? = null,
         /** v188: the connected server's protocol (the Suggestions switch is drawn from 188). */
         serverProtocol: Int? = null,
+        /** v190: a turn is running (an Ask first change then applies when it ends). */
+        busy: Boolean = false,
     ): ComposerControls {
         val provider = session.provider
         val codexV2 = provider == "codex" && session.engineGeneration == CODEX_V2
@@ -292,16 +302,19 @@ object ComposerControlsModel {
                 ControlOption("", if (snap == null || codex.busy) "Loading…" else if (status == "unsupported") "Not supported" else "Unavailable", disabled = true),
             )
             val catalog = snap?.models?.takeIf { it.ready }
-            val selected = catalog?.let { c -> c.items.firstOrNull { it.id == session.model } ?: c.items.firstOrNull() }
+            // chat-view.tsx:2977-3005 (v179): the Model select names the PIN only ("Default" while nothing is pinned); the served model
+            // (and, failing that, the catalog's first row) only supplies the effort levels.
+            val pinned = catalog?.let { codexPickerModel(it.items, session.model, null) }
+            val effortSource = catalog?.let { c -> codexEffortModel(c.items, codexPickerModel(c.items, session.model, session.metrics?.model)) }
             model = SelectControl(
-                value = selected?.id ?: "",
-                options = catalog?.items?.map { ControlOption(it.id, it.name.ifEmpty { LabelText.visibleValue(it.id) }, it.description.ifEmpty { null }) } ?: placeholder(snap?.models?.status),
+                value = codexModelSelectValue(pinned, session.model),
+                options = catalog?.let { codexModelSelectOptions(it.items, pinned, session.model) } ?: placeholder(snap?.models?.status),
                 enabled = catalog != null,
             )
             effort = SelectControl(
-                value = session.reasoningEffort ?: selected?.defaultReasoningEffort ?: "",
-                options = selected?.reasoningEfforts?.map { ControlOption(it.id, LabelText.label(it.id).ifEmpty { LabelText.visibleValue(it.id) }, it.description.ifEmpty { null }) } ?: placeholder(snap?.models?.status),
-                enabled = selected != null,
+                value = session.reasoningEffort ?: effortSource?.defaultReasoningEffort ?: "",
+                options = effortSource?.reasoningEfforts?.map { ControlOption(it.id, LabelText.label(it.id).ifEmpty { LabelText.visibleValue(it.id) }, it.description.ifEmpty { null }) } ?: placeholder(snap?.models?.status),
+                enabled = effortSource != null,
             )
             val collab = snap?.collaborationModes?.takeIf { it.ready }
             mode = SelectControl(
@@ -365,10 +378,43 @@ object ComposerControlsModel {
             // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
             autoContinue = if (live && provider in AUTO_CONTINUE_PROVIDERS) AutoContinueControl(session.autoContinueOnLimit) else null,
             promptSuggestions = if (live && provider == "claude" && promptSuggestionsSupported(serverProtocol)) PromptSuggestionsControl(session.promptSuggestionsOn) else null,
+            askFirst = if (live && provider == "opencode" && session.engineGeneration == OPENCODE_V2 && session.approvalRulesValue != null) {
+                AskFirstControl(on = session.approvalRulesValue == "ask", appliesNextMessage = busy)
+            } else {
+                null
+            },
             hint = hint,
             unknownMode = unknown != null,
         )
     }
+
+    /** lib/model-picker.ts:430-439 `codexPickerModel`: the operator's pin, then the model that served the last turn, else null (the picker says "Default"). */
+    fun codexPickerModel(items: List<CodexModel>, pinned: String?, served: String?): CodexModel? {
+        fun byId(id: String?) = if (id.isNullOrEmpty()) null else items.firstOrNull { it.id == id }
+        return byId(pinned) ?: byId(served)
+    }
+
+    /** lib/model-picker.ts:443 `CODEX_DEFAULT_MODEL_LABEL`: the row that selects no model (Codex runs its own configured one). */
+    const val CODEX_DEFAULT_MODEL_LABEL = "Default"
+
+    /**
+     * lib/model-picker.ts:452-465 `codexModelSelectOptions`: "Default" (value "") always leads; a pinned id the catalog no longer lists follows it as typed;
+     * then the catalog.
+     */
+    fun codexModelSelectOptions(items: List<CodexModel>, selected: CodexModel?, pinned: String?): List<ControlOption> {
+        val rows = items.map { ControlOption(it.id, it.name.ifEmpty { LabelText.visibleValue(it.id) }, it.description.ifEmpty { null }) }
+        val defaultRow = ControlOption("", CODEX_DEFAULT_MODEL_LABEL, "The model Codex is configured to use")
+        if (selected == null && !pinned.isNullOrEmpty()) {
+            return listOf(defaultRow, ControlOption(pinned, LabelText.visibleValue(pinned), "Not in the current model list")) + rows
+        }
+        return listOf(defaultRow) + rows
+    }
+
+    /** lib/model-picker.ts:484-490 `codexModelSelectValue`: the named model, else a pin the catalog no longer lists, else "" (Default). */
+    fun codexModelSelectValue(selected: CodexModel?, pinned: String?): String = selected?.id ?: pinned ?: ""
+
+    /** lib/model-picker.ts:497-501 `codexEffortModel`: where the effort levels come from: the shown model, else the catalog's first row. */
+    fun codexEffortModel(items: List<CodexModel>, selected: CodexModel?): CodexModel? = selected ?: items.firstOrNull()
 
     /** chat-view.tsx:2393-2411: the catalog item matching the session's mode, else Default, else the first with a mode. */
     fun codexCollaborationId(session: AgentSession, catalog: CodexCatalog<CodexCollaboration>?): String {

@@ -200,7 +200,7 @@ class EngineSettingsTest {
     @Test fun theEngineValuesAreWrittenByTheirOwnRule() {
         val v = view("""{"claudeCommand":"claude","codexHome":"/c","claudeLaunchCommand":""}""")
         val runs = ServerSetting.entries.filter { it.kind == SettingKind.Runs }
-        assertEquals(14, runs.size) // 6 homes, 7 commands (Antigravity has no home), the launch command
+        assertEquals(15, runs.size) // 6 homes, 7 commands (Antigravity has no home), the launch command, the wrapper log
         for (s in runs) {
             assertNull(s.key, ServerSettingsPatch.text(v, s, "/tmp/x", v.text(s)))
             assertNull(s.key, ServerSettingsPatch.choice(v, s, "/tmp/x"))

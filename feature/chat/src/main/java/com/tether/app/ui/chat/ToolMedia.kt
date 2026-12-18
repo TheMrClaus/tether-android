@@ -53,6 +53,7 @@ import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -712,6 +713,11 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
         return
     }
     val image = rememberMediaImage(item)
+    // v178 (S2, chat-tool-render.tsx:151-156): a stored picture sits in a box reserved from the row's own size (or the default frame) before a byte loads.
+    if (item.isFramedPicture) {
+        FramedPicture(item, image, clickable, shape)
+        return
+    }
     when (val state = image) {
         is MediaImage.Ok -> {
             // CSS px = dp: a picture shows at its own size, capped at the row width and 320dp.
@@ -729,6 +735,74 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
         }
         else -> ImageUnavailable(state, clickable = Modifier.clip(shape))
+    }
+}
+
+/** globals.css:4691-4704 `.chat-tool-media-pic`: the reserved frame's size in dp for a row [maxWidth] wide (`100cqw`); null sizes = `.is-default`. */
+internal fun pictureFrameDp(width: Int?, height: Int?, maxWidth: Float): Pair<Float, Float> {
+    if (width == null || height == null) return min(maxWidth, DEFAULT_PICTURE_WIDTH) to DEFAULT_PICTURE_HEIGHT
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val pw = min(min(maxWidth, w), DEFAULT_PICTURE_HEIGHT * w / h)
+    return max(MIN_PICTURE_SIDE, pw) to max(MIN_PICTURE_SIDE, pw * h / w)
+}
+
+/** globals.css:4706: the picture's size in dp inside a [frameW] x [frameH] frame: its natural pixels (1 px = 1 dp) scaled down to fit, never up. */
+internal fun pictureShownDp(bitmapW: Int, bitmapH: Int, frameW: Float, frameH: Float): Pair<Float, Float> {
+    val w = bitmapW.toFloat()
+    val h = bitmapH.toFloat()
+    val scale = min(1f, min(frameW / w, frameH / h))
+    return w * scale to h * scale
+}
+
+internal val ToolMediaItem.isSizedPicture: Boolean get() = width != null && height != null
+
+private const val DEFAULT_PICTURE_WIDTH = 568f
+private const val DEFAULT_PICTURE_HEIGHT = 320f
+private const val MIN_PICTURE_SIDE = 44f
+
+@Composable
+private fun BoxWithFrame(item: ToolMediaItem, state: MediaImage.Ok) {
+    // A layout modifier (not BoxWithConstraints, see FramedPicture): the frame's fixed constraints cap the natural size.
+    Image(
+        bitmap = state.bitmap,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.layout { measurable, c ->
+            val (w, h) = pictureShownDp(state.bitmap.width, state.bitmap.height, c.maxWidth / density, c.maxHeight / density)
+            val pw = (w * density).roundToInt().coerceIn(0, c.maxWidth)
+            val ph = (h * density).roundToInt().coerceIn(0, c.maxHeight)
+            val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(pw, ph))
+            layout(pw, ph) { p.place(0, 0) }
+        },
+    )
+}
+
+/** The box is fixed before a byte loads and never changes size on load or error (the quiet fill while loading, the picture centred once loaded, the notice in the same box on failure). */
+@Composable
+private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Modifier, shape: RoundedCornerShape) {
+    val t = LocalTetherTokens.current
+    // A plain layout modifier, not BoxWithConstraints: the bubble measures its children intrinsically, which a subcomposing layout refuses.
+    val box = Modifier
+        .layout { measurable, c ->
+            val maxDp = if (c.hasBoundedWidth) c.maxWidth / density else Float.MAX_VALUE
+            val (fw, fh) = pictureFrameDp(item.width, item.height, maxDp)
+            val w = (fw * density).roundToInt()
+            val h = (fh * density).roundToInt()
+            val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+            layout(w, h) { p.place(0, 0) }
+        }
+        .testTag("tool-media-frame")
+    when (state) {
+        // globals.css:4706-4707: the picture keeps its natural size and is only scaled DOWN into the frame (max-width/max-height 100%);
+        // top-left in the default frame (`.is-default`, position:absolute top:0 left:0), centred in a sized one (`.is-sized`, flex centre).
+        is MediaImage.Ok -> Box(box.then(clickable), contentAlignment = if (item.isSizedPicture) Alignment.Center else Alignment.TopStart) {
+            BoxWithFrame(item, state)
+        }
+        null -> Box(box.then(clickable).background(t.tintXs), contentAlignment = Alignment.Center) {
+            SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
+        }
+        else -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
     }
 }
 

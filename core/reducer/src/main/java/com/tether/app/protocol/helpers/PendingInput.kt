@@ -92,6 +92,17 @@ object PendingInput {
         return keys
     }
 
+    // lib/pending-input.ts:309-318 `settledKeys` (v145, #249): delivered (acceptedKeys) OR withdrawn by the operator (`withdrawnQueueIds`, possibly on another
+    // device). A pending record in either state must never be re-sent, but only an accepted one may retract a "Not delivered" bubble.
+    fun settledKeys(projection: JsValue?): Set<String> {
+        val keys = LinkedHashSet(acceptedKeys(projection))
+        val withdrawn = projection["withdrawnQueueIds"]
+        if (withdrawn is JsArr) {
+            for (queueId in withdrawn) (queueId as? JsStr)?.let { keys.add(it.value) }
+        }
+        return keys
+    }
+
     // lib/pending-input.mjs:162 — `{ store, evicted }`; eviction is oldest-first and surfaced.
     fun addRecord(store: JsValue?, input: JsValue?, now: Double): JsObj {
         val attachments = input["attachments"]
@@ -147,7 +158,7 @@ object PendingInput {
 
     // lib/pending-input.mjs:257 — the durable acknowledgement path: reconcile one session's records.
     fun reconcileWithSnapshot(store: JsValue?, sessionId: JsValue?, projection: JsValue?): JsObj {
-        val accepted = acceptedKeys(projection)
+        val accepted = settledKeys(projection) // pending-input.ts:432: delivered OR withdrawn - neither is re-sent
         if (accepted.isEmpty()) return JsObj.of("store" to store, "cleared" to JsArr.EMPTY)
         val cleared = ArrayList<JsValue>()
         val kept = records(store).filter { record ->

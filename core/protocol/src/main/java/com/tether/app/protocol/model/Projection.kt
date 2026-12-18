@@ -145,6 +145,11 @@ data class TurnProjection(
     /** Written by process_exit; undeclared in protocol.ts but present on the wire. */
     val exit: ProcessExit? = null,
     val warnings: List<TurnWarning> = emptyList(),
+    /**
+     * v184 (tth-7ekr.18): +1 for every change to the body of a turn already `done` (absent = 0). Read only by
+     * [com.tether.app.protocol.tree.sameFinalTurn] on the tree, to drop a kept older body the server has since changed.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val contentVersion: Int? = null,
 )
 
 @Serializable
@@ -181,6 +186,13 @@ data class TurnBlock(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val steered: Boolean? = null,
     /** v155: the id of the queue row a steered block came from. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val queueId: String? = null,
+    /**
+     * v162: a tool block's result instant (journal-stamped), kept through whole-turn compaction. The web reads it only in
+     * lib/subagent-card.ts (a sub-agent card's run end), which this app has no counterpart of: its run rows time themselves from
+     * `spawnedRuns`. Decoded so the field is not dropped from the typed projection.
+     */
+    @Serializable(with = com.tether.app.protocol.NullOnBadNumberSerializer::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val endedAt: Long? = null,
     /** v183 (W110 Reply): the display form of what a `user_message` answers (the "Replying to" stub). */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val context: MessageContextExcerpt? = null,
 )
@@ -260,6 +272,8 @@ data class ApprovalChoice(
     val description: String? = null,
     /** "exact" | "subset" */
     val permissionGrant: String? = null,
+    /** v172: "allow" | "deny" (the producer's polarity; absent when unknown). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val kind: String? = null,
 )
 
 @Serializable
@@ -511,7 +525,8 @@ data class ReviewProjection(
 )
 
 @Serializable
-data class CompactionProjection(val itemId: String)
+/** v179: [afterBlockId] = the turn block the compaction followed (null = none yet; absent on older rows). Decoded only: the fold port still re-derives rows from the v155 corpus. */
+data class CompactionProjection(val itemId: String, val afterBlockId: String? = null)
 
 @Serializable
 data class McpHealthProjection(

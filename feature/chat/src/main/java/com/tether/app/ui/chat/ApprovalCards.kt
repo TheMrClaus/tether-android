@@ -721,9 +721,18 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                         TetherKey(
                             // The captured [pick] only draws the key; the tap re-reads the store (F1).
                             onClick = { if (pick != null) c.choose(choice) },
-                            classes = if (choice.permissionGrant != null) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
+                            // chat-view.tsx:1307-1326: a deny-kind choice is the soft-rose one; the glyph follows the wire `kind`.
+                            classes = when {
+                                choice.permissionGrant != null -> KeyClasses.ButtonPrimary
+                                choice.kind == "deny" -> KeyClasses.ApprovalDeny
+                                else -> KeyClasses.ButtonSecondary
+                            },
                             label = choice.label,
-                            icon = if (choice.permissionGrant != null) TetherIcons.Check else TetherIcons.Ban,
+                            icon = when (choice.glyph) {
+                                ChoiceGlyph.Check -> TetherIcons.Check
+                                ChoiceGlyph.Ban -> TetherIcons.Ban
+                                null -> null
+                            },
                             enabled = c.armed && pick != null,
                             // The web's `title` hover text; spoken with the label here.
                             contentDescription = choice.description?.let { "${choice.label}. $it" },

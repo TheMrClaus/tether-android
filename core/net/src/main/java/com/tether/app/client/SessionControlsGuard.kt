@@ -63,6 +63,12 @@ sealed interface SessionControl {
     data class PromptSuggestions(val enabled: Boolean) : SessionControl
 
     /**
+     * v190 `set-approval-rules` (OpenCode serve-v2, "Ask first"): [enabled] true = "ask", false = "native". Refused once the row already holds
+     * the value (another device moved it); never offered when the row carries no resolved value (an older server).
+     */
+    data class AskFirst(val enabled: Boolean) : SessionControl
+
+    /**
      * T6.6 `rate-limit-resume` (v88): one of the limit card's three choices, bound to the [resetsAt] of
      * the prompt it was drawn for. `schedule` / `resume-now` only while that prompt awaits a choice;
      * `dismiss` also cancels a scheduled resume (chat-view.tsx:3638-3652).
@@ -79,7 +85,13 @@ sealed interface SessionControl {
     }
 
     /** Codex `set-model-selection`: a catalog model and one of ITS efforts. */
-    data class CodexModelSelection(val modelId: String, val effortId: String, override val revision: String) : ProviderAction
+    data class CodexModelSelection(val modelId: String?, val effortId: String, override val revision: String) : ProviderAction
+
+    /**
+     * v179 (lib/model-picker.ts `codexEffortAction`): an Effort pick on a Codex session with NO pinned model changes only the effort (`set-reasoning-effort`),
+     * so the thread keeps the model Codex resolves from its own config. [effortId] must be one of the effort source's levels.
+     */
+    data class CodexEffortOnly(val effortId: String) : SessionControl
 
     /** Codex `set-collaboration-mode`: a catalog item id. */
     data class CodexCollaboration(val collaborationId: String, override val revision: String) : ProviderAction
@@ -182,10 +194,24 @@ object SessionControlsGuard {
                     !promptSuggestionsSupported(serverProtocol) || offered.promptSuggestions == null || control.enabled == session.promptSuggestionsOn -> ControlResult.NotOffered
                     else -> null
                 }
+            is SessionControl.AskFirst ->
+                when {
+                    offered.askFirst == null || control.enabled == (session.approvalRulesValue == "ask") -> ControlResult.NotOffered
+                    else -> null
+                }
             is SessionControl.RateLimitResume -> rateLimitResumeOffered(tree, control)
+            is SessionControl.CodexEffortOnly -> {
+                val snap = codexV2(session, codex) ?: return ControlResult.NotOffered
+                val source = snap.models.takeIf { it.ready }?.let { ComposerControlsModel.codexEffortModel(it.items, ComposerControlsModel.codexPickerModel(it.items, session.model, session.metrics?.model)) }
+                if (source != null && source.reasoningEfforts.any { it.id == control.effortId } && bounded(control.effortId, 200)) null else ControlResult.NotOffered
+            }
             is SessionControl.CodexModelSelection -> {
                 val snap = codexV2(session, codex) ?: return ControlResult.NotOffered
                 if (!snap.models.ready) return ControlResult.NotOffered
+                // v179: a null model is the unpin (chat-view.tsx:3032-3044): only on a pinned session, and only keeping an effort.
+                if (control.modelId == null) {
+                    return if (!session.model.isNullOrEmpty() && control.effortId.isNotEmpty() && bounded(control.effortId, 200)) null else ControlResult.NotOffered
+                }
                 val model = snap.models.items.firstOrNull { it.id == control.modelId } ?: return ControlResult.NotOffered
                 if (model.reasoningEfforts.none { it.id == control.effortId }) return ControlResult.NotOffered
                 if (!bounded(control.modelId, 200) || !bounded(control.effortId, 200)) ControlResult.NotOffered else null
@@ -240,9 +266,12 @@ object SessionControlsGuard {
         is SessionControl.FastMode -> ClientMessage.SetFastMode(sessionId, control.enabled)
         is SessionControl.AutoContinueOnLimit -> ClientMessage.SetAutoContinueOnLimit(sessionId, control.enabled)
         is SessionControl.PromptSuggestions -> ClientMessage.SetPromptSuggestions(sessionId, control.enabled)
+        is SessionControl.CodexEffortOnly -> ClientMessage.SetReasoningEffort(sessionId, control.effortId)
+        is SessionControl.AskFirst -> ClientMessage.SetApprovalRules(sessionId, if (control.enabled) "ask" else "native")
         is SessionControl.RateLimitResume -> ClientMessage.RateLimitResume(sessionId, control.resetsAt, control.action)
         is SessionControl.CodexModelSelection -> codexAction(sessionId, control.revision, operatorActionId, "set-model-selection") {
-            put("modelId", control.modelId)
+            // v179: null = unpin (lib/model-picker.ts:475-478), keeping the effort.
+            if (control.modelId == null) put("modelId", JsonNull) else put("modelId", control.modelId)
             put("reasoningEffortId", control.effortId)
         }
         is SessionControl.CodexCollaboration -> codexAction(sessionId, control.revision, operatorActionId, "set-collaboration-mode") {

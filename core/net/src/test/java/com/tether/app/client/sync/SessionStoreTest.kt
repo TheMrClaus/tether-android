@@ -75,14 +75,40 @@ class SessionStoreTest {
 
     @Test
     fun aRebaseKeepsOnlyTheDetailsOfTurnsTheStateStillTrims() {
-        store.addDetails("s1", obj("""{"t0":{"turnId":"t0","blocks":["x"]},"t1":{"turnId":"t1","blocks":["y"]}}"""))
+        // v184: a held body also has to be the final (done, same endedAt/runCount/contentVersion) body of its stub.
+        val doneBase = obj(
+            """{"tetherSessionId":"s1","provider":"claude","cwd":"/w","activeTurnId":null,"queuedMessages":[],
+               "turnOrder":["t0","t1"],"turnsById":{"t0":{"turnId":"t0","status":"done","blocks":[]},"t1":{"turnId":"t1","status":"done","blocks":[]}}}""",
+        )
+        val doneDetail = obj("""{"turnId":"t0","status":"done","blocks":["x"]}""")
+        store.addDetails("s1", obj("""{"t0":{"turnId":"t0","status":"done","blocks":["x"]},"t1":{"turnId":"t1","status":"done","blocks":["y"]}}"""))
         // trimmedBefore 1: t0 is still trimmed (its detail stays), t1 is held in full.
-        val shown = store.rebase("s1", base, 1)
-        assertEquals(detail, (shown["turnsById"] as JsObj)["t0"])
-        assertEquals(obj("""{"turnId":"t1","blocks":[]}"""), (shown["turnsById"] as JsObj)["t1"])
+        val shown = store.rebase("s1", doneBase, 1)
+        assertEquals(doneDetail, (shown["turnsById"] as JsObj)["t0"])
+        assertEquals(obj("""{"turnId":"t1","status":"done","blocks":[]}"""), (shown["turnsById"] as JsObj)["t1"])
         // Untrimmed: every detail is superseded, the state is shown as sent.
         assertSame(base, store.rebase("s1", base, null))
         assertSame(base, store.rebase("s1", base, 1))
+    }
+
+    @Test
+    fun aRebaseKeepsTheHeldBodiesAsOneRunEndingAtTheFirstWholeTurn() {
+        // lib/history-paging.ts:90-101: walk back from the last stub; the first body that is no longer final (t2 got late
+        // content: contentVersion 1) ends the walk, so t1 stays a stub with it and "Load earlier" can still fetch both.
+        fun stub(id: String, extra: String = "") = """"$id":{"turnId":"$id","status":"done","endedAt":5,"runCount":1$extra,"blocks":[]}"""
+        val state = obj(
+            """{"tetherSessionId":"s1","turnOrder":["t1","t2","t3","t4","t5"],"turnsById":{${stub("t1")},${stub("t2", ""","contentVersion":1""")},${stub("t3")},${stub("t4")},${stub("t5")}}}""",
+        )
+        fun body(id: String) = """"$id":{"turnId":"$id","status":"done","endedAt":5,"runCount":1,"blocks":["x"]}"""
+        store.addDetails("s1", obj("{${body("t1")},${body("t2")},${body("t3")}}"))
+        val shown = store.rebase("s1", state, 3)
+        val turns = shown["turnsById"] as JsObj
+        assertEquals(obj("{${stub("t1")}}")["t1"], turns["t1"])
+        assertEquals(obj("{${stub("t2", ""","contentVersion":1""")}}")["t2"], turns["t2"])
+        assertEquals(obj("{${body("t3")}}")["t3"], turns["t3"])
+        // The dropped bodies are gone from the store too: a later rebase does not bring t1 back.
+        val again = store.rebase("s1", state, 3)
+        assertEquals(obj("{${stub("t1")}}")["t1"], (again["turnsById"] as JsObj)["t1"])
     }
 
     @Test

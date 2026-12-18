@@ -398,6 +398,13 @@ private fun IdentityBox(header: Header) {
                 }
             }
         }
+        // v173 (inspector.tsx:725-730): the plan tier, its own row under the identity.
+        header.plan?.let { plan ->
+            Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+            IdentityCell("Plan", Modifier.fillMaxWidth()) {
+                RuledText(listOf(plan), cssText(type.ui, 0.7f, 620), t.ink, maxLines = 1)
+            }
+        }
     }
 }
 

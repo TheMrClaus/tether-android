@@ -16,10 +16,10 @@ class ProtocolV191AccountUsageWireTest {
         assertEquals("claude", m.provider)
         assertEquals("default", m.id)
         assertEquals("1-ab", m.readingId)
-        assertEquals(1L, m.at)
+        assertEquals(1.0, m.at, 0.0)
         assertEquals("http", m.source)
         assertTrue(m.rateLimited)
-        assertEquals(9L, m.cooldownUntil)
+        assertEquals(9.0, m.cooldownUntil!!, 0.0)
         assertEquals("""{"fiveHour":{"usedPercent":1,"windowMinutes":300}}""", m.windows.toString())
     }
 

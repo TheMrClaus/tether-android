@@ -149,7 +149,7 @@ class PasskeyOfferModel(
         val passkeys = authenticator
         scope.launch {
             val outcome = try {
-                PasskeyRegistration.register(source, passkeys, o, label, current = { r -> r.origin == null || r.origin == o })
+                PasskeyRegistration.register(source, passkeys, o, label, current = { r -> r.origin == null || r.origin == o }, addedFrom = com.tether.app.client.PASSKEY_SOURCE_SIGNIN_OFFER)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

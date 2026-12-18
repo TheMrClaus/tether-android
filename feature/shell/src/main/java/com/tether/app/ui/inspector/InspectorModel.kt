@@ -169,6 +169,8 @@ data class Header(
     /** v92 (Claude only): the account this session bills, and its organisation. */
     val account: Seg?,
     val organization: Seg?,
+    /** v173: the Antigravity plan tier (inspector.tsx:661, :725); shown whenever a metrics reading carries one. */
+    val plan: Seg? = null,
     /** `modelReading().note`: the divergence, in `--warning`. */
     val note: Seg?,
     /** v39: what the agent says it is doing now ("Now"). */
@@ -507,6 +509,7 @@ internal fun header(session: AgentSession, state: SessionView?): Header {
         // The account identity is an id: the one-line rule, so a look-alike shows its hidden code points.
         account = email?.let(::code),
         organization = if (email != null) metrics?.accountOrganization?.takeIf { it.isNotEmpty() }?.let(::label) else null,
+        plan = metrics?.planName?.takeIf { it.isNotEmpty() }?.let(::label),
         note = strOf(reading["note"])?.let(::prose),
         task = task?.let { prose(it.text) },
         taskProgress = task?.progress,

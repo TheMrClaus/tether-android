@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.reduce
 import com.tether.app.protocol.model.LegacyProjectionAdapter
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.tree.JsObj
+import com.tether.app.protocol.tree.keptFinalRun
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -183,8 +184,11 @@ class SessionStore {
         hydrating.remove(sessionId)
         hydrationTried.add(sessionId)
         tailSinceBase[sessionId] = 0
-        val keep = MirrorLink.keptDetailIds(state, trimmedBefore)
-        val kept = fetchedDetails[sessionId]?.filterKeys { it in keep }?.takeIf { it.isNotEmpty() }
+        // v184 (lib/history-paging.ts:90-101 keepLoadedTurns): the held bodies that stay are the one run, walking back from
+        // the last stub, whose every body is still the final body of the turn the state sends as a stub.
+        val held = fetchedDetails[sessionId]
+        val keep = keptFinalRun(state, trimmedBefore) { held?.get(it) }
+        val kept = held?.filterKeys { it in keep }?.takeIf { it.isNotEmpty() }
         if (kept == null) {
             fetchedDetails.remove(sessionId)
             return state

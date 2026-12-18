@@ -78,6 +78,11 @@ data class AgentSession(
      * without it means there is none now. Raw so a hostile type never drops the row; read it with [promptSuggestionText].
      */
     val promptSuggestion: JsonElement? = null,
+    /**
+     * v190 (tth-l9im): OpenCode serve-v2 rows only, the server's RESOLVED "native" | "ask" (absent on every other provider). Raw so a
+     * hostile type never drops the row; read it with [approvalRulesValue].
+     */
+    val approvalRules: JsonElement? = null,
     /** v74 (T9.1, lib/protocol.ts AgentSession): the generic `acp` engine's agent id; absent for other providers. */
     val acpAgentId: String? = null,
     /**
@@ -192,6 +197,10 @@ data class AgentSession(
     val promptSuggestionsOn: Boolean
         get() = !((promptSuggestions as? JsonPrimitive)?.let { !it.isString && it.content == "false" } ?: false)
 
+    /** v190: [approvalRules] when it is exactly "native" or "ask" (the web's `session.approvalRules === "native" || === "ask"`), else null. */
+    val approvalRulesValue: String?
+        get() = (approvalRules as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it == "native" || it == "ask" }
+
     /** v188: the row's suggested next message, or null when absent, not a string, or blank (the web's `typeof === "string" && !== ""`). */
     val promptSuggestionText: String?
         get() = (promptSuggestion as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
@@ -288,6 +297,9 @@ data class WorktreeInfo(
         get() = (configWarnings as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
 }
 
+/** v191 `SessionMetrics.limitsReading` (lib/protocol-schema-w1.ts:290): [id] = the Accounts page's reading id, [at] ms, [source] session | http | probe | transcript. */
+data class LimitsReading(val id: String, val at: Long, val source: String, val rateLimited: Boolean)
+
 @Serializable
 data class SessionMetrics(
     val model: String? = null,
@@ -327,7 +339,26 @@ data class SessionMetrics(
      * servers and from sessions where no type declares either.
      */
     val subagentDefaults: JsonElement? = null,
+    /** v173: the Antigravity plan tier (`_meta.antigravity.tier.name` on session open); the Inspector's "Plan" row (web inspector.tsx:661, :725). */
+    val planName: String? = null,
+    /**
+     * v191 (GH #346): the stored account reading [fiveHour] / [weekly] / [fable] were taken from. Raw so a hostile type never drops the row;
+     * read it with [limitsReadingValue]. The web has no component that reads it (lib/protocol.ts:1280 only); it is carried so the row round-trips.
+     */
+    val limitsReading: JsonElement? = null,
 ) {
+    /** v191: [limitsReading] decoded tolerantly; null when absent or not the `{ id, at, source, rateLimited }` shape. */
+    val limitsReadingValue: LimitsReading?
+        get() {
+            val o = limitsReading as? JsonObject ?: return null
+            fun prim(k: String) = o[k] as? JsonPrimitive
+            val id = prim("id")?.takeIf { it.isString }?.content ?: return null
+            val at = prim("at")?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.toLong() ?: return null
+            val source = prim("source")?.takeIf { it.isString }?.content ?: return null
+            val limited = prim("rateLimited")?.takeIf { !it.isString }?.content?.let { if (it == "true") true else if (it == "false") false else null } ?: return null
+            return LimitsReading(id, at, source, limited)
+        }
+
     /**
      * [subagentDefaults] decoded tolerantly: entries that are not objects, and fields that are not
      * non-blank strings, are skipped; an entry left with neither field is dropped. Capped at

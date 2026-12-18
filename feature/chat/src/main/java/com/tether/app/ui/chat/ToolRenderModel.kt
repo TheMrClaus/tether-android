@@ -133,14 +133,30 @@ internal fun localeCount(n: Int, locale: Locale = Locale.getDefault()): String =
 
 /** `ToolMediaItem`: [src] is a same-origin `/api/tool-media/…` URL or a `data:` URI. */
 @Immutable
-data class ToolMediaItem(val kind: String, val mediaType: String, val src: String, val bytes: Double? = null) {
+data class ToolMediaItem(
+    val kind: String,
+    val mediaType: String,
+    val src: String,
+    val bytes: Double? = null,
+    /** v178: the picture's pixel size (both, or neither: chat-tool-render.tsx:82), read from its header at store time. */
+    val width: Int? = null,
+    val height: Int? = null,
+) {
     val isVideo: Boolean get() = kind == KIND_VIDEO
+
+    /** chat-tool-render.tsx:62-64 `isFramedPicture`: a stored picture gets the reserved frame; a legacy inline `data:` picture and a clip keep their plain markup. */
+    val isFramedPicture: Boolean get() = kind == KIND_IMAGE && src.startsWith(STORED_PICTURE_PREFIX)
 
     companion object {
         const val KIND_IMAGE = "image"
         const val KIND_VIDEO = "video"
+        const val STORED_PICTURE_PREFIX = "/api/tool-media/"
     }
 }
+
+/** chat-tool-render.tsx:66-68 `pictureSide`: a positive whole number, else null. */
+private fun pictureSide(value: JsValue?): Int? =
+    (value as? JsNum)?.value?.takeIf { it.isFinite() && it >= 1 && it == Math.floor(it) && it <= Int.MAX_VALUE }?.toInt()
 
 /** `toMediaItem` (chat-tool-render.tsx:58-80). */
 internal fun toMediaItem(block: JsValue?): ToolMediaItem? {
@@ -151,7 +167,10 @@ internal fun toMediaItem(block: JsValue?): ToolMediaItem? {
         val mediaType = asString(record["mediaType"])
         val url = asString(record["url"])
         if ((kind == ToolMediaItem.KIND_IMAGE || kind == ToolMediaItem.KIND_VIDEO) && !mediaType.isNullOrEmpty() && !url.isNullOrEmpty()) {
-            return ToolMediaItem(kind, mediaType, url, (record["bytes"] as? JsNum)?.value)
+            val bytes = (record["bytes"] as? JsNum)?.value
+            val width = pictureSide(record["width"])
+            val height = pictureSide(record["height"])
+            return if (width != null && height != null) ToolMediaItem(kind, mediaType, url, bytes, width, height) else ToolMediaItem(kind, mediaType, url, bytes)
         }
         return null
     }
@@ -429,8 +448,11 @@ internal sealed interface ActivitySegment {
     data class Group(val blockIds: List<String>) : ActivitySegment
 }
 
-/** `segmentBlocks`: consecutive groupable blocks become one group; anything else breaks it. */
-internal fun segmentBlocks(blockIds: List<String>, blockFor: (String) -> JsObj?): List<ActivitySegment> {
+/**
+ * `segmentBlocks`: consecutive groupable blocks become one group; anything else breaks it. v179 (chat-view.tsx:931-962): a block in
+ * [breakAfter] (the anchor of a compaction note) ends the group it sits in, so the note follows exactly that block.
+ */
+internal fun segmentBlocks(blockIds: List<String>, breakAfter: Set<String> = emptySet(), blockFor: (String) -> JsObj?): List<ActivitySegment> {
     val segments = ArrayList<ActivitySegment>()
     var pending = ArrayList<String>()
     fun flush() {
@@ -442,6 +464,7 @@ internal fun segmentBlocks(blockIds: List<String>, blockFor: (String) -> JsObj?)
         val block = blockFor(blockId) ?: continue
         if (isGroupableBlock(block)) {
             pending.add(blockId)
+            if (blockId in breakAfter) flush()
         } else {
             flush()
             segments.add(ActivitySegment.Single(blockId))

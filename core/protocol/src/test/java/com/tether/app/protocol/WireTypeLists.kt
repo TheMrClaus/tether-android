@@ -66,6 +66,8 @@ object WireTypeLists {
         "session-fork",
         // v188 (suggested next message)
         "set-prompt-suggestions",
+        // v190 (Ask first, per session)
+        "set-approval-rules",
     )
 
     /**
@@ -79,7 +81,7 @@ object WireTypeLists {
      */
     val SINCE_MATRIX_SERVER: Set<String> = emptySet()
 
-    val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions")
+    val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions", "set-approval-rules")
 
     /** Client types newer than docs/parity/matrix.json: none at PROTOCOL 191; the hook stays. */
     val SINCE_MATRIX_CLIENT: Set<String> = emptySet()

@@ -86,7 +86,7 @@ fun ComposeContentTestRule.snapUsage(shot: UsageShot, skin: TetherSkin, size: Sc
                     else -> {
                         val scope = rememberCoroutineScope()
                         val source = remember { FakeUsageSource() }
-                        val a = remember { UsageAccountsState(scope, { source }, { ORIGIN }) }
+                        val a = remember { UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }) }
                         val codex = remember { CodexResetState(scope, { source }, { ORIGIN }) }
                         val claude = remember { ClaudeResetState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }) }
                         accounts = a

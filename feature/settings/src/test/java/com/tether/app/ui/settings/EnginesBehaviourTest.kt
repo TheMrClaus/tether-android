@@ -374,6 +374,17 @@ class EnginesBehaviourTest {
         assertEquals(frames("""{"claudeLaunchCommand":"jean-claude run -- claude"}""", """{"codexHome":null}"""), writer.frames())
     }
 
+    @Test fun theWrapperLogRowSitsUnderTheLaunchCommandAndWritesItsKey() {
+        // web settings-dialog.tsx:2862-2876 (v153 claudeWrapperLogPath); an emptied value is null.
+        val writer = answering()
+        showWith(writer)
+        typeAndDone(ServerSetting.ClaudeWrapperLogPath, "/tmp/wrapper.log")
+        waitForWrites(writer, 1)
+        typeAndDone(ServerSetting.ClaudeWrapperLogPath, "")
+        waitForWrites(writer, 2)
+        assertEquals(frames("""{"claudeWrapperLogPath":"/tmp/wrapper.log"}""", """{"claudeWrapperLogPath":null}"""), writer.frames())
+    }
+
     @Test fun theTrimmedValueIsSent() {
         val writer = answering()
         showWith(writer)

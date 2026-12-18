@@ -233,6 +233,25 @@ class ServerSettingsViewTest {
         assertTrue(browserToolsSupported(168, on))
     }
 
+    @Test fun theClaudeTokenRotationRowIsShownOnlyWhenTheFrameCarriesItAndWritesItsKey() {
+        // web settings-dialog.tsx:3075: `"claudeTokenRotation" in ss`; lib/protocol.ts v186 (ON by default, an older server never sends it).
+        assertEquals("claudeTokenRotation", ServerSetting.ClaudeTokenRotation.key)
+        assertEquals(SettingKind.Toggle, ServerSetting.ClaudeTokenRotation.kind)
+        assertFalse(view("""{"claudePersistent":true}""").has(ServerSetting.ClaudeTokenRotation))
+        val on = view("""{"claudeTokenRotation":true}""")
+        assertTrue(on.has(ServerSetting.ClaudeTokenRotation))
+        assertEquals(json("""{"claudeTokenRotation":false}"""), ServerSettingsPatch.toggle(on, ServerSetting.ClaudeTokenRotation))
+        assertEquals(json("""{"claudeTokenRotation":true}"""), ServerSettingsPatch.toggle(view("""{"claudeTokenRotation":false}"""), ServerSetting.ClaudeTokenRotation))
+    }
+
+    @Test fun theWrapperLogPathWritesAsAHomeDoes() {
+        // web settings-dialog.tsx:2872: `value || null`, written only when it differs; v153 limit 4096.
+        val v = view("""{"claudeWrapperLogPath":"/var/log/w.log"}""")
+        assertEquals(json("""{"claudeWrapperLogPath":"/tmp/x.log"}"""), ServerSettingsPatch.engineValue(v, ServerSetting.ClaudeWrapperLogPath, "  /tmp/x.log ", "/var/log/w.log"))
+        assertEquals(json("""{"claudeWrapperLogPath":null}"""), ServerSettingsPatch.engineValue(v, ServerSetting.ClaudeWrapperLogPath, "", "/var/log/w.log"))
+        assertNull(ServerSettingsPatch.engineValue(v, ServerSetting.ClaudeWrapperLogPath, "/var/log/w.log", "/var/log/w.log"))
+    }
+
     @Test fun aSelectSendsTheNewOptionAndTheEmptyOptionAsNull() {
         val v = view("""{"defaultSandboxPolicy":"read-only","messageInterruptMode":"interrupt"}""")
         assertNull(ServerSettingsPatch.choice(v, ServerSetting.MessageInterruptMode, "interrupt"))

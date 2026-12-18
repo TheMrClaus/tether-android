@@ -317,6 +317,7 @@ internal fun buildChatItems(
         var first = true
         fun opens(): Boolean = first.also { first = false }
         val cardTurn = stateTurns?.get(turnId) as? JsObj
+        val compactionPlace = placeCompactions(turnObj)
         val turnDenials = placement.byTurn[turnId]
         val answeredList = (cardTurn?.get("answeredQuestions") as? JsArr)?.mapNotNull { (it as? JsObj)?.let(::answeredView) }.orEmpty()
         if (turn.continuation) items.add(ChatItem.Continuation(turnId, opens()))
@@ -324,8 +325,9 @@ internal fun buildChatItems(
         val proposals = if (proposalCard) proposalViews(cardTurn) else emptyList()
         val chunks = proposalChunks(turn.blocks, proposals) { id -> turn.blocksById[id]?.let { it.kind == Vocab.BLOCK_TOOL && isProposeSessionTool(it.name) } == true && rawFor(id)?.isErrorBlock() != true }
         for (chunk in chunks) {
-        for (segment in segmentBlocks(chunk.blockIds, ::rawFor)) {
-            when (segment) {
+        for (segment in segmentBlocks(chunk.blockIds, compactionPlace.anchors, ::rawFor)) {
+            // `continue` below means "this segment draws nothing"; the do-while keeps the compaction note after it (v179) either way.
+            do { when (segment) {
                 is ActivitySegment.Group -> {
                     val raws = segment.blockIds.mapNotNull(::rawFor)
                     if (raws.isEmpty()) continue
@@ -384,7 +386,10 @@ internal fun buildChatItems(
                     items.add(ChatItem.Block(turnId, block, time, opens(), raw = raw, attribution = attribution))
                     turnDenials?.byBlock?.get(blockId)?.forEach { d -> items.add(denialItem(turnId, cardTurn, d, nested = false, startsGroup = opens(), tight = false)) }
                 }
-            }
+            } } while (false)
+            // v179 (chat-view.tsx:4387): a compaction note follows the segment that ends on its anchor block.
+            val lastId = when (segment) { is ActivitySegment.Group -> segment.blockIds.last(); is ActivitySegment.Single -> segment.blockId }
+            compactionPlace.byBlock[lastId]?.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight = false)) }
         }
         chunk.card?.let { items.add(ChatItem.Proposal(turnId, it, opens())) }
         }
@@ -398,7 +403,7 @@ internal fun buildChatItems(
             }
             reviews(turnObj).forEach { items.add(ChatItem.TurnReview(turnId, it, opens(), tight())) }
             // T6.6: `CodexNotices` (compactions first, then the turn's provider notices), same stack.
-            compactions(turnObj).forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight())) }
+            compactionPlace.trailing.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight())) }
             providerNotices(turnObj["providerNotices"], "Codex", handoverV151).forEach { items.add(ChatItem.ProviderNotice(scope, turnId, it, opens(), tight())) }
         } else if (turnNoticeLabel != null && turnObj != null) {
             // issue #179 (chat-view.tsx:3438, 3751-3768): Claude / opencode / Pi / Reasonix turn notices, one `.notices` stack.

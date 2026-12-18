@@ -79,6 +79,8 @@ enum class ServerSetting(val key: String, val kind: SettingKind, val maxBytes: I
     BrowserAgentTools("browserAgentTools", SettingKind.Toggle),
     /** v188 (W118 SUGGEST-1): whether Claude sessions may show a suggested next message (default on); the server sends the key only from 188. */
     PromptSuggestions("promptSuggestions", SettingKind.Toggle),
+    /** v186 (W118 ACCT-ROT): whether Tether runs the Claude CLI's token refresh for each login (default on); the server sends the key only from 186 (web settings-dialog.tsx:3075). */
+    ClaudeTokenRotation("claudeTokenRotation", SettingKind.Toggle),
     MetadataGenerationEnabled("metadataGenerationEnabled", SettingKind.Toggle),
     MetadataGenerationMode("metadataGenerationMode", SettingKind.Choice),
     MetadataGenerationProvider("metadataGenerationProvider", SettingKind.Text),
@@ -100,6 +102,8 @@ enum class ServerSetting(val key: String, val kind: SettingKind, val maxBytes: I
     DshCommand("dshCommand", SettingKind.Runs, maxBytes = 256),
     AntigravityCommand("antigravityCommand", SettingKind.Runs, maxBytes = 256),
     ClaudeLaunchCommand("claudeLaunchCommand", SettingKind.Runs, maxBytes = 256),
+    /** v153 (#277 part 2): the launch command's log file; its last lines are appended to a Claude startup-failure error. "" / null clears (web settings-dialog.tsx:2872). */
+    ClaudeWrapperLogPath("claudeWrapperLogPath", SettingKind.Runs, maxBytes = 4096),
     ShareHostConfig("shareHostConfig", SettingKind.Toggle),
 }
 

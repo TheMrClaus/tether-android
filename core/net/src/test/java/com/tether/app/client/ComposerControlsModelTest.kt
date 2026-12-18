@@ -166,6 +166,22 @@ class ComposerControlsModelTest {
         assertNull("opencode run-v1 has no toggle", derive(session("opencode"), null).auto)
     }
 
+    /** v179 (lib/model-picker.ts:430-517): an unpinned Codex session shows "Default" (value ""), never the catalog's first row; a pin shows its model. */
+    @Test
+    fun anUnpinnedCodexSessionShowsDefaultAndTakesItsEffortLevelsFromTheCatalogsFirstRow() {
+        val codex = session("codex", engine = CODEX_V2)
+        val state = ProviderControlsState(codexSnapshot(), false, null)
+        val row = derive(codex, null, state)
+        assertEquals("", row.model!!.value)
+        assertEquals(listOf("", "gpt-5.5", "gpt-5.5-mini"), row.model!!.options.map { it.value })
+        assertEquals("Default", row.model!!.options.first().label)
+        assertEquals(listOf("low", "medium", "high"), row.effort!!.options.map { it.value })
+        val pinned = derive(codex.copy(model = "gpt-5.5-mini"), null, state)
+        assertEquals("gpt-5.5-mini", pinned.model!!.value)
+        val gone = derive(codex.copy(model = "gpt-9"), null, state)
+        assertEquals("a pin the catalog dropped is kept as typed", listOf("", "gpt-9"), gone.model!!.options.map { it.value }.take(2))
+    }
+
     @Test
     fun codexV2UsesItsCatalogsWithPlaceholdersBeforeTheyArrive() {
         val codex = session("codex", engine = CODEX_V2)
