@@ -159,8 +159,9 @@ private fun ViewerHeader(state: FileViewerState) {
             )
             ViewerIconKey(TetherIcons.X, "Close file viewer", 18.dp, state::close, Modifier.testTag(FileViewerTags.Close))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SelectionContainer(Modifier.weight(1f)) {
+        // studio.css 896: `.file-viewer-path-row { align-items: flex-start }`, so the key sits by the path's first line.
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            SelectionContainer(Modifier.weight(1f).padding(top = 12.dp)) {
                 Text(state.path, color = t.ink, style = fbText(12.5f, 400, 1.5f, mono = true))
             }
             ViewerIconKey(
@@ -257,10 +258,10 @@ private fun ViewerFooter(state: FileViewerState, onDownload: () -> Unit, onOpenP
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val edit = state.canEdit
-        TetherKey(onClick = onDownload, label = "Download", icon = TetherIcons.Download, modifier = Modifier.weight(1f).testTag(FileViewerTags.Download), classes = KeyClasses.ButtonSecondary)
+        TetherKey(onClick = onDownload, label = "Download", modifier = Modifier.weight(1f).testTag(FileViewerTags.Download), classes = KeyClasses.ButtonSecondary)
         if (state.canPreview) {
             TetherKey(
-                onClick = onOpenPreview, label = "Open preview", icon = TetherIcons.ExternalLink, maxLines = 2,
+                onClick = onOpenPreview, label = "Open preview", icon = TetherIcons.ExternalLink, iconAfter = true, maxLines = 2,
                 modifier = Modifier.weight(1f).testTag(FileViewerTags.Preview),
                 classes = if (edit) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
             )

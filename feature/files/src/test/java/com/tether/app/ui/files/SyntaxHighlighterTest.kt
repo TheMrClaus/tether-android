@@ -84,5 +84,29 @@ class SyntaxHighlighterTest {
         assertEquals(Color(0xFF0369A1), TetherTokens(TetherSkin.Studio).syntax.keyword)
         assertEquals(Color(0xFF38BDF8), TetherTokens(TetherSkin.StudioDark).syntax.keyword)
     }
-}
 
+    @Test fun aMegabyteMinifiedStringOrAnUnclosedBacktickDoesNotThrow() {
+        val big = "a".repeat(1 shl 20)
+        for (src in listOf("const s = \"$big", "const s = `$big", "const s = '$big", "{\"$big")) {
+            val name = if (src.startsWith("{")) "a.json" else "a.ts"
+            SyntaxHighlighter.highlight(src, name, Flavour.Editor)
+            SyntaxHighlighter.highlight(src, SyntaxHighlighter.languageFor(name, Flavour.Editor)!!, Flavour.Editor)
+        }
+    }
+
+    @Test fun aMegabytePythonFileHighlightsUnderATimeBound() {
+        val src = buildString { while (length < (1 shl 20)) append("def name_one(x): return x + 1\n") }
+        val start = System.nanoTime()
+        val spans = SyntaxHighlighter.highlight(src, SyntaxHighlighter.Lang.Python, Flavour.Editor)
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertTrue("took $ms ms", ms < 5_000)
+        assertTrue(spans.isNotEmpty())
+    }
+
+    @Test fun aDefNameIsStillATypeAndAnImpostorIsNot() {
+        val def = SyntaxHighlighter.highlight("def  foo(): pass", SyntaxHighlighter.Lang.Python, Flavour.Editor)
+        assertTrue(def.any { it.start == 5 && it.role == SyntaxRole.Type })
+        val not = SyntaxHighlighter.highlight("undef foo", SyntaxHighlighter.Lang.Python, Flavour.Editor)
+        assertTrue(not.none { it.start == 6 && it.role == SyntaxRole.Type })
+    }
+}

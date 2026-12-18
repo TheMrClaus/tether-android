@@ -453,8 +453,8 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
     val gutterStyle = style.copy(color = t.syntax.gutter, fontFeatureSettings = "tnum, liga 0, calt 0")
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // file-editor.tsx 62: the numbers keep at least 3 ch.
-    val digits = maxOf(doc.lineCount.toString().length, 3)
+    // file-editor.tsx 62: the gutter follows the digit count (the 3ch min-width sits inside the 28 px of padding and never binds).
+    val digits = maxOf(doc.lineCount.toString().length, 1)
     val numbersWidth = with(density) { measurer.measure("9".repeat(digits), gutterStyle).size.width.toDp() }
     // file-editor.tsx 62: padding 0 12 0 16 around the numbers; with the numbers off the text keeps a plain 12 dp inset.
     val gutter = if (state.lineNumbers) 16.dp + numbersWidth + 12.dp else 12.dp

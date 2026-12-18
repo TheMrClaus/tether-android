@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -34,6 +35,17 @@ class HttpWorkspaceFilesPreviewTest {
     @Test fun relativePreviewLocationResolvesOnThePairedOrigin() {
         val result = mint("/preview/TOK/a/page.html") as FilesResult.Ok
         assertEquals(server.url("/preview/TOK/a/page.html").toString(), result.value)
+    }
+
+    @Test fun theMintReadsTheOriginOnceAndResolvesOnTheRequestsOwnUrl() {
+        var reads = 0
+        val first = FilesAuthority.Paired(server.url("/")) { it.header("Authorization", "Bearer tthr_test") }
+        val other = FilesAuthority.Paired("http://127.0.0.1:1/".toHttpUrl()) { it.header("Authorization", "Bearer tthr_test") }
+        val one = HttpWorkspaceFiles(noRedirects, { if (reads++ == 0) first else other })
+        server.enqueue(MockResponse().setResponseCode(303).setHeader("Location", "/preview/TOK/a.html"))
+        val result = runBlocking { one.previewLocation("/w/a.html") } as FilesResult.Ok
+        assertEquals(server.url("/preview/TOK/a.html").toString(), result.value)
+        assertEquals(1, reads)
     }
 
     @Test fun requestCarriesTheCredentialAndAnEncodedPathAndNoFetchMetadata() {

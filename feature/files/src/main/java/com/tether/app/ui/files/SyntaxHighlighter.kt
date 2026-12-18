@@ -54,7 +54,15 @@ object SyntaxHighlighter {
         return highlight(text, lang, flavour)
     }
 
-    fun highlight(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> {
+    /** An untrusted file must never crash the viewer or editor: any failure (a regex StackOverflowError included) renders with no colours. */
+    fun highlight(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> =
+        try {
+            highlightUnchecked(text, lang, flavour)
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> {
         val rules = RULES.getValue(lang)
         val out = ArrayList<SyntaxSpan>()
         val matcher = rules.regex.matcher(text)
@@ -100,8 +108,12 @@ object SyntaxHighlighter {
     }
 
     private fun precededBy(text: String, at: Int, word: String): Boolean {
-        val before = text.substring(0, at).trimEnd(' ')
-        return before.endsWith(word) && (before.length == word.length || !before[before.length - word.length - 1].isLetterOrDigit())
+        // Scans backwards without copying: a 1 MiB file with many identifiers stays linear.
+        var end = at
+        while (end > 0 && text[end - 1] == ' ') end--
+        val start = end - word.length
+        if (start < 0 || !text.regionMatches(start, word, 0, word.length)) return false
+        return start == 0 || !text[start - 1].isLetterOrDigit()
     }
 
     private enum class K { Comment, Str, Number, Punct, Word, Key, Type, Heading, Bold, Italic }
@@ -113,19 +125,19 @@ object SyntaxHighlighter {
     private fun rules(vararg parts: Pair<K, String>) = Rules(parts.map { it.first }, parts.joinToString("|") { "(${it.second})" })
 
     private val CODE_LANGS = setOf(Lang.TypeScript, Lang.JavaScript)
-    private const val DQ = "\"(?:\\\\.|[^\"\\\\\\n])*\"?"
-    private const val SQ = "'(?:\\\\.|[^'\\\\\\n])*'?"
+    private const val DQ = "\"(?:\\\\.|[^\"\\\\\\n])*+\"?"
+    private const val SQ = "'(?:\\\\.|[^'\\\\\\n])*+'?"
     private const val NUM = "\\b(?:0[xX][0-9a-fA-F_]+|\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)n?\\b"
 
     private val RULES: Map<Lang, Rules> = run {
         val js = rules(
-            K.Comment to "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to "$DQ|$SQ|`(?:\\\\[\\s\\S]|[^`\\\\])*`?",
+            K.Comment to "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to "$DQ|$SQ|`(?:\\\\[\\s\\S]|[^`\\\\])*+`?",
             K.Number to NUM, K.Word to "[A-Za-z_$][\\w$]*", K.Punct to "[{}()\\[\\];,.<>:?=+\\-*/%&|^!~@]",
         )
         mapOf(
             Lang.TypeScript to js, Lang.JavaScript to js,
             Lang.Json to rules(
-                K.Key to "\"(?:\\\\.|[^\"\\\\\\n])*\"(?=\\s*:)", K.Comment to "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to DQ,
+                K.Key to "\"(?:\\\\.|[^\"\\\\\\n])*+\"(?=\\s*:)", K.Comment to "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to DQ,
                 K.Number to "-?\\b\\d[\\d.]*(?:[eE][+-]?\\d+)?\\b", K.Word to "\\b(?:true|false|null)\\b", K.Punct to "[{}\\[\\],:]",
             ),
             Lang.Css to rules(

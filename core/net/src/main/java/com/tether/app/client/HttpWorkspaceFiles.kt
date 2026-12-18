@@ -167,10 +167,10 @@ class HttpWorkspaceFiles(
      */
     override suspend fun previewLocation(path: String): FilesResult<String> {
         val fallback = FilesCopy.PREVIEW_FALLBACK
-        val paired = (authority() as? FilesAuthority.Paired)?.origin
         return call(fallback, { route("/api/files/preview", "path" to path).header("Accept", "application/json") }, passRedirect = true) { response ->
             if (response.code != 303) return@call failure(response, fallback)
-            val resolved = paired?.let { previewTarget(response.header("Location"), it) }
+            // The origin this very request went to (one read): a second authority() read could see a re-pair in between.
+            val resolved = previewTarget(response.header("Location"), response.request.url)
                 ?: return@call FilesResult.Failed(fallback, response.code)
             FilesResult.Ok(resolved)
         }

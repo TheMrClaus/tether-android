@@ -422,13 +422,21 @@ private fun SortKey(state: FileBrowserState, openSort: (Rect) -> Unit) {
             .padding(start = 10.dp, end = 24.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(state.sort.label, color = t.css.inkStrong, style = fbText(13f, 500), maxLines = 1)
+        // The web select is as wide as its widest option ("Modified") whatever is picked, so the key
+        // and the filter beside it never shift (workspace-file-browser.tsx SortKey, globals.css 2709-2746).
+        val style = fbText(13f, 500)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val widest = remember(style, density) {
+            with(density) { FileSort.entries.maxOf { measurer.measure(it.label, style).size.width }.toDp() }
+        }
+        Text(state.sort.label, color = t.css.inkStrong, style = style, maxLines = 1, modifier = Modifier.widthIn(min = widest))
         // The web's drawn mark (globals.css 2735-2746): a 6x6 L-stroke of 1.5 dp, rotated 45 degrees, 11 dp from the right.
         Box(
             Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = 13.dp, y = (-1.2).dp)
-                .size(6.dp)
+                .offset(x = 12.25.dp, y = (-1.2).dp)
+                .size(7.5.dp)
                 .drawBehind {
                     val w = 1.5.dp.toPx()
                     rotate45(this, chevron, w)
@@ -626,8 +634,8 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
     val canEdit = editInfo == EditEntry.Edit
     var moreAnchor by remember { mutableStateOf(Rect.Zero) }
     Column(Modifier.fillMaxSize().testTag(FileBrowserTags.Preview).background(t.css.bgPanel).semantics { contentDescription = "File preview" }) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FbIconKey(TetherIcons.ArrowLeft, "Back to file list", state::clearSelection, Modifier.padding(start = 16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FbIconKey(TetherIcons.ArrowLeft, "Back to file list", state::clearSelection, Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
                     codeLabel(entry.name), color = t.css.inkStrong, style = fbText(18f, 700, 1.0f, -0.01f),
@@ -643,7 +651,7 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
             FbIconKey(
                 if (full) TetherIcons.Minimize2 else TetherIcons.Maximize2,
                 if (full) "Exit fullscreen preview" else "Expand preview to fullscreen",
-                state::toggleFullscreen, Modifier.padding(end = 16.dp), iconSize = 16.dp, selected = full,
+                state::toggleFullscreen, Modifier.padding(end = 16.dp, top = 8.dp, bottom = 8.dp), iconSize = 16.dp, selected = full,
             )
         }
         if (!full) {
