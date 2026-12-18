@@ -28,6 +28,8 @@ import com.tether.app.ui.theme.TetherTheme
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -79,8 +81,20 @@ class PasskeyOfferBehaviourTest {
         override suspend fun authenticate(requestJson: String): PasskeyCeremony = error("the offer never signs in")
     }
 
-    /** The console's passkey routes for [ORIGIN]. */
-    private class Console(var passkeysUsable: Boolean = true, var count: Int = 0) : DeviceSecuritySource by DeviceSecuritySource.Unavailable {
+    /** Credential Manager held open until the test answers [reply]. */
+    private class HeldPasskeys : PasskeyAuthenticator {
+        override val available: Boolean get() = true
+        val reply = CompletableDeferred<PasskeyCeremony>()
+        val registers = AtomicInteger()
+        override suspend fun register(requestJson: String): PasskeyCeremony {
+            registers.incrementAndGet()
+            return reply.await()
+        }
+        override suspend fun authenticate(requestJson: String): PasskeyCeremony = error("the offer never signs in")
+    }
+
+    /** The console's passkey routes for [ORIGIN]; [saveFails]: the save call fails (the passkey is left on the phone). */
+    private class Console(var passkeysUsable: Boolean = true, var count: Int = 0, var saveFails: Boolean = false) : DeviceSecuritySource by DeviceSecuritySource.Unavailable {
         val listed = AtomicInteger()
         val saved = CopyOnWriteArrayList<String>()
         override suspend fun passkeys(origin: String): SecurityResult<PasskeysView> {
@@ -95,6 +109,7 @@ class PasskeyOfferBehaviourTest {
             return SecurityResult.Ok(PasskeyRules.challenge(o, PasskeyPurpose.Register)!!, origin, null)
         }
         override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String): SecurityResult<Passkey> {
+            if (saveFails) throw java.io.IOException("the sign-in is gone")
             saved += label
             return SecurityResult.Ok(Passkey("new", label, 0L, 0L, false), origin, null)
         }
@@ -119,14 +134,69 @@ class PasskeyOfferBehaviourTest {
 
     private val done get() = PasskeyCeremony.Done("""{"id":"cred","type":"public-key","response":{"clientDataJSON":"x"}}""")
 
+    /** Whether the host is drawn (false: it left the screen, as on a rotation or a surface change). */
+    private val hostShown = mutableStateOf(true)
+
     private fun host(console: Console, passkeys: PasskeyAuthenticator, store: PasskeyOfferStore, server: String = SERVER): OfferClient {
         val client = OfferClient(RealTetherClient(settings = InMemorySettings(), httpClient = OkHttpClient(), scope = scope), console, server)
-        rule.setContent { TetherTheme { PasskeyOfferHost(client = client, store = store, passkeys = passkeys) } }
+        rule.setContent { TetherTheme { if (hostShown.value) PasskeyOfferHost(client = client, store = store, passkeys = passkeys) } }
         rule.waitForIdle()
         return client
     }
 
     private fun offerShown(): Boolean = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(PasskeyOfferTags.Panel)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun lineShown(): Boolean = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(PasskeyOfferTags.Line)).fetchSemanticsNodes().isNotEmpty()
+
+    /** W121 PK-A r3 (security Low 1): the sign-in ends while Credential Manager is open; the Orphaned passkey is still reported. */
+    @Test
+    fun anOrphanedPasskeyIsReportedEvenIfTheSignInEndsMidCeremony() {
+        val console = Console(saveFails = true)
+        val passkeys = HeldPasskeys()
+        val store = MemoryStore()
+        val client = host(console, passkeys, store)
+        client.method.value = SignInMethod.Password
+        rule.waitUntil(5_000) { offerShown() }
+        rule.onNodeWithTag(PasskeyOfferTags.Add).performClick()
+        rule.waitUntil(5_000) { passkeys.registers.get() == 1 }
+        client.method.value = null
+        rule.waitForIdle()
+        passkeys.reply.complete(done)
+        rule.waitUntil(5_000) { lineShown() }
+        rule.onNodeWithTag(PasskeyOfferTags.Line).assertTextEquals(PasskeyOfferCopy.ORPHANED)
+        assertTrue(store.states[ORIGIN]!!.quiet)
+        // A new sign-in does not hide the notice; Close does.
+        client.method.value = SignInMethod.Password
+        rule.waitForIdle()
+        assertTrue(lineShown())
+        rule.onNodeWithTag(PasskeyOfferTags.Close).performClick()
+        rule.waitForIdle()
+        assertFalse(offerShown())
+    }
+
+    /**
+     * W121 PK-A r3 (security Low 2): the host leaves the screen mid-ceremony (a rotation recreates it): the
+     * ceremony carries on, its outcome is kept for the server and shown when the host is back.
+     */
+    @Test
+    fun theCeremonyOutlivesTheHostAndItsOutcomeIsKept() {
+        val console = Console()
+        val passkeys = HeldPasskeys()
+        val store = MemoryStore()
+        val client = host(console, passkeys, store)
+        client.method.value = SignInMethod.Password
+        rule.waitUntil(5_000) { offerShown() }
+        rule.onNodeWithTag(PasskeyOfferTags.Add).performClick()
+        rule.waitUntil(5_000) { passkeys.registers.get() == 1 }
+        hostShown.value = false
+        rule.waitForIdle()
+        passkeys.reply.complete(PasskeyCeremony.Failed)
+        rule.waitUntil(5_000) { store.states[ORIGIN]?.quiet == true }
+        hostShown.value = true
+        rule.waitUntil(5_000) { lineShown() }
+        rule.onNodeWithTag(PasskeyOfferTags.Line).assertTextEquals(PasskeyOfferCopy.FAILED)
+        assertEquals(1, passkeys.registers.get())
+    }
 
     /** A new sign-in in this process: the method leaves and comes back. */
     private fun signInAgain(client: OfferClient, method: SignInMethod) {

@@ -36,6 +36,8 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // W121 PK-A r3: the passkey offer's ceremony outlives a rotation (a ViewModel's scope).
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.lucide.icons)
     implementation(libs.kotlinx.coroutines.android)
 

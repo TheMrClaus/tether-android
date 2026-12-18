@@ -110,6 +110,26 @@ class LoginCopyTest {
         assertFalse(pairingHintShown(SignedOutReason.GatewayRefused, paired = false))
     }
 
+    /** PK-5 r3 (verify Low 1): the pairing line names "this device", as the rest of the screen, tablets included. */
+    @Test
+    fun thePairingLineSaysThisDevice() {
+        assertTrue(PAIRING_HINT, PAIRING_HINT.startsWith("Pair this device "))
+        assertFalse(PAIRING_HINT, PAIRING_HINT.contains("phone"))
+    }
+
+    /** PK-5 r3 (verify Info 2): never a second pairing line where the screen already says to pair instead. */
+    @Test
+    fun thePairingLineIsNotRepeatedWhereTheScreenAlreadySaysToPair() {
+        assertTrue(pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = true, error = null))
+        assertFalse("no hint", pairingLineShown(hint = false, mode = AuthMode.Password, passwordEnabled = true, error = null))
+        assertFalse("the Pairing tab has its own help", pairingLineShown(hint = true, mode = AuthMode.Pairing, passwordEnabled = true, error = null))
+        assertFalse("password sign-in is off", pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = false, error = null))
+        val refused = loginErrorCopy(LoginResult.PasswordDisabled("Off."))!!
+        assertTrue(refused, refused.endsWith(PAIR_INSTEAD))
+        assertFalse("the server said so", pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = true, error = refused))
+        assertTrue("another error", pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = true, error = "Those credentials are not correct."))
+    }
+
     @Test
     fun validationBeforeAnyRequest() {
         assertEquals("Enter the server URL.", validateAttempt(AuthMode.Password, " ", "", "pw", "", probe))

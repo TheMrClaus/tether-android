@@ -297,8 +297,6 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     CompositionLocalProvider(LocalLinkOpener provides linkOpener) {
                         MainShell(vm = vm, prefs = prefs)
                     }
-                    // PK-4: right after a password sign-in, the offer to add a passkey on this phone.
-                    PasskeyOfferHost(client = client, store = prefs)
                     share?.let { pending ->
                         val sessions by client.sessions.collectAsStateWithLifecycle()
                         com.tether.app.ui.share.ShareTargetDialog(
@@ -312,6 +310,9 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                 }
             }
         }
+        // PK-4: right after a password sign-in, the offer to add a passkey on this phone. r3 (security
+        // Low 1): drawn over every surface, so a ceremony's outcome still shows after the sign-in changed.
+        PasskeyOfferHost(client = client, store = prefs)
         if (phase == LocalNetworkPhase.Explaining) {
             LocalNetworkExplainDialog(
                 onContinue = localNetwork::onExplainContinue,

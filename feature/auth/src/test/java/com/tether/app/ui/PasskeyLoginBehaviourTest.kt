@@ -345,6 +345,14 @@ abstract class PasskeyLoginBehaviourBase(private val surface: LoginSurface) {
         assertFalse("paired", has(androidx.compose.ui.test.hasTestTag(LoginTags.PairingHint)))
     }
 
+    /** PK-5 r3 (verify Info 2): with password sign-in off the screen already says to pair: no second line. */
+    @Test fun withThePasswordOffAnEndedSignInShowsNoSecondPairingLine() {
+        console.passwordLoginEnabled = false
+        launchExpired()
+        waitFor { shows(if (surface == LoginSurface.Studio) PAIR_INSTEAD else "use a pairing code") }
+        assertFalse(has(androidx.compose.ui.test.hasTestTag(LoginTags.PairingHint)))
+    }
+
     @Test fun aFirstSignInShowsNoPairingLine() {
         launch()
         typeUrlAndWaitForTheProbe()

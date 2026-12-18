@@ -216,6 +216,9 @@ class LoginUi(
 
     /** Web `passwordLoginEnabled`: on unless the probe said off. */
     val passwordEnabled: Boolean get() = requirements?.passwordLoginEnabled != false
+
+    /** PK-5 r3: [PAIRING_HINT] is on screen ([pairingLineShown]). */
+    val pairingLine: Boolean get() = pairingLineShown(pairingHint, mode, passwordEnabled, error)
 }
 
 /**
@@ -1225,7 +1228,7 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
             }
         }
         // PK-5 (owner C6 = A): one quiet line for a phone that signed in rather than paired.
-        if (ui.pairingHint && ui.mode == AuthMode.Password) {
+        if (ui.pairingLine) {
             Text(PAIRING_HINT, color = t.faint, style = loginText(12f, lineHeight = 1.6f), modifier = Modifier.testTag(LoginTags.PairingHint))
         }
         Spacer(Modifier.height(if (compact) 18.dp else 22.dp))
@@ -1377,7 +1380,7 @@ private fun RetroLogin(ui: LoginUi) {
         MonoText(hint, t.faint, fontSize = 11.5.sp)
         feedback?.let { (text, color) -> MonoText(text, color, Modifier.politeLiveRegion(), fontSize = 12.5.sp) }
         // PK-5 (owner C6 = A): one quiet line for a phone that signed in rather than paired.
-        if (ui.pairingHint && ui.mode == AuthMode.Password) {
+        if (ui.pairingLine) {
             MonoText(PAIRING_HINT, t.faint, Modifier.testTag(LoginTags.PairingHint), fontSize = 11.5.sp)
         }
     }

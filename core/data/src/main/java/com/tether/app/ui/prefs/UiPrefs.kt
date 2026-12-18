@@ -254,18 +254,28 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) : 
         }
     }
 
-    /** PK-4: the passkey offer's state for [origin]; an unreadable store is no record (the offer's defaults). */
-    override suspend fun passkeyOffer(origin: String): PasskeyOfferState = runCatching {
+    /**
+     * PK-4: the passkey offer's state for [origin]; an unreadable store is no record (the offer's defaults).
+     * r3 (security Low 3): a cancelled caller stays cancelled.
+     */
+    override suspend fun passkeyOffer(origin: String): PasskeyOfferState = try {
         PasskeyOfferState.allFromJson(data.first()[Keys.passkeyOfferByOriginJson])[origin]
-    }.getOrNull() ?: PasskeyOfferState()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } ?: PasskeyOfferState()
 
-    /** PK-4: a refused write only costs persistence (kept in memory for this process, as every write). */
+    /** PK-4: a refused write only costs persistence (kept in memory for this process, as every write); a cancellation is rethrown. */
     override suspend fun setPasskeyOffer(origin: String, state: PasskeyOfferState) {
-        runCatching {
+        try {
             save { prefs ->
                 val all = PasskeyOfferState.allFromJson(prefs[Keys.passkeyOfferByOriginJson]) + (origin to state)
                 prefs[Keys.passkeyOfferByOriginJson] = PasskeyOfferState.allToJson(all)
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
         }
     }
 

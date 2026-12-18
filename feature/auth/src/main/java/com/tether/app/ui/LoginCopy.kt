@@ -166,7 +166,7 @@ fun loginErrorCopy(result: LoginResult, usernameHint: Boolean = false): String? 
     is LoginResult.RateLimited -> serverText(result.message, "Too many attempts. Try again in a few minutes.")
     is LoginResult.PasswordDisabled ->
         serverText(result.message, "Password sign-in is turned off for this console.") +
-            " Pair this device with a code instead."
+            " $PAIR_INSTEAD"
     is LoginResult.Unreachable -> serverText(result.message, "Could not reach the server.")
     is LoginResult.VersionMismatch -> versionCopy(result.incompatibility)
 }
@@ -221,7 +221,7 @@ fun validateAttempt(
     baseUrl.isBlank() -> "Enter the server URL."
     mode == AuthMode.Pairing && code.isBlank() -> "Enter the pairing code from your browser."
     mode == AuthMode.Password && requirements?.passwordLoginEnabled == false ->
-        "Password sign-in is turned off for this console. Pair this device with a code instead."
+        "Password sign-in is turned off for this console. $PAIR_INSTEAD"
     mode == AuthMode.Password && requirements?.usernameRequired == true && username.isBlank() -> "Enter your username."
     mode == AuthMode.Password && password.isEmpty() -> "Enter the password."
     else -> null
@@ -237,7 +237,10 @@ const val PASSKEY_CONTINUE = "Continue with passkey"
  * PK-5 (owner C6 = A): the one quiet line on the ended-sign-in screen for a phone that signed in rather
  * than paired. A paired phone never has to sign in again; a signed-in one does when its sign-in ends.
  */
-const val PAIRING_HINT = "Pair this phone with a code from your browser to stay signed in."
+const val PAIRING_HINT = "Pair this device with a code from your browser to stay signed in."
+
+/** The sentence the password-off copies end on; where it already shows, [PAIRING_HINT] does not repeat it. */
+const val PAIR_INSTEAD = "Pair this device with a code instead."
 
 /**
  * PK-5: the ended-sign-in screen ([SignedOutReason.SessionExpired]) puts the passkey first when one is
@@ -252,3 +255,11 @@ fun passkeyFirst(reason: SignedOutReason?, passkeyOffered: Boolean): Boolean =
  */
 fun pairingHintShown(reason: SignedOutReason?, paired: Boolean): Boolean =
     reason == SignedOutReason.SessionExpired && !paired
+
+/**
+ * PK-5 r3: where the screen draws [PAIRING_HINT] ([hint] = [pairingHintShown]): on the password path
+ * only, and not where the screen already says to pair ([PAIR_INSTEAD]: password sign-in is off, or the
+ * server's [error] said so).
+ */
+fun pairingLineShown(hint: Boolean, mode: AuthMode, passwordEnabled: Boolean, error: String?): Boolean =
+    hint && mode == AuthMode.Password && passwordEnabled && error?.contains(PAIR_INSTEAD) != true

@@ -9,9 +9,11 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tether.app.client.CredentialManagerPasskeys
 import com.tether.app.client.TetherClient
 import com.tether.app.client.serverOrigin
@@ -40,7 +42,9 @@ import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.prefs.PasskeyOfferStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PK-4: after a password sign-in, offer to add a passkey on this phone (the web's PK-1 offer,
@@ -87,7 +91,7 @@ data class PasskeyOfferPanel(val busy: Boolean = false, val line: String? = null
  */
 class PasskeyOfferModel(
     private val source: DeviceSecuritySource,
-    private val authenticator: PasskeyAuthenticator,
+    authenticator: PasskeyAuthenticator,
     private val store: PasskeyOfferStore,
     private val scope: CoroutineScope,
     private val label: String = PasskeyOfferCopy.DEFAULT_LABEL,
@@ -95,6 +99,13 @@ class PasskeyOfferModel(
 ) {
     var panel by mutableStateOf<PasskeyOfferPanel?>(null)
         private set
+
+    /**
+     * This activity's Credential Manager: the host sets it again after a rotation (the model outlives the
+     * activity, [PasskeyOfferHolder]); a ceremony already running keeps the one it started with.
+     */
+    var authenticator: PasskeyAuthenticator = authenticator
+        internal set
 
     /** The origin the panel on screen is for. */
     private var origin: String? = null
@@ -105,7 +116,10 @@ class PasskeyOfferModel(
      * the method, the phone and the stored state already allow an offer.
      */
     suspend fun consider(method: SignInMethod?, origin: String?) {
-        if (method != SignInMethod.Password || this.origin != origin) close()
+        // r3 (security Low 1): only the question closes when the sign-in changes. A ceremony running and
+        // the line it ended on are about this phone, not the sign-in: an Orphaned passkey is always reported.
+        val asking = panel?.let { !it.busy && it.line == null } ?: false
+        if (asking && (method != SignInMethod.Password || this.origin != origin)) close()
         if (panel != null) return
         if (method == SignInMethod.Passkey && origin != null) {
             val state = store.passkeyOffer(origin)
@@ -122,21 +136,28 @@ class PasskeyOfferModel(
         panel = PasskeyOfferPanel()
     }
 
-    /** "Add passkey": the ceremony, then the state for its outcome, then the line (a closed prompt just closes). */
+    /**
+     * "Add passkey": the ceremony, then the state for its outcome, then the line (a closed prompt just
+     * closes). r3 (security Low 2): [scope] outlives a rotation ([PasskeyOfferHolder]), and once the
+     * ceremony has an outcome its state is written even if that scope is cancelled meanwhile.
+     */
     fun add() {
         val o = origin ?: return
         val shown = panel ?: return
         if (shown.busy || shown.line != null) return
         panel = shown.copy(busy = true)
+        val passkeys = authenticator
         scope.launch {
             val outcome = try {
-                PasskeyRegistration.register(source, authenticator, o, label, current = { r -> r.origin == null || r.origin == o })
+                PasskeyRegistration.register(source, passkeys, o, label, current = { r -> r.origin == null || r.origin == o })
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 PasskeyRegistered.Failed
             }
-            store.setPasskeyOffer(o, PasskeyOfferRules.after(store.passkeyOffer(o), outcome, now()))
+            withContext(NonCancellable) {
+                store.setPasskeyOffer(o, PasskeyOfferRules.after(store.passkeyOffer(o), outcome, now()))
+            }
             if (origin != o) return@launch
             panel = when (outcome) {
                 is PasskeyRegistered.Added -> PasskeyOfferPanel(line = PasskeyOfferCopy.ADDED)
@@ -189,14 +210,28 @@ fun PasskeyOfferHost(client: TetherClient, store: PasskeyOfferStore, passkeys: P
         val activity = context.findActivity()
         CredentialManagerPasskeys { activity }
     }
-    val scope = rememberCoroutineScope()
     val label = remember { Build.MODEL?.takeIf { it.isNotBlank() } ?: PasskeyOfferCopy.DEFAULT_LABEL }
-    val model = remember(client, store, authenticator) { PasskeyOfferModel(client.deviceSecurity, authenticator, store, scope, label) }
+    // r3 (security Low 2): the model and its ceremony live in a ViewModel, so a rotation neither cancels
+    // the ceremony nor loses its outcome or the panel; only the Credential Manager is this activity's.
+    val holder: PasskeyOfferHolder = viewModel()
+    val model = holder.model(client, store, label)
+    model.authenticator = authenticator
     val method by client.signInMethod.collectAsStateWithLifecycle()
     val serverUrl by client.serverUrl.collectAsStateWithLifecycle()
     val origin = serverOrigin(serverUrl)
     LaunchedEffect(model, method, origin) { model.consider(method, origin) }
     PasskeyOfferDialog(model)
+}
+
+/**
+ * The offer's [PasskeyOfferModel] for this activity, kept across a rotation; its ceremonies run in
+ * [viewModelScope]. One client per process, so the first one the host passes stays.
+ */
+class PasskeyOfferHolder : ViewModel() {
+    private var model: PasskeyOfferModel? = null
+
+    fun model(client: TetherClient, store: PasskeyOfferStore, label: String): PasskeyOfferModel =
+        model ?: PasskeyOfferModel(client.deviceSecurity, PasskeyAuthenticator.None, store, viewModelScope, label).also { model = it }
 }
 
 /** The offer as a modal over the console. */
