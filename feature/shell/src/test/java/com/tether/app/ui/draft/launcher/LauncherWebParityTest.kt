@@ -98,7 +98,7 @@ class LauncherWebParityTest : LauncherDesignBase() {
 
     @Test fun theNameCellSaysSessionNameAndTheWebsPlaceholder() {
         showWith(build())
-        assertEquals("SESSION NAME", textOf(DraftComposerTags.NameRow).substringBefore("Leave"))
+        assertEquals("Session name", textOf(DraftComposerTags.NameRow).substringBefore("Leave"))
         assertTrue(textOf(DraftComposerTags.NameRow).contains("Leave empty to name it automatically"))
     }
 
