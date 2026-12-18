@@ -1881,8 +1881,6 @@ class RealTetherClient(
         failedInterruptsState.value = emptyMap()
         synchronized(lock) { steerSessions.clear() }
         queueSteerStatesFlow.value = emptyMap()
-        backgroundStopRepliesFlow.value = BackgroundStopReplies(backgroundStopRepliesFlow.value.epoch + 1)
-        restartEngineRepliesFlow.value = RestartReplies(restartEngineRepliesFlow.value.epoch + 1)
         requestedGitFileDiffs.clear()
         sidebarSync.clear()
         createdState.value = null
@@ -4061,6 +4059,9 @@ class RealTetherClient(
             workspaceRootState.value = message.workspaceRoot
             hiddenAgentSessionCountState.value = message.hiddenAgentSessionCount
             serverProtocolVersionState.value = message.protocolVersion
+            // A reply cannot arrive on a new socket: both reply maps start over at every hello (use-tether.ts:1194-1197).
+            backgroundStopRepliesFlow.value = BackgroundStopReplies(backgroundStopRepliesFlow.value.epoch + 1)
+            restartEngineRepliesFlow.value = RestartReplies(restartEngineRepliesFlow.value.epoch + 1)
             handshakeDone = true
             handshakeAt = clock()
             // W7 H1 (R-N3): the link is READY: from here a quiet link is probed while the app is in front.
