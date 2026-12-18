@@ -147,15 +147,16 @@ class JournalMirrorTest {
         m.recordTurnDetails(
             origin,
             "s1",
-            mapOf("t0" to (0 to obj("""{"turnId":"t0","blocks":["a"]}""")), "t1" to (1 to obj("""{"turnId":"t1","blocks":["b"]}"""))),
+            mapOf("t0" to (0 to obj("""{"turnId":"t0","status":"done","blocks":["a"]}""")), "t1" to (1 to obj("""{"turnId":"t1","blocks":["b"]}"""))),
         )
         m.flush()
         assertEquals(setOf("t0", "t1"), loaded().details.keys)
         // A new base that keeps t0 trimmed (the caller says which details stay useful).
-        m.recordState(origin, "s1", 12, 1, state("next"), keepTurnIds = setOf("t0"))
+        // v184: the kept body must still be the final body of its stub (both done).
+        m.recordState(origin, "s1", 12, 1, obj("""{"tetherSessionId":"s1","marker":"next","turnsById":{"t0":{"turnId":"t0","status":"done"}},"turnOrder":["t0"]}"""), keepTurnIds = setOf("t0"))
         m.flush()
         assertEquals(setOf("t0"), loaded().details.keys)
-        assertEquals(obj("""{"turnId":"t0","blocks":["a"]}"""), loaded().details["t0"])
+        assertEquals(obj("""{"turnId":"t0","status":"done","blocks":["a"]}"""), loaded().details["t0"])
     }
 
     @Test
