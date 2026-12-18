@@ -268,9 +268,9 @@ H = {
     "hooks/use-draft-composer.ts": ("DONE", "DraftStore.kt::class |object ", ""),
     "hooks/use-keyboard-inset.ts": ("DONE", "KeyboardInset.kt::fun ", ""),
     "hooks/use-menu-placement.ts": ("DONE", "Select.kt::[Pp]opup|DropdownMenu|fun ", ""),
-    "hooks/use-paired-devices.ts": ("DONE", "DevicesModel.kt::class |object ", ""),
+    "hooks/use-paired-devices.ts": ("DONE", "DeviceSecurity.kt::const val PAIR_PATH", ""),
     "hooks/use-push-notifications.ts": ("DONE", "PushRegistrar.kt::class PushRegistrar", ""),
-    "hooks/use-sign-in-security.ts": ("PARTIAL", "DevicesModel.kt::class |object ", "L7"),  # sessions/passkeys yes; activity + lockouts absent
+    "hooks/use-sign-in-security.ts": ("PARTIAL", "RealTetherClient.kt::override suspend fun listSignInSessions", "L7"),  # sessions/passkeys yes; activity + lockouts absent
     "hooks/use-browser.ts": ("DONE", "BrowserChannel.kt::class |object ", ""),
     "hooks/use-answer-reopen.ts": ("DONE", "ApprovalModel.kt::[Rr]eopen|fun ", ""),
     "hooks/use-autosize-textarea.ts": ("N/A", None, ""),
@@ -387,7 +387,7 @@ F = {
     "v145 overview console items (client_ip_ask / client_ip_warning)": ("Overview shows the client-IP ask/warning items (#258)", "PARTIAL", "Overview.kt::client_ip_ask", "L7"),
     "v147 QueuedMessage.held / heldReason": ("held rows (hold mode) and why", None, "QueueWait.kt::message.held && message.heldReasonValue", ""),
     "v148 task_completed.summary / outputFile": ("task summary + output file on the task card (fold stores them, FoldBackground.kt:165; no UI reads task summary/outputFile; web: tool-card.tsx:177-178 facts, subagent-runs.tsx:552 \"Output file\", step-sheet.tsx:133 Copy path)", "PARTIAL", "FoldBackground.kt::outputFile|summary", "L5"),
-    "v149 message_session notice kind": ("one Tether session messaging another (queue notice)", None, "HandoverAttribution.kt::block\\[\"from\"\\] as\\? JsObj", ""),
+    "v149 message_session notice kind": ("one Tether session messaging another: queue label read (QueueWait.kt:389 \"From <name>\"); transcript \"<name> · agent\" attribution on a peer message (web chat-view.tsx:647-661) has no Android UI (HandoverAttribution.kt:26-41 returns null for it)", "PARTIAL", "QueueWait.kt::\"From \\$name\"", "L3"),
     "v151 handover-request.successor + handover-cancel": ("handover with different settings; stop handover", None, "RealTetherClient.kt::ClientMessage.HandoverRequest\\(sessionId, successor", ""),
     "v152 AgentSession.nameGenerated": ("generated-name flag on the session row", None, "SidebarOrder.kt::nameGenerated\"\\] == JsBool.TRUE", ""),
     "v153 claudeWrapperLogPath": ("server setting: Claude wrapper log path", None, "ServerSettingsModel.kt::claudeWrapperLogPath", "L6"),

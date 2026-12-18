@@ -1203,7 +1203,7 @@
    "behavior": "Paired devices data",
    "android": "DONE",
    "task": "T10.4",
-   "evidence": "feature/settings/ui/settings/DevicesModel.kt:43"
+   "evidence": "core/net/client/DeviceSecurity.kt:245"
   },
   {
    "kind": "hook/helper",
@@ -1219,7 +1219,7 @@
    "behavior": "Passkeys/sessions data",
    "android": "PARTIAL",
    "task": "L7",
-   "evidence": "feature/settings/ui/settings/DevicesModel.kt:43"
+   "evidence": "core/net/client/RealTetherClient.kt:2836"
   },
   {
    "kind": "hook/helper",
@@ -3320,10 +3320,10 @@
   {
    "kind": "field",
    "artifact": "v149 message_session notice kind",
-   "behavior": "one Tether session messaging another (queue notice)",
-   "android": "DONE",
-   "task": "—",
-   "evidence": "feature/chat/ui/chat/ChatItems.kt:382 (consumer; value at feature/chat/ui/chat/HandoverAttribution.kt:33)"
+   "behavior": "one Tether session messaging another: queue label read (QueueWait.kt:389 \"From <name>\"); transcript \"<name> · agent\" attribution on a peer message (web chat-view.tsx:647-661) has no Android UI (HandoverAttribution.kt:26-41 returns null for it)",
+   "android": "PARTIAL",
+   "task": "L3",
+   "evidence": "core/reducer/protocol/helpers/QueueWait.kt:393"
   },
   {
    "kind": "field",

@@ -26,7 +26,7 @@
 | client-msg | 93 | 7 | 2 | 83 | 1 |
 | server-msg | 56 | 2 | 3 | 51 | 0 |
 | event | 78 | 0 | 0 | 78 | 0 |
-| field | 36 | 12 | 6 | 18 | 0 |
+| field | 36 | 12 | 7 | 17 | 0 |
 | **total** | **445** | | | | |
 
 ## component
@@ -197,9 +197,9 @@
 | `hooks/use-draft-composer.ts` | Per-session drafts (tether:draft:*) | DONE | T7.1 | core/data/ui/prefs/DraftStore.kt:68 |
 | `hooks/use-keyboard-inset.ts` | Soft-keyboard inset handling | DONE | T7.1 | core/designsystem/ui/components/KeyboardInset.kt:25 |
 | `hooks/use-menu-placement.ts` | Popover placement | DONE | T3.3 | core/designsystem/ui/components/Select.kt:85 |
-| `hooks/use-paired-devices.ts` | Paired devices data | DONE | T10.4 | feature/settings/ui/settings/DevicesModel.kt:43 |
+| `hooks/use-paired-devices.ts` | Paired devices data | DONE | T10.4 | core/net/client/DeviceSecurity.kt:245 |
 | `hooks/use-push-notifications.ts` | Web push subscription (browser) — native equivalent is FCM | DONE | T12.2 | app/push/PushRegistrar.kt:67 |
-| `hooks/use-sign-in-security.ts` | Passkeys/sessions data | PARTIAL | L7 | feature/settings/ui/settings/DevicesModel.kt:43 |
+| `hooks/use-sign-in-security.ts` | Passkeys/sessions data | PARTIAL | L7 | core/net/client/RealTetherClient.kt:2836 |
 | `hooks/use-browser.ts` | Browser pane client | DONE | T8.6 | core/net/client/BrowserChannel.kt:43 |
 | `lib/format.ts` | Formatters (tokens, cost, durations, paths) | DONE | T2.2 | core/designsystem/ui/util/Format.kt:11 |
 | `lib/model-picker.mjs (+model-id, model-browser-view)` | Model catalog/labels, looksLikeModelId, /model passthrough | DONE | T2.2 | core/reducer/protocol/helpers/ModelPicker.kt:21 |
@@ -482,7 +482,7 @@
 | `v145 overview console items (client_ip_ask / client_ip_warning)` | Overview shows the client-IP ask/warning items (#258) | PARTIAL | L7 | core/protocol/protocol/model/Overview.kt:191 |
 | `v147 QueuedMessage.held / heldReason` | held rows (hold mode) and why | DONE | — | feature/chat/ui/chat/ComposerParts.kt:543 (consumer; value at core/reducer/protocol/helpers/QueueWait.kt:400) |
 | `v148 task_completed.summary / outputFile` | task summary + output file on the task card (fold stores them, FoldBackground.kt:165; no UI reads task summary/outputFile; web: tool-card.tsx:177-178 facts, subagent-runs.tsx:552 "Output file", step-sheet.tsx:133 Copy path) | PARTIAL | L5 | core/reducer/protocol/fold/FoldBackground.kt:165 |
-| `v149 message_session notice kind` | one Tether session messaging another (queue notice) | DONE | — | feature/chat/ui/chat/ChatItems.kt:382 (consumer; value at feature/chat/ui/chat/HandoverAttribution.kt:33) |
+| `v149 message_session notice kind` | one Tether session messaging another: queue label read (QueueWait.kt:389 "From <name>"); transcript "<name> · agent" attribution on a peer message (web chat-view.tsx:647-661) has no Android UI (HandoverAttribution.kt:26-41 returns null for it) | PARTIAL | L3 | core/reducer/protocol/helpers/QueueWait.kt:393 |
 | `v151 handover-request.successor + handover-cancel` | handover with different settings; stop handover | DONE | — | feature/shell/ui/MainShell.kt:603 (consumer; value at core/net/client/RealTetherClient.kt:6587) |
 | `v152 AgentSession.nameGenerated` | generated-name flag on the session row | DONE | — | core/reducer/protocol/helpers/SidebarOrder.kt:301 (consumer; value at core/reducer/protocol/helpers/SidebarOrder.kt:301) |
 | `v153 claudeWrapperLogPath` | server setting: Claude wrapper log path | MISSING | L6 | none: grep -E 'claudeWrapperLogPath' = 0 hits in all main sources |
