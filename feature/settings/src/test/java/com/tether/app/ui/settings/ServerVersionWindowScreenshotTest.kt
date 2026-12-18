@@ -29,6 +29,9 @@ enum class ServerVersionShot(val id: String, val state: ServerUpdateState, val o
     WindowAhead("server-version-window-ahead", ServerUpdateStates.ahead, open = true),
     WindowNotes("server-version-window-notes", ServerUpdateStates.currentWithNotes, open = true),
     WindowOldServer("server-version-window-old-server", ServerUpdateStates.upToDate, open = true),
+    WindowRunning("server-version-window-running", ServerUpdateStates.running, open = true),
+    WindowDone("server-version-window-done", ServerUpdateStates.done, open = true),
+    WindowFailed("server-version-window-failed", ServerUpdateStates.failed, open = true),
     RowUpToDate("server-version-row-up-to-date", ServerUpdateStates.currentWithNotes, open = false),
     RowAvailable("server-version-row-available", ServerUpdateStates.available, open = false),
 }
@@ -44,7 +47,7 @@ class ServerVersionWindowPhoneScreenshotTest(private val shot: ServerVersionShot
             TetherTheme(skin.mode) {
                 CompositionLocalProvider(LocalReducedMotion provides true, LocalSettingsRowsStack provides false) {
                     Box(Modifier.fillMaxSize().background(LocalTetherTokens.current.mineral).padding(16.dp)) {
-                        ServerUpdateRows(shot.state, narrow = true, windowOpen = shot.open)
+                        ServerUpdateRows(shot.state, narrow = true, windowOpen = shot.open, now = { 120_000L })
                     }
                 }
             }

@@ -86,3 +86,11 @@ as "available" or "unavailable", never by the dot colour alone. 1.3× font-scale
 and `LinksPopoverShortScreenTest`.
 
 The diff is a review aid, not a gate (PLAN §5.3). The pixel gate is `verifyRoborazziDebug`.
+
+## Login, update window, launcher (L1b, run tether-android-parity-20261218)
+
+`login-studio-phone.png` (brand band on `--bg-rail` with `--ink-strong` text, empty password field), `update-menu-studio-phone.png`
+(the Menu's red dot and the version row with its circle; no banner), `update-window-{update,running,done,failed}-studio-phone.png`
+(one window carries every state), `launcher-studio-phone.png` (subtitle kept, "N configured" caption, labelled Attach file, Session name,
+ON/OFF isolation token, no readiness line) are the app goldens after the web-parity rows D1-08..D1-12 and D1-22..D1-29. The web
+references are RUN/captures/l0/web (01, 04, 57-*). Differences kept: the update window's Done key reads "Done" (there is no page to reload in the app).

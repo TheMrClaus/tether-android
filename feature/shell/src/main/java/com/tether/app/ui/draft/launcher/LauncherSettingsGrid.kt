@@ -246,7 +246,7 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CellLabel(cell.label)
             val valueRow: @Composable () -> Unit = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.then(if (cell.state != null) Modifier.fillMaxWidth() else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         cell.value,
                         color = if (cell.danger) t.danger else t.white,
