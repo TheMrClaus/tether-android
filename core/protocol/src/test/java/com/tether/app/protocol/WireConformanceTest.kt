@@ -144,16 +144,20 @@ class WireConformanceTest {
     fun checkedInListsEqualTheParityMatrix() {
         assertTrue("matrix missing at ${matrixFile.absolutePath}", matrixFile.isFile)
         val rows = TetherJson.parseToJsonElement(matrixFile.readText()).jsonObject["rows"]!!.jsonArray
-        fun kind(k: String) = rows.map { it.jsonObject }.filter { it.str("kind") == k }.map { it.str("artifact")!! }.toSet()
-        // The matrix is re-baselined at tether 29537e0 (PROTOCOL 143) and so lists every type; the corpus
-        // (and SINCE_PARITY_BASE_*) stays at 887c222 — see TRACKER.md PARITY_BASE.
-        assertEquals(kind("server-msg"), WireTypeLists.SERVER_TYPES - WireTypeLists.SINCE_MATRIX_SERVER)
-        // The exception must not outlive its reason: once the matrix is rebuilt past v143 (or simply lists one of these
-        // types) the types belong in the equality above, and SINCE_MATRIX_SERVER must be emptied.
+        fun rowsOf(k: String) = rows.map { it.jsonObject }.filter { it.str("kind") == k }
+        fun kind(k: String) = rowsOf(k).map { it.str("artifact")!! }.toSet()
+        // The matrix is re-baselined at tether 191 (PR #38): it lists every web type, including ones the Android app has not
+        // implemented (server 56 rows / 54 listed, client 93 rows / 86 listed). So: every type the app lists is a matrix row,
+        // and every matrix row the app does not list is not marked DONE (an honest gap, not an unlisted implementation).
         val protocolVersion = TetherJson.parseToJsonElement(matrixFile.readText()).jsonObject["protocolVersion"]!!.jsonPrimitive.int
-        assertTrue("the matrix was rebuilt (PROTOCOL $protocolVersion): empty WireTypeLists.SINCE_MATRIX_SERVER", protocolVersion <= 143)
-        assertEquals("matrix.json now lists these: empty SINCE_MATRIX_SERVER", emptySet<String>(), WireTypeLists.SINCE_MATRIX_SERVER.intersect(kind("server-msg")))
-        assertEquals(kind("client-msg"), WireTypeLists.CLIENT_TYPES - WireTypeLists.SINCE_MATRIX_CLIENT)
+        assertTrue("matrix baseline moved back (PROTOCOL $protocolVersion)", protocolVersion >= 191)
+        assertEquals("the exceptions are emptied at the 191 baseline", emptySet<String>(), WireTypeLists.SINCE_MATRIX_SERVER + WireTypeLists.SINCE_MATRIX_CLIENT)
+        for ((k, listed) in listOf("server-msg" to WireTypeLists.SERVER_TYPES, "client-msg" to WireTypeLists.CLIENT_TYPES)) {
+            val artifacts = kind(k)
+            assertEquals("$k types the app lists but the matrix has no row for", emptySet<String>(), listed - artifacts)
+            val unlistedDone = rowsOf(k).filter { it.str("artifact") !in listed && it.str("android") == "DONE" }.map { it.str("artifact") }
+            assertEquals("$k rows marked DONE that WireTypeLists does not list", emptyList<String?>(), unlistedDone)
+        }
     }
 
     /** Optional: parse the live TS unions when TETHER_PROTOCOL_TS names lib/protocol.ts. */

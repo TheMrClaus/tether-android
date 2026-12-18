@@ -74,13 +74,13 @@ object WireTypeLists {
      */
     val SINCE_PARITY_BASE_SERVER: Set<String> = setOf("supervisor_status", "queue_steer_result", "browser_profiles", "git-status", "git-branches", "git-hunks", "git-result", "account-usage")
     /**
-     * Server types newer than docs/parity/matrix.json, which is generated at tether 29537e0 (PROTOCOL 143) and so lacks the v144
-     * `server-settings-result`; it joins the matrix when the matrix is rebuilt at a newer base (the S0 corpus slice).
+     * Server types newer than docs/parity/matrix.json: none since the matrix was re-baselined at PROTOCOL 191 (PR #38); the hook
+     * stays for the next lag.
      */
-    val SINCE_MATRIX_SERVER: Set<String> = setOf("server-settings-result", "supervisor_status", "queue_steer_result", "browser_profiles", "git-status", "git-branches", "git-hunks", "git-result", "account-usage")
+    val SINCE_MATRIX_SERVER: Set<String> = emptySet()
 
     val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions")
 
-    /** Client types newer than docs/parity/matrix.json (PROTOCOL 143): the v165 `queue-steer`. */
-    val SINCE_MATRIX_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions")
+    /** Client types newer than docs/parity/matrix.json: none at PROTOCOL 191; the hook stays. */
+    val SINCE_MATRIX_CLIENT: Set<String> = emptySet()
 }
