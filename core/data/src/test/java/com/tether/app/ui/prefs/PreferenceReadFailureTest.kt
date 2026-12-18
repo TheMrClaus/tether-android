@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -81,5 +82,32 @@ class PreferenceReadFailureTest {
     fun aCorruptionReadWithoutTheHandlerIsStillTheDefaultsToTheReader() = runBlocking {
         val prefs = UiPrefs.on(UnreadableStore(CorruptionException("unreadable")))
         assertEquals(TetherPreferences.Default, prefs.preferences.first())
+    }
+
+    /** A store that never answers: every read and write waits until its caller is cancelled. */
+    private class StuckStore : DataStore<Preferences> {
+        val entered = java.util.concurrent.CountDownLatch(2)
+        override val data: Flow<Preferences> = flow {
+            entered.countDown()
+            kotlinx.coroutines.awaitCancellation()
+        }
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            entered.countDown()
+            kotlinx.coroutines.awaitCancellation()
+        }
+    }
+
+    /** W121 PK-A r3 (security Low 3): the passkey offer's read and write never swallow their caller's cancellation. */
+    @Test
+    fun aCancelledPasskeyOfferReadOrWriteStaysCancelled() = runBlocking {
+        val store = StuckStore()
+        val prefs = UiPrefs.on(store)
+        val carriedOn = java.util.concurrent.atomic.AtomicInteger()
+        val read = launch(Dispatchers.Default) { prefs.passkeyOffer(a); carriedOn.incrementAndGet() }
+        val write = launch(Dispatchers.Default) { prefs.setPasskeyOffer(a, PasskeyOfferState(quiet = true)); carriedOn.incrementAndGet() }
+        assertTrue("both reached the store", store.entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        read.cancelAndJoin()
+        write.cancelAndJoin()
+        assertEquals("a cancelled caller does not carry on", 0, carriedOn.get())
     }
 }

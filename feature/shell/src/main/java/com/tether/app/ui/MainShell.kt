@@ -379,7 +379,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // outlives the dialog as the web's mounted `<dialog>` does. Each call goes to the server shown.
     val usageScope = rememberCoroutineScope()
     val usageOrigin: () -> String? = { com.tether.app.client.serverOrigin(vm.client.serverUrl.value) }
-    val accounts = remember(vm) { com.tether.app.ui.usage.UsageAccountsState(usageScope, { vm.client.usage }, usageOrigin) }
+    // AND-USG (GH #346): the server's `account-usage` frames move the page (and the launcher cards) on their own.
+    val accountUsageFrames = vm.client.accountUsageFrames.collectAsStateWithLifecycle()
+    val accounts = remember(vm) { com.tether.app.ui.usage.UsageAccountsState(usageScope, { vm.client.usage }, usageOrigin, { accountUsageFrames.value }) }
     val codexReset = remember(vm) { com.tether.app.ui.usage.CodexResetState(usageScope, { vm.client.usage }, usageOrigin) }
     val claudeReset = remember(vm) { com.tether.app.ui.usage.ClaudeResetState(usageScope, { vm.client.usage }, usageOrigin) }
     val sessionControls by vm.client.sessionControls.collectAsStateWithLifecycle()

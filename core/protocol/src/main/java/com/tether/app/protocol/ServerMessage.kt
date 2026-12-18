@@ -467,6 +467,23 @@ sealed interface ServerMessage {
     /** v154 `supervisor_status`: the agent supervisor is [state] "down" or "up" (any other value is carried, acted on by none). */
     data class SupervisorStatus(val state: String) : ServerMessage
 
+    /**
+     * v191 `account-usage` (GH #346): one account's stored plan-limit reading changed; broadcast to every client.
+     * [id] is the account's id as GET /api/usage/accounts lists it ("default" or a managed account's id), [readingId]
+     * the reading's identity, [at] its stamp (ms). [provider] "claude" | "codex" and [source] are codes, only compared.
+     * [windows] is the `AccountUsageWindows` object as sent; null = every window has reset (or none was readable).
+     */
+    data class AccountUsage(
+        val provider: String,
+        val id: String,
+        val readingId: String,
+        val at: Long,
+        val source: String? = null,
+        val rateLimited: Boolean = false,
+        val cooldownUntil: Long? = null,
+        val windows: JsonObject? = null,
+    ) : ServerMessage
+
     // ---- v131 Overview feed (opt-in; see model/Overview.kt) ---------------------------
 
     /**
@@ -1133,6 +1150,18 @@ private object ServerDecoders {
             )
         },
         "supervisor_status" to { r -> ServerMessage.SupervisorStatus(r.str("state")) },
+        "account-usage" to { r ->
+            ServerMessage.AccountUsage(
+                provider = r.str("provider"),
+                id = r.str("id"),
+                readingId = r.str("readingId"),
+                at = r.long("at"),
+                source = r.o.str("source"),
+                rateLimited = r.o.boolTrue("rateLimited"),
+                cooldownUntil = r.o.long("cooldownUntil"),
+                windows = r.o.obj("windows"),
+            )
+        },
         "overview-snapshot" to { r ->
             ServerMessage.OverviewSnapshot(
                 feedId = r.str("feedId"),

@@ -89,6 +89,7 @@ import com.tether.app.client.SignInRequirements
 import com.tether.app.client.SignedOutReason
 import com.tether.app.client.TetherClient
 import com.tether.app.ui.components.InputWellStyle
+import com.tether.app.ui.components.KeyClass
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.KeyState
 import com.tether.app.ui.components.StatusDot
@@ -128,6 +129,12 @@ object LoginTags {
     const val Passkey = "login-passkey"
     const val PasskeyOr = "login-passkey-or"
     const val PasskeyNeedsHttps = "login-passkey-needs-https"
+
+    /** PK-5: the ended-sign-in screen's one quiet pairing line ([PAIRING_HINT]). */
+    const val PairingHint = "login-pairing-hint"
+
+    /** PK-5: Studio's password submit key ("Open workspace"). */
+    const val Submit = "login-submit"
     const val Connection = "login-connection"
 
     /** The brand panel's "Private by design" line (studio-login.tsx `.brandFooter`). */
@@ -187,6 +194,12 @@ class LoginUi(
     val passkeyAutofill: CredentialRequestData? = null,
     /** use-login-flow.ts `lastAttempt`: the kind of the latest sign-in that went out. */
     val lastAttempt: LoginAttempt? = null,
+    /** PK-5: the server ended the sign-in ([SignedOutReason.SessionExpired]): the passkey key says "Continue". */
+    val expired: Boolean = false,
+    /** PK-5: the passkey leads ([passkeyFirst]): its key is the one primary action, the password key secondary. */
+    val passkeyFirst: Boolean = false,
+    /** PK-5 (owner C6 = A): show [PAIRING_HINT] ([pairingHintShown]). */
+    val pairingHint: Boolean = false,
 ) {
     /**
      * studio-login.tsx:43 `passwordRefused = flow.phase === "error" && flow.lastAttempt === "password"`:
@@ -203,6 +216,9 @@ class LoginUi(
 
     /** Web `passwordLoginEnabled`: on unless the probe said off. */
     val passwordEnabled: Boolean get() = requirements?.passwordLoginEnabled != false
+
+    /** PK-5 r3: [PAIRING_HINT] is on screen ([pairingLineShown]). */
+    val pairingLine: Boolean get() = pairingLineShown(pairingHint, mode, passwordEnabled, error)
 }
 
 /**
@@ -256,6 +272,7 @@ fun LoginScreen(
     }
     val scope = rememberCoroutineScope()
     val signedOutReason by client.signedOutReason.collectAsStateWithLifecycle()
+    val signedOutPaired by client.signedOutPaired.collectAsStateWithLifecycle()
     val serverUrl by client.serverUrl.collectAsStateWithLifecycle()
 
     var mode by rememberSaveable {
@@ -573,7 +590,7 @@ fun LoginScreen(
         code = code,
         phase = phase,
         error = error,
-        notice = passkeyNotice ?: logoutNotice ?: signedOutReason?.let(::signedOutCopy),
+        notice = passkeyNotice ?: logoutNotice ?: signedOutReason?.let { signedOutCopy(it, passkeyOffered) },
         requirements = requirements,
         probeFailed = probeFailed,
         probing = probing,
@@ -604,6 +621,9 @@ fun LoginScreen(
         onPasskey = ::passkey,
         passkeyAutofill = autofill?.takeIf { passkeyOffered && it.url == baseUrl.trim() }?.data,
         lastAttempt = lastAttempt,
+        expired = signedOutReason == SignedOutReason.SessionExpired,
+        passkeyFirst = passkeyFirst(signedOutReason, passkeyOffered),
+        pairingHint = pairingHintShown(signedOutReason, signedOutPaired),
     )
     when (surface) {
         LoginSurface.Studio -> StudioLogin(ui)
@@ -652,7 +672,7 @@ private class AttemptOrder {
 }
 
 /** The activity hosting [this] context, or null (Credential Manager needs it for its prompt). */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
@@ -1095,23 +1115,19 @@ private fun StudioFormPanel(ui: LoginUi, narrowViewport: Boolean) {
     }
 }
 
-/** The primary key's legend colour, for a trailing icon drawn beside it. */
-@Composable
-private fun primaryInk(enabled: Boolean): Color =
-    resolveKey(LocalTetherTokens.current, KeyClasses.ButtonPrimary, if (enabled) KeyState.Rest else KeyState.Disabled, layout = currentLayoutClass()).ink
-
 /**
  * `.submitButton`: `padding: 10px 16px`, the legend left and the 17px arrow right. Its `min-height: 49px`
  * (studio-login.module.css:71) loses to studio.css:269 `:root .button-primary { min-height: 2.75rem }`
  * (0,2,0 over 0,1,0), so the key is the 44dp key floor; Compose's touch target still reaches 48dp.
  */
 @Composable
-private fun StudioSubmit(label: String, ui: LoginUi, modifier: Modifier = Modifier) {
-    val ink = primaryInk(!ui.busy)
+private fun StudioSubmit(label: String, ui: LoginUi, modifier: Modifier = Modifier, classes: Set<KeyClass> = KeyClasses.ButtonPrimary) {
+    // The key's legend colour, for the trailing arrow drawn beside it.
+    val ink = resolveKey(LocalTetherTokens.current, classes, if (!ui.busy) KeyState.Rest else KeyState.Disabled, layout = currentLayoutClass()).ink
     TetherKey(
         onClick = ui.onSubmit,
         modifier = modifier.fillMaxWidth().padding(top = 4.dp),
-        classes = KeyClasses.ButtonPrimary,
+        classes = classes,
         label = label,
         enabled = !ui.busy,
         contentArrangement = Arrangement.SpaceBetween,
@@ -1179,7 +1195,10 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
                             else -> "Open workspace"
                         },
                         ui = ui,
-                        modifier = Modifier.semantics { contentDescription = "Unlock Tether" },
+                        modifier = Modifier.testTag(LoginTags.Submit).semantics { contentDescription = "Unlock Tether" },
+                        // PK-5: with the passkey leading, its key is the one primary action; the password
+                        // stays right below it, one tap, as a secondary key.
+                        classes = if (ui.passkeyFirst) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
                     )
                 } else {
                     StudioPasskey(ui)
@@ -1207,6 +1226,10 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
             if (feedback.isNotEmpty()) {
                 Text(feedback, color = feedbackColor, style = loginText(12f, lineHeight = 1.6f), modifier = Modifier.politeLiveRegion())
             }
+        }
+        // PK-5 (owner C6 = A): one quiet line for a phone that signed in rather than paired.
+        if (ui.pairingLine) {
+            Text(PAIRING_HINT, color = t.faint, style = loginText(12f, lineHeight = 1.6f), modifier = Modifier.testTag(LoginTags.PairingHint))
         }
         Spacer(Modifier.height(if (compact) 18.dp else 22.dp))
 
@@ -1241,7 +1264,11 @@ private fun StudioPasskey(ui: LoginUi) {
         onClick = ui.onPasskey,
         modifier = Modifier.fillMaxWidth().testTag(LoginTags.Passkey),
         classes = KeyClasses.ButtonPrimary,
-        label = if (ui.phase == LoginPhase.VerifyingPasskey) "Waiting for your passkey…" else "Sign in with a passkey",
+        label = when {
+            ui.phase == LoginPhase.VerifyingPasskey -> "Waiting for your passkey…"
+            ui.expired -> PASSKEY_CONTINUE
+            else -> "Sign in with a passkey"
+        },
         icon = TetherIcons.Fingerprint,
         iconSize = 19.dp,
         enabled = !ui.busy,
@@ -1333,7 +1360,11 @@ private fun RetroLogin(ui: LoginUi) {
                 onClick = ui.onPasskey,
                 modifier = Modifier.testTag(LoginTags.Passkey),
                 classes = KeyClasses.ChatJump,
-                label = if (ui.phase == LoginPhase.VerifyingPasskey) "› waiting for your passkey…" else "› sign in with passkey",
+                label = when {
+                    ui.phase == LoginPhase.VerifyingPasskey -> "› waiting for your passkey…"
+                    ui.expired -> "› ${PASSKEY_CONTINUE.lowercase()}"
+                    else -> "› sign in with passkey"
+                },
                 enabled = !ui.busy,
             )
         }
@@ -1348,6 +1379,10 @@ private fun RetroLogin(ui: LoginUi) {
         }
         MonoText(hint, t.faint, fontSize = 11.5.sp)
         feedback?.let { (text, color) -> MonoText(text, color, Modifier.politeLiveRegion(), fontSize = 12.5.sp) }
+        // PK-5 (owner C6 = A): one quiet line for a phone that signed in rather than paired.
+        if (ui.pairingLine) {
+            MonoText(PAIRING_HINT, t.faint, Modifier.testTag(LoginTags.PairingHint), fontSize = 11.5.sp)
+        }
     }
 }
 

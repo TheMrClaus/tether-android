@@ -184,13 +184,13 @@ abstract class UsageBehaviourBase {
 
     private class Harness(val accounts: UsageAccountsState, val codex: CodexResetState, val claude: ClaudeResetState)
 
-    private fun accountsDialog(source: UsageSource): Harness {
+    private fun accountsDialog(source: UsageSource, frames: () -> Map<String, com.tether.app.protocol.ServerMessage.AccountUsage> = { emptyMap() }): Harness {
         var harness: Harness? = null
         setUp {
             val scope = rememberCoroutineScope()
             val h = remember {
                 Harness(
-                    UsageAccountsState(scope, { source }, { ORIGIN }),
+                    UsageAccountsState(scope, { source }, { ORIGIN }, frames),
                     CodexResetState(scope, { source }, { ORIGIN }),
                     ClaudeResetState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }),
                 )
@@ -227,6 +227,32 @@ abstract class UsageBehaviourBase {
         }
         advance(100)
         return harness!!
+    }
+
+    /** An `account-usage` frame as the server sends it (v191). */
+    private fun frame(at: Long, readingId: String, fiveHour: Int): com.tether.app.protocol.ServerMessage.AccountUsage =
+        com.tether.app.protocol.ServerMessage.parse(
+            """{"type":"account-usage","provider":"claude","id":"default","readingId":"$readingId","at":$at,"source":"session","rateLimited":false,""" +
+                """"windows":{"fiveHour":{"usedPercent":$fiveHour,"windowMinutes":300,"resetsAt":${UsageFixtures.NOW + 3_600_000}}}}""",
+        ) as com.tether.app.protocol.ServerMessage.AccountUsage
+
+    /** AND-USG (GH #346): the open page moves on its own when the server pushes a newer reading; an older one changes nothing. */
+    @Test fun theAccountsPageMovesOnItsOwnWithANewerReading() {
+        val source = FakeUsageSource()
+        val frames = androidx.compose.runtime.mutableStateOf<Map<String, com.tether.app.protocol.ServerMessage.AccountUsage>>(emptyMap())
+        accountsDialog(source) { frames.value }
+        rule.onNodeWithText("42%").assertExists()
+        // The fetched row was read 3 minutes ago: a frame stamped now is newer.
+        frames.value = mapOf(com.tether.app.client.AccountUsageFrames.key("claude", "default") to frame(UsageFixtures.NOW, "r2", 61))
+        advance(100)
+        rule.onNodeWithText("61%").assertExists()
+        rule.onAllNodesWithText("42%").assertCountEquals(0)
+        // One older than the fetched row does not move it back.
+        frames.value = mapOf(com.tether.app.client.AccountUsageFrames.key("claude", "default") to frame(UsageFixtures.NOW - 10 * 60_000, "r0", 5))
+        advance(100)
+        rule.onNodeWithText("42%").assertExists()
+        rule.onAllNodesWithText("5%").assertCountEquals(0)
+        assertEquals("no refetch: the frame alone moved it", 1, source.of("accounts").size)
     }
 
     @Test fun openingReadsCacheFirstThenRefreshesForceAllAndPerCard() {

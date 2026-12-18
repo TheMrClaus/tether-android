@@ -115,7 +115,11 @@ object ServerFixtures {
     const val GIT_HUNKS = """{"type":"git-hunks","sessionId":"s1","requestId":"r3","ok":true,"path":"src/server.ts","side":"unstaged","hunks":[{"index":0,"header":"@@ -1,7 +1,7 @@","lines":[" import a","-old","+new"],"hash":"h0","added":1,"removed":1}],"total":1,"wholeFile":null}"""
     const val GIT_RESULT = """{"type":"git-result","sessionId":"s1","requestId":"r4","ok":true,"commit":{"sha":"9c41d07aa","subject":"Add rate limit config"},"output":"hook ran","status":{"branch":"main","detached":false,"head":"9c41d07","upstream":null,"ahead":null,"behind":null,"operation":null,"conflicted":0,"files":[],"totalFiles":0}}"""
 
+    /** v191: one account's stored reading changed (tether tests/protocol-schema-w5.test.mjs's smoke sample; newer than the corpus). */
+    const val ACCOUNT_USAGE = """{"type":"account-usage","provider":"claude","id":"default","readingId":"1-ab","at":1,"source":"http","rateLimited":true,"cooldownUntil":9,"windows":{"fiveHour":{"usedPercent":1,"windowMinutes":300}}}"""
+
     val HAND_AUTHORED: Map<String, String> = mapOf(
+        "account-usage" to ACCOUNT_USAGE,
         "git-status" to GIT_STATUS,
         "git-branches" to GIT_BRANCHES,
         "git-hunks" to GIT_HUNKS,

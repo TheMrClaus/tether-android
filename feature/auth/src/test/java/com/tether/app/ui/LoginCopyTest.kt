@@ -9,6 +9,7 @@ import com.tether.app.client.SignedOutReason
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.ui.prefs.LoginVariant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +86,48 @@ class LoginCopyTest {
         assertTrue(signedOutCopy(SignedOutReason.SessionExpired).contains("expired"))
         assertTrue(signedOutCopy(SignedOutReason.DeviceUnpaired).contains("paired"))
         assertTrue(signedOutCopy(SignedOutReason.GatewayRefused).contains("/api/auth/session"))
+    }
+
+    /** PK-5: an ended sign-in with a passkey ready says so, and puts the passkey first; nothing else does. */
+    @Test
+    fun anEndedSignInWithAPasskeyReadyPointsAtThePasskey() {
+        assertEquals("Your sign-in expired. Continue with your passkey.", signedOutCopy(SignedOutReason.SessionExpired, passkeyReady = true))
+        assertEquals("Your session expired or was signed out. Sign in again.", signedOutCopy(SignedOutReason.SessionExpired, passkeyReady = false))
+        assertTrue(signedOutCopy(SignedOutReason.DeviceUnpaired, passkeyReady = true).contains("paired"))
+        assertTrue(passkeyFirst(SignedOutReason.SessionExpired, passkeyOffered = true))
+        assertFalse(passkeyFirst(SignedOutReason.SessionExpired, passkeyOffered = false))
+        assertFalse(passkeyFirst(null, passkeyOffered = true))
+        assertFalse(passkeyFirst(SignedOutReason.DeviceUnpaired, passkeyOffered = true))
+    }
+
+    /** PK-5 (owner C6 = A): the pairing line is for an ended password or passkey sign-in, never a paired device. */
+    @Test
+    fun thePairingLineShowsForAnEndedSignInAndNeverForAPairedDevice() {
+        assertTrue(pairingHintShown(SignedOutReason.SessionExpired, paired = false))
+        assertFalse("a paired device never", pairingHintShown(SignedOutReason.SessionExpired, paired = true))
+        assertFalse("not on a first sign-in or after a logout", pairingHintShown(null, paired = false))
+        assertFalse(pairingHintShown(SignedOutReason.DeviceUnpaired, paired = true))
+        assertFalse(pairingHintShown(SignedOutReason.GatewayRefused, paired = false))
+    }
+
+    /** PK-5 r3 (verify Low 1): the pairing line names "this device", as the rest of the screen, tablets included. */
+    @Test
+    fun thePairingLineSaysThisDevice() {
+        assertTrue(PAIRING_HINT, PAIRING_HINT.startsWith("Pair this device "))
+        assertFalse(PAIRING_HINT, PAIRING_HINT.contains("phone"))
+    }
+
+    /** PK-5 r3 (verify Info 2): never a second pairing line where the screen already says to pair instead. */
+    @Test
+    fun thePairingLineIsNotRepeatedWhereTheScreenAlreadySaysToPair() {
+        assertTrue(pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = true, error = null))
+        assertFalse("no hint", pairingLineShown(hint = false, mode = AuthMode.Password, passwordEnabled = true, error = null))
+        assertFalse("the Pairing tab has its own help", pairingLineShown(hint = true, mode = AuthMode.Pairing, passwordEnabled = true, error = null))
+        assertFalse("password sign-in is off", pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = false, error = null))
+        val refused = loginErrorCopy(LoginResult.PasswordDisabled("Off."))!!
+        assertTrue(refused, refused.endsWith(PAIR_INSTEAD))
+        assertFalse("the server said so", pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = true, error = refused))
+        assertTrue("another error", pairingLineShown(hint = true, mode = AuthMode.Password, passwordEnabled = true, error = "Those credentials are not correct."))
     }
 
     @Test

@@ -57,6 +57,20 @@ class UiPrefsPersistenceTest {
         withStore(draftsFile) { block(DataStoreDraftStore(it)) }
 
     @Test
+    fun thePasskeyOfferStateIsKeptPerServerAndSurvivesARestart() = runBlocking {
+        val quiet = PasskeyOfferState(quiet = true, snoozedUntil = 42L)
+        withPrefs { it.setPasskeyOffer(A, quiet) }
+        withPrefs { prefs ->
+            // PK-4: a Credential Manager failure on one server keeps the offer quiet there, and only there.
+            assertEquals(quiet, prefs.passkeyOffer(A))
+            assertEquals(PasskeyOfferState(), prefs.passkeyOffer(B))
+            prefs.setPasskeyOffer(B, PasskeyOfferState(hasPasskey = true, dontAsk = true))
+            assertEquals(quiet, prefs.passkeyOffer(A))
+            assertEquals(PasskeyOfferState(hasPasskey = true, dontAsk = true), prefs.passkeyOffer(B))
+        }
+    }
+
+    @Test
     fun aDismissedServerUpdateIsKeptPerServerAndSurvivesARestart() = runBlocking {
         withPrefs { it.setDismissedServerUpdate(A, "v0.2.7") }
         withPrefs { prefs ->

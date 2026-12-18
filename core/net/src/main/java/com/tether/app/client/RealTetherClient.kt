@@ -822,6 +822,10 @@ class RealTetherClient(
     )
     private val configuredState = MutableStateFlow(false)
     private val signedOutReasonState = MutableStateFlow<SignedOutReason?>(null)
+    // PK-5: whether the credential that [signedOutReasonState] ended was a pairing (device token).
+    private val signedOutPairedState = MutableStateFlow(false)
+    // PK-4: how the sign-in in force was made in this process (set when it is adopted).
+    private val signInMethodState = MutableStateFlow<SignInMethod?>(null)
     private val serverUrlState = MutableStateFlow<String?>(null)
     private val nodesState = MutableStateFlow<List<NodeSummary>>(emptyList())
     private val nodeResultState = MutableStateFlow<NodeActionResult?>(null)
@@ -836,11 +840,15 @@ class RealTetherClient(
     private val serverProtocolVersionState = MutableStateFlow<Int?>(null)
     override val serverProtocolVersion: StateFlow<Int?> = serverProtocolVersionState
     override val signedOutReason: StateFlow<SignedOutReason?> = signedOutReasonState
+    override val signedOutPaired: StateFlow<Boolean> = signedOutPairedState
+    override val signInMethod: StateFlow<SignInMethod?> = signInMethodState
     override val serverUrl: StateFlow<String?> = serverUrlState
     override val connection: StateFlow<ConnectionState> = connectionState
     override val sessions: StateFlow<List<AgentSession>> = sessionsState
     override val providers: StateFlow<List<ProviderInfo>> = providersState
     override val providerCatalog: StateFlow<List<ProviderCatalogEntry>> = providerCatalogState
+    private val accountUsageFramesState = MutableStateFlow<Map<String, ServerMessage.AccountUsage>>(emptyMap())
+    override val accountUsageFrames: StateFlow<Map<String, ServerMessage.AccountUsage>> = accountUsageFramesState
     override val providerCatalogLive: StateFlow<Boolean> = providerCatalogLiveState
     override val workspaceRoot: StateFlow<String?> = workspaceRootState
     override val hiddenAgentSessionCount: StateFlow<Int?> = hiddenAgentSessionCountState
@@ -1128,7 +1136,7 @@ class RealTetherClient(
                     // ta-jt9 I-3: the server has minted a session: adopt it whatever happens
                     // to the caller, or it is never stored nor revoked. ta-coik.1 r3: unless another
                     // sign-in or a sign-out came first; then it is revoked, not adopted.
-                    val adopted = withContext(NonCancellable) { adoptCredential(normalized, cookie, ticket) }
+                    val adopted = withContext(NonCancellable) { adoptCredential(normalized, cookie, ticket, method = SignInMethod.Password) }
                     return@withContext if (adopted) LoginResult.Success else LoginResult.Superseded
                 }
                 // Tether's own refusal is JSON `{error}` and never carries a challenge
@@ -1291,7 +1299,7 @@ class RealTetherClient(
                 }
                 // ta-jt9 I-3, as for a password: a minted session is adopted whatever happens to the caller,
                 // ta-coik.1 r3: unless another sign-in or a sign-out came first since the challenge was asked.
-                val adopted = withContext(NonCancellable) { adoptCredential(normalized, cookie, ticket) }
+                val adopted = withContext(NonCancellable) { adoptCredential(normalized, cookie, ticket, method = SignInMethod.Passkey) }
                 if (adopted) LoginResult.Success else LoginResult.Superseded
             }
         } catch (e: IOException) {
@@ -1402,7 +1410,7 @@ class RealTetherClient(
                     // ta-jt9 I-3: the single-use code is spent: a token not adopted now is orphaned.
                     // ta-coik.1 r3: unless another sign-in or a sign-out came first; then it is revoked.
                     val adopted = withContext(NonCancellable) {
-                        adoptCredential(normalized, Credential.DeviceToken(token), ticket, deviceId)
+                        adoptCredential(normalized, Credential.DeviceToken(token), ticket, deviceId, SignInMethod.Pairing)
                     }
                     return@withContext if (adopted) PairResult.Success else PairResult.Superseded
                 }
@@ -1452,8 +1460,14 @@ class RealTetherClient(
      * effort ([revokeSuperseded]): never kept, never left alive unheld (ta-jt9 I-3). [deviceId] names a
      * device token's device (pair()), for that revoke.
      */
-    private suspend fun adoptCredential(base: HttpUrl, credential: Credential, ticket: SignInTicket, deviceId: String? = null): Boolean {
-        val adopted = adoptMutex.withLock { adoptIfCurrent(base, credential, ticket) }
+    private suspend fun adoptCredential(
+        base: HttpUrl,
+        credential: Credential,
+        ticket: SignInTicket,
+        deviceId: String? = null,
+        method: SignInMethod,
+    ): Boolean {
+        val adopted = adoptMutex.withLock { adoptIfCurrent(base, credential, ticket, method) }
         if (!adopted) revokeSuperseded(base, credential, deviceId)
         return adopted
     }
@@ -1469,7 +1483,7 @@ class RealTetherClient(
     }
 
     /** [adoptCredential]'s body, under [adoptMutex]. */
-    private suspend fun adoptIfCurrent(base: HttpUrl, credential: Credential, ticket: SignInTicket): Boolean {
+    private suspend fun adoptIfCurrent(base: HttpUrl, credential: Credential, ticket: SignInTicket, method: SignInMethod): Boolean {
         // ta-coik.1 r3: claimed under the lock, before anything is written: any other sign-in that began
         // at [generation] is late from here on, and a sign-out from here on moves the generation again.
         var wipeAtClaim = 0L
@@ -1609,6 +1623,8 @@ class RealTetherClient(
         if (switch != null) raceHook?.invoke(RacePoint.ServerMoved, null)
         if (previousWasOpen) previous?.close(1000, "signed in again") else previous?.cancel()
         signedOutReasonState.value = null
+        signedOutPairedState.value = false
+        signInMethodState.value = method
         // A new sign-in (possibly to another server): its hello brings its own list.
         clearSignInViews()
         switch?.let(::completeOriginSwitch)
@@ -1839,6 +1855,7 @@ class RealTetherClient(
             catalogOrigin = null
             providerCatalogLiveState.value = false
         }
+        accountUsageFramesState.value = emptyMap()
         workspaceRootState.value = null
         hiddenAgentSessionCountState.value = null
         synchronized(lock) { sessionStore.clearViews() }
@@ -2577,6 +2594,8 @@ class RealTetherClient(
         attachmentUploads?.cancelAll()
         clearSignInViews()
         wipeMirror()
+        // PK-4: a sign-out ends the sign-in this process made.
+        signInMethodState.value = null
         connectionState.value = ConnectionState.Disconnected
         // stop() is logout: drop the persisted base URL + credential so the UI's
         // `configured` flow flips false and the setup screen returns. A later
@@ -2716,6 +2735,8 @@ class RealTetherClient(
             if (credentialValue == null) {
                 // A user logout is not a server verdict: no "session expired" copy.
                 signedOutReasonState.value = null
+                signedOutPairedState.value = false
+                signInMethodState.value = null
                 enterAuthRequired()
             }
         }
@@ -3357,6 +3378,9 @@ class RealTetherClient(
         wipeMirror()
         // State first: an observer that sees the reason must see the settled state.
         enterAuthRequired()
+        // PK-5: before the reason, so a screen that sees the reason sees which credential it ended.
+        signedOutPairedState.value = credential is Credential.DeviceToken
+        signInMethodState.value = null
         signedOutReasonState.value = reason
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -3908,6 +3932,10 @@ class RealTetherClient(
             }
             is ServerMessage.SessionControls -> ifCurrent(webSocket) {
                 sessionControlsState.value = sessionControlsState.value + (message.sessionId to message)
+            }
+            // AND-USG (use-tether.ts, GH #346): the newest frame per account; an older stamp never replaces a held one.
+            is ServerMessage.AccountUsage -> ifCurrent(webSocket) {
+                accountUsageFramesState.update { held -> AccountUsageFrames.hold(held, message) }
             }
             // T7.2: use-tether.ts:1076-1111. A snapshot replaces the catalog and ends "busy"; a result
             // keeps the snapshot and shows its message. Display state only: nothing here sends.

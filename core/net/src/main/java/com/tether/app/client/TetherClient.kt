@@ -160,6 +160,20 @@ interface TetherClient {
      */
     val signedOutReason: StateFlow<SignedOutReason?> get() = NO_SIGNED_OUT_REASON
 
+    /**
+     * PK-5: true when the credential the server ended ([signedOutReason]) was this device's pairing (a
+     * device token), false for a password or passkey sign-in (a session cookie) and with no reason. The
+     * expired-sign-in screen suggests pairing only to a phone that was not paired.
+     */
+    val signedOutPaired: StateFlow<Boolean> get() = NO_SIGNED_OUT_PAIRED
+
+    /**
+     * PK-4: how the sign-in in force was made in THIS process (a password, a passkey, a pairing code);
+     * null before any sign-in here (a restored credential), after a logout and once the server ended it.
+     * The app offers to add a passkey only right after a password sign-in, never after a pairing.
+     */
+    val signInMethod: StateFlow<SignInMethod?> get() = NO_SIGN_IN_METHOD
+
     /** The persisted server URL — kept across expiry and logout (login-screen prefill). */
     val serverUrl: StateFlow<String?> get() = NO_SERVER_URL
 
@@ -490,6 +504,13 @@ interface TetherClient {
 
     /** T7.3: ask for the catalog (a read; reply `providers-snapshot`). False when not sent. */
     fun requestProviderCatalog(): Boolean = false
+
+    /**
+     * AND-USG (v191, GH #346; use-tether.ts `accountUsageFrames`): the newest `account-usage` frame per account
+     * ([AccountUsageFrames.key], `provider:id`) the server pushed on this sign-in. The Accounts page merges it over
+     * its fetched reading ([AccountUsageFrames.merge]). Emptied with the other per-server views on a sign-in switch.
+     */
+    val accountUsageFrames: StateFlow<Map<String, ServerMessage.AccountUsage>> get() = NO_ACCOUNT_USAGE_FRAMES
 
     /**
      * ta-895: [providerCatalog] was delivered by the CURRENT socket (this connection, this server).
@@ -1498,14 +1519,20 @@ sealed interface ConnectionState {
 }
 
 private val NO_SIGNED_OUT_REASON: StateFlow<SignedOutReason?> = MutableStateFlow(null)
+private val NO_SIGNED_OUT_PAIRED: StateFlow<Boolean> = MutableStateFlow(false)
+private val NO_SIGN_IN_METHOD: StateFlow<SignInMethod?> = MutableStateFlow(null)
 private val NO_SERVER_URL: StateFlow<String?> = MutableStateFlow(null)
 private val NO_UNCONFIRMED: StateFlow<Set<String>> = MutableStateFlow(emptySet())
 private val NO_SYNC_STATES: StateFlow<Map<String, SessionSync>> = MutableStateFlow(emptyMap())
 private val NO_PROVIDER_CATALOG: StateFlow<List<ProviderCatalogEntry>> = MutableStateFlow(emptyList())
+private val NO_ACCOUNT_USAGE_FRAMES: StateFlow<Map<String, ServerMessage.AccountUsage>> = MutableStateFlow(emptyMap())
 private val NO_CATALOG_LIVE: StateFlow<Boolean> = MutableStateFlow(false)
 private val NO_CODEX_CONTROLS: StateFlow<Map<String, ProviderControlsState<CodexSnapshot>>> = MutableStateFlow(emptyMap())
 private val NO_OPENCODE_CONTROLS: StateFlow<Map<String, ProviderControlsState<OpencodeSnapshot>>> = MutableStateFlow(emptyMap())
 private val SETTINGS_LOADED: StateFlow<Boolean> = MutableStateFlow(true)
+
+/** PK-4: how this process signed in ([TetherClient.signInMethod]). */
+enum class SignInMethod { Password, Passkey, Pairing }
 
 /** Why the server ended the sign-in; the login screen explains it. */
 enum class SignedOutReason {
