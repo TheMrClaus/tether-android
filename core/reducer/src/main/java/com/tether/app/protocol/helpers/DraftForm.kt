@@ -219,6 +219,13 @@ object DraftForm {
         return rows.firstOrNull { strictEquals(it["resolvedModel"], modelId) }
     }
 
+    /**
+     * lib/draft-form.ts:617 draftDefaultModelId (83ac0ea5): the draft's pre-selection for an entry while nothing is picked. A Codex draft
+     * shows its Default row ("") because the server's `defaultModel` is Codex's built-in preset, not what a create with no model runs.
+     */
+    fun draftDefaultModelId(entry: JsValue?): String =
+        if (entry["provider"].isStr("codex")) "" else resolveDefaultModelId(entryModels(entry), entry["defaultModel"])
+
     /** lib/draft-form.ts EFFORT_NONE_HINT: the one hint for a Claude model the harness reports as having no effort setting. */
     const val EFFORT_NONE_HINT = "This model has no effort setting"
 
@@ -283,7 +290,7 @@ object DraftForm {
         val models = entryModels(entry)
         val initialModel = normalizeId(initial)
         val preferredModel = normalizeId(preferred)
-        val fallback = resolveDefaultModelId(models, entry["defaultModel"])
+        val fallback = draftDefaultModelId(entry)
         if (initialModel.isNotEmpty()) return JsStr(resolveCanonicalModelId(models, JsStr(initialModel)).ifEmpty { fallback })
         if (preferredModel.isNotEmpty()) return JsStr(resolveCanonicalModelId(models, JsStr(preferredModel)).ifEmpty { fallback })
         return JsStr(fallback)
@@ -361,6 +368,28 @@ object DraftForm {
         return JsObj.of("model" to model, "reasoningEffort" to JsStr(reasoningEffort), "mode" to mode, "autoMode" to js(autoMode))
     }
 
+    /**
+     * lib/draft-form.ts:1051 rememberedPicksSent (83ac0ea5): a harness picked in this draft whose model or effort only resolves once its
+     * catalog lands is marked sent, so the form never shows a model or effort it would not send.
+     */
+    private fun rememberedPicksSent(action: JsValue?, userModified: JsObj, form: JsObj): JsObj {
+        if (!truthy(userModified["key"]) || !truthy(form["key"]) || (truthy(userModified["model"]) && truthy(userModified["reasoningEffort"]))) return userModified
+        val entry = entryFor(action["entries"].arrOrEmpty(), form["key"]) ?: return userModified
+        val prefs = action["preferences"]["providerPreferences"][jsToString(form["key"])]
+        val initial = action["initial"]
+        val modelNow = jsToString(form["model"])
+        val effortNow = jsToString(form["reasoningEffort"])
+        val model = !truthy(userModified["model"]) && normalizeId(initial["model"]).isEmpty() && modelNow != "" &&
+            resolveCanonicalModelId(entryModels(entry), form["model"]) == modelNow
+        val effort = !truthy(userModified["reasoningEffort"]) && normalizeId(initial["reasoningEffort"]).isEmpty() && effortNow != "" &&
+            normalizeId(prefs["reasoningEffort"]) == effortNow
+        if (!model && !effort) return userModified
+        return userModified.with(
+            "model" to js(truthy(userModified["model"]) || model),
+            "reasoningEffort" to js(truthy(userModified["reasoningEffort"]) || effort),
+        )
+    }
+
     // lib/draft-form.ts:580 — the action reducer; an unknown action returns the state unchanged.
     fun reduceDraftForm(state: JsValue?, action: JsValue?): JsValue? {
         val form = obj(state["form"])
@@ -375,27 +404,26 @@ object DraftForm {
         val entry = action["entry"]
         val preferences = action["preferences"]
         return when ((action["type"] as? JsStr)?.value) {
-            "RESOLVE" -> obj(state).put(
-                "form",
-                resolveDraftForm(
+            "RESOLVE" -> {
+                val resolved = resolveDraftForm(
                     JsObj.of("entries" to action["entries"], "preferences" to action["preferences"], "initial" to action["initial"]),
                     userModified,
                     form,
-                ),
-            )
+                )
+                obj(state).put("form", resolved).put("userModified", rememberedPicksSent(action, userModified, resolved))
+            }
 
             "SET_PROVIDER_FROM_USER" -> {
                 val next = resolveEntryState(entry, preferences)
-                val prefs = preferences["providerPreferences"][jsToString(entry["key"])]
-                val prefsModel = normalizeId(prefs["model"])
-                val modelFromPrefs = if (prefsModel.isNotEmpty()) resolveCanonicalModelId(entryModels(entry), JsStr(prefsModel)) != "" else false
+                // lib/draft-form.ts:1096 (83ac0ea5): a model that is shown (remembered pick, else the applied default) is sent; "" sends none.
+                val modelShown = jsToString(next["model"]) != ""
                 val effortFromPrefs = truthy(next["reasoningEffort"])
                 withCodexCurrent(
                     withForm(
                         form.put("key", entry["key"]).spread(next).put("toolApproval", toolApprovalAfterSwitch(entry["key"])),
                         userModified.with(
                             "key" to JsBool.TRUE,
-                            "model" to js(modelFromPrefs),
+                            "model" to js(modelShown),
                             "reasoningEffort" to js(effortFromPrefs),
                             "autoMode" to next["autoMode"],
                         ),
@@ -406,7 +434,7 @@ object DraftForm {
 
             "SET_PROVIDER_AND_MODEL_FROM_USER" -> {
                 val models = entryModels(entry)
-                val model = resolveCanonicalModelId(models, action["modelId"]).ifEmpty { resolveDefaultModelId(models, entry["defaultModel"]) }
+                val model = resolveCanonicalModelId(models, action["modelId"]).ifEmpty { draftDefaultModelId(entry) }
                 val prefs = preferences["providerPreferences"][jsToString(entry["key"])]
                 val reasoningEffort = resolveReasoningEffortForModel(models, JsStr(model), JsStr(normalizeId(prefs["reasoningEffort"])), entry["provider"])
                 val mode = normalizeId(prefs["mode"]).ifEmpty { defaultModeFor(entry["provider"]) }
@@ -434,7 +462,7 @@ object DraftForm {
 
             "SET_MODEL_FROM_USER" -> {
                 val models = entryModels(entry)
-                val model = resolveCanonicalModelId(models, action["modelId"]).ifEmpty { resolveDefaultModelId(models, entry["defaultModel"]) }
+                val model = resolveCanonicalModelId(models, action["modelId"]).ifEmpty { draftDefaultModelId(entry) }
                 val reasoningEffort = resolveReasoningEffortForModel(models, JsStr(model), form["reasoningEffort"], entry["provider"])
                 withForm(
                     form.with("model" to JsStr(model), "reasoningEffort" to JsStr(reasoningEffort)),

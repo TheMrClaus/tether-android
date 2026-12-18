@@ -288,7 +288,7 @@ object ModelPicker {
         val retiresOn: String? = null,
     )
 
-    // lib/model-picker.ts:458 (web 19c56e25) — SOURCE OF TRUTH for every date: the model-deprecations page.
+    // lib/model-picker.ts:458 (web 19c56e25; Opus 4.5 retiresOn 2027-01-22 at 83ac0ea5, L6b-1) — SOURCE OF TRUTH for every date: the model-deprecations page.
     // Retired entries are kept to document why an id is absent.
     val CLAUDE_MODEL_CATALOG: List<CatalogModel> = listOf(
         CatalogModel("claude-fable-5-1", "Fable 5.1", "Most capable · hardest, longest-running tasks · 1M context", aliases = listOf("fable", "best"), reviewAfter = "2027-09-01"),
@@ -305,7 +305,7 @@ object ModelPicker {
         CatalogModel("claude-opus-4-8", "Opus 4.8", "Previous-generation Opus · 1M context", reviewAfter = "2027-05-28"),
         CatalogModel("claude-opus-4-7", "Opus 4.7", "Opus 4.7 · 1M context", reviewAfter = "2027-04-16"),
         CatalogModel("claude-opus-4-6", "Opus 4.6", "Opus 4.6 · 1M context", reviewAfter = "2027-02-05"),
-        CatalogModel("claude-opus-4-5", "Opus 4.5", "Opus 4.5 · legacy", reviewAfter = "2026-11-24"),
+        CatalogModel("claude-opus-4-5", "Opus 4.5", "Opus 4.5 · legacy", retiresOn = "2027-01-22"),
         CatalogModel("claude-sonnet-5-5", "Sonnet 5.5", "Sonnet 5.5 · near-Opus coding at Sonnet cost · 1M context", aliases = listOf("sonnet"), reviewAfter = "2027-09-28"),
         CatalogModel("claude-sonnet-5", "Sonnet 5", "Sonnet 5 · near-Opus coding at Sonnet cost · 1M context", reviewAfter = "2027-06-30"),
         CatalogModel("claude-sonnet-4-6", "Sonnet 4.6", "Previous-generation Sonnet · 1M context", reviewAfter = "2027-02-17"),

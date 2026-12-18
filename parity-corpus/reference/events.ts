@@ -158,6 +158,9 @@ const TURN_INTERRUPT_SOURCE_SET = new Set(TURN_INTERRUPT_SOURCES);
 // interrupt is unbounded over a long session otherwise.
 export const MAX_TURN_INTERRUPTED_NOTICES = 100;
 
+/** The reducer's cache key for boot summaries (engines/boot-summary.ts). A disk-cache key, never a wire version: bump it with any change to this module (2: the error-surface change to the reducer; 3: v183 forkAnchor and message context), which tests/events-purity-source-scan.test.mjs enforces by digest. */
+export const REDUCER_VERSION = 10; // 10: tth-axpy r2 (a Codex 0.167+ rollout opens a replay turn on its item_completed UserMessage prompt; a later one in that turn is a steer, whose replay-steer: id stays out of removedQueueIds); 9: PAR2 LC8 (Claude system/compact_boundary -> context_compacted); 8: w118d (a limit reset of any distance offers the resume, no five-hour cap); 7: tth-xux (queued_message_added folds held/heldReason); 6: tth-bscv (identity guard tool half: projectedToolIds) and tth-f21e batch fold (createProjectionFold; same projection, pinned by tests/projection-fold.test.mjs); 5: w7 (tth-7ekr.20 replay-N DSH ids, tth-7ekr.18 turn contentVersion); 4: W110 V1 peer `from` on a steered delivery
+
 // The single 1.x -> 2.0 opencode tool-name table (pure data + pure functions; shared with the live adapter/renderers).
 import { canonicalOpencodeToolName, isOpencodeSubagentTool } from "../lib/opencode-tool-names.ts";
 import type { AcpContentBlock, AcpNotification, AcpPermissionOption, AcpUpdate } from "./acp-adapter.ts";
@@ -183,6 +186,7 @@ import type {
   PlanStepStatus,
   ProviderId,
   ProviderNoticeProjection,
+  QueuedMessage,
   RateLimitResumeState,
   RateLimitState,
   ReviewProjection,
@@ -244,6 +248,7 @@ interface RawApprovalChoice {
   label?: unknown;
   description?: unknown;
   permissionGrant?: ApprovalChoice["permissionGrant"];
+  kind?: unknown;
 }
 interface RawApprovalMetadata {
   provider?: string;
@@ -291,6 +296,8 @@ interface RawMediaRef {
   mediaKind?: unknown;
   mediaType?: unknown;
   bytes?: unknown;
+  width?: unknown;
+  height?: unknown;
   source?: string;
   label?: unknown;
 }
@@ -404,6 +411,8 @@ interface ClaudeRecord {
   original_model?: string;
   fallback_model?: string;
   trigger?: string;
+  // SDKCompactBoundaryMessage (system/compact_boundary): only `trigger` and `pre_tokens` are read, for the fallback item id.
+  compact_metadata?: { trigger?: unknown; pre_tokens?: unknown };
   task_id?: string;
   task_type?: string;
   subagent_type?: string;
@@ -423,6 +432,10 @@ interface ClaudeRecord {
   total_cost_usd?: number;
   num_turns?: number;
   is_error?: boolean;
+  // SDKResultError: `errors: string[]` (the CLI's own failure text) and the
+  // terminal_reason that tells an abort teardown from a real failure.
+  errors?: unknown;
+  terminal_reason?: string;
   isSidechain?: boolean;
   isMeta?: boolean;
   origin?: { kind?: string };
@@ -513,6 +526,8 @@ interface CodexRolloutPayload {
   agent_path?: string;
   agent_nickname?: string;
   source?: { subagent?: { thread_spawn?: { agent_nickname?: string; agent_path?: string } } };
+  /** Codex 0.167+: an `item_completed` event's item (a `UserMessage` carries the prompt; the rollout has no `user_message`). */
+  item?: { type?: string; content?: Array<{ type?: string; text?: string } | null | undefined> | null } | null;
 }
 interface CodexRolloutRecord {
   type?: string;
@@ -705,6 +720,8 @@ interface PiStep {
 // ---- dsh transcript observed shapes ----
 interface DshUsageChunk {
   inputTokens?: number;
+  cacheWriteTokens?: number;
+  totalTokens?: number;
   outputTokens?: number;
   cacheReadTokens?: number;
   reasoningTokens?: number;
@@ -738,6 +755,13 @@ interface DshData {
   isError?: boolean;
   error?: string;
   reason?: { kind?: string };
+  turn?: number;
+  step?: number;
+  // 0.2.x: tool/call carries `callId`; tool/result carries its id, text and error flag inside `message`;
+  // an assistant/message carries the step's usage as `usage` (its stream chunks ride inside the record).
+  callId?: string;
+  usage?: DshUsageChunk | null;
+  message?: { content?: string | DshUserContentBlock[]; toolCallId?: string; isError?: boolean } | null;
 }
 interface DshRecord {
   type?: string;
@@ -749,6 +773,10 @@ interface DshAdapterState {
   emittedNativeId: boolean;
   openBlocks: Map<number, { type: string; text: string }>;
   usageAccum: { inputTokens: number; outputTokens: number; cacheReadTokens: number; reasoningTokens: number };
+  // A chunk-stream text block closed since the last assistant/message: that message duplicates it.
+  chunkTextSeen: boolean;
+  // A chunk-stream usage chunk arrived since the last assistant/message: that message's `usage` duplicates it.
+  chunkUsageSeen: boolean;
 }
 interface DshStep {
   events: AgentEvent[];
@@ -764,17 +792,11 @@ export const TURN_OUTCOMES = Object.freeze({
 
 export const RATE_LIMIT_RESUME_DELAY_MS = 2 * 60 * 1000;
 
-// How far ahead a rejected limit's reset may sit and still be worth offering to
-// wait for (v35, owner decision). Replaces the earlier "Claude five_hour window
-// only" rule, which named the WINDOW rather than the WAIT and was wrong in both
-// directions: it refused a weekly/quota rejection that happened to reset in
-// minutes, and it was unusable for Codex, whose blocking rejection is typically
-// the weekly window and whose prose names no window at all.
-//
-// The gate is now purely "how long would we be waiting": at most five hours,
-// and the reset must still be ahead of us. A multi-day reset gets no prompt —
-// an unattended continuation fired days later would resume against stale intent.
-export const RATE_LIMIT_RESUME_MAX_HORIZON_MS = 5 * 60 * 60 * 1000;
+// v36 (owner ruling 2026-12-13): no horizon. A rejected limit's reset is worth
+// offering to wait for whatever its distance, five-hour or weekly; the only gate is
+// that the reset is still ahead. The scheduler clamps its timer to the platform
+// maximum and re-arms (session-manager _syncRateLimitResumeTimer), and the
+// scheduled state is journaled, so a multi-day wait survives a restart.
 
 const SESSION_STATUS = Object.freeze({
   READY: "ready",
@@ -796,6 +818,9 @@ export const PROVIDER_PROJECTION_LIMITS = Object.freeze({
   reviews: 50,
   compactions: 50,
   providerNotices: 50,
+  proposals: 20,
+  proposalPromptChars: 65_536,
+  proposalTitleChars: 80,
   mcpServers: 128,
   idChars: 200,
   labelChars: 200,
@@ -903,6 +928,8 @@ export function initialSessionState({ tetherSessionId, provider, cwd, nativeSess
     // Provider-neutral MCP startup/health facts. Unlike Claude's process-scoped
     // cliInventory, this map can be updated independently by app-server.
     mcpHealth: {},
+    // v156 (lead #150 L-B3): the Codex app-server main thread's background terminal count; 0 everywhere else.
+    backgroundTerminals: 0,
     // v17/T4: latest subscription rate-limit status pushed by the CLI
     // (rate_limit_event). Session-level, last-write-wins; null until the CLI
     // reports one. Distinct from SessionMetrics' usage windows, which the
@@ -1085,6 +1112,31 @@ export function liveBackgroundTaskCount(state: Readonly<SessionProjection> | nul
   return tasks.filter((task) => task.status === "running" && (!requireLive || task.live !== false) && (!started || started.has(task.taskId)) && !excluded(task)).length;
 }
 
+// lead #151 L-B2 fix 2 (spec 4.1f B.3): the count the Stop panel and the opt-in box show must equal the set the server stops
+// (`_liveBackgroundTaskList`): the CLI's level ids when a level was seen, else the running rows, and never a task launched by a tool
+// call that is still running. The projection holds the level as `live: true` (applyBackgroundTaskLevel; only a level writes it), so a
+// task never seen in any level (a sub-agent's inner Bash) is not counted once a level exists. Known gap: a level that went EMPTY
+// leaves no `live` row, so the projection reads as "no level seen" and falls back to the running rows.
+export function stoppableBackgroundTaskIds(state: Readonly<SessionProjection> | null | undefined): string[] {
+  if (!state) return [];
+  const tasks = Array.isArray(state.backgroundTasks) ? state.backgroundTasks : [];
+  const liveIds = tasks.filter((task) => task.live === true).map((task) => task.taskId);
+  const excludeToolIds = runningToolIds(state);
+  const excluded = (task: BackgroundTaskProjection | undefined) => Boolean(task?.toolUseId) && excludeToolIds.has((task as BackgroundTaskProjection).toolUseId as string);
+  if (liveIds.length > 0) {
+    // The level branch of liveBackgroundTaskCount: a terminal record ends the task whatever the set still says (#278).
+    return liveIds.filter((taskId) => {
+      const task = tasks.find((row) => row.taskId === taskId);
+      return !excluded(task) && !(task && task.status !== "running");
+    });
+  }
+  return tasks.filter((task) => task.status === "running" && !excluded(task)).map((task) => task.taskId);
+}
+
+export function stoppableBackgroundTaskCount(state: Readonly<SessionProjection> | null | undefined): number {
+  return stoppableBackgroundTaskIds(state).length;
+}
+
 // The bounded id the task fold keys rows on (callers that track ids outside the projection must key the same way).
 export function backgroundTaskId(value: unknown): string | null {
   return taskIdentifier(value);
@@ -1249,7 +1301,7 @@ function clearResolvedApiRetry(state: Readonly<SessionProjection>, event: Reduce
   if (!API_RETRY_RESOLVED_BY.has(event.type)) return state;
   const turn = state.turnsById[event.turnId as string];
   if (!turn || turn.apiRetry == null) return state;
-  return { ...state, turnsById: { ...state.turnsById, [event.turnId as string]: { ...turn, apiRetry: null } } };
+  return { ...state, turnsById: withTurn(state.turnsById, event.turnId as string, { ...turn, apiRetry: null }) };
 }
 
 function sameStringList(a: unknown, b: readonly string[]) {
@@ -1317,6 +1369,61 @@ function peerFrom(value: PeerFromRaw | null | undefined): { sessionId: string; n
 function boundedIdentifier(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0) return null;
   return boundedDisplayText(value, PROVIDER_PROJECTION_LIMITS.idChars) as string;
+}
+
+// v183 (wave 110, Reply / Side chat): a message's reply / selection context. Display data folded from journal rows, so it is
+// re-bounded here like `from` (an unknown kind or a missing text drops the whole context; never an id the server trusts).
+// Twins of LIMITS.CONTEXT_TEXT_CHARS / CONTEXT_EXCERPT_CHARS in lib/protocol-enums.ts (tests/w110-fork-reply-wire.test.mjs pins them).
+const CONTEXT_TEXT_CHARS = 16000;
+const CONTEXT_EXCERPT_CHARS = 200;
+type MessageContext = NonNullable<QueuedMessage["context"]>;
+type MessageContextExcerpt = NonNullable<TurnBlock["context"]>;
+interface MessageContextRaw {
+  kind?: unknown;
+  text?: unknown;
+  excerpt?: unknown;
+  sourceSessionId?: unknown;
+  sourceTurnId?: unknown;
+  sourceBlockId?: unknown;
+}
+
+function contextKindOf(value: unknown): "reply" | "selection" | undefined {
+  return value === "reply" || value === "selection" ? value : undefined;
+}
+
+function contextSourceIds(raw: MessageContextRaw): { sourceTurnId?: string; sourceBlockId?: string } {
+  const sourceTurnId = boundedIdentifier(raw.sourceTurnId);
+  const sourceBlockId = boundedIdentifier(raw.sourceBlockId);
+  return { ...(sourceTurnId ? { sourceTurnId } : {}), ...(sourceBlockId ? { sourceBlockId } : {}) };
+}
+
+/** The full context of a queued row (queued_message_added.context), bounded; undefined when absent or malformed. */
+function messageContextOf(value: unknown): MessageContext | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as MessageContextRaw;
+  const kind = contextKindOf(raw.kind);
+  if (!kind || typeof raw.text !== "string" || raw.text.length === 0) return undefined;
+  const sourceSessionId = boundedIdentifier(raw.sourceSessionId);
+  return {
+    kind,
+    text: boundedDisplayText(raw.text, CONTEXT_TEXT_CHARS) as string,
+    ...(sourceSessionId ? { sourceSessionId } : {}),
+    ...contextSourceIds(raw),
+  };
+}
+
+/** The display form on a user message (user_message_accepted / queued_message_delivered .context), bounded; undefined when absent or malformed. */
+function messageContextExcerptOf(value: unknown): MessageContextExcerpt | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as MessageContextRaw;
+  const kind = contextKindOf(raw.kind);
+  if (!kind || typeof raw.excerpt !== "string") return undefined;
+  return { kind, excerpt: boundedDisplayText(raw.excerpt, CONTEXT_EXCERPT_CHARS) as string, ...contextSourceIds(raw) };
+}
+
+/** A turn's fork point (turn_end / cancelled .forkAnchor): a non-empty string, bounded like an id; otherwise undefined. */
+function forkAnchorOf(value: unknown): string | undefined {
+  return boundedIdentifier(value) ?? undefined;
 }
 
 // Choice IDs are opaque round-trip tokens, not display text. Match inbound
@@ -1403,11 +1510,13 @@ function normalizeApprovalChoices(choices: Array<RawApprovalChoice | null | unde
       choice?.permissionGrant === "exact" || choice?.permissionGrant === "subset"
         ? choice.permissionGrant
         : undefined;
+    const kind = choice?.kind === "allow" || choice?.kind === "deny" ? choice.kind : undefined;
     normalized.push({
       choiceId,
       label,
       ...(description === undefined ? {} : { description }),
       ...(permissionGrant === undefined ? {} : { permissionGrant }),
+      ...(kind === undefined ? {} : { kind }),
     });
   }
   return normalized;
@@ -1692,6 +1801,8 @@ export const MAX_SPAWNED_RUNS = 50;
 // retains (oldest dropped). Bounds the cross-device "withdrawn queue item"
 // evidence a reconnecting client reconciles against (lib/pending-input.mjs).
 export const MAX_REMOVED_QUEUE_IDS = 50;
+/** tth-axpy r2 fix 3: the queue id prefix of a steer replayed from a Codex rollout (no queue row ever had it). */
+export const REPLAY_STEER_QUEUE_PREFIX = "replay-steer:";
 export const MAX_SPAWNED_RUN_KEYS = 2000;
 export const SPAWNED_RUN_OUTPUT_CAP_CHARS = 64 * 1024;
 const SPAWNED_RUN_STATUSES: ReadonlySet<unknown> = new Set(["running", "finished", "error", "stopped", "interrupted"]);
@@ -1780,6 +1891,11 @@ export const MAX_SPAWNED_RUN_MEDIA = 48;
 const SPAWNED_RUN_MEDIA_URL = /^\/api\/tool-media\/[0-9a-f]{64}\.(?:png|jpg|jpeg|gif|webp|mp4)$/;
 const SPAWNED_RUN_MEDIA_SOURCES: ReadonlySet<unknown> = new Set(["input", "viewed"]);
 
+/** A picture side the renderer may reserve a box for: a positive whole number (anything else drops the pair and the default frame is used). */
+function isPictureSide(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100_000;
+}
+
 function normalizeSpawnedRunMedia(item: RawMediaRef | null | undefined): SpawnedRunMedia | null {
   if (!item || typeof item !== "object" || item.type !== "media_ref") return null;
   if (typeof item.url !== "string" || !SPAWNED_RUN_MEDIA_URL.test(item.url)) return null;
@@ -1791,6 +1907,7 @@ function normalizeSpawnedRunMedia(item: RawMediaRef | null | undefined): Spawned
     mediaType: item.mediaType.slice(0, 40),
     url: item.url,
     bytes: nonNegativeFiniteNumber(item.bytes) ?? 0,
+    ...(isPictureSide(item.width) && isPictureSide(item.height) ? { width: item.width, height: item.height } : {}),
     source: SPAWNED_RUN_MEDIA_SOURCES.has(item.source) ? (item.source as "input" | "viewed") : "viewed",
     label: typeof item.label === "string" && item.label ? (boundedDisplayText(item.label, PROVIDER_PROJECTION_LIMITS.labelChars) ?? null) : null,
   };
@@ -2022,7 +2139,7 @@ function eventTs(event: { ts?: number } | null | undefined): number | null {
 //
 // The offer is gated on the WAIT, not on which window was exhausted (v35): any
 // provider that reports a rejection with a reset instant qualifies, as long as
-// that reset is still ahead and at most RATE_LIMIT_RESUME_MAX_HORIZON_MS away.
+// that reset is still ahead (any distance: five-hour or weekly).
 // `stampedNow` is the journal-stamped `ts` of the event being folded (see
 // eventTs). Returns null when no offer is warranted — either the window does
 // not qualify, or an identical window is already prompting (dedupe by
@@ -2031,7 +2148,7 @@ function eventTs(event: { ts?: number } | null | undefined): number | null {
 function offerRateLimitResume(state: Readonly<SessionProjection>, { resetsAt, limitType, stampedNow }: { resetsAt: number; limitType?: string | null; stampedNow: number | null }): RateLimitResumeState | null {
   if (stampedNow === null || !Number.isFinite(resetsAt) || resetsAt <= 0) return null;
   const horizon = resetsAt - stampedNow;
-  if (!(horizon > 0 && horizon <= RATE_LIMIT_RESUME_MAX_HORIZON_MS)) return null;
+  if (!(horizon > 0)) return null;
   if (state.rateLimitResume?.resetsAt === resetsAt) return null;
   return {
     status: "awaiting_choice",
@@ -2041,14 +2158,172 @@ function offerRateLimitResume(state: Readonly<SessionProjection>, { resetsAt, li
   };
 }
 
+// v175 (GH #293): the proposal types are derived from the turn projection (lib/protocol.ts exports no new type name: the hand-type snapshot pins the set).
+type ProposalProjection = NonNullable<TurnProjection["proposals"]>[number];
+type ProposalSuggestions = ProposalProjection["suggestions"];
+type ProposalState = ProposalProjection["state"];
+type ProposalRefusalCode = NonNullable<ProposalProjection["refusalCode"]>;
+// v175 (GH #293): the new-session proposal fold. A proposal is journaled in the proposing turn (`session_proposal`) and every later
+// state change is a session-level `session_proposal_updated`; a terminal state is never left, so a replay and a duplicate are no-ops.
+const PROPOSAL_STATES: ReadonlySet<unknown> = new Set(["pending", "starting", "refused", "started", "here", "dismissed", "expired"]);
+const PROPOSAL_TERMINAL_STATES: ReadonlySet<unknown> = new Set(["started", "here", "dismissed", "expired"]);
+const PROPOSAL_REFUSAL_CODES: ReadonlySet<unknown> = new Set(["invalid_settings", "engine_unavailable", "profile_unavailable", "folder_unavailable", "proposal_closed"]);
+const PROPOSAL_REPLACED_FIELDS: ReadonlySet<unknown> = new Set(["provider", "profileId", "model", "reasoningEffort", "cwd", "worktree", "permissionMode", "sandboxPolicy", "toolApproval", "approvalPolicy", "approvalsReviewer"]);
+const PROPOSAL_PERMISSION_MODES: ReadonlySet<unknown> = new Set(["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"]);
+const PROPOSAL_SANDBOX_POLICIES: ReadonlySet<unknown> = new Set(["read-only", "workspace-write", "off"]);
+const PROPOSAL_TOOL_APPROVALS: ReadonlySet<unknown> = new Set(["ask", "auto", "yolo"]);
+
+function sanitizeProposalSuggestions(value: unknown): ProposalSuggestions {
+  const out: ProposalSuggestions = {};
+  if (!value || typeof value !== "object") return out;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.provider === "string" && raw.provider) out.provider = raw.provider as ProposalSuggestions["provider"];
+  for (const key of ["profileId", "model", "reasoningEffort", "cwd"] as const) {
+    const text = boundedDisplayText(raw[key], 4096);
+    if (text) out[key] = text;
+  }
+  if (typeof raw.useWorktree === "boolean") out.useWorktree = raw.useWorktree;
+  if (raw.worktree && typeof raw.worktree === "object") out.worktree = raw.worktree as ProposalSuggestions["worktree"];
+  if (PROPOSAL_PERMISSION_MODES.has(raw.permissionMode)) out.permissionMode = raw.permissionMode as ProposalSuggestions["permissionMode"];
+  if (PROPOSAL_SANDBOX_POLICIES.has(raw.sandboxPolicy)) out.sandboxPolicy = raw.sandboxPolicy as ProposalSuggestions["sandboxPolicy"];
+  if (PROPOSAL_TOOL_APPROVALS.has(raw.toolApproval)) out.toolApproval = raw.toolApproval as ProposalSuggestions["toolApproval"];
+  if (raw.approvalPolicy === "never") out.approvalPolicy = "never";
+  if (raw.approvalsReviewer === "auto_review") out.approvalsReviewer = "auto_review";
+  return out;
+}
+
+function sanitizeProposalReplaced(value: unknown): ProposalProjection["replaced"] {
+  if (!Array.isArray(value)) return [];
+  const out: ProposalProjection["replaced"] = [];
+  for (const entry of value.slice(0, 16)) {
+    if (!entry || typeof entry !== "object") continue;
+    const raw = entry as Record<string, unknown>;
+    if (!PROPOSAL_REPLACED_FIELDS.has(raw.field) || !PROPOSAL_REFUSAL_CODES.has(raw.code)) continue;
+    out.push({ field: raw.field as ProposalProjection["replaced"][number]["field"], code: raw.code as ProposalRefusalCode, suggested: boundedDisplayText(raw.suggested, 200) ?? "" });
+  }
+  return out;
+}
+
+/** The proposal's resolution fields from an event, bounded; only the keys a state carries. */
+function proposalResolution(event: { state?: unknown; refusalCode?: unknown; startedSessionId?: unknown; startedSessionName?: unknown }, state: ProposalState) {
+  const resolution: Partial<Pick<ProposalProjection, "refusalCode" | "startedSessionId" | "startedSessionName">> = {};
+  if (state === "refused" && PROPOSAL_REFUSAL_CODES.has(event.refusalCode)) resolution.refusalCode = event.refusalCode as ProposalRefusalCode;
+  if (state === "started") {
+    const id = boundedIdentifier(event.startedSessionId);
+    if (id) resolution.startedSessionId = id;
+    const name = boundedDisplayText(event.startedSessionName, PROVIDER_PROJECTION_LIMITS.proposalTitleChars);
+    if (name) resolution.startedSessionName = name;
+  }
+  return resolution;
+}
+
 function isOpenCurrentTurn(state: Readonly<SessionProjection>, turnId: string): boolean {
   return state.activeTurnId === turnId && state.turnsById[turnId]?.status !== "done";
+}
+
+/**
+ * tth-7ekr.18 (v184): a finished turn's content counter. Every write that changes the body (`blocks` / `blocksById`) of a turn that is
+ * ALREADY done adds one to `contentVersion` (absent = 0): late subagent_message rows, parent-tagged tool_progress, and the
+ * Antigravity follow-media patch (withTurnContentBumps). A client that keeps a loaded body across a reconnect compares it by equality
+ * (lib/history-paging.ts keepLoadedTurns), so content that reached a finished turn while it was away is never hidden behind its old
+ * copy. Whole-turn compaction carries the value on turn_activity, so a refold keeps it.
+ */
+function withContentBump(before: TurnProjection | undefined, after: TurnProjection, by: (before: TurnProjection, after: TurnProjection) => number = () => 1): TurnProjection {
+  if (!before || after === before || before.status !== "done") return after;
+  if (after.blocksById === before.blocksById && after.blocks === before.blocks) return after;
+  return { ...after, contentVersion: (before.contentVersion ?? 0) + by(before, after) };
+}
+
+/** How many blocks of a turn changed between two copies (a block whose object differs, is new or is gone); at least 1 (an order change). */
+function changedBlockCount(before: TurnProjection, after: TurnProjection): number {
+  let count = 0;
+  for (const blockId of Object.keys(after.blocksById)) if (after.blocksById[blockId] !== before.blocksById[blockId]) count += 1;
+  for (const blockId of Object.keys(before.blocksById)) if (!(blockId in after.blocksById)) count += 1;
+  return Math.max(1, count);
+}
+
+/**
+ * The same counter for a state patched outside the reducer (the Antigravity follow-media patch in the session manager): every done
+ * turn whose body changed between `before` and `after` goes up by the number of its blocks that changed, not by one per patch: a patch
+ * is not journaled, and a boot re-patches in one run what live runs patched one at a time (blocks A then B live = A and B at boot), so
+ * the counter a refold reaches equals the live one. Returns `after` itself when nothing changed.
+ */
+export function withTurnContentBumps<S extends SessionProjection>(before: Readonly<S>, after: S): S {
+  if (after === before) return after;
+  let turnsById: Record<string, TurnProjection> | null = null;
+  for (const turnId of Object.keys(after.turnsById)) {
+    const turn = after.turnsById[turnId];
+    const bumped = withContentBump(before.turnsById[turnId], turn, changedBlockCount);
+    if (bumped === turn) continue;
+    turnsById ??= { ...after.turnsById };
+    turnsById[turnId] = bumped;
+  }
+  return turnsById ? { ...after, turnsById } : after;
+}
+
+// tth-f21e: a batch fold (createProjectionFold) folds thousands of events into one state nobody looks at until the end. Copying
+// `turnsById` (and `turnOrder`) on every event made that fold quadratic in the number of turns (~18 s for a 50 MB fork source).
+// While a fold's reduce() runs, `activeFoldToken` is that fold's token, and a map or list the SAME fold already copied is
+// written in place instead of copied again. Everything else stays copy-on-write: outside a fold the token is null, an object a
+// fold did not create is copied (and the copy is the fold's from then on), and a finished fold's token is never active again,
+// so the state it returns is as immutable as any other. Only these two helpers write in place; the result is the same object
+// shape and key order as the copying path (an assignment to an existing key keeps its place, a new key is appended).
+let activeFoldToken: object | null = null;
+const foldOwned = new WeakMap<object, object>();
+
+function withTurn(turnsById: Readonly<Record<string, TurnProjection>>, turnId: string, turn: TurnProjection): Record<string, TurnProjection> {
+  // `__proto__` as an assignment would set the prototype, not a key: that one id always takes the copying path.
+  if (activeFoldToken !== null && turnId !== "__proto__" && foldOwned.get(turnsById) === activeFoldToken) {
+    (turnsById as Record<string, TurnProjection>)[turnId] = turn;
+    return turnsById as Record<string, TurnProjection>;
+  }
+  const next = { ...turnsById, [turnId]: turn };
+  if (activeFoldToken !== null) foldOwned.set(next, activeFoldToken);
+  return next;
+}
+
+function withTurnOrderAppended(turnOrder: readonly string[], turnId: string): string[] {
+  if (activeFoldToken !== null && foldOwned.get(turnOrder) === activeFoldToken) {
+    (turnOrder as string[]).push(turnId);
+    return turnOrder as string[];
+  }
+  const next = [...turnOrder, turnId];
+  if (activeFoldToken !== null) foldOwned.set(next, activeFoldToken);
+  return next;
+}
+
+/**
+ * A batch fold: `push(event)` is `state = reduce(state, event)` with the in-place writes above, `finish()` returns the state and
+ * ends the fold (a push after it throws). The result equals folding the same events one reduce() at a time
+ * (tests/projection-fold.test.mjs pins it against the 0d0b4fa7 reducer). Only for a fold whose intermediate states nobody else
+ * reads (a fork's import, a replay); the seed state is never written (its maps are copied on the first write).
+ */
+export function createProjectionFold(seed: Readonly<SessionProjection>): { push(event: ReducerInput): void; finish(): SessionProjection } {
+  let token: object | null = {};
+  let state = seed as SessionProjection;
+  return {
+    push(event: ReducerInput) {
+      if (token === null) throw new Error("This projection fold is finished.");
+      const outer = activeFoldToken;
+      activeFoldToken = token;
+      try {
+        state = reduce(state, event);
+      } finally {
+        activeFoldToken = outer;
+      }
+    },
+    finish() {
+      token = null;
+      return state;
+    },
+  };
 }
 
 function updateTurn(state: Readonly<SessionProjection>, updater: (turn: TurnProjection) => TurnProjection): SessionProjection {
   if (!state.activeTurnId) return state;
   const turnId = state.activeTurnId;
-  return { ...state, turnsById: { ...state.turnsById, [turnId]: updater(state.turnsById[turnId]) } };
+  const before = state.turnsById[turnId];
+  return { ...state, turnsById: withTurn(state.turnsById, turnId, withContentBump(before, updater(before))) };
 }
 
 function updateTurnById(state: Readonly<SessionProjection>, turnId: string, updater: (turn: TurnProjection) => TurnProjection): SessionProjection {
@@ -2060,7 +2335,7 @@ function updateTurnById(state: Readonly<SessionProjection>, turnId: string, upda
   // of rebuilding state around it: the browser folds these events with this same
   // reducer, and a fresh object there is a re-render of the whole transcript.
   if (updated === turn) return state;
-  return { ...state, turnsById: { ...state.turnsById, [turnId]: updated } };
+  return { ...state, turnsById: withTurn(state.turnsById, turnId, withContentBump(turn, updated)) };
 }
 
 function samePermissionDenial(a: PermissionDenialProjection, b: PermissionDenialProjection): boolean {
@@ -2303,7 +2578,7 @@ function syncTurnRun(state: Readonly<SessionProjection>, event: ReducerInput): S
     };
     return {
       ...state,
-      turnsById: { ...state.turnsById, [turnId]: { ...turn, run, runCount: turn.runCount + 1 } },
+      turnsById: withTurn(state.turnsById, turnId, { ...turn, run, runCount: turn.runCount + 1 }),
     };
   }
 
@@ -2313,7 +2588,7 @@ function syncTurnRun(state: Readonly<SessionProjection>, event: ReducerInput): S
   const elapsed = Math.max(0, ts - (turn.run as TurnRun).startedAt);
   return {
     ...state,
-    turnsById: { ...state.turnsById, [turnId]: { ...turn, run: null, activeMs: turn.activeMs + elapsed } },
+    turnsById: withTurn(state.turnsById, turnId, { ...turn, run: null, activeMs: turn.activeMs + elapsed }),
   };
 }
 
@@ -2741,6 +3016,12 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       return updateTurn(state, (turn) => ({ ...turn, reviews: upsertReview(turn.reviews, review) }));
     }
 
+    case "background_terminals_changed": {
+      const count = Number.isFinite(event.count) ? Math.max(0, Math.floor(event.count)) : 0;
+      if ((state.backgroundTerminals ?? 0) === count) return state;
+      return { ...state, backgroundTerminals: count };
+    }
+
     case "mcp_health_updated": {
       const name = boundedIdentifier(event.name);
       if (!name) return state;
@@ -2771,9 +3052,15 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       if (isNoticeDismissed(state, dismissKey)) return state;
       return updateTurn(state, (turn) => {
         if (turn.compactions.some((item) => item.itemId === itemId)) return turn;
+        // v179: the note's place in the turn. A live event carries no anchor, so it follows the block folded
+        // last (journal order is the order it happened). Whole-turn journal compaction re-emits the anchor it
+        // had, since its events come after every block; an anchor naming no block of this turn reads as null.
+        const afterBlockId = event.afterBlockId === undefined
+          ? turn.blocks.at(-1) ?? null
+          : typeof event.afterBlockId === "string" && Object.hasOwn(turn.blocksById, event.afterBlockId) ? event.afterBlockId : null;
         return {
           ...turn,
-          compactions: [...turn.compactions, { itemId, dismissKey }].slice(-PROVIDER_PROJECTION_LIMITS.compactions),
+          compactions: [...turn.compactions, { itemId, dismissKey, afterBlockId }].slice(-PROVIDER_PROJECTION_LIMITS.compactions),
         };
       });
     }
@@ -2793,6 +3080,10 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
         ...(taskType === undefined ? {} : { taskType }),
         ...(subagentType === undefined ? {} : { subagentType }),
       };
+      // The start is stamped ONLY from a finite journal `ts` (never a local clock); the first
+      // start of a run is kept (a duplicate task_started while it runs does not move it), a
+      // reopen of a terminal record is a new run and takes its own.
+      const startedTs = nonNegativeFiniteNumber(event.ts);
       // GH #264(d) F1 (reused task id): Claude reuses a task id when a background agent is
       // resumed (SendMessage), so a task_started that follows a terminal record for the SAME
       // id is a genuinely later run, not a duplicate - reopen it. Only the START edge reopens:
@@ -2801,9 +3092,9 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       // the only signal used (a replayed completion always precedes a live start).
       const existing = state.backgroundTasks.find((task) => task.taskId === taskId);
       if (existing && TASK_TERMINAL_STATUSES.has(existing.status)) {
-        return reopenBackgroundTask(state, existing, patch);
+        return reopenBackgroundTask(state, existing, startedTs === undefined ? patch : { ...patch, startedAt: startedTs });
       }
-      return foldBackgroundTask(state, taskId, patch);
+      return foldBackgroundTask(state, taskId, startedTs === undefined || existing?.startedAt !== undefined ? patch : { ...patch, startedAt: startedTs });
     }
 
     case "task_progress": {
@@ -2901,6 +3192,51 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       });
     }
 
+    case "session_proposal": {
+      // v175 (GH #293): an agent's proposed new session, in the turn that made it (the open current turn, like a notice). Idempotent by
+      // proposalId. A compacted turn re-emits the proposal with its current state and fields, so `state` may already be resolved.
+      const proposalId = boundedIdentifier(event.proposalId);
+      const title = boundedDisplayText(event.title, PROVIDER_PROJECTION_LIMITS.proposalTitleChars);
+      const prompt = boundedDisplayText(event.prompt, PROVIDER_PROJECTION_LIMITS.proposalPromptChars);
+      if (!proposalId || !title || !prompt) return state;
+      if (Object.values(state.turnsById).some((turn) => (turn.proposals ?? []).some((proposal) => proposal.proposalId === proposalId))) return state;
+      if (!isOpenCurrentTurn(state, event.turnId)) return state;
+      const proposalState: ProposalState = PROPOSAL_STATES.has(event.state) ? (event.state as ProposalState) : "pending";
+      const proposal: ProposalProjection = {
+        proposalId,
+        title,
+        prompt,
+        suggestions: sanitizeProposalSuggestions(event.suggestions),
+        replaced: sanitizeProposalReplaced(event.replaced),
+        state: proposalState,
+        ...proposalResolution(event, proposalState),
+      };
+      return updateTurn(state, (turn) => ({ ...turn, proposals: [...(turn.proposals ?? []), proposal].slice(-PROVIDER_PROJECTION_LIMITS.proposals) }));
+    }
+
+    case "session_proposal_updated": {
+      // v175 (GH #293): a later state change, session-level (turnId null) so compaction never strips it. Finds the proposal in any turn; a
+      // terminal state is never left (resolve once), an unknown id or state is a no-op, and a replay lands on the same projection.
+      const proposalId = boundedIdentifier(event.proposalId);
+      if (!proposalId || !PROPOSAL_STATES.has(event.state)) return state;
+      const nextState = event.state as ProposalState;
+      for (let index = state.turnOrder.length - 1; index >= 0; index -= 1) {
+        const turnId = state.turnOrder[index];
+        const turn = state.turnsById[turnId];
+        const found = (turn?.proposals ?? []).findIndex((proposal) => proposal.proposalId === proposalId);
+        if (found < 0) continue;
+        const current = (turn.proposals as ProposalProjection[])[found];
+        if (PROPOSAL_TERMINAL_STATES.has(current.state)) return state;
+        const { refusalCode: _refusal, ...rest } = current;
+        const updated: ProposalProjection = { ...rest, state: nextState, ...proposalResolution(event, nextState) };
+        return updateTurnById(state, turnId, (candidate) => ({
+          ...candidate,
+          proposals: (candidate.proposals as ProposalProjection[]).map((proposal, at) => (at === found ? updated : proposal)),
+        }));
+      }
+      return state;
+    }
+
     case "permission_denied": {
       const reasonCode = permissionDenialReasonCode(event.reasonCode);
       // issue #52: `error` is the abort denial's bounded rejection text. The
@@ -2958,8 +3294,8 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
         ...clearRateLimitGrace(state),
         status: SESSION_STATUS.ACTIVE,
         activeTurnId: event.turnId,
-        turnOrder: [...state.turnOrder, event.turnId],
-        turnsById: { ...state.turnsById, [event.turnId]: turn },
+        turnOrder: withTurnOrderAppended(state.turnOrder, event.turnId),
+        turnsById: withTurn(state.turnsById, event.turnId, turn),
         // #256: a new turn supersedes the previous turn-less error as the "current"
         // one; the durable record stays in `sessionErrors`.
         lastError: null,
@@ -2974,6 +3310,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       // command payload — a brief is prose, but an operator can paste a long one.
       const engineText = boundedDisplayText(event.engineText, PROVIDER_PROJECTION_LIMITS.commandChars);
       const from = peerFrom(event.from);
+      const context = messageContextExcerptOf(event.context);
       return updateTurn(state, (turn) =>
         upsertBlock(turn, `user:${event.turnId}`, () => ({
           blockId: `user:${event.turnId}`,
@@ -2987,6 +3324,8 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
           // v15: attachment descriptors (name + mediaType), when the operator
           // attached files/images. Omitted otherwise so legacy blocks are unchanged.
           ...(Array.isArray(event.attachments) && event.attachments.length ? { attachments: event.attachments } : {}),
+          // v183 (wave 110): the reply / selection context's display form ("Replying to" stub). Key only when present.
+          ...(context ? { context } : {}),
         })),
       );
     }
@@ -3250,6 +3589,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
           output: null,
           isError: false,
           done: false,
+          ...blockEventTs(event),
         })),
       );
     }
@@ -3324,6 +3664,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
             output: event.output,
             isError: event.isError,
             done: true,
+            ...(nonNegativeFiniteNumber(event.ts) == null ? {} : { endedAt: event.ts as number }),
             // issue #184: the adapter classified the CLI's canned abort text.
             ...(event.interrupted === true ? { interrupted: true } : {}),
           };
@@ -3410,13 +3751,23 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       return updateTurn(state, (turn) => {
         const existing = Array.isArray(turn.answeredQuestions) ? turn.answeredQuestions : [];
         if (existing.some((a) => a.requestId === event.requestId)) return turn;
+        // Antigravity journals written before the card carried the ask call's id name `elicitation:<requestId>`, which
+        // no block has, so the answer trailed the turn. Anchor it to the latest ask_question row not yet hosting one.
+        let toolId = event.toolId;
+        if (typeof toolId === "string" && toolId.startsWith("elicitation:") && !turn.blocksById[toolId]) {
+          const hosted = new Set(existing.map((a) => a.toolId));
+          for (let i = turn.blocks.length - 1; i >= 0; i--) {
+            const b = turn.blocksById[turn.blocks[i]];
+            if (b?.kind === "tool" && b.name === "ask_question" && !hosted.has(b.blockId)) { toolId = b.blockId; break; }
+          }
+        }
         return {
           ...turn,
           answeredQuestions: [
             ...existing,
             {
               requestId: event.requestId,
-              toolId: event.toolId,
+              toolId,
               items,
               ...(event.response ? { response: event.response } : {}),
             },
@@ -3449,7 +3800,9 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
         outcome: TURN_OUTCOMES.CANCELLED,
         // issue #184: this closes the turn, so a later turn_end (persistent path)
         // is a no-op here — the manager-stamped cause has to ride `cancelled` too.
-        ...(turn.errorCause == null && event.cause === "interrupted" ? { errorCause: "interrupted" } : {}),
+        ...(turn.errorCause == null && (event.cause === "interrupted" || event.cause === "engine_restart") ? { errorCause: event.cause } : {}),
+        // v183 (wave 110): an interrupted turn's fork point (the trailing turn_end is a no-op on the closed turn). Key only when stamped.
+        ...(forkAnchorOf(event.forkAnchor) !== undefined ? { forkAnchor: forkAnchorOf(event.forkAnchor) } : {}),
       }));
       return { ...next, status: SESSION_STATUS.READY, activeTurnId: null, lastTurnOutcome: TURN_OUTCOMES.CANCELLED };
     }
@@ -3499,17 +3852,19 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       if (!turn) return state;
       const activeMs = nonNegativeFiniteNumber(event.activeMs);
       const runCount = nonNegativeFiniteNumber(event.runCount);
-      if (activeMs == null && runCount == null) return state;
+      // v184 (tth-7ekr.18): the turn's content counter, SET (the compacted rows before it fold the body into the open turn, so
+      // they bump nothing); a refold then carries the counter the live fold had. Absent or 0 writes nothing.
+      const contentVersion = nonNegativeFiniteNumber(event.contentVersion);
+      const setVersion = contentVersion != null && contentVersion > 0 ? Math.floor(contentVersion) : null;
+      if (activeMs == null && runCount == null && setVersion == null) return state;
       return {
         ...state,
-        turnsById: {
-          ...state.turnsById,
-          [event.turnId]: {
-            ...turn,
-            ...(activeMs == null ? {} : { activeMs }),
-            ...(runCount == null ? {} : { runCount }),
-          },
-        },
+        turnsById: withTurn(state.turnsById, event.turnId, {
+          ...turn,
+          ...(activeMs == null ? {} : { activeMs }),
+          ...(runCount == null ? {} : { runCount }),
+          ...(setVersion == null ? {} : { contentVersion: setVersion }),
+        }),
       };
     }
 
@@ -3556,12 +3911,12 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
     case "error": {
       // v91 (issue #106): `cause` is the engine's emission-time classification of
       // the error prose ("auth_expired" — see lib/claude-auth-expiry.mjs — or, v99
-      // issue #125, "usage_limit" — see lib/codex-usage-limit.mjs). "auth_expired"
+      // issue #125, "usage_limit" — see lib/codex-usage-limit.ts). "auth_expired"
       // is a SESSION fact (the account is logged out, not this turn), so it also
       // latches onto state.accountAuth — including for a turnId:null error, which
       // no turn projection could hold. "usage_limit" is Codex-only and has no
       // analogous session-level latch here; its account-level fact rides the
-      // separate `rate_limit` event instead (lib/codex-usage-limit.mjs).
+      // separate `rate_limit` event instead (lib/codex-usage-limit.ts).
       const authExpired = event.cause === "auth_expired";
       const accountAuth: AccountAuthState | null = authExpired && state.accountAuth?.status !== "expired"
         ? { status: "expired", turnId: event.turnId ?? null }
@@ -3601,6 +3956,10 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
           // what makes it survive whole-turn journal compaction). Key added only
           // when there is a cause — an ordinary turn's projection is unchanged.
           ...(turn.errorCause == null && event.cause ? { errorCause: event.cause } : {}),
+          // v167: the boot reconcile's mark that nothing starts on its own after this cut turn. Key only when stamped.
+          ...(event.resume === "notice" ? { restartResume: "notice" as const } : {}),
+          // v183 (wave 110, Fork from here): the engine's fork point for this turn. Key only when stamped.
+          ...(forkAnchorOf(event.forkAnchor) !== undefined ? { forkAnchor: forkAnchorOf(event.forkAnchor) } : {}),
         };
         return state.provider === "codex" && event.outcome === TURN_OUTCOMES.OK
           ? putCodexFinalReportLast(completed)
@@ -3677,6 +4036,8 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       };
       const queueId = boundedIdentifier(event.queueId);
       if (queueId) notice.queueId = queueId;
+      const unstopped = count(event.unstoppedBackground as number);
+      if (unstopped > 0) notice.unstoppedBackground = unstopped;
       if (typeof event.ts === "number" && Number.isFinite(event.ts)) notice.at = event.ts;
       let notices = [...state.notices, notice];
       const interruptedCount = notices.reduce((n, item) => n + (item.kind === "turn_interrupted" ? 1 : 0), 0);
@@ -3737,6 +4098,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       // order = oldest first), never mutated in place, so the fold stays pure.
       if (state.queuedMessages.some((m) => m.queueId === event.queueId)) return state;
       const peerSender = event.noticeKind === "peer" || event.noticeKind === "handover" ? peerFrom({ sessionId: event.fromSessionId, name: event.fromSessionName }) : undefined;
+      const context = messageContextOf(event.context);
       return {
         ...state,
         queuedMessages: [
@@ -3749,6 +4111,10 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
             ...(Array.isArray(event.attachmentIds) && event.attachmentIds.length ? { attachmentIds: event.attachmentIds } : {}),
             // v149 (GH #265): the sending session of a "peer" row, bounded like `from`.
             ...(peerSender ? { fromSessionId: peerSender.sessionId, fromSessionName: peerSender.name } : {}),
+            // v183 (wave 110): the row's reply / selection context (full text). Key only when present.
+            ...(context ? { context } : {}),
+            // v187 (tth-xux): a row born held (steer_uncertain) carries the flag on the add itself, as queued_message_updated folds it.
+            ...(event.held === true ? { held: true, ...(event.heldReason !== undefined ? { heldReason: event.heldReason } : {}) } : {}),
             // v136 (issue #229): for a deferred ("next-call") message, the
             // journal-stamped `ts` of the add — never a clock read — so "waited
             // 14m" is identical on every device and after a reload. A KEY only for
@@ -3824,6 +4190,10 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       const blockId = `user:${event.turnId}:${event.queueId}`;
       // Idempotent: the same delivery twice is the same state (no new block, no queue/removed churn).
       if (state.turnsById[event.turnId]?.blocksById[blockId] !== undefined) return state;
+      const deliveredContext = messageContextExcerptOf(event.context);
+      // W110 V1: the sender of a steered peer row (absent on the operator's own row). Structured only: a legacy row's text prefix
+      // is read by the bubble's display (lib/peer-message-text.mjs legacyPeerFromText), never here.
+      const deliveredFrom = peerFrom(event.from);
       const afterTurn = updateTurn(state, (turn) =>
         upsertBlock(turn, blockId, () => ({
           blockId,
@@ -3833,8 +4203,14 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
           queueId: event.queueId,
           ...blockEventTs(event),
           ...(Array.isArray(event.attachments) && event.attachments.length ? { attachments: event.attachments } : {}),
+          // v183 (wave 110): the steered row's reply / selection context, display form. Key only when present.
+          ...(deliveredContext ? { context: deliveredContext } : {}),
+          ...(deliveredFrom ? { from: deliveredFrom } : {}),
         })),
       );
+      // tth-axpy r2 fix 3: a steer replayed from a native transcript never was a queue row; its synthetic id stays out of
+      // removedQueueIds (it could push out the real ids a reconnecting client checks).
+      if (event.queueId.startsWith(REPLAY_STEER_QUEUE_PREFIX)) return afterTurn;
       // The row is leaving the queue as a delivery (accepted, not withdrawn): same bookkeeping as a "flushed" removal.
       const alreadyRemoved = (afterTurn.removedQueueIds ?? []).includes(event.queueId);
       const rowPresent = afterTurn.queuedMessages.some((m) => m.queueId === event.queueId);
@@ -4566,6 +4942,33 @@ function claudeTaskEvents(record: ClaudeRecord): AgentEvent[] {
  * reducer state above. Pure: identical (record, state) always yields
  * identical (events, nextState).
  */
+// The is_error result the CLI emits when a turn is torn down mid-tool-use (an
+// interrupt, an external kill, a shutdown drain): terminal_reason in the abort
+// family. A teardown, not a genuine failure: the persistent engine's demux maps it
+// to CANCELLED (engines/claude-demux-reducer.mjs imports this predicate), and its
+// `errors` carry an internal [ede_diagnostic], never shown as the turn's error.
+const ABORT_TEARDOWN_TERMINAL_REASONS: ReadonlySet<unknown> = new Set(["aborted_streaming", "aborted_tools"]);
+export function isAbortTeardownResult(record: { type?: unknown; is_error?: unknown; terminal_reason?: unknown } | null | undefined): boolean {
+  return (
+    record?.type === "result" &&
+    record.is_error === true &&
+    ABORT_TEARDOWN_TERMINAL_REASONS.has(record.terminal_reason)
+  );
+}
+
+// A failed result's own error text (SDKResultError `errors: string[]`, e.g. "No
+// conversation found with session ID: ..."), joined and bounded; null when the
+// result succeeded, carries no usable text, or is an abort teardown.
+function claudeResultErrorMessage(record: ClaudeRecord): string | null {
+  if (record.is_error !== true || isAbortTeardownResult(record)) return null;
+  const errors = record.errors;
+  if (!Array.isArray(errors) || errors.length === 0) return null;
+  if (!errors.every((entry) => typeof entry === "string")) return null;
+  const text = errors.filter((entry: string) => entry.trim()).join("\n");
+  if (!text) return null;
+  return boundedDisplayText(text, PROVIDER_PROJECTION_LIMITS.proseChars) ?? null;
+}
+
 export function claudeToEvents(record: ClaudeRecord, state: ClaudeAdapterState): ClaudeStep {
   const turnId = state.turnId;
 
@@ -4685,6 +5088,20 @@ export function claudeToEvents(record: ClaudeRecord, state: ClaudeAdapterState):
       ) {
         return { events: claudeTaskEvents(record), state };
       }
+      if (record.subtype === "compact_boundary") {
+        // PAR2 LC8: SDKCompactBoundaryMessage - the CLI compacted the conversation (manual /compact or auto). Mapped to the same
+        // `context_compacted` row Codex, Pi and opencode emit; that row carries only an item id, so trigger and token counts are
+        // not put on the wire. The id is the record's uuid (one per compaction, journaled with the event, so a replay of the journal
+        // re-folds the same id); a record without one gets an id from its trigger and pre-compaction token count. The preceding
+        // system/status "compacting" stays ignored (below), so one compaction is one row. A boundary outside a turn has no row to
+        // hang on (the fold needs the open turn).
+        if (turnId == null) return { events: [], state };
+        const metadata = record.compact_metadata;
+        const trigger = typeof metadata?.trigger === "string" ? metadata.trigger : "unknown";
+        const preTokens = typeof metadata?.pre_tokens === "number" && Number.isFinite(metadata.pre_tokens) ? metadata.pre_tokens : "unknown";
+        const itemId = typeof record.uuid === "string" && record.uuid ? record.uuid : `claude-compaction-${trigger}-${preTokens}`;
+        return { events: [{ type: "context_compacted", turnId, itemId }], state };
+      }
       if (record.subtype === "model_fallback") {
         // issue #179: journal the CLI's model switch and surface it (see
         // claudeModelFallbackEvent). Never a retry of the turn — the CLI already
@@ -4735,7 +5152,7 @@ export function claudeToEvents(record: ClaudeRecord, state: ClaudeAdapterState):
       const info = record.rate_limit_info;
       if (!info || !RATE_LIMIT_STATUSES.has(info.status)) return { events: [], state };
       // SESSION-LEVEL, never turn-scoped (turnId:null, matching the Codex emitter
-      // in lib/codex-usage-limit.mjs): a rate limit is a fact about the account,
+      // in lib/codex-usage-limit.ts): a rate limit is a fact about the account,
       // not the turn that happened to surface it. This is load-bearing for the
       // durable resume schedule. A limit is normally hit MID-TURN, so stamping the
       // active turnId here would let whole-turn journal compaction (which rebuilds
@@ -5030,6 +5447,7 @@ export function claudeToEvents(record: ClaudeRecord, state: ClaudeAdapterState):
       // readers (usage-analytics parseClaudeFile, session-discovery
       // computeClaudeTranscriptMetrics), which both sum all four fields.
       const fastModeEvent = claudeFastModeEvent(record, turnId);
+      const resultErrorMessage = claudeResultErrorMessage(record);
       const wholeTreeTokens = modelUsages.length > 0
         ? modelUsages.reduce((total, usage) => total
           + (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
@@ -5060,6 +5478,9 @@ export function claudeToEvents(record: ClaudeRecord, state: ClaudeAdapterState):
         // fast_mode_disabled_reason (sdk.d.ts) — the other authoritative
         // read-back point besides system/init.
         ...(fastModeEvent ? [fastModeEvent] : []),
+        // The CLI's failure text, so a failed turn shows why instead of an empty
+        // reply. One emission per result; abort teardowns are excluded above.
+        ...(resultErrorMessage ? [{ type: "error", turnId, message: resultErrorMessage } as const] : []),
         { type: "turn_end", turnId, outcome: record.is_error ? TURN_OUTCOMES.ERROR : TURN_OUTCOMES.OK },
       ];
       return {
@@ -5397,6 +5818,32 @@ export function projectedMessageIds(state: Readonly<SessionProjection> | null | 
   return ids;
 }
 
+// §8 identity guard, tool half (tth-bscv): the tool-call ids the journal holds —
+// every tool block (keyed by its bare `toolu_*` id, the keys projectedMessageIds
+// skips) plus the tool ids of pending approvals, pending questions and answered
+// questions. A transcript message made only of tool calls (an AskUserQuestion
+// call, say) has no text or thinking block, so its message id is never projected;
+// its tool ids are how the guard recognises it as Tether's own. Pure.
+export function projectedToolIds(state: Readonly<SessionProjection> | null | undefined): Set<string> {
+  const ids = new Set<string>();
+  const add = (id: unknown) => { if (typeof id === "string" && id) ids.add(id); };
+  for (const turn of Object.values(state?.turnsById ?? {})) {
+    for (const [blockId, block] of Object.entries(turn?.blocksById ?? {})) {
+      if ((block as { kind?: unknown } | undefined)?.kind === "tool") add(blockId);
+    }
+    for (const approval of Object.values(turn?.pendingApprovals ?? {})) add(approval?.toolId);
+    for (const question of Object.values(turn?.pendingQuestions ?? {})) add(question?.toolId);
+    for (const answered of Array.isArray(turn?.answeredQuestions) ? turn.answeredQuestions : []) add(answered?.toolId);
+  }
+  return ids;
+}
+
+// Every block is a `type` block whose `key` id the journal holds (and there is at least one).
+function onlyOwnedToolBlocks(content: unknown, type: string, key: "id" | "tool_use_id", knownToolIds: ReadonlySet<string>): boolean {
+  if (!Array.isArray(content) || content.length === 0) return false;
+  return content.every((block: ClaudeContentBlock | null | undefined) => block?.type === type && typeof block[key] === "string" && knownToolIds.has(block[key]));
+}
+
 // §8 identity guard (companion to projectedMessageIds): drop transcript records
 // that Tether already owns, so only genuinely-external work survives to be folded.
 // Drops an `assistant` record whose `message.id` is already projected, and any
@@ -5404,17 +5851,28 @@ export function projectedMessageIds(state: Readonly<SessionProjection> | null | 
 // tool_results of a dropped assistant turn and would otherwise render as orphan
 // tool cards. Turns left with nothing renderable are removed downstream by
 // dropEmptyReplayTurns, so a fully-accounted tail yields zero events.
+// tth-bscv: with `knownToolIds` (projectedToolIds), an `assistant` record made only
+// of tool calls whose ids the journal holds, and a `user` record made only of tool
+// results for such ids, are Tether's own too (a tool-only message has no projected
+// message id).
 //
 // Conservative by construction: an empty/absent id set is a pass-through, and a
-// genuinely-external turn always carries message ids Tether has never projected,
-// so real outside work is never suppressed. Pure — no I/O, no mutation of input.
-export function dropJournalOwnedRecords(records: Array<ClaudeRecord & { parentUuid?: string }>, knownMessageIds: ReadonlySet<string> | null | undefined): Array<ClaudeRecord & { parentUuid?: string }> {
-  if (!knownMessageIds || knownMessageIds.size === 0) return records;
+// genuinely-external turn always carries message ids and tool ids Tether has never
+// projected, so real outside work is never suppressed. Pure — no I/O, no mutation
+// of input.
+export function dropJournalOwnedRecords(records: Array<ClaudeRecord & { parentUuid?: string }>, knownMessageIds: ReadonlySet<string> | null | undefined, knownToolIds?: ReadonlySet<string> | null): Array<ClaudeRecord & { parentUuid?: string }> {
+  const messages = knownMessageIds && knownMessageIds.size > 0 ? knownMessageIds : null;
+  const tools = knownToolIds && knownToolIds.size > 0 ? knownToolIds : null;
+  if (!messages && !tools) return records;
   const droppedUuids = new Set<string>();
   const kept: Array<ClaudeRecord & { parentUuid?: string }> = [];
   for (const record of records) {
     const messageId = record?.message?.id;
-    if (record?.type === "assistant" && messageId && knownMessageIds.has(messageId)) {
+    if (record?.type === "assistant" && ((messageId && messages?.has(messageId)) || (tools && onlyOwnedToolBlocks(record.message?.content, "tool_use", "id", tools)))) {
+      if (record.uuid) droppedUuids.add(record.uuid);
+      continue;
+    }
+    if (record?.type === "user" && tools && onlyOwnedToolBlocks(record.message?.content, "tool_result", "tool_use_id", tools)) {
       if (record.uuid) droppedUuids.add(record.uuid);
       continue;
     }
@@ -5874,6 +6332,24 @@ export function codexExternalTailToEvents(records: CodexRolloutRecord[], index =
   return codexTranscriptToEvents(records, { turnIdPrefix: `ext${index}` });
 }
 
+/** tth-axpy r2 fix 3: the prompt text a Codex rollout record carries (an `event_msg` user_message, or a Codex 0.167+
+ * `item_completed` UserMessage: its text parts joined), trimmed; null for any other record or an empty prompt. The replay
+ * reader and the §8 identity guard (lib/server/supervisor/replay-readers.ts) both read prompts through it. */
+export function codexRolloutPromptText(record: CodexRolloutRecord): string | null {
+  const payload = record?.payload;
+  if (record?.type !== "event_msg" || !payload || typeof payload !== "object") return null;
+  if (payload.type === "user_message") {
+    const text = typeof payload.message === "string" ? payload.message.trim() : "";
+    return text || null;
+  }
+  if (payload.type === "item_completed" && payload.item?.type === "UserMessage") {
+    const parts = Array.isArray(payload.item.content) ? payload.item.content : [];
+    const text = parts.map((part) => (part?.type === "text" && typeof part.text === "string" ? part.text : "")).join("").trim();
+    return text || null;
+  }
+  return null;
+}
+
 function codexTranscriptToEventsInternal(
   records: CodexRolloutRecord[],
   { turnIdPrefix = "replay", readChild = null, childThreadIds = [] }: CodexReplayOptions = {},
@@ -5901,15 +6377,42 @@ function codexTranscriptToEventsInternal(
   const ensureTurn = () => {
     if (!turnId) startTurn(null);
   };
+  // Codex 0.167+ records the prompt only as an `item_completed` UserMessage. The first one after a task_started opens
+  // the turn; a later one in the same Codex turn is a steer and opens none: r2 fix (F3) shows it in that turn the way the
+  // live steer path records one (queued_message_delivered via steer). A rollout that also has `user_message` opens the
+  // turn there and its UserMessages are skipped.
+  let promptSinceTaskStart = false;
+  let promptFromItem = false;
+  let steerSeq = 0;
 
   for (const record of records) {
     if (!record || typeof record !== "object") continue;
     const payload = record.payload;
     if (!payload || typeof payload !== "object") continue;
 
+    if (record.type === "event_msg" && (payload.type === "task_started" || payload.type === "turn_started")) {
+      promptSinceTaskStart = false;
+      promptFromItem = false;
+      continue;
+    }
     if (record.type === "event_msg" && payload.type === "user_message") {
-      const text = typeof payload.message === "string" ? payload.message.trim() : "";
-      if (text) startTurn(text);
+      const text = codexRolloutPromptText(record) ?? "";
+      if (text) {
+        startTurn(text);
+        promptSinceTaskStart = true;
+        promptFromItem = false;
+      }
+      continue;
+    }
+    if (record.type === "event_msg" && payload.type === "item_completed" && payload.item?.type === "UserMessage") {
+      const text = codexRolloutPromptText(record) ?? "";
+      if (text && !promptSinceTaskStart) {
+        startTurn(text);
+        promptSinceTaskStart = true;
+        promptFromItem = true;
+      } else if (text && promptFromItem && turnId) {
+        events.push({ type: "queued_message_delivered", turnId, queueId: `${REPLAY_STEER_QUEUE_PREFIX}${turnId}:${(steerSeq += 1)}`, text, via: "steer" });
+      }
       continue;
     }
 
@@ -5982,7 +6485,7 @@ function codexTranscriptToEventsInternal(
 // OpenCode 2.0 transcript replay (shared opencode.db document -> AgentEvent[])
 // --------------------------------------------------------------------------
 //
-// The document is lib/opencode-db.mjs `selectOpencodeTranscript`'s shape — the 2.0 `session_v2`
+// The document is lib/opencode-db.ts `selectOpencodeTranscript`'s shape — the 2.0 `session_v2`
 // row plus its `session_message` rows, `seq` ordered:
 //
 //   { info: <session_v2 row>, messages: [{ id, type, seq, time, data }] }
@@ -6857,10 +7360,16 @@ export function reasonixApprovalChoices(options: AcpPermissionOption[] | null | 
     if (!option || typeof option.optionId !== "string" || !option.optionId) continue;
     const kind = typeof option.kind === "string" ? option.kind : "";
     const label = typeof option.name === "string" && option.name ? option.name : option.optionId;
+    // ACP option kind -> wire polarity; an unknown kind carries none.
+    const polarity: ApprovalChoice["kind"] =
+      kind === "allow_once" || kind === "allow_always" ? "allow"
+        : kind === "reject_once" || kind === "reject_always" ? "deny"
+          : undefined;
     choices.push({
       choiceId: option.optionId,
       label,
       ...(kind.includes("always") ? { description: "Remember this choice" } : {}),
+      ...(polarity === undefined ? {} : { kind: polarity }),
     });
   }
   return choices.length ? choices : undefined;
@@ -7285,6 +7794,8 @@ export function createDshAdapterState(turnId: string): DshAdapterState {
     // the running total and emit it on every chunk so the last SET wins with
     // the correct whole-turn sum.
     usageAccum: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, reasoningTokens: 0 },
+    chunkTextSeen: false,
+    chunkUsageSeen: false,
   };
 }
 
@@ -7326,7 +7837,6 @@ function dshRecordToEvents(record: DshRecord | null | undefined, state: DshAdapt
     case "sandbox/mode":
     case "approval/policy":
     case "agent/inbox/spliced":
-    case "turn/start":
     case "step/start":
     case "step/end":
     case "request/header":
@@ -7334,6 +7844,10 @@ function dshRecordToEvents(record: DshRecord | null | undefined, state: DshAdapt
     case "reasoning-chunks":
     case "text-chunks":
       return { events: [], state };
+
+    case "turn/start":
+      // P5-R3: a chunk-stream turn with no closing assistant/message must not leave its flags armed for the next turn.
+      return { events: [], state: state.chunkTextSeen || state.chunkUsageSeen ? { ...state, chunkTextSeen: false, chunkUsageSeen: false } : state };
 
     case "user/message": {
       // Only real user text opens a turn; plugin/system reminders share the
@@ -7354,7 +7868,8 @@ function dshRecordToEvents(record: DshRecord | null | undefined, state: DshAdapt
       return dshChunkToEvents(data.chunk, state);
 
     case "tool/call": {
-      const toolId = typeof data.toolCallId === "string" && data.toolCallId ? data.toolCallId : `dsh-tool-${turnId}-${data.seq ?? ""}`;
+      const toolId = typeof data.toolCallId === "string" && data.toolCallId ? data.toolCallId
+        : typeof data.callId === "string" && data.callId ? data.callId : `dsh-tool-${turnId}-${data.seq ?? ""}`;
       const name = typeof data.name === "string" && data.name ? data.name : "tool";
       let input = {};
       if (typeof data.arguments === "string" && data.arguments) {
@@ -7369,16 +7884,43 @@ function dshRecordToEvents(record: DshRecord | null | undefined, state: DshAdapt
     }
 
     case "tool/result": {
-      const toolId = typeof data.toolCallId === "string" && data.toolCallId ? data.toolCallId : `dsh-tool-${turnId}-${data.seq ?? ""}`;
-      const output = typeof data.output === "string" ? data.output : "";
-      const isError = data.isError === true || (typeof data.error === "string" && Boolean(data.error));
+      const msg = data.message && typeof data.message === "object" ? data.message : null;
+      const toolId = typeof data.toolCallId === "string" && data.toolCallId ? data.toolCallId
+        : typeof msg?.toolCallId === "string" && msg.toolCallId ? msg.toolCallId : `dsh-tool-${turnId}-${data.seq ?? ""}`;
+      // 0.2.x: the result text is message.content[].text; older dsh wrote `output`.
+      const output = typeof data.output === "string" ? data.output : dshUserText(msg?.content);
+      const isError = data.isError === true || msg?.isError === true || (typeof data.error === "string" && Boolean(data.error));
       return { events: [{ type: "tool_end", turnId, toolId, output, isError }], state };
     }
 
-    case "assistant/message":
-      // The final message duplicates what the chunk stream already emitted
-      // (block-end carries the full text). Ignored so nothing renders twice.
-      return { events: [], state };
+    case "assistant/message": {
+      // Older dsh streamed `assistant/chunk` records and this message duplicated them (ignored so
+      // nothing renders twice). 0.2.x writes ONLY this record (the chunks ride inside it), so with
+      // no chunk text seen since the last message, its content parts are the reply.
+      const cleared = { ...state, chunkTextSeen: false, chunkUsageSeen: false };
+      const events: AgentEvent[] = [];
+      let next = cleared;
+      // Usage: 0.2.x carries the step's counts as data.usage; legacy dsh carried them in a usage chunk (already counted).
+      if (!state.chunkUsageSeen && data.usage && typeof data.usage === "object") {
+        const usage = dshAccumulateUsage(state, data.usage);
+        events.push(usage.event);
+        next = { ...cleared, usageAccum: usage.accum };
+      }
+      const content = data.message?.content;
+      if (state.chunkTextSeen || !Array.isArray(content)) return { events, state: next };
+      const step = Number.isInteger(data.step) ? data.step : 0;
+      content.forEach((part, index) => {
+        const text = typeof part?.text === "string" ? part.text : "";
+        if (!text) return;
+        if (part.type === "reasoning") {
+          events.push({ type: "thinking_completed", turnId, blockId: `dsh-thinking-s${step}-${index}`, text });
+        } else if (part.type === "text") {
+          const blockId = `dsh-s${step}-${index}`;
+          events.push({ type: "message_started", turnId, blockId }, { type: "message_completed", turnId, blockId, text });
+        }
+      });
+      return { events, state: next };
+    }
 
     case "session/title":
       return { events: [], state };
@@ -7386,7 +7928,7 @@ function dshRecordToEvents(record: DshRecord | null | undefined, state: DshAdapt
     case "turn/end": {
       const kind = data?.reason?.kind;
       const outcome = DSH_TURN_OUTCOME_BY_REASON[kind as string] ?? TURN_OUTCOMES.UNKNOWN;
-      return { events: [{ type: "turn_end", turnId, outcome }], state };
+      return { events: [{ type: "turn_end", turnId, outcome }], state: state.chunkTextSeen || state.chunkUsageSeen ? { ...state, chunkTextSeen: false, chunkUsageSeen: false } : state };
     }
 
     default:
@@ -7448,31 +7990,13 @@ function dshChunkToEvents(chunk: DshChunk | null | undefined, state: DshAdapterS
           ...(started ? [] : [{ type: "message_started", turnId, blockId: `dsh-${index}` } as const]),
           { type: "message_completed", turnId, blockId: `dsh-${index}`, text },
         ],
-        state: { ...state, openBlocks },
+        state: { ...state, openBlocks, chunkTextSeen: true },
       };
     }
 
     case "usage": {
-      const usage = chunk.usage && typeof chunk.usage === "object" ? chunk.usage : {};
-      const input = typeof usage.inputTokens === "number" ? usage.inputTokens : 0;
-      const output = typeof usage.outputTokens === "number" ? usage.outputTokens : 0;
-      const cacheRead = typeof usage.cacheReadTokens === "number" ? usage.cacheReadTokens : 0;
-      const reasoning = typeof usage.reasoningTokens === "number" ? usage.reasoningTokens : 0;
-      // Accumulate across steps: dsh emits one usage chunk per step, each
-      // carrying that step's own counts. The reducer SETs (never accumulates),
-      // so we maintain the running total and emit the sum every time — the
-      // last SET wins with the correct whole-turn figure.
-      const accum = {
-        inputTokens: state.usageAccum.inputTokens + input,
-        outputTokens: state.usageAccum.outputTokens + output,
-        cacheReadTokens: state.usageAccum.cacheReadTokens + cacheRead,
-        reasoningTokens: state.usageAccum.reasoningTokens + reasoning,
-      };
-      const perTurnTokens = accum.inputTokens + accum.outputTokens + accum.cacheReadTokens + accum.reasoningTokens;
-      return {
-        events: [{ type: "usage", turnId, model: undefined, perTurnTokens, cumulativeTokens: undefined, contextWindow: undefined }],
-        state: { ...state, usageAccum: accum },
-      };
+      const usage = dshAccumulateUsage(state, chunk.usage);
+      return { events: [usage.event], state: { ...state, usageAccum: usage.accum, chunkUsageSeen: true } };
     }
 
     case "finish":
@@ -7483,6 +8007,22 @@ function dshChunkToEvents(chunk: DshChunk | null | undefined, state: DshAdapterS
     default:
       return { events: [], state };
   }
+}
+
+// Accumulate across steps: dsh emits one usage per step, each carrying that step's own counts. The reducer SETs
+// (never accumulates), so we maintain the running total and emit the sum every time — the last SET wins with the
+// correct whole-turn figure.
+function dshAccumulateUsage(state: DshAdapterState, raw: DshUsageChunk | null | undefined): { event: AgentEvent; accum: DshAdapterState["usageAccum"] } {
+  const usage = raw && typeof raw === "object" ? raw : {};
+  const num = (v: unknown) => (typeof v === "number" ? v : 0);
+  const accum = {
+    inputTokens: state.usageAccum.inputTokens + num(usage.inputTokens),
+    outputTokens: state.usageAccum.outputTokens + num(usage.outputTokens),
+    cacheReadTokens: state.usageAccum.cacheReadTokens + num(usage.cacheReadTokens),
+    reasoningTokens: state.usageAccum.reasoningTokens + num(usage.reasoningTokens),
+  };
+  const perTurnTokens = accum.inputTokens + accum.outputTokens + accum.cacheReadTokens + accum.reasoningTokens;
+  return { event: { type: "usage", turnId: state.turnId, model: undefined, perTurnTokens, cumulativeTokens: undefined, contextWindow: undefined }, accum };
 }
 
 function dshUserText(content: string | DshUserContentBlock[] | undefined): string {
@@ -7505,14 +8045,25 @@ export function dshTranscriptReplay(records: DshRecord[] | null | undefined, { t
   const list = Array.isArray(records) ? records : [];
   let adapterState = createDshAdapterState(turnIdPrefix);
   let openTurnId: string | null = null;
+  let turnCount = 0;
   for (const record of list) {
-    const { events: produced, state } = dshTranscriptToEvents(record, adapterState);
+    let step = dshTranscriptToEvents(record, adapterState);
+    // tth-7ekr.20: every replayed turn gets its own id "<prefix>-N" (like the other replay converters), on a fresh per-turn adapter
+    // state as the live engine starts each turn; one shared id folded a multi-turn transcript into a single turn.
+    if (step.events.some((event) => event.type === "turn_started")) {
+      turnCount += 1;
+      step = dshTranscriptToEvents(record, { ...createDshAdapterState(`${turnIdPrefix}-${turnCount}`), emittedNativeId: adapterState.emittedNativeId });
+    }
+    const { events: produced, state } = step;
     adapterState = state;
     for (const event of produced) {
       // Replay turns carry no native id — the resume picker keys on historyId.
       if (event.type === "native_session_id") continue;
-      if (event.type === "turn_started") openTurnId = event.turnId;
-      else if (event.type === "turn_end") openTurnId = null;
+      if (event.type === "turn_started") {
+        // A turn with no terminal record before the next user message is closed first (its own id now, so it no longer merges).
+        if (openTurnId !== null) events.push({ type: "turn_end", turnId: openTurnId, outcome: TURN_OUTCOMES.OK });
+        openTurnId = event.turnId;
+      } else if (event.type === "turn_end") openTurnId = null;
       events.push(event);
     }
   }

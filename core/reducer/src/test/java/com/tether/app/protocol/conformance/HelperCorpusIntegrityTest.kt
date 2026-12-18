@@ -23,8 +23,8 @@ class HelperCorpusIntegrityTest {
 
     @Test
     fun manifestPinsProtocolAndTetherSha() {
-        assertEquals(155.0, manifest["protocolVersion"].num)
-        assertEquals("dc1bc720441ad1f129a7cc92fe5a9513eb2d76ea", manifest["tetherSha"].str)
+        assertEquals(191.0, manifest["protocolVersion"].num)
+        assertEquals("83ac0ea5f9ff911ede765567dabb9204e3eeb096", manifest["tetherSha"].str)
         val environment = (manifest["helpers"] as JsObj)["environment"] as JsObj
         assertEquals("UTC", environment["timeZone"].str)
         assertEquals(1790078400000.0, environment["referenceNowMs"].num)
@@ -46,7 +46,7 @@ class HelperCorpusIntegrityTest {
             }
         }
         assertTrue(mismatches.joinToString("\n"), mismatches.isEmpty())
-        assertEquals(927, HelperTable.names().sumOf { HelperTable.load(it).cases.size })
+        assertEquals(928, HelperTable.names().sumOf { HelperTable.load(it).cases.size })
     }
 
     @Test

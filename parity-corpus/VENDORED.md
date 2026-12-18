@@ -6,7 +6,7 @@ was generated from (TRACKER.md's PARITY_BASE line says which base each layer is 
 
 | Corpus | Source branch @ sha | Manifest tetherSha |
 |---|---|---|
-| reducer+helpers | `(detached)` @ `dc1bc720` | `dc1bc720441ad1f129a7cc92fe5a9513eb2d76ea` |
+| reducer+helpers | `(detached)` @ `83ac0ea5` | `83ac0ea5f9ff911ede765567dabb9204e3eeb096` |
 | wire | `(detached)` @ `19c56e25` | `19c56e25eab4fdf75fb34bdf3e6962b9fc0ab074` |
 | tokens | `(detached)` @ `887c222` | `887c222` |
 | screens (PNGs gitignored) | `android-parity/ta-lx3` @ `97af028` | `97af028a88a99588af5db8f350e2a43aacf53935` |
@@ -45,3 +45,9 @@ New: reducer case `queued-message-delivered-steer.json`; the `reduceEvent` label
 from that tree). It pins `resolveReasoningEffortForModel`'s new 4th `provider` argument: four expectations change (a Claude model with no
 variants keeps the requested effort); the 3-argument cases are unchanged. Its `corpus-manifest.json` entry (bytes, sha256) is updated; every
 other file, the manifest's `tetherSha` and the rest of the corpus stay at `dc1bc720`.
+
+L6b-1 (re-vendor at tether `83ac0ea5`, v191, REDUCER_VERSION 10): reducer+helpers, `corpus-manifest.json` and `reference/events.ts` re-exported from a clean
+clone of that sha (`scripts/export-parity-corpus.mjs --out <clone>/parity-corpus`, then `sync-corpus.sh <clone> - - -`); the wire corpus stays at `19c56e25`.
+`events.ts` sha256 `cea998a7d0a07b4f3951a8005cde185c7d4ff0ffd632a5691c5a4f5c380d208c`. New reducer cases `background-terminals` and `session-proposals` (73 files); the
+`reduceEvent` label set is 78 (adds `background_terminals_changed`, `session_proposal`, `session_proposal_updated`). `core/reducer/src/test/resources/r1-fold/*` was
+regenerated with `tools/parity/gen-r1-fold-cases.mjs` from the same tree. The V40 resources are the retired v40 reducer's recorded outputs, not corpus projections, so they are not regenerated.
