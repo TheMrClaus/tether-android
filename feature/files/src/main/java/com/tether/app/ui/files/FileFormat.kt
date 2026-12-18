@@ -48,7 +48,7 @@ object FileKinds {
 }
 
 /** The host's locale and time zone for [FileFormat.modified] (the web's `Intl` default). */
-data class FileFormatEnv(val locale: Locale = Locale.getDefault(), val zone: ZoneId = ZoneId.systemDefault())
+data class FileFormatEnv(val locale: Locale = Locale.getDefault(), val zone: ZoneId = ZoneId.systemDefault(), val now: Instant? = null)
 
 object FileFormat {
     private val UNITS = listOf("KB", "MB", "GB", "TB")
@@ -84,7 +84,7 @@ object FileFormat {
      * hour 2-digit, minute 2-digit}`, the year only when it is not the current one: "Dec 18, 09:52 AM". The hour keeps two
      * digits (ICU's best pattern keeps the skeleton's own width, so "h" is widened to "hh" and "H" to "HH").
      */
-    fun listModified(value: Double, env: FileFormatEnv = FileFormatEnv(), now: Instant = Instant.now()): String {
+    fun listModified(value: Double, env: FileFormatEnv = FileFormatEnv(), now: Instant = env.now ?: Instant.now()): String {
         if (!value.isFinite()) return "—"
         val moment = Instant.ofEpochMilli(value.toLong()).atZone(env.zone)
         val sameYear = moment.year == now.atZone(env.zone).year

@@ -52,6 +52,7 @@ import com.tether.app.ui.text.codeDirection
 import com.tether.app.ui.text.styledDisplay
 import com.tether.app.ui.text.tokenStyle
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.syntax
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
 import kotlinx.coroutines.CoroutineDispatcher
@@ -87,13 +88,13 @@ internal fun codeLines(text: String, spans: List<SyntaxSpan>): List<CodeLine> {
     return out
 }
 
-internal fun com.tether.app.ui.theme.SkinTokens.syntaxColor(role: SyntaxRole): Color = when (role) {
-    SyntaxRole.Keyword -> syntaxKeyword
-    SyntaxRole.Str -> syntaxString
-    SyntaxRole.Type -> syntaxType
-    SyntaxRole.Number -> syntaxNumber
-    SyntaxRole.Comment -> syntaxComment
-    SyntaxRole.Punct -> syntaxPunct
+internal fun com.tether.app.ui.theme.SyntaxColors.colorOf(role: SyntaxRole): Color = when (role) {
+    SyntaxRole.Keyword -> keyword
+    SyntaxRole.Str -> string
+    SyntaxRole.Type -> type
+    SyntaxRole.Number -> number
+    SyntaxRole.Comment -> comment
+    SyntaxRole.Punct -> punct
 }
 
 /**
@@ -128,7 +129,7 @@ internal fun styledCodeLine(line: CodeLine, last: Boolean, t: TetherTokens): Ann
             val (s, e) = runs[i]
             addStyle(
                 SpanStyle(
-                    color = t.css.syntaxColor(span.role),
+                    color = t.syntax.colorOf(span.role),
                     fontWeight = if (span.weight > 0) FontWeight(span.weight) else null,
                     fontStyle = if (span.italic) FontStyle.Italic else null,
                 ),
@@ -168,6 +169,7 @@ fun CodeView(
     val widest = remember(lines) { lines.maxOfOrNull { it.piece.text.replace("\t", "  ").length } ?: 0 }
     val codeWidthPx = widest * advance + with(density) { 16.dp.toPx() }
     var hx by remember { mutableFloatStateOf(0f) }
+    val numberWidth = with(density) { (advance * digits).toDp() }
     val tokens = tokenStyle(t)
     val clipboard = LocalClipboard.current
     val safeClipboard = remember(clipboard, notices) { PreviewCopy.Clipboard(SafeCopyClipboard(clipboard, notices)) }
@@ -180,7 +182,7 @@ fun CodeView(
     }
     CompositionLocalProvider(LocalClipboard provides safeClipboard) {
         SelectionContainer {
-            androidx.compose.foundation.layout.BoxWithConstraints(modifier.testTag(FileBrowserTags.Text).fillMaxSize().background(t.css.syntaxBg)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(modifier.testTag(FileBrowserTags.Text).fillMaxSize().background(t.syntax.bg)) {
                 val gutterPx = with(density) { (28.dp).toPx() } + advance * maxOf(digits, 3)
                 val viewportPx = with(density) { maxWidth.toPx() } - gutterPx
                 val max = (codeWidthPx - viewportPx).coerceAtLeast(0f)
@@ -199,15 +201,15 @@ fun CodeView(
                             DisableSelection {
                                 Box(
                                     Modifier
-                                        .widthIn(min = with(density) { (advance * 3).toDp() + 28.dp })
-                                        .background(if (inTarget) t.css.accentSoft else t.css.syntaxBg)
+                                            .background(if (inTarget) t.css.accentSoft else t.syntax.bg)
                                         .padding(start = 16.dp, end = 12.dp),
                                 ) {
                                     Text(
                                         if (numbers[index] == 0) "" else numbers[index].toString(),
-                                        color = if (inTarget) t.accent else t.css.syntaxGutter,
+                                        color = if (inTarget) t.accent else t.syntax.gutter,
                                         style = style.copy(fontFeatureSettings = "tnum", fontWeight = if (inTarget) FontWeight(600) else null, textAlign = TextAlign.End),
                                         maxLines = 1,
+                                        modifier = Modifier.width(numberWidth),
                                     )
                                 }
                             }
@@ -215,7 +217,7 @@ fun CodeView(
                                 val shown = remember(line, spans, t, index == lines.lastIndex) { styledCodeLine(line, index == lines.lastIndex, t) }
                                 Text(
                                     shown,
-                                    color = t.css.syntaxInk,
+                                    color = t.syntax.ink,
                                     style = style,
                                     softWrap = false,
                                     maxLines = 1,

@@ -716,42 +716,6 @@
           "raw": "var(--bg-panel)",
           "resolved": "#ffffff"
         },
-        "--syntax-bg": {
-          "raw": "#f6f8fb",
-          "resolved": "#f6f8fb"
-        },
-        "--syntax-comment": {
-          "raw": "#5d6d84",
-          "resolved": "#5d6d84"
-        },
-        "--syntax-gutter": {
-          "raw": "#617189",
-          "resolved": "#617189"
-        },
-        "--syntax-ink": {
-          "raw": "#0f172a",
-          "resolved": "#0f172a"
-        },
-        "--syntax-keyword": {
-          "raw": "#0369a1",
-          "resolved": "#0369a1"
-        },
-        "--syntax-number": {
-          "raw": "#be123c",
-          "resolved": "#be123c"
-        },
-        "--syntax-punct": {
-          "raw": "#273449",
-          "resolved": "#273449"
-        },
-        "--syntax-string": {
-          "raw": "#047857",
-          "resolved": "#047857"
-        },
-        "--syntax-type": {
-          "raw": "#a85008",
-          "resolved": "#a85008"
-        },
         "--tint-boost": {
           "raw": "1",
           "resolved": "1"
@@ -1570,42 +1534,6 @@
         "--ti-transcript": {
           "raw": "var(--bg-canvas)",
           "resolved": "#07080b"
-        },
-        "--syntax-bg": {
-          "raw": "#0d1016",
-          "resolved": "#0d1016"
-        },
-        "--syntax-comment": {
-          "raw": "#8492a8",
-          "resolved": "#8492a8"
-        },
-        "--syntax-gutter": {
-          "raw": "#75829a",
-          "resolved": "#75829a"
-        },
-        "--syntax-ink": {
-          "raw": "#e2e8f0",
-          "resolved": "#e2e8f0"
-        },
-        "--syntax-keyword": {
-          "raw": "#38bdf8",
-          "resolved": "#38bdf8"
-        },
-        "--syntax-number": {
-          "raw": "#f472b6",
-          "resolved": "#f472b6"
-        },
-        "--syntax-punct": {
-          "raw": "#cfd7e5",
-          "resolved": "#cfd7e5"
-        },
-        "--syntax-string": {
-          "raw": "#34d399",
-          "resolved": "#34d399"
-        },
-        "--syntax-type": {
-          "raw": "#fbbf24",
-          "resolved": "#fbbf24"
         },
         "--tint-boost": {
           "raw": "1",

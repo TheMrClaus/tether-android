@@ -92,6 +92,7 @@ import com.tether.app.ui.text.appendSafe
 import com.tether.app.ui.text.codeLabel
 import com.tether.app.ui.text.proseText
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.syntax
 import kotlinx.coroutines.launch
 
 /** What the row popup's native-only items do (the host owns the system pickers); null = the item is not offered. */
@@ -157,7 +158,7 @@ internal fun PhoneFileBrowser(
         }
         if (sortOpen != null) {
             AnchoredMenu(sortOpen, { sortOpen = null }) {
-                Column(Modifier.testTag(PhoneFileTags.Menu).widthIn(min = 208.dp).padding(4.dp)) {
+                Column(Modifier.testTag(PhoneFileTags.Menu).width(IntrinsicSize.Max).widthIn(min = 208.dp).padding(4.dp)) {
                     FileSort.entries.forEach { option ->
                         Box(Modifier.testTag(PhoneFileTags.sortOption(option))) {
                             FbMenuItem(
@@ -457,10 +458,10 @@ private fun PhoneRow(entry: WorkspaceFileEntry, state: FileBrowserState, env: Fi
     }
     val kind = FileListView.kindOf(entry)
     val tint = when (kind) {
-        EntryKind.Folder -> t.css.syntaxType
-        EntryKind.Text -> t.css.syntaxKeyword
-        EntryKind.Image -> t.css.syntaxString
-        EntryKind.Video -> t.css.syntaxNumber
+        EntryKind.Folder -> t.syntax.type
+        EntryKind.Text -> t.syntax.keyword
+        EntryKind.Image -> t.syntax.string
+        EntryKind.Video -> t.syntax.number
         EntryKind.Other -> t.css.inkMuted
     }
     val icon = when (kind) {
@@ -578,7 +579,7 @@ internal fun FbBanner(message: androidx.compose.ui.text.AnnotatedString, danger:
 @Composable
 private fun ActionsMenuContent(entry: WorkspaceFileEntry, state: FileBrowserState, handlers: FileActionHandlers?) {
     val t = LocalTetherTokens.current
-    Column(Modifier.testTag(PhoneFileTags.Menu).widthIn(min = 208.dp).padding(4.dp)) {
+    Column(Modifier.testTag(PhoneFileTags.Menu).width(IntrinsicSize.Max).widthIn(min = 208.dp).padding(4.dp)) {
         Text(
             codeLabel(entry.name),
             color = t.css.inkMuted,
@@ -658,13 +659,14 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
                                 }
                             }
                         },
-                        Modifier.weight(1f).testTag(PhoneFileTags.Copy),
+                        Modifier.testTag(PhoneFileTags.Copy),
                         if (state.copiedPath) TetherIcons.Check else TetherIcons.Copy,
                     )
                     if (!entry.isDirectory) {
-                        FbButton("Download", { handlers?.onSave?.invoke(entry) }, Modifier.weight(1f).testTag(PhoneFileTags.Download), TetherIcons.Download, enabled = handlers?.onSave != null)
+                        FbButton("Download", { handlers?.onSave?.invoke(entry) }, Modifier.testTag(PhoneFileTags.Download), TetherIcons.Download, enabled = handlers?.onSave != null)
                     }
-                    if (canEdit) FbButton("Edit", { state.openEditor(entry) }, Modifier.weight(1f).testTag(PhoneFileTags.Edit), TetherIcons.Pencil)
+                    if (canEdit) FbButton("Edit", { state.openEditor(entry) }, Modifier.testTag(PhoneFileTags.Edit), TetherIcons.Pencil)
+                    Spacer(Modifier.weight(1f))
                     FbIconKey(
                         TetherIcons.Ellipsis, "Actions for ${SafeText.line(entry.name)}", { state.openItemActions(entry, moreAnchor) },
                         Modifier.testTag(PhoneFileTags.More), radius = t.css.rSm, iconSize = 16.dp, onBounds = { moreAnchor = it },
@@ -683,7 +685,7 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
             }
         }
         val notices = remember(entry.path) { CopyNotices() }
-        val bodyBg = if (kind == PreviewKind.Video) t.css.bgCode else t.css.syntaxBg
+        val bodyBg = if (kind == PreviewKind.Video) t.css.bgCode else t.syntax.bg
         Box(Modifier.fillMaxWidth().weight(1f).background(bodyBg)) {
             PreviewBody(state, entry, kind, notices)
             CopyNoticeHost(notices, Modifier.align(Alignment.BottomCenter).padding(8.dp))

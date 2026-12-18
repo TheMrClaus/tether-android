@@ -31,6 +31,8 @@ import com.tether.app.ui.theme.mode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -156,7 +158,7 @@ private fun stateFor(shot: FilesShot): FileBrowserState {
 @Composable
 private fun Overlay(state: FileBrowserState) {
     val t = LocalTetherTokens.current
-    state.itemActions?.let { entry ->
+    state.itemActions?.takeUnless { state.phoneLayout }?.let { entry ->
         Box(Modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = Alignment.Center) {
             ItemActionsContent(entry, {}, {}, {}, onSave = {}, onShare = {}, onDelete = {}, onCancel = {})
         }
@@ -175,6 +177,7 @@ private fun Overlay(state: FileBrowserState) {
 }
 
 fun ComposeContentTestRule.snapFiles(shot: FilesShot, skin: TetherSkin, name: String, size: String) {
+    syntaxDispatcher = Dispatchers.Unconfined
     val state = stateFor(shot)
     setContent {
         TetherTheme(skin.mode) {
@@ -188,6 +191,11 @@ fun ComposeContentTestRule.snapFiles(shot: FilesShot, skin: TetherSkin, name: St
         }
     }
     waitForIdle()
+    // The phone layout draws the row popup itself, under its trigger: open it by the key, as a tap does.
+    if (shot == FilesShot.Actions && state.phoneLayout) {
+        onNodeWithContentDescription("Actions for README.md").performClick()
+        waitForIdle()
+    }
     onNodeWithTag(ShotTag).captureRoboImage(
         "src/test/screenshots/$name/${skin.id}-$size.png",
         roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),

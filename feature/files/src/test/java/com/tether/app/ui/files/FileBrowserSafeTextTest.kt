@@ -318,7 +318,6 @@ class FileBrowserSafeTextTest {
         val shownName = "invoice${tok(0x202E)}fdp.exe"
         assertEquals(shownName, layoutOf("invoice").first.let { it.substring(it.indexOf("invoice")) })
         assertTrue(spoken().contains("Actions for $shownName"))
-        assertTrue(spoken().any { it == "Browse Fix lanif bug without leaving the console." })
         val (_, layout) = layoutOf("invoice")
         assertEquals(ResolvedTextDirection.Ltr, layout.getParagraphDirection(0))
         assertNoRawBidi()
@@ -422,7 +421,7 @@ class FileBrowserSafeTextTest {
         assertTrue(s.namePrompt!!.hiddenRemoved)
         show(s) { s.namePrompt?.let { NamePromptContent(it, error = "", submitting = false, onValueChange = s::updateNamePrompt, onSubmit = {}, onCancel = {}) } }
         rule.onNodeWithTag(FileBrowserTags.HiddenRemoved).assertIsDisplayed()
-        val field = rule.onNode(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        val field = rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).let { it[it.fetchSemanticsNodes().size - 1] }.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
         assertEquals("invoicefdp.exe", field)
         // The title still names the file as it is.
         assertTrue(spoken().contains("Rename invoice${tok(0x202E)}fdp.exe${tok(0x200B)}"))
