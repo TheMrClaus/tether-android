@@ -436,7 +436,7 @@ internal fun normalizeGrantedPermissions(value: JsValue?): JsObj? {
     return result
 }
 
-// events.mjs:658 (v172: events.ts:1513 also keeps the choice's `kind`, "allow" | "deny")
+// events.mjs:658
 internal fun normalizeApprovalChoices(choices: JsValue?): JsArr? {
     if (choices !is JsArr) return null
     val limits = Limits.PROVIDER_PROJECTION_LIMITS
@@ -452,15 +452,12 @@ internal fun normalizeApprovalChoices(choices: JsValue?): JsArr? {
         val description = boundedDisplayText(record?.get("description"), limits.proseChars)
         val grant = record?.get("permissionGrant").str
         val permissionGrant = if (grant == "exact" || grant == "subset") grant else null
-        val rawKind = record?.get("kind").str
-        val kind = if (rawKind == "allow" || rawKind == "deny") rawKind else null
         normalized.add(
             JsObj.of(
                 "choiceId" to js(choiceId),
                 "label" to js(label),
                 "description" to jsOrUndefined(description),
                 "permissionGrant" to jsOrUndefined(permissionGrant),
-                "kind" to jsOrUndefined(kind),
             ),
         )
     }
