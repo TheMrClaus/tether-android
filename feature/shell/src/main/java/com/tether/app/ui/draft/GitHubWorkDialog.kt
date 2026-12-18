@@ -118,9 +118,8 @@ internal fun GitHubWorkButtons(
     val enabled = !creating && cwd.isNotEmpty()
     if (footer) {
         val t = LocalTetherTokens.current
-        val mark = if (t.skin.isDark) Color.White else Color.Black
         Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalAlignment = Alignment.CenterVertically) {
-            FooterGitHubButton(issuesLabel, GitHubWorkCopy.ISSUES_BUTTON, BrandMarks.GitHub, mark, enabled, GitHubWorkTags.IssuesButton) { onOpen(GitHubWorkTab.Issues) }
+            FooterGitHubButton(issuesLabel, GitHubWorkCopy.ISSUES_BUTTON, TetherIcons.CircleDot, Color.Unspecified, enabled, GitHubWorkTags.IssuesButton) { onOpen(GitHubWorkTab.Issues) }
             FooterGitHubButton(pullRequestsLabel, GitHubWorkCopy.PULL_REQUESTS_BUTTON, TetherIcons.GitPullRequest, Color.Unspecified, enabled, GitHubWorkTags.PullRequestsButton) { onOpen(GitHubWorkTab.PullRequests) }
         }
         return

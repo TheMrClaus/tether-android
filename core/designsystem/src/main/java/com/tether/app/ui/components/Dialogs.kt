@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -210,6 +211,49 @@ fun TetherDialog(
                         scaleX = 0.99f + 0.01f * p
                         scaleY = 0.99f + 0.01f * p
                     },
+            )
+        }
+    }
+}
+
+/**
+ * A card hung under the top bar over the scrim (the web's phone update window: `<dialog>` at `inset: calc(3.375rem + 0.5rem) 0.625rem auto`,
+ * `::backdrop var(--scrim)`, update-badge.module.css:550-558). The card draws its own head, body and foot: no padding and no footer rule here.
+ * [top] is the card's distance under the status bar, [side] its inset from either edge; the card is as tall as its content up to the screen.
+ */
+@Composable
+fun TetherTopCardDialog(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    top: Dp = 62.dp,
+    side: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val t = LocalTetherTokens.current
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        NoWindowDim()
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(dialogScrim(t))
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.systemBars)),
+        ) {
+            val progress = rememberEnterProgress()
+            Column(
+                Modifier
+                    .padding(top = top, start = side, end = side)
+                    .fillMaxWidth()
+                    .heightIn(max = (maxHeight - top - 10.dp).coerceAtLeast(120.dp))
+                    .then(modifier)
+                    .swallowTaps()
+                    .graphicsLayer {
+                        val p = progress.value
+                        alpha = p
+                        translationY = (p - 1f) * 4.dp.toPx()
+                    }
+                    .cssSurface(RoundedCornerShape(StudioDialog.radius), t.graphite, null, StudioDialog.shadows),
+                content = content,
             )
         }
     }

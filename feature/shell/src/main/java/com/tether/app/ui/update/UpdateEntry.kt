@@ -42,7 +42,8 @@ data class TopbarUpdate(
         fun of(state: ServerUpdateState): TopbarUpdate? {
             val version = state.doc?.currentVersion ?: return null
             val view = state.view
-            val visible = state.bannerVisible
+            // Whenever the web shows them (update-badge.tsx:70 `view.kind !== "idle"`): refused, ahead and not-a-service pending updates included.
+            val visible = view !is UpdateView.Idle
             val tone = when (view) {
                 is UpdateView.Running -> Tone.Running
                 is UpdateView.Done -> Tone.Done

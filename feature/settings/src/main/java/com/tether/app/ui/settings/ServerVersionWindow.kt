@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
+import com.tether.app.ui.components.TetherTopCardDialog
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -45,7 +50,6 @@ import com.tether.app.client.UpdatePending
 import com.tether.app.client.UpdatePhases
 import com.tether.app.client.UpdateView
 import com.tether.app.ui.components.KeyClasses
-import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -77,6 +81,7 @@ object ServerVersionTags {
     const val Phase = "server-version-phase"
     const val Elapsed = "server-version-elapsed"
     const val Detail = "server-version-detail"
+    const val Title = "server-version-title"
 }
 
 /** A link to GitHub in the window (web `GithubLink`): always built from the fixed repository address. */
@@ -150,7 +155,8 @@ sealed interface ServerVersionModel {
         fun of(state: ServerUpdateState): ServerVersionModel {
             val doc = state.doc
             val view = state.view
-            if (doc != null && state.bannerVisible) when (view) {
+            // The web draws every non-idle state (update-badge.tsx:70 `view.kind !== "idle"`), refused, ahead and not-a-service included.
+            if (doc != null && view !is UpdateView.Idle) when (view) {
                 is UpdateView.Running -> return Running(
                     version = view.version, index = view.index, count = view.count, startedAt = view.startedAt,
                     detail = if (state.signedOut) "Sign in again to see how the update went." else ServerUpdateCopy.detail(view),
@@ -181,7 +187,7 @@ sealed interface ServerVersionModel {
                     notes = if (doc.versions.size == 1) emptyList() else doc.notes,
                     links = if (target != null && target.href != own.href) listOf(target, own) else listOf(own),
                     notice = notice,
-                    updateLabel = ServerUpdateCopy.updateKey(doc.latestVersion),
+                    updateLabel = ServerUpdateCopy.windowKey(doc.latestVersion),
                     checkedAt = doc.checkedAt,
                 )
             }
@@ -215,6 +221,8 @@ fun ServerVersionWindow(
     onDismissRun: (String) -> Unit = {},
     /** Tests and goldens pin the clock; the app reads the wall clock. */
     now: () -> Long = System::currentTimeMillis,
+    /** Asks the server again on every opening (web `status.check()`). */
+    onCheck: () -> Unit = {},
 ) {
     val model = ServerVersionModel.of(state)
     val t = LocalTetherTokens.current
@@ -233,34 +241,47 @@ fun ServerVersionWindow(
         is ServerVersionModel.About -> ServerUpdateCopy.checked(state.doc?.checkedAt, tick)
         else -> null
     }
-    TetherDialog(
-        onDismiss = close,
-        title = null,
-        footer = {
-            if (meta != null) Text(meta, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.4f), modifier = Modifier.weight(1f).testTag(ServerVersionTags.Meta))
-            else Spacer(Modifier.weight(1f))
-            when {
-                model is ServerVersionModel.Update && model.notice == null -> TetherKey(
-                    onClick = onStart,
-                    enabled = !state.starting,
-                    classes = KeyClasses.ButtonPrimary,
-                    label = if (state.starting) "Starting…" else model.updateLabel,
-                    modifier = Modifier.testTag(ServerVersionTags.Update),
-                )
-                model is ServerVersionModel.Done -> TetherKey(onClick = { onFinish(); onDismiss() }, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = Modifier.testTag(ServerVersionTags.Update))
-                model is ServerVersionModel.Running -> Unit
-                else -> TetherKey(onClick = close, classes = KeyClasses.ButtonSecondary, label = "Close", modifier = Modifier.testTag(ServerVersionTags.Close))
-            }
-        },
-    ) {
+    // Every opening re-checks the server (update-badge.tsx:213-219 `void status.check()` once per opening).
+    LaunchedEffect(Unit) { onCheck() }
+    TetherTopCardDialog(onDismiss = close, modifier = Modifier.testTag(ServerVersionTags.Window).semantics { paneTitle = model.title }) {
+        // `.head` / `.body` / `.foot` (update-badge.module.css:200-206, 254-259, 359-365): the card's own three bands, no footer rule.
         androidx.compose.runtime.CompositionLocalProvider(LocalUriHandler provides uri) {
-            Column(Modifier.testTag(ServerVersionTags.Window).semantics { paneTitle = model.title }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                WindowHead(model, close)
-                ServerVersionBody(model, state.startNote, tick)
+            WindowHead(model, close)
+            if (model !is ServerVersionModel.Done && model !is ServerVersionModel.Failed) {
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { ServerVersionBody(model, state.startNote, tick) }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (meta != null) Text(meta, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.4f), modifier = Modifier.weight(1f).testTag(ServerVersionTags.Meta))
+                else Spacer(Modifier.weight(1f))
+                // `.foot .button-primary/.button-secondary { min-width: 7.5rem }`, the phone primary 9rem (:377-381, :557).
+                when {
+                    model is ServerVersionModel.Update && model.notice == null -> TetherKey(
+                        onClick = onStart,
+                        enabled = !state.starting,
+                        classes = KeyClasses.ButtonPrimary,
+                        label = if (state.starting) "Starting…" else model.updateLabel,
+                        modifier = Modifier.widthIn(min = FOOT_PRIMARY_MIN).testTag(ServerVersionTags.Update),
+                    )
+                    model is ServerVersionModel.Done -> TetherKey(onClick = { onFinish(); onDismiss() }, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = Modifier.widthIn(min = FOOT_PRIMARY_MIN).testTag(ServerVersionTags.Update))
+                    model is ServerVersionModel.Running -> Unit
+                    else -> TetherKey(onClick = close, classes = KeyClasses.ButtonSecondary, label = "Close", modifier = Modifier.widthIn(min = FOOT_MIN).testTag(ServerVersionTags.Close))
+                }
             }
         }
     }
 }
+
+/** The web's `-webkit-line-clamp: 3` on `.resultLine` (update-badge.module.css:509). */
+internal const val RESULT_LINE_MAX = 3
+internal val FOOT_MIN = 120.dp
+internal val FOOT_PRIMARY_MIN = 144.dp
 
 /** `.head` (update-badge.module.css:197-215): the title (0.9375rem / 680, ink-strong) over the versions line, the close X at the end; results lead with their icon. */
 @Composable
@@ -268,7 +289,7 @@ private fun WindowHead(model: ServerVersionModel, close: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val title = settingsText(type.ui, 15f, if (model is ServerVersionModel.Done || model is ServerVersionModel.Failed) 650 else 680, lineHeight = 1.3f)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         when (model) {
             is ServerVersionModel.Done, is ServerVersionModel.Failed -> {
                 val ok = model is ServerVersionModel.Done
@@ -276,14 +297,31 @@ private fun WindowHead(model: ServerVersionModel, close: () -> Unit) {
                     Modifier.size(28.dp).background(if (ok) t.css.runBg else t.css.dangerBg, CircleShape).border(1.dp, if (ok) t.css.runBorder else t.css.dangerBorder, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Icon(if (ok) TetherIcons.Check else TetherIcons.X, contentDescription = null, tint = if (ok) t.css.run else t.danger, modifier = Modifier.size(16.dp)) }
+                // `.result` (:472-477): the icon and ONE column holding the title, the line and the link (update-badge.tsx:450-457,469-479).
                 Column(Modifier.weight(1f)) {
-                    Text(model.title, color = t.css.inkStrong, style = title, modifier = Modifier.padding(top = 3.dp).semantics { heading() })
+                    Text(model.title, color = t.css.inkStrong, style = title, modifier = Modifier.padding(top = 3.dp).testTag(ServerVersionTags.Title).semantics { heading() })
+                    val line = if (model is ServerVersionModel.Done) model.line else (model as ServerVersionModel.Failed).line
+                    // `.resultLine` clamps at 3 lines (update-badge.module.css:508-509).
+                    if (line.isNotEmpty()) Text(line, color = t.muted, style = settingsText(type.ui, 13f, 400, lineHeight = 1.45f), maxLines = RESULT_LINE_MAX, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp).testTag(ServerVersionTags.Detail))
+                    Links(model.links)
                 }
             }
             else -> Column(Modifier.weight(1f)) {
-                Text(model.title, color = t.css.inkStrong, style = title, modifier = Modifier.padding(top = 2.dp).semantics { heading() })
+                Text(model.title, color = t.css.inkStrong, style = title, modifier = Modifier.padding(top = 2.dp).testTag(ServerVersionTags.Title).semantics { heading() })
                 if (model is ServerVersionModel.Running && model.version != null) {
                     Text(model.version, color = t.css.inkStrong, style = settingsText(type.mono, 12f, 650, lineHeight = 1.4f), modifier = Modifier.padding(top = 4.dp).testTag(ServerVersionTags.Versions))
+                }
+                // The versions line is part of the head, right under the title (update-badge.tsx:315-319; `.versions` margin .25rem 0 0).
+                if (model is ServerVersionModel.Update && (model.from != null || model.to != null)) {
+                    Text(
+                        buildAnnotatedString {
+                            model.from?.let { append(it); append("  →  ") }
+                            withStyle(SpanStyle(color = t.css.inkStrong, fontWeight = FontWeight(650))) { append(model.to ?: "the new version") }
+                        },
+                        color = t.muted,
+                        style = settingsText(type.mono, 12f, 500, lineHeight = 1.4f),
+                        modifier = Modifier.padding(top = 4.dp).testTag(ServerVersionTags.Versions),
+                    )
                 }
             }
         }
@@ -301,17 +339,6 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?, now
     val small = settingsText(type.ui, 12.5f, 450, lineHeight = 1.45f)
     when (model) {
         is ServerVersionModel.Update -> {
-            if (model.from != null || model.to != null) {
-                Text(
-                    buildAnnotatedString {
-                        model.from?.let { append(it); append("  →  ") }
-                        withStyle(SpanStyle(color = t.css.inkStrong, fontWeight = FontWeight(650))) { append(model.to ?: "the new version") }
-                    },
-                    color = t.muted,
-                    style = settingsText(type.mono, 12f, 500, lineHeight = 1.4f),
-                    modifier = Modifier.testTag(ServerVersionTags.Versions),
-                )
-            }
             if (model.groups.isNotEmpty()) NoteGroups(model.groups, titled = model.groups.size > 1)
             else if (model.notes.isNotEmpty()) NoteList(model.notes, Modifier.testTag(ServerVersionTags.Notes))
             else Text("Notes for this version aren't written yet. Updating still works.", color = t.muted, style = settingsText(type.ui, 14f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Empty))
@@ -356,14 +383,8 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?, now
             Text(model.detail, color = t.muted, style = settingsText(type.ui, 13f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Detail))
             Links(model.links)
         }
-        is ServerVersionModel.Done -> {
-            Text(model.line, color = t.muted, style = settingsText(type.ui, 13f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Detail))
-            Links(model.links)
-        }
-        is ServerVersionModel.Failed -> {
-            if (model.line.isNotEmpty()) Text(model.line, color = t.muted, style = settingsText(type.ui, 13f, 400, lineHeight = 1.45f), maxLines = 3, modifier = Modifier.testTag(ServerVersionTags.Detail))
-            Links(model.links)
-        }
+        // Done and Failed draw their line and link in the head, and have no body.
+        is ServerVersionModel.Done, is ServerVersionModel.Failed -> Unit
         is ServerVersionModel.About -> {
             if (model.empty != null) {
                 Text(model.empty, color = t.muted, style = settingsText(type.ui, 14f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Empty))
@@ -437,10 +458,8 @@ private fun Links(links: List<GithubLink>) {
                     .clickable(role = Role.Button, onClickLabel = "Open on GitHub") { runCatching { uri.openUri(l.href) } }
                     .testTag(ServerVersionTags.Link),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(l.label, color = t.accent, style = settingsText(type.ui, 13f, 500, lineHeight = 1.45f).copy(textDecoration = TextDecoration.Underline))
-                Icon(TetherIcons.ExternalLink, contentDescription = null, tint = t.accent, modifier = Modifier.size(13.dp))
             }
         }
     }

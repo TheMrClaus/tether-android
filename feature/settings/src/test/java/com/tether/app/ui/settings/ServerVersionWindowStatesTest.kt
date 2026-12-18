@@ -20,6 +20,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -99,5 +103,74 @@ class ServerVersionWindowStatesTest {
         compose.onNodeWithTag(ServerVersionTags.CloseX, useUnmergedTree = true).performClick()
         assertEquals(1, closed)
         assertTrue(ServerUpdateStates.running.view is UpdateView.Running)
+    }
+
+    private fun bounds(t: String) = compose.onNodeWithTag(t, useUnmergedTree = true).getBoundsInRoot()
+
+    @Test fun theCardHangsUnderTheBarWithTheWebsInsets() {
+        show(ServerUpdateStates.available)
+        // update-badge.module.css:550-558: top 3.375rem + 0.5rem = 62dp, 10dp from each side.
+        val w = bounds(ServerVersionTags.Window)
+        assertEquals(62f, w.top.value, 1f)
+        assertEquals(10f, w.left.value, 1f)
+        assertEquals(412f - 10f, w.right.value, 1f)
+    }
+
+    @Test fun theVersionsLineSitsRightUnderTheTitleInTheHead() {
+        show(ServerUpdateStates.available)
+        val title = bounds(ServerVersionTags.Title)
+        val versions = bounds(ServerVersionTags.Versions)
+        assertTrue("under the title", versions.top >= title.bottom - 1.dp)
+        assertTrue("within 8dp of it", versions.top - title.bottom < 8.dp)
+        assertTrue("the notes follow the head", bounds(ServerVersionTags.Group).top > versions.bottom)
+        assertEquals("the head's 20dp inset", 30f, versions.left.value, 1f)
+    }
+
+    @Test fun theUpdateKeyReadsUpdateToAndIsAtLeast144dpWide() {
+        show(ServerUpdateStates.available)
+        assertEquals("Update to v0.2.7", text(ServerVersionTags.Update))
+        assertTrue(bounds(ServerVersionTags.Update).width >= 144.dp - 1.dp)
+    }
+
+    @Test fun theResultLineAndLinkShareTheTitlesColumnAndTheFootKeysAreWide() {
+        show(ServerUpdateStates.done)
+        val title = bounds(ServerVersionTags.Title)
+        assertEquals(title.left.value, bounds(ServerVersionTags.Detail).left.value, 0.5f)
+        assertEquals(title.left.value, bounds(ServerVersionTags.Link).left.value, 0.5f)
+        assertTrue("Done is 144dp", bounds(ServerVersionTags.Update).width >= 144.dp - 1.dp)
+    }
+
+    @Test fun aFailedFootKeyIs120dpWideAndTheLineKeepsTheWebsThreeLineClamp() {
+        show(ServerUpdateStates.failed)
+        assertTrue(bounds(ServerVersionTags.Close).width >= 120.dp - 1.dp)
+        assertEquals(3, RESULT_LINE_MAX)
+        assertEquals(bounds(ServerVersionTags.Title).left.value, bounds(ServerVersionTags.Detail).left.value, 0.5f)
+    }
+
+    @Test fun theGithubLinkDrawsNoExternalLinkGlyph() {
+        show(ServerUpdateStates.available)
+        // The row is exactly its text: an icon after the text would widen it.
+        val row = compose.onAllNodesWithTag(ServerVersionTags.Link, useUnmergedTree = true).onFirst()
+        val text = row.onChildren().onFirst()
+        assertEquals(text.getBoundsInRoot().width.value, row.getBoundsInRoot().width.value, 0.5f)
+        assertEquals("no glyph beside the words", 1, row.onChildren().fetchSemanticsNodes().size)
+    }
+
+    @Test fun everyOpeningChecksTheServerOnce() {
+        var checks = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TetherTheme(ThemeMode.Dark) { ServerVersionWindow(ServerUpdateStates.available, onStart = {}, onDismiss = {}, onCheck = { checks++ }) }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(1, checks)
+    }
+
+    /** F1: the window shows a run or a result whatever the banner rule says (refused read, signed out, no self-update). */
+    @Test fun aRunShowsEvenWhenTheBannerRuleWouldHideIt() {
+        val s = ServerUpdateStates.running.copy(doc = ServerUpdateStates.running.doc!!.copy(deployAvailable = false))
+        assertTrue(ServerVersionModel.of(s) is ServerVersionModel.Running)
+        val pendingRefused = ServerUpdateStates.available.copy(view = UpdateView.Pending(true))
+        assertTrue(ServerVersionModel.of(pendingRefused) is ServerVersionModel.Update)
     }
 }

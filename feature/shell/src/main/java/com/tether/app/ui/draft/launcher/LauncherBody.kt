@@ -27,6 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -279,16 +283,7 @@ internal fun rememberLauncherPrompt(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                     // draft-composer.tsx:700-710 `.launcher-attach`: a labelled key (paperclip + "Attach file", 44dp tall), then the "Paste image" hint (0.8125rem, --ink-muted).
-                    TetherKey(
-                        onClick = onAttach,
-                        classes = KeyClasses.Attach,
-                        icon = TetherIcons.Paperclip,
-                        iconSize = 16.dp,
-                        label = "Attach file",
-                        contentDescription = "Attach a file or image",
-                        modifier = Modifier.testTag(DraftComposerTags.Attach),
-                        minHeight = 44.dp,
-                    )
+                    LauncherAttachKey(onAttach)
                     Text("Paste image", color = t.css.inkMuted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.testTag(DraftComposerTags.PasteHint))
                     // `.draft-message-hint` (clears its own semantics: it is a hint): only where a hardware keyboard is likely (Expanded).
                     if (hint != null) {
@@ -325,4 +320,31 @@ internal fun rememberLauncherPrompt(
 @Composable
 internal fun LauncherHairline(color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
+}
+
+/**
+ * `.launcher-attach` (app/launcher-frame.css:190-203): a 1px --border key on --bg-raised, radius sm, --ink-strong at 0.8125rem and
+ * regular weight, paperclip 16 + "Attach file" 4dp apart, 0 / 8dp padding. The target stays 44dp tall.
+ */
+@Composable
+internal fun LauncherAttachKey(onAttach: () -> Unit) {
+    val t = com.tether.app.ui.theme.LocalTetherTokens.current
+    val type = com.tether.app.ui.theme.LocalTetherTypography.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(t.radiusSm)
+    androidx.compose.foundation.layout.Row(
+        Modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(shape)
+            .background(t.css.bgRaised)
+            .border(1.dp, t.css.border, shape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAttach)
+            .semantics { contentDescription = "Attach a file or image" }
+            .padding(horizontal = t.css.spaceSm)
+            .testTag(DraftComposerTags.Attach),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
+    ) {
+        androidx.compose.material3.Icon(TetherIcons.Paperclip, contentDescription = null, tint = t.css.inkStrong, modifier = Modifier.size(16.dp))
+        Text("Attach file", color = t.css.inkStrong, style = type.body.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), maxLines = 1, modifier = Modifier.testTag(DraftComposerTags.AttachLabel))
+    }
 }

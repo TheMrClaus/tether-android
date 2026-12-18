@@ -192,6 +192,8 @@ object ServerUpdateCopy {
     const val BANNER_DONE_A11Y = "Open the Tether server update result"
 
     fun available(latest: String?) = if (latest != null) "Update available: $latest" else "Update available"
+    /** The window's Update key (update-badge.tsx:285): "Update to v0.2.7", or "Update" with no version. The Settings section keeps [updateKey]. */
+    fun windowKey(latest: String?) = if (latest != null) "Update to $latest" else "Update"
     fun updateKey(latest: String?) = if (latest != null) "Update server to $latest" else "Update server"
     fun upToDate(current: String?) = if (current != null) "Up to date: $current." else "Up to date."
     fun youHave(current: String?) = if (current != null) "The server is on $current." else ""

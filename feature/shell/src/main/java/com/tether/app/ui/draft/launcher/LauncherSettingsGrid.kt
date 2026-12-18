@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -65,6 +66,10 @@ object LauncherGridTags {
     const val Workspace = "launcher-cell-workspace"
     const val Isolation = "launcher-cell-isolation"
     const val IsolationState = "launcher-cell-isolation-state"
+    const val NamePlaceholder = "launcher-cell-name-placeholder"
+    fun glyph(kind: LauncherCellKind) = "launcher-cell-glyph-${kind.name.lowercase()}"
+    fun value(kind: LauncherCellKind) = "launcher-cell-value-${kind.name.lowercase()}"
+    fun chevron(kind: LauncherCellKind) = "launcher-cell-chevron-${kind.name.lowercase()}"
     const val Mode = "launcher-cell-mode"
     const val Approvals = "launcher-cell-approvals"
     const val Name = "launcher-cell-name"
@@ -243,23 +248,28 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
             .semantics { contentDescription = cell.description }
             .testTag(cell.tag),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CellLabel(cell.label)
+            val compact = inline && below != null
             val valueRow: @Composable () -> Unit = {
-                Row(Modifier.then(if (cell.state != null) Modifier.fillMaxWidth() else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // `.launcher-cell .draft-chip` (app/launcher-frame.css:75,110-127): the glyph, the value at 600 in --ink-strong (Mode --danger),
+                // the chevron at the cell's end (`svg:last-child { margin-left: auto }`), then the `.launcher-state` token.
+                val ink = if (cell.danger) t.danger else t.css.inkStrong
+                val glyph = when (cell.kind) { LauncherCellKind.Workspace -> TetherIcons.Folder; LauncherCellKind.Isolation -> TetherIcons.Split; else -> null }
+                Row(Modifier.then(if (compact) Modifier else Modifier.fillMaxWidth()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (glyph != null) Icon(glyph, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp).testTag(LauncherGridTags.glyph(cell.kind)))
                     Text(
                         cell.value,
-                        color = if (cell.danger) t.danger else t.white,
+                        color = ink,
                         // Honest-Mono: only the path is mono (web C6); the path ellipsizes at its start, everything else wraps.
-                        style = (if (mono) type.body.copy(fontFamily = type.mono) else type.body).copy(fontSize = 14.sp),
+                        style = (if (mono) type.body.copy(fontFamily = type.mono) else type.body).copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)),
                         maxLines = if (mono) 1 else Int.MAX_VALUE,
                         overflow = if (mono) TextOverflow.StartEllipsis else TextOverflow.Clip,
-                        modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
+                        modifier = (if (compact) Modifier.weight(1f, fill = false) else Modifier.weight(1f)).semantics { invisibleToUser() }.testTag(LauncherGridTags.value(cell.kind)),
                     )
-                    Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+                    Icon(TetherIcons.ChevronDown, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp).testTag(LauncherGridTags.chevron(cell.kind)))
                     if (cell.state != null) {
-                        // `.launcher-state` (launcher-frame.css:134-136): mono 0.6875rem / 600, tracked .05em, --ink-muted; ON is --run with a leading dot; at the cell's end.
-                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        // `.launcher-state` (launcher-frame.css:134-136): mono 0.6875rem / 600, tracked .05em, --ink-muted; ON is --run with a leading dot.
                         val on = cell.state == "ON"
                         Text(
                             (if (on) "● " else "") + cell.state,
@@ -269,7 +279,6 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
                         )
                     }
                 }
-
             }
             if (inline && below != null) {
                 androidx.compose.foundation.layout.FlowRow(
@@ -308,7 +317,7 @@ private fun NameCell(cell: LauncherCell, value: String, onValue: (String) -> Uni
             CellLabel(cell.label)
             Box(Modifier.fillMaxWidth()) {
                 if (value.isEmpty()) {
-                    Text(spec.placeholder, color = t.faint, style = type.body.copy(fontSize = 16.sp), modifier = Modifier.clearAndSetSemantics { })
+                    Text(spec.placeholder, color = t.faint, style = type.body.copy(fontSize = 16.sp), modifier = Modifier.semantics { invisibleToUser() }.testTag(LauncherGridTags.NamePlaceholder))
                 }
                 BasicTextField(
                     value = value,

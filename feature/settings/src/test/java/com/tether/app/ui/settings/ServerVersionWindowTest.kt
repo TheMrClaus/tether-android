@@ -76,7 +76,7 @@ class ServerVersionWindowTest {
             m.links,
         )
         assertNull(m.notice)
-        assertEquals(ServerUpdateCopy.updateKey("v0.2.7"), m.updateLabel)
+        assertEquals("Update to v0.2.7", m.updateLabel)
     }
 
     @Test fun anOlderServerWithoutVersionsShowsTheFlatNotes() {

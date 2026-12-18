@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.DraftComposerModel
+import com.tether.app.protocol.tree.JsBool
 import com.tether.app.client.DraftSessionOptions
 import com.tether.app.ui.components.FixedKeyboardInset
 import com.tether.app.ui.components.LocalKeyboardInset
@@ -111,5 +112,114 @@ class LauncherWebParityTest : LauncherDesignBase() {
     @Test fun theHarnessBlockCarriesTheConfiguredCaption() {
         showWith(build())
         assertTrue(textOf(DraftComposerTags.HarnessCaption).endsWith("configured"))
+    }
+
+    // ---- R2: rendered assertions for D1-26/27/28 (the plants went green on these before: only goldens guarded them) ----
+
+    private fun allText(): String {
+        val out = StringBuilder()
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { out.append(it.text).append('\n') }
+            n.children.forEach(::walk)
+        }
+        walk(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
+        return out.toString()
+    }
+
+    private fun withReadiness(i: DraftSheetInputs, reason: String) =
+        DraftSheetInputs(i.draft, i.browser, i.quickPicks, i.workspaceRoot, reason, i.notice, i.browserOpen, i.options, i.v151, i.usage, i.usageFailed, i.providerLabels)
+
+    private fun withWorktree(i: DraftSheetInputs, on: Boolean): DraftSheetInputs {
+        val form = i.draft.form.with("useWorktree" to (if (on) JsBool.TRUE else JsBool.FALSE))
+        return DraftSheetInputs(i.draft.copy(form = form), i.browser, i.quickPicks, i.workspaceRoot, i.readiness, i.notice, i.browserOpen, i.options, i.v151, i.usage, i.usageFailed, i.providerLabels)
+    }
+
+    @Test fun d126_aReadinessReasonIsNeverRenderedAnywhere() {
+        showWith(withReadiness(build(text = ""), "Write a message to start the session."))
+        assertFalse(allText().contains("Write a message to start the session."))
+    }
+
+    @Test fun d127_theEmptyNameCellRendersTheWebsPlaceholder() {
+        showWith(build())
+        assertEquals("Leave empty to name it automatically", textOf(LauncherGridTags.NamePlaceholder))
+        assertFalse(allText().contains("Auto-name"))
+    }
+
+    @Test fun d128_theIsolationTokenReadsOffThenOnWithItsDot() {
+        showWith(withWorktree(build(), false))
+        assertEquals("OFF", textOf(LauncherGridTags.IsolationState))
+    }
+
+    @Test fun d128_theIsolationTokenReadsOnWithTheDotWhenAWorktreeIsOn() {
+        showWith(withWorktree(build(), true))
+        assertEquals("\u25CF ON", textOf(LauncherGridTags.IsolationState))
+    }
+
+    @Test fun theIsolationTokenEndsTheCellAndTheChevronSitsBeforeIt() {
+        showWith(build())
+        val cell = unclipped(LauncherGridTags.Isolation)
+        val token = unclipped(LauncherGridTags.IsolationState)
+        val chevron = unclipped(LauncherGridTags.chevron(LauncherCellKind.Isolation))
+        assertEquals("the token ends at the cell's 12dp inset", cell.right.value - 12f, token.right.value, 1f)
+        assertTrue("the chevron is before the token", chevron.right <= token.left)
+        assertTrue("the chevron is not against the word", chevron.left.value > cell.left.value + 60f)
+    }
+
+    @Test fun theWorkspaceChevronIsAtTheCellEnd() {
+        showWith(build())
+        val cell = unclipped(LauncherGridTags.Workspace)
+        assertEquals(cell.right.value - 12f, unclipped(LauncherGridTags.chevron(LauncherCellKind.Workspace)).right.value, 1f)
+    }
+
+    @Test fun cellValuesCarryTheirGlyphsAndWeight600() {
+        showWith(build())
+        assertTrue(exists(LauncherGridTags.glyph(LauncherCellKind.Workspace)))
+        assertTrue(exists(LauncherGridTags.glyph(LauncherCellKind.Isolation)))
+        for (k in listOf(LauncherCellKind.Workspace, LauncherCellKind.Isolation, LauncherCellKind.Mode)) {
+            if (!exists(LauncherGridTags.value(k))) continue
+            assertEquals("$k weight", 600, textLayout(LauncherGridTags.value(k)).layoutInput.style.fontWeight?.weight)
+        }
+        assertTrue("the Mode cell is on screen", exists(LauncherGridTags.value(LauncherCellKind.Mode)))
+    }
+
+    @Test fun theAttachKeyIsBorderedRegularWeightAt13sp() {
+        showWith(build())
+        val style = textLayout(DraftComposerTags.AttachLabel).layoutInput.style
+        assertEquals(400, style.fontWeight?.weight)
+        assertEquals(13f, style.fontSize.value, 0.01f)
+        val b = unclipped(DraftComposerTags.Attach)
+        val y = b.top + b.height / 2
+        assertTrue("a 1dp border differs from the fill", argbAt(b.left + 0.5.dp, y) != argbAt(b.left + 4.dp, y))
+        assertTrue("44dp tall", b.height.value >= 43.5f)
+    }
+
+    @Test fun theModelChipHasNoFillOrBorderAndLeadsWithTheProviderLogo() {
+        showWith(build())
+        val chip = unclipped(ModelBrowserTags.Chip)
+        val y = chip.top + chip.height / 2
+        // Left of the logo, inside the chip: the panel's own colour, the same as just outside the chip's edge (no fill, no border).
+        assertEquals(argbAt(chip.left - 1.dp, y), argbAt(chip.left + 1.dp, y))
+        assertTrue("the provider logo", exists(LauncherBlockTags.ModelLogo))
+    }
+
+    @Test fun theEffortLabelIsUppercase() {
+        showWith(build())
+        assertTrue(allText().lines().contains("EFFORT"))
+        assertFalse(allText().lines().contains("Effort"))
+    }
+
+    @Test fun theCloseKeyIsABorderedFortyFourSquare() {
+        showWith(build())
+        val key = unclipped(DraftComposerTags.Close)
+        val inner = key.left + (key.width - 44.dp) / 2
+        val y = key.top + key.height / 2
+        assertTrue("a 1dp border at the key's edge", argbAt(inner + 0.5.dp, y) != argbAt(inner + 6.dp, y))
+    }
+
+    @Test fun theFooterShowsTheCircleDotForIssuesAndLaunchWithAnArrowIcon() {
+        showWith(build(text = "hello"))
+        assertTrue("Launch has an arrow icon", exists(DraftComposerTags.SendArrow))
+        assertFalse("no text arrow", allText().contains("\u2192"))
+        assertTrue(allText().lines().contains("Launch"))
     }
 }

@@ -133,7 +133,7 @@ internal fun ServerUpdateRows(
     var window by remember { mutableStateOf(windowOpen) }
     val doc = state.doc
     val view = state.view
-    if (window) ServerVersionWindow(state, onStart = { onNoteClear(); onStart() }, onDismiss = { window = false }, onFinish = onFinish, onDismissRun = onDismiss, now = now)
+    if (window) ServerVersionWindow(state, onStart = { onNoteClear(); onStart() }, onDismiss = { window = false }, onFinish = onFinish, onDismissRun = onDismiss, now = now, onCheck = onCheck)
     SettingsSection(ServerUpdateCopy.TITLE, AnnotatedString(ServerUpdateCopy.CAPTION), narrow, modifier = modifier.testTag(ServerUpdateTags.Section)) {
         val statusRow: @Composable (String, String?, Pair<ImageVector, Color>?, (@Composable (Modifier) -> Unit)?) -> Unit = { title, caption, result, control ->
             SettingsRow(

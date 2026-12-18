@@ -105,4 +105,20 @@ class TopbarUpdateTest {
         assertEquals("Update failed", TopbarUpdate.of(TopbarUpdateFixtures.failedState)!!.hint)
         assertNotNull(TopbarUpdate.of(TopbarUpdateFixtures.failedState))
     }
+
+    /** F1 (update-badge.tsx:70 `visible = view.kind !== "idle"`): a refused, an ahead and a not-a-service update still draw the dot and the hint. */
+    @Test fun everyNonIdleStateKeepsTheDotAndTheUpdateAvailableHint() {
+        val doc = TopbarUpdateFixtures.doc
+        val states = mapOf(
+            "refused" to ServerUpdateState(doc = doc, view = UpdateView.Pending(true)),
+            "ahead" to ServerUpdateState(doc = doc.copy(installedAhead = true), view = UpdateView.Pending(false)),
+            "no self-update" to ServerUpdateState(doc = doc.copy(deployAvailable = false), view = UpdateView.Pending(false)),
+        )
+        for ((name, s) in states) {
+            val u = TopbarUpdate.of(s)!!
+            assertTrue("$name: the dot", u.visible)
+            assertEquals("$name: the hint", "Update available", u.hint)
+        }
+        assertFalse("idle keeps no dot", TopbarUpdate.of(TopbarUpdateFixtures.currentState)!!.visible)
+    }
 }

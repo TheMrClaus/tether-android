@@ -755,7 +755,10 @@ private fun PasswordField(
     fontFamily: FontFamily = Manrope,
     description: String = "Dashboard password",
     input: InputWellStyle? = null,
+    autoFocus: Boolean = false,
 ) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
     TetherInputWell(
         value = ui.password,
         onValueChange = ui.onPassword,
@@ -776,8 +779,12 @@ private fun PasswordField(
         credentialRequest = ui.passkeyAutofill,
         style = input,
         invalid = input != null && ui.passwordRefused,
+        focusRequester = if (autoFocus) focus else null,
     )
 }
+
+/** studio-login.tsx:142 `autoFocus={!showPasskey && !flow.usernameRequired}`: the password line takes focus unless a passkey or a required username comes first. */
+internal fun passwordAutoFocus(ui: LoginUi): Boolean = !ui.probing && !ui.passkeyReady && !(ui.usernameShown && !ui.usernameOptional)
 
 @Composable
 private fun CodeField(ui: LoginUi, modifier: Modifier = Modifier, description: String = "Pairing code", input: InputWellStyle? = null) {
@@ -1180,7 +1187,7 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
                             if (ui.usernameOptional) Text(USERNAME_OPTIONAL_HINT, color = t.muted, fontFamily = Manrope, fontSize = 12.5.sp)
                         }
                     }
-                    StudioField("Password") { PasswordField(ui, Modifier.fillMaxWidth(), input = input) }
+                    StudioField("Password") { PasswordField(ui, Modifier.fillMaxWidth(), input = input, autoFocus = passwordAutoFocus(ui)) }
                     StudioSubmit(
                         label = when (ui.phase) {
                             LoginPhase.Checking -> "Checking sign-in…"

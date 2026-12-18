@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -243,7 +244,9 @@ object DraftComposerTags {
     const val Attachments = "draft-attachments"
     const val Input = "draft-input"
     const val Attach = "draft-attach"
+    const val AttachLabel = "draft-attach-label"
     const val Send = "draft-send"
+    const val SendArrow = "draft-send-arrow"
     /** The sheet's foot (inside its padding): the sheet's bottom less this one's is the composer's bottom padding. */
     const val Composer = "draft-composer"
     /** The prompt box (the field and its attach row) and, on the expanded card, the footer's Cancel. */
@@ -292,7 +295,7 @@ internal fun draftHintFor(config: android.content.res.Configuration): String =
 private val DRAFT_BAR = 56.dp
 private val DRAFT_BAR_CARD = 64.dp
 private val ROW_WS_MAX = 208.dp
-private val DRAFT_CLOSE_KEY = 20.dp
+private val DRAFT_CLOSE_KEY = 44.dp
 private val DRAFT_CLOSE_GLYPH = 16.dp
 private val DRAFT_CLOSE_TARGET = 48.dp
 
@@ -845,7 +848,9 @@ private fun DraftCloseButton(onClose: () -> Unit, description: String, onTarget:
                 .size(DRAFT_CLOSE_KEY)
                 .focusRing(focused, shape, t.violet)
                 .clip(shape)
-                .background(if (pressed || hovered) t.graphiteRaised else Color.Transparent),
+                .background(if (pressed || hovered) t.graphiteRaised else Color.Transparent)
+                // `.draft-dialog-close` (app/launcher-frame.css:26,396): a 1px --border key, 2.75rem on the phone.
+                .border(1.dp, t.line, shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(TetherIcons.X, contentDescription = null, tint = if (lit) t.white else t.muted, modifier = Modifier.size(DRAFT_CLOSE_GLYPH))
@@ -926,6 +931,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
             onEffort = actions.onSelectEffort,
             triggerTag = ModelBrowserTags.Chip,
             sideBySide = expanded,
+            provider = selected?.provider,
         )
         // The grid
         DraftSettingsGrid(inputs, actions, expanded)
@@ -1129,8 +1135,8 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
         val label = when {
             draft.creating -> "Creating…"
             draft.setupChecking -> "Checking…"
-            expanded -> "Launch session →"
-            else -> "Launch →"
+            expanded -> "Launch session"
+            else -> "Launch"
         }
         val description = if (draft.creating) "Creating session…" else if (draft.setupChecking) "Checking the project's setup…" else "Launch session — start session and send"
         if (disabled) {
@@ -1155,6 +1161,8 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                         Icon(TetherIcons.Loader, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendBusy))
                     }
                     Text(label, color = t.faint, maxLines = 1, style = LocalTetherTypography.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
+                    // draft-composer.tsx:759 `<ArrowRight size={16}>` unless creating or checking.
+                    if (!draft.creating && !draft.setupChecking) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow))
                 }
             }
         } else {
@@ -1165,6 +1173,7 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                 enabled = true,
                 minHeight = 44.dp,
                 contentDescription = description,
+                trailing = { if (!draft.creating && !draft.setupChecking) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.accentInk, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow)) },
                 modifier = Modifier.widthIn(min = 88.dp).testTag(DraftComposerTags.Send),
             )
         }

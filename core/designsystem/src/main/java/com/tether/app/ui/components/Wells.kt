@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -124,6 +125,8 @@ fun TetherInputWell(
     style: InputWellStyle? = null,
     /** The screen marks this input invalid ([InputWellStyle.invalidBorder]; the plain well has no such state). */
     invalid: Boolean = false,
+    /** Focus the field when it first draws (the web's `autoFocus`), through this requester. */
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -161,6 +164,7 @@ fun TetherInputWell(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .then(
                     if (contentType != null || credentialRequest != null) {
                         Modifier.semantics {

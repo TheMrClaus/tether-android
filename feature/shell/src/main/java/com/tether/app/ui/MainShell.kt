@@ -569,6 +569,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onDismiss = { updateWindowOpen = false },
                 onFinish = vm.client.serverUpdate::finish,
                 onDismissRun = vm.client.serverUpdate::dismiss,
+                onCheck = vm.client.serverUpdate::check,
             )
         }
         val topbarActions = TopbarActions(
