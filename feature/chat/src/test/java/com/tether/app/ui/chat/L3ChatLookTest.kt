@@ -136,8 +136,11 @@ class L3BubbleBehaviourTest {
             assertEquals("$tag left", sent.left, b.left, 0.5f)
             assertEquals("$tag width", sent.width, b.width, 0.5f)
         }
-        // each of them carries the "You" stand-in head
+        // each of them carries the "You" stand-in head, and the heads start at one x: the tagged node is the full-width outer Box,
+        // so a right-aligned or shrunk send shows only in where its inner content starts
         rule.onAllNodesWithTag(MESSAGE_YOU_TAG).assertCountEquals(4)
+        val lefts = rule.onAllNodesWithTag(MESSAGE_YOU_TAG).fetchSemanticsNodes().map { it.boundsInRoot.left }
+        lefts.forEach { assertEquals("a send's head starts where the sent block's does", lefts[0], it, 0.5f) }
         // and the block is the full column, not a shrunk bubble
         assertTrue(sent.width > 300f * rule.density.density)
     }
