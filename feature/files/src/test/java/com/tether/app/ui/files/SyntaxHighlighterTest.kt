@@ -95,7 +95,7 @@ class SyntaxHighlighterTest {
     }
 
     @Test fun aMegabytePythonFileHighlightsUnderATimeBound() {
-        val src = buildString { while (length < (1 shl 20)) append("def name_one(x): return x + 1\n") }
+        val src = buildString { while (length < (1 shl 20)) append("def name_one(x): return x + 1\n").append("abc def_ ghi ".repeat(50)).append("\n") }
         val start = System.nanoTime()
         val spans = SyntaxHighlighter.highlight(src, SyntaxHighlighter.Lang.Python, Flavour.Editor)
         val ms = (System.nanoTime() - start) / 1_000_000
