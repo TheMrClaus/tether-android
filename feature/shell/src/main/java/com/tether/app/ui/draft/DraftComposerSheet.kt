@@ -123,6 +123,7 @@ import com.tether.app.ui.draft.launcher.HarnessStrip
 import com.tether.app.ui.draft.launcher.HarnessStripPlaceholder
 import com.tether.app.ui.draft.launcher.HarnessTileUi
 import com.tether.app.ui.draft.launcher.LauncherBlockHead
+import com.tether.app.ui.draft.launcher.launcherLabelStyle
 import com.tether.app.ui.draft.launcher.LauncherCellKind
 import com.tether.app.ui.draft.launcher.LauncherModelPanel
 import com.tether.app.ui.draft.launcher.LauncherNameSpec
@@ -882,7 +883,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         Column {
             // harness-strip.tsx:26,41 `lnc-block-caption`: "N configured".
             LauncherBlockHead("1 · Harness", caption = if (harnesses.isEmpty()) null else ({
-                Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { testTag = DraftComposerTags.HarnessCaption })
+                Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { testTagProperty = DraftComposerTags.HarnessCaption })
             }))
             Box(Modifier.height(2.dp))
             if (inputs.browser.catalogPending || harnesses.isEmpty()) {

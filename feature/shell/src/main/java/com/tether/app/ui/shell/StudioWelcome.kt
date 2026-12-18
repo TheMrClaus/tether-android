@@ -152,7 +152,7 @@ private fun DemoLink(url: String?) {
     Row(
         Modifier
             .heightIn(min = 44.dp)
-            .clickable(role = androidx.compose.ui.semantics.Role.Link) { if (url != null) runCatching { uri.openUri(url) } }
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { if (url != null) runCatching { uri.openUri(url) } }
             .testTag(StudioWelcomeTags.DemoLink),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
