@@ -40,11 +40,11 @@ class PhoneDrawerShortHeightTest {
     @Test fun theFilterFieldAndChipsScrollAwayWithTheList() {
         rule.showDrawer()
         val list = rule.onNodeWithTag(SidebarTags.List).fetchSemanticsNode().boundsInRoot
-        val field = rule.onNodeWithContentDescription("Search all conversations").fetchSemanticsNode().boundsInRoot
+        val field = rule.onNodeWithContentDescription("Filter sessions").fetchSemanticsNode().boundsInRoot
         assertTrue("the field $field is inside the list $list", field.top >= list.top - 0.5f)
         rule.onNodeWithTag(SidebarTags.List).performScrollToIndex(3)
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Search all conversations").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Filter sessions").assertDoesNotExist()
         rule.onNodeWithTag(SidebarTags.NewSession).assertIsDisplayed()
     }
 
@@ -74,11 +74,11 @@ class PhoneDrawerTallHeightTest {
     @Test fun theFilterFieldSitsAboveTheList() {
         rule.showDrawer()
         val list = rule.onNodeWithTag(SidebarTags.List).fetchSemanticsNode().boundsInRoot
-        val field = rule.onNodeWithContentDescription("Search all conversations").fetchSemanticsNode().boundsInRoot
+        val field = rule.onNodeWithContentDescription("Filter sessions").fetchSemanticsNode().boundsInRoot
         assertTrue("the field $field is above the list $list", field.bottom <= list.top + 0.5f)
         rule.onNodeWithTag(SidebarTags.List).performScrollToIndex(2)
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Search all conversations").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Filter sessions").assertIsDisplayed()
     }
 }
 
@@ -91,7 +91,7 @@ class PhoneDrawerShortAtTwiceTheTextTest {
     @Test fun theHeaderScrollsAt2x() {
         rule.showDrawer()
         val list = rule.onNodeWithTag(SidebarTags.List).fetchSemanticsNode().boundsInRoot
-        val field = rule.onNodeWithContentDescription("Search all conversations").fetchSemanticsNode().boundsInRoot
+        val field = rule.onNodeWithContentDescription("Filter sessions").fetchSemanticsNode().boundsInRoot
         assertTrue(field.top >= list.top - 0.5f)
         assertFalse(PhoneDrawer.headerScrolls(915f, 1.0f))
         assertTrue(PhoneDrawer.headerScrolls(915f, 2.0f))

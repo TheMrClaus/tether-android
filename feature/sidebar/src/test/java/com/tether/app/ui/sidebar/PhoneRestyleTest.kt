@@ -49,12 +49,12 @@ class PhoneRestyleTest {
     @Test fun theHeaderHoldsTheKeysAndTheSearchAboveTheListAndTheFooterHoldsTheLink() {
         show(F.state(F.drawerSessions))
         val list = bounds(SidebarTags.List)
-        for (d in listOf("Search all conversations", "New session", "Scheduled actions", "Close sessions")) {
+        for (d in listOf("Filter sessions", "New session", "Scheduled actions", "Close sessions")) {
             val b = rule.onNodeWithContentDescription(d).fetchSemanticsNode().boundsInRoot
             assertTrue("$d is above the list", b.bottom <= list.top + 0.5f)
         }
-        val link = rule.onNodeWithContentDescription("Secure link · Private runtime").fetchSemanticsNode().boundsInRoot
-        assertTrue("the link line is the footer's, below the list: $link vs $list", link.top >= list.bottom - 0.5f)
+        val link = bounds(PhoneChromeTags.FooterStatus)
+        assertTrue("the runtime line is the footer's, below the list: $link vs $list", link.top >= list.bottom - 0.5f)
     }
 
     @Test fun settingsIsTheFootersAndSitsBelowTheList() {
@@ -63,15 +63,15 @@ class PhoneRestyleTest {
         val scheduled = bounds(SidebarTags.Scheduled)
         assertTrue("scheduled $scheduled is above the list $list", scheduled.bottom <= list.top + 0.5f)
         val settings = rule.onNodeWithContentDescription("Open settings").fetchSemanticsNode().boundsInRoot
-        val link = rule.onNodeWithContentDescription("Secure link · Private runtime").fetchSemanticsNode().boundsInRoot
-        assertTrue("settings is below the list, on the link's bar, after it", settings.top >= list.bottom - 0.5f && settings.left > link.left && settings.top < link.bottom && settings.bottom > link.top)
+        val link = bounds(PhoneChromeTags.FooterStatus)
+        assertTrue("settings is below the list, on the runtime line's bar, before it", settings.top >= list.bottom - 0.5f && settings.right <= link.left && settings.top < link.bottom && settings.bottom > link.top)
     }
 
     @Test fun theSearchBarIsAlwaysDrawnEvenWithOneSessionInBothScopes() {
         show(F.state(listOf(F.live("only", "The only one", ago = 3))))
-        rule.onNodeWithContentDescription("Search all conversations").assertExistsCompat()
-        rule.switchToFilterScope()
         rule.onNodeWithContentDescription("Filter sessions").assertExistsCompat()
+        rule.switchToAllScope()
+        rule.onNodeWithContentDescription("Search all conversations").assertExistsCompat()
     }
 
     @Test fun aRowIsAtLeast56dpAndADigestRowIsNoTallerThanThreeLines() {
@@ -108,11 +108,10 @@ class PhoneRestyleTest {
         val names = rule.onAllNodes(hasClickAction().or(hasSetTextAction())).fetchSemanticsNodes()
             .map { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() ?: it.tag().orEmpty() }
         val order = listOf(
-            "New session", "Scheduled actions", "Close sessions", "Search all conversations",
-            "Search scope: all conversations — switch to filtering this list", "All", "Running", "Unread", "Hide runs",
-            "Sort sessions by Created Date", "Filter sessions by harness",
+            "New session", "Scheduled actions", "Close sessions", "Filter sessions by harness", "Sort sessions by Created Date", "Hide runs",
+            "Filter sessions", "Filter, search scope: this list — switch to searching all conversations", "All", "Active", "Unread", "Hide ended",
         )
-        val at = order.map { o -> names.indexOfFirst { it == o }.also { assertTrue("$o is in the tree: $names", it >= 0) } }
+        val at = order.map { o -> names.indexOfFirst { it == o || (o in listOf("Active", "Unread") && it.startsWith("$o ")) }.also { assertTrue("$o is in the tree: $names", it >= 0) } }
         assertEquals("header and filter order: $names", at.sorted(), at)
         val settings = names.indexOf("Open settings")
         assertTrue("sections come before the footer: $names", at.last() < names.indexOfFirst { it.startsWith("New session in") })

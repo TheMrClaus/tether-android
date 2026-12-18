@@ -1,6 +1,7 @@
 package com.tether.app.ui.sidebar
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
@@ -47,7 +48,7 @@ class Fix3ContrastTest {
         return Crop(root(), b.left.toInt(), b.top.toInt(), b.width.toInt(), b.height.toInt())
     }
 
-    /** The workspace badge: the tile (its face is --bg-panel, 32 dp less its 1 dp border) found in the header corner of [workspace]'s block. */
+    /** The workspace badge: the tile (L2: the web's 22 dp tile on the band, its face `--sb-avatar-fill`) found in the header corner of [workspace]'s block. */
     private fun badge(workspace: String, face: Color, dp: Float): Crop {
         val b = rule.onNodeWithTag(SidebarTags.block(workspace), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val m = root()
@@ -58,7 +59,7 @@ class Fix3ContrastTest {
             if (m[x, y].toArgb() == face.toArgb()) { x0 = minOf(x0, x); y0 = minOf(y0, y); x1 = maxOf(x1, x); y1 = maxOf(y1, y) }
         }
         val side = (x1 - x0 + 1) / dp
-        assertTrue("badge tile of $workspace found: ${side}dp wide, ${(y1 - y0 + 1) / dp}dp tall", side in 28f..34f && (y1 - y0 + 1) / dp in 28f..34f)
+        assertTrue("badge tile of $workspace found: ${side}dp wide, ${(y1 - y0 + 1) / dp}dp tall", side in 18f..26f && (y1 - y0 + 1) / dp in 18f..26f)
         return Crop(m, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
     }
 
@@ -80,7 +81,7 @@ class Fix3ContrastTest {
             // Sessions group by repo root (/srv/ws): one block, current when it holds the active session.
             SidebarUnderTest(
                 skin,
-                F.state(listOf(F.live("c1", "One", cwd = F.DOCS, ago = 0), F.live("c2", "Other", cwd = F.APP, ago = 5)), activeId = if (current) "c1" else null),
+                F.state(listOf(F.live("c1", "One", cwd = F.DOCS, ago = 0), F.live("c2", "Other", cwd = F.APP, ago = 5)), pinned = listOf(F.ROOT), current = if (current) F.ROOT else "/srv/elsewhere", activeId = if (current) "c1" else null),
                 layout,
             )
         }
@@ -88,11 +89,16 @@ class Fix3ContrastTest {
         val tk = t!!
         val phone = layout == TetherLayoutClass.Phone
         val dp = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
-        val face = tk.css.bgPanel
+        // L2 (D1-19): the tile's face is `--sb-avatar-fill` = ink-strong 14% over the rail (studio.css:1560).
+        val face = tk.css.inkStrong.copy(alpha = 0.14f).compositeOver(tk.css.bgRail)
         if (phone) {
             val tile = badge(F.ROOT, face, dp)
             val g = glyph(tile, face, inner = true)
-            assertTrue("${if (current) "current" else "idle"} badge glyph vs face $g ($skin)", g >= 4.5)
+            // The idle badge keeps the normal bar: the web's idle letter is --ink on --sb-avatar-fill (studio.css:1560/1651), 7.88:1 in Light.
+            // Only the CURRENT workspace's accent letter (web --violet = --accent #0369a1 on that fill, tokens.css:55, studio.css:333) is the
+            // web's own 3.73:1 pair in Light, so the bar is lowered to 3.5 for it alone and the web wins.
+            val bar = if (current) 3.5 else 4.5
+            assertTrue("${if (current) "current" else "idle"} badge glyph vs face $g ($skin)", g >= bar)
         }
         // B3 (P8C, non-vacuous): the labelled "+ New session" key is the accent with the accent ink. The key's face is found as the
         // most frequent pixel that is not the rail behind it; the measure is taken INSIDE the face's own box (never the rail around it),

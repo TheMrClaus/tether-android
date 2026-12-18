@@ -27,6 +27,8 @@ data class SidebarState(
     val activeOnly: Boolean = false,
     val unreadOnly: Boolean = false,
     val hideAgentRuns: Boolean = true,
+    /** The `showEndedSessions` preference: the `Hide ended` chip is latched while it is off (session-sidebar.tsx:1404-1413). */
+    val showEndedSessions: Boolean = true,
     val sort: com.tether.app.ui.prefs.SidebarSort = com.tether.app.ui.prefs.SidebarSort.Created,
     val activeSessionId: String? = null,
     val openingHistoryId: String? = null,
@@ -101,6 +103,10 @@ data class SidebarView(
     val attentionOn: Boolean,
     val dragEnabled: Boolean,
     val openCount: Int,
+    /** The Active chip's count text (lib/rail-chip-counts.ts over the lensed rows); null = no count drawn. */
+    val runningCountText: String? = null,
+    /** The Unread chip's count text; null = no count drawn. */
+    val unreadCountText: String? = null,
     val anyVisible: Boolean,
     val delegateChildKeys: Set<String>,
     /** HG: per workspace, the chains' key shape (empty while filtering). The drag order holds one key per chain. */
@@ -138,6 +144,7 @@ object SidebarViewModel {
             state.hideAgentRuns,
             state.harness,
         )
+        val chipCounts = Web.countRailChips(lensed.lensedRows)
         val querying = state.query.trim().isNotEmpty()
         val attentionOn = state.activeOnly || state.unreadOnly
         val filtering = lensed.filtering
@@ -228,6 +235,8 @@ object SidebarViewModel {
             attentionOn = attentionOn,
             dragEnabled = !filtering,
             openCount = counts.placed,
+            runningCountText = Web.formatChipCount(chipCounts.running),
+            unreadCountText = Web.formatChipCount(chipCounts.unread),
             anyVisible = lensed.visibleRows.isNotEmpty() || lensed.hiddenByWorkspace.isNotEmpty(),
             delegateChildKeys = childKeys,
             chainKeysByWorkspace = chainKeys,

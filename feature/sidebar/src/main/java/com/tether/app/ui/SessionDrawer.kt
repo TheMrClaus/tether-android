@@ -161,6 +161,7 @@ fun SessionDrawer(
         activeOnly = preferences.sidebarActiveOnly,
         unreadOnly = preferences.sidebarUnreadOnly,
         hideAgentRuns = preferences.sidebarHideAgentRuns,
+        showEndedSessions = preferences.showEndedSessions,
         sort = preferences.sidebarSort,
         activeSessionId = selectedId,
         openingHistoryId = openingHistoryId,

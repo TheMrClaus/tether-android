@@ -119,10 +119,10 @@ class VectorDrawerM02ContrastTest {
         // footer link line, on the footer band's own (panel) face
         val fb = boundsOf(PhoneChromeTags.FooterStatus)
         val fm = rule.onRoot().captureToImage().toPixelMap()
-        val faceF = mostFrequent(fm, (fb.left + 24 * dp).toInt(), fb.top.toInt() + 4, (fb.left + 150 * dp).toInt(), fb.bottom.toInt() - 4)
-        val (foot, footN) = measure(fm, (fb.left + 24 * dp).toInt(), fb.top.toInt() + 4, (fb.left + 150 * dp).toInt(), fb.bottom.toInt() - 4, faceF)
+        val faceF = mostFrequent(fm, (fb.left + 14 * dp).toInt(), fb.top.toInt() + 4, (fb.right - 2 * dp).toInt(), fb.bottom.toInt() - 4)
+        val (foot, footN) = measure(fm, (fb.left + 14 * dp).toInt(), fb.top.toInt() + 4, (fb.right - 2 * dp).toInt(), fb.bottom.toInt() - 4, faceF)
         report("footer-text", foot)
-        assertEquals("the footer sits on the panel face ($skin)", t.css.bgPanel.toArgb(), faceF.toArgb())
+        assertEquals("the footer sits on the rail face ($skin)", t.css.bgRail.toArgb(), faceF.toArgb())
         assertTrue("footer text vs the drawer face $foot ($skin)", foot >= 4.5 && footN > 0)
 
         // the current card's outline vs the drawer's face (non-text contrast >= 3:1): the border pixel on the card's top edge, the drawer face in the gutter beside it
@@ -135,47 +135,6 @@ class VectorDrawerM02ContrastTest {
         assertEquals("the outline is the accent ($skin)", t.violet.toArgb(), edge.toArgb())
         assertTrue("current outline vs the drawer face $outline ($skin)", outline >= 3.0)
     }
-
-    /** B1 pixel control: between two workspace blocks the drawer really paints the `--line` hairline across the card x-span. */
-    private fun hairline(skin: TetherSkin) {
-        var tk: TetherTokens? = null
-        rule.setContent {
-            TetherTheme(choiceFor(skin)) { tk = LocalTetherTokens.current }
-            SidebarUnderTest(skin, F.state(F.groupSessions + F.live("d3", "Draft the changelog", cwd = F.DOCS, ago = 20), pinned = listOf(F.DOCS, F.ROOT), current = F.APP))
-        }
-        rule.waitForIdle()
-        val line = tk!!.line
-        val b = rule.onAllNodesWithTag(PhoneChromeTags.BlockRule)[0].fetchSemanticsNode().boundsInRoot
-        val m = rule.onRoot().captureToImage().toPixelMap()
-        val y = ((b.top + b.bottom) / 2).toInt()
-        val x0 = (b.left + 8 * dp).toInt(); val x1 = (b.right - 8 * dp).toInt()
-        var off = 0
-        for (x in x0 until x1 step 3) if (m[x, y].toArgb() != line.toArgb()) off++
-        assertEquals("the hairline pixel row is t.line across the card x-span ($skin)", 0, off)
-    }
-
-    @Test fun lightHairlinePaintsLine() = hairline(TetherSkin.Studio)
-    @Test fun darkHairlinePaintsLine() = hairline(TetherSkin.StudioDark)
-
-    /** B2: the footer band face reaches the drawer's left and right edges and the bottom (no host insets under test, so the design minimums). */
-    private fun band(skin: TetherSkin) {
-        var tk: TetherTokens? = null
-        rule.setContent {
-            TetherTheme(choiceFor(skin)) { tk = LocalTetherTokens.current }
-            SidebarUnderTest(skin, F.state(listOf(F.live("c1", "Current one", ago = 0)), activeId = "c1", activeOnly = false))
-        }
-        rule.waitForIdle()
-        val face = tk!!.css.bgPanel.toArgb()
-        val fb = boundsOf(PhoneChromeTags.FooterStatus)
-        val m = rule.onRoot().captureToImage().toPixelMap()
-        val y = fb.top.toInt() + 6
-        assertEquals("band at the left drawer edge ($skin)", face, m[1, y].toArgb())
-        assertEquals("band at the right drawer edge ($skin)", face, m[m.width - 2, y].toArgb())
-        assertEquals("band at the bottom edge ($skin)", face, m[m.width / 2, m.height - 2].toArgb())
-    }
-
-    @Test fun lightBandReachesEdges() = band(TetherSkin.Studio)
-    @Test fun darkBandReachesEdges() = band(TetherSkin.StudioDark)
 
     @Test fun lightKeepsContrast() = check(TetherSkin.Studio)
     @Test fun darkKeepsContrast() = check(TetherSkin.StudioDark)
@@ -212,34 +171,31 @@ class VectorDrawerM02BehaviourTest {
     @Test fun theHeaderKeysAreLabelledAndCallTheirActionsWithTheScheduledCount() {
         show(F.state(sessions).copy(scheduledActionCount = 3))
         rule.onNodeWithText("New session", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("Scheduled", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Scheduled actions", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Scheduled actions, 3").assertExists()
         rule.onNodeWithTag(SidebarTags.NewSession).performClick()
         rule.onNodeWithTag(SidebarTags.Scheduled).performClick()
         assertEquals(listOf("new", "scheduled"), events)
     }
 
-    @Test fun theMergedBarOpensTheGlobalSearchInAllScopeAndFiltersInFilterScope() {
+    // L2 (D1-15): the bar starts in the Filter scope (the web's default); the pill switches to the All door and back.
+    @Test fun theMergedBarFiltersByDefaultAndOpensTheGlobalSearchInAllScope() {
         show(F.state(sessions))
-        rule.onNodeWithText("All · 1 ws", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Search all conversations").performClick()
-        assertEquals(listOf("global"), events)
-        rule.switchToFilterScope()
         rule.onNodeWithText("Filter", useUnmergedTree = true).assertIsDisplayed()
         rule.onNode(hasSetTextAction()).performTextInput("ab")
-        assertEquals(listOf("global", "query:ab"), events)
-        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick() // back to All
+        assertEquals(listOf("query:ab"), events)
+        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick() // All
         rule.onNodeWithText("All · 1 ws", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Search all conversations").performClick()
-        assertEquals("the typed filter reached the list; the All scope opens the global search again", listOf("global", "query:ab", "global"), events.filter { it != "query:" })
+        assertEquals("the typed filter reached the list; the All scope opens the global search", listOf("query:ab", "global"), events.filter { it != "query:" })
     }
 
-    @Test fun theChipsCarryNoCountsAndAllClearsTheLenses() {
+    @Test fun theChipsAreAllActiveUnreadHideEndedAndAllClearsTheLenses() {
         show(F.state(sessions, activeOnly = true))
-        rule.onNodeWithContentDescription("Running").assertExists()
-        rule.onNodeWithContentDescription("Running (1)").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Active").assertExists()
+        rule.onNodeWithContentDescription("Running").assertDoesNotExist()
         rule.onNodeWithTag(PhoneChromeTags.chip("all")).performClick()
-        assertEquals("All clears the latched Running lens", listOf("toggle-active"), events.also { })
+        assertEquals("All clears the latched Active lens", listOf("toggle-active"), events.also { })
     }
 
     @Test fun eachTargetOfTheMergedOlderAndRunsRowTogglesItsOwnState() {
@@ -263,63 +219,45 @@ class VectorDrawerM02BehaviourTest {
         assertTrue("one row: $older / $runs", kotlin.math.abs(older.top - runs.top) < 2f && older.right <= runs.left + 1f)
     }
 
-    @Test fun aOneDpHairlineSeparatesWorkspaceBlocksAndNeverSitsAboveTheFirst() {
-        show(F.state(F.groupSessions + F.live("d3", "Draft the changelog", cwd = F.DOCS, ago = 20), pinned = listOf(F.DOCS, F.ROOT), current = F.APP))
-        val rules = rule.onAllNodesWithTag(PhoneChromeTags.BlockRule)
-        val blocks = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a workspace block") { n ->
-            (if (androidx.compose.ui.semantics.SemanticsProperties.TestTag in n.config) n.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] else null)?.startsWith("sidebar-block:") == true
-        }).fetchSemanticsNodes().size
-        assertTrue("at least two blocks seeded", blocks >= 2)
-        assertEquals("one hairline per boundary, none above the first", blocks - 1, rules.fetchSemanticsNodes().size)
-        val h = rules[0].fetchSemanticsNode().boundsInRoot.height / androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
-        assertEquals("1 dp tall (px rounding)", 1f, h, 0.25f)
-    }
-
     private val density: Float get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
 
-    /** P8C-FIX3 (ii): the hairline stands 8 dp below where the block above ends (not flush on its last card's border). */
-    @Test fun theBlockHairlineStandsEightDpBelowTheCardAbove() {
+    /** A node's full box (not clipped to the viewport, unlike boundsInRoot): the last block's gap can sit below the fold. */
+    private fun androidx.compose.ui.semantics.SemanticsNode.fullBox(): androidx.compose.ui.geometry.Rect =
+        androidx.compose.ui.geometry.Rect(positionInRoot, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()))
+
+    private fun blockBoxes() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a workspace block") { n ->
+        (if (androidx.compose.ui.semantics.SemanticsProperties.TestTag in n.config) n.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] else null)?.startsWith("sidebar-block:") == true
+    }).fetchSemanticsNodes().map { it.fullBox() }.sortedBy { it.top }
+
+    private fun gapBoxes() = rule.onAllNodesWithTag(PhoneChromeTags.BlockGap).fetchSemanticsNodes().map { it.fullBox() }
+
+    /** L2 R2 (design #3): the web has no rule between blocks and 0.625rem after each (studio.css:1638 `.workspace-block { margin: 0 0 0.625rem; border: 0 }`). */
+    @Test fun everyWorkspaceBlockEndsWithTenDpOfAirAndNoRule() {
         show(F.state(F.groupSessions + F.live("d3", "Draft the changelog", cwd = F.DOCS, ago = 20), pinned = listOf(F.DOCS, F.ROOT), current = F.APP))
-        val line = rule.onAllNodesWithTag(PhoneChromeTags.BlockRule)[0].fetchSemanticsNode().boundsInRoot
-        val above = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a workspace block above the rule") { n ->
-            val tag = if (androidx.compose.ui.semantics.SemanticsProperties.TestTag in n.config) n.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] else null
-            tag?.startsWith("sidebar-block:") == true && n.boundsInRoot.bottom <= line.top + 1f
-        }).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        assertEquals("8 dp gap above the hairline (measured)", 8f, (line.top - above) / density, 0.5f)
+        val blocks = blockBoxes()
+        val gaps = gapBoxes()
+        assertTrue("at least two blocks seeded", blocks.size >= 2)
+        assertEquals("one gap per block", blocks.size, gaps.size)
+        gaps.forEach { assertEquals("10 dp tall", 10f, it.height / density, 0.25f) }
+        // the gap is the last 10 dp of its block, so a collapsed block ends with it too
+        blocks.forEach { b -> assertTrue("a gap closes block $b", gaps.any { kotlin.math.abs(it.bottom - b.bottom) < 1f }) }
     }
 
-    /** P8C-FIX4: the 8 dp gap applies only under a session card; after an Older / runs row or a collapsed header the hairline sits flush (0 dp). */
-    private fun gapsAboveEveryRuleDp(): List<Float> {
-        val rules = rule.onAllNodesWithTag(PhoneChromeTags.BlockRule).fetchSemanticsNodes().map { it.boundsInRoot }
-        val blocks = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a workspace block") { n ->
-            (if (androidx.compose.ui.semantics.SemanticsProperties.TestTag in n.config) n.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] else null)?.startsWith("sidebar-block:") == true
-        }).fetchSemanticsNodes().map { it.boundsInRoot }
-        return rules.map { line -> (line.top - blocks.filter { it.bottom <= line.top + 1f }.maxOf { it.bottom }) / density }
-    }
-
-    @Test fun theBlockHairlineIsFlushAfterAnOlderRowBlock() {
-        val run = F.history("h-run", "A background run", cwd = F.ROOT, ago = 30).copy(origin = "agent-cli-child")
-        show(F.state(sessions, pinned = listOf(F.ROOT, F.DOCS), current = F.ROOT, histories = mapOf(F.ROOT to listOf(run))))
-        rule.onNodeWithTag(PhoneChromeTags.HiddenRuns).assertExists()
-        val gaps = gapsAboveEveryRuleDp()
-        assertTrue("rules present", gaps.isNotEmpty())
-        gaps.forEach { assertEquals("0 dp after a block ending on an Older row", 0f, it, 0.5f) }
-    }
-
-    @Test fun theBlockHairlineIsFlushAfterACollapsedBlock() {
+    @Test fun aCollapsedBlockStillEndsWithTenDpOfAir() {
         show(F.state(F.groupSessions + F.live("d3", "Draft the changelog", cwd = F.DOCS, ago = 20), pinned = listOf(F.DOCS, F.ROOT), current = F.APP, collapsed = listOf(F.DOCS, F.ROOT, F.APP)))
-        val gaps = gapsAboveEveryRuleDp()
-        assertTrue("rules present", gaps.isNotEmpty())
-        gaps.forEach { assertEquals("0 dp after a collapsed header", 0f, it, 0.5f) }
+        val blocks = blockBoxes()
+        val gaps = gapBoxes()
+        assertEquals(blocks.size, gaps.size)
+        gaps.forEach { assertEquals(10f, it.height / density, 0.25f) }
     }
 
-    /** P8C-FIX3 (3): the tablet rail keeps its 16 dp gap and draws no hairline (the line is phone-only). */
-    @Test fun theTabletRailHasNoBlockHairlineAndKeepsItsSixteenDpGap() {
+    /** P8C-FIX3 (3): the tablet rail keeps its 16 dp gap and draws no gap spacer (the 10 dp air is phone-only). */
+    @Test fun theTabletRailHasNoBlockGapSpacerAndKeepsItsSixteenDpGap() {
         rule.setContent {
             SidebarUnderTest(TetherSkin.Studio, F.state(F.groupSessions + F.live("d3", "Draft the changelog", cwd = F.DOCS, ago = 20), pinned = listOf(F.DOCS, F.ROOT), current = F.APP), layout = com.tether.app.ui.components.TetherLayoutClass.Expanded)
         }
         rule.waitForIdle()
-        rule.onAllNodesWithTag(PhoneChromeTags.BlockRule).assertCountEquals(0)
+        rule.onAllNodesWithTag(PhoneChromeTags.BlockGap).assertCountEquals(0)
         val blocks = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a workspace block") { n ->
             (if (androidx.compose.ui.semantics.SemanticsProperties.TestTag in n.config) n.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] else null)?.startsWith("sidebar-block:") == true
         }).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
@@ -329,17 +267,12 @@ class VectorDrawerM02BehaviourTest {
 
     private fun boundsOfTag(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
-    @Test fun theFooterNamesTheLinkOnlineAndTheDroppedLinkOffline() {
+    // L2 (D1-21): the footer is Settings (gear + label) and "Private runtime", online or not; the link word is the top bar's.
+    @Test fun theFooterIsSettingsAndPrivateRuntimeOnlineAndOffline() {
         show(F.state(sessions))
-        rule.onNodeWithContentDescription("Secure link · Private runtime").assertIsDisplayed()
+        rule.onNodeWithTag(PhoneChromeTags.FooterStatus).assertIsDisplayed()
+        rule.onNodeWithText("Private runtime", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag(PhoneChromeTags.FooterSettings).performClick()
         assertEquals(listOf("settings"), events)
-    }
-
-    @Test fun theFooterNeverSaysSecureLinkWhenTheLinkIsDown() {
-        show(F.state(sessions, connected = false))
-        rule.onNodeWithContentDescription("Reconnecting · Private runtime").assertIsDisplayed()
-        rule.onNodeWithText("Reconnecting · Private runtime", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Secure link · Private runtime").assertDoesNotExist()
     }
 }

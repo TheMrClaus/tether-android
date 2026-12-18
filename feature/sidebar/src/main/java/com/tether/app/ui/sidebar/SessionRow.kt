@@ -599,10 +599,10 @@ private fun PhoneRowBody(
             // The web draws "· location" (session-sidebar.tsx:409, the separator inside the location span): the shared separator, then the path.
             // ta-hkk7.1: the separator and the path are two pieces; the separator is drawn only when the path shares the age's line.
             separator = location?.let {
-                { Text(META_SEPARATOR, style = css(type.mono, 0.75f, 400, lineHeight = 1.3333f), color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics { }) }
+                { Text(META_SEPARATOR, style = css(type.ui, 0.75f, 500, lineHeight = 1.3333f), color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics { }) }
             },
             location = location?.let { path ->
-                { Text(codeLabel(path), style = css(type.mono, 0.75f, 400, lineHeight = 1.3333f), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                { Text(codeLabel(path), style = css(type.ui, 0.75f, 500, lineHeight = 1.3333f), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
         )
         entry.snippet?.let { SnippetLine(LabelText.hint(it), entry.matchCount, phone = true) }
@@ -834,7 +834,8 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     // The phone's words and time are 0.65rem (ta-1jj7, owner-directed design); the rail's stay 0.68rem.
-    val style = if (phone) css(type.mono, 0.75f, 500, lineHeight = 1.3333f) else css(type.ui, 0.68f, 500)
+    // D1-20: the web's status line is the UI font (studio.css:1691-1696, 0.75rem/500 on the phone, globals override), never mono.
+    val style = if (phone) css(type.ui, 0.75f, 500, lineHeight = 1.3333f) else css(type.ui, 0.68f, 500)
     val live = entry.live
     val rel = Format.relativeTime(updatedAt.toDouble(), now.toDouble())
     // T13.2: an offline row carries more (the "was" words and the copy's glyph): its pieces wrap
@@ -859,7 +860,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
             val wordColor = when {
                 handed -> t.muted
                 was != null -> t.faint
-                live.status != "active" && live.status != "waiting" -> t.muted
+                live.status != "waiting" -> t.muted
                 else -> color
             }
             val age = if (handed) Format.relativeTime(handoverAt!!.toDouble(), now.toDouble()) else rel
@@ -897,7 +898,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
                 else -> t.faint
             }
             // W39: on the phone the word is `muted` at rest (7.2:1) and a waiting row's word is 600.
-            val wordColor = if (phone && live.status != "active" && live.status != "waiting") t.muted else color
+            val wordColor = if (phone && live.status != "waiting") t.muted else color
             val wordStyle = if (phone && live.status == "waiting") style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
             // Flex floors: the dot and the ping shrink to 0, the spinner to its two 1.5dp borders.
             when (live.status) {

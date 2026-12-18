@@ -34,8 +34,15 @@ internal fun SemanticsNode.description(): String? = config.getOrNull(SemanticsPr
 internal fun ComposeContentTestRule.rowNodes(): List<SemanticsNode> =
     onAllNodes(SemanticsMatcher("a session row") { it.tag()?.startsWith("sidebar-row:") == true }, useUnmergedTree = true).fetchSemanticsNodes()
 
-/** Vector m02: the merged search bar starts in the All scope; this taps its scope pill so the field filters the list ("Filter sessions"). */
+/** L2 (D1-15): the merged search bar starts in the Filter scope (the web's default); a no-op there, else this taps the pill so the field filters the list. */
 internal fun ComposeContentTestRule.switchToFilterScope() {
+    if (onAllNodes(SemanticsMatcher("the filter field") { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == "Filter sessions" }).fetchSemanticsNodes().isNotEmpty()) return
+    onNodeWithTag(PhoneChromeTags.SearchScope).performClick()
+    waitForIdle()
+}
+
+/** The All scope: a tap on the pill from the default Filter scope. */
+internal fun ComposeContentTestRule.switchToAllScope() {
     onNodeWithTag(PhoneChromeTags.SearchScope).performClick()
     waitForIdle()
 }
