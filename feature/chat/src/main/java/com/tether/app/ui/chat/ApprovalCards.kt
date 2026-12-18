@@ -100,6 +100,7 @@ import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.CssBorder
+import com.tether.app.ui.components.KeyClass
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
@@ -717,17 +718,21 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
                 verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
+                // decision-gate.css:38-44: phone keys are 48dp and grow to fill the row; wider they are 32dp at their content width.
+                val phone = currentLayoutClass() == TetherLayoutClass.Phone
+                val keySize = if (phone) Modifier.weight(1f, fill = true).heightIn(min = 48.dp) else Modifier.heightIn(min = 32.dp)
                 if (view.choices.isNotEmpty()) {
+                    val firstAllow = view.choices.firstOrNull { it.kind == "allow" }
                     view.choices.forEach { choice ->
                         val pick = pickFor(view, choice, c.local.confirmed, c.subset)
                         TetherKey(
                             // The captured [pick] only draws the key; the tap re-reads the store (F1).
                             onClick = { if (pick != null) c.choose(choice) },
                             // chat-view.tsx:1307-1326: a deny-kind choice is the soft-rose one; the glyph follows the wire `kind`.
-                            classes = when {
-                                choice.permissionGrant != null -> KeyClasses.ButtonPrimary
-                                choice.kind == "deny" -> KeyClasses.ApprovalDeny
-                                else -> KeyClasses.ButtonSecondary
+                            classes = (if (choice.permissionGrant != null) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary) + when {
+                                choice.kind == "deny" -> setOf(KeyClass.ChatApprovalChoiceDeny)
+                                choice === firstAllow -> setOf(KeyClass.ChatApprovalAllow)
+                                else -> emptySet()
                             },
                             label = choice.label,
                             icon = when (choice.glyph) {
@@ -738,13 +743,10 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             enabled = c.armed && pick != null,
                             // The web's `title` hover text; spoken with the label here.
                             contentDescription = choice.description?.let { "${choice.label}. $it" },
-                            modifier = Modifier.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-choice"),
+                            modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-choice"),
                         )
                     }
                 } else {
-                    // decision-gate.css:38-44: phone keys are 48dp and grow to fill the row; wider they are 32dp at their content width.
-                    val phone = currentLayoutClass() == TetherLayoutClass.Phone
-                    val keySize = if (phone) Modifier.weight(1f, fill = true).heightIn(min = 48.dp) else Modifier.heightIn(min = 32.dp)
                     TetherKey(
                         onClick = { c.send(null, "allow", null) },
                         classes = KeyClasses.ApprovalAllow,
