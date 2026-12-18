@@ -133,6 +133,8 @@ object HandoverDraftForm {
     fun permissionModeFor(provider: String, formMode: String): String = when (provider) {
         "claude", "opencode" -> formMode.ifEmpty { "bypassPermissions" }
         "reasonix" -> "default"
+        // df:49 (W1-UI): agy's three modes; anything else is Manual; Auto (bypassPermissions) is Tether-side approve-all, kept as chosen.
+        "antigravity" -> if (formMode == "acceptEdits" || formMode == "plan" || formMode == "bypassPermissions") formMode else "default"
         else -> "bypassPermissions"
     }
 

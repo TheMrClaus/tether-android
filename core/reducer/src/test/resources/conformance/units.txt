@@ -8,6 +8,7 @@
 # Units: H1 (core), A (turn/content), B (interaction/notices), C (session lists/background),
 # I (integration). ReducerConformanceTest ENFORCES `ready` cases and reports `pending` ones as
 # expected-red; a unit flips its cases to `ready` when they go green.
+# L6b-2: classes C D E G are ported (flipped ready); only F (L6b-3: task startedAt), H (choice kind), I (resume horizon) remain pending.
 # L6b-1 (re-vendor at 83ac0ea5, protocol 191): the cases the Kotlin fold does not yet match are `pending` (classes C D E G -> L6b-2;
 # F H I L -> L6b-3, see receipts/l6b-1.md); each lane flips its cases back to `ready` as they go green.
 # H1 seeded (fully ported) the A/B event cases its own two cases need — see FoldTurn.kt and
@@ -50,12 +51,12 @@ case api-retry                            H1 ready
 
 # ---- A: turn and content stream (cancel-interrupted: A owns, runs after B) ----
 case message-turn-basic                   A  ready
-case blocks-without-started               A  pending
+case blocks-without-started               A  ready
 case thinking-stream-and-replay           A  ready
-case tool-lifecycle-progress              A  pending
-case claude-final-report-order-untouched  A  pending
-case codex-final-report-last              A  pending
-case subagent-message                     A  pending
+case tool-lifecycle-progress              A  ready
+case claude-final-report-order-untouched  A  ready
+case codex-final-report-last              A  ready
+case subagent-message                     A  ready
 case turn-guards-duplicates-and-reopen    A  ready
 case usage-token-progress-turn-activity   A  ready
 case message-aborted-literal              A  ready
@@ -63,19 +64,19 @@ case user-message-engine-text-equal       A  ready
 case errors-and-account-auth              A  ready
 case warnings-and-unknown-events          A  ready
 case native-session-id-with-initial       A  ready
-case cancel-interrupted                   A  pending
+case cancel-interrupted                   A  ready
 
 # ---- B: interaction and notices ----
 case approval-choices-metadata            B  pending
 case approval-legacy-decision-and-expiry  B  ready
-case question-flow                        B  pending
-case permission-denials                   B  pending
+case question-flow                        B  ready
+case permission-denials                   B  ready
 case queued-messages                      B  ready
 case queued-message-delivered-steer     B  ready
 case turn-interrupted-cap                 B  ready
 case dismissed-notices-cap                B  ready
 case session-notices-and-dismiss          B  ready
-case provider-notices-and-dismiss         B  pending
+case provider-notices-and-dismiss         B  ready
 case external-advancement                 B  ready
 case rate-limit-grace                     B  ready
 case rate-limit-resume-flow               B  ready
@@ -104,27 +105,27 @@ case spawned-run-lifecycle                C  ready
 case spawned-runs-cap                     C  ready
 case continuation-command-run-output      C  ready
 case diff-chars-cap                       C  ready
-case plan-diff-reroute-review-compaction  C  pending
+case plan-diff-reroute-review-compaction  C  ready
 # code-point-bounds: reassigned A -> C (2026-09-27, coordinator) — only C labels + B notice_dismissed.
 case code-point-bounds                    C  ready
 
 # ---- I: integration (Revision 1: the 16 fixture cases + 3 named) ----
-case fixture-acp-session-updates          I  pending
+case fixture-acp-session-updates          I  ready
 case fixture-claude-cli-inventory         I  ready
-case fixture-claude-forwarded-subagent    I  pending
+case fixture-claude-forwarded-subagent    I  ready
 case fixture-claude-init-capabilities-retry I ready
 case fixture-claude-model-fallback        I  ready
 case fixture-claude-multi-model-usage     I  ready
-case fixture-claude-permission-denials    I  pending
+case fixture-claude-permission-denials    I  ready
 case fixture-claude-task-telemetry        I  pending
-case fixture-claude-todo-write            I  pending
-case fixture-claude-tool-lifecycle        I  pending
-case fixture-claude-tool-turn             I  pending
+case fixture-claude-todo-write            I  ready
+case fixture-claude-tool-lifecycle        I  ready
+case fixture-claude-tool-turn             I  ready
 case fixture-claude-wrap-up               I  ready
 case fixture-codex-app-server-engine      I  ready
-case fixture-codex-app-server-rich        I  pending
-case fixture-codex-rollout                I  pending
-case fixture-codex-turn                   I  pending
-case provider-projection-limits           I  pending
+case fixture-codex-app-server-rich        I  ready
+case fixture-codex-rollout                I  ready
+case fixture-codex-turn                   I  ready
+case provider-projection-limits           I  ready
 case codex-app-server-representative      I  ready
-case opencode-provider-session            I  pending
+case opencode-provider-session            I  ready

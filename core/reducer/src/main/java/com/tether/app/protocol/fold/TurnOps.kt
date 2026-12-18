@@ -204,7 +204,18 @@ fun updateTurn(state: JsObj, updater: (JsObj) -> JsObj): JsObj {
     if (!truthy(active)) return state
     val turnId = jsToString(active)
     val turnsById = state["turnsById"].obj!!
-    return state.put("turnsById", turnsById.put(turnId, updater(turnsById[turnId].obj ?: JsObj.EMPTY)))
+    val before = turnsById[turnId].obj
+    return state.put("turnsById", turnsById.put(turnId, withContentBump(before, updater(before ?: JsObj.EMPTY))))
+}
+
+// events.ts:2232 (v184, tth-7ekr.18): a write that changes blocks/blocksById of a turn already done adds one to
+// contentVersion (absent = 0). "Changed" is JS object identity; the immutable JsObj shares untouched children, so
+// reference identity on the two members answers the same question.
+fun withContentBump(before: JsObj?, after: JsObj): JsObj {
+    if (before == null || after === before || (before["status"] as? JsStr)?.value != "done") return after
+    if (after["blocksById"] === before["blocksById"] && after["blocks"] === before["blocks"]) return after
+    val previous = (before["contentVersion"] as? JsNum)?.value ?: 0.0
+    return after.put("contentVersion", JsNum(previous + 1))
 }
 
 // events.mjs:1266 — propagates an updater's "no change" (same turn) as the same state.
@@ -213,7 +224,7 @@ fun updateTurnById(state: JsObj, turnId: JsValue?, updater: (JsObj) -> JsObj): J
     val turn = turnsById.prop(turnId).obj ?: return state
     val updated = updater(turn)
     if (updated === turn) return state
-    return state.put("turnsById", turnsById.put(jsToString(turnId), updated))
+    return state.put("turnsById", turnsById.put(jsToString(turnId), withContentBump(turn, updated)))
 }
 
 // events.mjs:1347 — `build` receives the existing block (null if new).

@@ -60,6 +60,25 @@ object V40Differences {
             Regex("""\$\.queuedMessages\[\d+]\.(held|fromSessionId|fromSessionName)"""),
             "R1: the typed QueuedMessage carries v147's held (events.ts:3734-3741) and v149's peer sender (events.ts:3714-3724, noticeKind peer/handover); v40 had no such fields",
         ),
+        // L6b-2 (web 83ac0ea5): the v179-v184 fold keys; v40 had none of them.
+        Allowed(
+            "*",
+            "*",
+            Regex("""\$\.turnsById\["[^"]*"]\.blocksById\["[^"]*"]\.(ts|endedAt)"""),
+            "L6b-2: a tool block carries its start / end time (events.ts:3592 tool_start ...blockEventTs, :3667 tool_end endedAt, a key only when the event is stamped); v40 had no such fields",
+        ),
+        Allowed(
+            "*",
+            "*",
+            Regex("""\$\.turnsById\["[^"]*"]\.contentVersion"""),
+            "L6b-2: a write to the body of a done turn bumps its content counter (events.ts:2232 withContentBump, v184); v40 had no such field",
+        ),
+        Allowed(
+            "*",
+            "*",
+            Regex("""\$\.turnsById\["[^"]*"]\.compactions\[\d+]\.afterBlockId"""),
+            "L6b-2: a compaction note carries its place in the turn (events.ts:3055-3063, v179); v40 had no such field",
+        ),
     )
 
     // NOT listed, and why none is needed: backgroundTasks[].summary / outputFile (events.ts:2813-2833), the spawned-run summary

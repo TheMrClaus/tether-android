@@ -62,7 +62,9 @@ object NoticeFixtures {
     val codexNotices: ChatFixtures.Folded by lazy {
         ChatFixtures.fold(
             *open("t1", "Keep going with the migration.").toTypedArray(),
-            ev("context_compacted", "t1", ts = TS) { put("itemId", "cmp-1") },
+            // L6b-2: the fold now anchors a live compaction after the last block (events.ts:3055); a null anchor (what a whole-turn journal
+            // compaction re-emits for a turn that no longer holds it) keeps the end-of-turn details row this fixture stands for.
+            ev("context_compacted", "t1", ts = TS) { put("itemId", "cmp-1"); put("afterBlockId", null as String?) },
             ev("provider_notice", "t1", ts = TS) { put("noticeId", "n-info"); put("level", "info"); put("code", "config"); put("message", "A newer model is available for this thread.") },
             ev("provider_notice", "t1", ts = TS) { put("noticeId", "n-err"); put("level", "error"); put("message", "The sandbox refused a network call.") },
             *reply("t1", "Migration step 3 of 5 is done.").toTypedArray(),
