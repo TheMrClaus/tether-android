@@ -32,7 +32,7 @@ class ProtocolV138To143WireTest {
 
     @Test
     fun theVersionIsTheModelled143() {
-        assertEquals(191, TARGET_PROTOCOL_VERSION)
+        assertEquals(143, TARGET_PROTOCOL_VERSION)
         assertEquals(129, NATIVE_PROTOCOL_FLOOR)
     }
 

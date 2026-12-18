@@ -37,5 +37,5 @@ class ProtocolV152WireTest {
     }
 
     @Test
-    fun helloIs191() = assertEquals(191, TARGET_PROTOCOL_VERSION)
+    fun helloStays143() = assertEquals(143, TARGET_PROTOCOL_VERSION)
 }
