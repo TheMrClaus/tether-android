@@ -860,7 +860,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
             val wordColor = when {
                 handed -> t.muted
                 was != null -> t.faint
-                live.status != "active" && live.status != "waiting" -> t.muted
+                live.status != "waiting" -> t.muted
                 else -> color
             }
             val age = if (handed) Format.relativeTime(handoverAt!!.toDouble(), now.toDouble()) else rel
@@ -898,7 +898,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
                 else -> t.faint
             }
             // W39: on the phone the word is `muted` at rest (7.2:1) and a waiting row's word is 600.
-            val wordColor = if (phone && live.status != "active" && live.status != "waiting") t.muted else color
+            val wordColor = if (phone && live.status != "waiting") t.muted else color
             val wordStyle = if (phone && live.status == "waiting") style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
             // Flex floors: the dot and the ping shrink to 0, the spinner to its two 1.5dp borders.
             when (live.status) {

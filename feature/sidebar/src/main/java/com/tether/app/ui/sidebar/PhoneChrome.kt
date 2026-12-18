@@ -76,9 +76,9 @@ import com.tether.app.protocol.helpers.SessionSidebar as Web
  * the merged search bar with its scope pill, the quick-filter chips (Fira Code), and the footer's link line.
  * The list body below it is [SessionSidebar]'s; the tablet rail keeps its own chrome ([RailChrome]).
  */
-/** P8C-FIX3: the phone's block rule: an 8 dp gap above the 1 dp hairline (off the card border above it). */
+/** The phone's gap under every workspace block: 0.625rem (studio.css:1638), no rule. */
 internal object PhoneChromeRule {
-    val GapAbove = 8.dp
+    val BlockGap = 10.dp
 }
 
 internal object PhoneChromeTags {
@@ -89,7 +89,7 @@ internal object PhoneChromeTags {
     const val FooterRule = "sidebar-footer-rule"
     const val TitleRow = "sidebar-title-row"
     const val FooterSettings = "sidebar-footer-settings"
-    const val BlockRule = "sidebar-block-rule"
+    const val BlockGap = "sidebar-block-gap"
     fun chip(id: String) = "sidebar-chip:$id"
     const val HiddenRuns = "sidebar-hidden-runs"
 }
@@ -209,7 +209,7 @@ internal fun PhoneTitleRow(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).padding(start = 2.dp).testTag(PhoneChromeTags.TitleRow),
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).heightIn(min = PhoneDrawer.Floor).padding(start = 2.dp).testTag(PhoneChromeTags.TitleRow),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -317,8 +317,6 @@ internal fun PhoneSearchBar(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val focus = remember { FocusRequester() }
-    var userSwitched by remember { mutableStateOf(false) }
-    LaunchedEffect(allScope) { if (!allScope && userSwitched) runCatching { focus.requestFocus() } }
     val fieldStyle = css(type.ui, 1f, 500).copy(color = t.ink)
     Row(
         Modifier
@@ -369,12 +367,13 @@ internal fun PhoneSearchBar(
             Modifier
                 .heightIn(min = PhoneDrawer.Floor)
                 .widthIn(min = PhoneDrawer.Floor)
-                .clickable(role = Role.Button) { userSwitched = true; onScope() }
+                .clickable(role = Role.Button) { onScope() }
                 .clearAndSetSemantics {
                     testTag = PhoneChromeTags.SearchScope
                     role = Role.Button
-                    contentDescription = if (allScope) "Search scope: all conversations — switch to filtering this list"
-                    else "Search scope: this list — switch to searching all conversations"
+                    // session-sidebar.tsx:1371: the visible prefix first, then the scope sentence.
+                    contentDescription = if (allScope) "All · $workspaceCount ws, search scope: all conversations — switch to filtering this list"
+                    else "Filter, search scope: this list — switch to searching all conversations"
                 },
             contentAlignment = Alignment.Center,
         ) {

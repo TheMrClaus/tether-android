@@ -109,7 +109,7 @@ class PhoneRestyleTest {
             .map { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() ?: it.tag().orEmpty() }
         val order = listOf(
             "New session", "Scheduled actions", "Close sessions", "Filter sessions by harness", "Sort sessions by Created Date", "Hide runs",
-            "Filter sessions", "Search scope: this list — switch to searching all conversations", "All", "Active", "Unread", "Hide ended",
+            "Filter sessions", "Filter, search scope: this list — switch to searching all conversations", "All", "Active", "Unread", "Hide ended",
         )
         val at = order.map { o -> names.indexOfFirst { it == o || (o in listOf("Active", "Unread") && it.startsWith("$o ")) }.also { assertTrue("$o is in the tree: $names", it >= 0) } }
         assertEquals("header and filter order: $names", at.sorted(), at)

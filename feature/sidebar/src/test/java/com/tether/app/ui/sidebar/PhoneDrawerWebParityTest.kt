@@ -121,10 +121,18 @@ class PhoneDrawerWebParityTest {
         rule.onNodeWithContentDescription("Unread").assertIsDisplayed()
     }
 
+    /** Counts are the lensed rows' (tsx:667-676), NOT the visible rows': with Active-only on, the visible list holds the running row alone, yet Unread still counts the unread one. */
     @Test fun theCountsIgnoreTheToggles() {
-        val sessions = listOf(F.live("r1", "Running one", status = "active", ago = 1), F.live("p", "Plain", ago = 2))
-        show(F.state(sessions, activeOnly = true))
+        val sessions = listOf(
+            F.live("r1", "Running one", status = "active", ago = 1),
+            F.live("u1", "Unread one", ago = 12, historyId = "h-away"),
+            F.live("p", "Plain", ago = 2),
+        )
+        val away = F.history("h-away", "Unread one", ago = 12, seenAgo = 40, digest = com.tether.app.protocol.model.HistoryDigest(3, "done"))
+        show(F.state(sessions, activeOnly = true, histories = mapOf(F.ROOT to listOf(away))))
         rule.onNodeWithContentDescription("Active 1").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Unread 1").assertIsDisplayed()
+        assertTrue("the toggle really narrowed the list: ${texts()}", texts().none { it == "Plain" })
     }
 
     @Test fun hideEndedLatchesWhileEndedSessionsAreHiddenAndTogglesThePreference() {
@@ -187,6 +195,71 @@ class PhoneDrawerWebParityTest {
         show(F.state(F.drawerSessions.take(2), connected = false))
         assertTrue(texts().contains("Private runtime"))
         assertTrue(texts().none { it == "Reconnecting" })
+    }
+
+    private fun withTokens(state: SidebarState, seed: SidebarUiSeed = SidebarUiSeed()): com.tether.app.ui.theme.TetherTokens {
+        var tk: com.tether.app.ui.theme.TetherTokens? = null
+        rule.setContent {
+            com.tether.app.ui.theme.TetherTheme(choiceFor(TetherSkin.StudioDark)) { tk = com.tether.app.ui.theme.LocalTetherTokens.current }
+            SidebarUnderTest(TetherSkin.StudioDark, state, actions = SidebarActions(onOpenGlobalSearch = {}, onOpenScheduledActions = {}), seed = seed)
+        }
+        rule.waitForIdle()
+        return tk!!
+    }
+
+    private val dens: Float get() = rule.density.density
+
+    private fun layoutOf(text: String): androidx.compose.ui.text.TextLayoutResult {
+        val node = rule.onAllNodes(SemanticsMatcher("text starting $text") { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }?.startsWith(text) == true }, useUnmergedTree = true).fetchSemanticsNodes().first()
+        val out = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(out)
+        return out.first()
+    }
+
+    // L2 R2 design #1: a running row's word is --muted (studio.css:1698); only the spinner is --running (:1695).
+    @Test fun aRunningRowsWordIsMutedNotGreen() {
+        val tk = withTokens(F.state(listOf(F.live("r1", "Running one", status = "active", ago = 1))))
+        val l = layoutOf("Active")
+        val word = l.layoutInput.text.spanStyles.first().item.color
+        assertEquals("the word is muted", tk.muted, word)
+        assertTrue("and not the running green", word != tk.running)
+    }
+
+    // L2 R2 design #2: 0.625rem between the "Workspaces N" row and the search field (studio.css:1594).
+    @Test fun theWorkspacesRowLeavesTenDpAboveTheSearch() {
+        show(F.state(F.drawerSessions.take(3)))
+        val title = bounds(PhoneChromeTags.TitleRow)
+        val search = rule.onNodeWithContentDescription("Filter sessions").fetchSemanticsNode().boundsInRoot
+        val gap = (search.top - title.bottom) / dens
+        assertTrue("the gap is the 10 dp margin (the field's own box may add its inset): $gap", gap >= 10f - 0.5f)
+        assertTrue("the 48 dp floor holds: ${title.height / dens}", title.height / dens >= 48f - 0.5f)
+    }
+
+    // L2 R2 design #4 / verify F3: .workspace-add-row (studio.css:1743): faint ink, 0.75rem/550, no extra margin above, rows stack flush.
+    @Test fun theFooterRowsAreFaintFiveFiftyAndStackFlush() {
+        val tk = withTokens(F.state(F.drawerSessions.take(2)))
+        val archive = bounds(ArchiveStaleTags.Entry); val add = bounds(SidebarTags.AddWorkspace)
+        assertEquals("Archive then Add workspace step is one row (no margin-top)", archive.height, add.top - archive.top, 0.5f)
+        assertEquals("48 dp touch floor", 48f, add.height / dens, 0.5f)
+        for (label in listOf("Add workspace", ArchiveStaleCopy.ENTRY)) {
+            val st = layoutOf(label).layoutInput.style
+            assertEquals("$label ink is faint", tk.faint, st.color)
+            assertEquals("$label weight 550", 550, st.fontWeight!!.weight)
+            assertEquals("$label is 0.75rem", 12f, st.fontSize.value, 0.6f)
+        }
+    }
+
+    // L2 R2 verify F4: the pill's label starts with its visible words (tsx:1371) and a tap back to Filter does not focus the field (tsx:933-938: only a typed character does).
+    @Test fun thePillLabelCarriesItsVisibleWordsAndTheTapDoesNotFocusTheField() {
+        show(F.state(F.drawerSessions.take(2)))
+        rule.onNodeWithContentDescription("Filter, search scope: this list — switch to searching all conversations").assertIsDisplayed()
+        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick(); rule.waitForIdle()
+        assertTrue(texts().any { it.startsWith("All · ") })
+        val desc = rule.onNodeWithTag(PhoneChromeTags.SearchScope).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.first()
+        assertTrue("All label: $desc", desc.startsWith("All · ") && desc.contains(" ws, search scope: all conversations"))
+        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick(); rule.waitForIdle()
+        val field = rule.onNodeWithContentDescription("Filter sessions").fetchSemanticsNode()
+        assertTrue("the field is not focused by the tap", field.config.getOrNull(SemanticsProperties.Focused) != true)
     }
 }
 

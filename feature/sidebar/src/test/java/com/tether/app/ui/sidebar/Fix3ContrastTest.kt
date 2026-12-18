@@ -81,7 +81,7 @@ class Fix3ContrastTest {
             // Sessions group by repo root (/srv/ws): one block, current when it holds the active session.
             SidebarUnderTest(
                 skin,
-                F.state(listOf(F.live("c1", "One", cwd = F.DOCS, ago = 0), F.live("c2", "Other", cwd = F.APP, ago = 5)), activeId = if (current) "c1" else null),
+                F.state(listOf(F.live("c1", "One", cwd = F.DOCS, ago = 0), F.live("c2", "Other", cwd = F.APP, ago = 5)), pinned = listOf(F.ROOT), current = if (current) F.ROOT else "/srv/elsewhere", activeId = if (current) "c1" else null),
                 layout,
             )
         }
@@ -94,8 +94,11 @@ class Fix3ContrastTest {
         if (phone) {
             val tile = badge(F.ROOT, face, dp)
             val g = glyph(tile, face, inner = true)
-            // L2: the web's own pair (--ink on --sb-avatar-fill, studio.css:1560/1651) is 3.73:1 in Light, 12:1+ in Dark; the web wins.
-            assertTrue("${if (current) "current" else "idle"} badge glyph vs face $g ($skin)", g >= 3.5)
+            // The idle badge keeps the normal bar: the web's idle letter is --ink on --sb-avatar-fill (studio.css:1560/1651), 7.88:1 in Light.
+            // Only the CURRENT workspace's accent letter (web --violet = --accent #0369a1 on that fill, tokens.css:55, studio.css:333) is the
+            // web's own 3.73:1 pair in Light, so the bar is lowered to 3.5 for it alone and the web wins.
+            val bar = if (current) 3.5 else 4.5
+            assertTrue("${if (current) "current" else "idle"} badge glyph vs face $g ($skin)", g >= bar)
         }
         // B3 (P8C, non-vacuous): the labelled "+ New session" key is the accent with the accent ink. The key's face is found as the
         // most frequent pixel that is not the rail behind it; the measure is taken INSIDE the face's own box (never the rail around it),

@@ -492,7 +492,6 @@ private fun SidebarContent(
                         phone = phone,
                         compact = compact,
                         first = position == 0,
-                        aboveEndsOnCard = position > 0 && blockEndsOnCard(view.blocks[position - 1], view.filtering),
                         armedKey = armedKey,
                         armedOrigin = armedOrigin,
                         menuKey = menuKey,
@@ -823,11 +822,6 @@ internal fun MenuItem(
 
 // ── Blocks ──────────────────────────────────────────────────────────────────────
 
-/** P8C-FIX4: a block ends on a session card when it is open, has rows, and draws nothing after the last card (no Show more/less, Older/runs or reset-order row). */
-private fun blockEndsOnCard(b: BlockView, filtering: Boolean): Boolean =
-    !b.collapsed && b.rows.isNotEmpty() && b.remaining == 0 && !b.expanded &&
-        !(b.olderCount > 0 || b.hiddenRuns > 0) && !(b.manualOrder && !filtering)
-
 @Composable
 private fun WorkspaceBlock(
     block: BlockView,
@@ -837,7 +831,6 @@ private fun WorkspaceBlock(
     phone: Boolean,
     compact: Boolean,
     first: Boolean,
-    aboveEndsOnCard: Boolean,
     armedKey: String?,
     armedOrigin: String?,
     menuKey: String?,
@@ -863,8 +856,6 @@ private fun WorkspaceBlock(
             .semantics { contentDescription = SafeText.line(block.name) },
         verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 0.15f.rem),
     ) {
-        // m02 (P8C-FIX1 B1): on the PHONE only (the tablet keeps its 16 dp gap, no line) an 8 dp gap then a 1 dp `--line` hairline at the card inset width stands between blocks (none above the first), in place of the 16 dp gap.
-        if (phone && !first) Box(Modifier.fillMaxWidth().padding(top = if (aboveEndsOnCard) PhoneChromeRule.GapAbove else 0.dp).height(1.dp).background(t.line).testTag(PhoneChromeTags.BlockRule))
         BlockHeader(block, actions, offline = !state.connected, compact = compact, rail = !phone)
         if (!block.collapsed) {
             Column(
@@ -998,6 +989,8 @@ private fun WorkspaceBlock(
                 if (block.manualOrder && !view.filtering) ResetOrderRow(compact) { actions.onResetSessionOrder(block.workspace) }
             }
         }
+        // L2 R2 (design #3): the web draws no rule between blocks; every block ends with 0.625rem of air (studio.css:1638 `.workspace-block { margin: 0 0 0.625rem; border: 0 }`).
+        if (phone) Spacer(Modifier.fillMaxWidth().height(PhoneChromeRule.BlockGap).testTag(PhoneChromeTags.BlockGap))
     }
 }
 
@@ -1524,22 +1517,21 @@ private fun AddWorkspaceRow(onClick: () -> Unit, compact: Boolean) =
 private fun SidebarAddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, iconSize: androidx.compose.ui.unit.Dp, label: String, tag: String, compact: Boolean, topGap: androidx.compose.ui.unit.Dp? = null, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    // `.workspace-add-row` (globals.css 2440, studio.css:376): min 44 (48 to touch), 0 space-sm 0 0.8rem, gap space-sm, 0.75rem/600 `muted`
-    // (the glyph takes the same ink), no border, no fill; 8 dp above it (margin-top: var(--space-sm)).
+    // `.workspace-add-row` (studio.css:1743, the governing rule; globals.css:2440 and studio.css:376 are overridden): min-height --sb-item
+    // (2.75rem coarse; 48 dp here, the app touch floor), padding 0 0.5rem, gap 0.5rem, margin 0, `--faint` ink, 0.75rem/550; the glyph takes the same ink.
     Row(
         Modifier
-            .padding(top = t.css.spaceSm)
             .fillMaxWidth()
             .heightIn(min = PhoneDrawer.Floor)
             .semantics(mergeDescendants = true) { }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 0.8f.rem, end = t.css.spaceSm)
+            .padding(horizontal = 0.5f.rem)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+        horizontalArrangement = Arrangement.spacedBy(0.5f.rem),
     ) {
-        SmallIcon(icon, t.muted, iconSize)
-        Text(label, style = css(type.ui, 0.75f, 600).ltrWords(), color = t.muted)
+        SmallIcon(icon, t.faint, iconSize)
+        Text(label, style = css(type.ui, 0.75f, 550).ltrWords(), color = t.faint)
     }
 }
 
