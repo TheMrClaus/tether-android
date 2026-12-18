@@ -37,9 +37,9 @@ class ToolMediaFrameTest {
         assertEquals(200f to 100f, pictureFrameDp(800, 400, 200f))
         // fits its own size (width <= row, height <= 320)
         assertEquals(96f to 60f, pictureFrameDp(96, 60, 500f))
-        // tall: width follows the 320 height cap
+        // tall: the 32 wide picture (320 high cap) is floored to the 44 touch target in width only; its height stays 320 (globals.css:4703-4704)
         val (w, h) = pictureFrameDp(100, 1000, 500f)
-        assertEquals(32f, w, 0.01f); assertEquals(320f, h, 0.01f)
+        assertEquals(44f, w, 0.01f); assertEquals(320f, h, 0.01f)
         // tiny: the 44 floor on both sides
         assertEquals(44f to 44f, pictureFrameDp(1, 1, 500f))
     }
