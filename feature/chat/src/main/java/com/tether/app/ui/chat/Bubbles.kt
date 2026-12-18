@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,6 +56,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.TetherExpandableBlock
@@ -90,21 +93,21 @@ internal class BubbleLook(
 
 internal fun bubbleLook(t: TetherTokens, type: TetherTypography, user: Boolean, phone: Boolean): BubbleLook {
     val css = t.css
-    // Studio's chat font is 0.9rem on a phone (studio.css:455), 0.925rem wider (studio.css:372).
-    val style = if (!phone) type.chatBody.copy(fontSize = (0.925f * TetherTypography.SP_PER_REM).sp) else type.chatBody
+    // `.chat-bubble` type is 0.875rem / 1.55 at every width (studio.css:408, 420, 671).
+    val style = type.chatBody
     return run {
-        val padV = if (phone) 14.dp else 16.dp // 0.875rem / 1rem
-        val padH = if (phone) 16.dp else 19.2.dp // 1rem / 1.2rem
-        val r = 14.dp // 0.875rem
+        val padV = if (phone) 14.dp else 16.dp // agent: 0.875rem / 1rem
+        val padH = if (phone) 12.dp else 16.dp // user (studio.css:411-413)
         if (user) {
+            // studio.css:408-424: a full-width, start-aligned raised block with a strong 1dp edge (R1).
             BubbleLook(
-                maxFraction = if (phone) 0.94f else css.chatBubbleMax,
-                padding = PaddingValues(horizontal = padH, vertical = padV),
-                shape = RoundedCornerShape(topStart = r, topEnd = r, bottomEnd = 4.8.dp, bottomStart = r),
-                background = t.userBubbleBg,
-                border = null,
+                maxFraction = 1f,
+                padding = PaddingValues(start = padH, end = padH, top = 8.dp, bottom = 12.dp),
+                shape = RoundedCornerShape(css.rMd),
+                background = css.bgRaised,
+                border = CssBorder(1.dp, css.borderStrong),
                 shadows = emptyList(),
-                ink = t.userBubbleInk,
+                ink = t.ink,
                 style = style,
             )
         } else {
@@ -172,12 +175,39 @@ private fun HandoverAttributionLabel(attribution: UserAttribution, ink: Color) {
     }
     Text(
         shown,
-        style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(600), letterSpacing = 0.04.em, lineHeight = 1.25.em),
+        style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(400), letterSpacing = 0.04.em, lineHeight = 1.35.em),
         color = ink,
         modifier = Modifier
-            .padding(bottom = 4.dp)
             .semantics { contentDescription = attribution.label }
             .testTag("handover-attribution"),
+    )
+}
+
+internal const val MESSAGE_YOU_TAG = "msg-who"
+
+/** `.chat-msg-head` (studio.css:426-441): a 24dp-tall row, items centred, 8dp apart. */
+@Composable
+internal fun MessageHead(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        modifier.heightIn(min = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** The operator's own head: "You", UI 600 12sp / 1.35 in `inkMuted` (studio.css:441). Also the pending / failed send stand-in. */
+@Composable
+internal fun YouLabel() {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Text(
+        "You",
+        style = type.ui.let { TextStyle(fontFamily = it, fontSize = 12.sp, fontWeight = FontWeight(600), lineHeight = 1.35.em) },
+        color = t.css.inkMuted,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier.testTag(MESSAGE_YOU_TAG),
     )
 }
 
@@ -191,13 +221,13 @@ private fun PeerSenderLabel(peer: PeerSender, ink: Color) {
     val name = peer.name ?: PEER_SENDER_UNNAMED
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
-            append(name)
+            // studio.css:433-434: the label is uppercase; a sender's own name keeps its casing and no tracking.
+            if (peer.name == null) append(name.uppercase()) else withStyle(androidx.compose.ui.text.SpanStyle(letterSpacing = 0.em)) { append(name) }
             append(PEER_SENDER_SUFFIX.uppercase())
         },
-        style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(600), letterSpacing = 0.04.em, lineHeight = 1.25.em),
+        style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(400), letterSpacing = 0.04.em, lineHeight = 1.35.em),
         color = ink,
         modifier = Modifier
-            .padding(bottom = 4.dp)
             .semantics { contentDescription = "$name$PEER_SENDER_SUFFIX, session ${peer.sessionId}" }
             .testTag(PEER_SENDER_TAG),
     )
@@ -224,9 +254,13 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
     val look = if (peerInk == null) base else BubbleLook(
         base.maxFraction, base.padding, base.shape, peerInk.background, CssBorder(1.dp, peerInk.border), base.shadows, t.ink, base.style,
     )
-    BubbleBox(look, alignEnd = true, modifier) {
-        if (attribution != null) HandoverAttributionLabel(attribution, peerInk?.ink ?: t.muted)
-        else if (peer != null) PeerSenderLabel(peer, peerInk!!.ink)
+    BubbleBox(look, alignEnd = false, modifier, shrinkToFit = false) {
+        // studio.css:441: every user block opens with the 24dp head: "You", or the peer / handover label.
+        MessageHead {
+            if (attribution != null) HandoverAttributionLabel(attribution, peerInk?.ink ?: t.muted)
+            else if (peer != null) PeerSenderLabel(peer, peerInk!!.ink)
+            else YouLabel()
+        }
         // W110 (v183 Reply): what this message answers, between the head and the text.
         block.context?.let { ReplyStub(it, look.ink) }
         // The head names the sender, so the shown text drops the server's prefix (Copy keeps the whole text).
@@ -327,7 +361,7 @@ private class IntrinsicQueryProbe(private val onQuery: () -> Unit) : androidx.co
  * with neither text nor the interrupted mark.
  */
 @Composable
-fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null, turnId: String? = null) {
+fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null, turnId: String? = null, head: AgentHead? = null) {
     val text = block.text.orEmpty()
     if (text.isEmpty() && block.aborted != true) return
     val t = LocalTetherTokens.current
@@ -335,7 +369,9 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
     val look = bubbleLook(t, type, user = false, phone = currentLayoutClass() == TetherLayoutClass.Phone)
     val done = block.done == true
     val onIntrinsic = LocalStreamingTextObserver.current
-    val label = if (done) timeLabel else ""
+    // R3: the stamp shows from the first render (chat-view.tsx:784, 815); Copy, Reply and Fork wait for `done`.
+    val label = timeLabel
+    val phone = currentLayoutClass() == TetherLayoutClass.Phone
     // W110: Reply on a finished agent message with text, Fork on the last one of a forkable turn (v183 servers only: the chat
     // provides [LocalMessageActions] there and nowhere else).
     val actions = LocalMessageActions.current
@@ -345,8 +381,9 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
         null
     }
     val fork = if (actions != null && turnId != null && done && actions.forkBlocks[turnId] == block.blockId) MessageForkAction(busy = actions.forkBusyTurn == turnId) { actions.onFork(turnId) } else null
-    val footer: (@Composable () -> Unit)? = if (label.isNotEmpty()) ({ MessageFooter(label, look.ink, copyText = copyText, reply = reply, fork = fork) }) else null
+    val footer: (@Composable () -> Unit)? = if (label.isNotEmpty()) ({ MessageFooter(label, look.ink, copyText = if (done) copyText else null, reply = reply, fork = fork, endInset = if (phone) 8.dp else 0.dp) }) else null
     BubbleBox(look, alignEnd = false, modifier, shrinkToFit = done, footer = footer) {
+        if (head != null) AgentHeadRow(head, endInset = if (phone) 8.dp else 0.dp)
         if (text.isNotEmpty()) {
             if (done) {
                 val blocks = remember(text) { parseMarkdown(text) }
@@ -377,6 +414,46 @@ fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Stri
                     color = t.faint,
                 )
             }
+        }
+    }
+}
+
+internal const val AGENT_HEAD_TAG = "agent-head"
+
+/**
+ * `.chat-msg-head` of an agent reply (chat-view.tsx:786-797, studio.css:426-439): [16dp provider glyph] [name] [served model], one
+ * line, 4dp under it; on a phone 8dp short of the end (the timeline rail). The model gives way first; its full id is the node's
+ * description (the web's `title`).
+ */
+@Composable
+private fun AgentHeadRow(head: AgentHead, endInset: androidx.compose.ui.unit.Dp) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    MessageHead(
+        Modifier.fillMaxWidth().padding(bottom = 4.dp, end = endInset).semantics { contentDescription = head.servedModel?.let { "${head.label}, $it" } ?: head.label }.testTag(AGENT_HEAD_TAG),
+    ) {
+        com.tether.app.ui.icons.ProviderTile(
+            head.provider,
+            Modifier.size(16.dp).clearAndSetSemantics {},
+            color = t.css.inkStrong,
+            markSize = 16.dp,
+        )
+        Text(
+            head.label,
+            style = TextStyle(fontFamily = type.ui, fontSize = 14.sp, fontWeight = FontWeight(650), lineHeight = 1.35.em),
+            color = t.css.inkStrong,
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (head.servedModel != null) {
+            Text(
+                head.servedModel,
+                style = TextStyle(fontFamily = type.mono, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 1.2.em),
+                color = t.css.inkMuted,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).testTag("agent-head-model"),
+            )
         }
     }
 }

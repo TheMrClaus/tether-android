@@ -38,6 +38,26 @@ enum class ChatShot(val id: String) {
     ThinkingOpen("thinking-open"),
     CodeCopied("code-copied"),
     LoadEarlier("load-earlier"),
+
+    /** L9 (live inline thinking): a running turn, showThinking on, a 7-line reasoning: the newest lines under the row. */
+    ThinkingLive("thinking-live"),
+
+    /** R2: the agent head with a very long served model id (ellipsized first at the phone width). */
+    AgentHeadLongModel("agent-head-long-model"),
+}
+
+private val liveThinkingFixture: ChatFixtures.Folded by lazy {
+    ActivityFixtures.Script().apply {
+        start("Why does the build loop?")
+        thinking("th1", (1..7).joinToString("\n") { "Reasoning line $it: checking the next module graph edge for a cycle." }, done = false)
+    }.fold()
+}
+
+private val longModelFixture: ChatFixtures.Folded by lazy {
+    val f = ChatFixtures.idle
+    f.copy(projection = f.projection.copy(turnsById = f.projection.turnsById.mapValues { (_, t) ->
+        t.copy(usage = com.tether.app.protocol.model.TurnUsage(model = "claude-opus-4-7-20260214-extended-context-1m-preview"))
+    }))
 }
 
 private fun fixtureFor(shot: ChatShot): ChatFixtures.Folded = when (shot) {
@@ -46,6 +66,8 @@ private fun fixtureFor(shot: ChatShot): ChatFixtures.Folded = when (shot) {
     ChatShot.Streaming -> ChatFixtures.streaming
     ChatShot.ThinkingClosed, ChatShot.ThinkingOpen -> ChatFixtures.thinking
     ChatShot.LoadEarlier -> ChatFixtures.bounded
+    ChatShot.ThinkingLive -> liveThinkingFixture
+    ChatShot.AgentHeadLongModel -> longModelFixture
 }
 
 /** 600ms past the first frame: enter transitions settled; the caret is in its "on" half. */
@@ -64,7 +86,7 @@ fun ComposeContentTestRule.snapChat(shot: ChatShot, skin: TetherSkin, name: Stri
                 ChatTranscript(
                     projection = fixture.projection,
                     tree = fixture.tree,
-                    showThinking = shot == ChatShot.ThinkingClosed,
+                    showThinking = shot == ChatShot.ThinkingClosed || shot == ChatShot.ThinkingLive,
                     onFetchTurns = { _, _ -> },
                     zone = ChatFixtures.zone,
                     listState = listState,
@@ -143,7 +165,7 @@ class ChatFontScaleScreenshotTest(private val shot: ChatShot, private val skin: 
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = listOf(ChatShot.MarkdownTop, ChatShot.Markdown, ChatShot.Streaming, ChatShot.ThinkingOpen).flatMap { s ->
+        fun params(): List<Array<Any>> = listOf(ChatShot.Idle, ChatShot.AgentHeadLongModel, ChatShot.MarkdownTop, ChatShot.Markdown, ChatShot.Streaming, ChatShot.ThinkingOpen).flatMap { s ->
             listOf(TetherSkin.StudioDark, TetherSkin.Studio).map { arrayOf<Any>(s, it) }
         }
     }

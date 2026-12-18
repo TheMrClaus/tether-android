@@ -93,9 +93,14 @@ class KeyStyleTest {
         Row("g8757 then s492 (0,3,0, later)", KeyClasses.ButtonDanger, D, { it.keyFace }, clear, { it.muted }, none, radius = studioRadius, alpha = 0.48f),
 
         // ── {button-secondary, chat-approval-deny} ──
-        Row("g8657 + s261 radius + s489 flat", KeyClasses.ApprovalDeny, R, { it.brick }, clear, { it.accentInk }, none, radius = studioRadius),
-        Row("s491 (0,5,0) ties g8720, later", KeyClasses.ApprovalDeny, P, { it.brickDeep }, clear, { it.accentInk }, none, radius = studioRadius),
-        Row("g8758 then s489 (0,3,0, later)", KeyClasses.ApprovalDeny, D, { it.keyFace }, clear, { it.muted }, none, radius = studioRadius, alpha = 0.48f),
+        Row("g8657 + s261 radius + s489 flat, then dg31 soft rose (0,5,0)", KeyClasses.ApprovalDeny, R, { it.css.dangerBg }, { it.danger }, { it.danger }, none, radius = studioRadius),
+        Row("dg33 (0,7,0): no brick, same rose when pressed", KeyClasses.ApprovalDeny, P, { it.css.dangerBg }, { it.danger }, { it.danger }, none, radius = studioRadius),
+        Row("dg31 (0,5,0) over g8758; dg41 0.55", KeyClasses.ApprovalDeny, D, { it.css.dangerBg }, { it.danger }, { it.danger }, none, radius = studioRadius, alpha = 0.55f),
+
+        // ── {button-primary, chat-approval-allow} ──
+        Row("s260 radius + dg22 (0,5,0) amber", KeyClasses.ApprovalAllow, R, { it.css.waitSolid }, clear, { it.css.waitInk }, none, radius = studioRadius),
+        Row("g8711 shadows; dg22 face and ink out-rank g8711", KeyClasses.ApprovalAllow, P, { it.css.waitSolid }, clear, { it.css.waitInk }, primaryPressed, studioRadius),
+        Row("dg22 over g8757; dg41 0.55", KeyClasses.ApprovalAllow, D, { it.css.waitSolid }, clear, { it.css.waitInk }, flat, radius = studioRadius, alpha = 0.55f),
 
         // ── {chat-send} ──
         Row("s262 + s266 + s275 (Omnio Platinum CTA)", KeyClasses.ChatSend, R, { it.css.ctaPlatinumBg }, clear, { it.css.ctaPlatinumInk }, none, radius = studioRadius),
@@ -103,9 +108,9 @@ class KeyStyleTest {
         Row("g8759 + g7127", KeyClasses.ChatSend, D, { it.keyFace }, { it.lineStrong }, { it.muted }, flat, radius = studioRadius, alpha = 0.5f),
 
         // ── {chat-send, chat-interrupt} ──
-        Row("s266 (.chat-send platinum) ties g8656, later", KeyClasses.ChatInterrupt, R, { it.css.ctaPlatinumBg }, clear, { it.css.ctaPlatinumInk }, none, radius = studioRadius),
-        Row("g8719 (0,4,0) ties g8712, later; s266 border stays", KeyClasses.ChatInterrupt, P, { it.brickDeep }, clear, { it.accentInk }, brickPressed, studioRadius),
-        Row("g8760 (0,3,0)", KeyClasses.ChatInterrupt, D, { it.keyFace }, { it.lineStrong }, { it.muted }, flat, radius = studioRadius, alpha = 0.5f),
+        Row("s284 (0,3,0) neutral Stop over s266", KeyClasses.ChatInterrupt, R, { it.keyFace }, { it.lineStrong }, { it.ink }, none, radius = studioRadius),
+        Row("s290 (0,6,0) over g8719: key-face-hover, white", KeyClasses.ChatInterrupt, P, { it.keyFaceHover }, { it.lineStrong }, { it.white }, none, studioRadius),
+        Row("s284 (0,3,0) later than g8760", KeyClasses.ChatInterrupt, D, { it.keyFace }, { it.lineStrong }, { it.ink }, none, radius = studioRadius, alpha = 0.5f),
 
         // ── {end-session} (no Studio rule: studio.css 355-365 excludes it, issue #177) ──
         Row("g8659", KeyClasses.EndSession, R, { it.brick }, { it.brickSide }, { it.accentInk }, brick, radius = keyRadius),
@@ -148,7 +153,7 @@ class KeyStyleTest {
     @Test fun everyAppClassSetHasRestAndPressedRows() {
         val sets = listOf(
             KeyClasses.ButtonPrimary, KeyClasses.ButtonSecondary, KeyClasses.ButtonDanger, KeyClasses.ApprovalDeny,
-            KeyClasses.ChatSend, KeyClasses.ChatInterrupt, KeyClasses.EndSession, KeyClasses.NewSession, KeyClasses.Attach,
+            KeyClasses.ChatSend, KeyClasses.ChatInterrupt, KeyClasses.ApprovalAllow, KeyClasses.EndSession, KeyClasses.NewSession, KeyClasses.Attach,
         )
         for (set in sets) for (state in listOf(R, P)) {
             assertTrue("$set $state", table.any { it.classes == set && it.state == state })

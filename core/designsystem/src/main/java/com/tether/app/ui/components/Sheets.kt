@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -53,6 +54,44 @@ import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.liquidGlassSurface
+
+/** Which sheet header [TetherSheetSurface] draws: the attach-style one (default) or the session settings sheet's (studio.css:742-747, 1044-1056). */
+enum class SheetHeader { Attach, Settings }
+
+/**
+ * The session settings sheet's search (`.settings-sheet-search`, studio.css:1046-1047 + globals.css:7289-7298): 48dp tall, 8dp radius,
+ * `mineral` face, a 1dp `line` edge, 8/12dp padding, a 13dp `faint` Search glyph, a 16sp input.
+ */
+@Composable
+fun SheetSearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, label: String, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .cssSurface(RoundedCornerShape(t.css.rMd), t.css.mineral, CssBorder(1.dp, t.css.line))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(TetherIcons.Search, contentDescription = null, tint = t.css.faint, modifier = Modifier.size(13.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = type.body.copy(fontSize = 16.sp, color = t.ink),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(t.violet),
+            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            decorationBox = { inner ->
+                Box(Modifier.heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(placeholder, style = type.body.copy(fontSize = 16.sp), color = t.faint, maxLines = 1)
+                    inner()
+                }
+            },
+        )
+    }
+}
 
 /**
  * The action sheet (`.attach-sheet`, globals.css 7161-7240 + phone rules 8518-8545): on a phone
@@ -77,16 +116,25 @@ fun TetherSheetSurface(
     icon: ImageVector? = null,
     /** ta-a5jl: the card's width off the phone class (clamped to the window less 24 dp); the default is the attach sheet's. */
     cardWidth: Dp = 352.dp,
+    /** R7: the session settings sheet's header (22dp padding, 22/700 title, 16/12dp gaps, 18dp keys, 16dp body). Default = every other sheet. */
+    header: SheetHeader = SheetHeader.Attach,
+    /** R7: under the title row, inside the header (the settings search). */
+    headerExtra: (@Composable () -> Unit)? = null,
+    /** R7: the rule under the header; the settings sheet shows it on its Root view with no search typed only. */
+    showDivider: Boolean = true,
+    /** R7: the body has no padding (the Model view: rows edge to edge). */
+    bodyFlush: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val r = t.radiusLg
+    val settings = header == SheetHeader.Settings
+    val r = if (settings) 16.dp else t.radiusLg
     val shape = if (docked) RoundedCornerShape(topStart = r, topEnd = r) else RoundedCornerShape(r)
     val shadows: List<CssShadow> = t.css.shadowModal
     // ta-6gw: the sheet's title is its pane title.
     BoxWithConstraints(modifier.semantics { paneTitle = title }) {
-        val boxWidth = if (docked) maxWidth else minOf(cardWidth, maxWidth - 24.dp)
+        val boxWidth = if (docked) maxWidth else minOf(cardWidth, maxWidth - if (settings) 32.dp else 24.dp)
         Column(
             Modifier
                 .width(boxWidth)
@@ -109,35 +157,66 @@ fun TetherSheetSurface(
                         .clearAndSetSemantics { },
                 )
             }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = t.css.spaceLg, vertical = if (docked) t.css.spaceMd else t.css.spaceLg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-            ) {
-                if (onBack != null) {
-                    TetherKey(onClick = onBack, classes = KeyClasses.IconButton, icon = TetherIcons.ChevronLeft, iconSize = 18.dp, contentDescription = backLabel)
+            if (settings) {
+                Column(Modifier.fillMaxWidth().padding(22.dp).testTag("sheet-header"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (onBack != null) {
+                            TetherKey(
+                                onClick = onBack, classes = KeyClasses.IconButton, icon = TetherIcons.ChevronLeft, iconSize = 18.dp, contentDescription = backLabel,
+                                modifier = Modifier.layout { m, c ->
+                                    val p = m.measure(c)
+                                    val pull = 4.dp.roundToPx()
+                                    layout(p.width - pull, p.height) { p.place(-pull, 0) }
+                                },
+                            )
+                        }
+                        Text(
+                            title,
+                            color = t.white,
+                            style = type.body.copy(fontSize = 22.sp, fontWeight = FontWeight(700), letterSpacing = (-0.025).em, lineHeight = 1.3.em),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        if (onClose != null) {
+                            TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 18.dp, contentDescription = "Close")
+                        }
+                    }
+                    headerExtra?.invoke()
                 }
-                if (icon != null) Icon(icon, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp).testTag("sheet-icon"))
-                Text(
-                    title,
-                    color = t.white,
-                    style = type.body.copy(fontSize = 16.8.sp, fontWeight = FontWeight(650), letterSpacing = (-0.02).em),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                if (onClose != null) {
-                    TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 16.dp, contentDescription = "Close")
+                if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(t.line).testTag("sheet-divider"))
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = t.css.spaceLg, vertical = if (docked) t.css.spaceMd else t.css.spaceLg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                ) {
+                    if (onBack != null) {
+                        TetherKey(onClick = onBack, classes = KeyClasses.IconButton, icon = TetherIcons.ChevronLeft, iconSize = 18.dp, contentDescription = backLabel)
+                    }
+                    if (icon != null) Icon(icon, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp).testTag("sheet-icon"))
+                    Text(
+                        title,
+                        color = t.white,
+                        style = type.body.copy(fontSize = 16.8.sp, fontWeight = FontWeight(650), letterSpacing = (-0.02).em),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    if (onClose != null) {
+                        TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 16.dp, contentDescription = "Close")
+                    }
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
             Column(
                 Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(t.css.spaceSm),
+                    .padding(if (settings) (if (bodyFlush) 0.dp else 16.dp) else t.css.spaceSm),
+                verticalArrangement = if (settings && !bodyFlush) Arrangement.spacedBy(8.dp) else Arrangement.Top,
                 content = content,
             )
         }
@@ -197,6 +276,10 @@ fun TetherSheet(
     backLabel: String = "Back",
     icon: ImageVector? = null,
     cardWidth: Dp = 352.dp,
+    header: SheetHeader = SheetHeader.Attach,
+    headerExtra: (@Composable () -> Unit)? = null,
+    showDivider: Boolean = true,
+    bodyFlush: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -213,6 +296,10 @@ fun TetherSheet(
                 backLabel = backLabel,
                 icon = icon,
                 cardWidth = cardWidth,
+                header = header,
+                headerExtra = headerExtra,
+                showDivider = showDivider,
+                bodyFlush = bodyFlush,
                 content = content,
                 modifier = Modifier
                     // ta-6gw: a pointer-only tap swallower, not `clickable` (which merged title, hints and keys into one node).

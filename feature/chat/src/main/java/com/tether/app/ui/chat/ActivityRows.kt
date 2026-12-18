@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
+import com.tether.app.ui.text.proseText
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -121,9 +125,38 @@ internal fun ActivityToolRow(raw: JsObj, key: String, nested: Boolean, showThink
 
 /** A thinking block as a row. */
 @Composable
-internal fun ActivityThinkingRow(block: TurnBlock, key: String) {
+internal fun ActivityThinkingRow(block: TurnBlock, key: String, live: Boolean = false) {
     val model = remember(block.done) { thinkingRowModel(block) }
-    ActivityRow(model, key, nested = false)
+    Column {
+        ActivityRow(model, key, nested = false)
+        // R10 (chat-view.tsx:772-778, globals.css:6160-6179): the live window, replaced (not animated) when the reply starts.
+        if (live && !block.text.isNullOrEmpty()) LiveThinkingWindow(block.text!!)
+    }
+}
+
+internal const val THINKING_LIVE_TAG = "thinking-live"
+
+/**
+ * `.chat-thinking-live` (globals.css:6160-6179): the newest lines of the reasoning, hanging under the row's verb, plain pre-wrap
+ * text clipped to 6em (never a scroller), bottom-anchored so the oldest lines are the ones cut at the top.
+ */
+@Composable
+private fun LiveThinkingWindow(text: String) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val style = TextStyle(fontFamily = type.ui, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 1.5.em)
+    val maxHeight = with(LocalDensity.current) { (13.sp * 6).toDp() }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = ActivityVerbInset, end = 12.dp, bottom = 6.dp)
+            .heightIn(max = maxHeight)
+            .clipToBounds()
+            .testTag(THINKING_LIVE_TAG),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Text(proseText(text), style = style, color = t.muted, modifier = Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true))
+    }
 }
 
 private val ActivityGap = 8.dp
@@ -131,7 +164,7 @@ private val ActivityGlyphSize = 13.dp
 private val ActivityNestInset = 21.dp
 
 /** Where the verb starts: the row's 12 dp inset, the 13 dp glyph and the 8 dp gap. */
-private val ActivityVerbInset = 12.dp + ActivityGlyphSize + ActivityGap
+internal val ActivityVerbInset = 12.dp + ActivityGlyphSize + ActivityGap
 private val ActivityArgMin = 48.dp
 
 /**

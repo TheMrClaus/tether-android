@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -540,6 +541,23 @@ class ApprovalCardBehaviourTest {
         rule.onNodeWithText("ALLOW ALL", ignoreCase = true).performClick()
         rule.waitForIdle()
         assertEquals(listOf(after), fingerprints)
+    }
+
+    @Test fun theFallbackKeysAreAllowOnceAndDeny() {
+        // decision-gate.css / chat-view.tsx:1304-1316: the no-choices card reads "Allow once" then "Deny".
+        rule.setContent {
+            ChatHost(TetherSkin.StudioDark, wellHeight = 900.dp) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalCardStates provides store) {
+                    ChatTranscript(
+                        projection = ApprovalFixtures.write.projection, tree = ApprovalFixtures.write.tree, showThinking = false,
+                        onFetchTurns = { _, _ -> }, zone = ChatFixtures.zone, consent = actions(), listState = listState,
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("approval-allow").assertTextContains("Allow once")
+        rule.onNodeWithTag("approval-deny").assertTextContains("Deny")
     }
 
     @Test fun aCardActsOnTheFirstTapTheMomentItAppears() {

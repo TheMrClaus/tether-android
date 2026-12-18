@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import com.tether.app.ui.components.currentLayoutClass
+import com.tether.app.ui.components.TetherLayoutClass
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -514,8 +516,8 @@ private fun CardSegment(top: Boolean, bottom: Boolean, modifier: Modifier, ring:
         Column(
             modifier
                 .fillMaxWidth()
-                .segmentFocusRing(ring.drawn, top, bottom, 14.dp, t.violet)
-                .framed(top, bottom, 14.dp, t.attentionBorder, fill = t.attentionBg)
+                .segmentFocusRing(ring.drawn, top, bottom, t.css.rMd, t.violet)
+                .framed(top, bottom, t.css.rMd, t.attentionBorder, fill = t.attentionBg)
                 .padding(start = CARD_PADDING, end = CARD_PADDING, top = if (top) CARD_PADDING else 0.dp, bottom = if (bottom) CARD_PADDING else 0.dp),
             content = content,
         )
@@ -740,13 +742,16 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                         )
                     }
                 } else {
+                    // decision-gate.css:38-44: phone keys are 48dp and grow to fill the row; wider they are 32dp at their content width.
+                    val phone = currentLayoutClass() == TetherLayoutClass.Phone
+                    val keySize = if (phone) Modifier.weight(1f, fill = true).heightIn(min = 48.dp) else Modifier.heightIn(min = 32.dp)
                     TetherKey(
                         onClick = { c.send(null, "allow", null) },
-                        classes = KeyClasses.ButtonPrimary,
-                        label = "Approve",
+                        classes = KeyClasses.ApprovalAllow,
+                        label = "Allow once",
                         icon = TetherIcons.Check,
                         enabled = c.armed,
-                        modifier = Modifier.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-allow"),
+                        modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-allow"),
                     )
                     TetherKey(
                         onClick = { c.send(null, "deny", null) },
@@ -754,7 +759,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                         label = "Deny",
                         icon = TetherIcons.Ban,
                         enabled = c.armed,
-                        modifier = Modifier.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-deny"),
+                        modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-deny"),
                     )
                 }
             }
@@ -1138,11 +1143,12 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                 modifier
                     .reviewFocusTarget(view.requestId, ring)
                     .fillMaxWidth()
-                    .focusRing(ring.drawn, cardShape(t), t.violet)
+                    .focusRing(ring.drawn, RoundedCornerShape(t.css.rMd), t.violet)
                     .cssSurface(
-                        cardShape(t),
-                        background = t.questionBg,
-                        border = CssBorder(1.dp, t.questionBorder),
+                        // decision-gate.css:46-50: the quiet panel family (R6).
+                        RoundedCornerShape(t.css.rMd),
+                        background = t.css.bgPanel,
+                        border = CssBorder(1.dp, t.css.border),
                         shadows = emptyList(),
                     )
                     .padding(20.dp)
@@ -1159,7 +1165,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                     Column(Modifier.testTag("question-words"), verticalArrangement = Arrangement.spacedBy(t.css.spaceMd)) {
                         Box(Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
-                                Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.questionInk, modifier = Modifier.size(15.dp))
+                                Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.css.inkStrong, modifier = Modifier.size(15.dp))
                                 Text(
                                     "The agent needs your input",
                                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)),
@@ -1515,11 +1521,11 @@ private fun QuestionOption(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(t.radiusSm)
+    val shape = RoundedCornerShape(t.css.rMd)
     val border = when {
         active -> t.violetStrong
         !enabled -> t.lineStrong
-        else -> t.keySide
+        else -> t.css.border
     }
     // The rest / active bevels (--lit-*, --shadow-key, --bevel-pressed) were retired at tether
     // 887c222; all were transparent in Studio, so only the disabled side-wall remains.
@@ -1529,7 +1535,7 @@ private fun QuestionOption(
             .fillMaxWidth()
             .heightIn(min = TetherDimens.touchTargetDp)
             .alpha(if (enabled) 1f else 0.65f)
-            .cssSurface(shape, background = if (active) t.violetWash else t.keyFace, border = CssBorder(1.dp, border), shadows = shadows)
+            .cssSurface(shape, background = if (active) t.violetWash else t.css.bgRaised, border = CssBorder(1.dp, border), shadows = shadows)
             .refuseObscuredTouches(onBlocked)
             .clearsReviewRing()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
