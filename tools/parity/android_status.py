@@ -41,7 +41,7 @@ def resolve(spec):
     for rel, ls in files():
         if rel.endswith("/" + frag) or rel.endswith(frag):
             for i, l in enumerate(ls, 1):
-                if rx.search(l):
+                if rx.search(l) and not _skip(l):
                     return f"{short(rel)}:{i}"
     raise SystemExit(f"evidence spec does not resolve: {spec}")
 
@@ -113,14 +113,14 @@ C = {
     "approvals-select": ("PARTIAL", "ApprovalsControlUi.kt::^(internal )?fun ", "L3"),  # draft + proposal flows only (ProposalOptionRows.kt, DraftComposerSheet.kt); live session sheet has only Codex Auto approve (SessionControlsUi.kt)
     "archive-stale-dialog": ("DONE", "ArchiveStaleDialog.kt::fun ArchiveStaleDialog", ""),
     "attach-sheet": ("DONE", "AttachSheet.kt::fun AttachSheet", ""),
-    "attachment-thumb": ("DONE", "DraftAttachments.kt::[Tt]humb|fun ", ""),
+    "attachment-thumb": ("DONE", "AttachSheet.kt::fun rememberChipThumbnail", ""),
     "background-work": ("PARTIAL", "Composer.kt::onInterruptStopBackground", "L5"),  # count + Stop confirm only; no per-item Stop (stop-background)
     "browser-pane": ("DONE", "BrowserPane.kt::fun BrowserPane", ""),
     "browser-profiles-settings": ("DONE", "BrowserProfilesSection.kt::fun BrowserProfilesBlock", ""),
     "browser-url-notice": ("DONE", "BrowserPane.kt::UrlNotice = ", ""),
     "chat-tool-render": ("DONE", "ToolCards.kt::^(internal )?fun ", ""),
     "chat-view": ("PARTIAL", "ChatScreen.kt::fun ChatScreen", "L3"),  # agent header/side chat/live thinking/background Stop still web-only
-    "claude-reset-grant-dialog": ("DONE", "ResetDialogs.kt::Claude", ""),
+    "claude-reset-grant-dialog": ("DONE", "ResetDialogs.kt::fun ClaudeResetDialog", ""),
     "client-ip-confirm": ("MISSING", "!clientIp|ClientIp|client-ip", "L7"),
     "codex-controls": ("DONE", "ProviderControlsPanels.kt::fun ", ""),
     "codex-reset-credit-dialog": ("DONE", "ResetDialogs.kt::Codex", ""),
@@ -157,7 +157,7 @@ C = {
     "message-copy": ("DONE", "MessageFooter.kt::fun ", ""),
     "metadata-draft-panel": ("DONE", "MetadataDraftPanel.kt::fun ", ""),
     "model-browser": ("DONE", "ModelBrowser.kt::fun ModelBrowser", ""),
-    "nodes-settings": ("DONE", "NodesSection.kt::fun ", ""),
+    "nodes-settings": ("DONE", "NodesSection.kt::fun NodesSection", ""),
     "notice-dismiss-button": ("DONE", "NoticeCards.kt::fun NoticeDismissButton", ""),
     "office/office-popover": ("MISSING", "!OfficeView|OfficeRoom|OfficeSprite|OfficePopover|office-view", "L8"),
     "office/office-view": ("MISSING", "!OfficeView|OfficeRoom|OfficeSprite|OfficePopover|office-view", "L8"),
@@ -168,7 +168,7 @@ C = {
     "overview/overview-card": ("DONE", "OverviewScreen.kt::Card", ""),
     "overview/overview-host": ("DONE", "OverviewHost.kt::fun ", ""),
     "overview/overview-panels": ("DONE", "OverviewScreen.kt::Panel|Attention|Recent", ""),
-    "paired-devices": ("DONE", "DevicesSection.kt::fun ", ""),
+    "paired-devices": ("DONE", "DevicesSection.kt::fun PairedDevicesSection", ""),
     "panel-resize-handle": ("DONE", "PanelResizeHandle.kt::fun ", ""),
     "proposal-card": ("DONE", "ProposalCard.kt::fun ProposalCard", ""),
     "provider-logo": ("DONE", "ProviderLogo.kt::fun ", ""),
@@ -179,7 +179,7 @@ C = {
     "runtime-desk-scaffold": ("DONE", "RuntimeDeskScaffold.kt::fun ", ""),
     "scheduled-actions-view": ("DONE", "ScheduledActionsView.kt::fun ScheduledActionsView", ""),
     "selection-menu": ("MISSING", "!(?i)selection.?menu|selectionMenu", "L4"),
-    "server-secret-row": ("DONE", "ServerSecretsUi.kt::fun ", ""),
+    "server-secret-row": ("DONE", "ServerSecretsUi.kt::fun ServerSecretRow", ""),
     "session-dial": ("DONE", "SessionDial.kt::fun SessionDial", ""),
     "session-row-menu": ("PARTIAL", "RowMenu.kt::fun ", "L5"),  # no Restart engine
     "session-settings-sheet": ("PARTIAL", "SessionControlsUi.kt::fun ", "L3"),  # no Suggested message / Ask first rows
@@ -189,7 +189,7 @@ C = {
     "settings-tip": ("DONE", "SettingsKit.kt::fun SettingsTip", ""),
     "setup-commands": ("DONE", "ConsentViews.kt::CommandList", ""),
     "side-chat-panel": ("MISSING", "!SideChatPanel|side-chat-open|sideChatOpen", "L4"),  # MessageActions.kt decodes the row field only
-    "sign-in-security": ("DONE", "DevicesSection.kt::fun ", ""),
+    "sign-in-security": ("DONE", "DevicesSection.kt::fun DevicesSecuritySections", ""),
     "status-bar": ("DONE", "StatusSegments.kt::fun |object |class ", ""),
     "status-notice": ("DONE", "NoticeCards.kt::fun ", ""),
     "step-row": ("DONE", "ActivityRows.kt::fun ", ""),
@@ -211,7 +211,7 @@ C = {
     "usage-dashboard": ("PARTIAL", "UsageDashboard.kt::fun UsageDashboard", "L6"),
     "workspace-file-browser": ("DONE", "WorkspaceFileBrowser.kt::fun ", ""),
     "workspace-header": ("PARTIAL", "WorkspaceHeader.kt::fun WorkspaceHeader", "L1"),  # separate bar under Topbar (PhoneShell.kt)
-    "worktree-services-card": ("DONE", "ServiceOpenLink.kt::PATH|fun ", ""),
+    "worktree-services-card": ("DONE", "InspectorModel.kt::ServiceOpenLink\\.resolveLocal\\(", ""),
 }
 
 P = {
@@ -224,40 +224,40 @@ P = {
 }
 
 R = {
-    "/healthz": ("DONE", "UiRoot.kt::/healthz", ""),
+    "/healthz": ("DONE", "RealTetherClient.kt::resolve\\(\"/healthz\"\\)", ""),
     "/ws": ("DONE", "TetherWebSocket.kt::class ", ""),
-    "/ws-browser": ("DONE", "OkHttpBrowserSocket.kt::/ws-browser", ""),
+    "/ws-browser": ("DONE", "BrowserChannel.kt::const val PATH = \"/ws-browser\"", ""),
     "/api/auth/login": ("DONE", "RealTetherClient.kt::/api/auth/login", ""),
     "/api/auth/logout": ("DONE", "RealTetherClient.kt::/api/auth/logout", ""),
-    "/api/auth/session": ("DONE", "LoginScreen.kt::/api/auth/session", ""),
+    "/api/auth/session": ("DONE", "RealTetherClient.kt::resolve\\(\"/api/auth/session\"\\)", ""),
     "/api/auth/sessions": ("DONE", "DeviceSecurity.kt::/api/auth/sessions", ""),
     "/api/auth/passkey/login/*": ("DONE", "RealTetherClient.kt::passkey/login", ""),
-    "/api/auth/passkeys (+/policy, /register/*)": ("DONE", "Passkeys.kt::/api/auth/passkeys/register", ""),
+    "/api/auth/passkeys (+/policy, /register/*)": ("DONE", "DeviceSecurity.kt::REGISTER_OPTIONS_PATH = ", ""),
     "/api/devices (list/delete)": ("DONE", "DeviceSecurity.kt::DEVICES_PATH =", ""),
     "/api/devices/claim": ("DONE", "RealTetherClient.kt::/api/devices/claim", ""),
-    "/api/devices/pair, /api/devices/pairings": ("DONE", "DeviceSecurity.kt::/api/devices/pair ", ""),
+    "/api/devices/pair, /api/devices/pairings": ("DONE", "DeviceSecurity.kt::PAIR_PATH = ", ""),
     "/api/push/fcm-config, /api/push/fcm-register": ("DONE", "PushRegistrar.kt::/api/push/fcm-config", ""),
     "/api/push/config, /api/push/subscriptions": ("N/A", None, ""),
-    "/api/stats": ("DONE", "EventLog.kt::/api/stats", ""),
-    "/api/usage, /api/usage/accounts": ("DONE", "Usage.kt::GET  /api/usage", ""),
+    "/api/stats": ("DONE", "RealTetherClient.kt::addPathSegment\\(\"stats\"\\)", ""),
+    "/api/usage, /api/usage/accounts": ("DONE", "Usage.kt::USAGE_PATH = ", ""),
     "/api/usage/claude-reset-grants/claim": ("DONE", "Usage.kt::claude-reset-grants", ""),
     "/api/codex/reset-credits/consume": ("DONE", "Usage.kt::reset-credits/consume", ""),
     "/api/claude-accounts (+/sync, /sync/run)": ("DONE", "ClaudeAccounts.kt::/api/claude-accounts", ""),
     "/api/files/* (list, mkdir, touch, rename, move, copy, upload, GET/HEAD/DELETE)": ("DONE", "WorkspaceFiles.kt::/api/files/list", ""),
     "/api/github/* (issues, pull-requests, connection/*)": ("DONE", "GitHubWork.kt::/api/github", ""),
     "/api/worktree/open": ("DONE", "ServiceOpenLink.kt::PATH = ", ""),
-    "/api/tool-media/": ("DONE", "ProseImageSrc.kt::/api/tool-media", ""),
+    "/api/tool-media/": ("DONE", "ToolMedia.kt::PATH_PATTERN = Regex", ""),
     "/api/setup/*": ("DONE", "SetupClient.kt::/api/setup", ""),
-    "/api/overview/host": ("DONE", "OverviewMetrics.kt::GET /api/overview/host", ""),
-    "/api/overview/usage": ("DONE", "OverviewMetrics.kt::GET /api/overview/usage", ""),
-    "/.well-known/assetlinks.json": ("DONE", "Passkeys.kt::assetlinks", ""),
+    "/api/overview/host": ("DONE", "OverviewMetrics.kt::HOST_PATH = ", ""),
+    "/api/overview/usage": ("DONE", "OverviewMetrics.kt::USAGE_PATH = ", ""),
+    "/.well-known/assetlinks.json": ("DONE", "Passkeys.kt::CreatePublicKeyCredentialRequest\\(", ""),
     "/api/control/v1": ("N/A", None, ""),
     # new since 143
     "/api/files/preview + /preview/<token>/ (HTML/SVG capability URL, GH #339)": ("MISSING", "!files/preview", "L7"),
     "/api/files/edit, /api/files/save (in-console editor, GH #312)": ("DONE", "WorkspaceFiles.kt::/api/files/edit", ""),
     "/api/files/exists": ("DONE", "WorkspaceFiles.kt::/api/files/exists", ""),
     "/api/storage (disk-use report)": ("MISSING", "!api/storage", "L7"),
-    "/api/update, /api/update/check, /api/update/deploy (owner grade)": ("DONE", "ServerUpdate.kt::GET  /api/update", ""),
+    "/api/update, /api/update/check, /api/update/deploy (owner grade)": ("DONE", "ServerUpdate.kt::const val PATH = ", ""),
     "/api/browser/runtime-status, /api/browser/install": ("DONE", "BrowserRuntime.kt::runtime-status", ""),
     "/api/auth/activity, /api/auth/lockouts (sign-in security)": ("MISSING", "!auth/activity|auth/lockouts", "L7"),
 }
@@ -383,10 +383,10 @@ def _judge_protocol(kind, t):
 # artifact -> (behavior, status-override or None (= DONE when the regex resolves, else MISSING), spec, lane)
 F = {
     "v144 console credentials write-only (server secrets)": ("ServerSecrets: set/clear only, never read back", None, "ServerSecretWrite.kt::class |object |fun ", ""),
-    "v145 queued_message_removed.reason + withdrawnQueueIds": ("withdrawn queue rows kept apart from flushed ones", None, "FoldInteraction.kt::priorWithdrawn = state\\[\"withdrawnQueueIds", ""),
+    "v145 queued_message_removed.reason + withdrawnQueueIds": ("withdrawn queue rows never re-sent (fold stores withdrawnQueueIds, FoldInteraction.kt:293; PendingInput.acceptedKeys PendingInput.kt:73-92 reads only removedQueueIds, web settledKeys lib/pending-input.ts:309-318 also adds withdrawn)", "PARTIAL", "FoldInteraction.kt::priorWithdrawn = state\\[\"withdrawnQueueIds", "L6"),
     "v145 overview console items (client_ip_ask / client_ip_warning)": ("Overview shows the client-IP ask/warning items (#258)", "PARTIAL", "Overview.kt::client_ip_ask", "L7"),
     "v147 QueuedMessage.held / heldReason": ("held rows (hold mode) and why", None, "QueueWait.kt::message.held && message.heldReasonValue", ""),
-    "v148 task_completed.summary / outputFile": ("task summary + output file on the task card", None, "FoldBackground.kt::outputFile|summary", ""),
+    "v148 task_completed.summary / outputFile": ("task summary + output file on the task card (fold stores them, FoldBackground.kt:165; no UI reads task summary/outputFile; web: tool-card.tsx:177-178 facts, subagent-runs.tsx:552 \"Output file\", step-sheet.tsx:133 Copy path)", "PARTIAL", "FoldBackground.kt::outputFile|summary", "L5"),
     "v149 message_session notice kind": ("one Tether session messaging another (queue notice)", None, "HandoverAttribution.kt::block\\[\"from\"\\] as\\? JsObj", ""),
     "v151 handover-request.successor + handover-cancel": ("handover with different settings; stop handover", None, "RealTetherClient.kt::ClientMessage.HandoverRequest\\(sessionId, successor", ""),
     "v152 AgentSession.nameGenerated": ("generated-name flag on the session row", None, "SidebarOrder.kt::nameGenerated\"\\] == JsBool.TRUE", ""),
@@ -421,6 +421,30 @@ F = {
 }
 
 
+# A script-decided field row is DONE only with a CONSUMER: the Android UI/behaviour line that READS the value where the web
+# uses it (a decode/fold/store alone is not). artifact -> consumer spec (FileName.kt::regex, resolved like any evidence).
+# Rows with a status override or a literal "=" spec are hand-judged and need no entry. No entry = PARTIAL "stored only".
+CONSUMER = {
+    "v144 console credentials write-only (server secrets)": "ServerSecretsUi.kt::fun ServerSecretRow",
+    "v147 QueuedMessage.held / heldReason": "ComposerParts.kt::message\\.held -> QueueWait\\.heldLabel",
+    "v149 message_session notice kind": "ChatItems.kt::userMessageAttribution\\(rawFor",
+    "v151 handover-request.successor + handover-cancel": "MainShell.kt::vm\\.stopHandover\\(it\\.id\\)",
+    "v152 AgentSession.nameGenerated": "SidebarOrder.kt::nameGenerated\"\\] == JsBool.TRUE",
+    "v156 interrupt.stopBackground": "InterruptActions.kt::stopBackground",
+    "v159 cause engine_restart": "NoticeModel.kt::val restart = cause == RESTART_TURN_CAUSE",
+    "v161 ModelOption.supportsEffort": "LauncherBlocks.kt::SegmentedEffort\\(effort, noneHint",
+    "v163 agentHandoverChoice": "SettingsPanels.kt::ServerToggleRow\\(AdvancedRows\\.agentHandoverChoice",
+    "v164 AgentSession.handoverChange": "ChatScreen.kt::handoverChange = HandoverChangeModel\\.of",
+    "v167 restartResumeMessage": "SettingsPanels.kt::ServerToggleRow\\(AdvancedRows\\.restartResumeMessage",
+    "v168 browserAgentTools": "BrowserRuntimeSection.kt::ServerToggleRow\\(AdvancedRows\\.browserAgentTools",
+    "v170 provider antigravity + antigravityCommand": "EngineSettings.kt::Antigravity\\(",
+    "v181 overview host memory source vm_stat": "OverviewMetrics.kt::memory = reading",
+    "v187 queued_message_added.held / heldReason": "ComposerParts.kt::message\\.held -> QueueWait\\.heldLabel",
+    "v188 promptSuggestions / promptSuggestion": "Composer.kt::PromptSuggestionChip\\.textOf\\(session\\)",
+    "v189 DeepSeekKeySource narrowed (no reasonix)": "UsageAccountsDialog.kt::UsageAccountsModel\\.deepSeekSources\\(u\\.sources\\)",
+}
+
+
 def judge_field(art):
     behavior, over, spec, lane = F[art]
     if spec.startswith("="):  # literal evidence for a hand-judged row (a gap proven by reading, not by a regex)
@@ -436,7 +460,16 @@ def judge_field(art):
     if over:
         return over, ev or "none", lane, behavior
     if ev:
-        return "DONE", ev, "", behavior
+        cspec = CONSUMER.get(art)
+        cev = None
+        if cspec:
+            try:
+                cev = resolve(cspec)
+            except SystemExit:
+                cev = None
+        if cev:
+            return "DONE", f"{cev} (consumer; value at {ev})", "", behavior
+        return "PARTIAL", f"{ev} stored/decoded only: no UI or behaviour consumer found", lane or "L6", behavior
     # MISSING only when the bare word has ZERO hits anywhere in main sources (not just the one file the spec names)
     word = spec.split("::", 1)[1]
     any_hit = [rel for rel, ls in files() if any(re.search(word, l) for l in ls)]

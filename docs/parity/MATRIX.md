@@ -26,7 +26,7 @@
 | client-msg | 93 | 7 | 2 | 83 | 1 |
 | server-msg | 56 | 2 | 3 | 51 | 0 |
 | event | 78 | 0 | 0 | 78 | 0 |
-| field | 36 | 12 | 4 | 20 | 0 |
+| field | 36 | 12 | 6 | 18 | 0 |
 | **total** | **445** | | | | |
 
 ## component
@@ -37,17 +37,17 @@
 | `components/approvals-select.tsx` | Approvals mode select (per-session approval posture) | PARTIAL | L3 | feature/chat/ui/chat/ApprovalsControlUi.kt:24 |
 | `components/archive-stale-dialog.tsx` | Bulk archive of long-idle sessions: preview then bounded batches (#244, v142) | DONE | ta-06yt | feature/sidebar/ui/sidebar/ArchiveStaleDialog.kt:75 |
 | `components/attach-sheet.tsx` | Attachment picker sheet (camera/photos/files/paste) | DONE | T7.4 | feature/chat/ui/chat/AttachSheet.kt:139 |
-| `components/attachment-thumb.tsx` | Attachment thumbnail chip in the composer/transcript | DONE | — | feature/chat/ui/chat/DraftAttachments.kt:42 |
+| `components/attachment-thumb.tsx` | Attachment thumbnail chip in the composer/transcript | DONE | — | feature/chat/ui/chat/AttachSheet.kt:423 |
 | `components/background-work.tsx` | Background work chip/line/band with per-item Stop (stop-background) | PARTIAL | L5 | feature/chat/ui/chat/Composer.kt:226 |
 | `components/browser-pane.tsx` | In-console browser pane: frames as images over /ws-browser; full-screen sheet on phones | DONE | T8.6 | feature/chat/ui/chat/BrowserPane.kt:270 |
 | `components/browser-profiles-settings.tsx` | Settings: named browser profiles (create/rename/delete, GH #317) | DONE | — | feature/settings/ui/settings/BrowserProfilesSection.kt:70 |
 | `components/browser-url-notice.tsx` | Browser pane quiet notice for a non-public or console URL (GH #318) | DONE | — | feature/chat/ui/chat/BrowserPane.kt:186 |
 | `components/chat-tool-render.tsx` | Tool call cards: per-tool rendering, output, diffs | DONE | T6.2 | feature/chat/ui/chat/ToolCards.kt:103 |
 | `components/chat-view.tsx` | Transcript: turns, blocks, streaming, cards, notices, paging | PARTIAL | L3 | feature/chat/ui/chat/ChatScreen.kt:89 |
-| `components/claude-reset-grant-dialog.tsx` | Claude reset-grant claim dialog (v126) | DONE | T9.2 | feature/shell/ui/usage/ResetDialogs.kt:47 |
+| `components/claude-reset-grant-dialog.tsx` | Claude reset-grant claim dialog (v126) | DONE | T9.2 | feature/shell/ui/usage/ResetDialogs.kt:320 |
 | `components/client-ip-confirm.tsx` | Confirm dialog for the console client-IP setting from an Overview item (#258) | MISSING | L7 | none: grep -E 'clientIp|ClientIp|client-ip' = 0 hits in main sources |
 | `components/codex-controls.tsx` | Codex session controls (sandbox/approval presets, actions) | DONE | T7.2 | feature/chat/ui/chat/ProviderControlsPanels.kt:65 |
-| `components/codex-reset-credit-dialog.tsx` | Codex reset-credit consume dialog | DONE | T9.2 | feature/shell/ui/usage/ResetDialogs.kt:48 |
+| `components/codex-reset-credit-dialog.tsx` | Codex reset-credit consume dialog | DONE | T9.2 | feature/shell/ui/usage/ResetDialogs.kt:84 |
 | `components/codex-rich-renderers.tsx` | Codex-specific rich tool renderers | DONE | T6.2 | feature/chat/ui/chat/RichCards.kt:87 |
 | `components/composer-controls.tsx` | Composer controls row: model pill, mode, Auto marker, Stop key | PARTIAL | L3 | feature/chat/ui/chat/ChatControls.kt:57 |
 | `components/context-gauge.tsx` | Context-window usage gauge | DONE | T4.3 | feature/shell/ui/statusline/ContextGauge.kt:67 |
@@ -81,18 +81,18 @@
 | `components/message-copy.tsx` | Message footer: Reply, Copy, time, Fork from here | DONE | — | feature/chat/ui/chat/MessageFooter.kt:53 |
 | `components/metadata-draft-panel.tsx` | AI-drafted title/metadata panel | DONE | T8.5 | feature/shell/ui/metadata/MetadataDraftPanel.kt:98 |
 | `components/model-browser.tsx` | Model browser popover with catalog, search, passthrough | DONE | T7.2 | feature/shell/ui/draft/ModelBrowser.kt:392 |
-| `components/nodes-settings.tsx` | Multi-host node registry settings | DONE | T10.3 | feature/settings/ui/settings/NodesSection.kt:86 |
+| `components/nodes-settings.tsx` | Multi-host node registry settings | DONE | T10.3 | feature/settings/ui/settings/NodesSection.kt:362 |
 | `components/notice-dismiss-button.tsx` | Dismiss control for dismissable notices (v119) | DONE | T6.6 | feature/chat/ui/chat/NoticeCards.kt:208 |
 | `components/office/office-popover.tsx` | Office view: character popover (session/subagent detail) | MISSING | L8 | none: grep -E 'OfficeView|OfficeRoom|OfficeSprite|OfficePopover|office-view' = 0 hits in main sources |
 | `components/office/office-view.tsx` | Office view: animated office of every session and subagent (v174) | MISSING | L8 | none: grep -E 'OfficeView|OfficeRoom|OfficeSprite|OfficePopover|office-view' = 0 hits in main sources |
-| `components/opencode-rich-renderers.tsx` | OpenCode-specific rich tool renderers | DONE | T6.2 | feature/chat/ui/chat/RichCards.kt:75 |
-| `components/opencode-serve-controls.tsx` | OpenCode serve controls | DONE | T7.2 | feature/chat/ui/chat/ProviderControlsPanels.kt:40 |
-| `components/overview/client-ip-items.tsx` | Overview console items: client-IP ask and warning (#258) | PARTIAL | L7 | core/protocol/protocol/model/Overview.kt:173 |
+| `components/opencode-rich-renderers.tsx` | OpenCode-specific rich tool renderers | DONE | T6.2 | feature/chat/ui/chat/RichCards.kt:623 |
+| `components/opencode-serve-controls.tsx` | OpenCode serve controls | DONE | T7.2 | feature/chat/ui/chat/ProviderControlsPanels.kt:75 |
+| `components/overview/client-ip-items.tsx` | Overview console items: client-IP ask and warning (#258) | PARTIAL | L7 | core/protocol/protocol/model/Overview.kt:191 |
 | `components/overview/overview.tsx` | Overview: every session at a glance, counts, filters, attention first (opt-in feed) | DONE | T15.2 | feature/overview/ui/overview/OverviewScreen.kt:106 |
-| `components/overview/overview-card.tsx` | Overview session card: status text + shape, current-state age, excerpt | DONE | T15.2 | feature/overview/ui/overview/OverviewScreen.kt:62 |
+| `components/overview/overview-card.tsx` | Overview session card: status text + shape, current-state age, excerpt | DONE | T15.2 | feature/overview/ui/overview/OverviewScreen.kt:167 |
 | `components/overview/overview-host.tsx` | Overview host resources (polled /api/overview/host while visible, stale label) | DONE | T15.3 | feature/overview/ui/overview/OverviewHost.kt:36 |
-| `components/overview/overview-panels.tsx` | Overview panels: needs your attention (pending requests), recent activity | DONE | T15.2 | feature/overview/ui/overview/OverviewScreen.kt:64 |
-| `components/paired-devices.tsx` | Paired devices list/pair/revoke | DONE | T10.4 | feature/settings/ui/settings/DevicesSection.kt:69 |
+| `components/overview/overview-panels.tsx` | Overview panels: needs your attention (pending requests), recent activity | DONE | T15.2 | feature/overview/ui/overview/OverviewScreen.kt:100 |
+| `components/paired-devices.tsx` | Paired devices list/pair/revoke | DONE | T10.4 | feature/settings/ui/settings/DevicesSection.kt:424 |
 | `components/panel-resize-handle.tsx` | Drag handles for sidebar/inspector widths, persisted | DONE | T4.2 | feature/shell/ui/shell/PanelResizeHandle.kt:79 |
 | `components/proposal-card.tsx` | Session proposal card: agent proposes a session, Start/Here/Dismiss (GH #293) | DONE | — | feature/chat/ui/chat/ProposalCard.kt:252 |
 | `components/provider-logo.tsx` | Provider logos | DONE | T3.5 | core/designsystem/ui/icons/ProviderLogo.kt:107 |
@@ -103,7 +103,7 @@
 | `components/runtime-desk-scaffold.tsx` | Settings runtime-desk scaffold (section layout) | DONE | — | feature/settings/ui/settings/RuntimeDeskScaffold.kt:80 |
 | `components/scheduled-actions-view.tsx` | Scheduled actions list/create/control (v87) | DONE | T9.3 | feature/scheduled/ui/scheduled/ScheduledActionsView.kt:188 |
 | `components/selection-menu.tsx` | Selection menu on transcript text: Quote, Ask in side chat (v183) | MISSING | L4 | none: grep -E '(?i)selection.?menu|selectionMenu' = 0 hits in main sources |
-| `components/server-secret-row.tsx` | Write-only server secret row (set/clear, never shown) | DONE | — | feature/settings/ui/settings/ServerSecretsUi.kt:65 |
+| `components/server-secret-row.tsx` | Write-only server secret row (set/clear, never shown) | DONE | — | feature/settings/ui/settings/ServerSecretsUi.kt:87 |
 | `components/session-dial.tsx` | Session dial control (quick session state + actions) | DONE | T4.3 | feature/shell/ui/statusline/SessionDial.kt:57 |
 | `components/session-row-menu.tsx` | Session row menu: pin, rename, archive, Restart engine | PARTIAL | L5 | feature/sidebar/ui/sidebar/RowMenu.kt:110 |
 | `components/session-settings-sheet.tsx` | Per-session settings sheet | PARTIAL | L3 | feature/chat/ui/chat/SessionControlsUi.kt:120 |
@@ -111,9 +111,9 @@
 | `components/session-statusline.tsx` | Statusline under composer: model, effort, tokens, cost, wrap-up badge | DONE | T4.3 | feature/shell/ui/statusline/SessionStatusline.kt:63 |
 | `components/settings-dialog.tsx` | Settings: all tabs (appearance, providers, ACP, advanced, server, accounts) | PARTIAL | L7 | feature/settings/ui/settings/SettingsDialog.kt:311 |
 | `components/settings-tip.tsx` | Settings row tip (the (i) disclosure) | DONE | — | feature/settings/ui/settings/SettingsKit.kt:225 |
-| `components/setup-commands.tsx` | Repo-controlled commands for approval: numbered, hidden characters made visible (v143) | DONE | ta-m7ef | core/designsystem/ui/components/ConsentViews.kt:150 |
+| `components/setup-commands.tsx` | Repo-controlled commands for approval: numbered, hidden characters made visible (v143) | DONE | ta-m7ef | core/designsystem/ui/components/ConsentViews.kt:155 |
 | `components/side-chat-panel.tsx` | Side chat panel: ask about a turn in a sibling chat, keep or close (v183) | MISSING | L4 | none: grep -E 'SideChatPanel|side-chat-open|sideChatOpen' = 0 hits in main sources |
-| `components/sign-in-security.tsx` | Sign-in & security: passkeys, sessions | DONE | T10.4 | feature/settings/ui/settings/DevicesSection.kt:69 |
+| `components/sign-in-security.tsx` | Sign-in & security: passkeys, sessions | DONE | T10.4 | feature/settings/ui/settings/DevicesSection.kt:118 |
 | `components/status-bar.tsx` | Desktop status bar (not on phone) | DONE | — | feature/shell/ui/statusline/StatusSegments.kt:15 |
 | `components/status-notice.tsx` | Status notice rows in the transcript | DONE | — | feature/chat/ui/chat/NoticeCards.kt:89 |
 | `components/step-row.tsx` | Activity step row (tool/thinking line) | DONE | — | feature/chat/ui/chat/ActivityRows.kt:75 |
@@ -135,7 +135,7 @@
 | `components/usage-dashboard.tsx` | Usage dashboard (/usage) | PARTIAL | L6 | feature/shell/ui/usage/UsageDashboard.kt:195 |
 | `components/workspace-file-browser.tsx` | Workspace file browser over /api/files | DONE | T11.1 | feature/files/ui/files/WorkspaceFileBrowser.kt:51 |
 | `components/workspace-header.tsx` | Workspace header above the chat (cwd, branch, worktree, actions) | PARTIAL | L1 | feature/shell/ui/shell/WorkspaceHeader.kt:208 |
-| `components/worktree-services-card.tsx` | Worktree services (ports, open in browser) | DONE | T8.3 | feature/shell/ui/inspector/ServiceOpenLink.kt:27 |
+| `components/worktree-services-card.tsx` | Worktree services (ports, open in browser) | DONE | T8.3 | feature/shell/ui/inspector/InspectorModel.kt:991 |
 
 ## page
 
@@ -152,40 +152,40 @@
 
 | Web artifact | Behavior (1 line) | Android status | Task / lane | Evidence (Android, file:line) |
 |---|---|---|---|---|
-| `/healthz` | Health + protocol version probe | DONE | T1.2 | app/ui/UiRoot.kt:176 |
+| `/healthz` | Health + protocol version probe | DONE | T1.2 | core/net/client/RealTetherClient.kt:2793 |
 | `/ws` | Main WebSocket (Origin must match Host) | DONE | T1.2 | core/net/client/TetherWebSocket.kt:66 |
-| `/ws-browser` | Browser-pane frame/input stream | DONE | T8.6 | core/net/client/OkHttpBrowserSocket.kt:10 |
+| `/ws-browser` | Browser-pane frame/input stream | DONE | T8.6 | core/net/client/BrowserChannel.kt:498 |
 | `/api/auth/login` | Password login → cookie | DONE | T1.4 | core/net/client/RealTetherClient.kt:1116 |
-| `/api/auth/logout` | Logout | DONE | T1.4 | core/net/client/RealTetherClient.kt:264 |
-| `/api/auth/session` | Who am I / session probe | DONE | T1.4 | feature/auth/ui/LoginScreen.kt:326 |
-| `/api/auth/sessions` | List/revoke sign-in sessions | DONE | T10.4 | core/net/client/DeviceSecurity.kt:25 |
+| `/api/auth/logout` | Logout | DONE | T1.4 | core/net/client/RealTetherClient.kt:1656 |
+| `/api/auth/session` | Who am I / session probe | DONE | T1.4 | core/net/client/RealTetherClient.kt:2818 |
+| `/api/auth/sessions` | List/revoke sign-in sessions | DONE | T10.4 | core/net/client/DeviceSecurity.kt:248 |
 | `/api/auth/passkey/login/*` | Passkey login options/verify | DONE | T10.5 | core/net/client/RealTetherClient.kt:226 |
-| `/api/auth/passkeys (+/policy, /register/*)` | Passkey management | DONE | T10.4 | core/net/client/Passkeys.kt:40 |
+| `/api/auth/passkeys (+/policy, /register/*)` | Passkey management | DONE | T10.4 | core/net/client/DeviceSecurity.kt:249 |
 | `/api/devices (list/delete)` | Paired device list/revoke (403 for device tokens by design) | DONE | T10.4 | core/net/client/DeviceSecurity.kt:244 |
 | `/api/devices/claim` | Claim pairing code → device bearer token | DONE | T1.4 | core/net/client/RealTetherClient.kt:1392 |
-| `/api/devices/pair, /api/devices/pairings` | Create/list pairing codes | DONE | T10.4 | core/net/client/DeviceSecurity.kt:19 |
-| `/api/push/fcm-config, /api/push/fcm-register` | FCM relay config + token registration | DONE | T12.1 | app/push/PushRegistrar.kt:96 |
+| `/api/devices/pair, /api/devices/pairings` | Create/list pairing codes | DONE | T10.4 | core/net/client/DeviceSecurity.kt:245 |
+| `/api/push/fcm-config, /api/push/fcm-register` | FCM relay config + token registration | DONE | T12.1 | app/push/PushRegistrar.kt:249 |
 | `/api/push/config, /api/push/subscriptions` | Web Push (VAPID) — browser only; native uses FCM | N/A | T12.2 | n/a: not a console surface for the native app (web-only / machine plane) |
-| `/api/stats` | Server stats | DONE | T9.1 | core/net/client/EventLog.kt:48 |
-| `/api/usage, /api/usage/accounts` | Usage + account identity | DONE | T9.2 | core/net/client/Usage.kt:14 |
-| `/api/usage/claude-reset-grants/claim` | Claim Claude reset grant (v126) | DONE | T9.2 | core/net/client/Usage.kt:17 |
-| `/api/codex/reset-credits/consume` | Consume Codex reset credit | DONE | T9.2 | core/net/client/Usage.kt:16 |
-| `/api/claude-accounts (+/sync, /sync/run)` | Claude accounts + sync | DONE | T10.1 | core/net/client/ClaudeAccounts.kt:27 |
-| `/api/files/* (list, mkdir, touch, rename, move, copy, upload, GET/HEAD/DELETE)` | Workspace file ops | DONE | T11.1 | core/net/client/WorkspaceFiles.kt:8 |
-| `/api/github/* (issues, pull-requests, connection/*)` | GitHub work + device login | DONE | T8.4 | core/net/client/GitHubWork.kt:15 |
+| `/api/stats` | Server stats | DONE | T9.1 | core/net/client/RealTetherClient.kt:2864 |
+| `/api/usage, /api/usage/accounts` | Usage + account identity | DONE | T9.2 | core/net/client/Usage.kt:288 |
+| `/api/usage/claude-reset-grants/claim` | Claim Claude reset grant (v126) | DONE | T9.2 | core/net/client/Usage.kt:291 |
+| `/api/codex/reset-credits/consume` | Consume Codex reset credit | DONE | T9.2 | core/net/client/Usage.kt:290 |
+| `/api/claude-accounts (+/sync, /sync/run)` | Claude accounts + sync | DONE | T10.1 | core/net/client/ClaudeAccounts.kt:186 |
+| `/api/files/* (list, mkdir, touch, rename, move, copy, upload, GET/HEAD/DELETE)` | Workspace file ops | DONE | T11.1 | core/net/client/HttpWorkspaceFiles.kt:83 |
+| `/api/github/* (issues, pull-requests, connection/*)` | GitHub work + device login | DONE | T8.4 | core/net/client/GitHubWork.kt:69 |
 | `/api/worktree/open` | Open a worktree service URL (Custom Tab on Android) | DONE | T8.3 | feature/shell/ui/inspector/ServiceOpenLink.kt:27 |
-| `/api/tool-media/` | Tool media blobs (v94) | DONE | T6.2 | feature/chat/ui/chat/ProseImageSrc.kt:15 |
-| `/api/setup/*` | First-run wizard API (setup-server mode) | DONE | T10.6 | core/net/client/SetupClient.kt:26 |
-| `/api/overview/host` | Overview host resources (CPU, memory, disk) sampled while viewed (T15.8) | DONE | T15.3 | core/net/client/OverviewMetrics.kt:25 |
-| `/api/overview/usage` | Overview daily token usage summary (T15.8) | DONE | T15.3 | core/net/client/OverviewMetrics.kt:26 |
-| `/.well-known/assetlinks.json` | Digital Asset Links for the Android app: verified App Links + this host's passkeys (S10.1, T15.8) | DONE | T10.5 | core/net/client/Passkeys.kt:45 |
+| `/api/tool-media/` | Tool media blobs (v94) | DONE | T6.2 | core/net/client/ToolMedia.kt:69 |
+| `/api/setup/*` | First-run wizard API (setup-server mode) | DONE | T10.6 | core/net/client/SetupClient.kt:245 |
+| `/api/overview/host` | Overview host resources (CPU, memory, disk) sampled while viewed (T15.8) | DONE | T15.3 | core/net/client/OverviewMetrics.kt:116 |
+| `/api/overview/usage` | Overview daily token usage summary (T15.8) | DONE | T15.3 | core/net/client/OverviewMetrics.kt:117 |
+| `/.well-known/assetlinks.json` | Digital Asset Links for the Android app: verified App Links + this host's passkeys (S10.1, T15.8) | DONE | T10.5 | core/net/client/Passkeys.kt:350 |
 | `/api/control/v1` | Control API — machine-facing plane, not for the app | N/A | — | n/a: not a console surface for the native app (web-only / machine plane) |
 | `/api/files/preview + /preview/<token>/ (HTML/SVG capability URL, GH #339)` | Open preview: 303 to a CSP-sandboxed capability URL | MISSING | L7 | none: grep -E 'files/preview' = 0 hits in main sources |
-| `/api/files/edit, /api/files/save (in-console editor, GH #312)` | Read for editing / save with conflict check (owner grade) | DONE | — | core/net/client/WorkspaceFiles.kt:99 |
-| `/api/files/exists` | Batch existence check for file mentions | DONE | — | core/net/client/WorkspaceFiles.kt:91 |
+| `/api/files/edit, /api/files/save (in-console editor, GH #312)` | Read for editing / save with conflict check (owner grade) | DONE | — | core/net/client/HttpWorkspaceFiles.kt:242 |
+| `/api/files/exists` | Batch existence check for file mentions | DONE | — | core/net/client/HttpWorkspaceFiles.kt:143 |
 | `/api/storage (disk-use report)` | Settings Storage report | MISSING | L7 | none: grep -E 'api/storage' = 0 hits in main sources |
-| `/api/update, /api/update/check, /api/update/deploy (owner grade)` | Server update state, check, deploy | DONE | — | core/net/client/ServerUpdate.kt:15 |
-| `/api/browser/runtime-status, /api/browser/install` | Browser runtime status and install (owner grade) | DONE | — | core/net/client/BrowserRuntime.kt:13 |
+| `/api/update, /api/update/check, /api/update/deploy (owner grade)` | Server update state, check, deploy | DONE | — | core/net/client/ServerUpdate.kt:271 |
+| `/api/browser/runtime-status, /api/browser/install` | Browser runtime status and install (owner grade) | DONE | — | core/net/client/BrowserRuntime.kt:84 |
 | `/api/auth/activity, /api/auth/lockouts (sign-in security)` | Sign-in activity and lockouts lists | MISSING | L7 | none: grep -E 'auth/activity|auth/lockouts' = 0 hits in main sources |
 
 ## hook/helper
@@ -194,9 +194,9 @@
 |---|---|---|---|---|
 | `hooks/use-tether.ts` | Reference client: connect, seq dedupe, cursor, reconnect, visibility | PARTIAL | L4 | core/net/client/RealTetherClient.kt:332 |
 | `hooks/use-preferences.ts` | Preferences (tether.preferences.v1), theme family×mode, panel widths | DONE | T2.3 | core/data/ui/prefs/UiPrefs.kt:63 |
-| `hooks/use-draft-composer.ts` | Per-session drafts (tether:draft:*) | DONE | T7.1 | core/data/ui/prefs/DraftStore.kt:62 |
+| `hooks/use-draft-composer.ts` | Per-session drafts (tether:draft:*) | DONE | T7.1 | core/data/ui/prefs/DraftStore.kt:68 |
 | `hooks/use-keyboard-inset.ts` | Soft-keyboard inset handling | DONE | T7.1 | core/designsystem/ui/components/KeyboardInset.kt:25 |
-| `hooks/use-menu-placement.ts` | Popover placement | DONE | T3.3 | core/designsystem/ui/components/Select.kt:53 |
+| `hooks/use-menu-placement.ts` | Popover placement | DONE | T3.3 | core/designsystem/ui/components/Select.kt:85 |
 | `hooks/use-paired-devices.ts` | Paired devices data | DONE | T10.4 | feature/settings/ui/settings/DevicesModel.kt:43 |
 | `hooks/use-push-notifications.ts` | Web push subscription (browser) — native equivalent is FCM | DONE | T12.2 | app/push/PushRegistrar.kt:67 |
 | `hooks/use-sign-in-security.ts` | Passkeys/sessions data | PARTIAL | L7 | feature/settings/ui/settings/DevicesModel.kt:43 |
@@ -218,13 +218,13 @@
 | `lib/dashboard-view.mjs` | Top-level views and URLs: Overview / Sessions / Scheduled, last view remembered | DONE | T15.4 | feature/shell/ui/shell/DashboardView.kt:7 |
 | `lib/theme-mode.mjs` | Studio appearance: stored mode -> skin, the one shared resolver | DONE | T15.5 | core/data/ui/theme/ThemeMode.kt:10 |
 | `lib/queued-message.mjs` | Queued-message provenance: origin user/system, notice kinds, the operator's own drafts (v133) | DONE | T15.6 | core/protocol/protocol/model/Projection.kt:383 |
-| `lib/session-list-visibility.mjs` | Creator rule: agent-made sessions kept off the list server-side; the app shows the hidden count (v135) | DONE | T15.6 | core/protocol/protocol/ServerMessage.kt:53 |
+| `lib/session-list-visibility.mjs` | Creator rule: agent-made sessions kept off the list server-side; the app shows the hidden count (v135) | DONE | T15.6 | core/protocol/protocol/ServerMessage.kt:63 |
 | `lib/queue-wait.mjs (+events.mjs runningToolIds, liveBackgroundTaskCount)` | Deferred message: what it waits for, for how long, the choice after 60s; Stop's cost confirmation (v136, #229) | DONE | ta-ceo | core/reducer/protocol/helpers/QueueWait.kt:12 |
-| `lib/claude-account-plan.mjs` | Claude account plan by its popular name on /api/claude-accounts rows; label + organization only (v137, #231) | DONE | ta-ebc | feature/settings/ui/settings/ClaudeAccountsModel.kt:5 |
+| `lib/claude-account-plan.mjs` | Claude account plan by its popular name on /api/claude-accounts rows; label + organization only (v137, #231) | DONE | ta-ebc | feature/settings/ui/settings/ClaudeAccountsModel.kt:120 |
 | `hooks/use-answer-reopen.ts` | Reopen an answered question | DONE | — | feature/chat/ui/chat/ApprovalModel.kt:32 |
 | `hooks/use-autosize-textarea.ts` | Textarea autosize (the platform's text field does this) | N/A | — | n/a: not a console surface for the native app (web-only / machine plane) |
 | `hooks/use-end-session.ts` | End-session flow (archive/kill with the teardown preview) | DONE | — | core/net/client/EndSessionFlow.kt:29 |
-| `hooks/use-overview-poll.ts` | Overview host/usage polling while visible | DONE | — | core/net/client/OverviewSync.kt:16 |
+| `hooks/use-overview-poll.ts` | Overview host/usage polling while visible | DONE | — | core/net/client/OverviewSync.kt:23 |
 | `hooks/use-restart-dry-run.ts` | Restart engine dry run (counts before a forced restart) | MISSING | L5 | none: grep -E 'frame\("restart-engine"' = 0 hits in main sources |
 | `hooks/use-update-status.ts` | Server update status polling | DONE | — | core/net/client/ServerUpdateController.kt:14 |
 | `components/live-thinking.ts` | Live inline thinking: the newest thinking block streams in place (w108) | MISSING | L9 | none: grep -E '(?i)live.?thinking' = 0 hits in main sources |
@@ -477,40 +477,40 @@
 
 | Web artifact | Behavior (1 line) | Android status | Task / lane | Evidence (Android, file:line) |
 |---|---|---|---|---|
-| `v144 console credentials write-only (server secrets)` | ServerSecrets: set/clear only, never read back | DONE | — | core/net/client/ServerSecretWrite.kt:11 |
-| `v145 queued_message_removed.reason + withdrawnQueueIds` | withdrawn queue rows kept apart from flushed ones | DONE | — | core/reducer/protocol/fold/FoldInteraction.kt:293 |
-| `v145 overview console items (client_ip_ask / client_ip_warning)` | Overview shows the client-IP ask/warning items (#258) | PARTIAL | L7 | core/protocol/protocol/model/Overview.kt:173 |
-| `v147 QueuedMessage.held / heldReason` | held rows (hold mode) and why | DONE | — | core/reducer/protocol/helpers/QueueWait.kt:400 |
-| `v148 task_completed.summary / outputFile` | task summary + output file on the task card | DONE | — | core/reducer/protocol/fold/FoldBackground.kt:165 |
-| `v149 message_session notice kind` | one Tether session messaging another (queue notice) | DONE | — | feature/chat/ui/chat/HandoverAttribution.kt:33 |
-| `v151 handover-request.successor + handover-cancel` | handover with different settings; stop handover | DONE | — | core/net/client/RealTetherClient.kt:6587 |
-| `v152 AgentSession.nameGenerated` | generated-name flag on the session row | DONE | — | core/reducer/protocol/helpers/SidebarOrder.kt:301 |
+| `v144 console credentials write-only (server secrets)` | ServerSecrets: set/clear only, never read back | DONE | — | feature/settings/ui/settings/ServerSecretsUi.kt:87 (consumer; value at core/net/client/ServerSecretWrite.kt:11) |
+| `v145 queued_message_removed.reason + withdrawnQueueIds` | withdrawn queue rows never re-sent (fold stores withdrawnQueueIds, FoldInteraction.kt:293; PendingInput.acceptedKeys PendingInput.kt:73-92 reads only removedQueueIds, web settledKeys lib/pending-input.ts:309-318 also adds withdrawn) | PARTIAL | L6 | core/reducer/protocol/fold/FoldInteraction.kt:293 |
+| `v145 overview console items (client_ip_ask / client_ip_warning)` | Overview shows the client-IP ask/warning items (#258) | PARTIAL | L7 | core/protocol/protocol/model/Overview.kt:191 |
+| `v147 QueuedMessage.held / heldReason` | held rows (hold mode) and why | DONE | — | feature/chat/ui/chat/ComposerParts.kt:543 (consumer; value at core/reducer/protocol/helpers/QueueWait.kt:400) |
+| `v148 task_completed.summary / outputFile` | task summary + output file on the task card (fold stores them, FoldBackground.kt:165; no UI reads task summary/outputFile; web: tool-card.tsx:177-178 facts, subagent-runs.tsx:552 "Output file", step-sheet.tsx:133 Copy path) | PARTIAL | L5 | core/reducer/protocol/fold/FoldBackground.kt:165 |
+| `v149 message_session notice kind` | one Tether session messaging another (queue notice) | DONE | — | feature/chat/ui/chat/ChatItems.kt:382 (consumer; value at feature/chat/ui/chat/HandoverAttribution.kt:33) |
+| `v151 handover-request.successor + handover-cancel` | handover with different settings; stop handover | DONE | — | feature/shell/ui/MainShell.kt:603 (consumer; value at core/net/client/RealTetherClient.kt:6587) |
+| `v152 AgentSession.nameGenerated` | generated-name flag on the session row | DONE | — | core/reducer/protocol/helpers/SidebarOrder.kt:301 (consumer; value at core/reducer/protocol/helpers/SidebarOrder.kt:301) |
 | `v153 claudeWrapperLogPath` | server setting: Claude wrapper log path | MISSING | L6 | none: grep -E 'claudeWrapperLogPath' = 0 hits in all main sources |
-| `v156 interrupt.stopBackground` | Stop also stops background work (the Stop confirmation's checkbox) | DONE | — | core/protocol/protocol/ClientMessage.kt:483 |
-| `v159 cause engine_restart` | terminal-event cause for an engine restart | DONE | — | feature/chat/ui/chat/NoticeModel.kt:319 |
-| `v161 ModelOption.supportsEffort` | catalog row with no effort levels | DONE | — | core/reducer/protocol/helpers/DraftForm.kt:245 |
+| `v156 interrupt.stopBackground` | Stop also stops background work (the Stop confirmation's checkbox) | DONE | — | feature/chat/ui/chat/InterruptActions.kt:26 (consumer; value at core/protocol/protocol/ClientMessage.kt:483) |
+| `v159 cause engine_restart` | terminal-event cause for an engine restart | DONE | — | feature/chat/ui/chat/NoticeModel.kt:354 (consumer; value at feature/chat/ui/chat/NoticeModel.kt:319) |
+| `v161 ModelOption.supportsEffort` | catalog row with no effort levels | DONE | — | feature/shell/ui/draft/launcher/LauncherBlocks.kt:147 (consumer; value at core/reducer/protocol/helpers/DraftForm.kt:245) |
 | `v162 TurnBlock.endedAt` | tool block end instant (fold stores it, FoldTurn.kt:483; no tool-card UI reads block endedAt) | PARTIAL | L6 | core/reducer/protocol/fold/FoldTurn.kt:483 |
-| `v163 agentHandoverChoice` | server setting: agent may pick model/effort on handover | DONE | — | feature/settings/ui/settings/ServerSettingsModel.kt:154 |
-| `v164 AgentSession.handoverChange` | handover model/effort change on both session rows | DONE | — | feature/chat/ui/chat/HandoverChangeModel.kt:15 |
-| `v167 restartResumeMessage` | server setting: message after a restart cut a turn | DONE | — | feature/settings/ui/settings/ServerSettingsModel.kt:137 |
-| `v168 browserAgentTools` | server setting: browser_* tools offered to agents | DONE | — | feature/settings/ui/settings/BrowserRuntimeSection.kt:79 |
-| `v170 provider antigravity + antigravityCommand` | Antigravity provider and its command setting | DONE | — | core/net/client/EngineSettings.kt:32 |
+| `v163 agentHandoverChoice` | server setting: agent may pick model/effort on handover | DONE | — | feature/settings/ui/settings/SettingsPanels.kt:475 (consumer; value at feature/settings/ui/settings/ServerSettingsModel.kt:154) |
+| `v164 AgentSession.handoverChange` | handover model/effort change on both session rows | DONE | — | feature/chat/ui/chat/ChatScreen.kt:539 (consumer; value at feature/chat/ui/chat/HandoverChangeModel.kt:15) |
+| `v167 restartResumeMessage` | server setting: message after a restart cut a turn | DONE | — | feature/settings/ui/settings/SettingsPanels.kt:456 (consumer; value at feature/settings/ui/settings/ServerSettingsModel.kt:137) |
+| `v168 browserAgentTools` | server setting: browser_* tools offered to agents | DONE | — | feature/settings/ui/settings/BrowserRuntimeSection.kt:79 (consumer; value at feature/settings/ui/settings/BrowserRuntimeSection.kt:79) |
+| `v170 provider antigravity + antigravityCommand` | Antigravity provider and its command setting | DONE | — | core/net/client/EngineSettings.kt:32 (consumer; value at core/net/client/EngineSettings.kt:32) |
 | `v172 ApprovalChoice.kind (allow | deny)` | choice polarity for coloured choices | MISSING | L6 | none: ApprovalChoice (Projection.kt:257, ServerMessage.kt:821) and ApprovalChoiceView (ApprovalModel.kt:51) have no kind field; ApprovalModel.kt:653 is the turn-block kind |
 | `v173 SessionMetrics.planName` | Antigravity plan tier | MISSING | L6 | none: grep -E 'planName' = 0 hits in all main sources |
 | `v174 OverviewCard.subagents (Office wire)` | up to 16 running subagents per overview card (Office view feed) | MISSING | L8 | none: Overview.kt (the overview card decoder) has 0 hits for `subagents`; the Session.kt / Inspector hits are the session's own subagent list, not the overview card field |
 | `v178 ToolMediaRef.width / height` | picture display dimensions | MISSING | L6 | none: ToolMediaItem (ToolRenderModel.kt:136) has no width/height; the spawned-run media fold drops them (FoldBackground.kt:435-441); ToolMedia.kt:29 is only an import of widthIn |
 | `v179 CompactionProjection.afterBlockId` | compaction note's place in the transcript | MISSING | L6 | none: grep -E 'afterBlockId' = 0 hits in all main sources |
 | `v179 codex set-model-selection modelId null` | Codex model Default (unpin) | MISSING | L6 | none: SessionControl.CodexModelSelection(modelId: String, ...) (SessionControlsGuard.kt:82) cannot carry a null model id; no Default/unpin row sends one (Composer.kt:661,703) |
-| `v181 overview host memory source vm_stat` | macOS memory reading source (vm_stat reads like meminfo; no web component reads `source`) | DONE | — | core/net/client/OverviewMetrics.kt:283 |
+| `v181 overview host memory source vm_stat` | macOS memory reading source (vm_stat reads like meminfo; no web component reads `source`) | DONE | — | core/net/client/OverviewMetrics.kt:283 (consumer; value at core/net/client/OverviewMetrics.kt:283) |
 | `v182 seen.prior` | cold-link divider across devices | MISSING | L6 | none: grep -E '"prior"' = 0 hits in all main sources |
-| `v183 send / queue-add context (reply | selection)` | Reply and selection-menu context on a message | PARTIAL | L4 | core/protocol/protocol/ClientMessage.kt:391 |
-| `v183 AgentSession.sideChat / forkedFrom` | side chat and fork markers on the session row | PARTIAL | L4 | core/protocol/protocol/model/Session.kt:141 |
+| `v183 send / queue-add context (reply | selection)` | Reply and selection-menu context on a message | PARTIAL | L4 | core/protocol/protocol/ClientMessage.kt:392 |
+| `v183 AgentSession.sideChat / forkedFrom` | side chat and fork markers on the session row | PARTIAL | L4 | core/protocol/protocol/model/Session.kt:142 |
 | `v184 TurnProjection.contentVersion` | turn content version | MISSING | L6 | none: grep -E 'contentVersion' = 0 hits in all main sources |
 | `v185 sessionHost / sessionHostKeepBusy removed` | settings decode without the removed fields | DONE | — | none needed: no sessionHost/sessionHostKeepBusy in main sources (0 hits), so the removal is inert; unknown keys are ignored by the decoder |
 | `v186 claudeTokenRotation` | server setting: Claude CLI token refresh by Tether (Settings toggle) | MISSING | L6 | none: grep -E 'claudeTokenRotation' = 0 hits in all main sources |
-| `v187 queued_message_added.held / heldReason` | a row born held | DONE | — | core/reducer/protocol/helpers/QueueWait.kt:400 |
-| `v188 promptSuggestions / promptSuggestion` | suggested next message: setting, per-session switch, chip | DONE | — | core/net/client/PromptSuggestionChip.kt:12 |
-| `v189 DeepSeekKeySource narrowed (no reasonix)` | unknown key source renders as raw text | DONE | — | feature/shell/ui/usage/UsageAccountsModel.kt:179 |
+| `v187 queued_message_added.held / heldReason` | a row born held | DONE | — | feature/chat/ui/chat/ComposerParts.kt:543 (consumer; value at core/reducer/protocol/helpers/QueueWait.kt:400) |
+| `v188 promptSuggestions / promptSuggestion` | suggested next message: setting, per-session switch, chip | DONE | — | feature/chat/ui/chat/Composer.kt:310 (consumer; value at core/net/client/PromptSuggestionChip.kt:12) |
+| `v189 DeepSeekKeySource narrowed (no reasonix)` | unknown key source renders as raw text | DONE | — | feature/shell/ui/usage/UsageAccountsDialog.kt:870 (consumer; value at feature/shell/ui/usage/UsageAccountsModel.kt:179) |
 | `v190 AgentSession.approvalRules + create.approvalRules (OpenCode Ask first)` | OpenCode approval posture native | ask | MISSING | L6 | none: grep -E 'approvalRules' = 0 hits in all main sources |
 | `v191 SessionMetrics.limitsReading` | account reading behind the limit windows (Inspector, Usage) | MISSING | L6 | none: grep -E 'limitsReading' = 0 hits in all main sources |
 

@@ -43,7 +43,7 @@
    "behavior": "Attachment thumbnail chip in the composer/transcript",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/chat/ui/chat/DraftAttachments.kt:42"
+   "evidence": "feature/chat/ui/chat/AttachSheet.kt:423"
   },
   {
    "kind": "component",
@@ -99,7 +99,7 @@
    "behavior": "Claude reset-grant claim dialog (v126)",
    "android": "DONE",
    "task": "T9.2",
-   "evidence": "feature/shell/ui/usage/ResetDialogs.kt:47"
+   "evidence": "feature/shell/ui/usage/ResetDialogs.kt:320"
   },
   {
    "kind": "component",
@@ -123,7 +123,7 @@
    "behavior": "Codex reset-credit consume dialog",
    "android": "DONE",
    "task": "T9.2",
-   "evidence": "feature/shell/ui/usage/ResetDialogs.kt:48"
+   "evidence": "feature/shell/ui/usage/ResetDialogs.kt:84"
   },
   {
    "kind": "component",
@@ -395,7 +395,7 @@
    "behavior": "Multi-host node registry settings",
    "android": "DONE",
    "task": "T10.3",
-   "evidence": "feature/settings/ui/settings/NodesSection.kt:86"
+   "evidence": "feature/settings/ui/settings/NodesSection.kt:362"
   },
   {
    "kind": "component",
@@ -427,7 +427,7 @@
    "behavior": "OpenCode-specific rich tool renderers",
    "android": "DONE",
    "task": "T6.2",
-   "evidence": "feature/chat/ui/chat/RichCards.kt:75"
+   "evidence": "feature/chat/ui/chat/RichCards.kt:623"
   },
   {
    "kind": "component",
@@ -435,7 +435,7 @@
    "behavior": "OpenCode serve controls",
    "android": "DONE",
    "task": "T7.2",
-   "evidence": "feature/chat/ui/chat/ProviderControlsPanels.kt:40"
+   "evidence": "feature/chat/ui/chat/ProviderControlsPanels.kt:75"
   },
   {
    "kind": "component",
@@ -443,7 +443,7 @@
    "behavior": "Overview console items: client-IP ask and warning (#258)",
    "android": "PARTIAL",
    "task": "L7",
-   "evidence": "core/protocol/protocol/model/Overview.kt:173"
+   "evidence": "core/protocol/protocol/model/Overview.kt:191"
   },
   {
    "kind": "component",
@@ -459,7 +459,7 @@
    "behavior": "Overview session card: status text + shape, current-state age, excerpt",
    "android": "DONE",
    "task": "T15.2",
-   "evidence": "feature/overview/ui/overview/OverviewScreen.kt:62"
+   "evidence": "feature/overview/ui/overview/OverviewScreen.kt:167"
   },
   {
    "kind": "component",
@@ -475,7 +475,7 @@
    "behavior": "Overview panels: needs your attention (pending requests), recent activity",
    "android": "DONE",
    "task": "T15.2",
-   "evidence": "feature/overview/ui/overview/OverviewScreen.kt:64"
+   "evidence": "feature/overview/ui/overview/OverviewScreen.kt:100"
   },
   {
    "kind": "component",
@@ -483,7 +483,7 @@
    "behavior": "Paired devices list/pair/revoke",
    "android": "DONE",
    "task": "T10.4",
-   "evidence": "feature/settings/ui/settings/DevicesSection.kt:69"
+   "evidence": "feature/settings/ui/settings/DevicesSection.kt:424"
   },
   {
    "kind": "component",
@@ -571,7 +571,7 @@
    "behavior": "Write-only server secret row (set/clear, never shown)",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/settings/ui/settings/ServerSecretsUi.kt:65"
+   "evidence": "feature/settings/ui/settings/ServerSecretsUi.kt:87"
   },
   {
    "kind": "component",
@@ -635,7 +635,7 @@
    "behavior": "Repo-controlled commands for approval: numbered, hidden characters made visible (v143)",
    "android": "DONE",
    "task": "ta-m7ef",
-   "evidence": "core/designsystem/ui/components/ConsentViews.kt:150"
+   "evidence": "core/designsystem/ui/components/ConsentViews.kt:155"
   },
   {
    "kind": "component",
@@ -651,7 +651,7 @@
    "behavior": "Sign-in & security: passkeys, sessions",
    "android": "DONE",
    "task": "T10.4",
-   "evidence": "feature/settings/ui/settings/DevicesSection.kt:69"
+   "evidence": "feature/settings/ui/settings/DevicesSection.kt:118"
   },
   {
    "kind": "component",
@@ -827,7 +827,7 @@
    "behavior": "Worktree services (ports, open in browser)",
    "android": "DONE",
    "task": "T8.3",
-   "evidence": "feature/shell/ui/inspector/ServiceOpenLink.kt:27"
+   "evidence": "feature/shell/ui/inspector/InspectorModel.kt:991"
   },
   {
    "kind": "page",
@@ -883,7 +883,7 @@
    "behavior": "Health + protocol version probe",
    "android": "DONE",
    "task": "T1.2",
-   "evidence": "app/ui/UiRoot.kt:176"
+   "evidence": "core/net/client/RealTetherClient.kt:2793"
   },
   {
    "kind": "route",
@@ -899,7 +899,7 @@
    "behavior": "Browser-pane frame/input stream",
    "android": "DONE",
    "task": "T8.6",
-   "evidence": "core/net/client/OkHttpBrowserSocket.kt:10"
+   "evidence": "core/net/client/BrowserChannel.kt:498"
   },
   {
    "kind": "route",
@@ -915,7 +915,7 @@
    "behavior": "Logout",
    "android": "DONE",
    "task": "T1.4",
-   "evidence": "core/net/client/RealTetherClient.kt:264"
+   "evidence": "core/net/client/RealTetherClient.kt:1656"
   },
   {
    "kind": "route",
@@ -923,7 +923,7 @@
    "behavior": "Who am I / session probe",
    "android": "DONE",
    "task": "T1.4",
-   "evidence": "feature/auth/ui/LoginScreen.kt:326"
+   "evidence": "core/net/client/RealTetherClient.kt:2818"
   },
   {
    "kind": "route",
@@ -931,7 +931,7 @@
    "behavior": "List/revoke sign-in sessions",
    "android": "DONE",
    "task": "T10.4",
-   "evidence": "core/net/client/DeviceSecurity.kt:25"
+   "evidence": "core/net/client/DeviceSecurity.kt:248"
   },
   {
    "kind": "route",
@@ -947,7 +947,7 @@
    "behavior": "Passkey management",
    "android": "DONE",
    "task": "T10.4",
-   "evidence": "core/net/client/Passkeys.kt:40"
+   "evidence": "core/net/client/DeviceSecurity.kt:249"
   },
   {
    "kind": "route",
@@ -971,7 +971,7 @@
    "behavior": "Create/list pairing codes",
    "android": "DONE",
    "task": "T10.4",
-   "evidence": "core/net/client/DeviceSecurity.kt:19"
+   "evidence": "core/net/client/DeviceSecurity.kt:245"
   },
   {
    "kind": "route",
@@ -979,7 +979,7 @@
    "behavior": "FCM relay config + token registration",
    "android": "DONE",
    "task": "T12.1",
-   "evidence": "app/push/PushRegistrar.kt:96"
+   "evidence": "app/push/PushRegistrar.kt:249"
   },
   {
    "kind": "route",
@@ -995,7 +995,7 @@
    "behavior": "Server stats",
    "android": "DONE",
    "task": "T9.1",
-   "evidence": "core/net/client/EventLog.kt:48"
+   "evidence": "core/net/client/RealTetherClient.kt:2864"
   },
   {
    "kind": "route",
@@ -1003,7 +1003,7 @@
    "behavior": "Usage + account identity",
    "android": "DONE",
    "task": "T9.2",
-   "evidence": "core/net/client/Usage.kt:14"
+   "evidence": "core/net/client/Usage.kt:288"
   },
   {
    "kind": "route",
@@ -1011,7 +1011,7 @@
    "behavior": "Claim Claude reset grant (v126)",
    "android": "DONE",
    "task": "T9.2",
-   "evidence": "core/net/client/Usage.kt:17"
+   "evidence": "core/net/client/Usage.kt:291"
   },
   {
    "kind": "route",
@@ -1019,7 +1019,7 @@
    "behavior": "Consume Codex reset credit",
    "android": "DONE",
    "task": "T9.2",
-   "evidence": "core/net/client/Usage.kt:16"
+   "evidence": "core/net/client/Usage.kt:290"
   },
   {
    "kind": "route",
@@ -1027,7 +1027,7 @@
    "behavior": "Claude accounts + sync",
    "android": "DONE",
    "task": "T10.1",
-   "evidence": "core/net/client/ClaudeAccounts.kt:27"
+   "evidence": "core/net/client/ClaudeAccounts.kt:186"
   },
   {
    "kind": "route",
@@ -1035,7 +1035,7 @@
    "behavior": "Workspace file ops",
    "android": "DONE",
    "task": "T11.1",
-   "evidence": "core/net/client/WorkspaceFiles.kt:8"
+   "evidence": "core/net/client/HttpWorkspaceFiles.kt:83"
   },
   {
    "kind": "route",
@@ -1043,7 +1043,7 @@
    "behavior": "GitHub work + device login",
    "android": "DONE",
    "task": "T8.4",
-   "evidence": "core/net/client/GitHubWork.kt:15"
+   "evidence": "core/net/client/GitHubWork.kt:69"
   },
   {
    "kind": "route",
@@ -1059,7 +1059,7 @@
    "behavior": "Tool media blobs (v94)",
    "android": "DONE",
    "task": "T6.2",
-   "evidence": "feature/chat/ui/chat/ProseImageSrc.kt:15"
+   "evidence": "core/net/client/ToolMedia.kt:69"
   },
   {
    "kind": "route",
@@ -1067,7 +1067,7 @@
    "behavior": "First-run wizard API (setup-server mode)",
    "android": "DONE",
    "task": "T10.6",
-   "evidence": "core/net/client/SetupClient.kt:26"
+   "evidence": "core/net/client/SetupClient.kt:245"
   },
   {
    "kind": "route",
@@ -1075,7 +1075,7 @@
    "behavior": "Overview host resources (CPU, memory, disk) sampled while viewed (T15.8)",
    "android": "DONE",
    "task": "T15.3",
-   "evidence": "core/net/client/OverviewMetrics.kt:25"
+   "evidence": "core/net/client/OverviewMetrics.kt:116"
   },
   {
    "kind": "route",
@@ -1083,7 +1083,7 @@
    "behavior": "Overview daily token usage summary (T15.8)",
    "android": "DONE",
    "task": "T15.3",
-   "evidence": "core/net/client/OverviewMetrics.kt:26"
+   "evidence": "core/net/client/OverviewMetrics.kt:117"
   },
   {
    "kind": "route",
@@ -1091,7 +1091,7 @@
    "behavior": "Digital Asset Links for the Android app: verified App Links + this host's passkeys (S10.1, T15.8)",
    "android": "DONE",
    "task": "T10.5",
-   "evidence": "core/net/client/Passkeys.kt:45"
+   "evidence": "core/net/client/Passkeys.kt:350"
   },
   {
    "kind": "route",
@@ -1115,7 +1115,7 @@
    "behavior": "Read for editing / save with conflict check (owner grade)",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/WorkspaceFiles.kt:99"
+   "evidence": "core/net/client/HttpWorkspaceFiles.kt:242"
   },
   {
    "kind": "route",
@@ -1123,7 +1123,7 @@
    "behavior": "Batch existence check for file mentions",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/WorkspaceFiles.kt:91"
+   "evidence": "core/net/client/HttpWorkspaceFiles.kt:143"
   },
   {
    "kind": "route",
@@ -1139,7 +1139,7 @@
    "behavior": "Server update state, check, deploy",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/ServerUpdate.kt:15"
+   "evidence": "core/net/client/ServerUpdate.kt:271"
   },
   {
    "kind": "route",
@@ -1147,7 +1147,7 @@
    "behavior": "Browser runtime status and install (owner grade)",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/BrowserRuntime.kt:13"
+   "evidence": "core/net/client/BrowserRuntime.kt:84"
   },
   {
    "kind": "route",
@@ -1179,7 +1179,7 @@
    "behavior": "Per-session drafts (tether:draft:*)",
    "android": "DONE",
    "task": "T7.1",
-   "evidence": "core/data/ui/prefs/DraftStore.kt:62"
+   "evidence": "core/data/ui/prefs/DraftStore.kt:68"
   },
   {
    "kind": "hook/helper",
@@ -1195,7 +1195,7 @@
    "behavior": "Popover placement",
    "android": "DONE",
    "task": "T3.3",
-   "evidence": "core/designsystem/ui/components/Select.kt:53"
+   "evidence": "core/designsystem/ui/components/Select.kt:85"
   },
   {
    "kind": "hook/helper",
@@ -1371,7 +1371,7 @@
    "behavior": "Creator rule: agent-made sessions kept off the list server-side; the app shows the hidden count (v135)",
    "android": "DONE",
    "task": "T15.6",
-   "evidence": "core/protocol/protocol/ServerMessage.kt:53"
+   "evidence": "core/protocol/protocol/ServerMessage.kt:63"
   },
   {
    "kind": "hook/helper",
@@ -1387,7 +1387,7 @@
    "behavior": "Claude account plan by its popular name on /api/claude-accounts rows; label + organization only (v137, #231)",
    "android": "DONE",
    "task": "ta-ebc",
-   "evidence": "feature/settings/ui/settings/ClaudeAccountsModel.kt:5"
+   "evidence": "feature/settings/ui/settings/ClaudeAccountsModel.kt:120"
   },
   {
    "kind": "hook/helper",
@@ -1419,7 +1419,7 @@
    "behavior": "Overview host/usage polling while visible",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/OverviewSync.kt:16"
+   "evidence": "core/net/client/OverviewSync.kt:23"
   },
   {
    "kind": "hook/helper",
@@ -3283,14 +3283,14 @@
    "behavior": "ServerSecrets: set/clear only, never read back",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/ServerSecretWrite.kt:11"
+   "evidence": "feature/settings/ui/settings/ServerSecretsUi.kt:87 (consumer; value at core/net/client/ServerSecretWrite.kt:11)"
   },
   {
    "kind": "field",
    "artifact": "v145 queued_message_removed.reason + withdrawnQueueIds",
-   "behavior": "withdrawn queue rows kept apart from flushed ones",
-   "android": "DONE",
-   "task": "—",
+   "behavior": "withdrawn queue rows never re-sent (fold stores withdrawnQueueIds, FoldInteraction.kt:293; PendingInput.acceptedKeys PendingInput.kt:73-92 reads only removedQueueIds, web settledKeys lib/pending-input.ts:309-318 also adds withdrawn)",
+   "android": "PARTIAL",
+   "task": "L6",
    "evidence": "core/reducer/protocol/fold/FoldInteraction.kt:293"
   },
   {
@@ -3299,7 +3299,7 @@
    "behavior": "Overview shows the client-IP ask/warning items (#258)",
    "android": "PARTIAL",
    "task": "L7",
-   "evidence": "core/protocol/protocol/model/Overview.kt:173"
+   "evidence": "core/protocol/protocol/model/Overview.kt:191"
   },
   {
    "kind": "field",
@@ -3307,14 +3307,14 @@
    "behavior": "held rows (hold mode) and why",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/reducer/protocol/helpers/QueueWait.kt:400"
+   "evidence": "feature/chat/ui/chat/ComposerParts.kt:543 (consumer; value at core/reducer/protocol/helpers/QueueWait.kt:400)"
   },
   {
    "kind": "field",
    "artifact": "v148 task_completed.summary / outputFile",
-   "behavior": "task summary + output file on the task card",
-   "android": "DONE",
-   "task": "—",
+   "behavior": "task summary + output file on the task card (fold stores them, FoldBackground.kt:165; no UI reads task summary/outputFile; web: tool-card.tsx:177-178 facts, subagent-runs.tsx:552 \"Output file\", step-sheet.tsx:133 Copy path)",
+   "android": "PARTIAL",
+   "task": "L5",
    "evidence": "core/reducer/protocol/fold/FoldBackground.kt:165"
   },
   {
@@ -3323,7 +3323,7 @@
    "behavior": "one Tether session messaging another (queue notice)",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/chat/ui/chat/HandoverAttribution.kt:33"
+   "evidence": "feature/chat/ui/chat/ChatItems.kt:382 (consumer; value at feature/chat/ui/chat/HandoverAttribution.kt:33)"
   },
   {
    "kind": "field",
@@ -3331,7 +3331,7 @@
    "behavior": "handover with different settings; stop handover",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/RealTetherClient.kt:6587"
+   "evidence": "feature/shell/ui/MainShell.kt:603 (consumer; value at core/net/client/RealTetherClient.kt:6587)"
   },
   {
    "kind": "field",
@@ -3339,7 +3339,7 @@
    "behavior": "generated-name flag on the session row",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/reducer/protocol/helpers/SidebarOrder.kt:301"
+   "evidence": "core/reducer/protocol/helpers/SidebarOrder.kt:301 (consumer; value at core/reducer/protocol/helpers/SidebarOrder.kt:301)"
   },
   {
    "kind": "field",
@@ -3355,7 +3355,7 @@
    "behavior": "Stop also stops background work (the Stop confirmation's checkbox)",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/protocol/protocol/ClientMessage.kt:483"
+   "evidence": "feature/chat/ui/chat/InterruptActions.kt:26 (consumer; value at core/protocol/protocol/ClientMessage.kt:483)"
   },
   {
    "kind": "field",
@@ -3363,7 +3363,7 @@
    "behavior": "terminal-event cause for an engine restart",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/chat/ui/chat/NoticeModel.kt:319"
+   "evidence": "feature/chat/ui/chat/NoticeModel.kt:354 (consumer; value at feature/chat/ui/chat/NoticeModel.kt:319)"
   },
   {
    "kind": "field",
@@ -3371,7 +3371,7 @@
    "behavior": "catalog row with no effort levels",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/reducer/protocol/helpers/DraftForm.kt:245"
+   "evidence": "feature/shell/ui/draft/launcher/LauncherBlocks.kt:147 (consumer; value at core/reducer/protocol/helpers/DraftForm.kt:245)"
   },
   {
    "kind": "field",
@@ -3387,7 +3387,7 @@
    "behavior": "server setting: agent may pick model/effort on handover",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/settings/ui/settings/ServerSettingsModel.kt:154"
+   "evidence": "feature/settings/ui/settings/SettingsPanels.kt:475 (consumer; value at feature/settings/ui/settings/ServerSettingsModel.kt:154)"
   },
   {
    "kind": "field",
@@ -3395,7 +3395,7 @@
    "behavior": "handover model/effort change on both session rows",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/chat/ui/chat/HandoverChangeModel.kt:15"
+   "evidence": "feature/chat/ui/chat/ChatScreen.kt:539 (consumer; value at feature/chat/ui/chat/HandoverChangeModel.kt:15)"
   },
   {
    "kind": "field",
@@ -3403,7 +3403,7 @@
    "behavior": "server setting: message after a restart cut a turn",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/settings/ui/settings/ServerSettingsModel.kt:137"
+   "evidence": "feature/settings/ui/settings/SettingsPanels.kt:456 (consumer; value at feature/settings/ui/settings/ServerSettingsModel.kt:137)"
   },
   {
    "kind": "field",
@@ -3411,7 +3411,7 @@
    "behavior": "server setting: browser_* tools offered to agents",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/settings/ui/settings/BrowserRuntimeSection.kt:79"
+   "evidence": "feature/settings/ui/settings/BrowserRuntimeSection.kt:79 (consumer; value at feature/settings/ui/settings/BrowserRuntimeSection.kt:79)"
   },
   {
    "kind": "field",
@@ -3419,7 +3419,7 @@
    "behavior": "Antigravity provider and its command setting",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/EngineSettings.kt:32"
+   "evidence": "core/net/client/EngineSettings.kt:32 (consumer; value at core/net/client/EngineSettings.kt:32)"
   },
   {
    "kind": "field",
@@ -3475,7 +3475,7 @@
    "behavior": "macOS memory reading source (vm_stat reads like meminfo; no web component reads `source`)",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/OverviewMetrics.kt:283"
+   "evidence": "core/net/client/OverviewMetrics.kt:283 (consumer; value at core/net/client/OverviewMetrics.kt:283)"
   },
   {
    "kind": "field",
@@ -3491,7 +3491,7 @@
    "behavior": "Reply and selection-menu context on a message",
    "android": "PARTIAL",
    "task": "L4",
-   "evidence": "core/protocol/protocol/ClientMessage.kt:391"
+   "evidence": "core/protocol/protocol/ClientMessage.kt:392"
   },
   {
    "kind": "field",
@@ -3499,7 +3499,7 @@
    "behavior": "side chat and fork markers on the session row",
    "android": "PARTIAL",
    "task": "L4",
-   "evidence": "core/protocol/protocol/model/Session.kt:141"
+   "evidence": "core/protocol/protocol/model/Session.kt:142"
   },
   {
    "kind": "field",
@@ -3531,7 +3531,7 @@
    "behavior": "a row born held",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/reducer/protocol/helpers/QueueWait.kt:400"
+   "evidence": "feature/chat/ui/chat/ComposerParts.kt:543 (consumer; value at core/reducer/protocol/helpers/QueueWait.kt:400)"
   },
   {
    "kind": "field",
@@ -3539,7 +3539,7 @@
    "behavior": "suggested next message: setting, per-session switch, chip",
    "android": "DONE",
    "task": "—",
-   "evidence": "core/net/client/PromptSuggestionChip.kt:12"
+   "evidence": "feature/chat/ui/chat/Composer.kt:310 (consumer; value at core/net/client/PromptSuggestionChip.kt:12)"
   },
   {
    "kind": "field",
@@ -3547,7 +3547,7 @@
    "behavior": "unknown key source renders as raw text",
    "android": "DONE",
    "task": "—",
-   "evidence": "feature/shell/ui/usage/UsageAccountsModel.kt:179"
+   "evidence": "feature/shell/ui/usage/UsageAccountsDialog.kt:870 (consumer; value at feature/shell/ui/usage/UsageAccountsModel.kt:179)"
   },
   {
    "kind": "field",
