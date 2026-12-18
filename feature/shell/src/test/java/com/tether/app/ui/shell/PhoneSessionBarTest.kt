@@ -66,7 +66,8 @@ class PhoneSessionBarTest {
     /** D1-07 (topbar.module.css 578-588): at 390dp (below 26rem) the pill is the shield icon only, the word is not drawn. */
     @Test fun belowTwentySixRemTheLinkWordIsNotDrawn() {
         show(link = LinkReadout.Reconnecting)
-        rule.onNodeWithText("Reconnecting", useUnmergedTree = true).assertDoesNotExist()
+        val w = rule.onNodeWithTag(ShellTags.ConnectionReadout).getBoundsInRoot().let { (it.right - it.left).value }
+        assertEquals("icon-only pill is the 36dp key", 36f, w, 0.6f)
     }
 
     @Test fun theGaugeIsAPillThatOpensTheTelemetrySheet() {
@@ -154,6 +155,8 @@ class PhoneSessionBarLinkWordTest {
 
     @Test fun fromTwentySixRemTheLinkWordIsDrawn() {
         rule.setContent { ShellUnderTest(TetherSkin.Studio, PhoneShellState(), ShellFixtures.idle, link = LinkReadout.Reconnecting) }
-        rule.onNodeWithText("Reconnecting", useUnmergedTree = true).assertIsDisplayed()
+        // The word's own semantics are cleared (the pill's description carries it), so the drawn word shows as the pill's width.
+        val w = rule.onNodeWithTag(ShellTags.ConnectionReadout).getBoundsInRoot().let { (it.right - it.left).value }
+        assertTrue("the pill is wider than the icon-only 36dp key: $w", w > 60f)
     }
 }
