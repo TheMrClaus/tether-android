@@ -66,7 +66,10 @@ import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
+import com.tether.app.ui.files.FileViewerHost
+import com.tether.app.ui.files.FileViewerRequest
 import com.tether.app.ui.files.WorkspaceFileBrowser
+import com.tether.app.ui.files.rememberFileViewerState
 import com.tether.app.ui.files.rememberFileBrowserState
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.inspector.InspectorHost
@@ -408,9 +411,17 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     }
     // ta-9jnm: a file path in the agent's prose opens in this browser (the same capability as the Files key).
     val fileLinkCwd = session?.cwd.orEmpty()
-    val fileLinks = remember(fileLinkCwd, fileBrowser) {
-        fileLinkCwd.takeIf { it.isNotEmpty() }?.let { cwd -> WorkspaceFileLinks(cwd) { path -> fileBrowser.open(path) } }
+    // D3-27: a tapped path opens the file viewer sheet over the chat (not the browser), at the line the mention named.
+    val fileViewer = rememberFileViewerState(vm.client)
+    val fileLinks = remember(fileLinkCwd, fileViewer) {
+        fileLinkCwd.takeIf { it.isNotEmpty() }?.let { cwd ->
+            WorkspaceFileLinks(cwd, open = { path -> fileViewer.open(FileViewerRequest(path)) }, openTarget = { target ->
+                fileViewer.open(FileViewerRequest(target.path, target.line, target.col, target.lineEnd, target.relative))
+            })
+        }
     }
+    val viewerContext = LocalContext.current
+    val viewerToolbar = LocalTetherTokens.current.graphite
     var renaming by rememberSaveable(stateSaver = RenameTargetSaver) { mutableStateOf<RenameTarget?>(null) }
     var confirmEnd by remember { mutableStateOf<EndTarget?>(null) }
     // #273: the Hand over confirmation, and the live row state it is checked against (the menu row reads the same flow).
@@ -941,6 +952,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     }
 
     WorkspaceFileBrowser(fileBrowser)
+    // The minted preview URL is a bearer token: it goes to the Custom Tab and nowhere else (never logged).
+    FileViewerHost(fileViewer, openUrl = { url -> com.tether.app.ui.chat.CustomTabLinkOpener.open(viewerContext, url, viewerToolbar) })
 
     // The account limits body is inside Runtime Desk; confirmations stay shell-owned beside its state.
     com.tether.app.ui.usage.CodexResetDialog(codexReset)

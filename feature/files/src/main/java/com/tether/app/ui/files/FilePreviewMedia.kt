@@ -51,16 +51,26 @@ internal val LocalSvgDispatcher = staticCompositionLocalOf<CoroutineDispatcher> 
  * content box, never up; an SVG may fill the box by its viewBox's ratio.
  */
 @Composable
-internal fun ImagePreview(state: FileBrowserState, entry: WorkspaceFileEntry) {
-    val image = state.image
-    val svg = state.svg
+internal fun ImagePreview(state: FileBrowserState, entry: WorkspaceFileEntry) =
+    ImagePreviewOf(state.image, state.svg, entry.name, state.previewLoading, state.previewError.isEmpty(), state::svgDrawFailed)
+
+/** The image preview over plain values, so the file browser and the viewer sheet draw one picture. */
+@Composable
+internal fun ImagePreviewOf(
+    image: ImageBitmap?,
+    svg: ParsedSvg?,
+    name: String,
+    loading: Boolean,
+    noError: Boolean,
+    onSvgFailed: (ParsedSvg) -> Unit,
+) {
     when {
         image != null -> BoxWithConstraints {
             val size = PreviewSizing.raster(image.width, image.height, maxWidth.value, maxHeight.value)
-            PreviewPicture(image, entry.name, size)
+            PreviewPicture(image, name, size)
         }
-        svg != null -> SvgPreview(state, svg, entry)
-        state.previewLoading -> StateBlock(null, "Opening image preview…", spinner = true)
+        svg != null -> SvgPreview(svg, name, noError, onSvgFailed)
+        loading -> StateBlock(null, "Opening image preview…", spinner = true)
     }
 }
 
@@ -85,7 +95,7 @@ private fun PreviewPicture(image: ImageBitmap, name: String, size: SizeDp) {
  * on screen stays until the new one lands.
  */
 @Composable
-private fun SvgPreview(state: FileBrowserState, svg: ParsedSvg, entry: WorkspaceFileEntry) {
+private fun SvgPreview(svg: ParsedSvg, name: String, noError: Boolean, onSvgFailed: (ParsedSvg) -> Unit) {
     BoxWithConstraints {
         val size = PreviewSizing.svg(svg.intrinsic, maxWidth.value, maxHeight.value)
         val density = LocalDensity.current.density
@@ -95,12 +105,12 @@ private fun SvgPreview(state: FileBrowserState, svg: ParsedSvg, entry: Workspace
         var drawn by remember(svg) { mutableStateOf<ImageBitmap?>(null) }
         LaunchedEffect(svg, widthPx, heightPx) {
             val bitmap = withContext(dispatcher) { SvgImages.render(svg, widthPx, heightPx)?.asImageBitmap() }
-            if (bitmap == null) state.svgDrawFailed(svg) else drawn = bitmap
+            if (bitmap == null) onSvgFailed(svg) else drawn = bitmap
         }
         val shown = drawn
         if (shown != null) {
-            PreviewPicture(shown, entry.name, size)
-        } else if (state.previewError.isEmpty()) {
+            PreviewPicture(shown, name, size)
+        } else if (noError) {
             StateBlock(null, "Opening image preview…", spinner = true)
         }
     }

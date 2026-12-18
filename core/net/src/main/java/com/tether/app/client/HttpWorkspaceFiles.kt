@@ -261,7 +261,7 @@ class HttpWorkspaceFiles(
                         ?: return@call FilesResult.Failed(fallback, response.code)
                     FilesResult.Ok(RangeRead(ByteArray(0), total, origin))
                 }
-                else -> FilesResult.Failed(fallback, response.code)
+                else -> failure(response, fallback)
             }
         }
     }
