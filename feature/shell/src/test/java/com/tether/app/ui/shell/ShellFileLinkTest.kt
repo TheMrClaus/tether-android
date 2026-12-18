@@ -121,7 +121,7 @@ class ShellFileLinkTest {
         host()
         tapTheLink()
         // D3-27: a bottom sheet over the chat, titled with the file, reading it with one ranged request.
-        rule.onNodeWithTag(com.tether.app.ui.files.FileViewerTags.Sheet).assertExists()
+        rule.onNodeWithTag(com.tether.app.ui.files.FileViewerTags.Sheet, useUnmergedTree = true).assertExists()
         assertTrue(rule.onAllNodes(hasText("notes.txt") and hasAnyAncestor(hasTestTag(com.tether.app.ui.files.FileViewerTags.Sheet)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithTag(FileBrowserTags.Dialog).assertDoesNotExist()
         assertEquals(listOf("range /w/notes.txt"), files.calls)
