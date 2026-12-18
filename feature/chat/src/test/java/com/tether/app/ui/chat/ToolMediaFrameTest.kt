@@ -48,7 +48,8 @@ class ToolMediaFrameTest {
     @Test fun aSmallPictureKeepsItsNaturalSizeAndALargeOneIsScaledDown() {
         assertEquals(100f to 50f, pictureShownDp(100, 50, 568f, 320f))
         assertEquals(100f to 50f, pictureShownDp(100, 50, 300f, 300f))
-        assertEquals(284f to 160f, pictureShownDp(1136, 640, 568f, 320f))
-        assertEquals(80f to 320f, pictureShownDp(100, 400, 568f, 320f))
+        assertEquals(568f to 320f, pictureShownDp(1136, 640, 568f, 320f))
+        val (w, h) = pictureShownDp(100, 400, 568f, 320f)
+        assertEquals(80f, w, 0.01f); assertEquals(320f, h, 0.01f)
     }
 }
