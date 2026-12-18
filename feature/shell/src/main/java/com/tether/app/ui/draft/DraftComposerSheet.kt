@@ -230,7 +230,8 @@ object DraftComposerTags {
     const val LiveRow = ModelBrowserTags.LiveRow
     const val Error = "draft-error"
     const val Notice = "draft-notice"
-    const val Readiness = "draft-readiness"
+    const val HarnessCaption = "draft-harness-caption"
+    const val PasteHint = "draft-paste-hint"
     const val SendBusy = "draft-send-busy"
     /** ta-m7ef: the setup check's "Checking what this project's setup would run…" line. */
     const val SetupChecking = "draft-setup-checking"
@@ -746,7 +747,6 @@ fun DraftComposerFrame(
             // `.draft-dialog .chat-composer` (Studio) bottom: phone max(space-md, safe-area-bottom),
             // space-sm over the keyboard (the sheet already sits on it); desktop space-xl.
             // The keyboard and the nav bar are the docked sheet's: the centred card (641+) keeps space-md (ta-ny88).
-            LauncherReadiness(inputs, side)
             val bottom = when {
                 !narrow -> t.css.spaceXl
                 sheet && keyboard > 0.dp -> t.css.spaceSm
@@ -770,7 +770,8 @@ private fun DraftHeader(narrow: Boolean, card: Boolean, onClose: () -> Unit, onC
     val type = LocalTetherTypography.current
     // W34 (hu:32): `Hand over “{source name}”`, the name bidi-isolated; it wraps anywhere and clamps to 2 lines on the sheet.
     val title = if (handover != null) com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(handover.sourceName) + "\u2069") else DRAFT_TITLE
-    val subtitle = if (card) (if (handover != null) com.tether.app.client.Handover.MODE_SUBTITLE else DRAFT_SUBTITLE) else null
+    // dashboard.tsx:2938: the subtitle stays on the phone, one line, ellipsized (launcher-frame.css:394).
+    val subtitle = if (handover != null) com.tether.app.client.Handover.MODE_SUBTITLE else DRAFT_SUBTITLE
     // zIndex keeps the Close target above the options.
     Column(Modifier.zIndex(1f).background(t.graphite).testTag(DraftComposerTags.Header)) {
         Row(
@@ -804,6 +805,8 @@ private fun DraftHeader(narrow: Boolean, card: Boolean, onClose: () -> Unit, onC
                         subtitle,
                         color = t.muted,
                         style = type.body.copy(fontSize = 13.sp, lineHeight = 1.4.em),
+                        maxLines = if (card) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(DraftComposerTags.Subtitle),
                     )
                 }
@@ -877,7 +880,10 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
     Column(Modifier.pendingDim(pending), verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1 · Harness
         Column {
-            LauncherBlockHead("1 · Harness")
+            // harness-strip.tsx:26,41 `lnc-block-caption`: "N configured".
+            LauncherBlockHead("1 · Harness", caption = if (harnesses.isEmpty()) null else ({
+                Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { testTag = DraftComposerTags.HarnessCaption })
+            }))
             Box(Modifier.height(2.dp))
             if (inputs.browser.catalogPending || harnesses.isEmpty()) {
                 HarnessStripPlaceholder()
@@ -1016,6 +1022,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
         options = options,
         workspacePath = SafeText.line(workspace),
         isolationLabel = isoLabel,
+        isolationOn = if (handover == null) draft.form["useWorktree"] == JsBool.TRUE else null,
         name = draft.name,
         onName = actions.onName,
         onOpen = {},
@@ -1079,30 +1086,6 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
                 LauncherCellKind.Name -> Unit
             }
         },
-    )
-}
-
-internal const val SETUP_CONFIRM_READINESS = "Review the project's setup above to launch"
-
-/**
- * App addition (the web only disables Send): why Launch is disabled, said in words. Spec section 7: it sits ABOVE the footer bar
- * (on the body, under the prompt box), polite; not in a handover (its well says what is missing) and not while an error shows.
- */
-@Composable
-private fun LauncherReadiness(inputs: DraftSheetInputs, side: Dp) {
-    val t = LocalTetherTokens.current
-    // The setup confirmation disables Launch with no engine reason of its own: say it (the panel is in the options above).
-    val reason = inputs.readiness.ifEmpty { if (inputs.draft.setupConfirmation != null) SETUP_CONFIRM_READINESS else "" }
-    if (inputs.draft.handover != null || inputs.draft.error.isNotEmpty() || reason.isEmpty()) return
-    Text(
-        reason,
-        color = t.muted,
-        style = LocalTetherTypography.current.body.copy(fontSize = 12.sp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = side, end = side, bottom = t.css.spaceSm)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .testTag(DraftComposerTags.Readiness),
     )
 }
 

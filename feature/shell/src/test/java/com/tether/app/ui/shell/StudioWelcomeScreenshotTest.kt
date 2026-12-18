@@ -38,7 +38,7 @@ private fun welcomeSlots(base: PhoneShellSlots, link: WelcomeLink) = PhoneShellS
     gauge = base.gauge,
     dial = base.dial,
     studioWelcome = { expanded ->
-        StudioWelcome(link.connected, WelcomeFixtures.providers, onNewSession = {}, onOpenWorkspace = {}, expanded = expanded)
+        StudioWelcome(link.connected, WelcomeFixtures.providers, onNewSession = {}, onOpenWorkspace = {}, expanded = expanded, demoUrl = "https://tether.example.test/web#demo")
     },
 )
 

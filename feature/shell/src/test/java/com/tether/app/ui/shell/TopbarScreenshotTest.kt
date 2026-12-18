@@ -29,9 +29,12 @@ import kotlin.math.roundToInt
  * Overview with three unseen warnings and no session (Files unavailable, with its reason), the
  * link reconnecting. Scheduled, Usage and Accounts are shown unavailable (T9.3 / T9.2).
  */
-enum class TopbarShot(val id: String, val current: TopBarDestination, val menuOpen: Boolean, val link: LinkReadout, val warnings: Int, val session: Boolean, val workspace: String) {
+enum class TopbarShot(val id: String, val current: TopBarDestination, val menuOpen: Boolean, val link: LinkReadout, val warnings: Int, val session: Boolean, val workspace: String, val update: com.tether.app.ui.update.TopbarUpdate? = null) {
     Bar("bar", TopBarDestination.Sessions, false, LinkReadout.Connected, 0, true, "tether-android"),
     Menu("menu", TopBarDestination.Overview, true, LinkReadout.Reconnecting, 3, false, "an-extremely-long-workspace-name"),
+    /** D1-08: the Menu with an update waiting (the dot on the trigger, the version row with its red circle) and then the version row at rest. */
+    MenuUpdate("menu-update", TopBarDestination.Overview, true, LinkReadout.Connected, 0, false, "update", com.tether.app.ui.update.TopbarUpdateFixtures.available),
+    MenuVersion("menu-version", TopBarDestination.Overview, true, LinkReadout.Connected, 0, false, "update", com.tether.app.ui.update.TopbarUpdateFixtures.current),
 }
 
 private val StudioSkins = listOf(TetherSkin.Studio, TetherSkin.StudioDark)
@@ -57,6 +60,8 @@ fun ComposeContentTestRule.snapTopbar(shot: TopbarShot, skin: TetherSkin, wide: 
                         fileBrowserDisabled = !shot.session,
                     )
                     val actions = TopbarActions(
+                        update = shot.update,
+                        onOpenUpdate = {},
                         onOpenDrawer = {},
                         onOpenFiles = {},
                         onOpenLog = {},

@@ -1,6 +1,7 @@
 package com.tether.app.ui.shell
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,6 +64,7 @@ object StudioWelcomeTags {
     const val Root = "studio-welcome"
     const val OpenWorkspace = "studio-welcome-open-workspace"
     const val Providers = "studio-welcome-providers"
+    const val DemoLink = "studio-welcome-demo-link"
     fun provider(index: Int) = "studio-welcome-provider:$index"
 }
 
@@ -76,9 +78,8 @@ object StudioWelcomeTags {
  * dashboard.tsx 1721-1728 mounts it with no theme condition: Studio light and dark are the only
  * families at 887c222, so it is the empty stage in both.
  *
- * The web's "Explore the interactive demo" link (`/web#demo`, the public landing page) is not
- * ported: it advertises the product to a visitor, and the app has no outbound link to that page
- * (ta-3e7 decision, see docs/parity/screens/shell/README.md).
+ * The web's "Explore the interactive demo" link (`/web#demo` on the server) is ported with the web's behaviour: it opens
+ * that page of the user's own server in the browser (owner ruling for the parity run: follow the web; the earlier ta-3e7 omission is withdrawn).
  */
 @Composable
 fun StudioWelcome(
@@ -88,6 +89,8 @@ fun StudioWelcome(
     onOpenWorkspace: () -> Unit,
     expanded: Boolean,
     modifier: Modifier = Modifier,
+    /** `/web#demo` on the server (studio-welcome.tsx:42 `<Link href="/web#demo">`): the link opens it in the browser. Null = nothing to open. */
+    demoUrl: String? = null,
 ) {
     val t = LocalTetherTokens.current
     val window = LocalWindowInfo.current.containerSize
@@ -123,9 +126,39 @@ fun StudioWelcome(
                 Workflow(expanded)
                 // `.studio-welcome-footer { padding-top: 1.5rem }`.
                 Spacer(Modifier.height(24.dp))
-                ProvidersFooter(providers)
+                // `.studio-welcome-footer`: providers left, the demo link right; stacked with a 0.5rem gap below 48rem (studio.css:628,688).
+                if (expanded) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Box(Modifier.weight(1f)) { ProvidersFooter(providers) }
+                        DemoLink(demoUrl)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProvidersFooter(providers)
+                        DemoLink(demoUrl)
+                    }
+                }
             }
         }
+    }
+}
+
+/** `.studio-demo-link` (studio.css:633): "Explore the interactive demo" and an arrow, `--violet` 0.78rem / 650, a 44px target. */
+@Composable
+private fun DemoLink(url: String?) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = androidx.compose.ui.semantics.Role.Link) { if (url != null) runCatching { uri.openUri(url) } }
+            .testTag(StudioWelcomeTags.DemoLink),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Explore the interactive demo", color = t.violet, maxLines = 1, style = cssText(type.ui, 0.78f, 650))
+        Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(15.dp))
     }
 }
 

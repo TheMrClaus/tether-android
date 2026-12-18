@@ -349,18 +349,18 @@ class WorktreePhoneBehaviourTest : WorktreeHarness(412, 915) {
         openSheet()
         ready()
         isolate("checkout-branch")
-        until("the branch is asked for") { shown(DraftComposerTags.Readiness) == READINESS_NEED_BRANCH }
+        until("the branch is asked for") { !sendEnabled() }
         assertFalse(sendEnabled())
         isolate("checkout-pr")
-        until("the number is asked for") { shown(DraftComposerTags.Readiness) == READINESS_NEED_PR }
+        until("the number is asked for") { !sendEnabled() }
         type(WorktreeField.Pr, "12a345678")
         until("digits only, as the web's input") { formStr("worktreePr") == "12345678" }
         // ta-coik.4: the web's Number.parseInt rule, no app limit (the server validates).
-        until("ready past the retired 9,999,999 limit") { !exists(DraftComposerTags.Readiness) && sendEnabled() }
+        until("ready past the retired 9,999,999 limit") { sendEnabled() }
         type(WorktreeField.Pr, "0")
-        until("0 asks for the number") { shown(DraftComposerTags.Readiness) == READINESS_NEED_PR }
+        until("0 asks for the number") { !sendEnabled() }
         type(WorktreeField.Pr, "42")
-        until("ready") { !exists(DraftComposerTags.Readiness) && sendEnabled() }
+        until("ready") { sendEnabled() }
         assertTrue(client.creates.isEmpty())
     }
 

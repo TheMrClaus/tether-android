@@ -1,0 +1,100 @@
+package com.tether.app.ui.update
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.tether.app.client.ServerUpdateState
+import com.tether.app.client.UpdatePhases
+import com.tether.app.client.UpdateView
+import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.theme.LocalTetherTokens
+
+/**
+ * The Menu's update entry (components/update-badge.tsx `UpdateUi`, topbar.tsx `versionMenuLink`): the server's version row,
+ * a red dot on the Menu button and a circle on the row while an update is waiting. There is no banner on the web.
+ */
+data class TopbarUpdate(
+    /** The server's version as the row prints it (`BUILD_VERSION.text`). */
+    val version: String,
+    /** An update is on offer, running, done or failed (web `visible`): the dot and the circle. */
+    val visible: Boolean,
+    val tone: Tone,
+    /** The row's hint: "Update available" while one is waiting, else "Version details". */
+    val hint: String,
+    /** The row's accessible name (web `versionLabel`). */
+    val label: String,
+    /** The words the Menu button's name ends with while visible (web `menuNote`). */
+    val menuNote: String,
+    /** The ring's fill while running (web `ringPct`). */
+    val ringPct: Int,
+) {
+    enum class Tone { Pending, Running, Done }
+
+    companion object {
+        /** Null when the server's version is not known (the web shows the row only with a `BUILD_VERSION`). */
+        fun of(state: ServerUpdateState): TopbarUpdate? {
+            val version = state.doc?.currentVersion ?: return null
+            val view = state.view
+            val visible = state.bannerVisible
+            val tone = when (view) {
+                is UpdateView.Running -> Tone.Running
+                is UpdateView.Done -> Tone.Done
+                else -> Tone.Pending
+            }
+            val name = when (view) {
+                is UpdateView.Running -> "Update running: ${UpdatePhases.label(view.index)}, step ${view.index + 1} of ${view.count}. Show progress"
+                is UpdateView.Done -> "Updated to ${view.version ?: "the new version"}. Reload to finish"
+                is UpdateView.Failed -> "Update failed. Show details"
+                else -> state.doc?.latestVersion?.let { "Update available: $it. Show what's changed" } ?: "Update available. Show what's changed"
+            }
+            val note = when (view) {
+                is UpdateView.Running -> "update running"
+                is UpdateView.Done -> "updated, reload to finish"
+                is UpdateView.Failed -> "update failed"
+                else -> "update available"
+            }
+            val pct = if (view is UpdateView.Running) maxOf(8, Math.round(view.index.toFloat() / view.count * 100)) else 0
+            return TopbarUpdate(
+                version = version,
+                visible = visible,
+                tone = tone,
+                hint = if (visible) note.replaceFirstChar { it.uppercase() } else "Version details",
+                label = if (visible) "Tether $version. $name" else "Tether $version. Version details",
+                menuNote = note,
+                ringPct = pct,
+            )
+        }
+    }
+}
+
+/** `--update` / `--update-ink` (app/tokens.css:76-78,127-129): the red of an update waiting. */
+@Composable
+fun updateRed(): Color = if (LocalTetherTokens.current.skin.isDark) Color(0xFFF04438) else Color(0xFFD92D20)
+
+/** `.circle` (update-badge.module.css:45-61): 1.125rem, red with an up arrow; accent with a reload glyph when done; a ring while running. */
+@Composable
+fun UpdateCircle(tone: TopbarUpdate.Tone, ringPct: Int, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    when (tone) {
+        TopbarUpdate.Tone.Running -> androidx.compose.foundation.Canvas(modifier.size(18.dp)) {
+            val stroke = 2.5f * (size.width / 20f)
+            val d = size.width * 0.8f
+            val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2f, (size.height - d) / 2f)
+            drawArc(t.lineStrong, 0f, 360f, false, tl, androidx.compose.ui.geometry.Size(d, d), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(t.accent, -90f, 360f * ringPct / 100f, false, tl, androidx.compose.ui.geometry.Size(d, d), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        TopbarUpdate.Tone.Done -> Box(modifier.size(18.dp).background(t.accent, CircleShape), Alignment.Center) {
+            Icon(TetherIcons.RotateCw, null, tint = t.accentInk, modifier = Modifier.size(12.dp))
+        }
+        TopbarUpdate.Tone.Pending -> Box(modifier.size(18.dp).background(updateRed(), CircleShape), Alignment.Center) {
+            Icon(TetherIcons.ArrowUp, null, tint = Color.White, modifier = Modifier.size(12.dp))
+        }
+    }
+}

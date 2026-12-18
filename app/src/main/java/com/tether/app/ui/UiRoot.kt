@@ -205,7 +205,6 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
 
     // The server update is polled only while signed in and the activity is on screen; a return to the foreground reads at once.
     val updateLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val updateScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(configured, client, updateLifecycle, serverUrl) {
         // A sign-out, a re-pair or another server: what was tracked or shown belongs to the old one.
         client.serverUpdate.syncIdentity()
@@ -233,20 +232,6 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                 )
             }
-            // The Tether server update (not this app's own update): a release is ready, or a run is going, done or failed.
-            val serverUpdate by client.serverUpdate.state.collectAsStateWithLifecycle()
-            val dismissedUpdate by remember(prefs, client) { prefs.dismissedServerUpdate(client.serverUrl) }.collectAsStateWithLifecycle(initialValue = null)
-            val updateBanner = surface == RootSurface.Shell && mismatch == null && com.tether.app.ui.update.ServerUpdateBannerModel.of(serverUpdate, dismissedUpdate) != null
-            if (updateBanner) {
-                com.tether.app.ui.update.ServerUpdateBanner(
-                    state = serverUpdate,
-                    dismissedKey = dismissedUpdate,
-                    onDismiss = { serverUpdate.availableKey?.let { key -> updateScope.launch { prefs.setDismissedServerUpdate(client.serverUrl.value, key) } } },
-                    onOpen = client.serverUpdate::requestOpen,
-                    onStart = { client.serverUpdate.clearStartNote(); client.serverUpdate.start() },
-                    modifier = Modifier.fillMaxWidth().then(if (denied) Modifier else Modifier.statusBarsPadding()),
-                )
-            }
             if (mismatch != null) {
                 CompatibilityBanner(
                     incompatibility = mismatch.incompatibility,
@@ -259,7 +244,7 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                     .weight(1f)
                     .fillMaxWidth()
                     // A notice already cleared the status bar.
-                    .then(if (denied || mismatch != null || updateBanner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+                    .then(if (denied || mismatch != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
             ) {
                 val wizardUrl = setupUrl
                 if (needsSetup && wizardUrl != null) {

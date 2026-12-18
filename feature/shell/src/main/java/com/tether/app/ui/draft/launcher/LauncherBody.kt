@@ -278,15 +278,18 @@ internal fun rememberLauncherPrompt(
         deck = {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
+                    // draft-composer.tsx:700-710 `.launcher-attach`: a labelled key (paperclip + "Attach file", 44dp tall), then the "Paste image" hint (0.8125rem, --ink-muted).
                     TetherKey(
                         onClick = onAttach,
                         classes = KeyClasses.Attach,
                         icon = TetherIcons.Paperclip,
-                        iconSize = 18.dp,
+                        iconSize = 16.dp,
+                        label = "Attach file",
                         contentDescription = "Attach a file or image",
-                        modifier = Modifier.size(44.dp).testTag(DraftComposerTags.Attach),
-                        contentPadding = 0.dp,
+                        modifier = Modifier.testTag(DraftComposerTags.Attach),
+                        minHeight = 44.dp,
                     )
+                    Text("Paste image", color = t.css.inkMuted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.clearAndSetSemantics { testTag = DraftComposerTags.PasteHint })
                     // `.draft-message-hint` (clears its own semantics: it is a hint): only where a hardware keyboard is likely (Expanded).
                     if (hint != null) {
                         Text(

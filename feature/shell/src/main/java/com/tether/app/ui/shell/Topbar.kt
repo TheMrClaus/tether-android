@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -89,6 +90,9 @@ import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.liquidGlassSurface
 import com.tether.app.ui.text.proseDirection
+import com.tether.app.ui.update.TopbarUpdate
+import com.tether.app.ui.update.UpdateCircle
+import com.tether.app.ui.update.updateRed
 
 /** Compact phone bar row, excluding the status-bar inset and including the bottom rule. */
 val TopbarHeight: Dp = 44.dp
@@ -139,6 +143,10 @@ data class TopbarActions(
     val onNavigate: ((DashboardView) -> Unit)? = null,
     /** The views this host can show (the app's shell passes Scheduled too, T9.3): any other is shown unavailable. */
     val views: Set<DashboardView> = setOf(DashboardView.Overview, DashboardView.Sessions),
+    /** The server's version row and the update dot (update-badge.tsx `UpdateUi`); null = no version known, nothing drawn. */
+    val update: TopbarUpdate? = null,
+    /** The version row opens the update window (`update.openFrom`). */
+    val onOpenUpdate: (() -> Unit)? = null,
 ) {
     internal fun hostOf(destination: TopBarDestination): (() -> Unit)? {
         val view = destination.view ?: return onOpenUsageAnalytics
@@ -315,12 +323,16 @@ fun TetherTopbar(
                     iconSize = 19.dp,
                     // aria-label, plus the visually hidden ", N unseen warnings".
                     contentDescription = (if (wide) "More tools" else "Menu: navigation and tools") +
-                        if (warnings > 0) ", $warnings unseen warnings" else "",
+                        (if (warnings > 0) ", $warnings unseen warnings" else "") +
+                        (actions.update?.takeIf { it.visible }?.let { ", ${it.menuNote}" } ?: ""),
                     stateDescription = if (state.menuOpen) "Expanded" else "Collapsed",
                     lit = state.menuOpen,
                     modifier = Modifier.testTag(ShellTags.ToolsMenuKey),
-                    overlay = if (warnings > 0) {
-                        { WarningBadge(warnings, Modifier.align(Alignment.TopEnd)) }
+                    overlay = if (warnings > 0 || actions.update?.visible == true) {
+                        {
+                            if (warnings > 0) WarningBadge(warnings, Modifier.align(Alignment.TopEnd))
+                            actions.update?.takeIf { it.visible }?.let { UpdateDot(it, warnings > 0, Modifier.align(Alignment.TopEnd)) }
+                        }
                     } else {
                         null
                     },
@@ -439,7 +451,57 @@ fun TopbarMenu(
                 reason = null,
                 modifier = Modifier.testTag(ShellTags.LockKey),
             )
+            // topbar.tsx:530-540: a separator, then the server's version (the circle while an update waits); it opens the update window.
+            actions.update?.let { update ->
+                MenuSeparator()
+                VersionRow(update, host = run(actions.onOpenUpdate), modifier = Modifier.testTag(ShellTags.MenuVersion))
+            }
         }
+    }
+}
+
+/** `.dot` (update-badge.module.css:100-122): 9px, `--update` (accent while running or done), a 2px ring of the bar's colour, 0.5rem from the corner; left when warnings own the corner. */
+@Composable
+private fun UpdateDot(update: TopbarUpdate, withWarnings: Boolean, modifier: Modifier) {
+    val t = LocalTetherTokens.current
+    val fill = if (update.tone == TopbarUpdate.Tone.Pending) updateRed() else t.accent
+    Box(
+        modifier
+            .then(if (withWarnings) Modifier.offset(x = (-25).dp, y = 6.dp) else Modifier.offset(x = (-6).dp, y = 6.dp))
+            .size(9.dp + 4.dp)
+            .background(t.graphite, CircleShape)
+            .padding(2.dp)
+            .background(fill, CircleShape)
+            .testTag(ShellTags.UpdateDot)
+            .clearAndSetSemantics { },
+    )
+}
+
+/** The menu's version row (topbar.tsx `versionMenuLink`, update-badge.module.css `.menuVersionRow`): tag glyph, the version in mono over its hint, the circle at the end. */
+@Composable
+private fun VersionRow(update: TopbarUpdate, host: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .cssSurface(RoundedCornerShape(t.radiusSm), if (pressed || focused) t.graphiteRaised else Color.Transparent)
+            .clickable(interaction, indication = null, role = Role.Button) { host?.invoke() }
+            .semantics { contentDescription = update.label }
+            .padding(horizontal = 12.dp, vertical = 7.2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.2.dp),
+    ) {
+        Icon(TetherIcons.Tag, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.6.dp)) {
+            Text(update.version, color = if (pressed || focused) t.white else t.ink, maxLines = 1, style = cssText(type.mono, 0.8f, 550))
+            Text(update.hint, color = t.muted, style = cssText(type.ui, 0.7f, 500))
+        }
+        if (update.visible) UpdateCircle(update.tone, update.ringPct)
     }
 }
 

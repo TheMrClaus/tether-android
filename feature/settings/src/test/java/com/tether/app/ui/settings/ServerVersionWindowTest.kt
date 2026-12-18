@@ -172,7 +172,8 @@ class ServerVersionWindowTest {
         assertTrue(exists(ServerVersionTags.Link))
     }
 
-    @Test fun theWindowClosesOnceTheRunIsGoing() {
+    @Test fun theWindowStaysOpenAndShowsTheProgressOnceTheRunIsGoing() {
+        compose.mainClock.autoAdvance = false
         var state by androidx.compose.runtime.mutableStateOf(ServerUpdateStates.available)
         compose.setContent {
             TetherTheme(ThemeMode.Dark) {
@@ -182,11 +183,14 @@ class ServerVersionWindowTest {
                 }
             }
         }
-        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
         assertTrue(exists(ServerVersionTags.Window))
+        assertTrue(exists(ServerVersionTags.Update))
         state = ServerUpdateStates.running
-        compose.waitForIdle()
-        assertFalse(exists(ServerVersionTags.Window))
-        assertTrue(ServerUpdateStates.running.view is UpdateView.Running)
+        compose.mainClock.advanceTimeBy(100)
+        // D1-09: one window carries every state (update-badge.tsx:77,442): the stepper replaces the notes, the window stays.
+        assertTrue(exists(ServerVersionTags.Window))
+        assertTrue(exists(ServerVersionTags.Steps))
+        assertFalse(exists(ServerVersionTags.Update))
     }
 }

@@ -64,6 +64,7 @@ object LauncherGridTags {
     const val Grid = "launcher-grid"
     const val Workspace = "launcher-cell-workspace"
     const val Isolation = "launcher-cell-isolation"
+    const val IsolationState = "launcher-cell-isolation-state"
     const val Mode = "launcher-cell-mode"
     const val Approvals = "launcher-cell-approvals"
     const val Name = "launcher-cell-name"
@@ -82,6 +83,8 @@ data class LauncherCell(
     val description: String,
     val danger: Boolean = false,
     val tag: String,
+    /** The trailing state token of the Isolation cell (draft-composer.tsx:517 `.launcher-state`): "ON" / "OFF"; null = none. */
+    val state: String? = null,
 )
 
 /**
@@ -96,10 +99,12 @@ fun launcherGridCells(
     name: String,
     showIsolation: Boolean = true,
     showName: Boolean = true,
-    nameLabel: String = "Name",
+    nameLabel: String = com.tether.app.client.Handover.NAME_FIELD_LABEL,
+    /** Whether isolation (a worktree) is on; null draws no ON/OFF token (the web draws it on every non-handover launcher). */
+    isolationOn: Boolean? = null,
 ): List<LauncherCell> = buildList {
     add(LauncherCell(LauncherCellKind.Workspace, "Workspace", workspacePath, "Workspace, $workspacePath", tag = LauncherGridTags.Workspace))
-    if (showIsolation) add(LauncherCell(LauncherCellKind.Isolation, "Isolation", isolationLabel, "Isolation, $isolationLabel", tag = LauncherGridTags.Isolation))
+    if (showIsolation) add(LauncherCell(LauncherCellKind.Isolation, "Isolation", isolationLabel, "Isolation, $isolationLabel", tag = LauncherGridTags.Isolation, state = isolationOn?.let { if (it) "ON" else "OFF" }))
     options.mode?.let { m ->
         val word = m.current?.label ?: m.label
         add(LauncherCell(LauncherCellKind.Mode, "Mode", word, "${options.modeAriaLabel}, $word", danger = options.modeDanger, tag = LauncherGridTags.Mode))
@@ -116,7 +121,7 @@ fun launcherGridCells(
  * message box) or Done (handover). The defaults are the plain launcher cell of P4.
  */
 data class LauncherNameSpec(
-    val label: String = "Name",
+    val label: String = com.tether.app.client.Handover.NAME_FIELD_LABEL,
     val hint: String? = null,
     val enabled: Boolean = true,
     val imeDone: Boolean = false,
@@ -126,6 +131,7 @@ data class LauncherNameSpec(
     val hintTag: String = "launcher-cell-name-hint",
     val onNext: () -> Unit = {},
     val maxChars: Int = Int.MAX_VALUE,
+    val placeholder: String = com.tether.app.client.Handover.NAME_PLACEHOLDER,
 )
 
 /** Cells flow [columns]-up; an odd last cell takes the whole last row (it "spans"). */
@@ -157,13 +163,15 @@ fun LauncherSettingsGrid(
     /** Test tag per select cell (the sheet keeps the tags its older tests pin); absent = the cell's own. */
     tags: Map<LauncherCellKind, String> = emptyMap(),
     nameSpec: LauncherNameSpec = LauncherNameSpec(),
+    /** The Isolation cell's ON/OFF token (null = none). */
+    isolationOn: Boolean? = null,
     /**
      * Hosts a select cell: gets the cell's kind and the cell itself (a function of its click), so the sheet can wrap it in the
      * existing select, whose popup opens from this cell. Null: the cell just calls [onOpen].
      */
     cellHost: (@Composable (kind: LauncherCellKind, cell: @Composable (onClick: () -> Unit) -> Unit) -> Unit)? = null,
 ) {
-    val cells = launcherGridCells(options, workspacePath, isolationLabel, name, showIsolation, showName, nameSpec.label)
+    val cells = launcherGridCells(options, workspacePath, isolationLabel, name, showIsolation, showName, nameSpec.label, isolationOn)
     Column(modifier.fillMaxWidth().testTag(LauncherGridTags.Grid), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in launcherGridRows(cells, columns)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -249,6 +257,17 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
                         modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
                     )
                     Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+                    if (cell.state != null) {
+                        // `.launcher-state` (launcher-frame.css:134-136): mono 0.6875rem / 600, tracked .05em, --ink-muted; ON is --run with a leading dot; at the cell's end.
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        val on = cell.state == "ON"
+                        Text(
+                            (if (on) "● " else "") + cell.state,
+                            color = if (on) t.css.run else t.css.inkMuted,
+                            style = type.mono.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600), letterSpacing = 0.05.em),
+                            modifier = Modifier.clearAndSetSemantics { }.testTag(LauncherGridTags.IsolationState),
+                        )
+                    }
                 }
 
             }
@@ -289,7 +308,7 @@ private fun NameCell(cell: LauncherCell, value: String, onValue: (String) -> Uni
             CellLabel(cell.label)
             Box(Modifier.fillMaxWidth()) {
                 if (value.isEmpty()) {
-                    Text("Auto-name", color = t.faint, style = type.body.copy(fontSize = 16.sp), modifier = Modifier.clearAndSetSemantics { })
+                    Text(spec.placeholder, color = t.faint, style = type.body.copy(fontSize = 16.sp), modifier = Modifier.clearAndSetSemantics { })
                 }
                 BasicTextField(
                     value = value,

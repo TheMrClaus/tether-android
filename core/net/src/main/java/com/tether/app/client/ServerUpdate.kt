@@ -178,6 +178,8 @@ object ServerUpdateCopy {
     const val UNAVAILABLE = "This server can't update itself from the app: it is not running as a service."
     const val REFUSED_CHANGES = "Can't update from here: the server has changes that are not on main."
     const val SIGNED_OUT = "Signed out. Sign in again to see the server update."
+    /** A sign-in gateway answered instead of Tether (au-dx): names the path to exempt, like the GitHub, Overview and ToolMedia screens; the owner is signed in, so never "Sign in again". */
+    const val GATEWAY_BLOCKED = "A sign-in gateway answered instead of Tether; exempt /api/update for the app"
     const val UNREACHABLE = "Could not read the server update status."
     const val RESTARTING = "Server restarting…"
     const val RECONNECTING = "Reconnecting to the server…"
@@ -205,6 +207,22 @@ object ServerUpdateCopy {
     fun bannerAvailable(latest: String?) = if (latest != null) "Server update available: $latest" else "Server update available"
     fun bannerFailed(title: String) = "Server u" + title.removePrefix("U")
     fun cantStart(reason: String) = "Couldn't start the update: $reason."
+
+    /** lib/update-view.ts `formatChecked`. */
+    fun checked(checkedAt: Long?, now: Long): String? {
+        if (checkedAt == null) return null
+        val min = maxOf(0L, now - checkedAt) / 60_000
+        return when {
+            min < 1 -> "Checked just now"
+            min < 60 -> "Checked $min min ago"
+            else -> "Checked ${min / 60} h ago"
+        }
+    }
+
+    /** lib/update-view.ts `formatElapsed`. */
+    fun elapsed(totalSec: Long): String { val s = maxOf(0L, totalSec); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+
+    const val RUNNING_META = "You can close this; the update keeps going."
 
     /** The running view's one-line detail (`update-badge.tsx` UpdateWindow). */
     fun detail(v: UpdateView.Running): String = when (v.index) {
@@ -318,7 +336,7 @@ class HttpServerUpdate(
             is FixedRouteHttp.Outcome.OtherOrigin -> UpdateReply.Failed(null)
             is FixedRouteHttp.Outcome.NotBuilt -> UpdateReply.Failed(null)
             // A sign-in page answered instead of Tether: nothing was followed; the person is told so.
-            is FixedRouteHttp.Outcome.Blocked -> UpdateReply.Refused(out.code, "A sign-in page answered instead of Tether. Sign in again.")
+            is FixedRouteHttp.Outcome.Blocked -> UpdateReply.Refused(out.code, ServerUpdateCopy.GATEWAY_BLOCKED)
             is FixedRouteHttp.Outcome.Unreachable -> UpdateReply.Failed(null)
             is FixedRouteHttp.Outcome.Answered -> answered(out, parse, answers)
         }
