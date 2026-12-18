@@ -336,7 +336,7 @@ internal fun LauncherAttachKey(onAttach: () -> Unit) {
             .defaultMinSize(minHeight = 44.dp)
             .clip(shape)
             .background(t.css.bgRaised)
-            .border(1.dp, t.css.border, shape)
+            .border(0.dp, androidx.compose.ui.graphics.Color.Transparent, shape)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAttach)
             .semantics { contentDescription = "Attach a file or image" }
             .padding(horizontal = t.css.spaceSm)

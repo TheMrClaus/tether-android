@@ -295,7 +295,7 @@ internal fun draftHintFor(config: android.content.res.Configuration): String =
 private val DRAFT_BAR = 56.dp
 private val DRAFT_BAR_CARD = 64.dp
 private val ROW_WS_MAX = 208.dp
-private val DRAFT_CLOSE_KEY = 44.dp
+private val DRAFT_CLOSE_KEY = 20.dp
 private val DRAFT_CLOSE_GLYPH = 16.dp
 private val DRAFT_CLOSE_TARGET = 48.dp
 
