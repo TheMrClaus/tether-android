@@ -19,14 +19,14 @@
 
 | Kind | Rows | MISSING | PARTIAL | DONE | N/A |
 |---|---|---|---|---|---|
-| component | 103 | 6 | 17 | 78 | 2 |
+| component | 103 | 6 | 18 | 77 | 2 |
 | page | 6 | 0 | 1 | 4 | 1 |
 | route | 35 | 3 | 0 | 30 | 2 |
-| hook/helper | 38 | 2 | 3 | 32 | 1 |
-| client-msg | 93 | 7 | 3 | 83 | 0 |
-| server-msg | 56 | 2 | 1 | 53 | 0 |
+| hook/helper | 38 | 2 | 4 | 31 | 1 |
+| client-msg | 93 | 7 | 2 | 83 | 1 |
+| server-msg | 56 | 2 | 3 | 51 | 0 |
 | event | 78 | 0 | 0 | 78 | 0 |
-| field | 36 | 11 | 3 | 22 | 0 |
+| field | 36 | 12 | 4 | 20 | 0 |
 | **total** | **445** | | | | |
 
 ## component
@@ -34,7 +34,7 @@
 | Web artifact | Behavior (1 line) | Android status | Task / lane | Evidence (Android, file:line) |
 |---|---|---|---|---|
 | `components/approvals-live-region.tsx` | Screen-reader live region announcing pending approvals | DONE | — | feature/chat/ui/chat/ApprovalCards.kt:1010 |
-| `components/approvals-select.tsx` | Approvals mode select (per-session approval posture) | DONE | — | feature/chat/ui/chat/ApprovalsControlUi.kt:24 |
+| `components/approvals-select.tsx` | Approvals mode select (per-session approval posture) | PARTIAL | L3 | feature/chat/ui/chat/ApprovalsControlUi.kt:24 |
 | `components/archive-stale-dialog.tsx` | Bulk archive of long-idle sessions: preview then bounded batches (#244, v142) | DONE | ta-06yt | feature/sidebar/ui/sidebar/ArchiveStaleDialog.kt:75 |
 | `components/attach-sheet.tsx` | Attachment picker sheet (camera/photos/files/paste) | DONE | T7.4 | feature/chat/ui/chat/AttachSheet.kt:139 |
 | `components/attachment-thumb.tsx` | Attachment thumbnail chip in the composer/transcript | DONE | — | feature/chat/ui/chat/DraftAttachments.kt:42 |
@@ -62,7 +62,7 @@
 | `components/folder-picker-dialog.tsx` | Folder picker (browse, create folder) | DONE | T8.2 | feature/settings/ui/FolderPickerDialog.kt:120 |
 | `components/git-changes-card.tsx` | Git changes card with per-file diffs | DONE | T6.2 | feature/chat/ui/chat/GitChangesCard.kt:153 |
 | `components/git-panel.tsx` | Git panel: status, stage, commit, branches, hunks (GH #311) | DONE | — | feature/shell/ui/inspector/GitPanelUi.kt:172 |
-| `components/git-panel-dialogs.tsx` | Git panel dialogs (commit, branch, discard) | DONE | — | feature/shell/ui/inspector/GitPanelUi.kt:28 |
+| `components/git-panel-dialogs.tsx` | Git panel dialogs (commit, branch, discard) | DONE | — | feature/shell/ui/inspector/GitPanelUi.kt:805 |
 | `components/git-panel-parts.tsx` | Git panel rows and parts | DONE | — | feature/shell/ui/inspector/GitPanelUi.kt:163 |
 | `components/github-work-dialog.tsx` | GitHub issues/PRs picker + device login | DONE | T8.4 | feature/shell/ui/draft/GitHubWorkDialog.kt:193 |
 | `components/global-search.tsx` | Global search across sessions (v71) | DONE | T5.3 | feature/sidebar/ui/search/GlobalSearch.kt:201 |
@@ -74,7 +74,7 @@
 | `components/launcher/harness-strip.tsx` | Launcher harness strip (engine picker) | DONE | — | feature/shell/ui/draft/launcher/HarnessStrip.kt:85 |
 | `components/launcher/segmented-effort.tsx` | Launcher segmented effort control | DONE | — | feature/shell/ui/draft/launcher/SegmentedEffort.kt:48 |
 | `components/log-dialog.tsx` | Server log dialog (log messages) | DONE | T4.5 | feature/shell/ui/log/LogDialog.kt:148 |
-| `components/login/retro-login.tsx` | Retro sign-in (per-browser opt-in variant) | DONE | T1.4 | feature/auth/ui/LoginScreen.kt:344 |
+| `components/login/retro-login.tsx` | Retro sign-in (per-browser opt-in variant) | DONE | T1.4 | feature/auth/ui/LoginScreen.kt:630 |
 | `components/login/studio-login.tsx` | Default sign-in (Studio): password + pairing + passkey | DONE | T1.4 | feature/auth/ui/LoginScreen.kt:236 |
 | `components/markdown.tsx` | Markdown renderer (GFM, code, copy) | DONE | T6.1 | feature/chat/ui/chat/Markdown.kt:122 |
 | `components/mcp-health-card.tsx` | MCP server health card | DONE | T6.6 | feature/shell/ui/inspector/InspectorNotices.kt:148 |
@@ -186,7 +186,7 @@
 | `/api/storage (disk-use report)` | Settings Storage report | MISSING | L7 | none: grep -E 'api/storage' = 0 hits in main sources |
 | `/api/update, /api/update/check, /api/update/deploy (owner grade)` | Server update state, check, deploy | DONE | — | core/net/client/ServerUpdate.kt:15 |
 | `/api/browser/runtime-status, /api/browser/install` | Browser runtime status and install (owner grade) | DONE | — | core/net/client/BrowserRuntime.kt:13 |
-| `/api/auth/activity, /api/auth/lockouts (sign-in security)` | Sign-in activity and lockouts lists | MISSING | unassigned | none: grep -E 'auth/activity|auth/lockouts' = 0 hits in main sources |
+| `/api/auth/activity, /api/auth/lockouts (sign-in security)` | Sign-in activity and lockouts lists | MISSING | L7 | none: grep -E 'auth/activity|auth/lockouts' = 0 hits in main sources |
 
 ## hook/helper
 
@@ -199,7 +199,7 @@
 | `hooks/use-menu-placement.ts` | Popover placement | DONE | T3.3 | core/designsystem/ui/components/Select.kt:53 |
 | `hooks/use-paired-devices.ts` | Paired devices data | DONE | T10.4 | feature/settings/ui/settings/DevicesModel.kt:43 |
 | `hooks/use-push-notifications.ts` | Web push subscription (browser) — native equivalent is FCM | DONE | T12.2 | app/push/PushRegistrar.kt:67 |
-| `hooks/use-sign-in-security.ts` | Passkeys/sessions data | PARTIAL | unassigned | feature/settings/ui/settings/DevicesModel.kt:43 |
+| `hooks/use-sign-in-security.ts` | Passkeys/sessions data | PARTIAL | L7 | feature/settings/ui/settings/DevicesModel.kt:43 |
 | `hooks/use-browser.ts` | Browser pane client | DONE | T8.6 | core/net/client/BrowserChannel.kt:43 |
 | `lib/format.ts` | Formatters (tokens, cost, durations, paths) | DONE | T2.2 | core/designsystem/ui/util/Format.kt:11 |
 | `lib/model-picker.mjs (+model-id, model-browser-view)` | Model catalog/labels, looksLikeModelId, /model passthrough | DONE | T2.2 | core/reducer/protocol/helpers/ModelPicker.kt:21 |
@@ -208,8 +208,8 @@
 | `lib/sidebar-order.mjs, sidebar-workspaces.mjs, session-order.mjs, session-seen.mjs` | Sidebar grouping/order/seen fold | DONE | T2.2 | core/reducer/protocol/helpers/SidebarOrder.kt:15 |
 | `lib/panel-widths.mjs` | Panel width parse/clamp | DONE | T4.2 | core/reducer/protocol/helpers/PanelWidths.kt:15 |
 | `lib/elapsed.mjs, message-time.mjs, spinner-words.mjs` | Elapsed/time/spinner-word helpers | DONE | T2.2 | core/reducer/protocol/helpers/Elapsed.kt:9 |
-| `lib/mode-cycle.mjs, codex-mode-presets.mjs, draft-preferences.mjs` | Mode cycling, presets, applied defaults | DONE | T2.2 | core/reducer/protocol/helpers/ModeCycle.kt:11 |
-| `lib/interrupt-notice.mjs, history-origin.mjs, pending-workspace.mjs` | Interrupt notice copy, history origin, pending workspace | DONE | T2.2 | core/reducer/protocol/helpers/InterruptNotice.kt:13 |
+| `lib/mode-cycle.mjs, codex-mode-presets.mjs, draft-preferences.mjs` | Mode cycling, presets, applied defaults | PARTIAL | L3 | core/reducer/protocol/helpers/ModeCycle.kt:14 |
+| `lib/interrupt-notice.mjs, history-origin.mjs, pending-workspace.mjs` | Interrupt notice copy, history origin, pending workspace | DONE | T2.2 | feature/chat/ui/chat/NoticeModel.kt:263 |
 | `lib/claude-reset-grants-view.mjs, deepseek-peak.mjs` | Usage view helpers | DONE | T9.2 | core/reducer/protocol/helpers/ClaudeResetGrantsView.kt:24 |
 | `lib/attachment-draft.ts, draft-form.ts` | Attachment/draft form model | DONE | T7.4 | core/reducer/protocol/helpers/AttachmentDraft.kt:14 |
 | `app/globals.css + app/studio.css tokens` | 6 skin token maps + material layer | DONE | T3.1 | core/designsystem/ui/theme/GeneratedTokens.kt:28 |
@@ -217,7 +217,7 @@
 | `components/overview/overview-format.ts` | Overview display helpers (ages, counts; no clock reads) | DONE | T15.2 | feature/overview/ui/overview/OverviewFormat.kt:12 |
 | `lib/dashboard-view.mjs` | Top-level views and URLs: Overview / Sessions / Scheduled, last view remembered | DONE | T15.4 | feature/shell/ui/shell/DashboardView.kt:7 |
 | `lib/theme-mode.mjs` | Studio appearance: stored mode -> skin, the one shared resolver | DONE | T15.5 | core/data/ui/theme/ThemeMode.kt:10 |
-| `lib/queued-message.mjs` | Queued-message provenance: origin user/system, notice kinds, the operator's own drafts (v133) | DONE | T15.6 | core/protocol/protocol/model/Projection.kt:352 |
+| `lib/queued-message.mjs` | Queued-message provenance: origin user/system, notice kinds, the operator's own drafts (v133) | DONE | T15.6 | core/protocol/protocol/model/Projection.kt:383 |
 | `lib/session-list-visibility.mjs` | Creator rule: agent-made sessions kept off the list server-side; the app shows the hidden count (v135) | DONE | T15.6 | core/protocol/protocol/ServerMessage.kt:53 |
 | `lib/queue-wait.mjs (+events.mjs runningToolIds, liveBackgroundTaskCount)` | Deferred message: what it waits for, for how long, the choice after 60s; Stop's cost confirmation (v136, #229) | DONE | ta-ceo | core/reducer/protocol/helpers/QueueWait.kt:12 |
 | `lib/claude-account-plan.mjs` | Claude account plan by its popular name on /api/claude-accounts rows; label + organization only (v137, #231) | DONE | ta-ebc | feature/settings/ui/settings/ClaudeAccountsModel.kt:5 |
@@ -242,7 +242,7 @@
 | `ping` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T1.2 | ClientMessage.kt:46 sender Ping; used core/net/client/RealTetherClient.kt:3537 |
 | `overview-subscribe` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T15.1 | ClientMessage.kt:60 sender OverviewSubscribe; used core/net/client/OverviewSync.kt:87 |
 | `overview-unsubscribe` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T15.1 | ClientMessage.kt:68 sender OverviewUnsubscribe; used core/net/client/OverviewSync.kt:50 |
-| `create` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.1 | ClientMessage.kt:146 sender Create; used core/net/client/TeardownConsent.kt:18 |
+| `create` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.1 | ClientMessage.kt:146 sender Create; used core/net/client/CreateFrame.kt:72 |
 | `resume` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.2 | ClientMessage.kt:176 sender Resume; used core/net/client/RealTetherClient.kt:6384 |
 | `worktree-inspect` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.3 | ClientMessage.kt:260 sender WorktreeInspect; used core/net/client/RealTetherClient.kt:6356 |
 | `worktree-scripts` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.3 | ClientMessage.kt:268 sender WorktreeScriptsRequest; used core/net/client/RealTetherClient.kt:6513 |
@@ -254,25 +254,25 @@
 | `discover` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.2 | ClientMessage.kt:190 sender Discover; used core/net/client/SidebarSync.kt:129 |
 | `mark-seen` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:201 sender MarkSeen; used core/net/client/SidebarSync.kt:131 |
 | `set-session-order` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:208 sender SetSessionOrder; used core/net/client/SidebarSync.kt:133 |
-| `search` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.3 | ClientMessage.kt:215 sender Search; used core/designsystem/ui/icons/TetherIcons.kt:275 |
+| `search` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.3 | ClientMessage.kt:215 sender Search; used core/net/client/SearchSync.kt:61 |
 | `global-search` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.3 | ClientMessage.kt:229 sender GlobalSearch; used core/net/client/SearchSync.kt:89 |
 | `browse` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.2 | ClientMessage.kt:240 sender Browse; used core/net/client/RealTetherClient.kt:4124 |
 | `create-folder` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.2 | ClientMessage.kt:247 sender CreateFolder; used core/net/client/RealTetherClient.kt:6426 |
-| `attach` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T1.2 | ClientMessage.kt:308 sender Attach; used core/designsystem/ui/components/KeyStyle.kt:71 |
+| `attach` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T1.2 | ClientMessage.kt:308 sender Attach; used core/net/client/RealTetherClient.kt:2253 |
 | `fetch-turns` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.1 | ClientMessage.kt:316 sender FetchTurns; used core/net/client/RealTetherClient.kt:6050 |
-| `pin` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:324 sender Pin; used core/designsystem/ui/icons/TetherIcons.kt:267 |
-| `rename` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:331 sender Rename; used core/net/client/Profiles.kt:156 |
-| `archive` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:339 sender Archive; used core/designsystem/ui/icons/TetherIcons.kt:167 |
+| `pin` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:324 sender Pin; used core/net/client/RealTetherClient.kt:6710 |
+| `rename` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:331 sender Rename; used core/net/client/RealTetherClient.kt:6714 |
+| `archive` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:339 sender Archive; used core/net/client/RealTetherClient.kt:6718 |
 | `archive-inspect` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:347 sender ArchiveInspect; used core/net/client/RealTetherClient.kt:6759 |
 | `kill` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T5.1 | ClientMessage.kt:355 sender Kill; used core/net/client/RealTetherClient.kt:6742 |
-| `send` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T1.3 | ClientMessage.kt:394 sender Send; used core/designsystem/ui/icons/TetherIcons.kt:276 |
+| `send` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T1.3 | ClientMessage.kt:394 sender Send; used core/net/client/RealTetherClient.kt:4612 |
 | `run-command` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.3 | ClientMessage.kt:424 sender RunCommand; used core/net/client/RealTetherClient.kt:6239 |
 | `background-command` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.3 | ClientMessage.kt:433 sender BackgroundCommand; used core/net/client/RealTetherClient.kt:6264 |
 | `stop-command` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.4 | ClientMessage.kt:437 sender StopCommand; used core/net/client/RealTetherClient.kt:6211 |
 | `queue-add` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.1 | ClientMessage.kt:452 sender QueueAdd; used core/net/client/RealTetherClient.kt:4610 |
 | `queue-edit` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.1 | ClientMessage.kt:462 sender QueueEdit; used core/net/client/RealTetherClient.kt:4824 |
 | `queue-remove` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.1 | ClientMessage.kt:470 sender QueueRemove; used core/net/client/RealTetherClient.kt:4835 |
-| `interrupt` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.7 | ClientMessage.kt:481 sender Interrupt; used core/designsystem/ui/components/KeyStyle.kt:250 |
+| `interrupt` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.7 | ClientMessage.kt:481 sender Interrupt; used core/net/client/RealTetherClient.kt:5775 |
 | `dismiss-notice` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.6 | ClientMessage.kt:597 sender DismissNotice; used core/net/client/RealTetherClient.kt:6304 |
 | `rate-limit-resume` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.6 | ClientMessage.kt:605 sender RateLimitResume; used core/net/client/ScheduledActions.kt:198 |
 | `scheduled-actions` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T9.3 | ClientMessage.kt:615 sender ScheduledActionsRequest; used core/net/client/ScheduledActions.kt:190 |
@@ -282,7 +282,7 @@
 | `approval` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.3 | ClientMessage.kt:660 sender Approval; used core/net/client/RealTetherClient.kt:6066 |
 | `question` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T6.3 | ClientMessage.kt:679 sender Question; used core/net/client/RealTetherClient.kt:6084 |
 | `set-mode` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.2 | ClientMessage.kt:714 sender SetMode; used core/net/client/SessionControlsGuard.kt:237 |
-| `set-tool-approval` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | PARTIAL | unassigned | ClientMessage.kt:726 sender SetToolApproval (no app call site) |
+| `set-tool-approval` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | N/A | unassigned | n/a: Reasonix retired in web v0.2.10 (lead ruling); the Android sender ClientMessage.kt SetToolApproval is inert |
 | `set-model` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.2 | ClientMessage.kt:740 sender SetModel; used core/net/client/SessionControlsGuard.kt:238 |
 | `set-reasoning-effort` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.2 | ClientMessage.kt:747 sender SetReasoningEffort; used core/net/client/SessionControlsGuard.kt:239 |
 | `set-fast-mode` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.2 | ClientMessage.kt:754 sender SetFastMode; used core/net/client/SessionControlsGuard.kt:240 |
@@ -293,14 +293,14 @@
 | `opencode-controls` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.2 | ClientMessage.kt:796 sender OpencodeControlsRequest; used core/net/client/RealTetherClient.kt:6494 |
 | `opencode-control-action` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T7.2 | ClientMessage.kt:801 sender OpencodeControlAction; used core/net/client/SessionControlsGuard.kt:263 |
 | `advanced-settings` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:810 sender AdvancedSettingsRequest; used core/net/client/RealTetherClient.kt:6801 |
-| `set-advanced-settings` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:815 sender SetAdvancedSettings; used core/net/client/TetherClient.kt:1233 |
+| `set-advanced-settings` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:815 sender SetAdvancedSettings; used core/net/client/ServerSettingsView.kt:309 |
 | `server-settings` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:819 sender ServerSettingsRequest; used core/net/client/RealTetherClient.kt:6788 |
 | `set-server-settings` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:835 sender SetServerSettings; used core/net/client/SidebarSync.kt:136 |
 | `detect-engines` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:851 sender DetectEngines; used core/net/client/RealTetherClient.kt:6872 |
 | `archive-stale` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:366 sender ArchiveStale; used core/net/client/RealTetherClient.kt:6793 |
-| `acp-agents` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | PARTIAL | unassigned | ClientMessage.kt:856 sender AcpAgentsRequest (no app call site) |
+| `acp-agents` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | PARTIAL | L7 | ClientMessage.kt:856 sender AcpAgentsRequest (no app call site) |
 | `providers` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:860 sender ProvidersRequest; used core/net/client/RealTetherClient.kt:4132 |
-| `set-acp-agents` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | PARTIAL | unassigned | ClientMessage.kt:868 sender SetAcpAgents (no app call site) |
+| `set-acp-agents` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | PARTIAL | L7 | ClientMessage.kt:868 sender SetAcpAgents (no app call site) |
 | `set-providers` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:877 sender SetProviders; used core/net/client/Profiles.kt:274 |
 | `providers-snapshot` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.1 | ClientMessage.kt:882 sender ProvidersSnapshotRequest; used core/net/client/RealTetherClient.kt:4135 |
 | `refresh-providers` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T8.1 | ClientMessage.kt:887 sender RefreshProviders; used core/net/client/RealTetherClient.kt:6280 |
@@ -312,10 +312,10 @@
 | `stop-background` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | MISSING | L5 | none: no sender frame("stop-background") in ClientMessage.kt |
 | `restart-engine` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | MISSING | L5 | none: no sender frame("restart-engine") in ClientMessage.kt |
 | `queue-steer` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:491 sender QueueSteer; used core/net/client/RealTetherClient.kt:5952 |
-| `browser-profiles` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:507 sender BrowserProfiles; used core/net/client/BrowserProfiles.kt:22 |
-| `proposal-start` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:981 sender ProposalFrame; used core/net/client/TetherClient.kt:1075 |
-| `proposal-here` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:981 sender ProposalFrame; used core/net/client/TetherClient.kt:1075 |
-| `proposal-dismiss` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:981 sender ProposalFrame; used core/net/client/TetherClient.kt:1075 |
+| `browser-profiles` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:507 sender BrowserProfiles; used core/net/client/BrowserProfiles.kt:23 |
+| `proposal-start` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:981 sender ProposalFrame; used feature/chat/ui/chat/ProposalCard.kt:154 |
+| `proposal-here` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:981 sender ProposalFrame; used feature/chat/ui/chat/ProposalCard.kt:154 |
+| `proposal-dismiss` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:981 sender ProposalFrame; used feature/chat/ui/chat/ProposalCard.kt:154 |
 | `git-status` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:518 sender GitStatusRequest; used core/net/client/RealTetherClient.kt:5905 |
 | `git-branches` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:525 sender GitBranchesRequest; used core/net/client/RealTetherClient.kt:5910 |
 | `git-hunks` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:533 sender GitHunksRequest; used core/net/client/RealTetherClient.kt:5915 |
@@ -333,37 +333,37 @@
 
 | Web artifact | Behavior (1 line) | Android status | Task / lane | Evidence (Android, file:line) |
 |---|---|---|---|---|
-| `ready` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | ServerMessage.kt:882 decode Ready; handled core/designsystem/ui/video/VideoPlayer.kt:30 |
-| `pong` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | ServerMessage.kt:892 decode Pong; handled core/net/client/RealTetherClient.kt:3756 |
-| `log` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T4.5 | ServerMessage.kt:893 decode Log; handled core/net/client/EventLog.kt:28 |
-| `version_mismatch` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | ServerMessage.kt:897 decode VersionMismatch; handled core/net/client/TetherClient.kt:1509 |
+| `ready` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | ServerMessage.kt:882 decode Ready; handled core/net/client/RealTetherClient.kt:3752 |
+| `pong` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | core/net/client/RealTetherClient.kt:3756 `is ServerMessage.Pong -> Unit` (deliberate no-op, same as web use-tether.ts:1547) |
+| `log` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T4.5 | ServerMessage.kt:893 decode Log; handled core/net/client/RealTetherClient.kt:3921 |
+| `version_mismatch` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | ServerMessage.kt:897 decode VersionMismatch; handled core/net/client/RealTetherClient.kt:3753 |
 | `nodes` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.5 | ServerMessage.kt:906 decode Nodes; handled core/net/client/RealTetherClient.kt:3918 |
 | `node-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.3 | ServerMessage.kt:907 decode NodeResult; handled core/net/client/RealTetherClient.kt:3919 |
-| `created` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.1 | ServerMessage.kt:910 decode Created; handled core/net/client/TetherClient.kt:1413 |
+| `created` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.1 | ServerMessage.kt:910 decode Created; handled core/net/client/RealTetherClient.kt:3757 |
 | `session` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.1 | ServerMessage.kt:911 decode SessionUpdate; handled core/net/client/RealTetherClient.kt:3771 |
 | `histories` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.2 | ServerMessage.kt:912 decode Histories; handled core/net/client/SidebarSync.kt:79 |
 | `session-order` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.1 | ServerMessage.kt:915 decode SessionOrder; handled core/net/client/SidebarSync.kt:80 |
-| `scheduled-actions` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T9.3 | ServerMessage.kt:916 decode ScheduledActions; handled core/net/client/ScheduledActions.kt:173 |
+| `scheduled-actions` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T9.3 | ServerMessage.kt:916 decode ScheduledActions; handled core/net/client/RealTetherClient.kt:3836 |
 | `seen` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.1 | ServerMessage.kt:917 decode Seen; handled core/net/client/SidebarSync.kt:81 |
-| `search-results` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.3 | ServerMessage.kt:918 decode SearchResults; handled core/net/client/SearchSync.kt:14 |
-| `global-search-results` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.3 | ServerMessage.kt:921 decode GlobalSearchResults; handled core/net/client/SearchSync.kt:20 |
+| `search-results` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.3 | ServerMessage.kt:918 decode SearchResults; handled core/net/client/SearchSync.kt:111 |
+| `global-search-results` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T5.3 | ServerMessage.kt:921 decode GlobalSearchResults; handled core/net/client/SearchSync.kt:113 |
 | `directories` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.2 | ServerMessage.kt:924 decode Directories; handled core/net/client/RealTetherClient.kt:3819 |
-| `event` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T2.1 | ServerMessage.kt:927 decode Event; handled core/designsystem/ui/video/VideoSurface.kt:96 |
+| `event` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T2.1 | ServerMessage.kt:927 decode Event; handled core/net/client/RealTetherClient.kt:3842 |
 | `snapshot` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T1.2 | ServerMessage.kt:928 decode Snapshot; handled core/net/client/RealTetherClient.kt:3841 |
 | `turns-detail` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.1 | ServerMessage.kt:938 decode TurnsDetail; handled core/net/client/RealTetherClient.kt:3843 |
-| `approval` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.3 | ServerMessage.kt:941 decode Approval; handled core/net/client/RealTetherClient.kt:6066 |
-| `approval_resolved` | ServerMessage (lib/protocol.ts); tolerant decode + UI | PARTIAL | unassigned | ServerMessage.kt:952 decode ApprovalResolved (no consumer outside the decoder) |
-| `interrupt_result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.7 | ServerMessage.kt:955 decode InterruptResult; handled core/net/client/TetherClient.kt:324 |
-| `session-controls` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T7.2 | ServerMessage.kt:964 decode SessionControls; handled core/net/client/TetherClient.kt:71 |
+| `approval` | ServerMessage (lib/protocol.ts); tolerant decode + UI | PARTIAL | L6 | ServerMessage.kt:941 decode Approval (no real handler: only the decoder / an else-Unit drop) |
+| `approval_resolved` | ServerMessage (lib/protocol.ts); tolerant decode + UI | PARTIAL | L6 | ServerMessage.kt:952 decode ApprovalResolved (no real handler: only the decoder / an else-Unit drop) |
+| `interrupt_result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.7 | ServerMessage.kt:955 decode InterruptResult; handled core/net/client/RealTetherClient.kt:3844 |
+| `session-controls` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T7.2 | ServerMessage.kt:964 decode SessionControls; handled core/net/client/RealTetherClient.kt:3933 |
 | `codex-controls` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T7.2 | ServerMessage.kt:979 decode CodexControls; handled core/net/client/RealTetherClient.kt:3942 |
 | `codex-control-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T7.2 | ServerMessage.kt:980 decode CodexControlResult; handled core/net/client/RealTetherClient.kt:3949 |
 | `opencode-controls` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T7.2 | ServerMessage.kt:983 decode OpencodeControls; handled core/net/client/RealTetherClient.kt:3956 |
 | `opencode-control-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T7.2 | ServerMessage.kt:984 decode OpencodeControlResult; handled core/net/client/RealTetherClient.kt:3963 |
-| `advanced-settings` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:989 decode AdvancedSettings; handled core/net/client/SidebarSync.kt:35 |
-| `archive-stale-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1032 decode ArchiveStaleResult; handled core/net/client/SidebarSync.kt:13 |
+| `advanced-settings` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:989 decode AdvancedSettings; handled core/net/client/SidebarSync.kt:89 |
+| `archive-stale-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1032 decode ArchiveStaleResult; handled core/net/client/SidebarSync.kt:90 |
 | `server-settings-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1009 decode ServerSettingsResult; handled core/net/client/RealTetherClient.kt:3816 |
-| `server-settings` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:999 decode ServerSettings; handled core/net/client/SidebarSync.kt:34 |
-| `acp-agents` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1013 decode AcpAgents; handled core/net/client/RealTetherClient.kt:3814 |
+| `server-settings` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:999 decode ServerSettings; handled core/net/client/SidebarSync.kt:85 |
+| `acp-agents` | ServerMessage (lib/protocol.ts); tolerant decode + UI | PARTIAL | L7 | ServerMessage.kt:1013 decode AcpAgents (no real handler: only the decoder / an else-Unit drop) |
 | `providers` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.1 | ServerMessage.kt:1014 decode Providers; handled core/net/client/SidebarSync.kt:91 |
 | `providers-snapshot` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.1 | ServerMessage.kt:1019 decode ProvidersSnapshot; handled core/net/client/RealTetherClient.kt:3926 |
 | `metadata-draft-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.5 | ServerMessage.kt:1020 decode MetadataDraftResult; handled core/net/client/RealTetherClient.kt:4001 |
@@ -373,7 +373,7 @@
 | `worktree-scripts` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.3 | ServerMessage.kt:1056 decode WorktreeScripts; handled core/net/client/RealTetherClient.kt:3979 |
 | `worktree-logs` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.3 | ServerMessage.kt:1057 decode WorktreeLogs; handled core/net/client/RealTetherClient.kt:3989 |
 | `worktree-diff` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.3 | ServerMessage.kt:1060 decode WorktreeDiff; handled core/net/client/RealTetherClient.kt:3971 |
-| `git-diff-file` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.2 | ServerMessage.kt:1061 decode GitDiffFile; handled core/net/client/TetherClient.kt:950 |
+| `git-diff-file` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.2 | ServerMessage.kt:1061 decode GitDiffFile; handled core/net/client/RealTetherClient.kt:4005 |
 | `change-request` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.3 | ServerMessage.kt:1071 decode ChangeRequest; handled core/net/client/RealTetherClient.kt:3983 |
 | `handoff-brief` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T8.5 | ServerMessage.kt:1074 decode HandoffBrief; handled core/net/client/RealTetherClient.kt:3998 |
 | `error` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T6.7 | ServerMessage.kt:1083 decode ErrorFrame; handled core/net/client/RealTetherClient.kt:3852 |
@@ -381,14 +381,14 @@
 | `stop_background_result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | MISSING | L5 | none: no decoder for "stop_background_result" in ServerMessage.kt |
 | `restart_engine_result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | MISSING | L5 | none: no decoder for "restart_engine_result" in ServerMessage.kt |
 | `queue_steer_result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1092 decode QueueSteerResult; handled core/net/client/RealTetherClient.kt:3845 |
-| `browser_profiles` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1093 decode BrowserProfiles; handled core/net/client/BrowserProfiles.kt:22 |
+| `browser_profiles` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1093 decode BrowserProfiles; handled core/net/client/RealTetherClient.kt:3827 |
 | `git-status` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1106 decode GitStatus; handled core/net/client/RealTetherClient.kt:5843 |
 | `git-branches` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1112 decode GitBranches; handled core/net/client/RealTetherClient.kt:5844 |
 | `git-hunks` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1118 decode GitHunks; handled core/net/client/RealTetherClient.kt:5845 |
 | `git-result` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1134 decode GitResult; handled core/net/client/RealTetherClient.kt:5846 |
-| `account-usage` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1153 decode AccountUsage; handled core/net/client/Usage.kt:160 |
-| `overview-snapshot` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T15.1 | ServerMessage.kt:1165 decode OverviewSnapshot; handled core/net/client/OverviewSync.kt:62 |
-| `overview-delta` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T15.1 | ServerMessage.kt:1183 decode OverviewDelta; handled core/net/client/OverviewSync.kt:62 |
+| `account-usage` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T10.1 | ServerMessage.kt:1153 decode AccountUsage; handled core/net/client/RealTetherClient.kt:3937 |
+| `overview-snapshot` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T15.1 | ServerMessage.kt:1165 decode OverviewSnapshot; handled core/net/client/RealTetherClient.kt:3838 |
+| `overview-delta` | ServerMessage (lib/protocol.ts); tolerant decode + UI | DONE | T15.1 | ServerMessage.kt:1183 decode OverviewDelta; handled core/net/client/RealTetherClient.kt:3838 |
 
 ## event
 
@@ -478,41 +478,41 @@
 | Web artifact | Behavior (1 line) | Android status | Task / lane | Evidence (Android, file:line) |
 |---|---|---|---|---|
 | `v144 console credentials write-only (server secrets)` | ServerSecrets: set/clear only, never read back | DONE | — | core/net/client/ServerSecretWrite.kt:11 |
-| `v145 queued_message_removed.reason + withdrawnQueueIds` | withdrawn queue rows kept apart from flushed ones | DONE | — | core/protocol/protocol/model/Projection.kt:92 |
+| `v145 queued_message_removed.reason + withdrawnQueueIds` | withdrawn queue rows kept apart from flushed ones | DONE | — | core/reducer/protocol/fold/FoldInteraction.kt:293 |
 | `v145 overview console items (client_ip_ask / client_ip_warning)` | Overview shows the client-IP ask/warning items (#258) | PARTIAL | L7 | core/protocol/protocol/model/Overview.kt:173 |
-| `v147 QueuedMessage.held / heldReason` | held rows (hold mode) and why | DONE | — | core/protocol/protocol/model/Projection.kt:373 |
+| `v147 QueuedMessage.held / heldReason` | held rows (hold mode) and why | DONE | — | core/reducer/protocol/helpers/QueueWait.kt:400 |
 | `v148 task_completed.summary / outputFile` | task summary + output file on the task card | DONE | — | core/reducer/protocol/fold/FoldBackground.kt:165 |
-| `v149 message_session notice kind` | one Tether session messaging another (queue notice) | DONE | — | core/protocol/protocol/model/Projection.kt:176 |
-| `v151 handover-request.successor + handover-cancel` | handover with different settings; stop handover | DONE | — | core/protocol/protocol/ClientMessage.kt:998 |
-| `v152 AgentSession.nameGenerated` | generated-name flag on the session row | DONE | — | core/protocol/protocol/model/Session.kt:54 |
-| `v153 claudeWrapperLogPath` | server setting: Claude wrapper log path | MISSING | unassigned | none: ServerSettingsModel.kt::claudeWrapperLogPath not found in main sources |
-| `v156 interrupt.stopBackground` | Stop also stops background work (the Stop confirmation's checkbox) | DONE | — | feature/chat/ui/chat/InterruptActions.kt:8 |
-| `v159 cause engine_restart` | terminal-event cause for an engine restart | DONE | — | feature/chat/ui/chat/NoticeModel.kt:135 |
-| `v161 ModelOption.supportsEffort` | catalog row with no effort levels | DONE | — | core/protocol/protocol/ServerMessage.kt:711 |
-| `v162 TurnBlock.endedAt` | tool block end instant | DONE | — | core/protocol/protocol/model/Projection.kt:144 |
+| `v149 message_session notice kind` | one Tether session messaging another (queue notice) | DONE | — | feature/chat/ui/chat/HandoverAttribution.kt:33 |
+| `v151 handover-request.successor + handover-cancel` | handover with different settings; stop handover | DONE | — | core/net/client/RealTetherClient.kt:6587 |
+| `v152 AgentSession.nameGenerated` | generated-name flag on the session row | DONE | — | core/reducer/protocol/helpers/SidebarOrder.kt:301 |
+| `v153 claudeWrapperLogPath` | server setting: Claude wrapper log path | MISSING | L6 | none: grep -E 'claudeWrapperLogPath' = 0 hits in all main sources |
+| `v156 interrupt.stopBackground` | Stop also stops background work (the Stop confirmation's checkbox) | DONE | — | core/protocol/protocol/ClientMessage.kt:483 |
+| `v159 cause engine_restart` | terminal-event cause for an engine restart | DONE | — | feature/chat/ui/chat/NoticeModel.kt:319 |
+| `v161 ModelOption.supportsEffort` | catalog row with no effort levels | DONE | — | core/reducer/protocol/helpers/DraftForm.kt:245 |
+| `v162 TurnBlock.endedAt` | tool block end instant (fold stores it, FoldTurn.kt:483; no tool-card UI reads block endedAt) | PARTIAL | L6 | core/reducer/protocol/fold/FoldTurn.kt:483 |
 | `v163 agentHandoverChoice` | server setting: agent may pick model/effort on handover | DONE | — | feature/settings/ui/settings/ServerSettingsModel.kt:154 |
 | `v164 AgentSession.handoverChange` | handover model/effort change on both session rows | DONE | — | feature/chat/ui/chat/HandoverChangeModel.kt:15 |
 | `v167 restartResumeMessage` | server setting: message after a restart cut a turn | DONE | — | feature/settings/ui/settings/ServerSettingsModel.kt:137 |
 | `v168 browserAgentTools` | server setting: browser_* tools offered to agents | DONE | — | feature/settings/ui/settings/BrowserRuntimeSection.kt:79 |
-| `v170 provider antigravity + antigravityCommand` | Antigravity provider and its command setting | MISSING | unassigned | none: ServerSettingsModel.kt::antigravityCommand not found in main sources |
-| `v172 ApprovalChoice.kind (allow | deny)` | choice polarity for coloured choices | DONE | — | feature/chat/ui/chat/ApprovalModel.kt:653 |
-| `v173 SessionMetrics.planName` | Antigravity plan tier | MISSING | unassigned | none: Session.kt::planName not found in main sources |
-| `v174 OverviewCard.subagents (Office wire)` | up to 16 running subagents per overview card (Office view feed) | MISSING | L8 | none: Overview.kt::subagents not found in main sources |
-| `v178 ToolMediaRef.width / height` | picture display dimensions | DONE | — | feature/chat/ui/chat/ToolMedia.kt:29 |
-| `v179 CompactionProjection.afterBlockId` | compaction note's place in the transcript | MISSING | L3 | none: Projection.kt::afterBlockId not found in main sources |
-| `v179 codex set-model-selection modelId null` | Codex model Default (unpin) | DONE | — | core/net/client/SessionControlsGuard.kt:81 |
-| `v181 overview host memory source vm_stat` | macOS memory reading source | MISSING | unassigned | none: OverviewMetrics.kt::vm_stat not found in main sources |
-| `v182 seen.prior` | cold-link divider across devices | MISSING | unassigned | none: ServerMessage.kt::"prior" not found in main sources |
+| `v170 provider antigravity + antigravityCommand` | Antigravity provider and its command setting | DONE | — | core/net/client/EngineSettings.kt:32 |
+| `v172 ApprovalChoice.kind (allow | deny)` | choice polarity for coloured choices | MISSING | L6 | none: ApprovalChoice (Projection.kt:257, ServerMessage.kt:821) and ApprovalChoiceView (ApprovalModel.kt:51) have no kind field; ApprovalModel.kt:653 is the turn-block kind |
+| `v173 SessionMetrics.planName` | Antigravity plan tier | MISSING | L6 | none: grep -E 'planName' = 0 hits in all main sources |
+| `v174 OverviewCard.subagents (Office wire)` | up to 16 running subagents per overview card (Office view feed) | MISSING | L8 | none: Overview.kt (the overview card decoder) has 0 hits for `subagents`; the Session.kt / Inspector hits are the session's own subagent list, not the overview card field |
+| `v178 ToolMediaRef.width / height` | picture display dimensions | MISSING | L6 | none: ToolMediaItem (ToolRenderModel.kt:136) has no width/height; the spawned-run media fold drops them (FoldBackground.kt:435-441); ToolMedia.kt:29 is only an import of widthIn |
+| `v179 CompactionProjection.afterBlockId` | compaction note's place in the transcript | MISSING | L6 | none: grep -E 'afterBlockId' = 0 hits in all main sources |
+| `v179 codex set-model-selection modelId null` | Codex model Default (unpin) | MISSING | L6 | none: SessionControl.CodexModelSelection(modelId: String, ...) (SessionControlsGuard.kt:82) cannot carry a null model id; no Default/unpin row sends one (Composer.kt:661,703) |
+| `v181 overview host memory source vm_stat` | macOS memory reading source (vm_stat reads like meminfo; no web component reads `source`) | DONE | — | core/net/client/OverviewMetrics.kt:283 |
+| `v182 seen.prior` | cold-link divider across devices | MISSING | L6 | none: grep -E '"prior"' = 0 hits in all main sources |
 | `v183 send / queue-add context (reply | selection)` | Reply and selection-menu context on a message | PARTIAL | L4 | core/protocol/protocol/ClientMessage.kt:391 |
 | `v183 AgentSession.sideChat / forkedFrom` | side chat and fork markers on the session row | PARTIAL | L4 | core/protocol/protocol/model/Session.kt:141 |
-| `v184 TurnProjection.contentVersion` | turn content version | MISSING | unassigned | none: Projection.kt::contentVersion not found in main sources |
-| `v185 sessionHost / sessionHostKeepBusy removed` | settings decode without the removed fields | DONE | — | feature/settings/ui/settings/ServerSettingsModel.kt:7 |
-| `v186 claudeTokenRotation` | server setting: Claude CLI token refresh by Tether (Settings toggle) | MISSING | L6 | none: ServerSettingsModel.kt::claudeTokenRotation not found in main sources |
-| `v187 queued_message_added.held / heldReason` | a row born held | DONE | — | core/protocol/protocol/model/Projection.kt:373 |
+| `v184 TurnProjection.contentVersion` | turn content version | MISSING | L6 | none: grep -E 'contentVersion' = 0 hits in all main sources |
+| `v185 sessionHost / sessionHostKeepBusy removed` | settings decode without the removed fields | DONE | — | none needed: no sessionHost/sessionHostKeepBusy in main sources (0 hits), so the removal is inert; unknown keys are ignored by the decoder |
+| `v186 claudeTokenRotation` | server setting: Claude CLI token refresh by Tether (Settings toggle) | MISSING | L6 | none: grep -E 'claudeTokenRotation' = 0 hits in all main sources |
+| `v187 queued_message_added.held / heldReason` | a row born held | DONE | — | core/reducer/protocol/helpers/QueueWait.kt:400 |
 | `v188 promptSuggestions / promptSuggestion` | suggested next message: setting, per-session switch, chip | DONE | — | core/net/client/PromptSuggestionChip.kt:12 |
 | `v189 DeepSeekKeySource narrowed (no reasonix)` | unknown key source renders as raw text | DONE | — | feature/shell/ui/usage/UsageAccountsModel.kt:179 |
-| `v190 AgentSession.approvalRules + create.approvalRules (OpenCode Ask first)` | OpenCode approval posture native | ask | MISSING | L6 | none: Session.kt::approvalRules not found in main sources |
-| `v191 SessionMetrics.limitsReading` | account reading behind the limit windows (Inspector, Usage) | MISSING | L6 | none: Session.kt::limitsReading not found in main sources |
+| `v190 AgentSession.approvalRules + create.approvalRules (OpenCode Ask first)` | OpenCode approval posture native | ask | MISSING | L6 | none: grep -E 'approvalRules' = 0 hits in all main sources |
+| `v191 SessionMetrics.limitsReading` | account reading behind the limit windows (Inspector, Usage) | MISSING | L6 | none: grep -E 'limitsReading' = 0 hits in all main sources |
 
 ## Retired
 

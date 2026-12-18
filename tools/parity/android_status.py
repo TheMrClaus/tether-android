@@ -58,10 +58,59 @@ def refs(name, exclude):
     return None
 
 
+def _skip(l):
+    return l.lstrip().startswith(("//", "*", "/*", "import "))
+
+
+def client_use(cls):
+    """A reachable construction of the ClientMessage class `cls`: `ClientMessage.Cls` or `Cls(` / bare imported
+    object in a file that names ClientMessage or imports Cls. The bare class name alone is NOT evidence (a
+    same-name icon/enum/etc would count)."""
+    # a construction, not a type position: no `: ClientMessage.X` / `<ClientMessage.X>`, no `= false` interface stub
+    q = re.compile(r"(?<![:<]\s)(?<![:<])\bClientMessage\." + re.escape(cls) + r"\b(?!>)")
+    b = re.compile(r"(?<![\w.:<]\s)(?<![\w.:<])" + re.escape(cls) + r"\b(?!>)")
+    for rel, ls in files():
+        if rel.rsplit("/", 1)[-1] == "ClientMessage.kt":
+            continue
+        text = "\n".join(ls)
+        imported = re.search(r"^import com\.tether\.app\.protocol\.(ClientMessage\.)?" + re.escape(cls) + r"$", text, re.M)
+        for i, l in enumerate(ls, 1):
+            if _skip(l):
+                continue
+            if re.search(r"=\s*(false|null|Unit)\s*$", l) or re.search(r"\bfun\b[^=]*\b" + re.escape(cls) + r"\b[^=]*\)\s*(:\s*\w+)?\s*=\s*(false|null|Unit)", l):
+                continue
+            if q.search(l) or (imported and b.search(l)):
+                return f"{short(rel)}:{i}"
+    return None
+
+
+def server_use(cls):
+    """A real handler branch for ServerMessage.Cls: a reference outside ServerMessage.kt whose arm is not a bare
+    `-> Unit` drop (the arm may span `is A, is B ->` over two lines) and not the else-Unit catch-all."""
+    # a branch / smart-cast on the frame, not a type position: `is ServerMessage.X` (not `!is`) or `as? ServerMessage.X`
+    q = re.compile(r"(?<!!)\bis ServerMessage\." + re.escape(cls) + r"\b|\bas\??\s+ServerMessage\." + re.escape(cls) + r"\b")
+    for rel, ls in files():
+        if rel.rsplit("/", 1)[-1] == "ServerMessage.kt":
+            continue
+        for i, l in enumerate(ls, 1):
+            if _skip(l) or not q.search(l):
+                continue
+            arm = l
+            k = i
+            while "->" not in arm and k < len(ls) and k < i + 3:
+                arm += " " + ls[k]
+                k += 1
+            tail = arm.split("->", 1)[1].strip() if "->" in arm else ""
+            if re.fullmatch(r"Unit|\{\s*\}", tail):
+                continue
+            return f"{short(rel)}:{i}"
+    return None
+
+
 # ---- components: web artifact (without components/ and .tsx) -> (status, spec, lane) ------------------------------
 C = {
     "approvals-live-region": ("DONE", "ApprovalCards.kt::fun announce", ""),
-    "approvals-select": ("DONE", "ApprovalsControlUi.kt::^(internal )?fun ", ""),
+    "approvals-select": ("PARTIAL", "ApprovalsControlUi.kt::^(internal )?fun ", "L3"),  # draft + proposal flows only (ProposalOptionRows.kt, DraftComposerSheet.kt); live session sheet has only Codex Auto approve (SessionControlsUi.kt)
     "archive-stale-dialog": ("DONE", "ArchiveStaleDialog.kt::fun ArchiveStaleDialog", ""),
     "attach-sheet": ("DONE", "AttachSheet.kt::fun AttachSheet", ""),
     "attachment-thumb": ("DONE", "DraftAttachments.kt::[Tt]humb|fun ", ""),
@@ -89,7 +138,7 @@ C = {
     "folder-picker-dialog": ("DONE", "FolderPickerDialog.kt::fun FolderPickerDialog", ""),
     "git-changes-card": ("DONE", "GitChangesCard.kt::fun GitChangesCard", ""),
     "git-panel": ("DONE", "GitPanelUi.kt::^(internal )?fun ", ""),
-    "git-panel-dialogs": ("DONE", "GitPanelUi.kt::Dialog", ""),
+    "git-panel-dialogs": ("DONE", "GitPanelUi.kt::\\bAlertDialog\\(|\\bDialog\\(", ""),
     "git-panel-parts": ("DONE", "GitPanelUi.kt::^(private |internal )?fun ", ""),
     "github-work-dialog": ("DONE", "GitHubWorkDialog.kt::fun GitHubWorkDialog", ""),
     "global-search": ("DONE", "GlobalSearch.kt::fun GlobalSearch", ""),
@@ -101,7 +150,7 @@ C = {
     "launcher/harness-strip": ("DONE", "HarnessStrip.kt::fun HarnessStrip", ""),
     "launcher/segmented-effort": ("DONE", "SegmentedEffort.kt::fun ", ""),
     "log-dialog": ("DONE", "LogDialog.kt::fun LogDialog", ""),
-    "login/retro-login": ("DONE", "LoginScreen.kt::[Rr]etro", ""),
+    "login/retro-login": ("DONE", "LoginScreen.kt::LoginSurface.Retro -> RetroLogin", ""),
     "login/studio-login": ("DONE", "LoginScreen.kt::fun LoginScreen", ""),
     "markdown": ("DONE", "Markdown.kt::fun ", ""),
     "mcp-health-card": ("DONE", "InspectorNotices.kt::fun McpHealthCard", ""),
@@ -210,7 +259,7 @@ R = {
     "/api/storage (disk-use report)": ("MISSING", "!api/storage", "L7"),
     "/api/update, /api/update/check, /api/update/deploy (owner grade)": ("DONE", "ServerUpdate.kt::GET  /api/update", ""),
     "/api/browser/runtime-status, /api/browser/install": ("DONE", "BrowserRuntime.kt::runtime-status", ""),
-    "/api/auth/activity, /api/auth/lockouts (sign-in security)": ("MISSING", "!auth/activity|auth/lockouts", "unassigned"),
+    "/api/auth/activity, /api/auth/lockouts (sign-in security)": ("MISSING", "!auth/activity|auth/lockouts", "L7"),
 }
 
 H = {
@@ -221,7 +270,7 @@ H = {
     "hooks/use-menu-placement.ts": ("DONE", "Select.kt::[Pp]opup|DropdownMenu|fun ", ""),
     "hooks/use-paired-devices.ts": ("DONE", "DevicesModel.kt::class |object ", ""),
     "hooks/use-push-notifications.ts": ("DONE", "PushRegistrar.kt::class PushRegistrar", ""),
-    "hooks/use-sign-in-security.ts": ("PARTIAL", "DevicesModel.kt::class |object ", "unassigned"),  # sessions/passkeys yes; activity + lockouts absent
+    "hooks/use-sign-in-security.ts": ("PARTIAL", "DevicesModel.kt::class |object ", "L7"),  # sessions/passkeys yes; activity + lockouts absent
     "hooks/use-browser.ts": ("DONE", "BrowserChannel.kt::class |object ", ""),
     "hooks/use-answer-reopen.ts": ("DONE", "ApprovalModel.kt::[Rr]eopen|fun ", ""),
     "hooks/use-autosize-textarea.ts": ("N/A", None, ""),
@@ -236,8 +285,8 @@ H = {
     "lib/sidebar-order.mjs, sidebar-workspaces.mjs, session-order.mjs, session-seen.mjs": ("DONE", "SidebarOrder.kt::fun |object ", ""),
     "lib/panel-widths.mjs": ("DONE", "PanelWidths.kt::fun |object ", ""),
     "lib/elapsed.mjs, message-time.mjs, spinner-words.mjs": ("DONE", "Elapsed.kt::fun |object ", ""),
-    "lib/mode-cycle.mjs, codex-mode-presets.mjs, draft-preferences.mjs": ("DONE", "ModeCycle.kt::fun |object ", ""),
-    "lib/interrupt-notice.mjs, history-origin.mjs, pending-workspace.mjs": ("DONE", "InterruptNotice.kt::fun |object ", ""),
+    "lib/mode-cycle.mjs, codex-mode-presets.mjs, draft-preferences.mjs": ("PARTIAL", "ModeCycle.kt::fun nextModeValue", "L3"),
+    "lib/interrupt-notice.mjs, history-origin.mjs, pending-workspace.mjs": ("DONE", "NoticeModel.kt::fun interruptNoticesByTurn", ""),
     "lib/claude-reset-grants-view.mjs, deepseek-peak.mjs": ("DONE", "ClaudeResetGrantsView.kt::fun |object ", ""),
     "lib/attachment-draft.ts, draft-form.ts": ("DONE", "AttachmentDraft.kt::fun |object ", ""),
     "app/globals.css + app/studio.css tokens": ("DONE", "GeneratedTokens.kt::object |val ", ""),
@@ -245,7 +294,7 @@ H = {
     "components/overview/overview-format.ts": ("DONE", "OverviewFormat.kt::fun |object ", ""),
     "lib/dashboard-view.mjs": ("DONE", "DashboardView.kt::fun |enum |object ", ""),
     "lib/theme-mode.mjs": ("DONE", "ThemeMode.kt::fun |object |enum ", ""),
-    "lib/queued-message.mjs": ("DONE", "Projection.kt::noticeKind", ""),
+    "lib/queued-message.mjs": ("DONE", "Projection.kt::val isPeer: Boolean get", ""),
     "lib/session-list-visibility.mjs": ("DONE", "ServerMessage.kt::hiddenAgentSessionCount", ""),
     "lib/queue-wait.mjs (+events.mjs runningToolIds, liveBackgroundTaskCount)": ("DONE", "QueueWait.kt::fun |object ", ""),
     "lib/claude-account-plan.mjs": ("DONE", "ClaudeAccountsModel.kt::[Pp]lan", ""),
@@ -270,11 +319,26 @@ PROTO_LANE = {
     "stop-background": "L5", "stop_background_result": "L5", "restart-engine": "L5", "restart_engine_result": "L5",
     "session-fork-again": "L4", "side-chat-open": "L4", "side-chat-keep": "L4", "side-chat-close": "L4",
     "set-approval-rules": "L6",
+    "approval": "L6", "approval_resolved": "L6",  # server frames with no consumer (else -> Unit): L6 takes the approval consumers
+    "acp-agents": "L7", "set-acp-agents": "L7",
+}
+# hand rulings: (kind, type) -> (status, evidence, lane)
+PROTO_OVERRIDE = {
+    # web does nothing with it either (use-tether.ts:1547 "Nothing else to do"); Android's liveness is the socket ping
+    ("server-msg", "pong"): ("DONE", "core/net/client/RealTetherClient.kt:3756 `is ServerMessage.Pong -> Unit` (deliberate no-op, same as web use-tether.ts:1547)", ""),
+    ("client-msg", "set-tool-approval"): ("N/A", "n/a: Reasonix retired in web v0.2.10 (lead ruling); the Android sender ClientMessage.kt SetToolApproval is inert", ""),
 }
 CLIENT_CLASS_RX = re.compile(r"\b(?:data class|class|object)\s+(\w+)")
 
 
 def judge_protocol(kind, t):
+    if (kind, t) in PROTO_OVERRIDE:
+        st, ev, _lane = PROTO_OVERRIDE[(kind, t)]
+        return st, ev
+    return _judge_protocol(kind, t)
+
+
+def _judge_protocol(kind, t):
     """client-msg: sender `frame("t")` in ClientMessage.kt + a call site; server-msg: decoder + a consumer;
     event: a fold branch. Returns (status, evidence)."""
     proto = ROOT / "core/protocol/src/main/java/com/tether/app/protocol"
@@ -290,7 +354,7 @@ def judge_protocol(kind, t):
         if send is None:
             return "MISSING", f"none: no sender frame(\"{t}\") in ClientMessage.kt"
         cls = next((CLIENT_CLASS_RX.search(ls[k])[1] for k in range(send, 0, -1) if CLIENT_CLASS_RX.search(ls[k])), None)
-        use = refs(cls, {"ClientMessage.kt"}) if cls else None
+        use = client_use(cls) if cls else None
         if use:
             return "DONE", f"ClientMessage.kt:{send + 1} sender {cls}; used {use}"
         return "PARTIAL", f"ClientMessage.kt:{send + 1} sender {cls} (no app call site)"
@@ -302,10 +366,10 @@ def judge_protocol(kind, t):
             return "MISSING", f"none: no decoder for \"{t}\" in ServerMessage.kt"
         m = re.search(r"ServerMessage\.(\w+)", "\n".join(ls[dec:dec + 4]))
         cls = m[1] if m else None
-        use = refs(cls, {"ServerMessage.kt"}) if cls else None
+        use = server_use(cls) if cls else None
         if use:
             return "DONE", f"ServerMessage.kt:{dec + 1} decode {cls}; handled {use}"
-        return "PARTIAL", f"ServerMessage.kt:{dec + 1} decode {cls} (no consumer outside the decoder)"
+        return "PARTIAL", f"ServerMessage.kt:{dec + 1} decode {cls} (no real handler: only the decoder / an else-Unit drop)"
     fold = ROOT / "core/reducer/src/main/java/com/tether/app/protocol/fold"
     rx = re.compile(r'"' + re.escape(t) + r'"')
     for f in sorted(fold.glob("*.kt")):
@@ -319,37 +383,37 @@ def judge_protocol(kind, t):
 # artifact -> (behavior, status-override or None (= DONE when the regex resolves, else MISSING), spec, lane)
 F = {
     "v144 console credentials write-only (server secrets)": ("ServerSecrets: set/clear only, never read back", None, "ServerSecretWrite.kt::class |object |fun ", ""),
-    "v145 queued_message_removed.reason + withdrawnQueueIds": ("withdrawn queue rows kept apart from flushed ones", None, "Projection.kt::withdrawnQueueIds", ""),
+    "v145 queued_message_removed.reason + withdrawnQueueIds": ("withdrawn queue rows kept apart from flushed ones", None, "FoldInteraction.kt::priorWithdrawn = state\\[\"withdrawnQueueIds", ""),
     "v145 overview console items (client_ip_ask / client_ip_warning)": ("Overview shows the client-IP ask/warning items (#258)", "PARTIAL", "Overview.kt::client_ip_ask", "L7"),
-    "v147 QueuedMessage.held / heldReason": ("held rows (hold mode) and why", None, "Projection.kt::heldReason", ""),
+    "v147 QueuedMessage.held / heldReason": ("held rows (hold mode) and why", None, "QueueWait.kt::message.held && message.heldReasonValue", ""),
     "v148 task_completed.summary / outputFile": ("task summary + output file on the task card", None, "FoldBackground.kt::outputFile|summary", ""),
-    "v149 message_session notice kind": ("one Tether session messaging another (queue notice)", None, "Projection.kt::message_session", ""),
-    "v151 handover-request.successor + handover-cancel": ("handover with different settings; stop handover", None, "ClientMessage.kt::handover-cancel", ""),
-    "v152 AgentSession.nameGenerated": ("generated-name flag on the session row", None, "Session.kt::nameGenerated", ""),
-    "v153 claudeWrapperLogPath": ("server setting: Claude wrapper log path", None, "ServerSettingsModel.kt::claudeWrapperLogPath", "unassigned"),
-    "v156 interrupt.stopBackground": ("Stop also stops background work (the Stop confirmation's checkbox)", None, "InterruptActions.kt::stopBackground = true", ""),
-    "v159 cause engine_restart": ("terminal-event cause for an engine restart", None, "NoticeModel.kt::engine_restart", ""),
-    "v161 ModelOption.supportsEffort": ("catalog row with no effort levels", None, "ServerMessage.kt::supportsEffort", ""),
-    "v162 TurnBlock.endedAt": ("tool block end instant", None, "Projection.kt::endedAt", ""),
+    "v149 message_session notice kind": ("one Tether session messaging another (queue notice)", None, "HandoverAttribution.kt::block\\[\"from\"\\] as\\? JsObj", ""),
+    "v151 handover-request.successor + handover-cancel": ("handover with different settings; stop handover", None, "RealTetherClient.kt::ClientMessage.HandoverRequest\\(sessionId, successor", ""),
+    "v152 AgentSession.nameGenerated": ("generated-name flag on the session row", None, "SidebarOrder.kt::nameGenerated\"\\] == JsBool.TRUE", ""),
+    "v153 claudeWrapperLogPath": ("server setting: Claude wrapper log path", None, "ServerSettingsModel.kt::claudeWrapperLogPath", "L6"),
+    "v156 interrupt.stopBackground": ("Stop also stops background work (the Stop confirmation's checkbox)", None, "ClientMessage.kt::if \\(stopBackground\\) put", ""),
+    "v159 cause engine_restart": ("terminal-event cause for an engine restart", None, "NoticeModel.kt::RESTART_TURN_CAUSE = ", ""),
+    "v161 ModelOption.supportsEffort": ("catalog row with no effort levels", None, "DraftForm.kt::\"supportsEffort\"\\] == JsBool.FALSE", ""),
+    "v162 TurnBlock.endedAt": ("tool block end instant (fold stores it, FoldTurn.kt:483; no tool-card UI reads block endedAt)", "PARTIAL", "FoldTurn.kt::\"endedAt\" to nonNegativeFiniteNumber\\(event\\[\"ts\"\\]\\)", "L6"),
     "v163 agentHandoverChoice": ("server setting: agent may pick model/effort on handover", None, "ServerSettingsModel.kt::agentHandoverChoice", ""),
     "v164 AgentSession.handoverChange": ("handover model/effort change on both session rows", None, "HandoverChangeModel.kt::handoverChange|class |object ", ""),
     "v167 restartResumeMessage": ("server setting: message after a restart cut a turn", None, "ServerSettingsModel.kt::restartResumeMessage", ""),
     "v168 browserAgentTools": ("server setting: browser_* tools offered to agents", None, "BrowserRuntimeSection.kt::browserAgentTools", ""),
-    "v170 provider antigravity + antigravityCommand": ("Antigravity provider and its command setting", None, "ServerSettingsModel.kt::antigravityCommand", ""),
-    "v172 ApprovalChoice.kind (allow | deny)": ("choice polarity for coloured choices", None, "ApprovalModel.kt::kind", ""),
-    "v173 SessionMetrics.planName": ("Antigravity plan tier", None, "Session.kt::planName", "unassigned"),
-    "v174 OverviewCard.subagents (Office wire)": ("up to 16 running subagents per overview card (Office view feed)", None, "Overview.kt::subagents", "L8"),
-    "v178 ToolMediaRef.width / height": ("picture display dimensions", None, "ToolMedia.kt::width", ""),
-    "v179 CompactionProjection.afterBlockId": ("compaction note's place in the transcript", None, "Projection.kt::afterBlockId", "L3"),
-    "v179 codex set-model-selection modelId null": ("Codex model Default (unpin)", None, "SessionControlsGuard.kt::set-model-selection", ""),
-    "v181 overview host memory source vm_stat": ("macOS memory reading source", None, "OverviewMetrics.kt::vm_stat", ""),
-    "v182 seen.prior": ("cold-link divider across devices", None, "ServerMessage.kt::\"prior\"", "unassigned"),
+    "v170 provider antigravity + antigravityCommand": ("Antigravity provider and its command setting", None, "EngineSettings.kt::Antigravity\\(", ""),
+    "v172 ApprovalChoice.kind (allow | deny)": ("choice polarity for coloured choices", "MISSING", "=none: ApprovalChoice (Projection.kt:257, ServerMessage.kt:821) and ApprovalChoiceView (ApprovalModel.kt:51) have no kind field; ApprovalModel.kt:653 is the turn-block kind", "L6"),
+    "v173 SessionMetrics.planName": ("Antigravity plan tier", None, "Session.kt::planName", "L6"),
+    "v174 OverviewCard.subagents (Office wire)": ("up to 16 running subagents per overview card (Office view feed)", "MISSING", "=none: Overview.kt (the overview card decoder) has 0 hits for `subagents`; the Session.kt / Inspector hits are the session's own subagent list, not the overview card field", "L8"),
+    "v178 ToolMediaRef.width / height": ("picture display dimensions", "MISSING", "=none: ToolMediaItem (ToolRenderModel.kt:136) has no width/height; the spawned-run media fold drops them (FoldBackground.kt:435-441); ToolMedia.kt:29 is only an import of widthIn", "L6"),
+    "v179 CompactionProjection.afterBlockId": ("compaction note's place in the transcript", None, "Projection.kt::afterBlockId", "L6"),
+    "v179 codex set-model-selection modelId null": ("Codex model Default (unpin)", "MISSING", "=none: SessionControl.CodexModelSelection(modelId: String, ...) (SessionControlsGuard.kt:82) cannot carry a null model id; no Default/unpin row sends one (Composer.kt:661,703)", "L6"),
+    "v181 overview host memory source vm_stat": ("macOS memory reading source (vm_stat reads like meminfo; no web component reads `source`)", None, "OverviewMetrics.kt::memory = reading", ""),
+    "v182 seen.prior": ("cold-link divider across devices", None, "ServerMessage.kt::\"prior\"", "L6"),
     "v183 send / queue-add context (reply | selection)": ("Reply and selection-menu context on a message", "PARTIAL", "ClientMessage.kt::context", "L4"),
     "v183 AgentSession.sideChat / forkedFrom": ("side chat and fork markers on the session row", "PARTIAL", "Session.kt::sideChat", "L4"),
-    "v184 TurnProjection.contentVersion": ("turn content version", None, "Projection.kt::contentVersion", "unassigned"),
-    "v185 sessionHost / sessionHostKeepBusy removed": ("settings decode without the removed fields", None, "ServerSettingsModel.kt::ServerSetting", ""),
+    "v184 TurnProjection.contentVersion": ("turn content version", None, "Projection.kt::contentVersion", "L6"),
+    "v185 sessionHost / sessionHostKeepBusy removed": ("settings decode without the removed fields", "DONE", "=none needed: no sessionHost/sessionHostKeepBusy in main sources (0 hits), so the removal is inert; unknown keys are ignored by the decoder", ""),
     "v186 claudeTokenRotation": ("server setting: Claude CLI token refresh by Tether (Settings toggle)", None, "ServerSettingsModel.kt::claudeTokenRotation", "L6"),
-    "v187 queued_message_added.held / heldReason": ("a row born held", None, "Projection.kt::heldReason", ""),
+    "v187 queued_message_added.held / heldReason": ("a row born held", None, "QueueWait.kt::message.held && message.heldReasonValue", ""),
     "v188 promptSuggestions / promptSuggestion": ("suggested next message: setting, per-session switch, chip", None, "PromptSuggestionChip.kt::class |object |fun ", ""),
     "v189 DeepSeekKeySource narrowed (no reasonix)": ("unknown key source renders as raw text", None, "UsageAccountsModel.kt::fun deepSeekSources", ""),
     "v190 AgentSession.approvalRules + create.approvalRules (OpenCode Ask first)": ("OpenCode approval posture native | ask", None, "Session.kt::approvalRules", "L6"),
@@ -359,7 +423,8 @@ F = {
 
 def judge_field(art):
     behavior, over, spec, lane = F[art]
-    specs = spec.split("|", 0) if False else [spec]
+    if spec.startswith("="):  # literal evidence for a hand-judged row (a gap proven by reading, not by a regex)
+        return over, spec[1:], lane, behavior
     # a spec may list alternatives separated by " | File.kt::" only through the regex, so resolve the first form that works
     ev = None
     for s in re.split(r"\|(?=[A-Za-z]+\.kt::)", spec):
@@ -372,4 +437,9 @@ def judge_field(art):
         return over, ev or "none", lane, behavior
     if ev:
         return "DONE", ev, "", behavior
-    return "MISSING", f"none: {spec} not found in main sources", lane or "unassigned", behavior
+    # MISSING only when the bare word has ZERO hits anywhere in main sources (not just the one file the spec names)
+    word = spec.split("::", 1)[1]
+    any_hit = [rel for rel, ls in files() if any(re.search(word, l) for l in ls)]
+    if any_hit:
+        raise SystemExit(f"field {art}: not in the named file but the word hits elsewhere {any_hit[:3]}: judge by hand")
+    return "MISSING", f"none: grep -E '{word}' = 0 hits in all main sources", lane or "unassigned", behavior
