@@ -38,7 +38,9 @@
     "mediaKind": "image",
     "mediaType": "image/png",
     "url": "/api/tool-media/e0c7fa51151aa052a8da3332dfbca5b8bd02c4176ad6dcc91bc4525c0cd000b6.png",
-    "bytes": 173
+    "bytes": 173,
+    "width": 96,
+    "height": 60
    }
   ],
   "isError": false,
@@ -79,7 +81,9 @@
       "mediaKind": "image",
       "mediaType": "image/png",
       "url": "/api/tool-media/e0c7fa51151aa052a8da3332dfbca5b8bd02c4176ad6dcc91bc4525c0cd000b6.png",
-      "bytes": 173
+      "bytes": 173,
+      "width": 96,
+      "height": 60
      }
     ]
    }

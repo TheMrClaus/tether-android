@@ -766,7 +766,7 @@ private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Mo
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            null -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) {
+            null -> Box(box.then(clickable).background(t.tintXs), contentAlignment = Alignment.Center) {
                 SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
             }
             else -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
