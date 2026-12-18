@@ -94,7 +94,8 @@ fun TetherSheetSurface(
                 .liquidGlassSurface(
                     shape = shape,
                     elevated = true,
-                    refractBackdrop = true,
+                    overlay = true,
+                    refractBackdrop = false,
                 )
                 .then(if (docked) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
         ) {

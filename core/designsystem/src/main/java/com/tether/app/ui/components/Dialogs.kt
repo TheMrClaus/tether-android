@@ -111,7 +111,8 @@ fun TetherDialogSurface(
                 .liquidGlassSurface(
                     shape = shape,
                     elevated = true,
-                    refractBackdrop = true,
+                    overlay = true,
+                    refractBackdrop = false,
                 ),
         ) {
             Column(
@@ -252,7 +253,12 @@ fun TetherTopCardDialog(
                         alpha = p
                         translationY = (p - 1f) * 4.dp.toPx()
                     }
-                    .cssSurface(RoundedCornerShape(StudioDialog.radius), t.graphite, null, StudioDialog.shadows),
+                    .liquidGlassSurface(
+                        shape = LiquidGlassShapes.dialog,
+                        elevated = true,
+                        overlay = true,
+                        refractBackdrop = false,
+                    ),
                 content = content,
             )
         }

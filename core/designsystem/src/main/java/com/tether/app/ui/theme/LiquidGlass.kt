@@ -544,6 +544,7 @@ fun Modifier.liquidGlassBackdropHost(
 fun Modifier.liquidGlassSurface(
     shape: Shape = LiquidGlassShapes.card,
     elevated: Boolean = false,
+    overlay: Boolean = false,
     focused: Boolean = false,
     accentTint: Boolean = false,
     attentionTint: Boolean = false,
@@ -552,9 +553,21 @@ fun Modifier.liquidGlassSurface(
 ): Modifier = composed {
     val palette = LocalLiquidGlassPalette.current
     val light = LocalLiquidLight.current
-    val topColor = if (elevated) palette.glassElevatedTop else palette.glassSurfaceTop
-    val midColor = if (elevated) palette.glassElevatedMid else palette.glassSurfaceMid
-    val bottomColor = if (elevated) palette.glassElevatedBottom else palette.glassSurfaceBottom
+    val topColor = when {
+        overlay -> palette.glassOverlayTop
+        elevated -> palette.glassElevatedTop
+        else -> palette.glassSurfaceTop
+    }
+    val midColor = when {
+        overlay -> palette.glassOverlayMid
+        elevated -> palette.glassElevatedMid
+        else -> palette.glassSurfaceMid
+    }
+    val bottomColor = when {
+        overlay -> palette.glassOverlayBottom
+        elevated -> palette.glassElevatedBottom
+        else -> palette.glassSurfaceBottom
+    }
     val tintColor = when {
         attentionTint -> palette.waitSoft.copy(alpha = if (palette.isDark) 0.72f else 0.88f)
         accentTint -> palette.glassAccentFill
