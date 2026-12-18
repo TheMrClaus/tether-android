@@ -448,8 +448,11 @@ internal sealed interface ActivitySegment {
     data class Group(val blockIds: List<String>) : ActivitySegment
 }
 
-/** `segmentBlocks`: consecutive groupable blocks become one group; anything else breaks it. */
-internal fun segmentBlocks(blockIds: List<String>, blockFor: (String) -> JsObj?): List<ActivitySegment> {
+/**
+ * `segmentBlocks`: consecutive groupable blocks become one group; anything else breaks it. v179 (chat-view.tsx:931-962): a block in
+ * [breakAfter] (the anchor of a compaction note) ends the group it sits in, so the note follows exactly that block.
+ */
+internal fun segmentBlocks(blockIds: List<String>, breakAfter: Set<String> = emptySet(), blockFor: (String) -> JsObj?): List<ActivitySegment> {
     val segments = ArrayList<ActivitySegment>()
     var pending = ArrayList<String>()
     fun flush() {
@@ -461,6 +464,7 @@ internal fun segmentBlocks(blockIds: List<String>, blockFor: (String) -> JsObj?)
         val block = blockFor(blockId) ?: continue
         if (isGroupableBlock(block)) {
             pending.add(blockId)
+            if (blockId in breakAfter) flush()
         } else {
             flush()
             segments.add(ActivitySegment.Single(blockId))

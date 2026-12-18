@@ -45,7 +45,7 @@ class AccountUsageFramesTest {
     @Test
     fun aNewerFrameMovesTheRowAndAnOlderOneDoesNot() {
         val entry = accounts.claude[0]
-        val moved = AccountUsageFrames.merge(entry, frame("claude", "default", "r2", 2000, 61))
+        val moved = AccountUsageFrames.merge(entry, frame("claude", "default", "r2", 2000, 61), NOW)
         assertEquals(61.0, moved.windows!!.fiveHour!!.usedPercent!!, 0.0)
         assertEquals(2000.0, moved.at!!, 0.0)
         assertEquals("r2", moved.readingId)
@@ -53,14 +53,47 @@ class AccountUsageFramesTest {
         assertEquals(true, moved.rateLimited)
         assertEquals("Host default", moved.label)
         assertEquals("the throttle state is the entry's", true, moved.throttledByGuard)
-        assertSame("an older reading changes nothing", entry, AccountUsageFrames.merge(entry, frame("claude", "default", "r0", 500, 5)))
-        assertSame("the same reading changes nothing", entry, AccountUsageFrames.merge(entry, frame("claude", "default", "r1", 1000, 5)))
-        val sameStamp = AccountUsageFrames.merge(entry, frame("claude", "default", "r1b", 1000, 70))
+        assertSame("an older reading changes nothing", entry, AccountUsageFrames.merge(entry, frame("claude", "default", "r0", 500, 5), NOW))
+        assertSame("the same reading changes nothing", entry, AccountUsageFrames.merge(entry, frame("claude", "default", "r1", 1000, 5), NOW))
+        val sameStamp = AccountUsageFrames.merge(entry, frame("claude", "default", "r1b", 1000, 70), NOW)
         assertEquals("the same stamp with another reading id moves it", 70.0, sameStamp.windows!!.fiveHour!!.usedPercent!!, 0.0)
-        val reset = AccountUsageFrames.merge(entry, ServerMessage.parse(
-            """{"type":"account-usage","provider":"claude","id":"default","readingId":"r3","at":3000,"source":"http","rateLimited":false,"windows":null}""",
-        ) as ServerMessage.AccountUsage)
+        val reset = AccountUsageFrames.merge(entry, NOW_FRAME_NULL, NOW)
         assertNull("null windows: every window has reset", reset.windows)
+    }
+
+    private val NOW = 5000.0
+    private val NOW_FRAME_NULL get() = ServerMessage.parse(
+        """{"type":"account-usage","provider":"claude","id":"default","readingId":"r3","at":3000,"source":"http","rateLimited":false,"windows":null}""",
+    ) as ServerMessage.AccountUsage
+
+    /** ta-mys3 (lib/account-usage-view.ts:33-45, :69-76): a window whose resetsAt has passed is not kept, even without a frame. */
+    @Test
+    fun anExpiredWindowIsDroppedAtMergeAndAllExpiredIsNull() {
+        val payload = UsageJson.accounts(
+            FixedRouteHttp.parseObject(
+                """{"generatedAt":5000,"claude":[{"id":"default","label":"H","isDefault":true,"managed":false,"at":1000,
+                   "windows":{"fiveHour":{"usedPercent":42,"windowMinutes":300,"resetsAt":4000},"weekly":{"usedPercent":7,"windowMinutes":10080,"resetsAt":9000}}},
+                   {"id":"b","label":"B","isDefault":false,"managed":true,"at":1000,"windows":{"fiveHour":{"usedPercent":1,"windowMinutes":300,"resetsAt":5000}}}],"codex":[]}""",
+            )!!,
+        )!!
+        val merged = AccountUsageFrames.merge(payload, emptyMap(), 5000.0)
+        assertNull("resetsAt <= now is expired", merged.claude[0].windows!!.fiveHour)
+        assertEquals(7.0, merged.claude[0].windows!!.weekly!!.usedPercent!!, 0.0)
+        assertNull("none left: null windows", merged.claude[1].windows)
+    }
+
+    /** ta-mys3: the frame's fractional `at` is kept (an older-looking same reading is not mistaken for newer) and cooldownUntil rides into the row. */
+    @Test
+    fun aFractionalStampIsKeptAndTheCooldownIsCarried() {
+        val f = ServerMessage.parse(
+            """{"type":"account-usage","provider":"claude","id":"default","readingId":"r1","at":1000.6,"rateLimited":true,"cooldownUntil":8000.5,
+               "windows":{"fiveHour":{"usedPercent":50,"windowMinutes":300,"resetsAt":9000000}}}""",
+        ) as ServerMessage.AccountUsage
+        assertEquals(1000.6, f.at, 0.0)
+        val moved = AccountUsageFrames.merge(accounts.claude[0], f, NOW)
+        assertEquals(1000.6, moved.at!!, 0.0)
+        assertEquals(8000.5, moved.cooldownUntil!!, 0.0)
+        assertEquals(50.0, moved.windows!!.fiveHour!!.usedPercent!!, 0.0)
     }
 
     /** usage-accounts-dialog.tsx `mergeAccountUsageFrames`: each row by its own key; a Codex profile has no frame. */
@@ -71,7 +104,7 @@ class AccountUsageFramesTest {
             frame("codex", "default", "c2", 2000, 30),
             frame("codex", "prof-1", "p2", 2000, 99),
         ).fold(emptyMap<String, ServerMessage.AccountUsage>(), AccountUsageFrames::hold)
-        val merged = AccountUsageFrames.merge(accounts, frames)
+        val merged = AccountUsageFrames.merge(accounts, frames, NOW)
         assertEquals(42.0, merged.claude[0].windows!!.fiveHour!!.usedPercent!!, 0.0)
         assertEquals(55.0, merged.claude[1].windows!!.fiveHour!!.usedPercent!!, 0.0)
         assertEquals(30.0, merged.codex[0].windows!!.fiveHour!!.usedPercent!!, 0.0)

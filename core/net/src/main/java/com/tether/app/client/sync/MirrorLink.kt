@@ -34,7 +34,7 @@ const val REDUCER_CORPUS_SHA = "dc1bc720441ad1f129a7cc92fe5a9513eb2d76ea"
  * ta-m7ef: the protocol the vendored REDUCER corpus (and so the fold) models: 19c56e25, v152 (ta-d3tj.10, R1: the fold now
  * writes sessionErrors / errorAt / endedAt, clears lastError at turn start, folds withdrawnQueueIds, queued held and peer
  * sender, task reopen/terminal dedupe and summary/outputFile, the spawned-run summary and the pi-dialog replace). The app's
- * TARGET_PROTOCOL_VERSION stays 143 until ta-d3tj.7. The bump clears the cursors of local checkpoints, which re-base from
+ * TARGET_PROTOCOL_VERSION is 191 (L6 R2; the hello advertises it). The bump clears the cursors of local checkpoints, which re-base from
  * the server. A change to the fold bumps this, with the corpus.
  */
 const val REDUCER_PROTOCOL_VERSION = 155

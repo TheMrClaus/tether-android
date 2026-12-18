@@ -114,7 +114,13 @@ sealed interface ServerMessage {
         val continuations: List<JsonObject>,
     ) : ServerMessage
 
-    data class Seen(val historyId: String, val seenAt: Long) : ServerMessage
+    /**
+     * v182: [prior] is set only on the server's answer to this socket's own `mark-seen` (the server's mark for [historyId] just before
+     * that write, 0 when none). The web feeds it to its in-transcript "New since you left" divider (lib/new-since-divider.ts); this app
+     * has no such divider (its "since you left" is the sidebar's turn count, which max-merges [seenAt] and is unchanged), so it is
+     * decoded and kept, not consumed.
+     */
+    data class Seen(val historyId: String, val seenAt: Long, val prior: Long? = null) : ServerMessage
 
     data class SearchResults(val cwd: String, val query: String, val hits: List<SearchHit>) : ServerMessage
 
@@ -477,10 +483,10 @@ sealed interface ServerMessage {
         val provider: String,
         val id: String,
         val readingId: String,
-        val at: Long,
+        val at: Double,
         val source: String? = null,
         val rateLimited: Boolean = false,
-        val cooldownUntil: Long? = null,
+        val cooldownUntil: Double? = null,
         val windows: JsonObject? = null,
     ) : ServerMessage
 
@@ -916,7 +922,7 @@ private object ServerDecoders {
         },
         "session-order" to { r -> ServerMessage.SessionOrder(r.str("cwd"), r.strList("order")) },
         "scheduled-actions" to { r -> ServerMessage.ScheduledActions(r.objList("schedules"), r.objList("continuations")) },
-        "seen" to { r -> ServerMessage.Seen(r.str("historyId"), r.long("seenAt")) },
+        "seen" to { r -> ServerMessage.Seen(r.str("historyId"), r.long("seenAt"), r.o.long("prior")) },
         "search-results" to { r ->
             ServerMessage.SearchResults(r.str("cwd"), r.str("query"), r.list("hits", SearchHit.serializer()))
         },
@@ -1157,10 +1163,10 @@ private object ServerDecoders {
                 provider = r.str("provider"),
                 id = r.str("id"),
                 readingId = r.str("readingId"),
-                at = r.long("at"),
+                at = r.double("at"),
                 source = r.o.str("source"),
                 rateLimited = r.o.boolTrue("rateLimited"),
-                cooldownUntil = r.o.long("cooldownUntil"),
+                cooldownUntil = r.o.num("cooldownUntil"),
                 windows = r.o.obj("windows"),
             )
         },

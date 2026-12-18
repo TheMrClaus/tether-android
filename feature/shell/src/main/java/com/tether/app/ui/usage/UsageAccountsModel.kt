@@ -142,9 +142,13 @@ object UsageAccountsModel {
                     else "Asked Anthropic moments ago — try again in ${secs}s"
                     ) to NoteTone.Throttled
             }
-            at != null && (stale || entry.rateLimited) ->
-                "${if (entry.rateLimited) "Rate-limited on refresh — " else ""}showing last reading${if (stale) " as of ${lastReadingAge(at, generatedAt, env)}" else ""}" to NoteTone.Stale
-            at != null && label != null -> "Updated ${lastReadingAge(at, generatedAt, env)} · $label" to NoteTone.Fresh
+            at != null && stale ->
+                "${if (entry.rateLimited) "Rate-limited on refresh — " else ""}showing last reading as of ${lastReadingAge(at, generatedAt, env)}" to NoteTone.Stale
+            // GH #346 (usage-accounts-dialog.tsx:321-325, accountUsageUpdatedNote): "Updated 3m ago · live session", and " · rate-limited"
+            // while the account's 429 cooldown shows; the line appears with a source label or the cooldown mark.
+            at != null && (label != null || entry.rateLimited) ->
+                "Updated ${lastReadingAge(at, generatedAt, env)}${if (label != null) " · $label" else ""}${if (entry.rateLimited) " · rate-limited" else ""}" to
+                    (if (entry.rateLimited) NoteTone.Stale else NoteTone.Fresh)
             else -> null
         }
     }
@@ -232,7 +236,7 @@ class UsageAccountsState(
     private var fetched by mutableStateOf<AccountsUsage?>(null)
 
     val data: AccountsUsage?
-        get() = fetched?.let { AccountUsageFrames.merge(it, frames()) }
+        get() = fetched?.let { AccountUsageFrames.merge(it, frames(), System.currentTimeMillis().toDouble()) }
     var error by mutableStateOf("")
         private set
     var loading by mutableStateOf(false)

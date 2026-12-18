@@ -174,6 +174,8 @@ data class AccountUsage(
     val resetCredits: CodexResetCredits?,
     /** v191 (GH #346): the reading's identity (equals the `account-usage` frame's), null from an older server. */
     val readingId: String? = null,
+    /** v191 (GH #346): until when the account's 429 cooldown holds (epoch ms), carried from a frame as the web's merge does; null = none. */
+    val cooldownUntil: Double? = null,
 )
 
 /** `DeepSeekBalanceLine`: decimal strings as sent (raw server text, bounded). */
@@ -224,29 +226,39 @@ object AccountUsageFrames {
      * replaces the reading (windows, stamp, source, rate-limited mark, reading id); the entry's identity and metadata
      * (label, grants, throttle state) stay. An older frame changes nothing.
      */
-    fun merge(entry: AccountUsage, frame: ServerMessage.AccountUsage?): AccountUsage {
-        if (frame == null) return entry
+    fun merge(entry: AccountUsage, frame: ServerMessage.AccountUsage?, now: Double): AccountUsage {
         val entryAt = entry.at ?: 0.0
-        val at = frame.at.toDouble()
-        val newer = at > entryAt || (at == entryAt && frame.readingId != entry.readingId)
-        if (!newer) return entry
-        return entry.copy(
-            windows = frame.windows?.let(UsageJson::windows),
-            at = at,
-            source = frame.source,
-            rateLimited = frame.rateLimited,
-            readingId = frame.readingId,
-        )
+        val newer = frame != null && (frame.at > entryAt || (frame.at == entryAt && frame.readingId != entry.readingId))
+        val held = if (frame != null && newer) {
+            entry.copy(
+                windows = frame.windows?.let(UsageJson::windows),
+                at = frame.at,
+                source = frame.source,
+                rateLimited = frame.rateLimited,
+                readingId = frame.readingId,
+                cooldownUntil = frame.cooldownUntil,
+            )
+        } else entry
+        // lib/account-usage-view.ts: expired windows are dropped at `now` either way.
+        val windows = dropExpiredWindows(held.windows, now)
+        return if (windows === held.windows) held else held.copy(windows = windows)
     }
 
-    /** `mergeAccountUsageFrames`: every Claude row, and Codex's default login only (a Codex profile home has no frame). */
-    fun merge(payload: AccountsUsage, frames: Map<String, ServerMessage.AccountUsage>): AccountsUsage {
-        if (frames.isEmpty()) return payload
-        return payload.copy(
-            claude = payload.claude.map { merge(it, frames[key("claude", it.id)]) },
-            codex = payload.codex.map { if (it.id == "default") merge(it, frames[key("codex", it.id)]) else it },
-        )
+    /** lib/account-usage-view.ts `dropExpiredWindows`: a window whose `resetsAt` has passed is gone; null when none is left. */
+    fun dropExpiredWindows(windows: AccountWindows?, now: Double): AccountWindows? {
+        if (windows == null) return null
+        fun live(w: AccountWindow?): AccountWindow? = w?.takeIf { val r = it.resetsAt; !(r != null && r.isFinite() && r <= now) }
+        val out = AccountWindows(live(windows.fiveHour), live(windows.weekly), live(windows.fable), windows.other.filter { live(it) != null })
+        if (out == windows) return windows
+        return if (out.fiveHour == null && out.weekly == null && out.fable == null && out.other.isEmpty()) null else out
     }
+
+    /** `mergeAccountUsageFrames`: every Claude row, and Codex's default login only (a Codex profile home has no frame); expired windows dropped at [now]. */
+    fun merge(payload: AccountsUsage, frames: Map<String, ServerMessage.AccountUsage>, now: Double = payload.generatedAt): AccountsUsage =
+        payload.copy(
+            claude = payload.claude.map { merge(it, frames[key("claude", it.id)], now) },
+            codex = payload.codex.map { if (it.id == "default") merge(it, frames[key("codex", it.id)], now) else it },
+        )
 }
 
 /** usage-accounts-dialog.tsx `AccountsUsagePayload`. */
@@ -471,6 +483,7 @@ object UsageJson {
             tokenExpired = truthy(o["tokenExpired"]),
             throttledByGuard = truthy(o["throttledByGuard"]),
             retryAfter = finite(o["retryAfter"]),
+            cooldownUntil = finite(o["cooldownUntil"]),
             resetGrants = (o["resetGrants"] as? JsonObject)?.let { g ->
                 ClaudeResetGrantsReading(
                     summary = g["grants"] as? JsonObject,
