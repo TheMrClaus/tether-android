@@ -75,6 +75,8 @@ object ShellTags {
     const val ToolsMenuKey = "shell-tools"
     const val ToolsMenu = "shell-tools-menu"
     const val MenuFiles = "shell-menu-files"
+    const val MenuVersion = "shell-menu-version"
+    const val UpdateDot = "shell-update-dot"
     const val MenuAccounts = "shell-menu-accounts"
     const val WarningBadge = "shell-warning-badge"
     fun nav(destination: TopBarDestination) = "shell-nav:${destination.name.lowercase()}"

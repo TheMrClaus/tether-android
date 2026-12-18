@@ -145,7 +145,10 @@ class ServerUpdateHttpTest {
         server.enqueue(MockResponse().setResponseCode(401).setHeader("Content-Type", json).setBody("""{"error":"Unauthorized"}"""))
         assertEquals(UpdateReply.SignedOut, update.document(origin))
         server.enqueue(MockResponse().setResponseCode(403).setHeader("Content-Type", "text/html").setBody("<html>sign in</html>"))
-        assertTrue(update.document(origin) is UpdateReply.Refused)
+        val gateway = update.document(origin) as UpdateReply.Refused
+        // au-dx: names the path to exempt, like the GitHub, Overview and ToolMedia screens; never "Sign in again".
+        assertEquals("A sign-in gateway answered instead of Tether; exempt /api/update for the app", gateway.text)
+        assertEquals("A sign-in gateway answered instead of Tether; exempt /api/update for the app", ServerUpdateCopy.refusedSentence(gateway.text))
         server.enqueue(MockResponse().setResponseCode(502).setHeader("Content-Type", "text/html").setBody("bad gateway"))
         assertEquals(UpdateReply.Failed(502), update.document(origin))
     }

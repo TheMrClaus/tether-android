@@ -113,7 +113,9 @@ abstract class DraftHeaderAndRowBase {
     @Test
     fun theHeaderMatchesTheSpecForItsWidthClass() {
         show()
-        assertWithin("header bar height", bounds(DraftComposerTags.Header).let { it.bottom - it.top } - 1.dp, if (card) 64.dp else 56.dp, 0.5.dp)
+        val bar = bounds(DraftComposerTags.Header).let { it.bottom - it.top } - 1.dp
+        // D1-24: the phone bar keeps the subtitle, so it is at least 56dp and grows with a large font; the card's stays 64dp.
+        if (card) assertWithin("header bar height", bar, 64.dp, 0.5.dp) else assertTrue("header bar height $bar", bar >= 55.5.dp)
     }
 
     @Test

@@ -460,12 +460,14 @@ class DraftComposerSheetBehaviourTest {
     }
 
     @Test
-    fun readinessBlocksSendWithTheWebsReasonInOrder() {
+    fun launchIsDisabledInTheWebsOrderAndNoReadinessLineIsDrawn() {
         client.workspaceRoot.value = null
         openSheet()
         fun reason(expected: String) {
-            until("readiness says \"$expected\"") { shownText(DraftComposerTags.Readiness) == expected }
+            // D1-26: the web only disables Launch; no visible reason (the model's reason is `expected`, kept for the order).
+            check(expected.isNotEmpty())
             rule.onNodeWithTag(DraftComposerTags.Send, useUnmergedTree = true).assertIsNotEnabled()
+            assertTrue("no readiness line is drawn", rule.onAllNodesWithTag("draft-readiness", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         }
         reason(READINESS_NEED_PROMPT)
         type("Hello")
@@ -484,7 +486,6 @@ class DraftComposerSheetBehaviourTest {
         assertTrue(client.creates.isEmpty())
         // The server's root arrives: ready.
         rule.runOnUiThread { client.workspaceRoot.value = DraftFixtures.ROOT }
-        awaitGone(DraftComposerTags.Readiness)
         until("Send enabled") { runCatching { rule.onNodeWithTag(DraftComposerTags.Send, useUnmergedTree = true).assertIsEnabled() }.isSuccess }
         // An unavailable harness cannot be picked from the strip.
         awaitTag(com.tether.app.ui.draft.launcher.harnessTileTag("pi"))

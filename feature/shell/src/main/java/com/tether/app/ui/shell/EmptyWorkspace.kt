@@ -63,7 +63,7 @@ data class ProviderAvailability(val label: String, val available: Boolean, val i
 
 /** What the workspace shows when no session is open (dashboard.tsx:1480-1528). */
 sealed interface EmptyStage {
-    /** "Start where the work lives." — the welcome stage. */
+    /** The welcome stage ([StudioWelcome]). */
     data class Welcome(val connected: Boolean, val providers: List<ProviderAvailability>) : EmptyStage
 
     /**
@@ -98,8 +98,10 @@ fun EmptyWorkspace(
     viewportWidth: Int = 0,
 ) {
     val t = LocalTetherTokens.current
-    if (studioWelcome != null && stage is EmptyStage.Welcome) {
-        studioWelcome(expanded)
+    if (stage is EmptyStage.Welcome) {
+        // The welcome stage is Studio's StudioWelcome and nothing else (dashboard.tsx:1721-1728); the legacy "Start where the work lives." card is gone.
+        if (studioWelcome != null) studioWelcome(expanded)
+        else StudioWelcome(stage.connected, stage.providers, onStartSession, onOpenWorkspace = {}, expanded = expanded, modifier = modifier)
         return
     }
     val type = LocalTetherTypography.current
@@ -127,13 +129,12 @@ fun EmptyWorkspace(
         EmptyInstrument()
         Spacer(Modifier.height(t.css.space2xl))
         val (title, body) = when (stage) {
-            is EmptyStage.Welcome -> "Start where the work lives." to
-                "Launch an agent in a real terminal session, then keep it close from any trusted screen."
             is EmptyStage.Reopening -> if (stage.connected) {
                 "Reopening your session." to "Loading the conversation you had open."
             } else {
                 "Reconnecting." to "Restoring the link to Tether."
             }
+            is EmptyStage.Welcome -> error("handled above")
         }
         Text(
             title,
@@ -152,23 +153,6 @@ fun EmptyWorkspace(
             // `max-width: 38ch` (Manrope's "0" advances ≈ 0.62em); on a phone the well is narrower.
             modifier = Modifier.widthIn(max = (38 * 0.95f * 16f * 0.62f).dp),
         )
-        if (stage is EmptyStage.Welcome) {
-            Spacer(Modifier.height(t.css.space2xl))
-            // `:root .empty-workspace .button-primary`: 3rem tall, 0.78rem legend.
-            TetherKey(
-                onClick = onStartSession,
-                classes = KeyClasses.ButtonPrimary,
-                label = "Start first session",
-                icon = TetherIcons.Plus,
-                iconSize = 17.dp,
-                fontSize = 12.48.sp,
-                minHeight = 48.dp,
-                enabled = stage.connected,
-                // TetherKey pads its legend `0 var(--space-lg)`; this key's rule asks `space-xl`.
-                modifier = Modifier.extraWidth((t.css.spaceXl - t.css.spaceLg) * 2).testTag(ShellTags.StartSessionKey),
-            )
-            ProviderAvailabilityRow(stage.providers)
-        }
     }
 }
 
@@ -208,52 +192,5 @@ private fun EmptyInstrument() {
             }
         }
         Icon(TetherIcons.Radio, contentDescription = null, tint = t.violet, modifier = Modifier.size(25.dp))
-    }
-}
-
-/**
- * `.provider-availability` ("Available agents"): wrapped, centred, `space-md space-lg` gaps,
- * `margin-top: space-2xl`, a `1px --line` rule with `space-lg` above the entries, mono 0.62rem /
- * 650, tracked 0.06em, uppercase. Available = `--active` dot + `--muted` legend; otherwise both
- * `--faint`. TalkBack hears "available" / "unavailable" — never the dot colour alone.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ProviderAvailabilityRow(providers: List<ProviderAvailability>) {
-    if (providers.isEmpty()) return
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    Column(
-        Modifier
-            .padding(top = t.css.space2xl)
-            .fillMaxWidth()
-            .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
-            .padding(top = t.css.spaceLg + 1.dp)
-            .semantics { contentDescription = "Available agents" },
-    ) {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(t.css.spaceLg, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(t.css.spaceMd),
-        ) {
-            providers.forEach { p ->
-                val ink = if (p.available) t.muted else t.faint
-                Row(
-                    Modifier.clearAndSetSemantics {
-                        contentDescription = p.label
-                        stateDescription = if (p.available) "available" else "unavailable"
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.4.dp),
-                ) {
-                    StatusDot(if (p.available) t.css.active else t.faint, size = 6.4.dp)
-                    Text(
-                        p.label.uppercase(),
-                        color = ink,
-                        style = cssText(type.mono, 0.62f, 650, trackingEm = 0.06f),
-                    )
-                }
-            }
-        }
     }
 }

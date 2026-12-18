@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performSemanticsAction
@@ -26,7 +27,6 @@ import com.tether.app.ui.draft.DraftFixtures
 import com.tether.app.ui.draft.DraftOptionsTags
 import com.tether.app.ui.draft.DraftSheetActions
 import com.tether.app.ui.draft.DraftSheetInputs
-import com.tether.app.ui.draft.SETUP_CONFIRM_READINESS
 import com.tether.app.ui.draft.WorktreeTags
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
@@ -57,19 +57,18 @@ class LauncherReadinessAndBusyTest : PinnedStatusBase() {
         rule.waitForIdle()
     }
 
-    @Test fun aPendingSetupConfirmationSaysWhyLaunchIsDisabledAndTheLineGoesWhenConfirmed() {
+    @Test fun aPendingSetupConfirmationDisablesLaunchAndNoReadinessLineIsDrawn() {
         val i = build(text = "go")
         host(i)
-        assertFalse("no reason while Launch is ready", exists(DraftComposerTags.Readiness))
+        assertFalse("no reason line while Launch is ready", exists("draft-readiness"))
         rule.runOnIdle { current = with(i, i.draft.copy(setupConfirmation = DraftSetupConfirmation(approval, prNumber = 42, branch = null))) }
         rule.waitForIdle()
-        assertTrue("the readiness line is shown", exists(DraftComposerTags.Readiness))
-        tagged(DraftComposerTags.Readiness).assertTextEquals(SETUP_CONFIRM_READINESS)
-        assertEquals("Review the project's setup above to launch", SETUP_CONFIRM_READINESS)
+        // D1-26: the web only disables Launch; the app draws no reason line.
+        assertFalse("no readiness line", exists("draft-readiness"))
         tagged(DraftComposerTags.Send).assertIsNotEnabled()
         rule.runOnIdle { current = i }
         rule.waitForIdle()
-        assertFalse("the line is gone once confirmed", exists(DraftComposerTags.Readiness))
+        tagged(DraftComposerTags.Send).assertIsEnabled()
     }
 
     @Test fun theBusyLaunchCarriesTheSpinnerAndTheIdleOneDoesNot() {

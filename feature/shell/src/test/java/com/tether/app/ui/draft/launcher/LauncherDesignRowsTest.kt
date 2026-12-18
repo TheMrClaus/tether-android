@@ -426,15 +426,10 @@ class LauncherPhoneRowsTest : LauncherDesignBase() {
         assertFalse("no hint on a phone", exists(DraftComposerTags.Hint))
     }
 
-    /** DD-C1 N2 (spec §7): the readiness line is above the footer bar, under the prompt box, not inside the bar. */
-    @Test fun theReadinessLineSitsAboveTheFooterBar() {
+    /** D1-26: the web draws no readiness text; an empty message only disables Launch. */
+    @Test fun noReadinessLineIsDrawnForAnEmptyMessage() {
         showWith(build(text = ""))
-        assertTrue("an empty message is not ready", exists(DraftComposerTags.Readiness))
-        val line = bounds(DraftComposerTags.Readiness)
-        val foot = bounds(DraftComposerTags.Composer)
-        val box = bounds(DraftComposerTags.PromptBox)
-        assertTrue("above the footer bar: ${line.bottom} vs ${foot.top}", line.bottom <= foot.top + 0.5.dp)
-        assertTrue("under the prompt box: ${line.top} vs ${box.bottom}", line.top >= box.bottom - 0.5.dp)
+        assertFalse("no readiness line", exists("draft-readiness"))
     }
 
     /** p56-notes (:18): the one 12dp gap between the options and the prompt box is the scroll's own bottom padding, not two gaps. */

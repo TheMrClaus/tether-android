@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import com.tether.app.ui.icons.ProviderTile
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ object LauncherBlockTags {
     const val Head = "launcher-block-head"
     const val ModelPanel = "launcher-model-panel"
     const val ModelTrigger = "launcher-model-trigger"
+    const val ModelLogo = "launcher-model-logo"
     const val EffortPanel = "launcher-effort-panel"
     const val StripPlaceholder = "launcher-strip-placeholder"
 }
@@ -137,6 +139,8 @@ internal fun LauncherModelPanel(
     triggerTag: String = LauncherBlockTags.ModelTrigger,
     /** The tablet's layout (spec section 2): the Model panel and the Effort panel side by side, 4 : 3, 16dp apart. */
     sideBySide: Boolean = false,
+    /** The picked harness' provider id: its logo leads the chip (draft-composer.tsx:477 ModelSelector chip). */
+    provider: String? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -167,10 +171,9 @@ internal fun LauncherModelPanel(
         Row(
             Modifier
                 .fillMaxWidth()
+                // `.launcher-model-chip` (app/launcher-frame.css:55-71): borderless, transparent, min 2rem; the 44dp target stays.
                 .defaultMinSize(minHeight = TetherDimens.touchTargetDp)
                 .focusRing(focused, tshape, t.accent)
-                .background(t.graphiteRaised, tshape)
-                .border(1.dp, t.line, tshape)
                 .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpenBrowser)
                 .semantics {
                     contentDescription = "Choose provider and model, $modelLabel"
@@ -181,6 +184,16 @@ internal fun LauncherModelPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
+            if (provider != null) ProviderTile(
+                provider = provider,
+                modifier = Modifier.size(18.dp).testTag(LauncherBlockTags.ModelLogo),
+                fallback = provider.take(1).uppercase(),
+                shape = RoundedCornerShape(5.dp),
+                background = t.slate,
+                color = t.white,
+                markSize = 12.dp,
+                letterSize = 9.sp,
+            )
             Text(
                 modelLabel,
                 color = t.white,

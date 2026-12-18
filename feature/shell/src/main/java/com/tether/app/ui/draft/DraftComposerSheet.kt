@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -123,6 +124,7 @@ import com.tether.app.ui.draft.launcher.HarnessStrip
 import com.tether.app.ui.draft.launcher.HarnessStripPlaceholder
 import com.tether.app.ui.draft.launcher.HarnessTileUi
 import com.tether.app.ui.draft.launcher.LauncherBlockHead
+import com.tether.app.ui.draft.launcher.launcherLabelStyle
 import com.tether.app.ui.draft.launcher.LauncherCellKind
 import com.tether.app.ui.draft.launcher.LauncherModelPanel
 import com.tether.app.ui.draft.launcher.LauncherNameSpec
@@ -230,7 +232,8 @@ object DraftComposerTags {
     const val LiveRow = ModelBrowserTags.LiveRow
     const val Error = "draft-error"
     const val Notice = "draft-notice"
-    const val Readiness = "draft-readiness"
+    const val HarnessCaption = "draft-harness-caption"
+    const val PasteHint = "draft-paste-hint"
     const val SendBusy = "draft-send-busy"
     /** ta-m7ef: the setup check's "Checking what this project's setup would run…" line. */
     const val SetupChecking = "draft-setup-checking"
@@ -241,7 +244,9 @@ object DraftComposerTags {
     const val Attachments = "draft-attachments"
     const val Input = "draft-input"
     const val Attach = "draft-attach"
+    const val AttachLabel = "draft-attach-label"
     const val Send = "draft-send"
+    const val SendArrow = "draft-send-arrow"
     /** The sheet's foot (inside its padding): the sheet's bottom less this one's is the composer's bottom padding. */
     const val Composer = "draft-composer"
     /** The prompt box (the field and its attach row) and, on the expanded card, the footer's Cancel. */
@@ -290,7 +295,7 @@ internal fun draftHintFor(config: android.content.res.Configuration): String =
 private val DRAFT_BAR = 56.dp
 private val DRAFT_BAR_CARD = 64.dp
 private val ROW_WS_MAX = 208.dp
-private val DRAFT_CLOSE_KEY = 20.dp
+private val DRAFT_CLOSE_KEY = 44.dp
 private val DRAFT_CLOSE_GLYPH = 16.dp
 private val DRAFT_CLOSE_TARGET = 48.dp
 
@@ -746,7 +751,6 @@ fun DraftComposerFrame(
             // `.draft-dialog .chat-composer` (Studio) bottom: phone max(space-md, safe-area-bottom),
             // space-sm over the keyboard (the sheet already sits on it); desktop space-xl.
             // The keyboard and the nav bar are the docked sheet's: the centred card (641+) keeps space-md (ta-ny88).
-            LauncherReadiness(inputs, side)
             val bottom = when {
                 !narrow -> t.css.spaceXl
                 sheet && keyboard > 0.dp -> t.css.spaceSm
@@ -770,7 +774,8 @@ private fun DraftHeader(narrow: Boolean, card: Boolean, onClose: () -> Unit, onC
     val type = LocalTetherTypography.current
     // W34 (hu:32): `Hand over “{source name}”`, the name bidi-isolated; it wraps anywhere and clamps to 2 lines on the sheet.
     val title = if (handover != null) com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(handover.sourceName) + "\u2069") else DRAFT_TITLE
-    val subtitle = if (card) (if (handover != null) com.tether.app.client.Handover.MODE_SUBTITLE else DRAFT_SUBTITLE) else null
+    // dashboard.tsx:2938: the subtitle stays on the phone, one line, ellipsized (launcher-frame.css:394).
+    val subtitle = if (handover != null) com.tether.app.client.Handover.MODE_SUBTITLE else DRAFT_SUBTITLE
     // zIndex keeps the Close target above the options.
     Column(Modifier.zIndex(1f).background(t.graphite).testTag(DraftComposerTags.Header)) {
         Row(
@@ -804,6 +809,8 @@ private fun DraftHeader(narrow: Boolean, card: Boolean, onClose: () -> Unit, onC
                         subtitle,
                         color = t.muted,
                         style = type.body.copy(fontSize = 13.sp, lineHeight = 1.4.em),
+                        maxLines = if (card) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(DraftComposerTags.Subtitle),
                     )
                 }
@@ -841,7 +848,9 @@ private fun DraftCloseButton(onClose: () -> Unit, description: String, onTarget:
                 .size(DRAFT_CLOSE_KEY)
                 .focusRing(focused, shape, t.violet)
                 .clip(shape)
-                .background(if (pressed || hovered) t.graphiteRaised else Color.Transparent),
+                .background(if (pressed || hovered) t.graphiteRaised else Color.Transparent)
+                // `.draft-dialog-close` (app/launcher-frame.css:26,396): a 1px --border key, 2.75rem on the phone.
+                .border(1.dp, t.line, shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(TetherIcons.X, contentDescription = null, tint = if (lit) t.white else t.muted, modifier = Modifier.size(DRAFT_CLOSE_GLYPH))
@@ -877,7 +886,10 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
     Column(Modifier.pendingDim(pending), verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1 · Harness
         Column {
-            LauncherBlockHead("1 · Harness")
+            // harness-strip.tsx:26,41 `lnc-block-caption`: "N configured".
+            LauncherBlockHead("1 · Harness", caption = if (harnesses.isEmpty()) null else ({
+                Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.testTag(DraftComposerTags.HarnessCaption))
+            }))
             Box(Modifier.height(2.dp))
             if (inputs.browser.catalogPending || harnesses.isEmpty()) {
                 HarnessStripPlaceholder()
@@ -919,6 +931,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
             onEffort = actions.onSelectEffort,
             triggerTag = ModelBrowserTags.Chip,
             sideBySide = expanded,
+            provider = selected?.provider,
         )
         // The grid
         DraftSettingsGrid(inputs, actions, expanded)
@@ -1016,6 +1029,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
         options = options,
         workspacePath = SafeText.line(workspace),
         isolationLabel = isoLabel,
+        isolationOn = if (handover == null) draft.form["useWorktree"] == JsBool.TRUE else null,
         name = draft.name,
         onName = actions.onName,
         onOpen = {},
@@ -1082,30 +1096,6 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
     )
 }
 
-internal const val SETUP_CONFIRM_READINESS = "Review the project's setup above to launch"
-
-/**
- * App addition (the web only disables Send): why Launch is disabled, said in words. Spec section 7: it sits ABOVE the footer bar
- * (on the body, under the prompt box), polite; not in a handover (its well says what is missing) and not while an error shows.
- */
-@Composable
-private fun LauncherReadiness(inputs: DraftSheetInputs, side: Dp) {
-    val t = LocalTetherTokens.current
-    // The setup confirmation disables Launch with no engine reason of its own: say it (the panel is in the options above).
-    val reason = inputs.readiness.ifEmpty { if (inputs.draft.setupConfirmation != null) SETUP_CONFIRM_READINESS else "" }
-    if (inputs.draft.handover != null || inputs.draft.error.isNotEmpty() || reason.isEmpty()) return
-    Text(
-        reason,
-        color = t.muted,
-        style = LocalTetherTypography.current.body.copy(fontSize = 12.sp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = side, end = side, bottom = t.css.spaceSm)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .testTag(DraftComposerTags.Readiness),
-    )
-}
-
 /**
  * The sheet's foot (on `graphite`, a 1dp `line` hairline over it): Issues and PRs at the start and
  * Launch at the end (the expanded card adds Cancel and the long label). A handover shows its well here instead.
@@ -1145,8 +1135,8 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
         val label = when {
             draft.creating -> "Creating…"
             draft.setupChecking -> "Checking…"
-            expanded -> "Launch session →"
-            else -> "Launch →"
+            expanded -> "Launch session"
+            else -> "Launch"
         }
         val description = if (draft.creating) "Creating session…" else if (draft.setupChecking) "Checking the project's setup…" else "Launch session — start session and send"
         if (disabled) {
@@ -1171,6 +1161,8 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                         Icon(TetherIcons.Loader, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendBusy))
                     }
                     Text(label, color = t.faint, maxLines = 1, style = LocalTetherTypography.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
+                    // draft-composer.tsx:759 `<ArrowRight size={16}>` unless creating or checking.
+                    if (!draft.creating && !draft.setupChecking) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow))
                 }
             }
         } else {
@@ -1181,6 +1173,7 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                 enabled = true,
                 minHeight = 44.dp,
                 contentDescription = description,
+                trailing = { if (!draft.creating && !draft.setupChecking) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.accentInk, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow)) },
                 modifier = Modifier.widthIn(min = 88.dp).testTag(DraftComposerTags.Send),
             )
         }

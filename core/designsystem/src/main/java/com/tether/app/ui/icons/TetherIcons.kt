@@ -133,6 +133,7 @@ import com.composables.icons.lucide.SquareTerminal
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.Sun
 import com.composables.icons.lucide.Terminal
+import com.composables.icons.lucide.Tag
 import com.composables.icons.lucide.TextQuote
 import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.Trash2
@@ -314,6 +315,8 @@ object TetherIcons {
     // [byWebName] yet: the vendored web inventory (lucide-web-glyphs.txt) predates the redesign and
     // is re-baselined with the rest of the corpus by T15.8.
     val PanelLeft: ImageVector get() = Lucide.PanelLeft
+    /** The Menu's version row (topbar.tsx imports Tag; the vendored inventory predates it, T15.8). */
+    val Tag: ImageVector get() = Lucide.Tag
 
     // ta-coik.3: the attach sheet's "Take photo" row (native-only: the web reaches the camera through
     // Chrome's file-input chooser, so it imports no camera glyph).

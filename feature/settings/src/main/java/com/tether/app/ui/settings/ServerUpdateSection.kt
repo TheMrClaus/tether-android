@@ -124,6 +124,8 @@ internal fun ServerUpdateRows(
     confirming: Boolean = false,
     /** Goldens: the version window drawn open. */
     windowOpen: Boolean = false,
+    /** Goldens pin the window's clock. */
+    now: () -> Long = System::currentTimeMillis,
     modifier: Modifier = Modifier,
 ) {
     if (!state.sectionVisible) return
@@ -131,7 +133,7 @@ internal fun ServerUpdateRows(
     var window by remember { mutableStateOf(windowOpen) }
     val doc = state.doc
     val view = state.view
-    if (window) ServerVersionWindow(state, onStart = { onNoteClear(); onStart() }, onDismiss = { window = false })
+    if (window) ServerVersionWindow(state, onStart = { onNoteClear(); onStart() }, onDismiss = { window = false }, onFinish = onFinish, onDismissRun = onDismiss, now = now, onCheck = onCheck)
     SettingsSection(ServerUpdateCopy.TITLE, AnnotatedString(ServerUpdateCopy.CAPTION), narrow, modifier = modifier.testTag(ServerUpdateTags.Section)) {
         val statusRow: @Composable (String, String?, Pair<ImageVector, Color>?, (@Composable (Modifier) -> Unit)?) -> Unit = { title, caption, result, control ->
             SettingsRow(

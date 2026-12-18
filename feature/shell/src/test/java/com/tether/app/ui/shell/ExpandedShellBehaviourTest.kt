@@ -343,8 +343,8 @@ class ExpandedShellBehaviourTest : ExpandedBehaviourBase() {
     @Test fun filesNeedsASessionAndTheEmptyStageShows() {
         show(session = null, skin = TetherSkin.Studio)
         rule.onNodeWithTag(ShellTags.FilesKey).assertIsNotEnabled()
-        rule.onNodeWithTag(ShellTags.EmptyWorkspace).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Start first session").assertIsDisplayed()
+        rule.onNodeWithTag(StudioWelcomeTags.Root).assertIsDisplayed()
+        rule.onNodeWithTag(ShellTags.StartSessionKey).assertIsDisplayed()
     }
 
     /** DESIGN.md 44dp targets across the expanded chrome, including the resize handle. */

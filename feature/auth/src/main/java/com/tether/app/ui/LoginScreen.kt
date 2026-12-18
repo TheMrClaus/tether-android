@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -754,7 +755,10 @@ private fun PasswordField(
     fontFamily: FontFamily = Manrope,
     description: String = "Dashboard password",
     input: InputWellStyle? = null,
+    autoFocus: Boolean = false,
 ) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
     TetherInputWell(
         value = ui.password,
         onValueChange = ui.onPassword,
@@ -763,7 +767,7 @@ private fun PasswordField(
             // studio-login.tsx:139 `aria-invalid={passwordRefused || undefined}`.
             if (input != null && ui.passwordRefused) error(ui.error.orEmpty())
         },
-        placeholder = "Password",
+        placeholder = "",
         singleLine = true,
         enabled = !ui.busy,
         visualTransformation = PasswordVisualTransformation(),
@@ -775,8 +779,12 @@ private fun PasswordField(
         credentialRequest = ui.passkeyAutofill,
         style = input,
         invalid = input != null && ui.passwordRefused,
+        focusRequester = if (autoFocus) focus else null,
     )
 }
+
+/** studio-login.tsx:142 `autoFocus={!showPasskey && !flow.usernameRequired}`: the password line takes focus unless a passkey or a required username comes first. */
+internal fun passwordAutoFocus(ui: LoginUi): Boolean = !ui.probing && !ui.passkeyReady && !(ui.usernameShown && !ui.usernameOptional)
 
 @Composable
 private fun CodeField(ui: LoginUi, modifier: Modifier = Modifier, description: String = "Pairing code", input: InputWellStyle? = null) {
@@ -860,27 +868,18 @@ private fun Modifier.politeLiveRegion(): Modifier = semantics { liveRegion = Liv
 // ---------------------------------------------------------------------------
 
 /**
- * studio-login.module.css literals (tether 90fbb9f). "The brand panel is always cobalt, whichever
- * lighting the form panel wears": the same in both skins, and not tokens on the web either.
+ * The brand panel wears the skin's own tokens, as the web does (studio-login.module.css:22-24,36-42,
+ * 46-55: `--bg-rail` band, `--ink-strong` wordmark and heading, `--ink` story, `--ink-muted` period,
+ * caption, footer and devices, `--border-control` lines and hub edge), light with dark text.
  */
 private object StudioLoginColors {
-    /** `.brandPanel { background: #2548b8; color: #fff }`. */
-    val Cobalt = Color(0xFF2548B8)
-
-    /** `.brandPeriod`. */
-    val Period = Color(0xFFB7C8FF)
-
-    /** `.brandStory > p`, `.connection figcaption`, `.brandFooter`. */
-    val Story = Color(0xFFD3DFFF)
-
-    /** `.connectionLine`. */
-    val Line = Color(0xFF7C97E3)
-
-    /** `.connectionHub { border: 1px solid #90a8ed }`. */
-    val HubEdge = Color(0xFF90A8ED)
-
-    /** `.devices` (and `.providers > span`, which the brand tiles outrank). */
-    val Device = Color(0xFFE4ECFF)
+    val Rail: Color @Composable get() = LocalTetherTokens.current.css.bgRail
+    val Strong: Color @Composable get() = LocalTetherTokens.current.css.inkStrong
+    val Period: Color @Composable get() = LocalTetherTokens.current.css.inkMuted
+    val Story: Color @Composable get() = LocalTetherTokens.current.css.inkMuted
+    val Line: Color @Composable get() = LocalTetherTokens.current.css.borderControl
+    val HubEdge: Color @Composable get() = LocalTetherTokens.current.css.borderControl
+    val Device: Color @Composable get() = LocalTetherTokens.current.css.inkMuted
 }
 
 /** A text rule of the sign-in CSS in the UI face: [px] at 1px = 1sp, a unitless line-height as em, CSS's centred line box. */
@@ -896,6 +895,7 @@ private fun loginText(px: Float, weight: Int = 400, trackingEm: Float = 0f, line
 @Composable
 private fun StudioLogin(ui: LoginUi) {
     val t = LocalTetherTokens.current
+    val hairline = t.css.border
     // `.shell` and `.formPanel`: the canvas colour, --graphite.
     BoxWithConstraints(Modifier.fillMaxSize().background(t.graphite)) {
         // studio-login.module.css `@media (max-width: 700px)` stacks the panels (and drops the
@@ -914,7 +914,7 @@ private fun StudioLogin(ui: LoginUi) {
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     brand = {
                         StudioBrandPanel(
-                            Modifier.background(StudioLoginColors.Cobalt).padding(brandPadding),
+                            Modifier.background(StudioLoginColors.Rail).drawBehind { drawRect(hairline, topLeft = Offset(size.width - 1.dp.toPx(), 0f), size = Size(1.dp.toPx(), size.height)) }.padding(brandPadding),
                             narrowViewport = narrowViewport,
                             storySize = storySize,
                         )
@@ -927,7 +927,7 @@ private fun StudioLogin(ui: LoginUi) {
                 Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()),
             ) {
                 // `@media (max-width: 700px)`: `.brandPanel { padding: 28px }`, `.formPanel { padding: 38px 28px 26px }`.
-                StudioBrandPanel(Modifier.fillMaxWidth().background(StudioLoginColors.Cobalt).padding(28.dp), compact = true)
+                StudioBrandPanel(Modifier.fillMaxWidth().background(StudioLoginColors.Rail).drawBehind { drawRect(hairline, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }.padding(28.dp), compact = true)
                 // `.formPanel { align-items: center }` (studio-login.module.css:59, kept at most 700px):
                 // the 380px `.formContent` and the static `.formFooter` below it are centred across the panel.
                 Column(
@@ -980,7 +980,7 @@ private fun StudioColumns(viewport: Dp, modifier: Modifier, brand: @Composable (
  * transparent`, bars `#fff`; their `border-color` draws nothing on Studio's `border: 0`).
  */
 @Composable
-private fun StudioBrandMark(tile: Color, modifier: Modifier = Modifier, size: Dp = 29.6.dp) {
+private fun StudioBrandMark(tile: Color, modifier: Modifier = Modifier, size: Dp = 29.6.dp, bar: Color = Color.White) {
     Canvas(modifier.size(size)) {
         if (tile.alpha > 0f) drawRoundRect(tile, cornerRadius = CornerRadius(9.28.dp.toPx()))
         val w = 3.04.dp.toPx()
@@ -989,7 +989,7 @@ private fun StudioBrandMark(tile: Color, modifier: Modifier = Modifier, size: Dp
         val c = center
         rotate(32f, c) {
             for (d in listOf(-3.52.dp.toPx(), 5.12.dp.toPx())) {
-                drawRoundRect(Color.White, Offset(c.x - w / 2f, c.y - h / 2f + d), Size(w, h), radius)
+                drawRoundRect(bar, Offset(c.x - w / 2f, c.y - h / 2f + d), Size(w, h), radius)
             }
         }
     }
@@ -1012,13 +1012,13 @@ private fun StudioBrandPanel(modifier: Modifier, compact: Boolean = false, narro
             horizontalArrangement = Arrangement.spacedBy(11.dp),
             modifier = Modifier.semantics { contentDescription = "Tether" },
         ) {
-            StudioBrandMark(Color.Transparent)
+            StudioBrandMark(Color.Transparent, bar = StudioLoginColors.Strong)
             Text(
                 buildAnnotatedString {
                     append("Tether")
                     withStyle(SpanStyle(color = StudioLoginColors.Period)) { append(".") }
                 },
-                color = Color.White,
+                color = StudioLoginColors.Strong,
                 style = loginText(if (compact) 23f else 26f, 750, trackingEm = -0.035f, lineHeight = 1f),
             )
         }
@@ -1026,14 +1026,14 @@ private fun StudioBrandPanel(modifier: Modifier, compact: Boolean = false, narro
         Column(Modifier.padding(top = if (compact) 30.dp else 72.dp, bottom = if (compact) 4.dp else 64.dp)) {
             Text(
                 text = "Good work.\nWithin reach.",
-                color = Color.White,
+                color = StudioLoginColors.Strong,
                 style = loginText(if (compact) 36f else storySize, 650, trackingEm = -0.04f, lineHeight = if (compact) 1.09f else 1.07f),
             )
             if (!compact) {
                 Spacer(Modifier.height(26.dp))
                 Text(
                     text = "Your agents, on your machine.\nOne quiet place to keep them moving,\nfrom any screen.",
-                    color = StudioLoginColors.Story,
+                    color = LocalTetherTokens.current.css.ink,
                     style = loginText(16f, lineHeight = 1.75f),
                 )
                 ConnectionFigure(narrowViewport)
@@ -1072,7 +1072,7 @@ private fun ConnectionFigure(narrowViewport: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (provider in listOf("claude", "codex", "opencode")) {
-                ProviderTile(provider, Modifier.size(width = if (narrowViewport) 27.dp else 34.dp, height = 40.dp), color = Color.White, markSize = 22.dp)
+                ProviderTile(provider, Modifier.size(width = if (narrowViewport) 27.dp else 34.dp, height = 40.dp), color = StudioLoginColors.Device, markSize = 22.dp)
             }
             Box(Modifier.weight(1f).widthIn(min = 16.dp).padding(horizontal = lineGap).height(1.dp).background(StudioLoginColors.Line))
             Box(
@@ -1080,7 +1080,7 @@ private fun ConnectionFigure(narrowViewport: Boolean) {
                 contentAlignment = Alignment.Center,
             ) {
                 // `.connectionHub .brand-mark` (studio-login.module.css:53): 29px.
-                StudioBrandMark(Color.Transparent, size = 29.dp)
+                StudioBrandMark(Color.Transparent, size = 29.dp, bar = StudioLoginColors.Strong)
             }
             Box(Modifier.weight(1f).widthIn(min = 16.dp).padding(horizontal = lineGap).height(1.dp).background(StudioLoginColors.Line))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1187,7 +1187,7 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
                             if (ui.usernameOptional) Text(USERNAME_OPTIONAL_HINT, color = t.muted, fontFamily = Manrope, fontSize = 12.5.sp)
                         }
                     }
-                    StudioField("Password") { PasswordField(ui, Modifier.fillMaxWidth(), input = input) }
+                    StudioField("Password") { PasswordField(ui, Modifier.fillMaxWidth(), input = input, autoFocus = passwordAutoFocus(ui)) }
                     StudioSubmit(
                         label = when (ui.phase) {
                             LoginPhase.Checking -> "Checking sign-in…"

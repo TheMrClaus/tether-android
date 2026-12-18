@@ -278,6 +278,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         mutableStateOf(com.tether.app.ui.settings.RuntimeDeskRoute.Root)
     }
     // The app-level server update banner's key: Settings opens on Advanced's integrations, where the Tether server update is.
+    val serverUpdate by vm.client.serverUpdate.state.collectAsStateWithLifecycle()
+    // update-badge.tsx: the Menu's version row (and the dot) open ONE window that carries every state of the server update.
+    var updateWindowOpen by rememberSaveable { mutableStateOf(false) }
     val serverUpdateOpens by vm.client.serverUpdate.openRequests.collectAsStateWithLifecycle()
     LaunchedEffect(serverUpdateOpens) {
         if (vm.client.serverUpdate.takeOpenRequest()) {
@@ -559,7 +562,19 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute.Root
             })
         } else {
+        if (updateWindowOpen) {
+            com.tether.app.ui.settings.ServerVersionWindow(
+                state = serverUpdate,
+                onStart = { vm.client.serverUpdate.clearStartNote(); vm.client.serverUpdate.start() },
+                onDismiss = { updateWindowOpen = false },
+                onFinish = vm.client.serverUpdate::finish,
+                onDismissRun = vm.client.serverUpdate::dismiss,
+                onCheck = vm.client.serverUpdate::check,
+            )
+        }
         val topbarActions = TopbarActions(
+                update = com.tether.app.ui.update.TopbarUpdate.of(serverUpdate),
+                onOpenUpdate = { updateWindowOpen = true },
                 onOpenDrawer = {},
                 // dashboard.tsx:1264; the key is disabled without a session (fileBrowserDisabled).
                 onOpenFiles = { fileBrowser.open() },
@@ -721,6 +736,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         onNewSession = vm::openDraft,
                         onOpenWorkspace = { workspacePickerOpen = true },
                         expanded = expanded,
+                        demoUrl = com.tether.app.client.serverOrigin(configuredServer)?.let { "$it/web#demo" },
                     )
                 },
                 launching = if (!draftLaunching) null else {
