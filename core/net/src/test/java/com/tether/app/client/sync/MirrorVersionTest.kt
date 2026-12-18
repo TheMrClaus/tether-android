@@ -15,9 +15,10 @@ class MirrorVersionTest {
         assertEquals("$sha/v$REDUCER_PROTOCOL_VERSION", REDUCER_VERSION)
         // ta-d3tj.10 (R1): the reducer + helpers re-vendored at web 19c56e25 (v152); every fold hunk is ported, so no revision suffix.
         // delivery A4a: re-vendored at tether dc1bc720 (v155, delivery L1): queued_message_delivered, heldReason, queued attachments.
-        assertEquals("dc1bc720441ad1f129a7cc92fe5a9513eb2d76ea/v155", REDUCER_VERSION)
-        // The hello/advertised protocol stays 143 (ta-d3tj.7 bumps it last); the FOLD is v155's, so older checkpoints re-base.
-        assertEquals(155, REDUCER_PROTOCOL_VERSION)
+        // L6b-1: re-vendored at web 83ac0ea5 (v191, REDUCER_VERSION 10): background terminals, proposals, block ts/endedAt (ported by L6b-2/3).
+        assertEquals("83ac0ea5f9ff911ede765567dabb9204e3eeb096/v191", REDUCER_VERSION)
+        // The hello/advertised protocol stays 143 (ta-d3tj.7 bumps it last); the FOLD is v191's, so older checkpoints re-base.
+        assertEquals(191, REDUCER_PROTOCOL_VERSION)
         assertEquals(143, TARGET_PROTOCOL_VERSION)
     }
 }

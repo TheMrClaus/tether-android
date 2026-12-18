@@ -25,7 +25,8 @@ import kotlinx.coroutines.CompletableDeferred
  * PROTOCOL_VERSION is defined as TARGET, so the two cannot split again): the v133 fold keeps queued-message `origin` / `noticeKind`, so a checkpoint folded by the v132
  * port must not be reused, although the corpus did not move. T15.8: the corpus moved to 887c222.
  */
-const val REDUCER_CORPUS_SHA = "dc1bc720441ad1f129a7cc92fe5a9513eb2d76ea"
+// L6b-1: re-vendored at web 83ac0ea5 (v191); L6b-2/L6b-3 port the remaining fold classes under this same version.
+const val REDUCER_CORPUS_SHA = "83ac0ea5f9ff911ede765567dabb9204e3eeb096"
 
 /**
  * delivery A4a: the fold now folds v155's `queued_message_delivered` (steered `user:<turnId>:<queueId>` block), `heldReason` and the queued attachments
@@ -37,7 +38,7 @@ const val REDUCER_CORPUS_SHA = "dc1bc720441ad1f129a7cc92fe5a9513eb2d76ea"
  * TARGET_PROTOCOL_VERSION stays 143 until ta-d3tj.7. The bump clears the cursors of local checkpoints, which re-base from
  * the server. A change to the fold bumps this, with the corpus.
  */
-const val REDUCER_PROTOCOL_VERSION = 155
+const val REDUCER_PROTOCOL_VERSION = 191
 val REDUCER_VERSION: String = "$REDUCER_CORPUS_SHA/v$REDUCER_PROTOCOL_VERSION"
 
 /**

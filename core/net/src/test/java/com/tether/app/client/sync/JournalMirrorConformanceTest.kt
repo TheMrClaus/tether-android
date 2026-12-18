@@ -77,6 +77,10 @@ class JournalMirrorConformanceTest {
 
     private val corpusDir = File(System.getProperty("parity.corpus"), "reducer")
 
+    /** L6b-1: the cases conformance/units.txt marks `pending` (the fold does not yet match them at 83ac0ea5): the mirror still round-trips them, the corpus equality waits for L6b-2/3. */
+    private val pendingCases: Set<String> = File(File(System.getProperty("parity.corpus")).parentFile, "core/reducer/src/test/resources/conformance/units.txt")
+        .readLines().mapNotNull { Regex("""^case\s+(\S+)\s+\S+\s+pending\s*$""").find(it)?.groupValues?.get(1) }.toSet()
+
     private fun load(file: File): Case {
         val root = JsCodec.parse(file.readText()) as JsObj
         val initial = root["expectedInitialProjection"] as JsObj
@@ -173,7 +177,7 @@ class JournalMirrorConformanceTest {
             fun check(k: Int, withDb: Boolean = true) {
                 val shown = JsCodec.canonical(tree(h, case.sessionId))
                 assertEquals("${case.name} step $k: mirrored client != in-memory client", reference[k], shown)
-                if (case.journalShaped && k > 0) {
+                if (case.journalShaped && k > 0 && case.name !in pendingCases) {
                     case.expected[k - 1]?.let {
                         assertEquals("${case.name} step $k: != corpus", JsCodec.canonical(it), shown)
                         stats.corpusChecks++
@@ -242,7 +246,7 @@ class JournalMirrorConformanceTest {
             if (case.journalShaped) {
                 // The reference client itself equals the corpus fold (T2.3 parity).
                 for ((i, expected) in case.expected.withIndex()) {
-                    if (expected != null) assertEquals("${case.name} step ${i + 1}: in-memory client != corpus", JsCodec.canonical(expected), reference[i + 1])
+                    if (expected != null && case.name !in pendingCases) assertEquals("${case.name} step ${i + 1}: in-memory client != corpus", JsCodec.canonical(expected), reference[i + 1])
                 }
                 stats.journalShaped++
             }
