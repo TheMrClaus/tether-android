@@ -98,6 +98,7 @@ internal fun bubbleLook(t: TetherTokens, type: TetherTypography, user: Boolean, 
     return run {
         val padV = if (phone) 14.dp else 16.dp // agent: 0.875rem / 1rem
         val padH = if (phone) 12.dp else 16.dp // user (studio.css:411-413)
+        val r = 14.dp // 0.875rem (agent)
         if (user) {
             // studio.css:408-424: a full-width, start-aligned raised block with a strong 1dp edge (R1).
             BubbleLook(
@@ -361,7 +362,7 @@ private class IntrinsicQueryProbe(private val onQuery: () -> Unit) : androidx.co
  * with neither text nor the interrupted mark.
  */
 @Composable
-fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null, turnId: String? = null, head: AgentHead? = null) {
+internal fun AgentBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, copyText: String? = null, turnId: String? = null, head: AgentHead? = null) {
     val text = block.text.orEmpty()
     if (text.isEmpty() && block.aborted != true) return
     val t = LocalTetherTokens.current
