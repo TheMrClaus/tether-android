@@ -63,6 +63,8 @@ fun placeholderSlots(): PhoneShellSlots = PhoneShellSlots(
         Box(Modifier.fillMaxSize().background(t.graphite).testTag(ChatSlotTag))
     },
     inspector = { Box(Modifier.testTag(InspectorSlotTag)) },
+    // The menu's readouts hold the dial: a fixed clock keeps the menu goldens deterministic.
+    dial = { s -> com.tether.app.ui.statusline.SessionDial(s.startedAt, s.endedAt, active = s.status != "exited", clock = { ExpandedFixtures.Now }) },
 )
 
 fun choiceFor(skin: TetherSkin): ThemeMode = skin.mode

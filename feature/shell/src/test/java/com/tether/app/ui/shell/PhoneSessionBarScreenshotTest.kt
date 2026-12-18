@@ -36,6 +36,7 @@ class PhoneSessionBarScreenshotTest {
             drawer = base.drawer,
             chat = base.chat,
             inspector = base.inspector,
+            dial = base.dial,
             gauge = { host -> ContextGauge(com.tether.app.ui.statusline.TelemetryMetrics(contextPercent = 45.0), pressed = host.open, onClick = host.onToggle, pill = true) },
         )
     }
