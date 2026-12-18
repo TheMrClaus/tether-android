@@ -119,7 +119,6 @@ private fun PickComposer(skin: TetherSkin, width: Dp?) {
             initialDraft = "Make the hero shorter",
             tree = ComposerFixtures.idle.tree,
             controlActions = SessionControlFixtures.Recorder().actions(),
-            browser = ComposerBrowser(open = true) {},
             browserPicks = ComposerPicks(listOf(pickedShot, pickedPlain), "https://localhost:3000/", {}, {}, { _, _ -> com.tether.app.client.AttachmentSendResult.Sent }),
         )
     }

@@ -100,8 +100,8 @@ class TopbarWorkspaceTest {
             rule.waitForIdle()
             val bar = bounds(ShellTags.Topbar)
             val brand = bounds(ShellTags.Brand)
-            val cap = if (next.wide) 180f else 136f
-            assertEquals("${next.width}dp @${next.fontScale} topbar", 44f, bar.height, 0.5f)
+            val cap = if (next.wide) 180f else 144f
+            assertEquals("${next.width}dp @${next.fontScale} topbar (D1-01: the phone bar is 54dp, the wide one 44)", if (next.wide) 44f else 54f, bar.height, 0.5f)
             assertTrue("workspace control ${brand.width} in [44, $cap]", brand.width >= 43.5f && brand.width <= cap + 0.5f)
             assertTrue("workspace control is inside the bar", brand.left >= bar.left && brand.right <= bar.right)
             val actionable = buildList {

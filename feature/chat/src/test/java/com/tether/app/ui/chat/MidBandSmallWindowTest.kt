@@ -78,7 +78,7 @@ class MidBandSmallWindowTest {
             TetherTheme(choiceFor(TetherSkin.StudioDark)) {
                 val projections by client.projections.collectAsStateWithLifecycle()
                 Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.height(144.dp))
+                    Spacer(Modifier.height((144 - SWIMLANE_BAND_DP).dp)) // the chat's swimlane band (D1-30) now takes SWIMLANE_BAND_DP of the chat itself
                     Box(Modifier.fillMaxSize().testTag("mid-band-chat")) {
                         ChatScreen(vm = vm, session = session, projection = projections[session.id], workspaceRoot = "/w", prefs = prefs, showWorkspaceHeader = false)
                     }
@@ -95,13 +95,14 @@ class MidBandSmallWindowTest {
 
     @Test fun idleAt780x360TheComposerIsTheWebsAndTheTranscriptTakesTheEightDpLeft() {
         host(idle)
+        near("swimlane band (44 chip + 2 x space-xs)", SWIMLANE_BAND_DP.toDouble(), dp(bounds("subrun-lane").height) + 8f, 0.5)
         val composer = bounds(CHAT_COMPOSER_TAG)
         val transcript = bounds("chat-transcript")
         near("composer height (web 207.58 less C4)", 207.58 - c4, dp(composer.height), 1.0)
         // ta-4vun (R2): the box is max(region, 64): the region is 216 - 207.58 = 8.4 plus C4, under the floor.
         near("transcript box (the 64 dp floor over the 8.4 + C4 region)", 64.0, dp(transcript.height), 1.0)
         val (region, strip, band) = band(transcript, composer)
-        near("region (216 - 207.58 = 8.4, plus C4)", 8.4 + c4, region.toFloat(), 1.0)
+        near("region (216 - 207.58 = 8.4, plus C4)", 8.4 + c4, region.toFloat(), 2.0) // D1-30: the swimlane band rounds to 52.19 dp, so the tolerance is 2
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
         near("trigger height (the 36 pill row)", 36.0, dp(bounds("session-settings-trigger").height), 0.5)
         rule.onNodeWithTag(CHAT_COMPOSER_TAG).captureRoboImage(

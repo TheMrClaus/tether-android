@@ -204,7 +204,8 @@ class MainShellHandoverTest {
         host(client)
         openMenuThenRow()
         rule.onNodeWithText(Handover.STOP_LABEL).assertExists()
-        rule.onNodeWithText(Handover.STOP_EFFECT).assertExists()
+        // topbar.tsx / dashboard.tsx:2382: the phone menu row carries the stage line as its hint only; the desktop popover's "Nothing goes to a new session" line is not there.
+        rule.onAllNodesWithText(Handover.STOP_EFFECT).assertCountEquals(0)
         rule.onNodeWithTag(ShellTags.HandoverRow).performClick()
         rule.waitForIdle()
         assertEquals(listOf("s1"), client.handoverCancels.map { it.first })

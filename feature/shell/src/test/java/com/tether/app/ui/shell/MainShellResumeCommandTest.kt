@@ -7,7 +7,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,7 +40,6 @@ class MainShellResumeCommandTest {
     private companion object {
         const val ID = "s1"
         const val COMMAND = "cd -- /srv/app && CLAUDE_CONFIG_DIR=/home/x/.claude claude --resume 3f2a9c1e-77aa-4b0d-9d21-5c6f0e8b1a42"
-        const val IDLE_NAME = "Copy the command to resume this session in a terminal"
         const val COPIED = "Copied resume command"
     }
 
@@ -72,18 +70,18 @@ class MainShellResumeCommandTest {
     @Test fun shownWhenTheSessionCarriesAResumeCommand() {
         host(COMMAND)
         rule.onNodeWithTag(ShellTags.ResumeCommandKey).assertIsDisplayed()
-        rule.onNodeWithContentDescription(IDLE_NAME).assertIsDisplayed()
         // The phone's legend (workspace-header.tsx:60-62); the working directory and the id keep their keys.
-        rule.onNodeWithText("Tap to copy resume command", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Copy working directory").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Copy this session's Tether id").assertIsDisplayed()
+        // D1-02 (topbar.tsx:466-531): the phone's one menu has the labelled rows only; no "Tap to copy" legend.
+        rule.onNodeWithText("Copy resume command", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Copy working directory", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Copy Tether id", useUnmergedTree = true).assertIsDisplayed()
     }
 
     /** ta-coik.64: a command with an NBSP, a zero-width space and a bidi override is copied byte for byte, no second step. */
     @Test fun aCommandWithHiddenCharactersIsCopiedExactly() {
         val hostile = "cd -- /srv/ap\u200Bp\u00A0x && claude --resume ${"\u202E"}abc"
         host(hostile)
-        rule.onNodeWithContentDescription(IDLE_NAME).performClick()
+        rule.onNodeWithTag(ShellTags.ResumeCommandKey).performClick()
         rule.waitForIdle()
         assertEquals(hostile, clip())
     }
@@ -91,24 +89,23 @@ class MainShellResumeCommandTest {
     @Test fun hiddenWhenTheSessionHasNoResumeCommand() {
         host(null)
         rule.onNodeWithTag(ShellTags.ResumeCommandKey).assertDoesNotExist()
-        rule.onNodeWithContentDescription(IDLE_NAME).assertDoesNotExist()
-        rule.onNodeWithContentDescription("Copy working directory").assertIsDisplayed()
+        rule.onNodeWithText("Copy resume command", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Copy working directory", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun tappingCopiesTheExactCommandAndTheLabelFlipsThenReverts() {
         rule.mainClock.autoAdvance = true
         host(COMMAND)
-        rule.onNodeWithContentDescription(IDLE_NAME).performClick()
+        rule.onNodeWithTag(ShellTags.ResumeCommandKey).performClick()
         rule.waitForIdle()
         assertEquals(COMMAND, clip())
         rule.onNodeWithTag(COPY_NOTICE_TAG).assertDoesNotExist()
-        rule.onNodeWithContentDescription(COPIED).assertIsDisplayed()
         rule.onNodeWithText(COPIED, useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription(IDLE_NAME).assertDoesNotExist()
+        rule.onNodeWithText("Copy resume command", useUnmergedTree = true).assertDoesNotExist()
         // 1.5 s later it is the idle control again (dashboard.tsx copyResumeCommand).
         rule.mainClock.advanceTimeBy(2_000)
         rule.waitForIdle()
-        rule.onNodeWithContentDescription(IDLE_NAME).assertIsDisplayed()
+        rule.onNodeWithText("Copy resume command", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun theTooltipNamesTheExactCommandAndTheEndFirstNote() {

@@ -275,8 +275,8 @@ class PhoneShellBehaviourTest {
     private fun assertTouchTargets() {
         val min = with(rule.density) { 44.dp.toPx() } - 0.5f
         val nodes = allClickable(rule.onNodeWithTag(ShellTags.Shell).fetchSemanticsNode())
-        // T15.4: the empty phone bar holds five controls (drawer key, brand, Settings, menu, start).
-        assertTrue("found clickables", nodes.size > 4)
+        // T15.4: the empty phone bar holds five controls; D1-01: the session bar holds three (drawer key, gauge pill, `⋯`).
+        assertTrue("found clickables", nodes.size > 2)
         for (node in nodes) {
             val b = node.touchBoundsInRoot
             assertTrue("${describe(node)} touch ${b.width}x${b.height}px < 44dp", b.width >= min && b.height >= min)

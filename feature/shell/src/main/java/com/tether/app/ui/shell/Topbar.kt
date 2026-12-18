@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -333,7 +334,7 @@ fun TetherTopbar(
                     ConnectionReadout(state.link, showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN)
                 }
                 // D1-06 (topbar.tsx:421-423, topbar.module.css 160-177, 544): the one filled control on the bar.
-                actions.onNewSession?.let { NewSessionKey(wide = wide, onClick = it) }
+                if (session == null) actions.onNewSession?.let { NewSessionKey(wide = wide, onClick = it) } // topbar.tsx:421 `onNewSession && !sessionBar`
                 if (wide) {
                     // `.divider`: 1px × 1.75rem `--line`, `margin: 0 0.25rem`; hidden narrow.
                     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(28.dp).drawBehind { drawRect(t.line) })
@@ -1013,9 +1014,9 @@ internal fun NewSessionKey(wide: Boolean, onClick: () -> Unit, modifier: Modifie
             .clearAndSetSemantics {
                 contentDescription = "New session"
                 role = Role.Button
+                testTag = ShellTags.NewSession
             }
-            .padding(horizontal = if (wide) 13.6.dp else 12.dp)
-            .testTag(ShellTags.NewSession),
+            .padding(horizontal = if (wide) 13.6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.6.dp, Alignment.CenterHorizontally),
     ) {
