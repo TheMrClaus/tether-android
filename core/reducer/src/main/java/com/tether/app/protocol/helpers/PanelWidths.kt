@@ -20,10 +20,18 @@ object PanelWidths {
     val PANEL_WIDTH_LIMITS: Map<String, Limits> = linkedMapOf(
         "rail" to Limits(minRem = 14.0, maxRem = 30.0, maxVw = 40.0),
         "inspector" to Limits(minRem = 13.0, maxRem = 28.0, maxVw = 35.0),
+        // lib/panel-widths.ts (83ac0ea5): the docked browser pane and the docked side chat (>= 80rem).
+        "browser" to Limits(minRem = 20.0, maxRem = 60.0, maxVw = 50.0),
+        "side-chat" to Limits(minRem = 22.0, maxRem = 40.0, maxVw = 50.0),
     )
 
     // lib/panel-widths.mjs:36
-    val PANEL_WIDTH_VARS: Map<String, String> = linkedMapOf("rail" to "--rail-width", "inspector" to "--inspector-width")
+    val PANEL_WIDTH_VARS: Map<String, String> = linkedMapOf(
+        "rail" to "--rail-width",
+        "inspector" to "--inspector-width",
+        "browser" to "--browser-width",
+        "side-chat" to "--side-chat-width",
+    )
 
     // lib/panel-widths.mjs:42
     const val PANEL_WIDTH_STEP_PX = 16

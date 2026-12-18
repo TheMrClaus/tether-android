@@ -114,6 +114,8 @@ fun initialSessionState(args: JsObj): JsObj = JsObj.of(
     "dismissedNotices" to JsArr.EMPTY,
     "backgroundCommands" to JsArr.EMPTY,
     "backgroundTasks" to JsArr.EMPTY,
+    // events.ts:932 (v156): the live background-terminal count, 0 until background_terminals_changed.
+    "backgroundTerminals" to JsNum(0.0),
     "spawnedRuns" to JsArr.EMPTY,
     "spawnedRunKeys" to JsArr.EMPTY,
     "turnOrder" to JsArr.EMPTY,

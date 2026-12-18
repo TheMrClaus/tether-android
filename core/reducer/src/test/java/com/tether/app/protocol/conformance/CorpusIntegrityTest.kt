@@ -16,9 +16,9 @@ class CorpusIntegrityTest {
     private val files = (manifest["files"] as JsArr).map { it as JsObj }
 
     @Test
-    fun protocolVersionIs155() {
-        // ta-d3tj.10 (R1): the reducer + helpers corpora moved to tether dc1bc720 (v155, delivery A4a).
-        assertEquals(155.0, manifest["protocolVersion"].num)
+    fun protocolVersionIs191() {
+        // ta-d3tj.10 (R1): the reducer + helpers corpora moved to tether 83ac0ea5 (v191, L6b-1).
+        assertEquals(191.0, manifest["protocolVersion"].num)
     }
 
     @Test
@@ -32,7 +32,7 @@ class CorpusIntegrityTest {
         }
         assertTrue(mismatches.joinToString("\n"), mismatches.isEmpty())
         val reducerFiles = files.count { it["path"].str!!.startsWith("reducer/") }
-        assertEquals(71, reducerFiles)
+        assertEquals(73, reducerFiles)
     }
 
     /** Parse every corpus file and write it back canonically: byte-for-byte identical. */
@@ -81,6 +81,6 @@ class CorpusIntegrityTest {
         val dir = File(CanonicalJson.corpusDir, "reference")
         val recorded = File(dir, "SHA256").readText().trim().substringBefore(' ')
         assertEquals(recorded, CanonicalJson.sha256Hex(File(dir, "events.ts").readBytes()))
-        assertTrue(recorded.startsWith("eaab37534c837b43")) // engines/events.ts @ dc1bc720 (v155, delivery L1; A4a)
+        assertTrue(recorded.startsWith("cea998a7d0a07b4f")) // engines/events.ts @ 83ac0ea5 (v191, L6b-1)
     }
 }

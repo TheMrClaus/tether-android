@@ -59,9 +59,9 @@ class FoldSourceChecksTest {
         return (start..end).mapNotNull { label.find(lines[it])?.groupValues?.get(1) }
     }
 
-    /** ta-d3tj.10 (R1): events.mjs became events.ts upstream; the label set is the 887c222 reference's (74) plus delivery L1's `queued_message_delivered` (75, A4a). */
+    /** ta-d3tj.10 (R1): events.mjs became events.ts upstream; the label set is the 887c222 reference's (74) plus delivery L1's `queued_message_delivered` (75, A4a) plus the v156/v175 labels `background_terminals_changed`, `session_proposal`, `session_proposal_updated` (78, L6b-1 at 83ac0ea5). */
     @Test
-    fun theTsReferenceHasTheOldLabelSetPlusQueuedMessageDelivered() {
+    fun theTsReferenceHasTheOldLabelSetPlusTheLaterLabels() {
         val old = setOf(
             "native_session_id", "cli_inventory_reset", "cli_commands_changed", "api_retry",
             "rate_limit", "fast_mode", "limit_hit", "rate_limit_resume_scheduled",
@@ -84,7 +84,10 @@ class FoldSourceChecksTest {
             "queued_message_updated", "queued_message_removed",
         )
         assertEquals(74, old.size)
-        assertEquals(old + "queued_message_delivered", jsLabels().toSet())
+        assertEquals(
+            old + listOf("queued_message_delivered", "background_terminals_changed", "session_proposal", "session_proposal_updated"),
+            jsLabels().toSet(),
+        )
     }
 
     /** Reduce.kt's dispatch: label → family function name. */
@@ -97,9 +100,13 @@ class FoldSourceChecksTest {
     @Test
     fun reduceKtDispatchesEveryReduceEventLabelExplicitly() {
         val js = jsLabels()
-        assertEquals("reference reduceEvent should have 75 case labels", 75, js.size)
+        assertEquals("reference reduceEvent should have 78 case labels", 78, js.size)
         val dispatch = kotlinDispatch()
-        assertEquals("labels missing from Reduce.kt's when", emptyList<String>(), js.filter { it !in dispatch })
+        // The three post-v155 labels reach their folds through Reduce.kt's `else -> foldV156` (v156 / v175), not an arm.
+        val viaFoldV156 = setOf("background_terminals_changed", "session_proposal", "session_proposal_updated")
+        val reduceSource = code(File(foldDir, "Reduce.kt"))
+        assertEquals("foldV156 must name its labels", emptyList<String>(), viaFoldV156.filter { "\"$it\"" !in reduceSource })
+        assertEquals("labels missing from Reduce.kt's when", emptyList<String>(), js.filter { it !in dispatch && it !in viaFoldV156 })
         assertEquals("Reduce.kt dispatches labels events.ts does not have", emptyList<String>(), dispatch.keys.filter { it !in js })
     }
 
@@ -120,7 +127,7 @@ class FoldSourceChecksTest {
         }
         val unported = kotlinDispatch().filter { (label, fn) -> fn in familyFiles && label !in ported.getValue(fn) }
         val byFamily = unported.entries.groupBy({ familyFiles.getValue(it.value) }, { it.key })
-        val report = "event-type labels dispatched but not yet ported (${unported.size}/75):\n" +
+        val report = "event-type labels dispatched but not yet ported (${unported.size}/78):\n" +
             byFamily.entries.joinToString("\n") { (file, labels) -> "  $file (${labels.size}): ${labels.joinToString()}" }
         println(report)
         File("build/parity/label-coverage.txt").apply { parentFile.mkdirs() }.writeText(report + "\n")
