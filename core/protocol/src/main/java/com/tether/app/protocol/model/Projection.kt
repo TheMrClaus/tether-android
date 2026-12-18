@@ -273,7 +273,7 @@ data class ApprovalChoice(
     /** "exact" | "subset" */
     val permissionGrant: String? = null,
     /** v172: "allow" | "deny" (the producer's polarity; absent when unknown). */
-    val kind: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val kind: String? = null,
 )
 
 @Serializable

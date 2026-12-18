@@ -117,7 +117,7 @@ class ToolSafetyTest {
     }
 
     @Test fun aRowShowsTwelveTilesThenAMoreTileThatOpensTheViewer() {
-        val items = (0 until 20).map { ToolMediaItem("image", "image/png", "/api/tool-media/${"%064x".format(it)}.png") }
+        val items = (0 until 20).map { ToolMediaItem("image", "image/png", "/api/tool-media/${"%064x".format(it)}.png", width = 48, height = 48) }
         val loader = ToolFixtures.FakeLoader()
         rule.setContent {
             ChatHost(TetherSkin.StudioDark) {

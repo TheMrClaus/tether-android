@@ -75,11 +75,17 @@ class SessionStoreTest {
 
     @Test
     fun aRebaseKeepsOnlyTheDetailsOfTurnsTheStateStillTrims() {
-        store.addDetails("s1", obj("""{"t0":{"turnId":"t0","blocks":["x"]},"t1":{"turnId":"t1","blocks":["y"]}}"""))
+        // v184: a held body also has to be the final (done, same endedAt/runCount/contentVersion) body of its stub.
+        val doneBase = obj(
+            """{"tetherSessionId":"s1","provider":"claude","cwd":"/w","activeTurnId":null,"queuedMessages":[],
+               "turnOrder":["t0","t1"],"turnsById":{"t0":{"turnId":"t0","status":"done","blocks":[]},"t1":{"turnId":"t1","status":"done","blocks":[]}}}""",
+        )
+        val doneDetail = obj("""{"turnId":"t0","status":"done","blocks":["x"]}""")
+        store.addDetails("s1", obj("""{"t0":{"turnId":"t0","status":"done","blocks":["x"]},"t1":{"turnId":"t1","status":"done","blocks":["y"]}}"""))
         // trimmedBefore 1: t0 is still trimmed (its detail stays), t1 is held in full.
-        val shown = store.rebase("s1", base, 1)
-        assertEquals(detail, (shown["turnsById"] as JsObj)["t0"])
-        assertEquals(obj("""{"turnId":"t1","blocks":[]}"""), (shown["turnsById"] as JsObj)["t1"])
+        val shown = store.rebase("s1", doneBase, 1)
+        assertEquals(doneDetail, (shown["turnsById"] as JsObj)["t0"])
+        assertEquals(obj("""{"turnId":"t1","status":"done","blocks":[]}"""), (shown["turnsById"] as JsObj)["t1"])
         // Untrimmed: every detail is superseded, the state is shown as sent.
         assertSame(base, store.rebase("s1", base, null))
         assertSame(base, store.rebase("s1", base, 1))

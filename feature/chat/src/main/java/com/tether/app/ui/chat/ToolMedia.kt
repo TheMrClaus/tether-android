@@ -53,6 +53,7 @@ import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -754,23 +755,30 @@ private const val MIN_PICTURE_SIDE = 44f
 @Composable
 private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Modifier, shape: RoundedCornerShape) {
     val t = LocalTetherTokens.current
-    androidx.compose.foundation.layout.BoxWithConstraints {
-        val (fw, fh) = pictureFrameDp(item.width, item.height, maxWidth.value)
-        val box = Modifier.size(fw.dp, fh.dp).testTag("tool-media-frame")
-        when (state) {
-            is MediaImage.Ok -> Box(box.then(clickable), contentAlignment = Alignment.Center) {
-                Image(
-                    bitmap = state.bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            null -> Box(box.then(clickable).background(t.tintXs), contentAlignment = Alignment.Center) {
-                SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
-            }
-            else -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
+    // A plain layout modifier, not BoxWithConstraints: the bubble measures its children intrinsically, which a subcomposing layout refuses.
+    val box = Modifier
+        .layout { measurable, c ->
+            val maxDp = if (c.hasBoundedWidth) c.maxWidth / density else Float.MAX_VALUE
+            val (fw, fh) = pictureFrameDp(item.width, item.height, maxDp)
+            val w = (fw * density).roundToInt()
+            val h = (fh * density).roundToInt()
+            val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+            layout(w, h) { p.place(0, 0) }
         }
+        .testTag("tool-media-frame")
+    when (state) {
+        is MediaImage.Ok -> Box(box.then(clickable), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = state.bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        null -> Box(box.then(clickable).background(t.tintXs), contentAlignment = Alignment.Center) {
+            SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
+        }
+        else -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
     }
 }
 

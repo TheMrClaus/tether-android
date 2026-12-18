@@ -121,7 +121,7 @@ class UsageVectorTest {
         var h: Harness? = null
         setUp {
             val scope = rememberCoroutineScope()
-            val state = remember { UsageAccountsState(scope, { source }, { ORIGIN }) }
+            val state = remember { UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }) }
             h = remember { Harness(state) }
             LaunchedEffect(state) { state.refresh() }
             UsageAccountsContent(

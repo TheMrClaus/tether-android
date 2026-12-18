@@ -190,7 +190,7 @@ abstract class UsageBehaviourBase {
             val scope = rememberCoroutineScope()
             val h = remember {
                 Harness(
-                    UsageAccountsState(scope, { source }, { ORIGIN }, frames),
+                    UsageAccountsState(scope, { source }, { ORIGIN }, frames, clock = { UsageFixtures.NOW }),
                     CodexResetState(scope, { source }, { ORIGIN }),
                     ClaudeResetState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }),
                 )
@@ -209,7 +209,7 @@ abstract class UsageBehaviourBase {
             val scope = rememberCoroutineScope()
             val h = remember {
                 Harness(
-                    UsageAccountsState(scope, { source }, { ORIGIN }),
+                    UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }),
                     CodexResetState(scope, { source }, { ORIGIN }),
                     ClaudeResetState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }),
                 )

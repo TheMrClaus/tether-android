@@ -228,6 +228,8 @@ class UsageAccountsState(
     private val source: () -> UsageSource,
     private val origin: () -> String?,
     private val frames: () -> Map<String, ServerMessage.AccountUsage> = { emptyMap() },
+    /** The clock the held readings' expired windows are dropped at (the web's Date.now()). */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     var visible by mutableStateOf(false)
         private set
@@ -236,7 +238,7 @@ class UsageAccountsState(
     private var fetched by mutableStateOf<AccountsUsage?>(null)
 
     val data: AccountsUsage?
-        get() = fetched?.let { AccountUsageFrames.merge(it, frames(), System.currentTimeMillis().toDouble()) }
+        get() = fetched?.let { AccountUsageFrames.merge(it, frames(), clock().toDouble()) }
     var error by mutableStateOf("")
         private set
     var loading by mutableStateOf(false)
