@@ -211,11 +211,18 @@ fun FileBrowserFrame(
     onUpload: () -> Unit,
     modifier: Modifier = Modifier,
     env: FileFormatEnv = FileFormatEnv(),
+    handlers: FileActionHandlers? = null,
 ) {
     val t = LocalTetherTokens.current
     BoxWithConstraints(modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = Alignment.Center) {
         val viewport = maxWidth
         val masterDetail = viewport <= FileBrowserBreakpoints.MasterDetail
+        androidx.compose.runtime.SideEffect { state.phoneLayout = masterDetail }
+        if (masterDetail) {
+            // The phone layout (D3-18..26): one screen at a time, no card, no scrim, the web's own bands.
+            PhoneFileBrowser(state, onClose, onUpload, handlers, env)
+            return@BoxWithConstraints
+        }
         val narrow = viewport <= FileBrowserBreakpoints.Narrow
         val studioPhone = viewport <= FileBrowserBreakpoints.StudioPhone
         val full = state.previewFullscreen

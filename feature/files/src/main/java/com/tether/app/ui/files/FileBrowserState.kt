@@ -196,6 +196,9 @@ class FileBrowserState(
     var uploading by mutableStateOf<String?>(null)
         private set
 
+    /** The frame is in the phone layout (the row popup is drawn by the frame, not by a dialog). */
+    var phoneLayout by mutableStateOf(false)
+
     /** D3-20: the filter field's text; cleared on every folder load (web `loadDirectory`). */
     var filter by mutableStateOf("")
         private set
@@ -516,6 +519,18 @@ class FileBrowserState(
         opening.open()
     }
 
+    /** D3-24: Edit from the row popup; the route is probed first when it is not known yet (a row is not a selected file). */
+    fun openEditorFromMenu(entry: WorkspaceFileEntry) {
+        if (editRoute != EditRoute.Unknown) {
+            openEditor(entry)
+            return
+        }
+        scope.launch {
+            editRoute = files.editRoute()
+            openEditor(entry)
+        }
+    }
+
     private fun editRefused(entry: WorkspaceFileEntry, result: EditOpen) {
         editor = null
         when (result) {
@@ -536,18 +551,43 @@ class FileBrowserState(
         if (closing.listingStale) loadDirectory(currentDir)
     }
 
+    /** The preview's error banner (a failed Copy path: "The path could not be copied."). */
+    fun reportPreviewError(message: String) {
+        previewError = message
+    }
+
     fun toggleFullscreen() {
         previewFullscreen = !previewFullscreen
     }
 
     // --- per-item actions sheet ---
 
-    fun openItemActions(entry: WorkspaceFileEntry) {
+    /** D3-24: the trigger's bounds in the window (the popup sits under it); null = no anchor known (a test, a fallback). */
+    var itemAnchor by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+        private set
+
+    fun openItemActions(entry: WorkspaceFileEntry, anchor: androidx.compose.ui.geometry.Rect? = null) {
         itemActions = entry
+        itemAnchor = anchor
+    }
+
+    /** D3-26: the Copy path key shows "Copied" for [COPIED_FLASH_MS] after a copy. */
+    var copiedPath by mutableStateOf(false)
+        private set
+    private var copiedJob: Job? = null
+
+    fun markPathCopied() {
+        copiedPath = true
+        copiedJob?.cancel()
+        copiedJob = scope.launch {
+            kotlinx.coroutines.delay(COPIED_FLASH_MS)
+            copiedPath = false
+        }
     }
 
     fun closeItemActions() {
         itemActions = null
+        itemAnchor = null
     }
 
     /** An action from the sheet: the sheet closes first, then the action's own step opens. */
@@ -779,6 +819,9 @@ class FileBrowserState(
         const val VIDEO_ERROR = "This video could not be played."
         const val LOG_TAG = "TetherFiles"
         const val NAME_MAX_LENGTH = 200
+
+        /** The Copy path key reads "Copied" this long (workspace-file-browser.tsx 1.5 s). */
+        const val COPIED_FLASH_MS = 1_500L
         private val PARENT_TAIL = Regex("/+[^/]+/?$")
     }
 }

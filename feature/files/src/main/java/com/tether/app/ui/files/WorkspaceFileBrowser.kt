@@ -132,8 +132,13 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
     Dialog(onDismissRequest = state::close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NoWindowDim()
         val progress = rememberDialogIn()
+        val handlers = FileActionHandlers(
+            onSave = { entry -> saving = entry; createDocument.launch(LocalNames.safe(entry.name)) },
+            onShare = state::share,
+        )
         FileBrowserFrame(
             state = state,
+            handlers = handlers,
             onClose = state::close,
             onUpload = {
                 uploadInto = state.currentDir
@@ -168,7 +173,7 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
                 FileEditorScreen(editor, onClose = state::closeEditor)
             }
         }
-        state.itemActions?.let { entry ->
+        state.itemActions?.takeUnless { state.phoneLayout }?.let { entry ->
             SubDialog(state::closeItemActions) {
                 ItemActionsContent(
                     entry = entry,
