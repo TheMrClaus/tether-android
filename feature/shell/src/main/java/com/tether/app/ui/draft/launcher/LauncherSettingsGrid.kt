@@ -275,7 +275,7 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
                             (if (on) "● " else "") + cell.state,
                             color = if (on) t.css.run else t.css.inkMuted,
                             style = type.body.copy(fontFamily = type.mono, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600), letterSpacing = 0.05.em),
-                            modifier = Modifier.padding(end = 30.dp).testTag(LauncherGridTags.IsolationState),
+                            modifier = Modifier.testTag(LauncherGridTags.IsolationState),
                         )
                     }
                 }
