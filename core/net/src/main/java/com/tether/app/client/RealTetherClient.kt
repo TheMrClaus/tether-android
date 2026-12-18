@@ -847,6 +847,8 @@ class RealTetherClient(
     override val sessions: StateFlow<List<AgentSession>> = sessionsState
     override val providers: StateFlow<List<ProviderInfo>> = providersState
     override val providerCatalog: StateFlow<List<ProviderCatalogEntry>> = providerCatalogState
+    private val accountUsageFramesState = MutableStateFlow<Map<String, ServerMessage.AccountUsage>>(emptyMap())
+    override val accountUsageFrames: StateFlow<Map<String, ServerMessage.AccountUsage>> = accountUsageFramesState
     override val providerCatalogLive: StateFlow<Boolean> = providerCatalogLiveState
     override val workspaceRoot: StateFlow<String?> = workspaceRootState
     override val hiddenAgentSessionCount: StateFlow<Int?> = hiddenAgentSessionCountState
@@ -1853,6 +1855,7 @@ class RealTetherClient(
             catalogOrigin = null
             providerCatalogLiveState.value = false
         }
+        accountUsageFramesState.value = emptyMap()
         workspaceRootState.value = null
         hiddenAgentSessionCountState.value = null
         synchronized(lock) { sessionStore.clearViews() }
@@ -3929,6 +3932,10 @@ class RealTetherClient(
             }
             is ServerMessage.SessionControls -> ifCurrent(webSocket) {
                 sessionControlsState.value = sessionControlsState.value + (message.sessionId to message)
+            }
+            // AND-USG (use-tether.ts, GH #346): the newest frame per account; an older stamp never replaces a held one.
+            is ServerMessage.AccountUsage -> ifCurrent(webSocket) {
+                accountUsageFramesState.update { held -> AccountUsageFrames.hold(held, message) }
             }
             // T7.2: use-tether.ts:1076-1111. A snapshot replaces the catalog and ends "busy"; a result
             // keeps the snapshot and shows its message. Display state only: nothing here sends.

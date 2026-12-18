@@ -506,6 +506,13 @@ interface TetherClient {
     fun requestProviderCatalog(): Boolean = false
 
     /**
+     * AND-USG (v191, GH #346; use-tether.ts `accountUsageFrames`): the newest `account-usage` frame per account
+     * ([AccountUsageFrames.key], `provider:id`) the server pushed on this sign-in. The Accounts page merges it over
+     * its fetched reading ([AccountUsageFrames.merge]). Emptied with the other per-server views on a sign-in switch.
+     */
+    val accountUsageFrames: StateFlow<Map<String, ServerMessage.AccountUsage>> get() = NO_ACCOUNT_USAGE_FRAMES
+
+    /**
      * ta-895: [providerCatalog] was delivered by the CURRENT socket (this connection, this server).
      * False from the moment the socket goes, a new one opens or the server changes, until that
      * socket's own `providers-snapshot` lands. The New session picker draws profile rows only from
@@ -1518,6 +1525,7 @@ private val NO_SERVER_URL: StateFlow<String?> = MutableStateFlow(null)
 private val NO_UNCONFIRMED: StateFlow<Set<String>> = MutableStateFlow(emptySet())
 private val NO_SYNC_STATES: StateFlow<Map<String, SessionSync>> = MutableStateFlow(emptyMap())
 private val NO_PROVIDER_CATALOG: StateFlow<List<ProviderCatalogEntry>> = MutableStateFlow(emptyList())
+private val NO_ACCOUNT_USAGE_FRAMES: StateFlow<Map<String, ServerMessage.AccountUsage>> = MutableStateFlow(emptyMap())
 private val NO_CATALOG_LIVE: StateFlow<Boolean> = MutableStateFlow(false)
 private val NO_CODEX_CONTROLS: StateFlow<Map<String, ProviderControlsState<CodexSnapshot>>> = MutableStateFlow(emptyMap())
 private val NO_OPENCODE_CONTROLS: StateFlow<Map<String, ProviderControlsState<OpencodeSnapshot>>> = MutableStateFlow(emptyMap())

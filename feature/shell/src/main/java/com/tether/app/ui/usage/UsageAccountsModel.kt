@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tether.app.client.AccountUsage
+import com.tether.app.client.AccountUsageFrames
 import com.tether.app.client.AccountWindow
 import com.tether.app.client.AccountsUsage
 import com.tether.app.client.ClaudeResetGrantsReading
@@ -12,6 +13,7 @@ import com.tether.app.client.ServiceOpenSource
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
 import com.tether.app.client.UsageSource
+import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.ui.statusline.UsageTone
 import com.tether.app.ui.statusline.percentReading
@@ -212,17 +214,25 @@ object UsageAccountsModel {
  * (forces every account); an account id = that card's update key (forces just it, spins only it,
  * never retries on its own). A failed plain or "all" load retries after 3, 8 and 20 s, then stops;
  * a manual refresh or a close cancels a pending retry.
+ *
+ * AND-USG (GH #346): [data] is the fetched reading with the server's held `account-usage` [frames] merged over it
+ * ([AccountUsageFrames.merge]), so the page and the launcher cards move on their own when a newer reading arrives.
  */
 @Stable
 class UsageAccountsState(
     private val scope: CoroutineScope,
     private val source: () -> UsageSource,
     private val origin: () -> String?,
+    private val frames: () -> Map<String, ServerMessage.AccountUsage> = { emptyMap() },
 ) {
     var visible by mutableStateOf(false)
         private set
-    var data by mutableStateOf<AccountsUsage?>(null)
-        private set
+
+    /** The last answer of the server's own GET. */
+    private var fetched by mutableStateOf<AccountsUsage?>(null)
+
+    val data: AccountsUsage?
+        get() = fetched?.let { AccountUsageFrames.merge(it, frames()) }
     var error by mutableStateOf("")
         private set
     var loading by mutableStateOf(false)
@@ -272,7 +282,7 @@ class UsageAccountsState(
             try {
                 when (val call = source().accounts(asked, force)) {
                     is UsageCall.Ok -> {
-                        data = call.value
+                        fetched = call.value
                         error = ""
                         retryAttempt = 0
                     }
@@ -302,7 +312,7 @@ class UsageAccountsState(
 
     /** Test seam: a payload as if the server had answered (goldens). */
     internal fun seed(payload: AccountsUsage?, error: String = "", retrying: Boolean = false, loading: Boolean = false, refreshingId: String? = null) {
-        data = payload
+        fetched = payload
         this.error = error
         this.retrying = retrying
         this.loading = loading
