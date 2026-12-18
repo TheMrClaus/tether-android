@@ -234,6 +234,13 @@ class HandoverDraftFormTest {
         )
     }
 
+    // ta-mcdw: df:49 antigravity keeps its three modes, anything else is Manual
+    @Test fun permissionModeForAntigravityKeepsItsModesElseDefault() {
+        for (m in listOf("acceptEdits", "plan", "bypassPermissions")) assertEquals(m, HandoverDraftForm.permissionModeFor("antigravity", m))
+        assertEquals("default", HandoverDraftForm.permissionModeFor("antigravity", ""))
+        assertEquals("default", HandoverDraftForm.permissionModeFor("antigravity", "dontAsk"))
+    }
+
     @Test fun permissionModeForMatchesTheWeb() {
         assertEquals("bypassPermissions", HandoverDraftForm.permissionModeFor("claude", ""))
         assertEquals("plan", HandoverDraftForm.permissionModeFor("opencode", "plan"))

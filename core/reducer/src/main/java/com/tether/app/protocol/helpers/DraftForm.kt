@@ -29,6 +29,7 @@ object DraftForm {
     fun defaultModeFor(provider: JsValue?): String = when {
         provider.isStr("claude") -> CLAUDE_DEFAULT_PERMISSION_MODE
         provider.isStr("codex") -> CodexModePresets.CODEX_DEFAULT_MODE
+        provider.isStr("antigravity") -> "default" // lib/draft-form.ts:75
         else -> ""
     }
 
@@ -235,7 +236,7 @@ object DraftForm {
      * with neither variants nor that signal (no claim is made); [Absent] = another provider with no variants.
      */
     sealed interface EffortState {
-        data class Levels(val variants: JsArr) : EffortState
+        data class Levels(val variants: JsArr, val defaultEffort: String? = null) : EffortState
         data object None : EffortState
         data object Gap : EffortState
         data object Absent : EffortState
@@ -246,11 +247,33 @@ object DraftForm {
         val rows = models.arrOrEmpty()
         val model = modelDefinition(models, JsStr(modelId)) ?: rows.firstOrNull { isDefaultRow(it) } ?: rows.firstOrNull()
         val variants = model["variants"].arrOrEmpty()
-        if (variants.toList().isNotEmpty()) return EffortState.Levels(variants)
+        if (variants.toList().isNotEmpty()) {
+            // lib/draft-form.ts:660-665: only a Codex row names its default level (model/list defaultReasoningEffort); it must be one of its variants.
+            val named = (model["defaultEffort"] as? JsStr)?.value
+            val defaultEffort = if (provider == "codex" && named != null && variants.toList().any { it["value"].isStr(named) }) named else null
+            return EffortState.Levels(variants, defaultEffort)
+        }
         if (provider != "claude") return EffortState.Absent
         val reported = model["supportedEffortLevels"] as? JsArr
         if ((reported != null && reported.toList().isEmpty()) || model["supportsEffort"] == JsBool.FALSE) return EffortState.None
         return EffortState.Gap
+    }
+
+    /** One row of the draft Effort select. */
+    data class EffortOption(val value: String, val label: String)
+
+    /**
+     * lib/draft-form.ts:673-683 draftEffortOptions: every state that shows the select leads with a "Default" row (value "" = the harness's own
+     * default); a Codex model that names its default level reads "Default (<level>)"; a remembered level on a gap state stays selectable below it.
+     */
+    fun draftEffortOptions(state: EffortState, remembered: String): List<EffortOption> = when (state) {
+        is EffortState.Levels -> {
+            val rows = state.variants.toList().map { EffortOption((it["value"] as? JsStr)?.value.orEmpty(), (it["label"] as? JsStr)?.value.orEmpty()) }
+            if (rows.any { it.value == "" }) rows
+            else listOf(EffortOption("", state.defaultEffort?.let { "Default ($it)" } ?: "Default")) + rows
+        }
+        EffortState.Gap -> listOf(EffortOption("", "Default")) + if (remembered.isNotEmpty()) listOf(EffortOption(remembered, remembered)) else emptyList()
+        else -> emptyList()
     }
 
     /** lib/draft-form.ts effortToSend: nothing for a known-none Claude model (the remembered value stays in the form, unsent). */

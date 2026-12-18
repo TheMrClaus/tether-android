@@ -84,4 +84,38 @@ class HelperCatchUpL6bTest {
         assertEquals("""{"max":800,"min":320}""", JsCodec.canonical(PanelWidths.panelWidthBounds(JsStr("browser"), env)))
         assertEquals("""{"max":640,"min":352}""", JsCodec.canonical(PanelWidths.panelWidthBounds(JsStr("side-chat"), env)))
     }
+
+    // ta-mcdw: lib/draft-form.ts:75 defaultModeFor antigravity
+    @Test
+    fun anAntigravityDraftStartsOnDefaultMode() {
+        assertEquals("default", DraftForm.defaultModeFor(JsStr("antigravity")))
+        assertEquals("", DraftForm.defaultModeFor(JsStr("pi")))
+    }
+
+    // ta-mcdw: lib/draft-form.ts:660-683 Codex defaultEffort + draftEffortOptions
+    private val effortModels = json(
+        """[{"value":"m","variants":[{"value":"low","label":"Low"},{"value":"high","label":"High"}],"defaultEffort":"high"},""" +
+            """{"value":"n","variants":[{"value":"low","label":"Low"}],"defaultEffort":"nope"},""" +
+            """{"value":"o","variants":[{"value":"","label":"Auto"},{"value":"low","label":"Low"}],"defaultEffort":"low"}]""",
+    )
+
+    @Test
+    fun aCodexModelNamesItsDefaultEffortLevelAndTheOptionsLeadWithIt() {
+        val named = DraftForm.draftEffortState("codex", effortModels, "m")
+        assertEquals("high", (named as DraftForm.EffortState.Levels).defaultEffort)
+        assertEquals(
+            listOf(DraftForm.EffortOption("", "Default (high)"), DraftForm.EffortOption("low", "Low"), DraftForm.EffortOption("high", "High")),
+            DraftForm.draftEffortOptions(named, ""),
+        )
+        // a name that is not one of its levels, and any other provider, read plain Default
+        assertNull((DraftForm.draftEffortState("codex", effortModels, "n") as DraftForm.EffortState.Levels).defaultEffort)
+        assertNull((DraftForm.draftEffortState("claude", effortModels, "m") as DraftForm.EffortState.Levels).defaultEffort)
+        assertEquals("Default", DraftForm.draftEffortOptions(DraftForm.draftEffortState("claude", effortModels, "m"), "").first().label)
+        // a row that already has the "" level is returned as is
+        assertEquals(listOf("", "low"), DraftForm.draftEffortOptions(DraftForm.draftEffortState("codex", effortModels, "o"), "").map { it.value })
+        // a gap keeps a remembered level selectable below Default
+        val gap = DraftForm.draftEffortState("claude", json("""[{"value":"x"}]"""), "x")
+        assertEquals(listOf(DraftForm.EffortOption("", "Default"), DraftForm.EffortOption("xhigh", "xhigh")), DraftForm.draftEffortOptions(gap, "xhigh"))
+        assertEquals(emptyList<DraftForm.EffortOption>(), DraftForm.draftEffortOptions(DraftForm.EffortState.Absent, "x"))
+    }
 }

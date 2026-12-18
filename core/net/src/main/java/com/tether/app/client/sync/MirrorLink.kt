@@ -39,7 +39,15 @@ const val REDUCER_CORPUS_SHA = "83ac0ea5f9ff911ede765567dabb9204e3eeb096"
  * the server. A change to the fold bumps this, with the corpus.
  */
 const val REDUCER_PROTOCOL_VERSION = 191
-val REDUCER_VERSION: String = "$REDUCER_CORPUS_SHA/v$REDUCER_PROTOCOL_VERSION"
+
+/**
+ * L6b-2: the fold revision under the same corpus/protocol. L6b-1 re-vendored 83ac0ea5 with the fold still partly behind (revision 1,
+ * the bare "sha/v191"); L6b-2 ported the tool block ts / endedAt, the compaction afterBlockId and the turn contentVersion
+ * (revision 2), so a checkpoint folded by the partial fold re-bases once more. L6b-3 (task startedAt, choice kind, resume
+ * horizon, replay steer) bumps this again; a fold change bumps it (the rule above).
+ */
+const val REDUCER_FOLD_REVISION = 2
+val REDUCER_VERSION: String = "$REDUCER_CORPUS_SHA/v$REDUCER_PROTOCOL_VERSION/r$REDUCER_FOLD_REVISION"
 
 /**
  * T13.1: what the client's frame handlers hand the mirror (SYNC_DESIGN §2.3), as mirror

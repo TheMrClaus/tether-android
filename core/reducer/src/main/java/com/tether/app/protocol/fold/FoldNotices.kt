@@ -1,6 +1,7 @@
 package com.tether.app.protocol.fold
 
 import com.tether.app.protocol.tree.JsArr
+import com.tether.app.protocol.tree.JsNull
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
@@ -36,9 +37,17 @@ private fun foldContextCompacted(state: JsObj, event: JsObj): JsObj {
         if (compactions.any { strictEquals(it.obj?.get("itemId"), JsStr(itemId)) }) {
             turn
         } else {
+            // events.ts:3055 (v179): the note's place in the turn. No anchor on the event = after the last block folded;
+            // an anchor naming no block of this turn reads as null.
+            val anchor = event["afterBlockId"]
+            val afterBlockId: JsValue = if (event.has("afterBlockId")) {
+                if (anchor is JsStr && turn["blocksById"].obj!!.has(anchor.value)) anchor else JsNull
+            } else {
+                turn["blocks"].arr!!.lastOrNull() ?: JsNull
+            }
             turn.put(
                 "compactions",
-                compactions.add(JsObj.of("itemId" to js(itemId), "dismissKey" to js(dismissKey)))
+                compactions.add(JsObj.of("itemId" to js(itemId), "dismissKey" to js(dismissKey), "afterBlockId" to afterBlockId))
                     .slice(-Limits.PROVIDER_PROJECTION_LIMITS.compactions),
             )
         }

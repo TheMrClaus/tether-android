@@ -315,6 +315,28 @@ class JournalMirrorTest {
     }
 
     @Test
+    fun anOlderCheckpointRebasesExactlyOnceAndALaterStartAtTheSameVersionKeepsCursors() = runBlocking {
+        fx.restart(version = "sha/v191")
+        bind()
+        m.recordState(origin, "local", 10, null, state(), emptySet())
+        m.recordEvent(origin, "local", 11, "message_delta", 11, event(11))
+        m.checkpoint(origin, "local", 11, state("folded"))
+        m.flush()
+        assertEquals(mapOf("local" to 11L), m.bind(origin)!!.cursors)
+        // The fold moved (L6b-2 revision bump): the old checkpoint's cursor goes, once.
+        fx.restart(version = "sha/v191/r2")
+        assertEquals(emptyMap<String, Long>(), m.bind(origin)!!.cursors)
+        // The re-based session records a fresh cursor under the new version ...
+        m.recordState(origin, "local", 20, null, state(), emptySet())
+        m.recordEvent(origin, "local", 21, "message_delta", 21, event(21))
+        m.checkpoint(origin, "local", 21, state("folded2"))
+        m.flush()
+        // ... and a second start at the same version keeps it (no repeated re-base).
+        fx.restart(version = "sha/v191/r2")
+        assertEquals(mapOf("local" to 21L), m.bind(origin)!!.cursors)
+    }
+
+    @Test
     fun rotationAfterTheWriteBudgetStartsOverUnderANewKey() = runBlocking {
         fx.close()
         fx = MirrorFixture(rotateAfterWrites = 3)

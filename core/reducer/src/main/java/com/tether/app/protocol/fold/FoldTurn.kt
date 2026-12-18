@@ -3,6 +3,7 @@ package com.tether.app.protocol.fold
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
+import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
@@ -234,7 +235,7 @@ private fun foldToolStart(state: JsObj, event: JsObj): JsObj {
                 "output" to JsNull,
                 "isError" to JsBool.FALSE,
                 "done" to JsBool.FALSE,
-            )
+            ).spread(blockEventTs(event)) // events.ts:3592
         }
     }
 }
@@ -316,6 +317,9 @@ private fun foldToolEnd(state: JsObj, event: JsObj): JsObj {
                 "output" to event["output"],
                 "isError" to event["isError"],
                 "done" to JsBool.TRUE,
+            ).spread(
+                // events.ts:3667 (v179): the tool's end time.
+                nonNegativeFiniteNumber(event["ts"])?.let { JsObj.of("endedAt" to it) } ?: JsObj.EMPTY,
             ).spread(if (event["interrupted"] == JsBool.TRUE) JsObj.of("interrupted" to JsBool.TRUE) else JsObj.EMPTY)
         }
     }
@@ -394,10 +398,14 @@ private fun foldTurnActivity(state: JsObj, event: JsObj): JsObj {
     if (!truthy(turn)) return state
     val activeMs = nonNegativeFiniteNumber(event["activeMs"])
     val runCount = nonNegativeFiniteNumber(event["runCount"])
-    if (activeMs == null && runCount == null) return state
+    // events.ts:3857 (v184): the content counter is SET; absent or 0 writes nothing.
+    val rawVersion = nonNegativeFiniteNumber(event["contentVersion"])
+    val setVersion = if (rawVersion != null && rawVersion.value > 0) JsNum(Math.floor(rawVersion.value)) else null
+    if (activeMs == null && runCount == null && setVersion == null) return state
     val next = turn.obj!!
         .spread(if (activeMs == null) JsObj.EMPTY else JsObj.of("activeMs" to activeMs))
         .spread(if (runCount == null) JsObj.EMPTY else JsObj.of("runCount" to runCount))
+        .spread(if (setVersion == null) JsObj.EMPTY else JsObj.of("contentVersion" to setVersion))
     return state.put("turnsById", turnsById.put(jsToString(event["turnId"]), next))
 }
 
