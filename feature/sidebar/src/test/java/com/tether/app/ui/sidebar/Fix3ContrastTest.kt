@@ -108,7 +108,7 @@ class Fix3ContrastTest {
         val counts = HashMap<Int, Int>()
         for (y in 0 until keyBmp.height) for (x in 0 until keyBmp.width) keyBmp[x, y].toArgb().let { if (it != tk.css.bgRail.toArgb()) counts.merge(it, 1, Int::plus) }
         val keyFace = Color(counts.maxByOrNull { it.value }!!.key)
-        assertEquals("New session key face is --accent ($skin, $layout)", tk.accent.toArgb(), keyFace.toArgb())
+        assertEquals("New session key face is --cta-platinum-bg ($skin, $layout)", tk.css.ctaPlatinumBg.toArgb(), keyFace.toArgb())
         var x0 = Int.MAX_VALUE; var y0 = Int.MAX_VALUE; var x1 = -1; var y1 = -1
         for (y in 0 until keyBmp.height) for (x in 0 until keyBmp.width) if (keyBmp[x, y].toArgb() == keyFace.toArgb()) { x0 = minOf(x0, x); y0 = minOf(y0, y); x1 = maxOf(x1, x); y1 = maxOf(y1, y) }
         val bw = x1 - x0 + 1; val bh = y1 - y0 + 1

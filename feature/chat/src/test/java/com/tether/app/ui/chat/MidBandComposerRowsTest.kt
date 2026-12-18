@@ -133,7 +133,7 @@ class MidBandComposerRowsTest {
         val send = boundsOfDescription("Send message")
         near("attach width", 44.0, dp(attach.width), 0.5); near("attach height", 44.0, dp(attach.height), 0.5)
         near("browser width", 44.0, dp(browser.width), 0.5); near("browser height", 44.0, dp(browser.height), 0.5)
-        near("Send width", 88.0, dp(send.width), 1.5); near("Send height", 44.0, dp(send.height), 0.5)
+        near("Send width", 86.5, dp(send.width), 1.5); near("Send height", 44.0, dp(send.height), 0.5)
         rule.onNode(hasText("Send")).assertIsDisplayed()
         for ((name, r) in listOf("attach" to attach, "browser" to browser, "Send" to send, "trigger" to trigger)) {
             assertTrue("$name is inside the composer: $r in $composer", r.top >= composer.top - 0.5f && r.bottom <= composer.bottom + 0.5f)
@@ -164,12 +164,12 @@ class MidBandComposerRowsTest {
     @Test fun approvalComposerKeepsQueueAndInterruptWholeAndTheTranscriptGivesWay() {
         host(ApprovalFixtures.write)
         val composer = bounds(CHAT_COMPOSER_TAG)
-        near("composer height with the waiting row (web 233.58 less C4)", 228.19 /* Vector: Archivo metrics; was 233.58 - c4 = 231.58 on Manrope */, dp(composer.height), 1.0)
+        near("composer height with the waiting row (web 233.58 less C4)", 230.86 /* Liquid Glass: Atkinson metrics; was 228.19 on Archivo, 231.58 on Manrope */, dp(composer.height), 1.0)
         // ta-4vun (R2): the box is max(region, 64); the region is 33.4 plus C4.
         val transcriptBox = bounds("chat-transcript")
         near("transcript box (the 64 dp floor over the 33.4 + C4 region)", 64.0, dp(transcriptBox.height), 1.0)
         val (region, strip, band) = band(transcriptBox, composer)
-        near("region (38.48 on Archivo; was 33.4 plus C4 on Manrope)", 38.48, region.toFloat(), 1.0)
+        near("region (36.14 on Atkinson; was 38.48 on Archivo, 33.4 plus C4 on Manrope)", 36.14, region.toFloat(), 1.0)
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
         rule.onNode(hasText("Waiting for your approval", substring = true)).assertIsDisplayed()
         val queue = boundsOfDescription("Queue message")
@@ -196,13 +196,13 @@ class MidBandComposerRowsTest {
         val composer = bounds(CHAT_COMPOSER_TAG)
         val transcript = bounds("chat-transcript")
         // 359 - 144 = 215 dp is left; the composer needs 233.6, so the transcript is 0 and the bottom padding is what is cut.
-        near("composer keeps its intrinsic height (web 233.58 less C4)", 228.19 /* Vector: Archivo metrics; was 233.58 - c4 = 231.58 on Manrope */, dp(composer.height), 1.0)
+        near("composer keeps its intrinsic height (web 233.58 less C4)", 230.86 /* Liquid Glass: Atkinson metrics; was 228.19 on Archivo, 231.58 on Manrope */, dp(composer.height), 1.0)
         // ta-4vun (R2): the region gives way to 0; the box is the 64 dp floor, its visible band the composer's top strip.
         val (region, strip, band) = band(transcript, composer)
         assertTrue("the region gave way first: $region", region < 1.0)
         near("transcript box (the 64 dp floor)", 64.0, dp(transcript.height), 1.0)
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
-        near("band (the strip: deck 16 + waiting line + gap; 38.1, was 42 on Manrope)", 38.1, band.toFloat(), 2.0)
+        near("band (the strip: deck 16 + waiting line + gap; 40.76 on Atkinson, was 38.1 on Archivo)", 40.76, band.toFloat(), 2.0)
         val trigger = bounds("session-settings-trigger")
         near("trigger height", 36.0, dp(trigger.height), 0.5)
         for (key in listOf(boundsOfDescription("Add attachment"), bounds(BrowserPaneTags.Toggle), boundsOfDescription("Queue message"), bounds(INTERRUPT_KEY_TAG))) {

@@ -39,7 +39,7 @@ class ScheduledWaitingPillToneTest {
         return (Math.round(c.red * 255) shl 16) or (Math.round(c.green * 255) shl 8) or Math.round(c.blue * 255)
     }
 
-    @Test fun lightWashIsBgSubtle() = assertEquals(0xE7EBF2, pillWash(TetherSkin.Studio))
+    @Test fun lightWashIsBgSubtle() = assertEquals(0xE7EEF6, pillWash(TetherSkin.Studio))
 
-    @Test fun darkWashIsBgSubtle() = assertEquals(0x1C222E, pillWash(TetherSkin.StudioDark))
+    @Test fun darkWashIsBgSubtle() = assertEquals(0x1C2333, pillWash(TetherSkin.StudioDark))
 }

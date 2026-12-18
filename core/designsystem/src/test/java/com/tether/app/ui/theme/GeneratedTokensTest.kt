@@ -210,7 +210,7 @@ class GeneratedTokensTest {
                 assertEquals(cssLengthDp(o.getValue("raw").jsonPrimitive.content)!!, t.value.value, 1e-4f)
             }
         }
-        assertEquals(768f, GeneratedTokens.responsive[0].minWidth!!.value, 1e-4f)
+        assertEquals(1440f, GeneratedTokens.responsive[0].minWidth!!.value, 1e-4f)
     }
 
     @Test

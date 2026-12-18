@@ -52,6 +52,7 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.liquidGlassSurface
 
 /**
  * The action sheet (`.attach-sheet`, globals.css 7161-7240 + phone rules 8518-8545): on a phone
@@ -90,12 +91,10 @@ fun TetherSheetSurface(
             Modifier
                 .width(boxWidth)
                 .heightIn(max = if (docked) maxHeight * 0.8f else maxHeight - 24.dp)
-                // `border-width: 1px 0 0 0` when docked (drawn as the equivalent 1px inset top
-                // line, which follows the rounded top corners); every edge as a card.
-                .cssSurface(
-                    shape, t.graphite,
-                    if (docked) null else CssBorder(1.dp, t.lineStrong),
-                    if (docked) shadows + hardShadow(1.dp, t.lineStrong, inset = true) else shadows,
+                .liquidGlassSurface(
+                    shape = shape,
+                    elevated = true,
+                    refractBackdrop = true,
                 )
                 .then(if (docked) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
         ) {

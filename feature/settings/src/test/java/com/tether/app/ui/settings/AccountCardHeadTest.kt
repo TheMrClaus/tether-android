@@ -279,8 +279,8 @@ abstract class AccountCardHeadBase(private val width: Int) {
     }
 
     private companion object {
-        const val RENAME_WIDTH = 106f
-        const val CHECK_WIDTH = 94f
+        const val RENAME_WIDTH = 101.5f
+        const val CHECK_WIDTH = 91.5f
     }
 }
 

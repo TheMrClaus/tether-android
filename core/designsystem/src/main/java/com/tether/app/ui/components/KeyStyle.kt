@@ -106,8 +106,8 @@ data class KeyLook(
 /** `button:disabled` opacity (globals.css:647). */
 const val DisabledOpacity: Float = 0.48f
 
-/** Studio's labelled keys: `border-radius: 0.625rem` (studio.css 260-264, a literal, not a token). */
-val StudioKeyRadius: Dp = 10.dp
+/** Omnio Liquid Glass pill keys: full capsule radius matching Web `--r-pill` (9999px). */
+val StudioKeyRadius: Dp = 999.dp
 
 /** Where a rule was written; studio.css loads after globals.css. */
 enum class CssFile { Globals, Studio }
@@ -186,6 +186,7 @@ private val primaryRest: KeyComputed.(KeyContext) -> Unit = { c ->
 private val primaryActive: KeyComputed.(KeyContext) -> Unit = { c ->
     // globals.css 8711-8717
     face = c.t.accentDeep
+    ink = c.t.accentInk
     shadows = listOf(
         softShadow(2.dp, 3.dp, c.t.pressShade, inset = true),
         hardShadow(1.dp, c.t.accentSide),
@@ -206,6 +207,7 @@ private val brickRest: KeyComputed.(KeyContext) -> Unit = { c ->
 private val brickActive: KeyComputed.(KeyContext) -> Unit = { c ->
     // globals.css 8719-8726
     face = c.t.brickDeep
+    ink = c.t.accentInk
     shadows = listOf(
         softShadow(2.dp, 3.dp, c.t.pressShade, inset = true),
         hardShadow(1.dp, c.t.brickSide),
@@ -225,9 +227,9 @@ private val studioFlatKey: KeyComputed.(KeyContext) -> Unit = {
     shadows = emptyList()
 }
 private val studioAccentKey: KeyComputed.(KeyContext) -> Unit = { c ->
-    // studio.css:265-267
-    face = c.t.accent
-    ink = c.t.accentInk
+    // Omnio Platinum Action Rule (liquid-glass.css: --cta-platinum-bg / --cta-platinum-ink)
+    face = c.t.css.ctaPlatinumBg
+    ink = c.t.css.ctaPlatinumInk
     border = Color.Transparent
 }
 private val studioFlatDestructive: KeyComputed.(KeyContext) -> Unit = {
@@ -338,7 +340,8 @@ val KeyRules: List<KeyRule> = listOf(
     s(266, Send, spec(2), declare = studioAccentKey),
     s(267, NewSession, spec(2), declare = studioAccentKey),
     s(277, Secondary, spec(2)) { border = it.t.lineStrong; face = it.t.graphite; ink = it.t.ink },
-    s(303, NewSession, spec(2)) { face = it.t.accent },
+    s(303, NewSession, spec(2)) { face = it.t.css.ctaPlatinumBg; ink = it.t.css.ctaPlatinumInk },
+    s(304, NewSession, spec(3), KeyPseudo.Active) { face = it.t.css.ctaPlatinumHover; ink = it.t.css.ctaPlatinumInk; shadows = emptyList() },
     s(389, Attach, spec(3)) { border = Color.Transparent; radius = 9.6.dp; face = it.t.graphiteRaised; shadows = emptyList() }, // .chat-composer-toolbar .chat-attach-btn
     s(489, Deny, spec(3), declare = studioFlatDestructive),
     s(491, Deny, spec(5), KeyPseudo.Active, declare = studioFlatDestructive),

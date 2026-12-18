@@ -69,7 +69,7 @@ class KeyStyleTest {
     private val jump = { t: TetherTokens -> listOf(drop(2.dp, t.charcoalSide)) + t.css.shadowFloating }
     private val none = { _: TetherTokens -> emptyList<CssShadow>() }
     private val clear = { _: TetherTokens -> Color.Transparent }
-    private val studioRadius = { _: TetherTokens -> 10.dp }
+    private val studioRadius = { _: TetherTokens -> 999.dp }
     private val keyRadius = { t: TetherTokens -> t.radiusKey }
 
     private val R = KeyState.Rest
@@ -78,7 +78,7 @@ class KeyStyleTest {
 
     private val table: List<Row> = listOf(
         // ── {button-primary} ──
-        Row("s260 + s265 + s271 (tie, studio later)", KeyClasses.ButtonPrimary, R, { it.accent }, clear, { it.accentInk }, none, radius = studioRadius),
+        Row("s260 + s265 + s271 (Omnio Platinum CTA)", KeyClasses.ButtonPrimary, R, { it.css.ctaPlatinumBg }, clear, { it.css.ctaPlatinumInk }, none, radius = studioRadius),
         Row("g8711 (0,4,0) beats s260; s265 border stays", KeyClasses.ButtonPrimary, P, { it.accentDeep }, clear, { it.accentInk }, primaryPressed, studioRadius),
         Row("g8757 (0,3,0) beats s265 (0,2,0)", KeyClasses.ButtonPrimary, D, { it.keyFace }, { it.lineStrong }, { it.muted }, flat, radius = studioRadius, alpha = 0.48f),
 
@@ -98,12 +98,12 @@ class KeyStyleTest {
         Row("g8758 then s489 (0,3,0, later)", KeyClasses.ApprovalDeny, D, { it.keyFace }, clear, { it.muted }, none, radius = studioRadius, alpha = 0.48f),
 
         // ── {chat-send} ──
-        Row("s262 + s266 + s275", KeyClasses.ChatSend, R, { it.accent }, clear, { it.accentInk }, none, radius = studioRadius),
+        Row("s262 + s266 + s275 (Omnio Platinum CTA)", KeyClasses.ChatSend, R, { it.css.ctaPlatinumBg }, clear, { it.css.ctaPlatinumInk }, none, radius = studioRadius),
         Row("g8712 (0,4,0)", KeyClasses.ChatSend, P, { it.accentDeep }, clear, { it.accentInk }, primaryPressed, studioRadius),
         Row("g8759 + g7127", KeyClasses.ChatSend, D, { it.keyFace }, { it.lineStrong }, { it.muted }, flat, radius = studioRadius, alpha = 0.5f),
 
         // ── {chat-send, chat-interrupt} ──
-        Row("s266 (.chat-send accent) ties g8656, later: BLUE", KeyClasses.ChatInterrupt, R, { it.accent }, clear, { it.accentInk }, none, radius = studioRadius),
+        Row("s266 (.chat-send platinum) ties g8656, later", KeyClasses.ChatInterrupt, R, { it.css.ctaPlatinumBg }, clear, { it.css.ctaPlatinumInk }, none, radius = studioRadius),
         Row("g8719 (0,4,0) ties g8712, later; s266 border stays", KeyClasses.ChatInterrupt, P, { it.brickDeep }, clear, { it.accentInk }, brickPressed, studioRadius),
         Row("g8760 (0,3,0)", KeyClasses.ChatInterrupt, D, { it.keyFace }, { it.lineStrong }, { it.muted }, flat, radius = studioRadius, alpha = 0.5f),
 
@@ -112,8 +112,8 @@ class KeyStyleTest {
         Row("g8722", KeyClasses.EndSession, P, { it.brickDeep }, { it.brickSide }, { it.accentInk }, brickPressed, keyRadius),
 
         // ── {new-session-button} ──
-        Row("s264 + s267 + s273 + s303 accent", KeyClasses.NewSession, R, { it.accent }, clear, { it.accentInk }, none, radius = studioRadius),
-        Row("g8687 (0,3,0) beats s303 (0,2,0)", KeyClasses.NewSession, P, { it.keyFaceDeep }, clear, { it.accentInk }, neutralPressed, studioRadius),
+        Row("s264 + s267 + s273 + s303 (Omnio Platinum CTA)", KeyClasses.NewSession, R, { it.css.ctaPlatinumBg }, clear, { it.css.ctaPlatinumInk }, none, radius = studioRadius),
+        Row("s304 (0,3,0) ties g8687, later (Omnio Platinum pressed)", KeyClasses.NewSession, P, { it.css.ctaPlatinumHover }, clear, { it.css.ctaPlatinumInk }, none, studioRadius),
 
         // ── {chat-attach-btn} (in .chat-composer-toolbar), phone layout ──
         Row("s389 (0,3,0) ties g11389/g11941, later; ink from g11389", KeyClasses.Attach, R, { it.graphiteRaised }, clear, { it.muted }, none, radius = { 9.6.dp }),

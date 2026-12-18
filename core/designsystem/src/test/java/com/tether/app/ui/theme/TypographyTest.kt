@@ -108,7 +108,7 @@ class TypographyTest {
             for ((role, spec) in want) {
                 val (style, uppercase) = got.getValue(role)
                 val at = "${skin.id}.$role"
-                val family = if (spec.face == Face.Ui) Archivo else FiraCode
+                val family = if (spec.face == Face.Ui) AtkinsonHyperlegibleNext else FiraCode
                 assertSame("$at family", family, style.fontFamily)
                 assertEquals("$at size sp", spec.rem * 16f, style.fontSize.value, 1e-4f)
                 assertTrue("$at size unit", style.fontSize.type == TextUnitType.Sp)
@@ -137,7 +137,7 @@ class TypographyTest {
             for (label in listOf(t.sectionLabel, t.statusLabel, t.keyLabel)) {
                 assertFalse("${skin.id} uppercase", label.uppercase)
                 assertEquals("${skin.id} tracking", em(0f), label.style.letterSpacing)
-                assertSame("${skin.id} --font-ui", Archivo, label.style.fontFamily)
+                assertSame("${skin.id} --font-ui", AtkinsonHyperlegibleNext, label.style.fontFamily)
                 assertEquals("Send", label.format("Send"))
             }
         }
@@ -158,10 +158,10 @@ class TypographyTest {
         for (skin in TetherSkin.entries) {
             val t = typographyFor(skin)
             assertSame("${skin.id} mono", FiraCode, t.mono)
-            assertSame("${skin.id} ui", Archivo, t.ui)
+            assertSame("${skin.id} ui", AtkinsonHyperlegibleNext, t.ui)
         }
-        // --font-ui (studio.css:47) resolves to the bundled Archivo in both skins.
-        for (skin in TetherSkin.entries) assertSame(skin.id, Archivo, fontFamilyForStack(skin.tokens.fontUi))
+        // --font-ui resolves to the bundled Atkinson Hyperlegible Next in both skins.
+        for (skin in TetherSkin.entries) assertSame(skin.id, AtkinsonHyperlegibleNext, fontFamilyForStack(skin.tokens.fontUi))
         assertSame(FiraCode, fontFamilyForStack("\"JetBrains Mono Variable\", ui-monospace"))
         assertSame(FontFamily.Monospace, fontFamilyForStack("\"Nope\", ui-monospace"))
         assertSame(FontFamily.SansSerif, fontFamilyForStack("-apple-system, \"Segoe UI\""))

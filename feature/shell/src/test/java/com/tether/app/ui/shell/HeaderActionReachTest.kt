@@ -357,10 +357,10 @@ class HeaderActionReachTest(
 }
 
 /** W10a-A: the minimum title of "Approval fixture" ("A" + "…" is narrower than the name) in the expanded title style, from the print. */
-private const val MIN_TITLE_1_0 = 30f
+private const val MIN_TITLE_1_0 = 27f
 private fun minTitleDp(fontScale: Float): Float = when (fontScale) {
     1.0f -> MIN_TITLE_1_0
-    1.3f -> 36f
+    1.3f -> 31f
     2.0f -> 49f
     else -> error("no printed minimum title for font scale $fontScale")
 }
@@ -385,7 +385,7 @@ private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
     "845/320.0f/waiting" to (0 to false), // title 33
     "862/320.0f/waiting" to (0 to false), // title 50
     "900/320.0f/waiting" to (0 to false), // title 88
-    "768/272.0f/ready" to (1 to false), // title 66
+    "768/272.0f/ready" to (0 to false), // title 27 (Atkinson)
     "780/272.0f/ready" to (0 to false), // title 35
     "800/272.0f/ready" to (0 to false), // title 55
     "845/272.0f/ready" to (0 to false), // title 100
@@ -508,7 +508,7 @@ private val BADGE_RAIL_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
     "768/307.2f/ready" to (3 to false), "780/307.2f/ready" to (3 to false), "800/307.2f/ready" to (3 to false),
     "845/307.2f/ready" to (2 to false), "862/307.2f/ready" to (2 to false), "900/307.2f/ready" to (1 to false),
     "768/320.0f/ready" to (3 to false), "780/320.0f/ready" to (3 to false), "800/320.0f/ready" to (3 to false),
-    "845/320.0f/ready" to (3 to false), "862/320.0f/ready" to (2 to false), "900/320.0f/ready" to (2 to false),
+    "845/320.0f/ready" to (2 to false), "862/320.0f/ready" to (2 to false), "900/320.0f/ready" to (1 to false),
 )
 
 /** The rail and phone cases. */
@@ -652,7 +652,7 @@ class HeaderMinTitleTest(
         val heading = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().single()
         val box = heading.boundsInRoot.width
         // The print's title is the ROOM the cluster leaves; the box is that room capped at the name's own width (and never negative).
-        val natural = when (name) { "A" -> 13f; "il" -> 11f; "" -> 0f; "\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD" -> 80f; else -> Float.MAX_VALUE }
+        val natural = when (name) { "A" -> 13f; "il" -> 11f; "" -> 0f; "\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD" -> 82f; else -> Float.MAX_VALUE }
         assertEquals("$cell: title box width (the print's room, capped at the name's width $natural)", minOf(maxOf(title, 0).toFloat(), natural), box, 0.5f)
         if (name.isEmpty() || title < minTitle) return // empty: no floor; below: S3 took what is left (the 768/320 badge waiting cell)
         assertTrue("$cell: the box ($box) holds the minimum title ($minTitle)", box >= minTitle - 0.5f)
@@ -681,45 +681,45 @@ class HeaderMinTitleTest(
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0} w{1} rail{2} {3} badge={4} x{9}")
         fun params(): List<Array<Any>> = listOf(
             // Table A: every rail and badge cell whose state changed (+ the S3 cell that stays), name 'Approval fixture'.
-        c("Approval fixture", 768, 272.0f, "waiting", false, 1, false, 47, 30),
-        c("Approval fixture", 780, 272.0f, "waiting", false, 1, false, 59, 30),
-        c("Approval fixture", 768, 307.2f, "waiting", false, 2, false, 64, 30),
-        c("Approval fixture", 780, 307.2f, "waiting", false, 2, false, 76, 30),
-        c("Approval fixture", 800, 307.2f, "waiting", false, 1, false, 44, 30),
-        c("Approval fixture", 900, 307.2f, "waiting", false, 0, false, 101, 30),
-        c("Approval fixture", 780, 320.0f, "waiting", false, 2, false, 63, 30),
-        c("Approval fixture", 768, 272.0f, "ready", false, 1, false, 66, 30),
-        c("Approval fixture", 862, 272.0f, "ready", false, 0, false, 117, 30),
-        c("Approval fixture", 780, 307.2f, "ready", false, 1, false, 43, 30),
-        c("Approval fixture", 800, 307.2f, "ready", false, 1, false, 63, 30),
-        c("Approval fixture", 900, 307.2f, "ready", false, 0, false, 120, 30),
-        c("Approval fixture", 768, 320.0f, "ready", false, 2, false, 70, 30),
-        c("Approval fixture", 800, 320.0f, "ready", false, 1, false, 50, 30),
-        c("Approval fixture", 900, 320.0f, "ready", false, 0, false, 107, 30),
-        c("Approval fixture", 772, 272.0f, "waiting", false, 1, false, 51, 30),
-        c("Approval fixture", 772, 272.0f, "ready", false, 1, false, 70, 30),
-        c("Approval fixture", 800, 272.0f, "waiting", true, 3, false, 69, 30),
-        c("Approval fixture", 862, 272.0f, "waiting", true, 2, false, 67, 30),
-        c("Approval fixture", 900, 272.0f, "waiting", true, 1, false, 53, 30),
-        c("Approval fixture", 845, 307.2f, "waiting", true, 3, false, 79, 30),
-        c("Approval fixture", 900, 307.2f, "waiting", true, 2, false, 70, 30),
-        c("Approval fixture", 768, 320.0f, "waiting", true, 3, false, -11, 30),
-        c("Approval fixture", 845, 320.0f, "waiting", true, 3, false, 66, 30),
-        c("Approval fixture", 862, 320.0f, "waiting", true, 3, false, 83, 30),
-        c("Approval fixture", 900, 320.0f, "waiting", true, 2, false, 57, 30),
-        c("Approval fixture", 780, 272.0f, "ready", true, 3, false, 68, 30),
-        c("Approval fixture", 800, 272.0f, "ready", true, 3, false, 88, 30),
-        c("Approval fixture", 845, 272.0f, "ready", true, 2, false, 69, 30),
-        c("Approval fixture", 900, 272.0f, "ready", true, 1, false, 72, 30),
-        c("Approval fixture", 845, 320.0f, "ready", true, 3, false, 85, 30),
-        c("Approval fixture", 900, 320.0f, "ready", true, 2, false, 76, 30),
+        c("Approval fixture", 768, 272.0f, "waiting", false, 1, false, 48, 27),
+        c("Approval fixture", 780, 272.0f, "waiting", false, 1, false, 60, 27),
+        c("Approval fixture", 768, 307.2f, "waiting", false, 2, false, 65, 27),
+        c("Approval fixture", 780, 307.2f, "waiting", false, 2, false, 77, 27),
+        c("Approval fixture", 800, 307.2f, "waiting", false, 1, false, 45, 27),
+        c("Approval fixture", 900, 307.2f, "waiting", false, 0, false, 102, 27),
+        c("Approval fixture", 780, 320.0f, "waiting", false, 2, false, 64, 27),
+        c("Approval fixture", 768, 272.0f, "ready", false, 0, false, 27, 27),
+        c("Approval fixture", 862, 272.0f, "ready", false, 0, false, 121, 27),
+        c("Approval fixture", 780, 307.2f, "ready", false, 1, false, 47, 27),
+        c("Approval fixture", 800, 307.2f, "ready", false, 1, false, 67, 27),
+        c("Approval fixture", 900, 307.2f, "ready", false, 0, false, 122, 27),
+        c("Approval fixture", 768, 320.0f, "ready", false, 2, false, 74, 27),
+        c("Approval fixture", 800, 320.0f, "ready", false, 1, false, 54, 27),
+        c("Approval fixture", 900, 320.0f, "ready", false, 0, false, 111, 27),
+        c("Approval fixture", 772, 272.0f, "waiting", false, 1, false, 52, 27),
+        c("Approval fixture", 772, 272.0f, "ready", false, 0, false, 31, 27),
+        c("Approval fixture", 800, 272.0f, "waiting", true, 3, false, 70, 27),
+        c("Approval fixture", 862, 272.0f, "waiting", true, 2, false, 70, 27),
+        c("Approval fixture", 900, 272.0f, "waiting", true, 1, false, 56, 27),
+        c("Approval fixture", 845, 307.2f, "waiting", true, 3, false, 80, 27),
+        c("Approval fixture", 900, 307.2f, "waiting", true, 2, false, 73, 27),
+        c("Approval fixture", 768, 320.0f, "waiting", true, 3, false, -11, 27),
+        c("Approval fixture", 845, 320.0f, "waiting", true, 3, false, 67, 27),
+        c("Approval fixture", 862, 320.0f, "waiting", true, 3, false, 84, 27),
+        c("Approval fixture", 900, 320.0f, "waiting", true, 2, false, 60, 27),
+        c("Approval fixture", 780, 272.0f, "ready", true, 3, false, 72, 27),
+        c("Approval fixture", 800, 272.0f, "ready", true, 2, false, 30, 27),
+        c("Approval fixture", 845, 272.0f, "ready", true, 2, false, 75, 27),
+        c("Approval fixture", 900, 272.0f, "ready", true, 0, false, 35, 27),
+        c("Approval fixture", 845, 320.0f, "ready", true, 2, false, 27, 27),
+        c("Approval fixture", 900, 320.0f, "ready", true, 1, false, 30, 27),
             // Table B: one-grapheme 'A', short 'il' (whole name 11 < "i…" 23), empty, RTL, ZWJ emoji, 'Summarize the README'.
         c("A", 768, 272.0f, "waiting", false, 1, false, 47, 13),
         c("A", 768, 272.0f, "waiting", true, 3, false, 37, 13),
         c("A", 780, 272.0f, "waiting", false, 0, false, 16, 13),
         c("A", 780, 272.0f, "waiting", true, 3, false, 49, 13),
         c("A", 768, 320.0f, "ready", false, 1, false, 18, 13),
-        c("A", 768, 320.0f, "ready", true, 3, false, 8, 13),
+        c("A", 768, 320.0f, "ready", true, 3, false, 12, 13),
         c("A", 800, 307.2f, "waiting", false, 1, false, 44, 13),
         c("A", 800, 307.2f, "waiting", true, 3, false, 34, 13),
         c("A", 900, 320.0f, "ready", false, 0, false, 107, 13),
@@ -729,7 +729,7 @@ class HeaderMinTitleTest(
         c("il", 780, 272.0f, "waiting", false, 0, false, 16, 11),
         c("il", 780, 272.0f, "waiting", true, 3, false, 49, 11),
         c("il", 768, 320.0f, "ready", false, 1, false, 18, 11),
-        c("il", 768, 320.0f, "ready", true, 3, false, 8, 11),
+        c("il", 768, 320.0f, "ready", true, 3, false, 11, 11),
         c("il", 800, 307.2f, "waiting", false, 1, false, 44, 11),
         c("il", 800, 307.2f, "waiting", true, 3, false, 34, 11),
         c("il", 900, 320.0f, "ready", false, 0, false, 107, 11),
@@ -744,41 +744,41 @@ class HeaderMinTitleTest(
         c("", 800, 307.2f, "waiting", true, 3, false, 34, 0),
         c("", 900, 320.0f, "ready", false, 0, true, 6, 0),
         c("", 900, 320.0f, "ready", true, 1, false, 24, 0),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 1, false, 47, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", true, 3, false, 37, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 1, false, 59, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 3, false, 49, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", false, 2, false, 70, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", true, 3, false, 8, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 1, false, 44, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", true, 3, false, 34, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", false, 0, false, 107, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", true, 2, false, 76, 32),
-        c("Summarize the README", 768, 272.0f, "waiting", false, 1, false, 47, 30),
-        c("Summarize the README", 768, 272.0f, "waiting", true, 3, false, 37, 30),
-        c("Summarize the README", 780, 272.0f, "waiting", false, 1, false, 59, 30),
-        c("Summarize the README", 780, 272.0f, "waiting", true, 3, false, 49, 30),
-        c("Summarize the README", 768, 320.0f, "ready", false, 2, false, 70, 30),
-        c("Summarize the README", 768, 320.0f, "ready", true, 3, false, 8, 30),
-        c("Summarize the README", 800, 307.2f, "waiting", false, 1, false, 44, 30),
-        c("Summarize the README", 800, 307.2f, "waiting", true, 3, false, 34, 30),
-        c("Summarize the README", 900, 320.0f, "ready", false, 0, false, 107, 30),
-        c("Summarize the README", 900, 320.0f, "ready", true, 2, false, 76, 30),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 1, false, 47, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", true, 3, false, 37, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 1, false, 59, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", true, 3, false, 49, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 2, false, 70, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", true, 3, false, 8, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 1, false, 44, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", true, 3, false, 34, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", false, 0, false, 107, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 2, false, 76, 39),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 1, false, 48, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", true, 3, false, 38, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 1, false, 60, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 3, false, 50, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", false, 2, false, 74, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", true, 3, false, 12, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 1, false, 45, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", true, 3, false, 35, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", false, 0, false, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", true, 1, false, 30, 30),
+        c("Summarize the README", 768, 272.0f, "waiting", false, 1, false, 48, 27),
+        c("Summarize the README", 768, 272.0f, "waiting", true, 3, false, 38, 27),
+        c("Summarize the README", 780, 272.0f, "waiting", false, 1, false, 60, 27),
+        c("Summarize the README", 780, 272.0f, "waiting", true, 3, false, 50, 27),
+        c("Summarize the README", 768, 320.0f, "ready", false, 2, false, 74, 27),
+        c("Summarize the README", 768, 320.0f, "ready", true, 3, false, 12, 27),
+        c("Summarize the README", 800, 307.2f, "waiting", false, 1, false, 45, 27),
+        c("Summarize the README", 800, 307.2f, "waiting", true, 3, false, 35, 27),
+        c("Summarize the README", 900, 320.0f, "ready", false, 0, false, 111, 27),
+        c("Summarize the README", 900, 320.0f, "ready", true, 1, false, 30, 27),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 1, false, 48, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", true, 3, false, 38, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 1, false, 60, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", true, 3, false, 50, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 2, false, 74, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", true, 3, false, 12, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 1, false, 45, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", true, 3, false, 35, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", false, 0, false, 111, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 2, false, 82, 39),
             // Table C: the golden fixtures (ExpandedFixtures.idle, ready): shell-expanded-idle w768 (496), browser-docked 1280 (488) and 1440 (600); studio-w768-font-1.3x ("Approval fixture", waiting).
-            c("Summarize the README", 768, 272f, "ready", false, 1, false, 66, 30),
-            c("Summarize the README", 488, 0f, "ready", false, 1, false, 58, 30),
-            c("Summarize the README", 600, 0f, "ready", false, 0, false, 127, 30),
-            c("Approval fixture", 768, 272f, "waiting", false, 2, false, 67, 36, 1.3f),
+            c("Summarize the README", 768, 272f, "ready", false, 0, false, 27, 27),
+            c("Summarize the README", 488, 0f, "ready", false, 1, false, 62, 27),
+            c("Summarize the README", 600, 0f, "ready", false, 0, true, 30, 27),
+            c("Approval fixture", 768, 272f, "waiting", false, 2, false, 73, 31, 1.3f),
         )
     }
 }

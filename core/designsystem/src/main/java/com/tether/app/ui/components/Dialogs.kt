@@ -48,10 +48,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.tether.app.ui.theme.CssShadow
+import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
+import com.tether.app.ui.theme.liquidGlassSurface
 
 /**
  * Studio's dialog chrome is written as literals in studio.css (504-514), not tokens: 16px radius,
@@ -101,14 +103,14 @@ fun TetherDialogSurface(
     val paneName = styledTitle?.text ?: title
     BoxWithConstraints(if (paneName != null) modifier.semantics { paneTitle = paneName } else modifier) {
         val cardWidth = minOf(width, maxWidth - 32.dp)
-        val shape = RoundedCornerShape(StudioDialog.radius)
+        val shape = LiquidGlassShapes.dialog
         Column(
             Modifier
                 .width(cardWidth)
-                .cssSurface(
-                    shape, t.graphite,
-                    null,
-                    StudioDialog.shadows,
+                .liquidGlassSurface(
+                    shape = shape,
+                    elevated = true,
+                    refractBackdrop = true,
                 ),
         ) {
             Column(

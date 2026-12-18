@@ -440,18 +440,43 @@ fun generate(jsonText: String): String {
     line("    }")
     line("}")
     line()
-    line("/** One skin's full CSS custom-property set, typed. Property KDoc names the CSS variable. */")
+    val scopeCopyProps = setOf(
+        "--mineral", "--mineral-deep", "--graphite", "--graphite-raised", "--slate",
+        "--line", "--line-strong", "--white", "--ink", "--muted", "--faint",
+        "--violet", "--violet-strong", "--violet-wash", "--key-face", "--key-face-hover",
+        "--key-face-deep", "--key-side", "--running", "--tint-rgb",
+    )
+    val copyTokens = tokens.filter { it.css in scopeCopyProps }
+
+    line("/** One skin's full CSS custom-property set, typed. Backed by an immutable map to stay well below JVM's 255-slot constructor limit. */")
     line("@Immutable")
-    line("data class SkinTokens(")
+    line("class SkinTokens internal constructor(private val values: Map<String, Any?>) {")
     tokens.forEach { t ->
+        val nullable = if (t.optional) "?" else ""
         line("    /** `${t.css}` (${t.kind.name.lowercase()}${if (t.optional) ", absent in some skins" else ""}) */")
-        line("    val ${t.prop}: ${t.kind.kotlinType}${if (t.optional) "?" else ""},")
+        line("    @Suppress(\"UNCHECKED_CAST\")")
+        line("    val ${t.prop}: ${t.kind.kotlinType}$nullable = values[${kotlinString(t.css)}] as ${t.kind.kotlinType}$nullable")
     }
-    line(") {")
+    line()
     line("    /** Every token keyed by its CSS name (tests compare this against the JSON). */")
-    line("    fun byCssName(): Map<String, Any?> = linkedMapOf(")
-    tokens.forEach { t -> line("        ${kotlinString(t.css)} to ${t.prop},") }
-    line("    )")
+    line("    fun byCssName(): Map<String, Any?> = values")
+    line()
+    line("    /** Returns a copy with any redeclared CSS scope overrides applied ([TokenScope]). */")
+    line("    fun copy(")
+    copyTokens.forEach { t ->
+        val nullable = if (t.optional) "?" else ""
+        line("        ${t.prop}: ${t.kind.kotlinType}$nullable = this.${t.prop},")
+    }
+    line("    ): SkinTokens {")
+    line("        val next = LinkedHashMap(values)")
+    copyTokens.forEach { t ->
+        line("        if (${t.prop} != this.${t.prop}) next[${kotlinString(t.css)}] = ${t.prop}")
+    }
+    line("        return if (next == values) this else SkinTokens(next)")
+    line("    }")
+    line()
+    line("    override fun equals(other: Any?): Boolean = this === other || (other is SkinTokens && values == other.values)")
+    line("    override fun hashCode(): Int = values.hashCode()")
     line("}")
     line()
     line("object GeneratedTokens {")
@@ -467,12 +492,12 @@ fun generate(jsonText: String): String {
     line("}")
     skins.forEach { s ->
         line()
-        line("private fun ${propertyName("--" + s.ref.id)}Tokens(): SkinTokens = SkinTokens(")
+        line("private fun ${propertyName("--" + s.ref.id)}Tokens(): SkinTokens = SkinTokens(linkedMapOf(")
         tokens.forEach { t ->
             val v = s.tokens[t.css]
-            line("    ${t.prop} = ${if (v == null) "null" else literal(t.kind, v, "    ")},")
+            line("    ${kotlinString(t.css)} to ${if (v == null) "null" else literal(t.kind, v, "    ")},")
         }
-        line(")")
+        line("))")
     }
     return sb.toString()
 }

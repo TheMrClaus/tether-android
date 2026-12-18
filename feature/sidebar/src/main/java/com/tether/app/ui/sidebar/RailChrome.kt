@@ -107,13 +107,13 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            // `.new-session-button` (studio.css:1263): #365cde, radius 10, 0 14 0 12, gap 8, Plus 16, 13/680; no kbd chip on a touch rail (:1276).
-            val keyShape = RoundedCornerShape(10.dp)
+            // `.new-session-button` (Omnio Platinum CTA pill): radius 999, 0 14 0 12, gap 8, Plus 16, 13/680; no kbd chip on a touch rail.
+            val keyShape = RoundedCornerShape(999.dp)
             Row(
                 Modifier
                     .heightIn(min = PhoneDrawer.Floor)
                     .clip(keyShape)
-                    .background(t.accent, keyShape)
+                    .background(t.css.ctaPlatinumBg, keyShape)
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable(role = Role.Button, onClick = onNewSession)
                     .padding(start = 12.dp, end = 14.dp)
@@ -121,8 +121,8 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SmallIcon(TetherIcons.Plus, t.accentInk, 16.dp)
-                Text("New session", style = css(type.ui, 0.8125f, 680), color = t.accentInk, maxLines = 1, softWrap = false)
+                SmallIcon(TetherIcons.Plus, t.css.ctaPlatinumInk, 16.dp)
+                Text("New session", style = css(type.ui, 0.8125f, 680), color = t.css.ctaPlatinumInk, maxLines = 1, softWrap = false)
             }
             // `.scheduled-actions-nav` (studio.css:1267-1268): radius 8, 0 6, gap 8, CalendarClock 16, 13/600; is-active = graphite-raised + white.
             val navShape = RoundedCornerShape(8.dp)

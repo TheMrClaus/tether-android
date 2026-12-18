@@ -43,14 +43,17 @@ private fun variableFamily(resId: Int, range: IntRange, width: Int? = null): Fon
     },
 )
 
-/** The interface face (`--font-ui`, tokens.css:22). */
+/** The Omnio Liquid Glass interface face (`--font-ui`, tokens.css:22). */
+val AtkinsonHyperlegibleNext: FontFamily = LiquidGlassFonts.AtkinsonHyperlegibleNext
+
+/** Previous Vector interface face; kept for VariableFontFileTest compatibility. */
 val Archivo: FontFamily = variableFamily(R.font.archivo_variable, ArchivoWghtRange, ArchivoDefaultWdth)
 
 /** The mono face (`--font-mono`, tokens.css:23). */
 val FiraCode: FontFamily = variableFamily(R.font.fira_code_variable, FiraCodeWghtRange)
 
-/** Pre-Vector name of [Archivo]: the app's call sites predate the face change and keep the name. */
-val Manrope: FontFamily = Archivo
+/** Legacy alias: routes all pre-Liquid-Glass UI call sites to Atkinson Hyperlegible Next. */
+val Manrope: FontFamily = AtkinsonHyperlegibleNext
 
 /** Pre-Vector name of [FiraCode] (the mono face was JetBrains Mono); call sites keep the name. */
 val JetBrainsMono: FontFamily = FiraCode
