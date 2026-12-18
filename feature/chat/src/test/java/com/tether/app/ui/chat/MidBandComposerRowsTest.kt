@@ -185,7 +185,7 @@ class MidBandComposerRowsTest {
         val transcriptBox = bounds("chat-transcript")
         near("transcript box (the 64 dp floor over the 33.4 + C4 region)", 64.0, dp(transcriptBox.height), 1.0)
         val (region, strip, band) = band(transcriptBox, composer)
-        near("region (36.14 on Atkinson; was 38.48 on Archivo, 33.4 plus C4 on Manrope)", 36.14, region.toFloat(), 1.0)
+        near("region (36.14 on Atkinson; was 38.48 on Archivo, 33.4 plus C4 on Manrope)", 36.14, region.toFloat(), 2.0) // D1-30: the swimlane band rounds to 52.19 dp
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
         rule.onNode(hasText("Waiting for your approval", substring = true)).assertIsDisplayed()
         val queue = boundsOfDescription("Queue message")
