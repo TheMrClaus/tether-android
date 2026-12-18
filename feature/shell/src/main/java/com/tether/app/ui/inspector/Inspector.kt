@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,6 +145,10 @@ object InspectorTags {
     const val Context = "inspector-context"
     const val Gauge = "inspector-gauge"
     const val Subagents = "inspector-subagents"
+    const val BandHeading = "inspector-band-heading"
+    const val BgStop = "inspector-bg-stop"
+    const val BgState = "inspector-bg-state"
+    const val BgWorkRow = "inspector-bg-work-row"
     const val RunRow = "inspector-run-row"
     const val RunsMore = "inspector-runs-more"
     const val RunUsage = "inspector-run-usage"
@@ -219,13 +226,18 @@ fun ColumnScope.Inspector(
     onRequestDraft: (draftKind: String) -> Unit = {},
     /** GH #311: the git panel's host. Null = the band as it was (no git panel, no notice). */
     git: GitPanelSource? = null,
+    /** R1: the open session's background work (rows between turns, Stop states, the press). */
+    work: com.tether.app.ui.chat.BackgroundWorkUi = com.tether.app.ui.chat.BackgroundWorkUi.None,
+    /** R2: "Manage" asked for the band: scroll it into view and focus its heading once, then [onBandHandled]. */
+    bandRequested: Boolean = false,
+    onBandHandled: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().testTag(InspectorTags.Root)) {
         HeaderBlock(model.identity, model.header)
         if (model.attention.any) AttentionStrip(model.attention)
         ContextBandView(model.context)
         model.limits?.let { LimitsBand(it, onUseCodexReset) }
-        model.subagents?.let { SubagentsBandView(it, onSelectRun) }
+        model.subagents?.let { SubagentsBandView(it, onSelectRun, work, bandRequested, onBandHandled) }
         model.runUsage?.let { RunUsageBand(it) { onSelectRun(null) } }
         if (model.sessionDivider) SessionDivider()
         if (model.mcpHealth) {
@@ -503,7 +515,7 @@ private fun Alert(danger: Boolean, icon: Boolean, status: Boolean, modifier: Mod
 
 /** `.ti-band`: one hairline above, the uppercase title and its printed provenance/scope. */
 @Composable
-private fun Band(title: String, aside: String?, modifier: Modifier = Modifier, description: String = title, content: @Composable ColumnScope.() -> Unit) {
+private fun Band(title: String, aside: String?, modifier: Modifier = Modifier, description: String = title, headingModifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Column(
@@ -515,7 +527,7 @@ private fun Band(title: String, aside: String?, modifier: Modifier = Modifier, d
             .semantics { contentDescription = description },
     ) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title.uppercase(), style = capsStyle(0.66f), color = t.muted, modifier = Modifier.weight(1f).semantics { heading() }.originalWords(title))
+            Text(title.uppercase(), style = capsStyle(0.66f), color = t.muted, modifier = Modifier.weight(1f).then(headingModifier).semantics { heading() }.originalWords(title))
             aside?.let { Text(it, style = cssText(type.mono, 0.7f, 400), color = t.faint, maxLines = 1, softWrap = false) }
         }
         content()
@@ -678,10 +690,42 @@ private fun LimitsBand(limits: LimitsSection, onUseCodexReset: (() -> Unit)?) {
 
 // --- 4. Subagents ----------------------------------------------------------------------------
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SubagentsBandView(band: SubagentsBand, onSelect: (String?) -> Unit) {
-    Band("Subagents", band.aside, Modifier.testTag(InspectorTags.Subagents)) {
-        RunList(band.head, onSelect)
+private fun SubagentsBandView(band: SubagentsBand, onSelect: (String?) -> Unit, work: com.tether.app.ui.chat.BackgroundWorkUi, bandRequested: Boolean, onBandHandled: () -> Unit) {
+    val heading = remember { androidx.compose.ui.focus.FocusRequester() }
+    val brv = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val focus = remember { StopFocus() }
+    val keyList = band.unmatched.map { it.key } + (band.head + band.rest).mapNotNull { it.stop?.key }
+    val keys = androidx.compose.runtime.rememberUpdatedState(keyList)
+    StopFocusEffect(focus, keyList, heading)
+    androidx.compose.runtime.LaunchedEffect(bandRequested) {
+        if (bandRequested) {
+            brv.bringIntoView()
+            runCatching { heading.requestFocus() }
+            onBandHandled()
+        }
+    }
+    val headingModifier = Modifier
+        .bringIntoViewRequester(brv)
+        .focusRequester(heading)
+        .focusable()
+        .testTag(InspectorTags.BandHeading)
+    Band("Background & sub-agents", band.aside, Modifier.testTag(InspectorTags.Subagents), headingModifier = headingModifier) {
+        if (band.unmatched.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth()) {
+                band.unmatched.forEach { row ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.weight(1f)) { BgWorkRowView(row) }
+                            BgStopKey(row, work.states[row.key], work, focus, keys)
+                        }
+                        BgStateLine(work.states[row.key])
+                    }
+                }
+            }
+        }
+        RunList(band.head, onSelect, work, focus, keys)
         if (band.rest.isNotEmpty()) {
             var open by rememberSaveable(band.moreOpen) { mutableStateOf(band.moreOpen) }
             TiDisclosure(
@@ -693,19 +737,30 @@ private fun SubagentsBandView(band: SubagentsBand, onSelect: (String?) -> Unit) 
                 summaryColor = LocalTetherTokens.current.muted,
                 summarySize = 0.7f,
                 summaryStart = 8.dp,
-            ) { RunList(band.rest, onSelect) }
+            ) { RunList(band.rest, onSelect, work, focus, keys) }
         }
         band.partialNote?.let { TiNote(it) }
     }
 }
 
 @Composable
-private fun RunList(rows: List<RunRow>, onSelect: (String?) -> Unit) {
+private fun RunList(rows: List<RunRow>, onSelect: (String?) -> Unit, work: com.tether.app.ui.chat.BackgroundWorkUi, focus: StopFocus, keys: androidx.compose.runtime.State<List<String>>) {
     val tint = LocalTetherTokens.current.tintLine
     Column(Modifier.fillMaxWidth()) {
         rows.forEachIndexed { i, row ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(tint))
-            RunRowView(row) { onSelect(row.runId) }
+            val stop = row.stop
+            if (stop == null) {
+                RunRowView(row, statusBelow = false) { onSelect(row.runId) }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.weight(1f)) { RunRowView(row, statusBelow = true) { onSelect(row.runId) } }
+                        BgStopKey(stop, work.states[stop.key], work, focus, keys)
+                    }
+                    BgStateLine(work.states[stop.key])
+                }
+            }
         }
     }
 }
@@ -713,12 +768,31 @@ private fun RunList(rows: List<RunRow>, onSelect: (String?) -> Unit) {
 /** `.ti-run-row`: title and status · tokens, then model · effort with their provenance. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RunRowView(row: RunRow, onClick: () -> Unit) {
+private fun RunRowView(row: RunRow, statusBelow: Boolean, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(t.radiusSm)
     val accent = t.violetStrong
     val statusInk = if (row.error) t.danger else t.muted
+    @Composable
+    fun StatusText(m: Modifier) {
+        Text(
+                buildAnnotatedString {
+                    appendSeg(row.statusText, t)
+                    append(" · ")
+                    if (row.tokens != null) {
+                        withStyle(SpanStyle(fontFamily = type.mono)) { append(row.tokens) }
+                    } else {
+                        withStyle(SpanStyle(color = t.faint)) { append("no usage") }
+                    }
+                },
+                style = cssText(type.ui, 0.66f, 400),
+                color = statusInk,
+                maxLines = 1,
+                softWrap = false,
+                modifier = m,
+            )
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -748,22 +822,9 @@ private fun RunRowView(row: RunRow, onClick: () -> Unit) {
                 }
                 RuledText(listOf(row.title), cssText(type.ui, 0.82f, 620), t.white, maxLines = 1)
             }
-            Text(
-                buildAnnotatedString {
-                    appendSeg(row.statusText, t)
-                    append(" · ")
-                    if (row.tokens != null) {
-                        withStyle(SpanStyle(fontFamily = type.mono)) { append(row.tokens) }
-                    } else {
-                        withStyle(SpanStyle(color = t.faint)) { append("no usage") }
-                    }
-                },
-                style = cssText(type.ui, 0.66f, 400),
-                color = statusInk,
-                maxLines = 1,
-                softWrap = false,
-            )
+            if (!statusBelow) StatusText(Modifier)
         }
+        if (statusBelow) StatusText(Modifier.padding(start = 18.4.dp))
         val noteStyle = SpanStyle(color = t.faint, fontFamily = type.ui, fontSize = (0.6f * 16).sp)
         val missing = SpanStyle(color = t.faint, fontFamily = type.ui)
         val settings: @Composable () -> Unit = {

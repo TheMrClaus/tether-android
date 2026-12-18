@@ -32,6 +32,9 @@ object RestartEngineUi {
         val dryRun: Boolean = false,
     )
 
+    /** A "Restart engine…" menu row as the menus draw it: [enabled] (not pending, not blocked) and its second [line]. */
+    data class MenuRow(val enabled: Boolean, val line: String)
+
     sealed interface DryView {
         data object Checking : DryView
         data object Unknown : DryView

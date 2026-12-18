@@ -165,6 +165,9 @@ data class SidebarActions(
     /** The open session's Hand over confirm (the shell's); only the open row offers it. */
     val onHandOver: () -> Unit = {},
     val onStopHandover: () -> Unit = {},
+    /** R6: the Restart engine row's one dry run per menu opening, and its press (the shell closes the drawer and opens the panel). */
+    val onRestartMenuOpen: () -> Unit = {},
+    val onRestartEngine: () -> Unit = {},
 )
 
 /** Transient UI state a screenshot or test can start from (the web's component state). */
@@ -886,6 +889,7 @@ private fun WorkspaceBlock(
                             menuOpen = menuKey == e.key,
                             onMenuKey = onMenuKey,
                             activeHandover = state.activeHandover,
+                            activeRestart = state.activeRestart,
                             activeSessionId = state.activeSessionId,
                             handoverSuccessor = e.live?.handedOffTo?.let { view.liveSessions[it] },
                             isGroupHead = block.chainSummaries.containsKey(e.key),

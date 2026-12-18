@@ -254,6 +254,8 @@ data class RunRow(
     val effortMissingReason: String? = null,
     val active: Boolean,
     val nested: Boolean,
+    /** R1: the background-work row this run is (a task whose launcher is this run, or a spawned run): it carries a Stop key. */
+    val stop: com.tether.app.protocol.helpers.BackgroundWorkRow? = null,
 ) {
     val error: Boolean get() = status == com.tether.app.ui.chat.RUN_ERROR
 }
@@ -267,6 +269,8 @@ data class SubagentsBand(
     val moreOpen: Boolean,
     /** "Tokens captured for 3 of 10 runs." when the totals cover only some runs. */
     val partialNote: String?,
+    /** R1: work rows that belong to no run row (a shell, the Codex terminals, a task with no launcher run), listed first. */
+    val unmatched: List<com.tether.app.protocol.helpers.BackgroundWorkRow> = emptyList(),
 ) {
     val head: List<RunRow> get() = rows.take(VISIBLE_RUNS)
     val rest: List<RunRow> get() = rows.drop(VISIBLE_RUNS)
@@ -450,6 +454,8 @@ fun inspectorModel(
     metadataGenerationEnabled: Boolean = false,
     /** W34: the server speaks protocol >= 151 ([com.tether.app.client.Handover.v151]): the handover notices read the web's new words (inspector.tsx:884). */
     handoverV151: Boolean = false,
+    /** R1: the visible background-work rows (between turns), for the band's Stop keys. */
+    work: List<com.tether.app.protocol.helpers.BackgroundWorkRow> = emptyList(),
 ): InspectorModel {
     val activeRun = selectedRunId?.let { id -> runs.firstOrNull { it.runId == id } }
     val metrics = TelemetryMetrics.from(session.metrics)
@@ -463,7 +469,7 @@ fun inspectorModel(
         limits = if (session.metrics != null) limits(session, env) else null,
         runs = runs,
         activeRunId = activeRun?.runId,
-        subagents = subagentsBand(runs, activeRun?.runId, defaults),
+        subagents = subagentsBand(runs, activeRun?.runId, defaults, work),
         runUsage = activeRun?.let { runUsage(it, it.agentType?.let(defaults::get)) },
         sessionDivider = activeRun != null,
         mcpHealth = session.provider != "opencode" && state != null,
@@ -725,15 +731,29 @@ internal fun effortMissingReason(agentType: String?): String =
         "The Agent call set no effort, and the run names no agent type to look a declaration up for"
     }
 
-internal fun subagentsBand(runs: List<SubagentRun>, activeRunId: String?, defaults: Map<String, SubagentDefault>): SubagentsBand? {
-    if (runs.isEmpty()) return null
+internal fun subagentsBand(
+    runs: List<SubagentRun>,
+    activeRunId: String?,
+    defaults: Map<String, SubagentDefault>,
+    /** R1: the visible background-work rows ([com.tether.app.ui.chat.BackgroundWorkUi.rows]): between turns only. */
+    work: List<com.tether.app.protocol.helpers.BackgroundWorkRow> = emptyList(),
+): SubagentsBand? {
+    val (byRun, unmatched) = com.tether.app.protocol.helpers.BackgroundWork.matchRows(
+        runs.map { com.tether.app.protocol.helpers.BackgroundWork.RunRef(it.runId, it.toolId, it.source == com.tether.app.ui.chat.RunSource.LAUNCHER) },
+        work,
+    )
+    if (runs.isEmpty() && unmatched.isEmpty()) return null
     val summary = subagentRosterSummary(runs)
+    // inspector.tsx:442-536: "N stopped" has no Android run status yet (RUN_ERROR folds it), so its count stays 0 until the run model catches up.
+    val stopped = 0
     val aside = listOfNotNull(
-        "${summary.total} total",
-        if (summary.running > 0) "${summary.running} running" else null,
+        "${summary.total + unmatched.size} total",
+        if (summary.running + unmatched.size > 0) "${summary.running + unmatched.size} running" else null,
+        if (stopped > 0) "$stopped stopped" else null,
         if (summary.errored > 0) "${summary.errored} failed" else null,
     ).joinToString(" · ")
-    val rows = runs.map { run ->
+    val ordered = com.tether.app.protocol.helpers.BackgroundWork.orderBandRuns(runs) { it.status == com.tether.app.ui.chat.RUN_RUNNING }
+    val rows = ordered.map { run ->
         val (model, effort) = runModelReading(run, run.agentType?.let(defaults::get))
         val measured = run.totalTokens != null
         RunRow(
@@ -749,6 +769,7 @@ internal fun subagentsBand(runs: List<SubagentRun>, activeRunId: String?, defaul
             effortMissingReason = if (effort == null) effortMissingReason(run.agentType) else null,
             active = run.runId == activeRunId,
             nested = run.depth > 1,
+            stop = byRun[run.runId],
         )
     }
     return SubagentsBand(
@@ -756,6 +777,7 @@ internal fun subagentsBand(runs: List<SubagentRun>, activeRunId: String?, defaul
         rows = rows,
         moreOpen = rows.drop(SubagentsBand.VISIBLE_RUNS).any { it.active },
         partialNote = if (summary.partial && summary.measured > 0) "Tokens captured for ${summary.measured} of ${summary.total} runs." else null,
+        unmatched = unmatched,
     )
 }
 

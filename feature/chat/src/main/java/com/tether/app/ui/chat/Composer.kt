@@ -71,6 +71,12 @@ import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.SessionModelOption
 import com.tether.app.protocol.fold.backgroundTerminalCount
+import com.tether.app.protocol.helpers.RestartEngineUi
+import com.tether.app.protocol.tree.JsArr
+import com.tether.app.protocol.tree.arr
+import com.tether.app.protocol.tree.obj
+import com.tether.app.protocol.tree.str
+import androidx.compose.runtime.mutableIntStateOf
 import com.tether.app.protocol.fold.stoppableBackgroundTaskCount
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.focus.focusRequester
@@ -228,6 +234,12 @@ fun Composer(
     queueSteerMode: String? = null,
     /** v165: what a Steer press on each waiting row is doing (pending, or refused by the agent), by queue id. */
     queueSteerStates: Map<String, com.tether.app.client.QueueRowSteer> = emptyMap(),
+    /** R2: the open session's background work (the phone line); [telemetryOpen] its expanded state, [onOpenBackgroundBand] the press. */
+    backgroundWork: BackgroundWorkUi = BackgroundWorkUi.None,
+    telemetryOpen: Boolean = false,
+    onOpenBackgroundBand: () -> Unit = {},
+    /** R5: the Restart engine panel's inputs; null = no restart for this screen. */
+    restart: ComposerRestart? = null,
     /** v165: Steer on one waiting row. */
     onQueueSteer: (queueId: String) -> Unit = {},
     /** v165: "Interrupt and send" on one waiting row: that row is the next turn. Defaults to a plain interrupt. */
@@ -420,7 +432,37 @@ fun Composer(
     val stopBoxShown = stopPanelOpen && stoppableCount > 0
     val stopChecked = stopBoxShown && stopOpen?.stopBackground == true
     val rowConfirmId = (openConfirm as? OpenConfirm.Row)?.takeIf { it.turnId == interruptTurnId && interruptLock == null }?.queueId
-    val confirmStale = openConfirm != null && !stopPanelOpen && (rowConfirmId == null || projection?.queuedMessages.orEmpty().none { it.queueId == rowConfirmId && QueueWait.rowOffersAction(it, steerEnabled, QueueWait.interruptAndSendRowId(projection?.queuedMessages.orEmpty())) })
+    val confirmStale = openConfirm != null && openConfirm !is OpenConfirm.Restart && !stopPanelOpen && (rowConfirmId == null || projection?.queuedMessages.orEmpty().none { it.queueId == rowConfirmId && QueueWait.rowOffersAction(it, steerEnabled, QueueWait.interruptAndSendRowId(projection?.queuedMessages.orEmpty())) })
+    // R5 (chat-view.tsx:2737-2766): the "Restart engine…" panel, in the Stop panel's slot. One confirmation at a time (openConfirm).
+    val handedOffForRestart = !session?.handedOffTo.isNullOrEmpty()
+    val restartEligible = restart != null && persistentSessions && session != null && !session.readOnly && !session.runtimeArchived && !handedOffForRestart
+    val restartBlocked = RestartEngineUi.dryBlocked(restart?.dry)
+    val restartPanelOpen = openConfirm is OpenConfirm.Restart && restartEligible && restartBlocked == null
+    // A3 (chat-view.tsx:2758-2760, 3299): set only by a non-dry "turn active" reply; cleared when a request nonce opens the panel and on commit.
+    var restartRefused by remember(session?.id) { mutableStateOf(false) }
+    val restartForce = restartRefused || RestartEngineUi.needsForce(restart?.dry, busy)
+    val restartCancelFocus = remember { FocusRequester() }
+    val spawnedRunning = remember(tree) {
+        (tree?.get("spawnedRuns").arr ?: JsArr.EMPTY).count { it.obj?.get("status").str == "running" && it.obj?.get("origin").str == "spawned" }
+    }
+    val restartSentence = RestartEngineUi.panelSentence(
+        restart?.dry, restartForce, spawnedRunning,
+        backgroundCommands = remember(tree) { runningBackgroundCommands(tree).size },
+        queuedRows = if (restartForce) projection?.queuedMessages.orEmpty().count { !it.held } else 0,
+    )
+    val restartRequest = restart?.request ?: 0
+    var restartHandled by remember(session?.id) { mutableIntStateOf(restartRequest) }
+    LaunchedEffect(restartRequest) {
+        if (restartRequest != restartHandled) {
+            restartHandled = restartRequest
+            if (restartEligible) {
+                restartRefused = false
+                openConfirm = OpenConfirm.Restart
+            }
+        }
+    }
+    // A panel left over from a session that stopped being eligible never reopens by itself.
+    LaunchedEffect(restartEligible, openConfirm) { if (openConfirm is OpenConfirm.Restart && !restartEligible) openConfirm = null }
     // AW.3.5 focus: keyboard input mode only; never the soft keyboard on touch.
     val inputModeManager = LocalInputModeManager.current
     val stopKeyFocus = remember { FocusRequester() }
@@ -450,6 +492,44 @@ fun Composer(
     BackHandler(enabled = stopPanelOpen) {
         openConfirm = null
         if (keyboardMode()) runCatching { stopKeyFocus.requestFocus() }
+    }
+    LaunchedEffect(restartPanelOpen) {
+        if (restartPanelOpen) runCatching { restartCancelFocus.requestFocus() }
+    }
+    BackHandler(enabled = restartPanelOpen) {
+        openConfirm = null
+        restart?.restoreFocus?.invoke()
+    }
+    // The panel closes itself when a re-check says "not running" / "busy" (then it flashes why).
+    LaunchedEffect(restartBlocked, openConfirm) {
+        if (openConfirm is OpenConfirm.Restart && restartBlocked != null) {
+            openConfirm = null
+            flash(if (restartBlocked == "busy") RestartEngineUi.RESTART_BUSY_FLASH else RestartEngineUi.RESTART_NOT_RUNNING_FLASH)
+            if (keyboardMode()) runCatching { composerInputFocus.requestFocus() }
+        }
+    }
+    // Live re-check while the panel is open: ONE debounced dry run (keep) when what a restart would stop changes.
+    val restartWatch = "${projection?.activeTurnId ?: ""}|${liveWork.outstandingBackground}|${backgroundTerminalCount(tree)}|$spawnedRunning"
+    val restartWatchSeen = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(restartPanelOpen, restartWatch) {
+        if (!restartPanelOpen) { restartWatchSeen[0] = null; return@LaunchedEffect }
+        if (restartWatchSeen[0] == null) { restartWatchSeen[0] = restartWatch; return@LaunchedEffect }
+        if (restartWatchSeen[0] == restartWatch) return@LaunchedEffect
+        restartWatchSeen[0] = restartWatch
+        delay(RestartEngineUi.RESTART_RECHECK_DEBOUNCE_MS)
+        restart?.check?.invoke(true)
+    }
+    // The outcome of THIS client's commit: a refusal reopens the panel with the line; a stop/failure flashes.
+    LaunchedEffect(restart?.outcomes, session?.id) {
+        restart?.outcomes?.collect { outcome ->
+            when (outcome) {
+                com.tether.app.ui.RestartEngineController.Outcome.Refused -> {
+                    restartRefused = true
+                    openConfirm = OpenConfirm.Restart
+                }
+                is com.tether.app.ui.RestartEngineController.Outcome.Flash -> flash(outcome.text, TetherIcons.RotateCcw)
+            }
+        }
     }
     val commandMode = runActions.commandMode && draft.startsWith("!")
     // ta-coik.22: the same lock as Interrupt ([commandKeyLock]: read-only / handed off, never a stale copy).
@@ -1161,6 +1241,8 @@ fun Composer(
                 progress?.let { TodoBar(it, session?.id) }
                 val runningCommands = remember(tree) { runningBackgroundCommands(tree) }
                 if (session != null) RunningCommandsBar(runningCommands, commandActions)
+                // R2 (background-work.tsx:206-245): the phone line, after the running commands bar and before the notices/queue.
+                if (session != null) BackgroundWorkLine(backgroundWork, telemetryOpen, onOpenBackgroundBand)
                 // #273: "Handover under way" (the composer stays usable: new messages go to the new lead).
                 if (session != null && !handedOffNow && handoverStage != null) HandoffNotice(HandoffVariant.Pending, null, onOpenSession, stage = handoverStage)
                 else if (session != null && !handedOffNow && handoverUnderWay) HandoffNotice(HandoffVariant.Pending, null, onOpenSession)
@@ -1262,6 +1344,28 @@ fun Composer(
                         boxFocus = stopBoxFocus,
                         keepFocus = keepRunningFocus,
                         onBoxFocusChange = { boxFocused[0] = it },
+                    )
+                }
+
+                if (restartPanelOpen) {
+                    RestartPanel(
+                        sentence = restartSentence,
+                        commitLabel = RestartEngineUi.commitLabel(restartForce),
+                        loses = RestartEngineUi.loses(restart?.dry, restartForce),
+                        refused = restartRefused,
+                        commitEnabled = restart?.dry != null && restart.dry !is RestartEngineUi.DryView.Checking,
+                        cancelFocus = restartCancelFocus,
+                        onCancel = {
+                            openConfirm = null
+                            restart?.restoreFocus?.invoke()
+                        },
+                        onCommit = {
+                            val force = restartForce
+                            openConfirm = null
+                            restartRefused = false
+                            restart?.commit?.invoke(force)
+                            if (keyboardMode()) runCatching { composerInputFocus.requestFocus() }
+                        },
                     )
                 }
 

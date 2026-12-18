@@ -163,11 +163,13 @@ internal fun ChatTranscript(
     handoverV151: Boolean = false,
     /** #301: what the shown session's own handover changed (the "Continued from" strip's change row); null = none. */
     handoverChange: HandoverChangeView? = null,
+    /** R9: a pending restart commit's force flag (the live row); null = none. Committing re-arms follow-to-bottom (A2, chat-view.tsx:3297). */
+    restartLive: Boolean? = null,
 ) {
     // Round 3: the card store in scope (the chat screen's), or one saved here.
     val cardStates = rememberCardStates()
     CompositionLocalProvider(LocalConsent provides consent, LocalCardStates provides cardStates, LocalNoticeActions provides notices) {
-        ChatTranscriptBody(projection, tree, showThinking, onFetchTurns, modifier, roster, zone, listState, follow, restore, groupToggles, showTimeline, find, richCodex, richOpencode, showApprovals, consent.sessionId, onOpenCommand, liveCopy, sends, wellBackground, reviewFocus, onReviewShown, handedOffFrom, handoffPeer, onOpenSession, handoverV151, handoverChange)
+        ChatTranscriptBody(projection, tree, showThinking, onFetchTurns, modifier, roster, zone, listState, follow, restore, groupToggles, showTimeline, find, richCodex, richOpencode, showApprovals, consent.sessionId, onOpenCommand, liveCopy, sends, wellBackground, reviewFocus, onReviewShown, handedOffFrom, handoffPeer, onOpenSession, handoverV151, handoverChange, restartLive)
     }
 }
 
@@ -201,6 +203,7 @@ private fun ChatTranscriptBody(
     onOpenSession: (String) -> Unit,
     handoverV151: Boolean,
     handoverChange: HandoverChangeView?,
+    restartLive: Boolean?,
 ) {
     val t = LocalTetherTokens.current
     val phone = currentLayoutClass() == TetherLayoutClass.Phone
@@ -227,8 +230,8 @@ private fun ChatTranscriptBody(
     val proposalViewport = remember { TranscriptViewport() }
     proposalViewport.scrollBy = { delta -> listState.scrollBy(delta) }
     val observer = LocalChatDerivationObserver.current
-    val rowInputs = remember(projection, tree, showThinking, zone, richCodex, groupToggles.version, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard) {
-        ChatRowsInputs(projection, tree, showThinking, zone, richCodex, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard)
+    val rowInputs = remember(projection, tree, showThinking, zone, richCodex, groupToggles.version, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive) {
+        ChatRowsInputs(projection, tree, showThinking, zone, richCodex, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive)
     }
     val rows = rememberDerived(
         sessionKey = consentSessionId ?: projection.tetherSessionId,
@@ -354,6 +357,10 @@ private fun ChatTranscriptBody(
     // ta-coik.19: the send bubbles are the list's last rows; following the newest content follows them.
     val sendRows = sends.pending.size + sends.failed.size
     val lastIndex = host.rows.size + leading + sendRows - 1
+    // A2 (chat-view.tsx:1942-1952, 3297): committing a restart re-arms follow-to-bottom so the pinned live row is scrolled into view.
+    LaunchedEffect(restartLive != null) {
+        if (restartLive != null) sticky = true
+    }
     LaunchedEffect(items, sticky, sendRows) {
         if (sticky && lastIndex >= 0) pinToEnd(lastIndex)
     }
@@ -716,7 +723,7 @@ internal val ChatItem.selectableText: Boolean
         is ChatItem.TurnPlan, is ChatItem.TurnDiff, is ChatItem.TurnReview,
         is ChatItem.Continuation, is ChatItem.Retry,
         is ChatItem.Approval, is ChatItem.Question, is ChatItem.RateLimit,
-        is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal,
+        is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive,
         -> true
         is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand -> false
     }
@@ -761,6 +768,7 @@ private fun ChatRowContent(
             is ChatItem.ProviderNotice -> ProviderNoticeRow(item.notice)
             is ChatItem.Compaction -> CompactionRow(item.compaction, providerLabel = item.providerLabel)
             is ChatItem.SessionNotice -> SessionNoticeRow(item.notice)
+            is ChatItem.RestartLive -> RestartLiveRow(item.force)
             is ChatItem.RateLimit -> if (item.prompt.status == "awaiting_choice") RateLimitCard(item.prompt, zone = zone) else ScheduledResumeRow(item.prompt, zone = zone)
             is ChatItem.ToolGroup -> ToolActivityHeader(
                 summary = item.summary,

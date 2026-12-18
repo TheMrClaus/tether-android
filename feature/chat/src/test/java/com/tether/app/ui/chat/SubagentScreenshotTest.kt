@@ -51,6 +51,9 @@ enum class SubagentShot(val id: String) {
     SwimlaneEmpty("swimlane-empty"),
     /** runs -> the tabs scroll, the Browser chip stays pinned right (D1-30). */
     SwimlaneRuns("swimlane-runs"),
+
+    /** R10: a finished background task's record (summary + a long unbroken output path) in the run panel. */
+    TaskRecord("task-record"),
 }
 
 private const val CaptureAtMs = 600L
@@ -61,7 +64,17 @@ private fun runFor(shot: SubagentShot): Pair<ChatFixtures.Folded, String?> = whe
     SubagentShot.RunError -> SubagentFixtures.web to "t1::toolu_b"
     SubagentShot.Spawned -> SubagentFixtures.running to "spawn::run-1"
     SubagentShot.Thread -> SubagentFixtures.codexThread to "thread::thread-rev"
+    SubagentShot.TaskRecord -> taskRecordFixture() to "t1::toolu_bg"
     else -> SubagentFixtures.activity to null
+}
+
+private fun taskRecordFixture(): ChatFixtures.Folded {
+    val tree = com.tether.app.protocol.reduce.foldTree(SubagentFixtures.running.tree, com.tether.app.protocol.reduce.evNullTurn("task_completed", ts = 9) {
+        put("taskId", "task-1"); put("toolUseId", "toolu_bg"); put("status", "completed")
+        put("summary", "CI is green: 214 checks passed on main.")
+        put("outputFile", "/tmp/claude-1000/-home-operator-project/tasks/task-1-bg-2b7e0e0f4f8d4c0f9b1c.output")
+    })
+    return ChatFixtures.Folded(checkNotNull(com.tether.app.protocol.model.LegacyProjectionAdapter.adaptOnce(tree)), tree)
 }
 
 private val liveActions = CommandActions(stopLock = null, onOpen = {}, onStop = { com.tether.app.client.StopCommandResult.NotConnected })

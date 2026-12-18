@@ -659,6 +659,7 @@ private fun PanelRowView(row: PanelRow, showThinking: Boolean, flashing: Boolean
         is PanelRow.Head -> RunHead(row.run)
         is PanelRow.Prompt -> RunPrompt(row.runId, row.prompt)
         is PanelRow.ThreadNote -> ThreadNote(row.run)
+        is PanelRow.TaskRecord -> TaskRecord(row.run)
         is PanelRow.Spawned -> SpawnedRunOutput(row.run)
         is PanelRow.Empty -> RunEmpty(row.running)
         is PanelRow.Step -> StepFlash(flashing, nonce) { RunStep(row.entry, showThinking) }
@@ -679,6 +680,9 @@ internal sealed interface PanelRow {
     }
     data class ThreadNote(val run: SubagentRun) : PanelRow {
         override val key: String get() = "run-thread-note"
+    }
+    data class TaskRecord(val run: SubagentRun) : PanelRow {
+        override val key: String get() = "run-task-record"
     }
     data class Spawned(val run: SubagentRun) : PanelRow {
         override val key: String get() = "run-spawned"
@@ -704,6 +708,7 @@ internal fun panelRows(run: SubagentRun, entries: List<JsObj>): List<PanelRow> {
     rows.add(PanelRow.Head(run))
     run.prompt?.takeIf { it.isNotEmpty() }?.let { rows.add(PanelRow.Prompt(run.runId, it)) }
     if (run.source == RunSource.THREAD) rows.add(PanelRow.ThreadNote(run))
+    if (!run.taskSummary.isNullOrEmpty() || !run.taskOutputFile.isNullOrEmpty()) rows.add(PanelRow.TaskRecord(run))
     when {
         run.spawned != null -> rows.add(PanelRow.Spawned(run))
         run.source == RunSource.THREAD -> Unit
@@ -821,6 +826,21 @@ private fun ThreadNote(run: SubagentRun) {
         run.agentPath?.takeIf { it.isNotEmpty() }?.let { Text(codeText("Agent path · $it"), style = meta, color = t.faint) }
         run.agentThreadId?.takeIf { it.isNotEmpty() }?.let { Text(codeText("Thread · $it"), style = meta, color = t.faint) }
         if (run.lifecycle.isNotEmpty()) Text(codeText("Lifecycle · ${run.lifecycle.joinToString(" → ")}"), style = meta, color = t.faint)
+    }
+}
+
+/** R10 (subagent-runs.tsx:551-559): the background task's own terminal record, plain text (the output file is an opaque provider path). */
+@Composable
+private fun TaskRecord(run: SubagentRun) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Column(
+        Modifier.fillMaxWidth().dashedBorder(t.line, t.radiusMd).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceMd)
+            .semantics { contentDescription = "Background task record" }.testTag(SubagentTags.TaskRecord),
+        verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
+    ) {
+        run.taskSummary?.let { Text(proseText("Task summary · $it"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }
+        run.taskOutputFile?.let { Text(codeText("Output file · $it"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint) }
     }
 }
 

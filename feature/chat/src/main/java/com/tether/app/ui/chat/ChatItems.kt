@@ -165,6 +165,12 @@ internal sealed interface ChatItem {
         override val startsGroup: Boolean get() = true
     }
 
+    /** R9 (chat-view.tsx:4591-4597): the pinned live row of a restart this client asked for ([force]: "Stopping the turn, then restarting the engine…"). */
+    data class RestartLive(val scope: String, val force: Boolean) : ChatItem {
+        override val key: String get() = "$scope/restart-live"
+        override val startsGroup: Boolean get() = true
+    }
+
     /** T6.6: the limit prompt, as its card (awaiting a choice) or its scheduled row. */
     data class RateLimit(val scope: String, val prompt: RateLimitPromptView) : ChatItem {
         override val key: String get() = "$scope/rate-limit/${prompt.resetsAt}/${prompt.status}"
@@ -300,6 +306,8 @@ internal fun buildChatItems(
     handoverV151: Boolean = false,
     /** v175: the server speaks protocol >= 175 ([com.tether.app.client.proposalCardSupported]): a proposal shows as its card and replaces its tool row. */
     proposalCard: Boolean = false,
+    /** R9: a restart commit is pending (its force flag); null = none. Drawn after the session's provider notices. */
+    restartLive: Boolean? = null,
 ): List<ChatItem> {
     val items = ArrayList<ChatItem>(projection.turnOrder.size * 3)
     // T6.6 r2: the session the notice / limit rows belong to (their lazy keys carry it).
@@ -470,6 +478,7 @@ internal fun buildChatItems(
         items.add(ChatItem.ProviderNotice(scope, null, it, startsGroup = !sessionStack, tight = sessionStack))
         sessionStack = true
     }
+    if (restartLive != null) items.add(ChatItem.RestartLive(scope, restartLive))
     placement.homeless.forEach { d -> items.add(denialItem(null, null, d, nested = false, startsGroup = true, tight = false)) }
     // T6.6 (chat-view.tsx:3555-3604): external advancement / background loss.
     sessionNotices(state).forEachIndexed { i, n -> items.add(ChatItem.SessionNotice(scope, n, i)) }

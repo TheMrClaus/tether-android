@@ -1,0 +1,75 @@
+package com.tether.app.ui.chat
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tether.app.protocol.helpers.BackgroundWork
+import com.tether.app.protocol.helpers.BackgroundWorkRow
+import com.tether.app.protocol.helpers.BgStopState
+import com.tether.app.protocol.model.AgentSession
+import com.tether.app.protocol.tree.JsObj
+import com.tether.app.protocol.tree.str
+import com.tether.app.ui.TetherViewModel
+
+/**
+ * background-work.tsx:56-199 `useBackgroundWorkOwner`: the open session's background-work rows between turns (never read-only, never
+ * on a server below 157, where "each one has a Stop" would be false) and their per-row Stop state. The Inspector band and the phone
+ * line each call [rememberBackgroundWork]: the fold is idempotent and its model lives in the view model, so both read ONE state.
+ */
+@Immutable
+class BackgroundWorkUi(
+    /** The visible rows: empty while a turn runs (`busy`), on a read-only session, and below protocol 157. */
+    val rows: List<BackgroundWorkRow>,
+    val states: Map<String, BgStopState>,
+    /** `tap(row)`: a Stopping row does nothing; otherwise one `stop-background` frame, and the row is Stopping when it went out. */
+    val tap: (BackgroundWorkRow) -> Unit,
+) {
+    val words: BackgroundWork.ChipWords get() = BackgroundWork.chipWords(rows, states)
+
+    companion object {
+        val None = BackgroundWorkUi(emptyList(), emptyMap()) {}
+    }
+}
+
+@Composable
+fun rememberBackgroundWork(vm: TetherViewModel, session: AgentSession?, state: JsObj?): BackgroundWorkUi {
+    val providers by vm.client.providers.collectAsStateWithLifecycle()
+    val replies by vm.client.backgroundStopReplies.collectAsStateWithLifecycle()
+    val protocol by vm.client.serverProtocolVersion.collectAsStateWithLifecycle()
+    val held by vm.backgroundStop.collectAsStateWithLifecycle()
+    val persistent = session != null && providers.firstOrNull { it.id == session.provider }?.capabilities?.persistentSessions == true
+    val runs = remember(state) { collectSubagentRuns(state) }
+    val all = remember(session, state, persistent, runs, protocol) { backgroundRowsOf(session, state, persistent, protocol, runs) }
+    val scope = BackgroundWork.scopeKey(session?.id ?: "", replies.epoch, session?.engineGeneration)
+    val folded = remember(held, scope, session?.id, replies, all) {
+        BackgroundWork.fold(
+            held, scope, session?.id ?: "", replies.epoch,
+            replies.byKey.mapValues { (_, r) -> BackgroundWork.StopReplyIn(r.status, r.error, r.n) },
+            all,
+        )
+    }
+    if (folded !== held) vm.backgroundStop.value = folded
+    val busy = backgroundTurnRunning(state)
+    val visible = remember(all, folded.states) { BackgroundWork.visible(all, folded.states) }
+    val sessionId = session?.id
+    val tap = remember(vm, sessionId, scope, all) {
+        { row: BackgroundWorkRow ->
+            if (sessionId != null) {
+                vm.backgroundStop.value = BackgroundWork.press(vm.backgroundStop.value, scope, row) { vm.client.stopBackground(sessionId, row.target) }
+            }
+        }
+    }
+    return remember(busy, visible, folded.states, tap) { BackgroundWorkUi(if (busy) emptyList() else visible, folded.states, tap) }
+}
+
+/** A turn is open: the rows are not shown between nothing and nothing (background-work.tsx:162 `busy`). */
+internal fun backgroundTurnRunning(state: JsObj?): Boolean = state?.get("activeTurnId")?.str != null
+
+/** Every row of the session before the between-turns gate: none on a read-only session or a server below 157. */
+internal fun backgroundRowsOf(session: AgentSession?, state: JsObj?, persistent: Boolean, protocol: Int?, runs: List<SubagentRun>): List<BackgroundWorkRow> {
+    if (session == null || session.readOnly || !BackgroundWork.stopBackgroundFrameSupported(protocol)) return emptyList()
+    val titles = runs.filter { it.source == RunSource.SPAWNED }.associate { it.runId.removePrefix("spawn::") to it.title }
+    return BackgroundWork.rows(state, session.provider, session.engineGeneration, persistent, session.handedOffTo, session.handoverStageCode, titles)
+}

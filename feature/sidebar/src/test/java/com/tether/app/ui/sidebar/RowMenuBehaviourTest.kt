@@ -148,6 +148,44 @@ class RowMenuBehaviourTest {
         rule.onAllNodesWithText("Handover under way.", useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
     }
 
+    private fun restartState(row: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow?) = state().copy(activeRestart = row)
+
+    @Test fun restartEngineSitsBetweenPinAndHandOverWithItsLineAndAsksOneDryRun() {
+        var opened = 0
+        show(restartState(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks.")), SidebarActions(onRestartMenuOpen = { opened++ }))
+        open("live:open")
+        val order = RowMenuItemId.entries.filter { has(it) }
+        assertEquals(listOf(RowMenuItemId.Rename, RowMenuItemId.Pin, RowMenuItemId.RestartEngine, RowMenuItemId.Handover), order.take(4))
+        rule.onNodeWithTag(SidebarTags.menuItem(RowMenuItemId.RestartEngine), useUnmergedTree = true).assert(androidx.compose.ui.test.hasContentDescription("Restart engine…. Stops 2 background tasks."))
+        assertEquals("one dry run per opening", 1, opened)
+    }
+
+    @Test fun noRestartRowWithoutTheFacts() {
+        show(restartState(null))
+        open("live:open")
+        assertFalse(has(RowMenuItemId.RestartEngine))
+    }
+
+    @Test fun aDisabledRestartRowDoesNothingAndKeepsTheMenuAnEnabledOneClosesAndRequestsThePanel() {
+        var pressed = 0
+        show(restartState(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(false, "Not running. Your next message starts it.")), SidebarActions(onRestartEngine = { pressed++ }))
+        open("live:open")
+        item(RowMenuItemId.RestartEngine).onFirst().performClick()
+        rule.waitForIdle()
+        assertEquals(0, pressed)
+        assertTrue(menuOpen())
+    }
+
+    @Test fun anEnabledRestartRowClosesTheMenuAndRequestsThePanel() {
+        var pressed = 0
+        show(restartState(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "No turn or background work running.")), SidebarActions(onRestartEngine = { pressed++ }))
+        open("live:open")
+        item(RowMenuItemId.RestartEngine).onFirst().performClick()
+        rule.waitForIdle()
+        assertEquals(1, pressed)
+        assertFalse(menuOpen())
+    }
+
     @Test fun handOverClosesTheMenuAndCallsTheShell() {
         var handed = 0
         show(state(), SidebarActions(onHandOver = { handed++ }))

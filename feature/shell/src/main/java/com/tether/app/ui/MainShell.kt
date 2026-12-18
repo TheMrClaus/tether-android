@@ -197,6 +197,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val t = LocalTetherTokens.current
     val context = LocalContext.current
     val shell = rememberPhoneShellState()
+    // R2: the phone line's "Manage" asked the Telemetry sheet for its band (consumed once the heading has focus).
+    var bandRequested by remember { mutableStateOf(false) }
     // T6.3 round 4 (H1): ONE store for every attention card, here above the phone / expanded switch
     // and the no-session branch, so a rotation, a window resize across 768dp or a session switch
     // never drops what the operator ticked (ChatScreen falls back to its own only when unprovided).
@@ -685,6 +687,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         onRenameSession = { id, name -> renaming = RenameTarget(id, name) },
                         onHandOver = headerActions.onHandOver,
                         onStopHandover = headerActions.onStopHandover,
+                        onRestartEngine = shell::closeDrawer,
                     )
                 },
                 chat = {
@@ -707,11 +710,15 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             // The web's `activeSession?.id ===` guard (dashboard.tsx:1424): only the target's session.
                             reviewFocus = reviewHandoff?.takeIf { session?.id != null && session.id == reviewTarget?.first },
                             onReviewShown = { reviewShown = true },
+                            // R2: "Manage" opens Telemetry on its band (background-work.tsx openBand).
+                            telemetryOpen = shell.telemetryOpen,
+                            onOpenBackgroundBand = { shell.telemetryOpen = true; bandRequested = true },
+                            onRestoreRestartFocus = { runCatching { shell.linksKeyFocus.requestFocus() } },
                         )
                     }
                 },
                 // T9.1: the full inspector, in the phone's telemetry sheet and the expanded column alike.
-                inspector = { session?.let { InspectorHost(vm, it, rememberSessionView(projectionTrees, it.id), onUseCodexReset = codexReset::open) } },
+                inspector = { session?.let { InspectorHost(vm, it, rememberSessionView(projectionTrees, it.id), onUseCodexReset = codexReset::open, bandRequested = bandRequested, onBandHandled = { bandRequested = false }) } },
                 // T9.2 (workspace-header.tsx:113, dashboard.tsx:1615): the DeepSeek peak badge reads the
                 // session's harness and its live model (the pick, else the default the harness applied).
                 headerBadge = { s ->

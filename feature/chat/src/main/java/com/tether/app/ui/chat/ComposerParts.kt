@@ -2,6 +2,11 @@ package com.tether.app.ui.chat
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.graphics.graphicsLayer
+import com.tether.app.protocol.helpers.RestartEngineUi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -956,6 +961,9 @@ internal const val STOP_COMMIT_LABEL = "Stop"
 internal sealed interface OpenConfirm {
     data class Stop(val turnId: String?, val stopBackground: Boolean) : OpenConfirm
     data class Row(val queueId: String, val turnId: String?) : OpenConfirm
+
+    /** R5: the "Restart this session’s engine?" panel (chat-view.tsx:2737-2766); one confirmation at a time. */
+    data object Restart : OpenConfirm
 }
 
 /**
@@ -1068,3 +1076,166 @@ internal fun StopPanel(
 
 /** AW.3.2: a 2dp `t.danger` left edge, drawn like [queueEdge] over the 1dp line. */
 private fun Modifier.stopEdge(color: Color): Modifier = queueEdge(color)
+
+
+// ---- R5 (chat-view.tsx:5192-5236, globals.css:7526-7613): the Restart engine confirm panel ---------------------------------
+
+internal const val RESTART_PANEL_TAG = "restart-panel"
+internal const val RESTART_CANCEL_TAG = "restart-cancel"
+internal const val RESTART_COMMIT_TAG = "restart-commit"
+internal const val RESTART_REFUSAL_TAG = "restart-refusal"
+
+/**
+ * The Stop panel's slot, same frame: border `lineStrong`, a 2dp start edge (`danger` when [loses], else `lineStrong`), `mineralDeep`.
+ * The refusal slot is a polite live region. Commit is disabled (alpha .55, focusable, press does nothing) while [commitEnabled] is false.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun RestartPanel(
+    sentence: String,
+    commitLabel: String,
+    loses: Boolean,
+    refused: Boolean,
+    commitEnabled: Boolean,
+    cancelFocus: FocusRequester,
+    onCancel: () -> Unit,
+    onCommit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val shape = RoundedCornerShape(t.radiusMd)
+    val body = type.body.copy(color = t.ink, fontSize = 12.48.sp, lineHeight = 18.096.sp)
+    val keyText = type.body.copy(fontSize = 12.48.sp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(bottom = t.css.spaceSm)
+            .cssSurface(shape, t.mineralDeep, CssBorder(1.dp, t.lineStrong))
+            .queueEdge(if (loses) t.danger else t.lineStrong)
+            .padding(horizontal = t.css.spaceSm, vertical = t.css.spaceXs)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    onCancel()
+                    true
+                } else {
+                    false
+                }
+            }
+            .semantics { paneTitle = RestartEngineUi.RESTART_PANEL_HEADING }
+            .testTag(RESTART_PANEL_TAG),
+        verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
+    ) {
+        Text(RestartEngineUi.RESTART_PANEL_HEADING, style = body.copy(color = t.white, fontWeight = FontWeight(700)), modifier = Modifier.semantics { heading() })
+        Text(sentence, style = body)
+        Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(RESTART_REFUSAL_TAG)) {
+            if (refused) Text(RestartEngineUi.RESTART_REFUSAL_LINE, style = body.copy(color = t.warning))
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceXs),
+            horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
+        ) {
+            val keyShape = RoundedCornerShape(t.radiusSm)
+            val cancelSource = remember { MutableInteractionSource() }
+            val cancelHot by cancelSource.collectIsPressedAsState()
+            Box(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .focusRequester(cancelFocus)
+                    .background(if (cancelHot) t.mineral else Color.Transparent, keyShape)
+                    .cssSurface(keyShape, Color.Transparent, CssBorder(1.dp, t.lineStrong))
+                    .clickable(interactionSource = cancelSource, indication = null, onClick = onCancel)
+                    .semantics(mergeDescendants = true) { contentDescription = RestartEngineUi.RESTART_CANCEL_LABEL }
+                    .testTag(RESTART_CANCEL_TAG)
+                    .padding(horizontal = t.css.spaceMd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(RestartEngineUi.RESTART_CANCEL_LABEL, style = keyText.copy(color = t.ink, fontWeight = FontWeight(400)), maxLines = 1)
+            }
+            val commitSource = remember { MutableInteractionSource() }
+            val commitHot by commitSource.collectIsPressedAsState()
+            val ink = if (loses) t.danger else t.ink
+            Row(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .alpha(if (commitEnabled) 1f else 0.55f)
+                    .background(
+                        when {
+                            commitHot && loses -> t.brickWash
+                            commitHot -> t.mineral
+                            loses -> t.dangerWash
+                            else -> Color.Transparent
+                        },
+                        keyShape,
+                    )
+                    .cssSurface(keyShape, Color.Transparent, CssBorder(1.dp, if (loses) t.dangerEdge else t.lineStrong))
+                    .focusable()
+                    .clickable(interactionSource = commitSource, indication = null) { if (commitEnabled) onCommit() }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = commitLabel
+                        if (!commitEnabled) disabled()
+                    }
+                    .testTag(RESTART_COMMIT_TAG)
+                    .padding(horizontal = t.css.spaceMd),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.8.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(TetherIcons.RotateCcw, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
+                Text(commitLabel, style = keyText.copy(color = ink, fontWeight = FontWeight(if (loses) 400 else 700)), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** R9 (chat-view.tsx:4591-4597, globals.css:6056-6078): the pinned live row of a restart this client asked for. */
+@Composable
+internal fun RestartLiveRow(force: Boolean, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val shape = RoundedCornerShape(t.radiusSm)
+    val text = if (force) RestartEngineUi.RESTART_LIVE_FORCE_LABEL else RestartEngineUi.RESTART_LIVE_LABEL
+    Row(
+        modifier
+            .fillMaxWidth()
+            .cssSurface(shape, t.tintXs, CssBorder(1.dp, t.line))
+            .padding(horizontal = t.css.spaceSm, vertical = t.css.spaceXs)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag(RESTART_LIVE_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+    ) {
+        SpinningRing(t.muted, 9.6.dp)
+        Text(text, style = type.body.copy(color = t.muted, fontSize = 12.48.sp))
+    }
+}
+
+internal const val RESTART_LIVE_TAG = "restart-live"
+
+/** `.chat-activity-spinner`: a 1.5dp ring, open top, one turn per 720 ms (static under reduced motion). */
+@Composable
+internal fun SpinningRing(color: Color, size: androidx.compose.ui.unit.Dp) {
+    val reduced = com.tether.app.ui.components.LocalReducedMotion.current
+    val angle = if (reduced) 0f else {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "restart-ring")
+        transition.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(720, easing = androidx.compose.animation.core.LinearEasing)), label = "angle").value
+    }
+    androidx.compose.foundation.Canvas(Modifier.size(size).graphicsLayer { rotationZ = angle }) {
+        val w = 1.5.dp.toPx()
+        drawArc(color, startAngle = -45f, sweepAngle = 270f, useCenter = false, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2), size = Size(this.size.width - w, this.size.height - w), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+    }
+}
+
+/** R5/R7/R9: what the composer's Restart panel reads and does, wired by the screen from [com.tether.app.ui.RestartEngineController]. */
+internal class ComposerRestart(
+    val dry: RestartEngineUi.DryView?,
+    /** The nonce a menu press bumps (a value seen at first composition is not a request). */
+    val request: Int,
+    /** `check(keep)`: one dry-run frame. */
+    val check: (keep: Boolean) -> Unit,
+    /** The commit frame: true = sent (the live row shows). */
+    val commit: (force: Boolean) -> Boolean,
+    val outcomes: kotlinx.coroutines.flow.Flow<com.tether.app.ui.RestartEngineController.Outcome>,
+    /** Cancel / Escape: focus back to the trigger (the drawer row's kebab if still on screen, else the `⋯` key). */
+    val restoreFocus: () -> Unit = {},
+)

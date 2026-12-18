@@ -229,6 +229,8 @@ internal fun SessionRow(
     /** The open session's Hand over row state, and which session that is: the menu offers Hand over on that row only. */
     activeHandover: com.tether.app.client.Handover.MenuState = com.tether.app.client.Handover.MenuState.Hidden,
     activeSessionId: String? = null,
+    /** R6: the open session's Restart engine row (null = none; dry run asked once per menu opening). */
+    activeRestart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow? = null,
     /** The live session this row was handed off to (its start gives "Handed over · age"), when it is listed. */
     handoverSuccessor: com.tether.app.protocol.model.AgentSession? = null,
     /** A group head with at least one older member: wears "Current" when nothing else claims the badge slot. */
@@ -271,8 +273,9 @@ internal fun SessionRow(
     val handoverAt = if (statusKind == SidebarRowModel.RowStatusKind.Handed) SidebarRowModel.handoverAgeAt(updatedAt, handoverSuccessor?.startedAt) else null
     val rowCwd = live?.cwd?.takeIf { it.isNotEmpty() } ?: entry.history?.cwd.orEmpty()
     val handoverAvailable = activeHandover != com.tether.app.client.Handover.MenuState.Hidden && live != null && activeSessionId != null && live.id == activeSessionId
+    val restartAvailable = activeRestart != null && live != null && activeSessionId != null && live.id == activeSessionId
     val menuGroups = SidebarRowModel.rowMenuGroups(
-        SidebarRowModel.RowMenuFacts(hasLive = live != null, endable = endable, cwd = rowCwd, resumeCommand = live?.resumeCommand, handoverAvailable = handoverAvailable),
+        SidebarRowModel.RowMenuFacts(hasLive = live != null, endable = endable, cwd = rowCwd, resumeCommand = live?.resumeCommand, handoverAvailable = handoverAvailable, restartAvailable = restartAvailable),
     )
 
     // ── swipe (mobile shortcut; the X stays the primary end control, issue #175) ──
@@ -499,6 +502,9 @@ internal fun SessionRow(
                         groups = menuGroups,
                         pinned = live?.pinned == true,
                         handover = if (handoverAvailable) activeHandover else null,
+                        restart = if (restartAvailable) activeRestart else null,
+                        onRestartMenuOpen = actions.onRestartMenuOpen,
+                        onRestartEngine = actions.onRestartEngine,
                         endArmed = armed,
                         liveId = live?.id,
                         cwd = rowCwd,

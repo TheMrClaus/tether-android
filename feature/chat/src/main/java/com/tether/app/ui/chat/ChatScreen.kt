@@ -1,5 +1,10 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.helpers.RestartEngineUi
+import com.tether.app.protocol.tree.JsArr
+import com.tether.app.protocol.tree.arr
+import com.tether.app.protocol.tree.obj
+import com.tether.app.protocol.tree.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,6 +108,11 @@ fun ChatScreen(
      */
     reviewFocus: String? = null,
     onReviewShown: () -> Unit = {},
+    /** R2: the Telemetry sheet is open (the phone line's expanded state) and its press opens it on the band. */
+    telemetryOpen: Boolean = false,
+    onOpenBackgroundBand: () -> Unit = {},
+    /** R5: Cancel / Escape on the Restart panel: focus goes back to the trigger. */
+    onRestoreRestartFocus: () -> Unit = {},
 ) {
     val t = LocalTetherTokens.current
     // ta-coik.52: every preference is the server's own (the web's localStorage is per origin).
@@ -208,6 +218,27 @@ fun ChatScreen(
     val onInterruptStopBackground = interruptActions.interruptStopBackground
     val steerFrame by vm.client.serverSettings.collectAsStateWithLifecycle()
     val steerStates by vm.client.queueSteerStates.collectAsStateWithLifecycle()
+    // R2: the open session's background work; R5/R7/R9: the restart controller's views (one instance for the menus, the panel and the live row).
+    val backgroundWork = rememberBackgroundWork(vm, session, tree)
+    val restartHeld by vm.restart.held.collectAsStateWithLifecycle()
+    val restartRequest by vm.restart.request.collectAsStateWithLifecycle()
+    val restartPending by vm.restart.pending.collectAsStateWithLifecycle()
+    val composerRestart = remember(vm, session?.id, restartHeld, restartRequest, onRestoreRestartFocus) {
+        ComposerRestart(
+            dry = restartHeld?.takeIf { it.sessionId == session?.id }?.view,
+            request = restartRequest,
+            check = { keep -> vm.restart.check(keep) },
+            commit = { force -> vm.restart.commit(force) },
+            outcomes = vm.restart.outcomes,
+            restoreFocus = onRestoreRestartFocus,
+        )
+    }
+    // R9: the `engine_restarted` notice count going up ends the live row.
+    val restartNotices = remember(tree) {
+        (tree?.get("providerNotices").arr ?: JsArr.EMPTY).count { it.obj?.get("code").str == RestartEngineUi.RESTART_NOTICE_CODE }
+    }
+    LaunchedEffect(session?.id, restartNotices) { session?.id?.let { vm.restart.onNoticeCount(it, restartNotices) } }
+    val restartLive = restartPending?.takeIf { it.sessionId == session?.id }?.force
     val showApprovals = session == null || providers.firstOrNull { it.id == session.provider }?.capabilities?.interactiveApprovals != false
     // ONE store for every card of this screen (transcript and run tabs alike): the shell's (round 4,
     // H1: above the layout switch), or one saved here when nobody provides it.
@@ -539,6 +570,7 @@ fun ChatScreen(
                     handoverV151 = com.tether.app.client.Handover.v151(chatProtocol),
                     handoverChange = HandoverChangeModel.of(session, controlsMap[session.id]),
                     onOpenSession = { id -> vm.selectSession(id) },
+                    restartLive = restartLive,
                 ) } }
             }
             // ta-coik.68: the full-size viewer is hosted here, not in the tool card's row: a lazy transcript may
@@ -569,6 +601,10 @@ fun ChatScreen(
                 onForgetSteer = { session?.let { vm.client.forgetQueueSteer(it.id) } },
                 serverProtocol = chatProtocol,
                 persistentSessions = session != null && providers.firstOrNull { it.id == session.provider }?.capabilities?.persistentSessions == true,
+                backgroundWork = backgroundWork,
+                telemetryOpen = telemetryOpen,
+                onOpenBackgroundBand = onOpenBackgroundBand,
+                restart = composerRestart,
                 attachments = attachments,
                 // A plain read, not a subscription: only the opening value matters here.
                 initialDraft = session?.let { vm.loadedDraft(it.id) },

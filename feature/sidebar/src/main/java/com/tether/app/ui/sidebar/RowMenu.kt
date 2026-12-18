@@ -151,6 +151,10 @@ internal fun RowMenu(
     groups: List<List<RowMenuItemId>>,
     pinned: Boolean,
     handover: Handover.MenuState?,
+    /** R6: the Restart engine row (null = not offered); [onRestartMenuOpen] asks the dry run once per opening. */
+    restart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow? = null,
+    onRestartMenuOpen: () -> Unit = {},
+    onRestartEngine: () -> Unit = {},
     endArmed: Boolean,
     liveId: String?,
     cwd: String,
@@ -193,7 +197,9 @@ internal fun RowMenu(
     val keyboard = kebab?.keyboard == true
     val firstReq = remember { FocusRequester() }
     val lastReq = remember { FocusRequester() }
-    val shown = groups.flatten().filter { it != RowMenuItemId.Handover || (handover != null && handover != Handover.MenuState.Hidden) }
+    val shown = groups.flatten().filter { (it != RowMenuItemId.Handover || (handover != null && handover != Handover.MenuState.Hidden)) && (it != RowMenuItemId.RestartEngine || restart != null) }
+    // session-row-menu.tsx:67-70: one dry run per opening, only with the row.
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (restart != null) onRestartMenuOpen() }
     fun reqFor(id: RowMenuItemId): FocusRequester? = when {
         id == shown.firstOrNull() -> firstReq
         id == shown.lastOrNull() -> lastReq
@@ -248,6 +254,7 @@ internal fun RowMenu(
                     when (id) {
                         RowMenuItemId.Rename -> MenuItem(id, TetherIcons.Pencil, "Rename…", focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onRename() }
                         RowMenuItemId.Pin -> MenuItem(id, TetherIcons.Pin, if (pinned) "Unpin session" else "Pin session", focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onTogglePin(); kebab?.returnFocus() }
+                        RowMenuItemId.RestartEngine -> if (restart != null) MenuItem(id, TetherIcons.RotateCcw, com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ROW_LABEL, desc = restart.line, disabled = !restart.enabled, focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onRestartEngine() }
                         RowMenuItemId.Handover -> HandoverItem(handover, reqFor(id), onDisarm, onDismiss, onHandOver, onStopHandover)
                         RowMenuItemId.CopyId, RowMenuItemId.CopyPath, RowMenuItemId.CopyResume -> {
                             val copy = copyCopy(id)
