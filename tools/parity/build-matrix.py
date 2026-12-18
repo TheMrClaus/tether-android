@@ -92,9 +92,55 @@ COMPONENTS = {
     "overview/overview-host": ("Overview host resources (polled /api/overview/host while visible, stale label)", "MISSING", "T15.3"),
     "overview/overview-panels": ("Overview panels: needs your attention (pending requests), recent activity", "MISSING", "T15.2"),
     "theme-sync": ("Applies the Studio skin for the stored mode (light/dark/system) and follows the OS", "MISSING", "T15.5"),
+
+    # L0-mx re-baseline (web 83ac0ea5, protocol 191): components added since 143. Status/lane come from android_status.py.
+    "approvals-live-region": ("Screen-reader live region announcing pending approvals", "MISSING", "—"),
+    "approvals-select": ("Approvals mode select (per-session approval posture)", "MISSING", "—"),
+    "attachment-thumb": ("Attachment thumbnail chip in the composer/transcript", "MISSING", "—"),
+    "background-work": ("Background work chip/line/band with per-item Stop (stop-background)", "MISSING", "—"),
+    "browser-profiles-settings": ("Settings: named browser profiles (create/rename/delete, GH #317)", "MISSING", "—"),
+    "browser-url-notice": ("Browser pane quiet notice for a non-public or console URL (GH #318)", "MISSING", "—"),
+    "client-ip-confirm": ("Confirm dialog for the console client-IP setting from an Overview item (#258)", "MISSING", "—"),
+    "composer-controls": ("Composer controls row: model pill, mode, Auto marker, Stop key", "MISSING", "—"),
+    "file-edit-panel": ("In-console file editor panel (GH #312)", "MISSING", "—"),
+    "file-editor": ("File editor text surface: find, save, conflict check", "MISSING", "—"),
+    "file-viewer": ("File viewer: text/media/diff, Open preview for HTML/SVG (GH #339)", "MISSING", "—"),
+    "git-panel": ("Git panel: status, stage, commit, branches, hunks (GH #311)", "MISSING", "—"),
+    "git-panel-dialogs": ("Git panel dialogs (commit, branch, discard)", "MISSING", "—"),
+    "git-panel-parts": ("Git panel rows and parts", "MISSING", "—"),
+    "handoff-notice": ("Handover notice row: who handed over, model/effort change", "MISSING", "—"),
+    "launcher/account-cards": ("Launcher account cards (usage per account)", "MISSING", "—"),
+    "launcher/harness-strip": ("Launcher harness strip (engine picker)", "MISSING", "—"),
+    "launcher/segmented-effort": ("Launcher segmented effort control", "MISSING", "—"),
+    "message-copy": ("Message footer: Reply, Copy, time, Fork from here", "MISSING", "—"),
+    "office/office-popover": ("Office view: character popover (session/subagent detail)", "MISSING", "—"),
+    "office/office-view": ("Office view: animated office of every session and subagent (v174)", "MISSING", "—"),
+    "overview/client-ip-items": ("Overview console items: client-IP ask and warning (#258)", "MISSING", "—"),
+    "proposal-card": ("Session proposal card: agent proposes a session, Start/Here/Dismiss (GH #293)", "MISSING", "—"),
+    "question-card": ("Agent question card with tabs and answers", "MISSING", "—"),
+    "queue-row": ("Queued message row: edit, steer, interrupt and send", "MISSING", "—"),
+    "queue-sheet": ("Queued messages sheet (phone)", "MISSING", "—"),
+    "runtime-desk-scaffold": ("Settings runtime-desk scaffold (section layout)", "MISSING", "—"),
+    "selection-menu": ("Selection menu on transcript text: Quote, Ask in side chat (v183)", "MISSING", "—"),
+    "server-secret-row": ("Write-only server secret row (set/clear, never shown)", "MISSING", "—"),
+    "session-row-menu": ("Session row menu: pin, rename, archive, Restart engine", "MISSING", "—"),
+    "settings-tip": ("Settings row tip (the (i) disclosure)", "MISSING", "—"),
+    "side-chat-panel": ("Side chat panel: ask about a turn in a sibling chat, keep or close (v183)", "MISSING", "—"),
+    "status-bar": ("Desktop status bar (not on phone)", "MISSING", "—"),
+    "status-notice": ("Status notice rows in the transcript", "MISSING", "—"),
+    "step-row": ("Activity step row (tool/thinking line)", "MISSING", "—"),
+    "step-sheet": ("Activity step bottom sheet", "MISSING", "—"),
+    "storage-usage-section": ("Settings Storage: disk-use report (GET /api/storage)", "MISSING", "—"),
+    "subagent-swimlane": ("Swimlane band under the bar: sub-agent pills and Browser chip", "MISSING", "—"),
+    "tool-card": ("Tool card shell", "MISSING", "—"),
+    "update-badge": ("Server update badge and deploy (owner grade)", "MISSING", "—"),
 }
 
 # Artifacts the web removed since the row was added: artifact -> reason (bead dropped with it).
+NOTES = ("L0-mx (2026-12-18): web is protocol 191 (tether v0.2.35, 83ac0ea5), Android is app 1.6.33 whose hello TARGET_PROTOCOL_VERSION is still 143 "
+         "(L6 bumps it). Statuses below are re-judged from Android code, not carried over from the 0.5.1 baseline; the 143-era beads stay verified, "
+         "a row that regressed against the newer web is reopened (deferred) on its bead.")
+
 RETIRED = {
     "components/login/instrument-login.tsx": "removed from the web at the T15.8 re-baseline (tether 887c222): Studio-only appearance; Studio's sign-in is the only one (T15.5)",
 }
@@ -137,6 +183,14 @@ ROUTES = {
     "/api/overview/usage": ("Overview daily token usage summary (T15.8)", "MISSING", "T15.3"),
     "/.well-known/assetlinks.json": ("Digital Asset Links for the Android app: verified App Links + this host's passkeys (S10.1, T15.8)", "MISSING", "T10.5"),
     "/api/control/v1": ("Control API — machine-facing plane, not for the app", "N/A", "—"),
+    # L0-mx re-baseline (web 83ac0ea5)
+    "/api/files/preview + /preview/<token>/ (HTML/SVG capability URL, GH #339)": ("Open preview: 303 to a CSP-sandboxed capability URL", "MISSING", "—"),
+    "/api/files/edit, /api/files/save (in-console editor, GH #312)": ("Read for editing / save with conflict check (owner grade)", "MISSING", "—"),
+    "/api/files/exists": ("Batch existence check for file mentions", "MISSING", "—"),
+    "/api/storage (disk-use report)": ("Settings Storage report", "MISSING", "—"),
+    "/api/update, /api/update/check, /api/update/deploy (owner grade)": ("Server update state, check, deploy", "MISSING", "—"),
+    "/api/browser/runtime-status, /api/browser/install": ("Browser runtime status and install (owner grade)", "MISSING", "—"),
+    "/api/auth/activity, /api/auth/lockouts (sign-in security)": ("Sign-in activity and lockouts lists", "MISSING", "—"),
 }
 
 HOOKS_HELPERS = {
@@ -170,6 +224,16 @@ HOOKS_HELPERS = {
     "lib/session-list-visibility.mjs": ("Creator rule: agent-made sessions kept off the list server-side; the app shows the hidden count (v135)", "MISSING", "T15.6"),
     "lib/queue-wait.mjs (+events.mjs runningToolIds, liveBackgroundTaskCount)": ("Deferred message: what it waits for, for how long, the choice after 60s; Stop's cost confirmation (v136, #229)", "MISSING", "ta-ceo"),
     "lib/claude-account-plan.mjs": ("Claude account plan by its popular name on /api/claude-accounts rows; label + organization only (v137, #231)", "MISSING", "ta-ebc"),
+    # L0-mx re-baseline (web 83ac0ea5)
+    "hooks/use-answer-reopen.ts": ("Reopen an answered question", "MISSING", "—"),
+    "hooks/use-autosize-textarea.ts": ("Textarea autosize (the platform's text field does this)", "MISSING", "—"),
+    "hooks/use-end-session.ts": ("End-session flow (archive/kill with the teardown preview)", "MISSING", "—"),
+    "hooks/use-overview-poll.ts": ("Overview host/usage polling while visible", "MISSING", "—"),
+    "hooks/use-restart-dry-run.ts": ("Restart engine dry run (counts before a forced restart)", "MISSING", "—"),
+    "hooks/use-update-status.ts": ("Server update status polling", "MISSING", "—"),
+    "components/live-thinking.ts": ("Live inline thinking: the newest thinking block streams in place (w108)", "MISSING", "—"),
+    "components/fork-actions.ts": ("Fork from here / Fork again / side chat action rules", "MISSING", "—"),
+    "components/find-count.ts": ("Find in chat: match counting", "MISSING", "—"),
 }
 
 # Status of a row NEW at a re-baseline, when merged work already delivered it (evidence in the
@@ -312,6 +376,40 @@ def extract_unions(protocol_ts: str):
             union("export type AgentEvent ="))
 
 
+def extract_unions_zod(lib: Path):
+    """Protocol >= ~150: ClientMessage/ServerMessage/AgentEvent are zod unions in lib/protocol-schema-*.ts."""
+    def region(path, start):
+        src = (lib / path).read_text().split("\n")
+        i = next(k for k, l in enumerate(src) if l.startswith(start))
+        j = next(k for k in range(i + 1, len(src)) if src[k].startswith("]"))
+        return src[i:j]
+
+    def types(reg):
+        out = []
+        for l in reg:
+            m = re.match(r'^    type: z\.literal\("([^"]+)"\)', l)
+            if m:
+                out.append(m[1])
+        return list(dict.fromkeys(out))
+
+    events = types(region("protocol-schema-w5.ts", "export const agentEventSchema"))
+    sreg = region("protocol-schema-w5.ts", "export const serverMessageSchema")
+    server = types(sreg)
+    for l in sreg:  # named arms (overview-snapshot / overview-delta)
+        m = re.match(r"^  (overview\w+)MessageSchema,", l)
+        if m:
+            server.append("overview-" + {"Snapshot": "snapshot", "Delta": "delta"}[m[1][len("overview"):]])
+    allsrc = "".join(f.read_text() for f in sorted(lib.glob("protocol-schema-*.ts")))
+    shapes = {m[1]: m[2] for m in re.finditer(r'export const (\w+) = z\.object\(\{\s*\n\s*type: z\.literal\("([^"]+)"\)', allsrc)}
+    shapes.update({"approvalShape": "approval", "questionShape": "question"})  # two-arm unions
+    client = []
+    for l in region("protocol-schema-client.ts", "export const clientMessageShape"):
+        m = re.match(r"^\s+(\w+),", l)
+        if m:
+            client.append(shapes[m[1]])
+    return client, server, events
+
+
 def android_known():
     p = ROOT / "core/protocol/src/main/java/com/tether/app/protocol"
     client = set(re.findall(r'"type"\s*(?:,|to)\s*"([a-z_-]+)"', (p / "ClientMessage.kt").read_text()))
@@ -342,16 +440,32 @@ def main():
                          text=True, check=True).stdout.strip()
     proto = (tether / "lib/protocol.ts").read_text()
     pv = re.search(r"export const PROTOCOL_VERSION = (\d+)", proto)[1]
-    client, server, events = extract_unions(proto)
-    a_client, a_server, a_events = android_known()
+    client, server, events = (extract_unions_zod(tether / "lib") if "export type ClientMessage = z." in proto
+                              else extract_unions(proto))
     matrix = ROOT / "docs/parity/matrix.json"
-    previous = {(r["kind"], r["artifact"]): r["android"] for r in json.loads(matrix.read_text())["rows"]} if matrix.exists() else {}
+    old = json.loads(matrix.read_text()) if matrix.exists() else {}
+    notes = NOTES
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import android_status as AS
 
+    old_task = {(r["kind"], r["artifact"]): r["task"] for r in old.get("rows", [])}
     rows = []
 
     def add(kind, artifact, behavior, status, task):
-        status = previous.get((kind, artifact)) or NEW_ROW_STATUS.get((kind, artifact)) or status
-        rows.append({"kind": kind, "artifact": artifact, "behavior": behavior, "android": status, "task": task})
+        if kind in ("client-msg", "server-msg", "event"):
+            status, ev = AS.judge_protocol(kind, artifact)
+            lane = AS.PROTO_LANE.get(artifact, "") if status != "DONE" else ""
+        else:
+            status, ev, lane = AS.judge_static(kind, artifact)
+        # an artifact already in the matrix keeps its program task id; a gap row is re-pointed at its run lane
+        prev_task = old_task.get((kind, artifact))
+        task = lane or prev_task or task
+        if status == "DONE" and prev_task:
+            task = prev_task
+        if status in ("PARTIAL", "MISSING") and not re.match(r"^(L\d|unassigned)", task):
+            task = "unassigned"  # a gap no run lane covers
+        rows.append({"kind": kind, "artifact": artifact, "behavior": behavior, "android": status, "task": task, "evidence": ev})
 
     found = sorted(str(p.relative_to(tether / "components"))[:-4] for p in (tether / "components").rglob("*.tsx"))
     missing_class = [c for c in found if c not in COMPONENTS]
@@ -368,18 +482,23 @@ def main():
         add("hook/helper", k, *v)
     for t in client:
         add("client-msg", t, "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-            "PARTIAL" if t in a_client else "MISSING", client_task(t))
+            "MISSING", client_task(t))
     for t in server:
         add("server-msg", t, "ServerMessage (lib/protocol.ts); tolerant decode + UI",
-            "PARTIAL" if t in a_server else "MISSING", server_task(t))
+            "MISSING", server_task(t))
     for t in events:
         add("event", t, "AgentEvent: reducer fold (T2.1) + surface",
-            "PARTIAL" if t in a_events else "MISSING", event_task(t))
+            "MISSING", event_task(t))
+
+    for art, (beh, *_rest) in AS.F.items():
+        st, ev, lane, beh = AS.judge_field(art)
+        rows.append({"kind": "field", "artifact": art, "behavior": beh, "android": st, "task": lane or "—", "evidence": ev})
 
     gone = [r for r in RETIRED if r.startswith("components/") and (tether / r).exists()]
     if gone:
         raise SystemExit(f"retired artifacts still in the web tree: {gone}")
-    data = {"parityBase": sha, "protocolVersion": int(pv), "rows": rows,
+    data = {"parityBase": sha, "protocolVersion": int(pv), "appVersion": "1.6.33", "baselinedOn": "2026-12-18",
+            "notes": NOTES, "rows": rows,
             "retired": [{"artifact": k, "reason": v} for k, v in RETIRED.items()]}
     matrix.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
@@ -392,10 +511,18 @@ def main():
         "",
         f"> Generated by `tools/parity/build-matrix.py` from tether `{sha}` (PROTOCOL_VERSION {pv}) — T0.5.",
         "> Data: [`matrix.json`](./matrix.json). Each row is also a bead (`bd list -l matrix`), closed when",
-        "> its task ports it and a verifier confirms. Android status is as of app 0.5.1 (protocol 40) for",
-        "> the T0.5 rows (tether 7d65611); rows added at a re-baseline (T15.8) carry their status then.",
+        "> its task ports it and a verifier confirms. **Re-baselined 2026-12-18 (L0-mx): web protocol 191 (tether",
+        "> v0.2.35) against Android app 1.6.33 (origin/main c4ac784c5).** Every row's status is judged from Android",
+        "> code evidence (the Evidence column: file:line of the sender/decoder/fold/composable; `none:` = a grep with",
+        "> zero hits), by `tools/parity/android_status.py`, so a DONE row always names code.",
         "> `PARTIAL` = an equivalent exists but predates v128 or differs; every protocol row also needs",
-        "> T1.1 (types + tolerant decode) and, for events, T2.1 (reducer conformance).",
+        "> T1.1 (types + tolerant decode) and, for events, T2.1 (reducer conformance). Task / lane: a gap row",
+        "> names the run lane that closes it (L1 chrome, L2 drawer, L3 chat/composer, L4 side chat/fork again,",
+        "> L5 background work/restart engine, L6 protocol 186-191, L7 preview/storage/client-IP/update copy,",
+        "> L8 office, L9 live thinking; tether-android-parity-20261218), `unassigned` when none fits.",
+        "> `field` rows are wire fields/enums added since 143 that are not frames (from lib/protocol.ts history).",
+        "",
+        f"> {NOTES}",
         "",
         "## Summary",
         "",
@@ -406,10 +533,10 @@ def main():
         md.append(f"| {k} | {sum(c.values())} | {c.get('MISSING', 0)} | {c.get('PARTIAL', 0)} | {c.get('DONE', 0)} | {c.get('N/A', 0)} |")
     md.append(f"| **total** | **{len(rows)}** | | | | |")
     for kind in counts:
-        md += ["", f"## {kind}", "", "| Web artifact | Behavior (1 line) | Android status | Task |", "|---|---|---|---|"]
+        md += ["", f"## {kind}", "", "| Web artifact | Behavior (1 line) | Android status | Task / lane | Evidence (Android, file:line) |", "|---|---|---|---|---|"]
         for r in rows:
             if r["kind"] == kind:
-                md.append(f"| `{r['artifact']}` | {r['behavior']} | {r['android']} | {r['task']} |")
+                md.append(f"| `{r['artifact']}` | {r['behavior']} | {r['android']} | {r['task']} | {r['evidence']} |")
     md += ["", "## Retired", "", "| Web artifact | Why |", "|---|---|"]
     md += [f"| `{k}` | {v} |" for k, v in RETIRED.items()]
     (ROOT / "docs/parity/MATRIX.md").write_text("\n".join(md) + "\n")
@@ -422,7 +549,7 @@ if __name__ == "__main__":
 
 # ---- beads rows (bd import upserts; IDs are deterministic so a re-run updates, never duplicates) ----
 KIND_ID = {"component": "cmp", "page": "page", "route": "route", "hook/helper": "lib",
-           "client-msg": "c2s", "server-msg": "s2c", "event": "ev"}
+           "client-msg": "c2s", "server-msg": "s2c", "event": "ev", "field": "fld"}
 
 
 def bead_id(r):
@@ -445,16 +572,16 @@ def beads_jsonl(data):
     for r in data["rows"]:
         bid = bead_id(r)
         deps = [{"issue_id": bid, "depends_on_id": "MATRIX", "type": "parent-child"}]
-        if r["task"] != "—":
+        if r["task"] != "—" and not re.match(r"^(L\d|unassigned)", r["task"]):
             deps.append({"issue_id": bid, "depends_on_id": r["task"], "type": "blocks"})
         out.append({
             "_type": "issue", "id": bid, "issue_type": "task", "priority": 3,
             "status": "dropped" if r["android"] == "N/A" else "deferred",  # parked; not a work item (see BEADS.md)
             "title": f"[{r['kind']}] {r['artifact']}"[:150],
-            "description": f"{r['behavior']}. Android at T0.5: {r['android']}. Ported by {r['task']}. "
-                           f"Web ref: tether {data['parityBase']} (v{data['protocolVersion']}).",
+            "description": f"{r['behavior']}. Android at 1.6.33: {r['android']}. Closed by {r['task']}. "
+                           f"Evidence: {r.get('evidence', '')}. Web ref: tether {data['parityBase']} (protocol {data['protocolVersion']}).",
             "labels": ["matrix", f"kind:{KIND_ID[r['kind']]}", f"android:{r['android'].lower().replace('/', '')}",
-                       f"task:{r['task']}"],
+                       f"task:{r['task']}"] + ([f"lane:{r['task']}"] if re.match(r"^(L\d|unassigned)", r["task"]) else []),
             "dependencies": deps,
         })
     return out
