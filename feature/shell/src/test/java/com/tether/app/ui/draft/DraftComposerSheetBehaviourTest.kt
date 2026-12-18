@@ -195,14 +195,14 @@ class DraftComposerSheetBehaviourTest {
     fun everyNewSessionKeyRaisesTheSheetAndCloseKeepsTheDraft() {
         launch()
         // Fresh install: the Overview, whose New session key raises the sheet.
-        tap(OverviewTags.NewSession)
+        tap(com.tether.app.ui.shell.ShellTags.NewSession)
         awaitTag(DraftComposerTags.Sheet)
         until("a fresh catalog was asked for") { client.catalogRequests >= 1 }
         type("kept across the close")
         tap(DraftComposerTags.Close)
         awaitGone(DraftComposerTags.Sheet)
         assertFalse(vm.draftOpen.value)
-        tap(OverviewTags.NewSession)
+        tap(com.tether.app.ui.shell.ShellTags.NewSession)
         awaitTag(DraftComposerTags.Sheet)
         until("the text came back") { textOf(DraftComposerTags.Input) == "kept across the close" }
     }

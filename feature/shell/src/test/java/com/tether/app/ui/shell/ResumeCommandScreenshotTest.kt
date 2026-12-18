@@ -24,7 +24,7 @@ class ResumeCommandLinksScreenshotTest(private val skin: TetherSkin) {
     @Test fun popover() {
         rule.mainClock.autoAdvance = false
         val session = ShellFixtures.idle.copy(resumeCommand = "cd -- /srv/ws/parity-app && claude --resume 3f2a9c1e-77aa-4b0d-9d21-5c6f0e8b1a42")
-        rule.setContent { ShellUnderTest(skin, PhoneShellState(linksOpen = true), session) }
+        rule.setContent { ShellUnderTest(skin, PhoneShellState(menuOpen = true), session) }
         rule.mainClock.advanceTimeBy(600L)
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(

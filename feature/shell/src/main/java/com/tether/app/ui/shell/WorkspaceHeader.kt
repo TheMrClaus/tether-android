@@ -112,7 +112,7 @@ import com.tether.app.ui.util.statusCopy
  * Where the inspector column owns the readings (≥ 100rem) both are null: the gauge is a quiet,
  * tooltip-only indicator (dashboard.tsx:74-82). [showLabel] prints "Telemetry" from 48rem.
  */
-data class GaugeHost(val open: Boolean?, val onToggle: (() -> Unit)?, val showLabel: Boolean)
+data class GaugeHost(val open: Boolean?, val onToggle: (() -> Unit)?, val showLabel: Boolean, val pill: Boolean = false)
 
 /** The context-gauge slot in the header's action cluster (T4.3's `ContextGauge`). */
 typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit

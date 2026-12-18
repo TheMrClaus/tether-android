@@ -93,7 +93,7 @@ class MainShellOverviewTest {
         // The shell paints the session only once the stored preferences have arrived (`showEnded` is null until then), and
         // that DataStore read hops through Dispatchers.IO, which waitForIdle() does not wait for (the ta-7njx race): wait for
         // the session header so the "nothing seen yet" checks below are about a shell that is really up, not a blank one.
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.EndSessionKey).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.LinksKey).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(emptyList<String>(), client.seenCalls)
 
         // Open the Overview from the top bar: it subscribes, and the selected session leaves the screen.

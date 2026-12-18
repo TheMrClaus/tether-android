@@ -74,7 +74,7 @@ class MainShellHandoverTest {
             TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { MainShell(vm, UiPrefs(ApplicationProvider.getApplicationContext())) } }
         }
         rule.waitForIdle()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.EndSessionKey).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.LinksKey).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun openMenuThenRow() {
@@ -94,7 +94,7 @@ class MainShellHandoverTest {
         openMenuThenRow()
         rule.onNodeWithTag(ShellTags.HandoverRow).assertIsEnabled().performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag(ShellTags.LinksPopover).assertDoesNotExist()
+        rule.onNodeWithTag(ShellTags.ToolsMenu).assertDoesNotExist()
         rule.onNodeWithText(Handover.DIALOG_TITLE).assertExists()
         rule.onNodeWithText(Handover.DIALOG_BODY).assertExists()
         settle()
@@ -161,7 +161,7 @@ class MainShellHandoverTest {
         val client = ShellConsentClient().also { it.show(session, tree); it.serverProtocolVersion.value = 149 }
         host(client)
         rule.onNodeWithTag(ShellTags.LinksKey).performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.LinksPopover).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.ToolsMenu).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithTag(ShellTags.HandoverRow).assertCountEquals(0)
     }
 

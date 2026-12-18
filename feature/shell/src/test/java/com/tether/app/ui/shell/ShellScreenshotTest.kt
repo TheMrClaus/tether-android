@@ -14,16 +14,16 @@ import org.robolectric.annotation.Config
 /**
  * The phone shell's states, matching the seeded web scenarios (parity-corpus/screens/web):
  * `empty` = empty-state, `idle` = idle-session, `drawer` = session-drawer, `details` =
- * session-details (telemetry panel open), plus the header's `links` popover (no web shot).
+ * session-details (telemetry panel open), plus the header's `menu` (the session bar's `⋯` menu, 07-topbar-menu.png).
  * Hosted surfaces are placeholder slots (see [placeholderSlots]); ambient motion is static
  * (reduced motion), like a settled frame.
  */
-enum class ShellShot(val id: String) { Empty("empty"), Idle("idle"), Drawer("drawer"), Details("details"), Links("links") }
+enum class ShellShot(val id: String) { Empty("empty"), Idle("idle"), Drawer("drawer"), Details("details"), Menu("menu") }
 
 fun shellState(shot: ShellShot): PhoneShellState = when (shot) {
     ShellShot.Drawer -> PhoneShellState(drawerOpen = true)
     ShellShot.Details -> PhoneShellState(telemetryOpen = true)
-    ShellShot.Links -> PhoneShellState(linksOpen = true)
+    ShellShot.Menu -> PhoneShellState(menuOpen = true)
     else -> PhoneShellState()
 }
 

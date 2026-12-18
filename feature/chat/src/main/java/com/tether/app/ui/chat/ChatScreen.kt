@@ -393,7 +393,6 @@ fun ChatScreen(
     // ta-jtfq: the composer's own inputs, one instance each per distinct reading (they are compared by identity, and the
     // modifier is rebuilt by every call), so a recomposition of this screen that changes none of them skips the composer.
     val composerModifier = remember { Modifier.keepsIntrinsicHeight().testTag(CHAT_COMPOSER_TAG) }
-    val composerBrowser = remember(session, browserOpen) { if (session != null) ComposerBrowser(browserOpen) { browserOpen = !browserOpen } else null }
     val composerPicks = remember(session, browserPicks, browserPageUrl, consentOrigin, vm) {
         if (session != null) {
             ComposerPicks(
@@ -428,13 +427,15 @@ fun ChatScreen(
             WorkspaceHeader(vm = vm, session = session, workspaceRoot = workspaceRoot, origin = consentOrigin, server = endSessionServer(consentOrigin, serverUrl), confirmBeforeEnd = confirmBeforeEnd)
         }
 
-        if (session != null && runs.isNotEmpty()) {
-            SubagentTabs(
+        // D1-30 (chat-view.tsx:4165): the swimlane band; the Browser chip is pinned to its end and the lane shows with no runs.
+        if (session != null) {
+            SubagentSwimlane(
                 runs = runs,
                 activeRunId = activeRun?.runId,
                 onSelect = { runId -> vm.selectRun(session.id, runId) },
+                browserOpen = browserOpen,
+                onToggleBrowser = { browserOpen = !browserOpen },
             )
-            Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         }
 
         // ta-4vun / ta-lz64 (the web at tether 29537e0, L1 spec section 4): the transcript's box cannot be shorter than its own
@@ -601,7 +602,6 @@ fun ChatScreen(
                 supervisorDown = supervisorDown,
                 github = composerGitHub,
                 takeover = takeover,
-                browser = composerBrowser,
                 browserPicks = composerPicks,
                 reply = replyChip?.let { chip -> ComposerReply(chip.excerpt) { session?.let { vm.clearReply(it.id) } } },
             )

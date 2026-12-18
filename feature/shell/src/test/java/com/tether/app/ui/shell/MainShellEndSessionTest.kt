@@ -86,7 +86,7 @@ class MainShellEndSessionTest {
         // null until then), and that DataStore read hops through Dispatchers.IO, which waitForIdle() does not wait for:
         // under load the first assertion could run before the header existed (ta-7njx: it flaked on 3adb3899 too).
         // So wait for the header itself, as MainShellNavigationTest's awaitTag does for its own async precondition.
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.EndSessionKey).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.LinksKey).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** T6.7: the web's words; ta-coik.13: the key ends the session on its first tap (dashboard.tsx 90fbb9f :1909). */
@@ -94,7 +94,7 @@ class MainShellEndSessionTest {
     fun theConfirmationIsTheWebsAndItsKeyActsOnTheFirstTap() {
         val client = ShellConsentClient().also { it.show(session, tree) }
         host(client)
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("End session?").assertExists()
         rule.onNodeWithText("\u2068ends\u2069 — its running process will stop.").assertExists()
@@ -114,7 +114,7 @@ class MainShellEndSessionTest {
     fun theConfirmationStaysOpenAndLiveWhenTheCopyStopsBeingLive() {
         val client = ShellConsentClient().also { it.show(session, tree) }
         host(client)
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         arm()
         confirmKey().assertIsEnabled()
@@ -125,7 +125,7 @@ class MainShellEndSessionTest {
         }
         arm()
         rule.onNodeWithText("End session?").assertExists()
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled()
         confirmKey().assertIsEnabled().performClick()
         rule.waitForIdle()
         assertEquals(listOf("s1@$SHELL_TEST_ORIGIN"), client.killCalls)
@@ -141,7 +141,7 @@ class MainShellEndSessionTest {
     fun theConfirmationIsBoundToTheServerItWasOpenedFor() {
         val client = ShellConsentClient().also { it.show(session, tree) }
         host(client)
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         arm()
         confirmKey().assertIsEnabled()
@@ -157,7 +157,7 @@ class MainShellEndSessionTest {
         rule.waitForIdle()
         rule.onNodeWithText("End session?").assertDoesNotExist()
         // Opened afresh on the current server: it ends there, bound to that origin.
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         arm()
         confirmKey().assertIsEnabled().performClick()
@@ -191,7 +191,7 @@ class MainShellEndSessionTest {
         // The stored value is read before the key is used.
         rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("End session?").assertDoesNotExist()
         assertEquals(listOf("s1@$SHELL_TEST_ORIGIN"), client.killCalls)
@@ -204,7 +204,7 @@ class MainShellEndSessionTest {
         host(client, prefsConfirming(true))
         rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("End session?").assertExists()
         assertTrue(client.killCalls.isEmpty())
@@ -227,7 +227,7 @@ class MainShellEndSessionTest {
         host(client, prefs)
         rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("End session?").assertDoesNotExist()
         assertEquals(listOf("s1@$SHELL_TEST_ORIGIN"), client.killCalls)
