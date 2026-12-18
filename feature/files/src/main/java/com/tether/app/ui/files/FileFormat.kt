@@ -78,6 +78,43 @@ object FileFormat {
         val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(env.locale).withZone(env.zone)
         return formatter.format(Instant.ofEpochMilli(value.toLong())).replace('\u202F', ' ').replace('\u00A0', ' ')
     }
+
+    /**
+     * web `formatModified` of the browser list and preview footer (workspace-file-browser.tsx 101-111): `{day, month short,
+     * hour 2-digit, minute 2-digit}`, the year only when it is not the current one: "Dec 18, 09:52 AM". The hour keeps two
+     * digits (ICU's best pattern keeps the skeleton's own width, so "h" is widened to "hh" and "H" to "HH").
+     */
+    fun listModified(value: Double, env: FileFormatEnv = FileFormatEnv(), now: Instant = Instant.now()): String {
+        if (!value.isFinite()) return "—"
+        val moment = Instant.ofEpochMilli(value.toLong()).atZone(env.zone)
+        val sameYear = moment.year == now.atZone(env.zone).year
+        val skeleton = (if (sameYear) "" else "y") + "MMMd" + "jjmm"
+        var pattern = android.text.format.DateFormat.getBestDateTimePattern(env.locale, skeleton)
+        pattern = widenHour(pattern)
+        return DateTimeFormatter.ofPattern(pattern, env.locale).withZone(env.zone).format(moment)
+            .replace('\u202F', ' ').replace('\u00A0', ' ')
+    }
+
+    /** Pads a one-letter hour field (h, H, k, K) to two letters, leaving quoted text alone. */
+    internal fun widenHour(pattern: String): String {
+        val out = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < pattern.length) {
+            val c = pattern[i]
+            if (c == '\'') { quoted = !quoted; out.append(c); i++; continue }
+            if (!quoted && c in "hHkK") {
+                var j = i
+                while (j < pattern.length && pattern[j] == c) j++
+                out.append(c).append(c.toString().repeat(maxOf(j - i, 2) - 1))
+                i = j
+                continue
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString()
+    }
 }
 
 /**

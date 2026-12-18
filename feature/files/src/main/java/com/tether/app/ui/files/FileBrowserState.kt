@@ -196,6 +196,42 @@ class FileBrowserState(
     var uploading by mutableStateOf<String?>(null)
         private set
 
+    /** D3-20: the filter field's text; cleared on every folder load (web `loadDirectory`). */
+    var filter by mutableStateOf("")
+        private set
+
+    /** D3-20: the sort choice; kept for the browser's life. */
+    var sort by mutableStateOf(FileSort.Name)
+        private set
+
+    /** D3-19: the path box shows every crumb; kept across folder changes (web `useState(false)`, only the toggle changes it). */
+    var crumbsExpanded by mutableStateOf(false)
+        private set
+
+    /** D3-26: the text read of the selected file was not valid UTF-8 (streaming strict decode); Edit is hidden. */
+    var notUtf8 by mutableStateOf(false)
+        private set
+
+    /** The listing as shown: sorted, then filtered (web `visibleEntries`). */
+    val visibleEntries: List<WorkspaceFileEntry>
+        get() = FileListView.visible(listing?.entries.orEmpty(), sort, filter)
+
+    fun updateFilter(value: String) {
+        filter = value
+    }
+
+    fun clearFilter() {
+        filter = ""
+    }
+
+    fun selectSort(value: FileSort) {
+        sort = value
+    }
+
+    fun toggleCrumbs() {
+        crumbsExpanded = !crumbsExpanded
+    }
+
     var itemActions by mutableStateOf<WorkspaceFileEntry?>(null)
         private set
     var namePrompt by mutableStateOf<NamePrompt?>(null)
@@ -276,6 +312,7 @@ class FileBrowserState(
     /** web `loadDirectory(path)`; [then] gets whether it opened (false when it failed or was superseded). */
     fun loadDirectory(path: String, then: (Boolean) -> Unit = {}) {
         requestedPath = path
+        filter = ""
         listingJob?.cancel()
         previewJob?.cancel()
         loading = true
@@ -350,6 +387,7 @@ class FileBrowserState(
         releaseVideo()
         selected = entry
         text = null
+        notUtf8 = false
         image = null
         svg = null
         previewError = ""
@@ -375,10 +413,13 @@ class FileBrowserState(
         previewLoading = true
         launchLatest({ previewJob = it }) { self ->
             if (textFits) {
-                val result = files.readText(entry.path, entry.size)
+                val result = files.readTextChecked(entry.path, entry.size)
                 if (previewJob !== self) return@launchLatest
                 when (result) {
-                    is FilesResult.Ok -> text = result.value
+                    is FilesResult.Ok -> {
+                        notUtf8 = result.value.notUtf8
+                        text = result.value.text
+                    }
                     is FilesResult.Failed -> previewError = result.message
                 }
             } else if (FileKinds.isSvg(entry.name)) {
@@ -422,6 +463,7 @@ class FileBrowserState(
         releaseVideo()
         selected = null
         text = null
+        notUtf8 = false
         image = null
         svg = null
         previewError = ""
@@ -454,6 +496,7 @@ class FileBrowserState(
         if (FileKinds.previewKind(entry) != PreviewKind.Text || editRoute != EditRoute.Present) return EditEntry.None
         editNotices[entry.path]?.let { return EditEntry.ViewOnly(it) }
         if (entry.size > MAX_EDIT_BYTES) return EditEntry.ViewOnly(FileEditCopy.viewOnly(EditViewOnly.TooLarge))
+        if (notUtf8 && selected?.path == entry.path) return EditEntry.ViewOnly(FileEditCopy.viewOnly(EditViewOnly.NotUtf8))
         return EditEntry.Edit
     }
 

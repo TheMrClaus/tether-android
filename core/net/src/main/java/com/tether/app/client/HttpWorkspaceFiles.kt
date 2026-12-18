@@ -159,6 +159,23 @@ class HttpWorkspaceFiles(
         }
     }
 
+    /**
+     * D3-28 (GH #339): `GET /api/files/preview?path=` answers 303 to `/preview/<token>/<path>`. The redirect is read, never
+     * followed; only a relative `/preview/` Location is accepted and it is resolved on the PAIRED origin (a server-chosen
+     * host or scheme is refused). No `Sec-Fetch-Site` is sent (absent = allowed by the server). The URL carries a bearer
+     * token: it is returned to the caller to open and is never logged or kept here.
+     */
+    override suspend fun previewLocation(path: String): FilesResult<String> {
+        val fallback = FilesCopy.PREVIEW_FALLBACK
+        val paired = (authority() as? FilesAuthority.Paired)?.origin
+        return call(fallback, { route("/api/files/preview", "path" to path).header("Accept", "application/json") }, passRedirect = true) { response ->
+            if (response.code != 303) return@call failure(response, fallback)
+            val resolved = paired?.let { previewTarget(response.header("Location"), it) }
+                ?: return@call FilesResult.Failed(fallback, response.code)
+            FilesResult.Ok(resolved)
+        }
+    }
+
     override suspend fun readText(path: String, listedSize: Long): FilesResult<String> {
         val fallback = FilesCopy.TEXT_FALLBACK
         val cap = WorkspaceFiles.MAX_TEXT_PREVIEW_BYTES
@@ -171,6 +188,21 @@ class HttpWorkspaceFiles(
             // The web reads no error body here: a failed preview always says the same thing.
             if (!response.isSuccessful) return@call FilesResult.Failed(fallback, response.code)
             FilesResult.Ok(readPrefix(response, cap).readUtf8())
+        }
+    }
+
+    override suspend fun readTextChecked(path: String, listedSize: Long): FilesResult<TextRead> {
+        val fallback = FilesCopy.TEXT_FALLBACK
+        val cap = WorkspaceFiles.MAX_TEXT_PREVIEW_BYTES
+        return call(fallback, {
+            route("/api/files", "path" to path).header("Accept", "text/plain").apply {
+                if (listedSize > 0) header("Range", "bytes=0-${cap - 1}")
+            }
+        }, streaming = true) { response ->
+            if (!response.isSuccessful) return@call FilesResult.Failed(fallback, response.code)
+            val buffer = readPrefix(response, cap)
+            val bytes = buffer.clone().readByteArray()
+            FilesResult.Ok(TextRead(buffer.readUtf8(), notUtf8 = !Utf8Stream.isValid(bytes)))
         }
     }
 
@@ -324,6 +356,7 @@ class HttpWorkspaceFiles(
         build: RouteBuilder.() -> Request.Builder,
         pinnedOrigin: String? = null,
         streaming: Boolean = false,
+        passRedirect: Boolean = false,
         handle: (Response) -> FilesResult<T>,
     ): FilesResult<T> {
         val paired = when (val a = authority()) {
@@ -342,7 +375,7 @@ class HttpWorkspaceFiles(
         return try {
             callCancellably(call) { response ->
                 // A redirect is never followed (see the class doc) — and never trusted either.
-                if (response.code in 300..399) FilesResult.Failed(fallback, response.code) else handle(response)
+                if (response.code in 300..399 && !passRedirect) FilesResult.Failed(fallback, response.code) else handle(response)
             }
         } catch (e: UploadTooLarge) {
             throw e
@@ -457,6 +490,15 @@ class HttpWorkspaceFiles(
             val end = match.groupValues[2].toLongOrNull() ?: return null
             if (end < start) return null
             return ContentRange(start, end, match.groupValues[3].toLongOrNull())
+        }
+
+        /** The absolute preview URL for a 303 [location], or null unless it is a relative `/preview/` path (no `//host`, no scheme). */
+        internal fun previewTarget(location: String?, origin: HttpUrl): String? {
+            val value = location ?: return null
+            if (!value.startsWith("/preview/") || value.startsWith("//") || value.contains('\\') || value.any { it.isISOControl() }) return null
+            val url = origin.resolve(value) ?: return null
+            if (!sameOrigin(url, origin)) return null
+            return url.toString()
         }
 
         private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
