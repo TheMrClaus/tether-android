@@ -1,0 +1,136 @@
+package com.tether.app.protocol.helpers
+
+/** Line-for-line port of lib/restart-engine-ui.ts (tether 83ac0ea5): the words and rules of the "Restart engine…" UI. Pure. */
+object RestartEngineUi {
+    const val RESTART_ENGINE_MIN_PROTOCOL = 158
+    const val RESTART_NOTICE_CODE = "engine_restarted"
+    const val RESTART_ROW_LABEL = "Restart engine…"
+    const val RESTART_PANEL_HEADING = "Restart this session’s engine?"
+    const val RESTART_CANCEL_LABEL = "Cancel"
+    const val RESTART_COMMIT_LABEL = "Restart engine"
+    const val RESTART_COMMIT_FORCE_LABEL = "Stop turn and restart"
+    const val RESTART_REFUSAL_LINE = "A turn started. Restarting now stops it."
+    const val RESTART_LIVE_LABEL = "Restarting engine…"
+    const val RESTART_LIVE_FORCE_LABEL = "Stopping the turn, then restarting the engine…"
+    const val RESTART_NO_REPLY_FLASH = "Restart engine got no reply. If it went through, a notice appears here."
+    const val RESTART_NOT_RUNNING_FLASH = "The engine had already stopped. Your next message starts it."
+    const val RESTART_BUSY_FLASH = "The engine is starting or stopping. Try Restart engine again in a moment."
+    const val RESTART_UNSUPPORTED_FLASH = "Restart engine isn’t available on this server."
+    const val RESTART_DRY_TIMEOUT_MS = 5000L
+    const val RESTART_COMMIT_TIMEOUT_MS = 30000L
+    const val RESTART_RECHECK_DEBOUNCE_MS = 250L
+
+    data class Counts(val killedSubagents: Int = 0, val killedBackgroundTasks: Int = 0, val killedBackgroundTerminals: Int = 0)
+
+    /** The reply fields the UI reads (a dry or a real `restart_engine_result`). */
+    data class Reply(
+        val restarted: Boolean = false,
+        val reason: String? = null,
+        val turnActive: Boolean = false,
+        val error: String? = null,
+        val counts: Counts = Counts(),
+        val dryRun: Boolean = false,
+    )
+
+    sealed interface DryView {
+        data object Checking : DryView
+        data object Unknown : DryView
+        data class Ready(val reply: Reply) : DryView
+    }
+
+    private fun num(n: Int) = if (n > 0) n else 0
+    private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
+
+    private fun kinds(c: Counts): List<Triple<Int, String, String>> = listOf(
+        Triple(num(c.killedBackgroundTasks), "background task", "background tasks"),
+        Triple(num(c.killedBackgroundTerminals), "background terminal", "background terminals"),
+        Triple(num(c.killedSubagents), "subagent", "subagents"),
+    ).filter { it.first > 0 }
+
+    fun stopTotal(c: Counts): Int = num(c.killedBackgroundTasks) + num(c.killedBackgroundTerminals) + num(c.killedSubagents)
+
+    fun restartItems(c: Counts): String {
+        val items = kinds(c).map { plural(it.first, it.second, it.third) }
+        return if (items.size <= 1) items.joinToString("") else "${items.dropLast(1).joinToString(", ")} and ${items.last()}"
+    }
+
+    fun noticeMessage(c: Counts): String =
+        (listOf("Engine restarted") + kinds(c).map { "${plural(it.first, it.second, it.third)} stopped" }).joinToString(" · ")
+
+    fun noticeLevel(c: Counts): String = if (stopTotal(c) > 0) "warning" else "info"
+
+    /** A dry run during a turn answers reason "turn active" WITH counts. */
+    fun dryFromReply(reply: Reply?): DryView = when {
+        reply == null -> DryView.Unknown
+        reply.reason == "failed" || reply.error != null -> DryView.Unknown
+        else -> DryView.Ready(reply)
+    }
+
+    fun dryBlocked(dry: DryView?): String? {
+        if (dry !is DryView.Ready) return null
+        return if (dry.reply.reason == "not running" || dry.reply.reason == "busy") dry.reply.reason else null
+    }
+
+    fun menuLine(dry: DryView?, pending: Boolean = false): String {
+        if (pending) return "Restarting…"
+        if (dry == null || dry is DryView.Checking) return "Checking what’s running…"
+        if (dry is DryView.Unknown) return "Couldn’t check what’s running."
+        val ready = dry as DryView.Ready
+        when (dryBlocked(dry)) {
+            "not running" -> return "Not running. Your next message starts it."
+            "busy" -> return "Starting or stopping. Try again in a moment."
+        }
+        val items = restartItems(ready.reply.counts)
+        return if (ready.reply.turnActive) {
+            if (items.isNotEmpty()) "Stops the running turn and $items." else "A turn is running; restarting stops it."
+        } else {
+            if (items.isNotEmpty()) "Stops $items." else "No turn or background work running."
+        }
+    }
+
+    fun needsForce(dry: DryView?, busy: Boolean): Boolean = busy || (dry is DryView.Ready && dry.reply.turnActive)
+
+    fun commitLabel(force: Boolean): String = if (force) RESTART_COMMIT_FORCE_LABEL else RESTART_COMMIT_LABEL
+
+    fun panelSentence(dry: DryView?, busy: Boolean, spawnedRunning: Int, backgroundCommands: Int = 0, queuedRows: Int = 0): String {
+        if (dry == null || dry is DryView.Checking) return "Checking what’s running…"
+        val turn = needsForce(dry, busy)
+        val parts = ArrayList<String>()
+        if (turn) parts += "Stops the running turn first; it is not sent again. If it hasn’t stopped within 10 seconds, the engine closes anyway."
+        if (dry is DryView.Unknown) {
+            parts += "Couldn’t check what’s running, so restarting may stop background work."
+        } else {
+            val items = restartItems((dry as DryView.Ready).reply.counts)
+            if (items.isNotEmpty()) parts += "${if (turn) "Also stops" else "Stops"} $items; they won’t report back. The agent is told at your next message."
+            else if (!turn) parts += "No turn or background work is running."
+        }
+        if (num(backgroundCommands) > 0) parts += "Your background commands keep running."
+        if (num(queuedRows) > 0) parts += if (num(queuedRows) == 1) "Your queued message goes after the restart." else "Your queued messages go after the restart."
+        val spawned = num(spawnedRunning)
+        if (spawned > 0) parts += if (spawned == 1) "1 spawned agent keeps running." else "$spawned spawned agents keep running."
+        parts += "Same session and history; your next message reopens the engine."
+        return parts.joinToString(" ")
+    }
+
+    /** `data-loses`: a turn running, anything to stop, or an unknown preview. */
+    fun loses(dry: DryView?, busy: Boolean): Boolean = when {
+        dry == null || dry is DryView.Checking -> false
+        dry is DryView.Unknown -> true
+        else -> needsForce(dry, busy) || stopTotal((dry as DryView.Ready).reply.counts) > 0
+    }
+
+    /** No row = a permanent impossibility; [serverProtocol] null = unknown (the web passes none). */
+    fun rowFacts(persistentSessions: Boolean, readOnly: Boolean, runtimeArchived: Boolean, handedOff: Boolean, serverProtocol: Int? = null): Boolean {
+        if (!persistentSessions || readOnly || runtimeArchived || handedOff) return false
+        return serverProtocol == null || serverProtocol >= RESTART_ENGINE_MIN_PROTOCOL
+    }
+
+    fun replyFlash(reply: Reply): String? {
+        if (reply.restarted) return null
+        if (reply.reason == "turn active") return null
+        if (reply.reason == "not running") return RESTART_NOT_RUNNING_FLASH
+        if (reply.reason == "busy") return RESTART_BUSY_FLASH
+        val error = reply.error?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: "the engine did not close."
+        return "Restart engine failed: $error"
+    }
+}

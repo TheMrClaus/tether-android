@@ -500,6 +500,23 @@ sealed interface ClientMessage {
         }
     }
 
+    /** v157 `stop-background`: stop ONE background row (a task, every Codex terminal, a spawned run); answered by `stop_background_result`. */
+    data class StopBackground(val sessionId: String, val target: BackgroundStopTarget) : ClientMessage {
+        override fun toJsonObject() = frame("stop-background") {
+            put("sessionId", sessionId)
+            put("target", target.toJson())
+        }
+    }
+
+    /** v158 `restart-engine`: each flag is written only when true (never `false` on the wire); answered by `restart_engine_result`. */
+    data class RestartEngine(val sessionId: String, val force: Boolean = false, val dryRun: Boolean = false) : ClientMessage {
+        override fun toJsonObject() = frame("restart-engine") {
+            put("sessionId", sessionId)
+            if (force) put("force", true)
+            if (dryRun) put("dryRun", true)
+        }
+    }
+
     /**
      * v171 `browser-profiles` (owner-grade): [action] is "list" | "create" | "rename" | "delete"; [requestId] pairs the
      * `browser_profiles` reply. Only the keys an action uses are written (lib/browser-profiles-ui.ts `profilesFrame`).
@@ -1437,6 +1454,8 @@ private object ClientDecoders {
         "queue-remove" to { r -> ClientMessage.QueueRemove(r.str("sessionId"), r.str("queueId")) },
         "interrupt" to { r -> ClientMessage.Interrupt(r.str("sessionId"), r.o.boolTrue("stopBackground"), r.o.str("queueId")) },
         "queue-steer" to { r -> ClientMessage.QueueSteer(r.str("sessionId"), r.str("queueId")) },
+        "stop-background" to { r -> ClientMessage.StopBackground(r.str("sessionId"), BackgroundStopTarget.fromJson(r.obj("target")) ?: throw MalformedFrame("bad target")) },
+        "restart-engine" to { r -> ClientMessage.RestartEngine(r.str("sessionId"), r.o.boolTrue("force"), r.o.boolTrue("dryRun")) },
         "session-fork" to { r -> ClientMessage.SessionFork(r.str("sessionId"), r.str("throughTurnId"), r.str("requestId")) },
         "git-status" to { r -> ClientMessage.GitStatusRequest(r.str("sessionId"), r.o.str("requestId")) },
         "git-branches" to { r -> ClientMessage.GitBranchesRequest(r.str("sessionId"), r.o.str("requestId")) },
@@ -1527,4 +1546,28 @@ private object ClientDecoders {
             ClientMessage.Handoff(r.str("sourceId"), r.str("targetId"), r.str("engineText"), r.o.str("requestId"))
         },
     )
+}
+
+/** The target of one `stop-background` frame and of its `stop_background_result` (lv.ts:396-400; ids 1..128 chars server-side). */
+sealed interface BackgroundStopTarget {
+    data class Task(val taskId: String) : BackgroundStopTarget
+    data object Terminals : BackgroundStopTarget
+    data class Run(val runId: String) : BackgroundStopTarget
+
+    fun toJson(): JsonObject = buildJsonObject {
+        when (val t = this@BackgroundStopTarget) {
+            is Task -> { put("kind", "task"); put("taskId", t.taskId) }
+            Terminals -> put("kind", "terminals")
+            is Run -> { put("kind", "run"); put("runId", t.runId) }
+        }
+    }
+
+    companion object {
+        internal fun fromJson(o: JsonObject): BackgroundStopTarget? = when (o.str("kind")) {
+            "task" -> o.str("taskId")?.takeIf { it.isNotEmpty() }?.let(::Task)
+            "terminals" -> Terminals
+            "run" -> o.str("runId")?.takeIf { it.isNotEmpty() }?.let(::Run)
+            else -> null
+        }
+    }
 }

@@ -23,7 +23,10 @@ import com.tether.app.protocol.fold.projectionHasNoticeKey
 import com.tether.app.protocol.fold.reduce
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.str
+import com.tether.app.protocol.helpers.BackgroundWork
 import com.tether.app.protocol.helpers.QueueWait
+import com.tether.app.protocol.helpers.RestartEngineUi
+import com.tether.app.protocol.BackgroundStopTarget
 import com.tether.app.protocol.helpers.PendingWorkspace
 import com.tether.app.protocol.helpers.get
 import com.tether.app.protocol.tree.js
@@ -1878,6 +1881,8 @@ class RealTetherClient(
         failedInterruptsState.value = emptyMap()
         synchronized(lock) { steerSessions.clear() }
         queueSteerStatesFlow.value = emptyMap()
+        backgroundStopRepliesFlow.value = BackgroundStopReplies(backgroundStopRepliesFlow.value.epoch + 1)
+        restartEngineRepliesFlow.value = RestartReplies(restartEngineRepliesFlow.value.epoch + 1)
         requestedGitFileDiffs.clear()
         sidebarSync.clear()
         createdState.value = null
@@ -3843,6 +3848,8 @@ class RealTetherClient(
             is ServerMessage.TurnsDetail -> onTurnsDetail(webSocket, message)
             is ServerMessage.InterruptResult -> onInterruptResult(webSocket, message)
             is ServerMessage.QueueSteerResult -> onQueueSteerResult(webSocket, message)
+            is ServerMessage.StopBackgroundResult -> onStopBackgroundResult(webSocket, message)
+            is ServerMessage.RestartEngineResult -> onRestartEngineResult(webSocket, message)
             is ServerMessage.SupervisorStatus -> ifCurrent(webSocket) {
                 when (message.state) {
                     "down" -> supervisorDownState.value = true
@@ -5954,6 +5961,59 @@ class RealTetherClient(
             queueSteerStatesFlow.value = queueSteerStatesFlow.value + (queueId to QueueRowSteer.Pending)
         }
         return true
+    }
+
+    private val backgroundStopRepliesFlow = MutableStateFlow(BackgroundStopReplies())
+    override val backgroundStopReplies: StateFlow<BackgroundStopReplies> = backgroundStopRepliesFlow
+    private val restartEngineRepliesFlow = MutableStateFlow(RestartReplies())
+    override val restartEngineReplies: StateFlow<RestartReplies> = restartEngineRepliesFlow
+
+    override fun stopBackground(sessionId: String, target: BackgroundStopTarget): Boolean {
+        if (sessionId.isEmpty()) return false
+        synchronized(lock) {
+            if (!BackgroundWork.stopBackgroundFrameSupported(serverProtocolVersionState.value)) return false
+            val ws = (if (socketOpen && handshakeDone && !haltedLocked()) socket else null) ?: return false
+            return ws.send(ClientMessage.StopBackground(sessionId, target).encode())
+        }
+    }
+
+    override fun restartEngine(sessionId: String, force: Boolean, dryRun: Boolean): Boolean {
+        if (sessionId.isEmpty()) return false
+        synchronized(lock) {
+            val protocol = serverProtocolVersionState.value
+            if (protocol == null || protocol < RestartEngineUi.RESTART_ENGINE_MIN_PROTOCOL) return false
+            val ws = (if (socketOpen && handshakeDone && !haltedLocked()) socket else null) ?: return false
+            return ws.send(ClientMessage.RestartEngine(sessionId, force, dryRun).encode())
+        }
+    }
+
+    /** `stop_background_result`: stored per `"$sessionId|$rowKey"` with `n` += 1; a reply on a socket that is no longer current is dropped. */
+    private fun onStopBackgroundResult(webSocket: WebSocket, message: ServerMessage.StopBackgroundResult) {
+        synchronized(lock) {
+            if (socket !== webSocket) return
+            val key = "${message.sessionId}|${BackgroundWork.key(message.target)}"
+            val current = backgroundStopRepliesFlow.value
+            val n = (current.byKey[key]?.n ?: 0) + 1
+            backgroundStopRepliesFlow.value = current.copy(byKey = current.byKey + (key to BackgroundStopReply(message.status, message.error?.takeIf { it.isNotEmpty() }, n)))
+        }
+    }
+
+    /** `restart_engine_result`: stored per session with `n` += 1; dropped when its socket is no longer current. */
+    private fun onRestartEngineResult(webSocket: WebSocket, message: ServerMessage.RestartEngineResult) {
+        synchronized(lock) {
+            if (socket !== webSocket) return
+            val current = restartEngineRepliesFlow.value
+            val n = (current.bySession[message.sessionId]?.n ?: 0) + 1
+            val reply = RestartEngineUi.Reply(
+                restarted = message.restarted,
+                reason = message.reason,
+                turnActive = message.turnActive,
+                error = message.error,
+                counts = RestartEngineUi.Counts(message.killedSubagents, message.killedBackgroundTasks, message.killedBackgroundTerminals),
+                dryRun = message.dryRun,
+            )
+            restartEngineRepliesFlow.value = current.copy(bySession = current.bySession + (message.sessionId to RestartReply(reply, n)))
+        }
     }
 
     override fun forgetQueueSteer(sessionId: String) {

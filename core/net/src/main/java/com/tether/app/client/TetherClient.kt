@@ -352,6 +352,24 @@ interface TetherClient {
      */
     val queueSteerStates: StateFlow<Map<String, QueueRowSteer>> get() = NoQueueSteerStates
 
+    /**
+     * v157: stop ONE background row (`stop-background`). True when a frame went out; false (nothing sent, nothing changes) with no live
+     * handshaken socket or a server below 157 ([com.tether.app.protocol.helpers.BackgroundWork.stopBackgroundFrameSupported]).
+     */
+    fun stopBackground(sessionId: String, target: com.tether.app.protocol.BackgroundStopTarget): Boolean = false
+
+    /** v157: this socket's `stop_background_result` replies, emptied at every hello. The row states are folded from it where the rows are. */
+    val backgroundStopReplies: StateFlow<BackgroundStopReplies> get() = NoBackgroundStopReplies
+
+    /**
+     * v158: `restart-engine` (a flag only when true). True when a frame went out; false when there is no live handshaken socket or the
+     * server's protocol is below 158 ([com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ENGINE_MIN_PROTOCOL]).
+     */
+    fun restartEngine(sessionId: String, force: Boolean = false, dryRun: Boolean = false): Boolean = false
+
+    /** v158: this socket's `restart_engine_result` per session (requester only), emptied at every hello. */
+    val restartEngineReplies: StateFlow<RestartReplies> get() = NoRestartReplies
+
     /** v165: forget this session's refused rows (the turn they were refused in ended). */
     fun forgetQueueSteer(sessionId: String) {}
 
