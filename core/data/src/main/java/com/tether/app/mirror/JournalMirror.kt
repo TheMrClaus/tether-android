@@ -3,7 +3,7 @@ package com.tether.app.mirror
 import androidx.annotation.VisibleForTesting
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
-import com.tether.app.protocol.tree.sameFinalTurn
+import com.tether.app.protocol.tree.keptFinalRun
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -787,16 +787,15 @@ class JournalMirror(
             d.deleteEvents(op.sessionId)
             // Details the new state already holds in full are superseded (§2.3).
             // v184 (contentVersion): a kept detail must also still be the final body of the turn the state sends as a stub.
-            val stubs = op.state["turnsById"] as? JsObj
+            // The kept bodies are one run walking back from the last stub (lib/history-paging.ts:90-101), shared with SessionStore.
             val heldIds = d.turnDetailIds(op.sessionId)
             val heldNow: Map<String, JsObj> = if (heldIds.none { it in op.keepTurnIds }) emptyMap() else
                 d.turnDetails(op.sessionId).filter { it.turnId in op.keepTurnIds }.mapNotNull { row ->
                     runCatching { JsCodec.parse(c.openText(row.payload, aad(TABLE_TURN_DETAIL, op.sessionId, row.turnId))) as? JsObj }.getOrNull()?.let { row.turnId to it }
                 }.toMap()
+            val run = keptFinalRun(op.state, op.trimmedBefore, heldNow::get)
             for (turnId in heldIds) {
-                val held = heldNow[turnId]
-                val keep = turnId in op.keepTurnIds && held != null && (stubs?.get(turnId) as? JsObj)?.let { sameFinalTurn(held, it) } == true
-                if (!keep) d.deleteTurnDetail(op.sessionId, turnId)
+                if (turnId !in run || turnId !in op.keepTurnIds) d.deleteTurnDetail(op.sessionId, turnId)
             }
             d.upsertSyncState(SyncStateEntity(op.sessionId, op.throughSeq, op.at, LEVEL_FULL, blob.size.toLong()))
             1

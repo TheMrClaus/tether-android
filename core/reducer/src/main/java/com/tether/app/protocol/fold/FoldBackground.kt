@@ -417,9 +417,9 @@ private fun normalizeSpawnedRun(event: JsObj): JsObj? {
 private fun sameSpawnedRun(a: JsObj, b: JsObj): Boolean =
     Limits.SPAWNED_RUN_COMPARED_FIELDS.all { strictEquals(a[it], b[it]) }
 
-/** events.ts `isPictureSide`: a positive whole number (v178 ToolMediaRef width / height). */
+/** events.ts `isPictureSide`: a whole number from 1 to 100,000 (v178 ToolMediaRef width / height). */
 internal fun pictureSide(value: JsValue?): JsNum? =
-    if (value is JsNum && value.value.isFinite() && value.value >= 1 && value.value == Math.floor(value.value)) value else null
+    if (value is JsNum && value.value.isFinite() && value.value >= 1 && value.value <= 100_000 && value.value == Math.floor(value.value)) value else null
 
 // events.mjs:1007
 private fun normalizeSpawnedRunMedia(item: JsValue?): JsObj? {

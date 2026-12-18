@@ -160,6 +160,22 @@ class JournalMirrorTest {
     }
 
     @Test
+    fun aNewBaseKeepsTheHeldBodiesAsOneRunEndingAtTheFirstWholeTurn() = runBlocking {
+        bind()
+        m.recordState(origin, "s1", 10, 3, state(), emptySet())
+        fun body(id: String) = """"$id":{"turnId":"$id","status":"done","endedAt":5,"runCount":1,"blocks":["x"]}"""
+        fun stub(id: String, extra: String = "") = """"$id":{"turnId":"$id","status":"done","endedAt":5,"runCount":1$extra}"""
+        m.recordTurnDetails(origin, "s1", listOf("t1", "t2", "t3").withIndex().associate { (i, id) -> id to (i to obj("{${body(id)}}")[id] as JsObj) })
+        m.flush()
+        assertEquals(setOf("t1", "t2", "t3"), loaded().details.keys)
+        // t2 got late content (v184 contentVersion): t3 stays, t2 and the t1 behind it are dropped, never a body behind a stub.
+        val next = obj("""{"tetherSessionId":"s1","turnOrder":["t1","t2","t3","t4"],"turnsById":{${stub("t1")},${stub("t2", ""","contentVersion":1""")},${stub("t3")},${stub("t4")}}}""")
+        m.recordState(origin, "s1", 12, 3, next, keepTurnIds = setOf("t1", "t2", "t3"))
+        m.flush()
+        assertEquals(setOf("t3"), loaded().details.keys)
+    }
+
+    @Test
     fun aFullListMarksMissingRowsGoneAndKeepsLastOpened() = runBlocking {
         bind()
         fun row(id: String, pinned: Boolean = false) = SessionRowInput(id, """{"id":"$id"}""", 1, null, pinned, false)

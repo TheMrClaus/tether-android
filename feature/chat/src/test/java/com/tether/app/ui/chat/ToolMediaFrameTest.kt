@@ -43,4 +43,12 @@ class ToolMediaFrameTest {
         // tiny: the 44 floor on both sides
         assertEquals(44f to 44f, pictureFrameDp(1, 1, 500f))
     }
+
+    /** globals.css:4706 (`max-width/max-height: 100%` on the img, no width/height): natural size, only ever scaled DOWN into the frame. */
+    @Test fun aSmallPictureKeepsItsNaturalSizeAndALargeOneIsScaledDown() {
+        assertEquals(100f to 50f, pictureShownDp(100, 50, 568f, 320f))
+        assertEquals(100f to 50f, pictureShownDp(100, 50, 300f, 300f))
+        assertEquals(284f to 160f, pictureShownDp(1136, 640, 568f, 320f))
+        assertEquals(80f to 320f, pictureShownDp(100, 400, 568f, 320f))
+    }
 }

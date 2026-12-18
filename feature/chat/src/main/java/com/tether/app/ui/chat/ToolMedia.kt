@@ -747,9 +747,36 @@ internal fun pictureFrameDp(width: Int?, height: Int?, maxWidth: Float): Pair<Fl
     return max(MIN_PICTURE_SIDE, pw) to max(MIN_PICTURE_SIDE, pw * h / w)
 }
 
+/** globals.css:4706: the picture's size in dp inside a [frameW] x [frameH] frame: its natural pixels (1 px = 1 dp) scaled down to fit, never up. */
+internal fun pictureShownDp(bitmapW: Int, bitmapH: Int, frameW: Float, frameH: Float): Pair<Float, Float> {
+    val w = bitmapW.toFloat()
+    val h = bitmapH.toFloat()
+    val scale = min(1f, min(frameW / w, frameH / h))
+    return w * scale to h * scale
+}
+
+internal val ToolMediaItem.isSizedPicture: Boolean get() = width != null && height != null
+
 private const val DEFAULT_PICTURE_WIDTH = 568f
 private const val DEFAULT_PICTURE_HEIGHT = 320f
 private const val MIN_PICTURE_SIDE = 44f
+
+@Composable
+private fun BoxWithFrame(item: ToolMediaItem, state: MediaImage.Ok) {
+    // A layout modifier (not BoxWithConstraints, see FramedPicture): the frame's fixed constraints cap the natural size.
+    Image(
+        bitmap = state.bitmap,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.layout { measurable, c ->
+            val (w, h) = pictureShownDp(state.bitmap.width, state.bitmap.height, c.maxWidth / density, c.maxHeight / density)
+            val pw = (w * density).roundToInt().coerceIn(0, c.maxWidth)
+            val ph = (h * density).roundToInt().coerceIn(0, c.maxHeight)
+            val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(pw, ph))
+            layout(pw, ph) { p.place(0, 0) }
+        },
+    )
+}
 
 /** The box is fixed before a byte loads and never changes size on load or error (the quiet fill while loading, the picture centred once loaded, the notice in the same box on failure). */
 @Composable
@@ -767,13 +794,10 @@ private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Mo
         }
         .testTag("tool-media-frame")
     when (state) {
-        is MediaImage.Ok -> Box(box.then(clickable), contentAlignment = Alignment.Center) {
-            Image(
-                bitmap = state.bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
+        // globals.css:4706-4707: the picture keeps its natural size and is only scaled DOWN into the frame (max-width/max-height 100%);
+        // top-left in the default frame (`.is-default`, position:absolute top:0 left:0), centred in a sized one (`.is-sized`, flex centre).
+        is MediaImage.Ok -> Box(box.then(clickable), contentAlignment = if (item.isSizedPicture) Alignment.Center else Alignment.TopStart) {
+            BoxWithFrame(item, state)
         }
         null -> Box(box.then(clickable).background(t.tintXs), contentAlignment = Alignment.Center) {
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)

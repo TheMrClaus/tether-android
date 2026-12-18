@@ -92,6 +92,26 @@ class SessionStoreTest {
     }
 
     @Test
+    fun aRebaseKeepsTheHeldBodiesAsOneRunEndingAtTheFirstWholeTurn() {
+        // lib/history-paging.ts:90-101: walk back from the last stub; the first body that is no longer final (t2 got late
+        // content: contentVersion 1) ends the walk, so t1 stays a stub with it and "Load earlier" can still fetch both.
+        fun stub(id: String, extra: String = "") = """"$id":{"turnId":"$id","status":"done","endedAt":5,"runCount":1$extra,"blocks":[]}"""
+        val state = obj(
+            """{"tetherSessionId":"s1","turnOrder":["t1","t2","t3","t4","t5"],"turnsById":{${stub("t1")},${stub("t2", ""","contentVersion":1""")},${stub("t3")},${stub("t4")},${stub("t5")}}}""",
+        )
+        fun body(id: String) = """"$id":{"turnId":"$id","status":"done","endedAt":5,"runCount":1,"blocks":["x"]}"""
+        store.addDetails("s1", obj("{${body("t1")},${body("t2")},${body("t3")}}"))
+        val shown = store.rebase("s1", state, 3)
+        val turns = shown["turnsById"] as JsObj
+        assertEquals(obj("{${stub("t1")}}")["t1"], turns["t1"])
+        assertEquals(obj("{${stub("t2", ""","contentVersion":1""")}}")["t2"], turns["t2"])
+        assertEquals(obj("{${body("t3")}}")["t3"], turns["t3"])
+        // The dropped bodies are gone from the store too: a later rebase does not bring t1 back.
+        val again = store.rebase("s1", state, 3)
+        assertEquals(obj("{${stub("t1")}}")["t1"], (again["turnsById"] as JsObj)["t1"])
+    }
+
+    @Test
     fun checkpointsAreDueByTailLengthOrAtATurnEnd() {
         store.publish("s1", base, null)
         store.rebase("s1", base, null)
