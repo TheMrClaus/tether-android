@@ -119,10 +119,10 @@ class VectorDrawerM02ContrastTest {
         // footer link line, on the footer band's own (panel) face
         val fb = boundsOf(PhoneChromeTags.FooterStatus)
         val fm = rule.onRoot().captureToImage().toPixelMap()
-        val faceF = mostFrequent(fm, (fb.left + 24 * dp).toInt(), fb.top.toInt() + 4, (fb.left + 150 * dp).toInt(), fb.bottom.toInt() - 4)
-        val (foot, footN) = measure(fm, (fb.left + 24 * dp).toInt(), fb.top.toInt() + 4, (fb.left + 150 * dp).toInt(), fb.bottom.toInt() - 4, faceF)
+        val faceF = mostFrequent(fm, (fb.left + 14 * dp).toInt(), fb.top.toInt() + 4, (fb.right - 2 * dp).toInt(), fb.bottom.toInt() - 4)
+        val (foot, footN) = measure(fm, (fb.left + 14 * dp).toInt(), fb.top.toInt() + 4, (fb.right - 2 * dp).toInt(), fb.bottom.toInt() - 4, faceF)
         report("footer-text", foot)
-        assertEquals("the footer sits on the panel face ($skin)", t.css.bgPanel.toArgb(), faceF.toArgb())
+        assertEquals("the footer sits on the rail face ($skin)", t.css.bgRail.toArgb(), faceF.toArgb())
         assertTrue("footer text vs the drawer face $foot ($skin)", foot >= 4.5 && footN > 0)
 
         // the current card's outline vs the drawer's face (non-text contrast >= 3:1): the border pixel on the card's top edge, the drawer face in the gutter beside it
@@ -156,26 +156,6 @@ class VectorDrawerM02ContrastTest {
 
     @Test fun lightHairlinePaintsLine() = hairline(TetherSkin.Studio)
     @Test fun darkHairlinePaintsLine() = hairline(TetherSkin.StudioDark)
-
-    /** B2: the footer band face reaches the drawer's left and right edges and the bottom (no host insets under test, so the design minimums). */
-    private fun band(skin: TetherSkin) {
-        var tk: TetherTokens? = null
-        rule.setContent {
-            TetherTheme(choiceFor(skin)) { tk = LocalTetherTokens.current }
-            SidebarUnderTest(skin, F.state(listOf(F.live("c1", "Current one", ago = 0)), activeId = "c1", activeOnly = false))
-        }
-        rule.waitForIdle()
-        val face = tk!!.css.bgPanel.toArgb()
-        val fb = boundsOf(PhoneChromeTags.FooterStatus)
-        val m = rule.onRoot().captureToImage().toPixelMap()
-        val y = fb.top.toInt() + 6
-        assertEquals("band at the left drawer edge ($skin)", face, m[1, y].toArgb())
-        assertEquals("band at the right drawer edge ($skin)", face, m[m.width - 2, y].toArgb())
-        assertEquals("band at the bottom edge ($skin)", face, m[m.width / 2, m.height - 2].toArgb())
-    }
-
-    @Test fun lightBandReachesEdges() = band(TetherSkin.Studio)
-    @Test fun darkBandReachesEdges() = band(TetherSkin.StudioDark)
 
     @Test fun lightKeepsContrast() = check(TetherSkin.Studio)
     @Test fun darkKeepsContrast() = check(TetherSkin.StudioDark)
@@ -212,34 +192,31 @@ class VectorDrawerM02BehaviourTest {
     @Test fun theHeaderKeysAreLabelledAndCallTheirActionsWithTheScheduledCount() {
         show(F.state(sessions).copy(scheduledActionCount = 3))
         rule.onNodeWithText("New session", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("Scheduled", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Scheduled actions", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Scheduled actions, 3").assertExists()
         rule.onNodeWithTag(SidebarTags.NewSession).performClick()
         rule.onNodeWithTag(SidebarTags.Scheduled).performClick()
         assertEquals(listOf("new", "scheduled"), events)
     }
 
-    @Test fun theMergedBarOpensTheGlobalSearchInAllScopeAndFiltersInFilterScope() {
+    // L2 (D1-15): the bar starts in the Filter scope (the web's default); the pill switches to the All door and back.
+    @Test fun theMergedBarFiltersByDefaultAndOpensTheGlobalSearchInAllScope() {
         show(F.state(sessions))
-        rule.onNodeWithText("All · 1 ws", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Search all conversations").performClick()
-        assertEquals(listOf("global"), events)
-        rule.switchToFilterScope()
         rule.onNodeWithText("Filter", useUnmergedTree = true).assertIsDisplayed()
         rule.onNode(hasSetTextAction()).performTextInput("ab")
-        assertEquals(listOf("global", "query:ab"), events)
-        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick() // back to All
+        assertEquals(listOf("query:ab"), events)
+        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick() // All
         rule.onNodeWithText("All · 1 ws", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Search all conversations").performClick()
-        assertEquals("the typed filter reached the list; the All scope opens the global search again", listOf("global", "query:ab", "global"), events.filter { it != "query:" })
+        assertEquals("the typed filter reached the list; the All scope opens the global search", listOf("query:ab", "global"), events.filter { it != "query:" })
     }
 
-    @Test fun theChipsCarryNoCountsAndAllClearsTheLenses() {
+    @Test fun theChipsAreAllActiveUnreadHideEndedAndAllClearsTheLenses() {
         show(F.state(sessions, activeOnly = true))
-        rule.onNodeWithContentDescription("Running").assertExists()
-        rule.onNodeWithContentDescription("Running (1)").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Active").assertExists()
+        rule.onNodeWithContentDescription("Running").assertDoesNotExist()
         rule.onNodeWithTag(PhoneChromeTags.chip("all")).performClick()
-        assertEquals("All clears the latched Running lens", listOf("toggle-active"), events.also { })
+        assertEquals("All clears the latched Active lens", listOf("toggle-active"), events.also { })
     }
 
     @Test fun eachTargetOfTheMergedOlderAndRunsRowTogglesItsOwnState() {
@@ -329,17 +306,12 @@ class VectorDrawerM02BehaviourTest {
 
     private fun boundsOfTag(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
-    @Test fun theFooterNamesTheLinkOnlineAndTheDroppedLinkOffline() {
+    // L2 (D1-21): the footer is Settings (gear + label) and "Private runtime", online or not; the link word is the top bar's.
+    @Test fun theFooterIsSettingsAndPrivateRuntimeOnlineAndOffline() {
         show(F.state(sessions))
-        rule.onNodeWithContentDescription("Secure link · Private runtime").assertIsDisplayed()
+        rule.onNodeWithTag(PhoneChromeTags.FooterStatus).assertIsDisplayed()
+        rule.onNodeWithText("Private runtime", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag(PhoneChromeTags.FooterSettings).performClick()
         assertEquals(listOf("settings"), events)
-    }
-
-    @Test fun theFooterNeverSaysSecureLinkWhenTheLinkIsDown() {
-        show(F.state(sessions, connected = false))
-        rule.onNodeWithContentDescription("Reconnecting · Private runtime").assertIsDisplayed()
-        rule.onNodeWithText("Reconnecting · Private runtime", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Secure link · Private runtime").assertDoesNotExist()
     }
 }

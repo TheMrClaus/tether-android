@@ -68,9 +68,9 @@ class SidebarRtlNeutralsTest {
     @Test fun theMetaSeparatorAndTheEllipsizedLabelsAreLtrUnderRtl() {
         drawer(LayoutDirection.Rtl)
         assertLtr(directionOf { it.contains(" · ") }, "a meta \"· rel\"")
-        assertLtr(directionOf { it.startsWith("Search conversations or filter") }, "the search placeholder")
-        assertLtr(directionOf { it.startsWith("All · ") }, "the scope pill")
-        assertLtr(directionOf { it.startsWith("Secure link · ") }, "the footer link line")
+        assertLtr(directionOf { it.startsWith("Filter sessions") }, "the search placeholder")
+        assertLtr(directionOf { it == "Filter" }, "the scope pill")
+        assertLtr(directionOf { it == "Private runtime" }, "the footer runtime line")
         assertLtr(directionOf { it == "Archive idle sessions…" }, "the archive label")
     }
 

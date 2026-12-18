@@ -179,13 +179,13 @@ class SidebarBehaviourTest {
 
     @Test fun theFilterBankTogglesAreSwitchesWithTheirStateInWords() {
         show(F.state(F.drawerSessions.take(4), activeOnly = true))
-        rule.onNodeWithContentDescription("Running").assert(
+        rule.onNodeWithContentDescription("Active", substring = true).assert(
             SemanticsMatcher("switch, on") {
                 it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Switch &&
                     it.config.getOrNull(SemanticsProperties.StateDescription)?.startsWith("On.") == true
             },
         ).performClick()
-        rule.onNodeWithContentDescription("Unread").assert(
+        rule.onNodeWithContentDescription("Unread", substring = true).assert(
             SemanticsMatcher("off") { it.config.getOrNull(SemanticsProperties.StateDescription)?.startsWith("Off.") == true },
         ).performClick()
         assertEquals(listOf("active", "unread"), events)
@@ -242,7 +242,7 @@ class SidebarBehaviourTest {
         rule.setContent { SidebarUnderTest(TetherSkin.StudioDark, F.state(F.drawerSessions.take(6)), actions = withHosts) }
         rule.waitForIdle()
         listOf(
-            "Close sessions", "Search all conversations", "New session", "Filter sessions by harness", "Running", "Unread", "Hide runs",
+            "Close sessions", "Filter sessions", "New session", "Filter sessions by harness", "Active 1", "Unread", "Hide runs", "Hide ended",
             "Sort sessions by Created Date", "Scheduled actions", "Open settings", "New session in ${F.ROOT.substringAfterLast('/')}",
             "Actions for Worktree with a service",
         ).forEach { label ->
@@ -255,12 +255,12 @@ class SidebarBehaviourTest {
         rule.onNodeWithTag(SidebarTags.AddWorkspace).assertExists().assert(hasClickAction())
         rule.onNodeWithTag(ArchiveStaleTags.Entry).assertExists().assert(hasClickAction())
         row("Add the version file").assert(hasClickAction())
+        // L2 (D1-15): the field filters by default; the scope pill switches it to the All door.
+        rule.onNodeWithContentDescription("Filter sessions").assertExists().assert(hasSetTextAction())
+        rule.switchToAllScope()
         rule.onNodeWithContentDescription("Search all conversations").performClick()
         rule.onNodeWithTag(SidebarTags.Scheduled).performClick()
         assertEquals(listOf("search", "scheduled"), events)
-        // Vector m02: the same field filters the list once the scope pill is switched; the filter field is a text field.
-        rule.switchToFilterScope()
-        rule.onNodeWithContentDescription("Filter sessions").assertExists().assert(hasSetTextAction())
-        rule.onNodeWithContentDescription("Search all conversations").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Filter sessions").assertDoesNotExist()
     }
 }

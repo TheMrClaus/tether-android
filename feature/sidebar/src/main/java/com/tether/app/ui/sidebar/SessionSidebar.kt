@@ -68,7 +68,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -133,6 +137,7 @@ data class SidebarActions(
     val onToggleActiveOnly: () -> Unit = {},
     val onToggleUnreadOnly: () -> Unit = {},
     val onToggleHideAgentRuns: () -> Unit = {},
+    val onToggleShowEnded: () -> Unit = {},
     val onSortModeChange: (SidebarSort) -> Unit = {},
     val onSelectSession: (String) -> Unit = {},
     val onReopenHistory: (HistorySession) -> Unit = {},
@@ -183,11 +188,12 @@ data class SidebarUiSeed(
     val archiveStale: ArchiveStaleState? = null,
     /** S3a: the row whose menu starts open (a golden's starting point). */
     val menuKey: String? = null,
-    /** Vector m02: the merged search bar starts in the Filter scope (true) or the All scope (false); null = Filter when a query is set, else All. */
+    /** Vector m02: the merged search bar starts in the Filter scope (true) or the All scope (false); null = Filter (the web's default, session-sidebar.tsx:930). */
     val searchFilterScope: Boolean? = null,
 )
 
 object SidebarTags {
+    const val WorkspaceBand = "sidebar-workspace-band"
     const val Root = "sidebar"
     const val List = "sidebar-list"
     const val NewSession = "sidebar-new-session"
@@ -342,7 +348,8 @@ private fun SidebarContent(
     var sortOpen by remember { mutableStateOf(seed.sortMenuOpen) }
     var archivedOpen by remember { mutableStateOf(seed.archivedOpen) }
     // Vector m02: the merged search bar's scope (web session-sidebar.tsx searchScope): All = the field opens the global search.
-    var searchAll by remember { mutableStateOf(!(seed.searchFilterScope ?: state.query.isNotEmpty())) }
+    // The default scope is the list filter (session-sidebar.tsx:930); a seeded `false` opens in All.
+    var searchAll by remember { mutableStateOf(seed.searchFilterScope == false) }
     val openChildren = remember { mutableStateMapOf<String, Boolean>().apply { seed.openChildren.forEach { put(it, true) } } }
     // HG (tth-0bs) session-sidebar.tsx:925-943 — open/closed and the last reason set, per chain ROOT key.
     val chainOpen = remember { mutableStateMapOf<String, Boolean>().apply { seed.openChains.forEach { put(it, true) } } }
@@ -421,12 +428,15 @@ private fun SidebarContent(
                 onScope = { searchAll = !searchAll },
             )
         }
-        val phoneFilters: @Composable () -> Unit = {
-            PhoneChipRow(
-                state, actions,
+        val phoneTitle: @Composable () -> Unit = {
+            PhoneTitleRow(
+                state, actions, view.openCount,
                 harnessOpen, { harnessOpen = it; if (it) sortOpen = false },
                 sortOpen, { sortOpen = it; if (it) harnessOpen = false },
             )
+        }
+        val phoneFilters: @Composable () -> Unit = {
+            PhoneChipRow(state, actions, view.runningCountText, view.unreadCountText)
         }
         if (phone) {
             // m02: "+ New session" and "Scheduled" keys and Close share the header; "Private runtime" is the footer's.
@@ -439,9 +449,9 @@ private fun SidebarContent(
             )
             PhoneRule()
             if (!headerScrolls) {
+                phoneTitle()
                 phoneSearch()
                 phoneFilters()
-                Spacer(Modifier.height(8.dp))
             }
         } else {
             // W53: the web's SB rail chrome (RailChrome.kt).
@@ -468,6 +478,7 @@ private fun SidebarContent(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (headerScrolls) {
+                item(key = "hdr-title") { phoneTitle() }
                 item(key = "hdr-filter") { phoneSearch() }
                 item(key = "hdr-chips") { phoneFilters() }
             }
@@ -560,13 +571,34 @@ private fun SidebarContent(
 
 // ── Header ──────────────────────────────────────────────────────────────────────
 
-/** The phone drawer's rule between its controls and the list: 8 dp of air, then a full-width 1 dp `--line`. */
+/**
+ * The phone drawer's rule under the top bar (studio.css:1802-1807: the sticky row bleeds to the drawer's edges with a 1 px `--line` border):
+ * 8 dp of air, then a hairline drawn out to the panel's own edges (the host pads the panel by the bars/cutout/minimum, the sidebar by its gutter).
+ */
 @Composable
 private fun PhoneRule() {
     val t = LocalTetherTokens.current
+    val inset = androidx.compose.foundation.layout.WindowInsets.systemBars
+        .union(androidx.compose.foundation.layout.WindowInsets.displayCutout)
+        .union(androidx.compose.foundation.layout.WindowInsets(left = PhoneDrawer.Edge, top = PhoneDrawer.Edge, right = PhoneDrawer.Edge, bottom = PhoneDrawer.Bottom))
+    val density = LocalDensity.current
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val gutter = PhoneLook.InnerGutter
+    val line = t.line
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .testTag(PhoneChromeTags.HeaderRule)
+                .drawBehind {
+                    val l = inset.getLeft(density, dir) + gutter.toPx()
+                    val r = inset.getRight(density, dir) + gutter.toPx()
+                    drawRect(line, Offset(-l, 0f), androidx.compose.ui.geometry.Size(size.width + l + r, size.height))
+                },
+        )
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -1054,7 +1086,102 @@ private fun OlderRunsRow(
 /** `.workspace-block-header` (globals.css 3035-3137; studio.css 317-322). */
 @Composable
 private fun BlockHeader(block: BlockView, actions: SidebarActions, offline: Boolean, compact: Boolean, rail: Boolean) {
-    PhoneBlockHeader(block, actions, offline, rail)
+    if (rail) PhoneBlockHeader(block, actions, offline, rail) else WebBlockHeader(block, actions, offline)
+}
+
+/** `color-mix(in srgb, var(--ink-strong) [pct]%, var(--bg-rail))` (studio.css:1558-1560). */
+private fun inkOverRail(t: com.tether.app.ui.theme.TetherTokens, pct: Float): Color = t.css.inkStrong.copy(alpha = pct).compositeOver(t.css.bgRail)
+
+/**
+ * The phone's workspace header, the web's band (session-sidebar.tsx:1464-1511, studio.css:1636-1664): a `--sb-band-fill` band (radius-sm, 44 min),
+ * the leading chevron (turns -90 when folded), the 22 dp letter tile (`--sb-avatar-fill`; the current workspace: violet letter + 1 dp ring),
+ * the name 0.8125rem/650, the count 0.75rem/500 faint, the activity dot, then the star and + keys (44, 15 dp glyphs).
+ */
+@Composable
+private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: Boolean) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val reduced = LocalReducedMotion.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val rotation by animateFloatAsState(
+        if (block.collapsed) (if (rtl) 90f else -90f) else 0f,
+        if (reduced) snap() else tween(t.css.durationFast, easing = t.css.easeOut.toEasing()),
+        label = "workspaceChevron",
+    )
+    val bandShape = RoundedCornerShape(t.radiusSm)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).background(inkOverRail(t, 0.06f), bandShape).testTag(SidebarTags.WorkspaceBand),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = PhoneDrawer.Floor)
+                .semantics(mergeDescendants = true) {
+                    stateDescription = buildString {
+                        append(if (block.collapsed) "Collapsed" else "Expanded")
+                        if (block.isCurrent) append(", current workspace")
+                        block.activity?.let { a ->
+                            when {
+                                offline && a.waiting > 0 -> append(", ${a.waiting} ${if (a.waiting == 1) "was" else "were"} waiting")
+                                offline && a.active > 0 -> append(", ${a.active} ${if (a.active == 1) "was" else "were"} active")
+                                a.waiting > 0 -> append(", ${a.waiting} waiting")
+                                a.active > 0 -> append(", ${a.active} active")
+                            }
+                        }
+                    }
+                }
+                .clickable(role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) }
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SmallIcon(TetherIcons.ChevronDown, t.faint, 14.dp, Modifier.rotate(rotation).testTag(SidebarTags.RailChevron))
+            val tileShape = RoundedCornerShape(6.dp)
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .clearAndSetSemantics { }
+                    .cssSurface(
+                        tileShape, inkOverRail(t, 0.14f), null,
+                        if (block.isCurrent) listOf(com.tether.app.ui.theme.CssShadow(inset = true, offsetX = 0.dp, offsetY = 0.dp, blur = 0.dp, spread = 1.dp, color = t.violetStrong)) else emptyList(),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    Web.workspaceInitial(block.workspace),
+                    style = css(type.ui, 0.6875f, 700, lineHeight = 1f),
+                    color = if (block.isCurrent) t.violet else t.ink,
+                )
+            }
+            Column(Modifier.weight(1f, fill = false)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(0.4f.rem)) {
+                    Text(codeLabel(block.name), style = css(type.ui, 0.8125f, 650, lineHeight = 1.25f), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(
+                        "${block.openCount}",
+                        style = css(type.ui, 0.75f, 500),
+                        color = t.faint,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.semantics { contentDescription = "${block.openCount} session${if (block.openCount == 1) "" else "s"}" }.testTag(SidebarTags.workspaceCount(block.workspace)),
+                    )
+                }
+                block.path?.let {
+                    Text(codeLabel(it), style = css(type.ui, 0.66f, 400, lineHeight = 1.2f), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            BlockActivityDot(block, offline, withGap = false)
+        }
+        HeaderAction(
+            if (block.pinned) FilledStar else TetherIcons.Star,
+            15.dp,
+            if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
+            if (block.pinned) t.violet else t.faint,
+            state = if (block.pinned) "Pinned" else "Not pinned",
+            compact = true,
+        ) { actions.onTogglePinnedProject(block.workspace) }
+        HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true) { actions.onNewSessionIn(block.workspace) }
+    }
 }
 
 /**
@@ -1397,33 +1524,22 @@ private fun AddWorkspaceRow(onClick: () -> Unit, compact: Boolean) =
 private fun SidebarAddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, iconSize: androidx.compose.ui.unit.Dp, label: String, tag: String, compact: Boolean, topGap: androidx.compose.ui.unit.Dp? = null, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(t.radiusSm)
-    val line = t.line
+    // `.workspace-add-row` (globals.css 2440, studio.css:376): min 44 (48 to touch), 0 space-sm 0 0.8rem, gap space-sm, 0.75rem/600 `muted`
+    // (the glyph takes the same ink), no border, no fill; 8 dp above it (margin-top: var(--space-sm)).
     Row(
         Modifier
-            .padding(top = if (compact) topGap ?: 0.dp else t.css.spaceSm)
+            .padding(top = t.css.spaceSm)
             .fillMaxWidth()
-            .heightIn(min = if (compact) PhoneDrawer.Floor else 2.75f.rem)
-            .then(
-                Modifier,
-            )
+            .heightIn(min = PhoneDrawer.Floor)
             .semantics(mergeDescendants = true) { }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = if (compact) 0.dp else 0.8f.rem, end = t.css.spaceSm)
+            .padding(start = 0.8f.rem, end = t.css.spaceSm)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else t.css.spaceSm),
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
-        val ink = t.muted
-        if (compact) {
-            // W39: glyph 18 centred on x = 24, label 13/500 `muted` at x = 56, no divider.
-            Box(Modifier.width(PhoneLook.Lead), contentAlignment = Alignment.Center) { SmallIcon(icon, t.faint, 18.dp) }
-            Spacer(Modifier.width(8.dp))
-            Text(label, style = css(type.ui, 0.8125f, 500).ltrWords(), color = ink)
-        } else {
-            SmallIcon(icon, ink, iconSize)
-            Text(label, style = css(type.ui, 0.75f, 600).ltrWords(), color = ink)
-        }
+        SmallIcon(icon, t.muted, iconSize)
+        Text(label, style = css(type.ui, 0.75f, 600).ltrWords(), color = t.muted)
     }
 }
 
@@ -1530,7 +1646,7 @@ private fun SidebarFooter(phone: Boolean, connected: Boolean, onOpenSettings: ()
     val type = LocalTetherTypography.current
     val line = t.line
     if (phone) {
-        PhoneFooter(connected, onOpenSettings)
+        PhoneFooter(onOpenSettings)
         return
     }
     // `.sidebar-footer` (globals.css 1065): flex, space-between; each side `0 1 auto`, so at a large text

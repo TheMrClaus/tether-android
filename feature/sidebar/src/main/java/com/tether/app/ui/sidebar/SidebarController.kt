@@ -220,6 +220,7 @@ class SidebarController(
         onHarnessFilterChange = onHarness,
         onToggleActiveOnly = { updatePreferences { it.copy(sidebarActiveOnly = !it.sidebarActiveOnly) } },
         onToggleUnreadOnly = { updatePreferences { it.copy(sidebarUnreadOnly = !it.sidebarUnreadOnly) } },
+        onToggleShowEnded = { updatePreferences { it.copy(showEndedSessions = !it.showEndedSessions) } },
         onToggleHideAgentRuns = { updatePreferences { it.copy(sidebarHideAgentRuns = !it.sidebarHideAgentRuns) } },
         onSortModeChange = { changeSort(it, workspaces, sessionOrders) },
         // dashboard.tsx:976-985 — select, follow its block, mark it seen.

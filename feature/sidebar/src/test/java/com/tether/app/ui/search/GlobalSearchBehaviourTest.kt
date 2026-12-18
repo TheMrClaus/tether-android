@@ -20,6 +20,7 @@ import com.tether.app.ui.GlobalSearchForm
 import com.tether.app.ui.SessionDrawer
 import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.prefs.UiPrefs
+import com.tether.app.ui.sidebar.PhoneChromeTags
 import com.tether.app.ui.sidebar.RecordingClient
 import com.tether.app.ui.sidebar.SidebarFixtures
 import com.tether.app.ui.sidebar.choiceFor
@@ -301,7 +302,9 @@ class GlobalSearchBehaviourTest {
     @Test fun theSidebarKeyOpensTheModal() {
         val h = host(sessions = F.drawerSessions, withDrawer = true)
         assertFalse(h.vm.globalSearchOpen.value)
-        // ta-1jj7 (owner-directed design): on the phone the well is a 48 dp key; its words are its label.
+        // L2 (D1-15): the field starts in the Filter scope; the scope pill turns it into the All door (a 48 dp key; its words are its label).
+        rule.onNodeWithTag(PhoneChromeTags.SearchScope).performClick()
+        rule.waitForIdle()
         rule.onNodeWithContentDescription("Search all conversations").performClick()
         rule.waitForIdle()
         assertTrue(h.vm.globalSearchOpen.value)

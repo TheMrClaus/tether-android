@@ -134,7 +134,19 @@ object SessionSidebar {
         val hiddenByWorkspace: Map<JsValue, Int>,
         /** A lens is on: every block is forced open, empty blocks dropped, drag disabled. */
         val filtering: Boolean,
+        /** The provenance-lensed rows before the Archived split and the attention toggles (lib/rail-chip-counts.ts basis). */
+        val lensedRows: List<JsValue> = emptyList(),
     )
+
+    /** lib/rail-chip-counts.ts RailChipCounts: the numbers on the Active and Unread quick-filter chips. */
+    data class RailChipCounts(val running: Int, val unread: Int)
+
+    /** lib/rail-chip-counts.ts countRailChips: each count ignores whether either toggle is on; [rows] are the lensed rows. */
+    fun countRailChips(rows: List<JsValue>): RailChipCounts =
+        RailChipCounts(rows.count { hasWorkInProgress(it) }, rows.count { hasUnseenWork(it) })
+
+    /** lib/rail-chip-counts.ts formatChipCount: null below 1, the number up to 99, `99+` from 100. */
+    fun formatChipCount(count: Int): String? = if (count < 1) null else if (count >= 100) "99+" else count.toString()
 
     // components/session-sidebar.tsx:549 — the lens pipeline: provenance lens first, then Archived / attention.
     fun sidebarRows(
@@ -158,7 +170,7 @@ object SessionSidebar {
         val archivedRows = lensedRows.filter { isArchivedLike(it) }
         val visibleRows = if (attentionOn) lensedRows.filter { passesAttention(it, activeOnly, unreadOnly) } else openRows
         val filtering = attentionOn || querying || harnessFilter != null
-        return SidebarRows(visibleRows, archivedRows, lens.hiddenByWorkspace, filtering)
+        return SidebarRows(visibleRows, archivedRows, lens.hiddenByWorkspace, filtering, lensedRows)
     }
 
     // components/session-sidebar.tsx:605 — rows grouped by block (`workspace ?? ""`), order preserved.
