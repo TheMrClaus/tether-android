@@ -55,7 +55,8 @@ abstract class DraftDialogBandBase(private val width: Int) {
             assertEquals("docked: the window's foot", root.bottom.value, sheet.bottom.value, 0.5f)
             assertEquals(0f, sheet.left.value, 0.5f)
             assertEquals("full width", width.toFloat(), sheet.width.value, 0.5f)
-            rule.onNodeWithText(DRAFT_SUBTITLE).assertDoesNotExist()
+            // D1-24: the subtitle stays on the phone (one line, ellipsized).
+            rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
         } else {
             val card = min(736, width - 38).toFloat()
             assertEquals("min(736, W - 38)", card, sheet.width.value, 0.5f)

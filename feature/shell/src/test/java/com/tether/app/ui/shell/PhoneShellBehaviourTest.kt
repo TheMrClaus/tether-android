@@ -218,9 +218,9 @@ class PhoneShellBehaviourTest {
         rule.onNodeWithTag(ShellTags.ToolsMenuKey).performClick() // the outside tap closes it
         rule.waitForIdle()
         rule.onNodeWithTag(ShellTags.WorkspaceHeader).assertDoesNotExist()
-        rule.onNodeWithTag(ShellTags.EmptyWorkspace).assertIsDisplayed()
-        rule.onNodeWithText("Start where the work lives.").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Start first session").performClick()
+        rule.onNodeWithTag(StudioWelcomeTags.Root).assertIsDisplayed()
+        rule.onNodeWithText("Start a session").assertIsDisplayed()
+        rule.onNodeWithTag(ShellTags.StartSessionKey).performClick()
         assertEquals(listOf("start"), events)
     }
 
@@ -228,7 +228,7 @@ class PhoneShellBehaviourTest {
         rule.setContent {
             ShellUnderTest(TetherSkin.Studio, PhoneShellState(), null, emptyStage = EmptyStage.Welcome(false, ShellFixtures.providers))
         }
-        rule.onNodeWithContentDescription("Start first session").assertIsNotEnabled()
+        rule.onNodeWithTag(ShellTags.StartSessionKey).assertIsNotEnabled()
     }
 
     @Test fun reopeningStageNamesTheLinkState() {
@@ -253,7 +253,7 @@ class PhoneShellBehaviourTest {
     @Test fun providerAvailabilityIsSpokenNotJustColoured() {
         show(PhoneShellState(), session = null)
         val acp = rule.onNodeWithContentDescription("ACP").fetchSemanticsNode()
-        assertEquals("unavailable", acp.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription))
+        assertEquals("Not configured", acp.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription))
     }
 
     /** DESIGN.md 44dp targets: every clickable in the shell chrome takes at least a 44dp touch. */
