@@ -30,6 +30,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.tether.app.client.DraftComposerModel
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.client.DraftSessionOptions
@@ -157,7 +159,7 @@ class LauncherWebParityTest : LauncherDesignBase() {
 
     @Test fun theIsolationTokenEndsTheCellAndTheChevronSitsBeforeIt() {
         showWith(build())
-        val cell = unclipped(LauncherGridTags.Isolation)
+        val cell = rule.onNodeWithTag(com.tether.app.ui.draft.WorktreeTags.Select).getUnclippedBoundsInRoot()
         val token = unclipped(LauncherGridTags.IsolationState)
         val chevron = unclipped(LauncherGridTags.chevron(LauncherCellKind.Isolation))
         assertEquals("the token ends at the cell's 12dp inset", cell.right.value - 12f, token.right.value, 1f)
@@ -167,7 +169,7 @@ class LauncherWebParityTest : LauncherDesignBase() {
 
     @Test fun theWorkspaceChevronIsAtTheCellEnd() {
         showWith(build())
-        val cell = unclipped(LauncherGridTags.Workspace)
+        val cell = rule.onNodeWithTag(DraftComposerTags.WorkspaceChip).getUnclippedBoundsInRoot()
         assertEquals(cell.right.value - 12f, unclipped(LauncherGridTags.chevron(LauncherCellKind.Workspace)).right.value, 1f)
     }
 

@@ -21,6 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.getBoundsInRoot
@@ -122,7 +124,7 @@ class ServerVersionWindowStatesTest {
         val versions = bounds(ServerVersionTags.Versions)
         assertTrue("under the title", versions.top >= title.bottom - 1.dp)
         assertTrue("within 8dp of it", versions.top - title.bottom < 8.dp)
-        assertTrue("the notes follow the head", bounds(ServerVersionTags.Group).top > versions.bottom)
+        assertTrue("the notes follow the head", compose.onAllNodesWithTag(ServerVersionTags.Group, useUnmergedTree = true).onFirst().getBoundsInRoot().top > versions.bottom)
         assertEquals("the head's 20dp inset", 30f, versions.left.value, 1f)
     }
 

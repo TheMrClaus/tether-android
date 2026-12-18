@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -75,7 +76,7 @@ fun SegmentedEffort(
             "Effort".uppercase(),
             style = launcherLabelStyle(),
             onTextLayout = { sink?.invoke("effort", it.layoutInput.style) },
-            modifier = Modifier.clearAndSetSemantics { },
+            modifier = Modifier.semantics { invisibleToUser() },
         )
         if (effort == null) {
             // #292: present but not clickable; focusable through its description, so TalkBack reads it.

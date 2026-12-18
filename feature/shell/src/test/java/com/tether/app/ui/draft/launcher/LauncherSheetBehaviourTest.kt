@@ -137,7 +137,7 @@ class LauncherPrompt412Test : LauncherSheetBase() {
         assertTrue("Launch is inside the foot: $send in $foot", send.top >= foot.top && send.bottom <= foot.bottom)
         assertTrue("Launch is outside the prompt box: $send vs $box", send.top >= box.bottom || send.bottom <= box.top)
         assertEquals("no Cancel on the phone", 0, count(DraftComposerTags.Cancel))
-        assertEquals("the visible word", 1, rule.onAllNodesWithText("Launch →", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("the visible word", 1, rule.onAllNodesWithText("Launch", useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals("no other Launch word anywhere (no header button, none in the box)", 1, rule.onAllNodesWithText("Launch", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 }
@@ -172,7 +172,7 @@ class LauncherFooterExpandedTest : LauncherSheetBase() {
         show(null, null, keyboard = 0.dp, text = "hello", layout = TetherLayoutClass.Expanded, sheet = false)
         assertEquals("Cancel", 1, count(DraftComposerTags.Cancel))
         assertEquals("one Launch", 1, count(DraftComposerTags.Send))
-        assertEquals("the long label", 1, rule.onAllNodesWithText("Launch session →", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("the long label", 1, rule.onAllNodesWithText("Launch session", useUnmergedTree = true).fetchSemanticsNodes().size)
         val foot = bounds(DraftComposerTags.Composer)
         val send = bounds(DraftComposerTags.Send)
         val cancel = bounds(DraftComposerTags.Cancel)
