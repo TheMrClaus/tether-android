@@ -93,9 +93,10 @@ interface WorkspaceFiles {
      * one), the call fails before anything is sent, so a player never mixes two servers' bytes
      * and the credential never goes to an origin the read did not start on.
      *
+     * [serverWords]: a refusal carries the server's own `{error}` copy (the file viewer's probe shows it); off, the fallback only.
      * Default body: an implementation that cannot read ranges (a fake in a test) fails the call.
      */
-    suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String? = null): FilesResult<RangeRead> =
+    suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String? = null, serverWords: Boolean = false): FilesResult<RangeRead> =
         FilesResult.Failed(FilesCopy.FILE_FALLBACK)
 
     /**

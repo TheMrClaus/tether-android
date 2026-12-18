@@ -1,0 +1,74 @@
+package com.tether.app.ui.files.edit
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.Color
+import com.tether.app.client.EditOpen
+import com.tether.app.client.EditRead
+import com.tether.app.ui.files.FakeFiles
+import com.tether.app.ui.files.FilesFixtures.ROOT
+import com.tether.app.ui.files.LocalSvgDispatcher
+import com.tether.app.ui.files.SyntaxHighlighter
+import com.tether.app.ui.theme.LocalReducedMotion
+import com.tether.app.ui.theme.SyntaxPalette
+import com.tether.app.ui.theme.TetherSkin
+import com.tether.app.ui.theme.TetherTheme
+import com.tether.app.ui.theme.mode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** D3-29: the editor's syntax colours keep every offset, and its 2 dp accent frame shows while the editor has focus. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w390dp-h844dp-xhdpi")
+class FileEditorSyntaxTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun syntaxSpansColourTheBlockWithoutMovingAnyOffset() {
+        val text = "export const a = 'x';\n"
+        val spans = SyntaxHighlighter.highlight(text, "a.ts", SyntaxHighlighter.Flavour.Editor)
+        val shown = CrDisplay("lf", Color.Gray, false, SyntaxPalette.Light, spans, 0).filter(AnnotatedString(text)).text
+        assertEquals(text, shown.text)
+        val keyword = shown.spanStyles.firstOrNull { it.item.color == SyntaxPalette.Light.keyword && it.start == 0 }
+        assertTrue("export is a keyword colour", keyword != null)
+        // The same block seen from the middle of a document: offsets are document offsets minus the block start.
+        val moved = CrDisplay("lf", Color.Gray, false, SyntaxPalette.Light, spans.map { it.copy(start = it.start + 100, end = it.end + 100) }, 100).filter(AnnotatedString(text)).text
+        assertEquals(shown.spanStyles.map { it.start to it.end }, moved.spanStyles.map { it.start to it.end })
+    }
+
+    @Test fun theFrameShowsOnlyWhileTheEditorHasFocus() {
+        val path = "$ROOT/a.ts"
+        val text = "const a = 1;\n"
+        val files = FakeFiles()
+        files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, text.length.toLong(), "1", "a".repeat(64), "lf", false, true, 420, text))
+        val state = FileEditorState(files, path, "a.ts", text.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalReducedMotion provides true, LocalSvgDispatcher provides Dispatchers.Unconfined) {
+                    Box(Modifier.fillMaxSize()) { FileEditorScreen(state, onClose = {}, showKeys = false) }
+                }
+            }
+        }
+        rule.waitUntil(20_000) { state.phase == EditorPhase.Ready }
+        rule.waitForIdle()
+        fun frame() = rule.onNodeWithTag(FileEditorMoreTags.Frame).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        assertEquals("plain", frame())
+        rule.onNodeWithTag(FileEditorTags.block(0)).performClick()
+        rule.waitForIdle()
+        assertEquals("framed", frame())
+    }
+}

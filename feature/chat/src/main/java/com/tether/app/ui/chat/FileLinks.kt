@@ -9,12 +9,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * one absolute path in the host's file browser. The host (the shell) provides it through
  * [LocalWorkspaceFileOpener]; with none provided nothing is drawn as a link.
  */
-class WorkspaceFileLinks(
-    val cwd: String,
-    val open: (String) -> Unit,
-    /** D3-27: a tap with the line the mention named (and whether the path was a guess under [cwd]); default: just the path. */
-    val openTarget: (FileTarget) -> Unit = { target -> open(target.path) },
-) {
+class WorkspaceFileLinks(val cwd: String, val open: (String) -> Unit) {
+    /** D3-27: a tap with the line the mention named (and whether the path was a guess under [cwd]); unset: just the path via [open]. */
+    var openTarget: (FileTarget) -> Unit = { target -> open(target.path) }
+
     /**
      * ta-8hcc: the files the session on screen touched, published by its transcript. The identity of this object never
      * changes with the transcript, so drawing never rebuilds prose; a relative mention reads it when it is TAPPED.

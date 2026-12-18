@@ -28,6 +28,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.performClick
+import com.tether.app.client.WorkspaceFiles
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -150,5 +153,42 @@ class PhoneFilesTest {
         advanceTimeBy(200)
         runCurrent()
         assertFalse(s.copiedPath)
+    }
+
+    @Test fun theFilterFieldDrawsTheTwoDpFocusFrameOnlyWhileFocused() {
+        show(opened())
+        fun frame() = rule.onNodeWithTag(PhoneFileTags.FilterFrame).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription)
+        org.junit.Assert.assertEquals("plain", frame())
+        rule.onNodeWithTag(PhoneFileTags.Filter).performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals("framed", frame())
+    }
+
+    @Test fun thePreviewHeaderGroupsTheLineCountLike1234Lines() {
+        val dir = FilesFixtures.ROOT
+        val entry = FilesFixtures.file("big.ts", 2468)
+        val files = FakeFiles().apply {
+            listings[dir] = FilesResult.Ok(FilesFixtures.listing(dir, listOf(entry)))
+            texts[entry.path] = FilesResult.Ok("x\n".repeat(1234))
+        }
+        val s = FileBrowserState(files, FakePlatform(), CoroutineScope(Dispatchers.Unconfined)).apply { cwd = dir; open() }
+        s.selectFile(entry)
+        show(s)
+        rule.onNodeWithText("2.4 KB · 1,234 lines", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun aNotUtf8FileShowsTheViewOnlyFooterAndNoEditKey() {
+        val dir = FilesFixtures.ROOT
+        val entry = FilesFixtures.file("odd.txt", 10)
+        val base = FakeFiles().apply { listings[dir] = FilesResult.Ok(FilesFixtures.listing(dir, listOf(entry))) }
+        val files = object : WorkspaceFiles by base {
+            override suspend fun readTextChecked(path: String, listedSize: Long) = FilesResult.Ok(com.tether.app.client.TextRead("a\uFFFDb", notUtf8 = true))
+            override suspend fun editRoute() = com.tether.app.client.EditRoute.Present
+        }
+        val s = FileBrowserState(files, FakePlatform(), CoroutineScope(Dispatchers.Unconfined)).apply { cwd = dir; open() }
+        s.selectFile(entry)
+        show(s)
+        rule.onNodeWithText("View only · not UTF-8").assertIsDisplayed()
+        rule.onNodeWithTag(PhoneFileTags.Edit).assertDoesNotExist()
     }
 }

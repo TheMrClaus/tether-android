@@ -115,6 +115,7 @@ fun fileActionsFor(entry: WorkspaceFileEntry, handlers: FileActionHandlers?): Li
 object PhoneFileTags {
     const val Up = "files-up"
     const val Filter = "files-filter"
+    const val FilterFrame = "files-filter-frame"
     const val Sort = "files-sort"
     const val Menu = "files-actions-menu"
     const val Copy = "files-copy-path"
@@ -362,6 +363,8 @@ private fun FilterField(state: FileBrowserState, ready: Boolean, modifier: Modif
     Row(
         modifier
             .heightIn(min = 44.dp)
+            .testTag(PhoneFileTags.FilterFrame)
+            .semantics { stateDescription = if (focused) "framed" else "plain" }
             .drawBehind {
                 if (focused) {
                     val out = 2.dp.toPx()

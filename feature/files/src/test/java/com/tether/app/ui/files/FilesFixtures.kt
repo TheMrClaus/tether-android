@@ -124,7 +124,7 @@ class FakeFiles : WorkspaceFiles {
     /** The origin [readRange] answers from; a pinned read for another one is refused, as the real client does. */
     var rangeOrigin = "https://server-a:443"
 
-    override suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String?): FilesResult<RangeRead> {
+    override suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String?, serverWords: Boolean): FilesResult<RangeRead> {
         enter("readRange", path, offset.toString(), length.toString())
         if (pinnedOrigin != null && pinnedOrigin != rangeOrigin) return FilesResult.Failed("This file could not be opened.")
         failures["readRange"]?.let { return it }

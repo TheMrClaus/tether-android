@@ -221,7 +221,7 @@ class FileViewerState(
         imageFailed = false
         val wantsText = kind == ViewerKind.Text
         job = scope.launch {
-            val result = files.readRange(req.path, 0, if (wantsText) FileViewerRules.MAX_TEXT_BYTES else 1)
+            val result = files.readRange(req.path, 0, if (wantsText) FileViewerRules.MAX_TEXT_BYTES else 1, serverWords = true)
             if (request != req) return@launch
             probe = when (result) {
                 is FilesResult.Failed -> when {

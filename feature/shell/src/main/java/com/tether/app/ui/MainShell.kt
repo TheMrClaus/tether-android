@@ -415,9 +415,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val fileViewer = rememberFileViewerState(vm.client)
     val fileLinks = remember(fileLinkCwd, fileViewer) {
         fileLinkCwd.takeIf { it.isNotEmpty() }?.let { cwd ->
-            WorkspaceFileLinks(cwd, open = { path -> fileViewer.open(FileViewerRequest(path)) }, openTarget = { target ->
-                fileViewer.open(FileViewerRequest(target.path, target.line, target.col, target.lineEnd, target.relative))
-            })
+            WorkspaceFileLinks(cwd) { path -> fileViewer.open(FileViewerRequest(path)) }.apply {
+                openTarget = { target -> fileViewer.open(FileViewerRequest(target.path, target.line, target.col, target.lineEnd, target.relative)) }
+            }
         }
     }
     val viewerContext = LocalContext.current

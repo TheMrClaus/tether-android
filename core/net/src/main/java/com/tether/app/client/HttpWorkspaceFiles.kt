@@ -228,7 +228,7 @@ class HttpWorkspaceFiles(
         }
     }
 
-    override suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String?): FilesResult<RangeRead> {
+    override suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String?, serverWords: Boolean): FilesResult<RangeRead> {
         val fallback = FilesCopy.FILE_FALLBACK
         if (offset < 0 || length <= 0) return FilesResult.Failed(fallback)
         return call(fallback, {
@@ -261,7 +261,7 @@ class HttpWorkspaceFiles(
                         ?: return@call FilesResult.Failed(fallback, response.code)
                     FilesResult.Ok(RangeRead(ByteArray(0), total, origin))
                 }
-                else -> failure(response, fallback)
+                else -> if (serverWords) failure(response, fallback) else FilesResult.Failed(fallback, response.code)
             }
         }
     }
