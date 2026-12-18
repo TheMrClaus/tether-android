@@ -122,19 +122,25 @@ fun TetherTheme(
     val reduced = if (view.isInEditMode) false else remember { reducedMotion(context.contentResolver) }
 
     val tetherType = typographyFor(skin)
+    val glassPalette = if (skin.isDark) LiquidGlassPalettes.Dark else LiquidGlassPalettes.Light
+    val glassType = LiquidGlassTypography()
 
-    CompositionLocalProvider(
-        LocalTetherTokens provides tokens,
-        LocalTetherTypography provides tetherType,
-        LocalReducedMotion provides reduced,
-        LocalSystemBarOverride provides barOverride,
-        LocalNavBarOverride provides navOverride,
-    ) {
-        MaterialTheme(
-            colorScheme = interopScheme(tokens),
-            typography = materialTypography(tetherType),
+    ProvideLiquidLight(enableTiltSensor = !reduced && !view.isInEditMode) {
+        CompositionLocalProvider(
+            LocalTetherTokens provides tokens,
+            LocalTetherTypography provides tetherType,
+            LocalLiquidGlassPalette provides glassPalette,
+            LocalLiquidGlassTypography provides glassType,
+            LocalReducedMotion provides reduced,
+            LocalSystemBarOverride provides barOverride,
+            LocalNavBarOverride provides navOverride,
         ) {
-            if (view.isInEditMode) content() else SystemBarBackdrop(skin.systemBarColor, barOverride, navOverride, content)
+            MaterialTheme(
+                colorScheme = interopScheme(tokens),
+                typography = materialTypography(tetherType),
+            ) {
+                if (view.isInEditMode) content() else SystemBarBackdrop(skin.systemBarColor, barOverride, navOverride, content)
+            }
         }
     }
 }

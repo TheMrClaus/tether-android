@@ -20,7 +20,11 @@ import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.components.layoutClassFor
 import com.tether.app.ui.components.windowWidthDp
+import com.tether.app.ui.theme.LocalLiquidGlassPalette
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.ProvideLiquidGlassLensRegistry
+import com.tether.app.ui.theme.liquidGlassBackdropHost
+import com.tether.app.ui.theme.rememberLiquidGlassLensRegistry
 
 /** Test tags of the shell chrome (stable hooks for behaviour tests and screenshots). */
 object ShellTags {
@@ -189,19 +193,24 @@ fun PhoneShell(
         topbar.onOpenDrawer()
     })
 
-    Box(modifier.fillMaxSize().testTag(ShellTags.Shell)) {
+    val glassPalette = LocalLiquidGlassPalette.current
+    val lensRegistry = rememberLiquidGlassLensRegistry()
+
+    Box(modifier.fillMaxSize().background(glassPalette.ground).testTag(ShellTags.Shell)) {
         // ta-1jj7 (owner-directed design): the open drawer is an opaque full-window panel, so the topbar and
         // the chat behind it leave the accessibility tree while it is open (TalkBack never reaches them).
         Column(
             Modifier
                 .fillMaxSize()
-                .background(t.graphite)
+                .background(glassPalette.ground)
                 .then(if (showRail && state.drawerOpen) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
-            TetherTopbar(actions = barActions, state = topbarState, onToggleMenu = state::toggleMenu)
+            ProvideLiquidGlassLensRegistry(lensRegistry) {
+                TetherTopbar(actions = barActions, state = topbarState, onToggleMenu = state::toggleMenu)
+            }
             // T13.2: the link banner, under the topbar (never a modal).
             LocalShellFreshness.current.banner?.let { com.tether.app.ui.components.ConnectionBanner(it, Modifier.testTag(ShellTags.LinkBanner)) }
-            Column(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.weight(1f).fillMaxWidth().liquidGlassBackdropHost(lensRegistry)) {
                 if (session != null) {
                     WorkspaceHeader(
                         session = session,

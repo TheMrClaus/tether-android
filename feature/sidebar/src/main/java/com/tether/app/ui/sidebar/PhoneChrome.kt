@@ -126,8 +126,8 @@ internal fun PhoneHeader(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            // `.new-session-button` (studio.css:1578): accent, radius 0.625rem, 0 0.875rem 0 0.75rem, gap 0.5rem, 0.8125rem/680. One node.
-            val keyShape = RoundedCornerShape(10.dp)
+            // `.new-session-button` (Omnio Platinum CTA pill): radius 999, 0 0.875rem 0 0.75rem, gap 0.5rem, 0.8125rem/680. One node.
+            val keyShape = RoundedCornerShape(999.dp)
             Box(
                 Modifier
                     .heightIn(min = PhoneDrawer.Floor)
@@ -143,13 +143,13 @@ internal fun PhoneHeader(
                 Row(
                     Modifier
                         .height(KeyFace)
-                        .background(t.accent, keyShape)
+                        .background(t.css.ctaPlatinumBg, keyShape)
                         .padding(start = 12.dp, end = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SmallIcon(TetherIcons.Plus, t.accentInk, 16.dp)
-                    Text("New session", style = css(type.ui, 0.8125f, 680), color = t.accentInk, maxLines = 1, softWrap = false)
+                    SmallIcon(TetherIcons.Plus, t.css.ctaPlatinumInk, 16.dp)
+                    Text("New session", style = css(type.ui, 0.8125f, 680), color = t.css.ctaPlatinumInk, maxLines = 1, softWrap = false)
                 }
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

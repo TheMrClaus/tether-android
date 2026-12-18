@@ -82,10 +82,12 @@ import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.components.hardShadow
 import com.tether.app.ui.components.softShadow
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
+import com.tether.app.ui.theme.liquidGlassSurface
 import com.tether.app.ui.text.proseDirection
 
 /** Compact phone bar row, excluding the status-bar inset and including the bottom rule. */
@@ -220,15 +222,20 @@ fun TetherTopbar(
         modifier
             .fillMaxWidth()
             .zIndex(2f) // z-sticky
-            .cssSurface(RectangleShape, t.graphite)
-            .drawBehind { drawRect(t.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
             .windowInsetsPadding(WindowInsets.statusBars)
+            .height(if (wide) WideTopbarHeight else TopbarHeight)
             .testTag(ShellTags.Topbar),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
-                .fillMaxWidth()
-                .height(if (wide) WideTopbarHeight else TopbarHeight)
+                .fillMaxSize()
+                .padding(horizontal = if (wide) 12.dp else 8.dp, vertical = 2.dp)
+                .liquidGlassSurface(
+                    shape = LiquidGlassShapes.pill,
+                    elevated = true,
+                    refractBackdrop = true,
+                )
                 // `padding-inline: 1.5rem`; narrow `0.625rem`.
                 .padding(horizontal = if (wide) 24.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,

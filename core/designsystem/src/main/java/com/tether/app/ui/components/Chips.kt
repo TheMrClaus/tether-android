@@ -37,6 +37,7 @@ import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherDimens
+import com.tether.app.ui.theme.liquidGlassSurface
 
 /**
  * A composer chip (`.draft-chip` / `.model-selector-chip`, globals.css 9724-9748): a raised pill
@@ -96,7 +97,13 @@ fun TetherChip(
             modifier = Modifier
                 .then(Modifier.heightIn(min = 36.dp))
                 .focusRing(focused, shape, t.violet)
-                .cssSurface(shape, t.graphiteRaised, border, shadows)
+                .liquidGlassSurface(
+                    shape = shape,
+                    elevated = false,
+                    accentTint = active,
+                    focused = active,
+                    refractBackdrop = false,
+                )
                 .padding(horizontal = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.4.dp),

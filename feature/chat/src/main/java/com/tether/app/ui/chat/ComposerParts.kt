@@ -87,7 +87,9 @@ import com.tether.app.ui.components.currentLayoutClass
 import com.tether.app.ui.components.softShadow
 import com.tether.app.ui.components.tetherWell
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.liquidGlassSurface
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.Manrope
 import kotlin.math.max
@@ -297,17 +299,12 @@ internal fun ComposerWell(
             CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.danger else t.dangerEdge),
             ring, // `--well` (transparent in Studio) was retired at tether 887c222
         )
-    } else run {
-        val shadow = if (inputFocused) {
-            softShadow(5.dp, 22.dp, Color(20, 35, 65).copy(alpha = 0.2f), spread = (-9).dp)
-        } else {
-            softShadow(4.dp, 18.dp, Color(20, 35, 65).copy(alpha = 0.14f), spread = (-8).dp)
-        }
-        Modifier.cssSurface(
-            RoundedCornerShape(16.dp),
-            t.graphite,
-            CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.violet else t.lineStrong),
-            listOf(shadow),
+    } else {
+        Modifier.liquidGlassSurface(
+            shape = LiquidGlassShapes.dialog,
+            elevated = true,
+            focused = inputFocused,
+            refractBackdrop = true,
         )
     }
     Column(

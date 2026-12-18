@@ -167,6 +167,7 @@ fun TextStyle.tabularNums(): TextStyle = copy(fontFeatureSettings = TetherTypogr
 fun fontFamilyForStack(stack: String): FontFamily {
     for (raw in stack.split(',')) {
         when (raw.trim().trim('"', '\'').lowercase(Locale.ROOT)) {
+            "atkinson hyperlegible next" -> return AtkinsonHyperlegibleNext
             "archivo variable", "archivo", "manrope variable", "manrope" -> return Archivo
             "fira code variable", "fira code", "jetbrains mono variable", "jetbrains mono" -> return FiraCode
             "monospace", "ui-monospace" -> return FontFamily.Monospace

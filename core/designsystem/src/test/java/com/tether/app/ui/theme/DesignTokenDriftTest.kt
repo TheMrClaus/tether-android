@@ -40,14 +40,14 @@ class DesignTokenDriftTest {
     @Test
     fun verifyFailsWhenATokenValueChanges() {
         val original = TokenCorpus.jsonFile.readText()
-        // studio-dark --graphite is #11141b (resolved; raw is var(--bg-panel)); change the resolved value only.
-        val needle = "\"resolved\": \"#11141b\""
+        // studio-dark --graphite is #0e121b (resolved; raw is var(--bg-panel)); change the resolved value only.
+        val needle = "\"resolved\": \"#0e121b\""
         assertTrue("fixture value present", original.contains(needle))
-        val copy = tmp.newFile("design-tokens.json").apply { writeText(original.replaceFirst(needle, "\"resolved\": \"#11141c\"")) }
+        val copy = tmp.newFile("design-tokens.json").apply { writeText(original.replaceFirst(needle, "\"resolved\": \"#0e121c\"")) }
         val drift = verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt"))
         assertNotNull("changed JSON must fail verification", drift)
         assertTrue(drift!!, drift.contains("Design tokens drifted"))
-        assertTrue(drift, drift.contains("0xFF11141C"))
+        assertTrue(drift, drift.contains("0xFF0E121C"))
     }
 
     /** T15.5: an export that still carries the retired theme families is refused, not generated. */

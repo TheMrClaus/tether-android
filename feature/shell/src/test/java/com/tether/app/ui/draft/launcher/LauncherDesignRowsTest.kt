@@ -188,9 +188,9 @@ class LauncherColourSplit412Test : LauncherDesignBase() {
         assertNear("settings cell", graphite, argbAt(cell.right - 3.dp, (cell.top + cell.bottom) / 2))
     }
 
-    @Test fun lightSplitsBodyMineralAndBarsGraphite() = check(TetherSkin.Studio.mode, TetherSkin.Studio, 0xFFEEF1F5.toInt(), 0xFFFFFFFF.toInt())
+    @Test fun lightSplitsBodyMineralAndBarsGraphite() = check(TetherSkin.Studio.mode, TetherSkin.Studio, 0xFFF4F6FA.toInt(), 0xFFFFFFFF.toInt())
 
-    @Test fun darkSplitsBodyMineralAndBarsGraphite() = check(TetherSkin.StudioDark.mode, TetherSkin.StudioDark, 0xFF0A0C10.toInt(), 0xFF11141B.toInt())
+    @Test fun darkSplitsBodyMineralAndBarsGraphite() = check(TetherSkin.StudioDark.mode, TetherSkin.StudioDark, 0xFF07080B.toInt(), 0xFF0E121B.toInt())
 }
 
 /** T-R3-7 (:18): no focus ring of the options is cut by the edge of their scroll (4dp: 2dp offset + 2dp stroke). */
