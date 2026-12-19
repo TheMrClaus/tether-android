@@ -51,6 +51,34 @@ class FileEditorSyntaxTest {
         assertEquals(shown.spanStyles.map { it.start to it.end }, moved.spanStyles.map { it.start to it.end })
     }
 
+    /** Security F1 (R5): the editor's pass never runs on the main thread, at any size; it goes through the syntax dispatcher. */
+    @Test fun theEditorLexesOffTheMainThread() {
+        val path = "$ROOT/a.ts"
+        val text = "const a = 1;\n"
+        val files = FakeFiles()
+        files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, text.length.toLong(), "1", "a".repeat(64), "lf", false, true, 420, text))
+        val state = FileEditorState(files, path, "a.ts", text.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
+        val threads = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val exec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "syntax-test") }
+        com.tether.app.ui.files.syntaxDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { exec.execute { threads += Thread.currentThread().name; block.run() } }
+        }
+        try {
+            rule.setContent {
+                TetherTheme(TetherSkin.Studio.mode) {
+                    CompositionLocalProvider(LocalReducedMotion provides true, LocalSvgDispatcher provides Dispatchers.Unconfined) {
+                        Box(Modifier.fillMaxSize()) { FileEditorScreen(state, onClose = {}, showKeys = false) }
+                    }
+                }
+            }
+            rule.waitUntil(20_000) { state.phase == EditorPhase.Ready }
+            rule.waitUntil(20_000) { threads.isNotEmpty() }
+            assertEquals(listOf("syntax-test"), threads.distinct())
+        } finally {
+            exec.shutdownNow()
+        }
+    }
+
     @Test fun theFrameShowsOnlyWhileTheEditorHasFocus() {
         val path = "$ROOT/a.ts"
         val text = "const a = 1;\n"

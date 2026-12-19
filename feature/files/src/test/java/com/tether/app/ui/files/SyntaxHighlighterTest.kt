@@ -124,19 +124,24 @@ class SyntaxHighlighterTest {
 
     private fun fill(unit: String, n: Int) = unit.repeat(n / unit.length + 1).take(n)
 
-    /** A pass with no deadline of its own (a minute), so the wall-clock bound measures the rules, not the fallback. */
-    private fun timed(label: String, lang: SyntaxHighlighter.Lang, src: String): List<SyntaxSpan> {
+    /**
+     * A pass with no deadline of its own (a minute), so the bounds measure the rules, not the fallback: wall clock (generous, far
+     * below an ANR) and the work done (regex character reads per character of text, deterministic: a quadratic rule is far over).
+     */
+    private fun timed(label: String, lang: SyntaxHighlighter.Lang, src: String, maxReadsPerChar: Long = LINEAR_READS_PER_CHAR): List<SyntaxSpan> {
+        val work = LongArray(1)
         val start = System.nanoTime()
-        val spans = SyntaxHighlighter.highlight(src, lang, Flavour.Editor, deadlineMs = 60_000)
+        val spans = SyntaxHighlighter.highlight(src, lang, Flavour.Editor, deadlineMs = 60_000, work = work)
         val ms = (System.nanoTime() - start) / 1_000_000
         assertTrue("$lang $label took $ms ms", ms < BOUND_MS)
+        assertTrue("$lang $label read ${work[0]} chars of ${src.length}", work[0] <= maxReadsPerChar * src.length + 10_000)
         return spans
     }
 
     @Test fun thirtyTwoLinesOfNineteenNinetyNineCharsAreFastInEveryLanguage() {
         for ((lang, units) in langUnits) for (u in units) {
             val line = fill(u, 1999)
-            timed("32x1999 '$u'", lang, (1..32).joinToString("\n") { line })
+            timed("32x1999 '$u'", lang, (1..32).joinToString("\n") { line }, PER_LINE_READS_PER_CHAR)
         }
     }
 
@@ -203,5 +208,11 @@ class SyntaxHighlighterTest {
         assertTrue(spans.any { text.substring(it.start, it.end) == "const" })
     }
 
-    private companion object { const val BOUND_MS = 2_000L }
+    private companion object {
+        const val BOUND_MS = 2_000L
+        /** Reads per char where no rule may rescan a line (observed worst: about 15). */
+        const val LINEAR_READS_PER_CHAR = 100L
+        /** 32 lines of 1999 chars: a rule may rescan its own line (CSS selector after a colon: about 510), never more. */
+        const val PER_LINE_READS_PER_CHAR = 700L
+    }
 }

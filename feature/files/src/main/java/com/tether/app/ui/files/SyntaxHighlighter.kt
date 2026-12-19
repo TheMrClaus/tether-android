@@ -58,11 +58,11 @@ object SyntaxHighlighter {
     private class PassStopped : RuntimeException(null, null, false, false)
 
     /** A char sequence whose reads watch the deadline and the cancel flag, so a blocking regex can be stopped from inside. */
-    private class Watched(private val src: String, private val deadlineNanos: Long, private val cancelled: () -> Boolean) : CharSequence {
-        private var reads = 0
+    internal class Watched(private val src: String, private val deadlineNanos: Long, private val cancelled: () -> Boolean) : CharSequence {
+        var reads = 0L
         override val length: Int get() = src.length
         override fun get(index: Int): Char {
-            if (++reads and 0x3FF == 0 && (System.nanoTime() - deadlineNanos > 0 || cancelled())) throw PassStopped()
+            if (++reads and 0x3FFL == 0L && (System.nanoTime() - deadlineNanos > 0 || cancelled())) throw PassStopped()
             return src[index]
         }
         override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = src.subSequence(startIndex, endIndex)
@@ -83,8 +83,9 @@ object SyntaxHighlighter {
         flavour: Flavour,
         deadlineMs: Long = PASS_DEADLINE_MS,
         cancelled: () -> Boolean = { false },
+        work: LongArray? = null,
     ): List<SyntaxSpan> = try {
-        highlightUnchecked(text, lang, flavour, System.nanoTime() + deadlineMs * 1_000_000, cancelled)
+        highlightUnchecked(text, lang, flavour, System.nanoTime() + deadlineMs * 1_000_000, cancelled, work)
     } catch (_: Throwable) {
         emptyList()
     }
@@ -92,10 +93,11 @@ object SyntaxHighlighter {
     /** R4 F1: several rules scan to the end of the line and retry per offset (quadratic); a line past this length is never matched. */
     const val MAX_LINE = 2000
 
-    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour, deadline: Long, cancelled: () -> Boolean): List<SyntaxSpan> {
+    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour, deadline: Long, cancelled: () -> Boolean, work: LongArray?): List<SyntaxSpan> {
         val rules = RULES.getValue(lang)
         val out = ArrayList<SyntaxSpan>()
-        val matcher = rules.regex.matcher(Watched(text, deadline, cancelled))
+        val watched = Watched(text, deadline, cancelled)
+        val matcher = rules.regex.matcher(watched)
         // Runs of consecutive lines of at most MAX_LINE chars; the matcher only ever sees one run (opaque bounds, anchoring bounds).
         var lineStart = 0
         var runStart = -1
@@ -114,6 +116,7 @@ object SyntaxHighlighter {
             lineStart = end + 1
         }
         if (runStart >= 0) lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out)
+        work?.set(0, watched.reads)
         return out
     }
 
@@ -216,7 +219,7 @@ object SyntaxHighlighter {
                 K.Word to "[A-Za-z_][\\w]*", K.Punct to "[{}()\\[\\];,.:=+\\-*/%&|^!~<>@]",
             ),
             Lang.Html to rules(
-                K.Comment to "<!--[\\s\\S]*?(?:-->|\\z)|<![A-Za-z][^>\\n]*>", K.Str to "(?<==)(?:\"[^\"]*\"?|'[^']*'?)", K.Type to "</?[A-Za-z][\\w:-]*",
+                K.Comment to "<!--[\\s\\S]*?(?:-->|\\z)|<![A-Za-z][^>\\n]*+>", K.Skip to "<![A-Za-z][^>\\n]*+", K.Str to "(?<==)(?:\"[^\"]*\"?|'[^']*'?)", K.Type to "</?[A-Za-z][\\w:-]*",
                 K.Key to "(?<![\\w:.-])[A-Za-z_:][\\w:.-]*+(?=[ \\t]*=)", K.Punct to "/?>|=",
             ),
         )
