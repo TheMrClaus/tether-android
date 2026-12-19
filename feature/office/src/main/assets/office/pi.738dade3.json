@@ -1,0 +1,64 @@
+{
+ "frame": [
+  16,
+  24
+ ],
+ "kind": "sprite",
+ "rows": [
+  {
+   "name": "walk_down",
+   "row": 0,
+   "frames": 4,
+   "fps": 8
+  },
+  {
+   "name": "walk_left",
+   "row": 1,
+   "frames": 4,
+   "fps": 8
+  },
+  {
+   "name": "walk_right",
+   "row": 2,
+   "frames": 4,
+   "fps": 8
+  },
+  {
+   "name": "walk_up",
+   "row": 3,
+   "frames": 4,
+   "fps": 8
+  },
+  {
+   "name": "idle",
+   "row": 4,
+   "frames": 4,
+   "fps": 2
+  },
+  {
+   "name": "seated_typing",
+   "row": 5,
+   "frames": 4,
+   "fps": 6
+  },
+  {
+   "name": "seated_reading",
+   "row": 6,
+   "frames": 4,
+   "fps": 2
+  },
+  {
+   "name": "hand_raised",
+   "row": 7,
+   "frames": 4,
+   "fps": 3
+  }
+ ],
+ "accountKey": {
+  "main": "#b8bcc6",
+  "shade": "#8a8f9c"
+ },
+ "source": "design/make-sprites.py (pixel data, no generation)",
+ "harness": "pi",
+ "set": "full (4 directions)"
+}

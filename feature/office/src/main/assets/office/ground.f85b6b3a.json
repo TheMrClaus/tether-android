@@ -1,0 +1,28 @@
+{
+ "frame": [
+  16,
+  16
+ ],
+ "kind": "ground",
+ "rows": [
+  {
+   "name": "ground",
+   "row": 0,
+   "frames": 6,
+   "fps": null
+  }
+ ],
+ "accountKey": {
+  "main": "#b8bcc6",
+  "shade": "#8a8f9c"
+ },
+ "source": "design/make-sprites.py (pixel data, no generation)",
+ "names": [
+  "floor_a",
+  "floor_b",
+  "wall_upper",
+  "wall_lower",
+  "door_upper",
+  "door_lower"
+ ]
+}

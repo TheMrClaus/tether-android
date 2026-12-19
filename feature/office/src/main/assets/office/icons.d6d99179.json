@@ -1,0 +1,48 @@
+{
+ "frame": [
+  16,
+  16
+ ],
+ "kind": "sprite",
+ "rows": [
+  {
+   "name": "icons",
+   "row": 0,
+   "frames": 26,
+   "fps": null
+  }
+ ],
+ "accountKey": {
+  "main": "#b8bcc6",
+  "shade": "#8a8f9c"
+ },
+ "source": "design/make-sprites.py (pixel data, no generation)",
+ "names": [
+  "wait_approval",
+  "wait_question",
+  "att_rate_limit",
+  "att_auth",
+  "att_error",
+  "att_outcome_unknown",
+  "att_interrupted",
+  "sub_done",
+  "sub_stopped",
+  "idle_zzz",
+  "task_paper",
+  "coffee",
+  "away_card",
+  "path_dot",
+  "wait_approval_dark",
+  "wait_question_dark",
+  "mark_claude",
+  "mark_codex",
+  "mark_opencode",
+  "mark_reasonix",
+  "mark_pi",
+  "mark_gemini",
+  "mark_acp",
+  "mark_dsh",
+  "mark_antigravity",
+  "mark_fallback"
+ ]
+}

@@ -29,11 +29,15 @@ data class OverviewFilters(
     val providers: List<String>? = null,
     /** "running" | "waiting" | "attention" | "ready". */
     val statuses: List<String>? = null,
+    /** v174 (the Office feed): only sessions active within this many ms; the server forces the page size to 200. Never sent with [statuses]. */
+    val activeWithinMs: Long? = null,
 ) {
     fun toJsonObject(): JsonObject = buildJsonObject {
+        require(activeWithinMs == null || statuses == null) { "activeWithinMs is never sent with statuses (protocol 174)" }
         workspaces?.let { put("workspaces", JsonArray(it.map(::JsonPrimitive))) }
         providers?.let { put("providers", JsonArray(it.map(::JsonPrimitive))) }
         statuses?.let { put("statuses", JsonArray(it.map(::JsonPrimitive))) }
+        activeWithinMs?.let { put("activeWithinMs", JsonPrimitive(it)) }
     }
 }
 
@@ -107,7 +111,42 @@ data class OverviewCard(
     val pending: List<OverviewPending> = emptyList(),
     val parentSessionId: String? = null,
     val spawnedRunsActive: Int? = null,
+    /** v174 (Office): the lead's subagents, the console's order; a malformed element is dropped. */
+    @Serializable(with = OverviewSubagentListSerializer::class)
+    val subagents: List<OverviewSubagent> = emptyList(),
+    val subagentsRunning: Int? = null,
+    /** v174 (Office): the lead's background work, the console's order; a malformed element is dropped. */
+    @Serializable(with = OverviewBackgroundWorkListSerializer::class)
+    val backgroundWork: List<OverviewBackgroundWork> = emptyList(),
+    val backgroundWorkTotal: Int? = null,
 )
+
+/** v174: one subagent of a card (lib/protocol-schema-w2.ts). [kind] launcher|thread|spawned, [status] running|done|error|stopped, kept verbatim. */
+@Serializable
+data class OverviewSubagent(
+    val id: String,
+    val kind: String,
+    val label: String,
+    val status: String,
+    val parentId: String? = null,
+    val activity: String? = null,
+    val provider: String? = null,
+    val startedAt: Long? = null,
+    val endedAt: Long? = null,
+)
+
+/** v174: one piece of a lead's background work: [kind] run|task|terminals; [count] rides only the terminals row. */
+@Serializable
+data class OverviewBackgroundWork(
+    val kind: String,
+    val label: String,
+    val startedAt: Long? = null,
+    val count: Int? = null,
+)
+
+object OverviewSubagentListSerializer : SkippingListSerializer<OverviewSubagent>(OverviewSubagent.serializer())
+
+object OverviewBackgroundWorkListSerializer : SkippingListSerializer<OverviewBackgroundWork>(OverviewBackgroundWork.serializer())
 
 /** A Recent activity row. [id] = `${nodeId}:${sessionId}:${seq}:${kind}`, the dedupe identity. */
 @Serializable
