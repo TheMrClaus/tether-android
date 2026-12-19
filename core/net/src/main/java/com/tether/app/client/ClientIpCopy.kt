@@ -16,6 +16,9 @@ object ClientIpCopy {
     /** client-ip-copy.ts:7. */
     val HEADER_SUGGESTIONS: List<String> = listOf("X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP")
 
+    /** The field placeholder: the first suggestion (client-ip-confirm.tsx:264, settings-dialog.tsx:376). */
+    val HEADER_PLACEHOLDER: String get() = HEADER_SUGGESTIONS.first()
+
     /** client-ip-copy.ts:9. */
     const val NGINX_REAL_IP_LINE = "proxy_set_header X-Real-IP \$remote_addr;"
 

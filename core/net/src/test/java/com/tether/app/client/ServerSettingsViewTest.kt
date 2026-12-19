@@ -396,4 +396,40 @@ class ServerSettingsViewTest {
         sync.clear()
         assertNull(sync.advancedSettings.value)
     }
+
+    // ---- L7c R6: the Client IP source rows ------------------------------------------------------
+
+    private fun clientIp(vararg extra: String) = view("""{"clientIpSource":"auto","clientIpHeader":"x-real-ip"${extra.joinToString("") { ",$it" }}}""")
+
+    @Test fun theClientIpStatusDecodesTolerantlyAndLocksOnOverride() {
+        assertNull(clientIp().clientIpStatus)
+        assertFalse(clientIp().clientIpLocked(ServerSetting.ClientIpSource))
+        val v = clientIp(""""clientIpStatus":{"mode":"override","statusText":"x","override":true}""")
+        assertTrue(v.clientIpLocked(ServerSetting.ClientIpSource) && v.clientIpLocked(ServerSetting.ClientIpHeader))
+        assertNull(clientIp(""""clientIpStatus":{"mode":3}""").clientIpStatus)
+        assertTrue(view("""{"clientIpSource":"auto"}""").has(ServerSetting.ClientIpSource))
+        assertFalse(view("{}").has(ServerSetting.ClientIpSource))
+    }
+
+    @Test fun theClientIpSourcePatchIsTheWebsAnswer() {
+        val v = clientIp()
+        assertEquals(json("""{"clientIpSource":"nginx","clientIpSourceConfirmed":true}"""), ServerSettingsPatch.clientIpSource(v, "nginx"))
+        assertEquals(json("""{"clientIpSource":"none","clientIpSourceConfirmed":true}"""), ServerSettingsPatch.clientIpSource(v, "none"))
+        // custom with a stored header is complete; with none stored it is still a question.
+        assertEquals(json("""{"clientIpSource":"custom","clientIpSourceConfirmed":true}"""), ServerSettingsPatch.clientIpSource(v, "custom"))
+        val noHeader = view("""{"clientIpSource":"auto","clientIpHeader":" "}""")
+        assertEquals(json("""{"clientIpSource":"custom"}"""), ServerSettingsPatch.clientIpSource(noHeader, "custom"))
+        assertNull("unchanged", ServerSettingsPatch.clientIpSource(v, "auto"))
+        val pinned = ServerSettingsView.of(frame("""{"type":"server-settings","settings":{"clientIpSource":"nginx"},"envForced":{"clientIpSource":true},"restartRequired":false,"discovered":[],"detected":{}}"""))
+        assertNull("env-pinned", ServerSettingsPatch.clientIpSource(pinned, "auto"))
+        assertNull("override", ServerSettingsPatch.clientIpSource(clientIp(""""clientIpStatus":{"mode":"override","statusText":"x","override":true}"""), "nginx"))
+    }
+
+    @Test fun theClientIpHeaderPatchIsAsTypedAndNeverNull() {
+        val v = clientIp()
+        assertEquals(json("""{"clientIpHeader":"X-Real-IP","clientIpSourceConfirmed":true}"""), ServerSettingsPatch.clientIpHeader(v, "X-Real-IP", "x-forwarded-for"))
+        assertEquals(json("""{"clientIpHeader":""}"""), ServerSettingsPatch.clientIpHeader(v, "", "x-real-ip"))
+        assertEquals(json("""{"clientIpHeader":"   "}"""), ServerSettingsPatch.clientIpHeader(v, "   ", "x-real-ip"))
+        assertNull(ServerSettingsPatch.clientIpHeader(v, "x-real-ip", "x-real-ip"))
+    }
 }

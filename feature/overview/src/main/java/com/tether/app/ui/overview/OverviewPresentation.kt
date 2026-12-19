@@ -4,9 +4,11 @@ import com.tether.app.client.ConsentGuard
 import com.tether.app.client.LabelText
 import com.tether.app.client.TextCut
 import com.tether.app.protocol.model.OverviewCard
+import com.tether.app.protocol.model.OverviewConsoleItem
 import com.tether.app.protocol.model.OverviewCounts
 import com.tether.app.protocol.model.OverviewFacets
 import com.tether.app.protocol.model.OverviewPending
+import com.tether.app.protocol.model.OverviewPendingPanel
 import com.tether.app.protocol.overview.OverviewClient
 import com.tether.app.protocol.overview.OverviewClientState
 import com.tether.app.protocol.overview.OverviewPhase
@@ -52,6 +54,10 @@ data class OverviewActions(
     val onReviewRequest: (sessionId: String, requestId: String) -> Unit = { _, _ -> },
     val onNewSession: () -> Unit = {},
     val onOpenEventLog: () -> Unit = {},
+    /** #258: the Client IP question's writes (one `set-server-settings` patch each), bound to the origin that drew the item; false = not sent. */
+    val onUpdateServerSettings: (kotlinx.serialization.json.JsonObject) -> Boolean = { false },
+    /** #258: "See how to fix it" opens Settings at Server & integrations, the Client IP row in view. */
+    val onOpenClientIpSettings: () -> Unit = {},
 )
 
 object OverviewPresentation {
@@ -139,12 +145,23 @@ object OverviewPresentation {
     /** overview.tsx:186 — the node has no managed session at all (not just none in this filter). */
     fun noSessionsAtAll(facets: OverviewFacets?): Boolean = facets != null && facets.workspaces.isEmpty()
 
-    /** overview.tsx:198-209 — the counts line; before data, what we wait for. */
-    fun countsLine(counts: OverviewCounts?, offline: Boolean): List<String> =
+    /** One unit of the counts line: [waiting] is true for the "waiting for you" unit only while its count is above 0 (amber, bold). */
+    data class CountPart(val text: String, val waiting: Boolean = false)
+
+    /**
+     * overview.tsx:224-239 — the counts line as units, each unbreakable: "N running", "N waiting for you",
+     * "N ready" and, from 768dp ([wide]) only, "N active workspace(s)". Before data, what we wait for.
+     */
+    fun countsParts(counts: OverviewCounts?, offline: Boolean, wide: Boolean = false): List<CountPart> =
         if (counts == null) {
-            listOf(if (offline) "Waiting for the secure link…" else "Loading sessions…")
+            listOf(CountPart(if (offline) "Waiting for the secure link…" else "Loading sessions…"))
         } else {
-            listOf("${counts.running} running", "${counts.waiting} waiting for you", OverviewFormat.plural(counts.workspaces, "workspace"))
+            buildList {
+                add(CountPart("${counts.running} running"))
+                add(CountPart("${counts.waiting} waiting for you", waiting = counts.waiting > 0))
+                add(CountPart("${counts.ready} ready"))
+                if (wide) add(CountPart(OverviewFormat.plural(counts.workspaces, "active workspace")))
+            }
         }
 
     /** overview.tsx:291-302 — an empty filtered page: its heading, hint and the ways out. */
@@ -180,10 +197,10 @@ object OverviewPresentation {
      * overview.tsx:137-148 — announce only requests that ARRIVE while the operator is here: never
      * the first snapshot, never ordinary stream updates. Null = nothing new to say.
      */
-    fun announcement(previousKeys: Set<String>?, items: List<OverviewPending>): String? {
+    fun announcement(previousKeys: Set<String>?, items: List<OverviewPending>, consoleItems: List<OverviewConsoleItem> = emptyList()): String? {
         val fresh = OverviewClient.newPendingItems(previousKeys, items)
-        return when {
-            fresh.isEmpty() -> null
+        val sessionText = when {
+            fresh.isEmpty() -> ""
             // r2: spoken from the values the panel draws (never the raw server text), bounded.
             fresh.size == 1 -> LabelText.clean(
                 "New ${if (fresh[0].kind == "approval") "approval request" else "question"} from ${title(fresh[0].title)}: ${requestSummary(fresh[0])}",
@@ -191,7 +208,19 @@ object OverviewPresentation {
             )
             else -> "${fresh.size} new requests need your attention."
         }
+        // overview.tsx:137-163: console items (#258) are announced on ARRIVAL only, never on the first snapshot.
+        val consoleText = if (previousKeys == null) "" else consoleItems.filter { consoleKey(it) !in previousKeys }.joinToString(" ") {
+            if (it.kind == "client_ip_ask") "Sign-in limits need your answer." else "Sign-in limits are shared: your proxy isn't sending visitor addresses."
+        }
+        return listOf(sessionText, consoleText).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }
     }
+
+    /** overview.tsx:151: a console item's key in the arrival set. */
+    fun consoleKey(item: OverviewConsoleItem): String = "console\u0000${item.id}"
+
+    /** The arrival set after a panel: its session keys plus its console keys. */
+    fun panelKeys(panel: OverviewPendingPanel): Set<String> =
+        panel.items.mapTo(HashSet()) { OverviewClient.pendingKey(it) }.also { keys -> panel.consoleItems.mapTo(keys) { consoleKey(it) } }
 
     // ---- server/agent text as the Overview draws it (T6.4 L5, ta-28i) ------------------------
 

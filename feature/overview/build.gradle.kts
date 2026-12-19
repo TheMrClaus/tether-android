@@ -30,6 +30,7 @@ tasks.named("check") { dependsOn("verifyRoborazziDebug") }
 dependencies {
     implementation(project(":core:net"))
     implementation(project(":core:protocol"))
+    implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
 
     val composeBom = platform(libs.androidx.compose.bom)
