@@ -251,8 +251,12 @@ internal fun SettingsTip(text: String, open: Boolean, onToggle: () -> Unit) {
 /** The rule above every `.settings-row` (`border-top: 1px solid var(--line)`). */
 @Composable
 internal fun RowRule() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line).testTag(RowRuleTag))
 }
+
+/** Lets a test count the rules drawn inside a section (the sign-in status lines draw none). */
+internal const val RowRuleTag = "settings-row-rule"
+
 
 /**
  * Which web row class a [SettingsRow] is (globals.css 3217-3226 and studio.css 957-987 treat them apart):
