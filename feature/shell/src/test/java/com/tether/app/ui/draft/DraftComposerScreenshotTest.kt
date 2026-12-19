@@ -434,13 +434,14 @@ class DraftOptionsFontScaleScreenshotTest(private val shot: String, private val 
     @get:Rule val rule = createComposeRule()
 
     @Test fun options() = when (shot) {
+        "codex" -> rule.snapDraft(DraftShot.Empty, skin, phone = true, "${OptionsShot.Codex.id}-font-1.3x", options = OptionsShot.Codex)
         else -> rule.snapDraft(DraftShot.Empty, skin, phone = true, "${OptionsShot.Claude.id}-font-1.3x", options = OptionsShot.Claude)
     }
 
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = listOf("options").flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+        fun params(): List<Array<Any>> = listOf("options", "codex").flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }
 

@@ -63,7 +63,7 @@ internal object OptionsFixtures {
                     }
                 },
             )
-            "codex" -> e.copy(models = e.models.map { if (it.value == "m1") it.copy(variants = listOf(ModelVariantOption("high", "High"))) else it })
+            "codex" -> e.copy(models = e.models.map { if (it.value == "m1") it.copy(variants = listOf(ModelVariantOption("high", "High")), defaultEffort = "high") else it })
             "opencode" -> e.copy(status = "ready", models = listOf(SessionModelOption("m1", "Big Pickle")))
             else -> e
         }
