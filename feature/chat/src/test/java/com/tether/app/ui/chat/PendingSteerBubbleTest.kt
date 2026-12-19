@@ -1,7 +1,12 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -112,6 +117,37 @@ class PendingSteerBubbleBehaviourTest {
         rule.onAllNodesWithTag(PENDING_STEER_TAG).assertCountEquals(1)
         rule.onAllNodesWithText(PENDING_STEER_NOTE).assertCountEquals(1)
         rule.onAllNodesWithText(STEERED_STAMP).assertCountEquals(0)
+    }
+
+    /** R2 (chat-view.tsx BlockView MessageFooter copyText=block.text, hasTime=false): the waiting bubble has Copy and no time. */
+    @Test
+    fun theWaitingBubbleHasCopyWithoutATimeAndCopiesTheSteersText() {
+        val copied = mutableListOf<String>()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            ChatHost(TetherSkin.Studio, WellHeightPhone) {
+                CompositionLocalProvider(LocalMessageCopier provides MessageCopier { copied += it; true }) {
+                    ChatTranscript(
+                        projection = PendingSteerFixtures.waiting.projection,
+                        tree = PendingSteerFixtures.waiting.tree,
+                        showThinking = false,
+                        onFetchTurns = { _, _ -> },
+                        zone = ChatFixtures.zone,
+                        listState = LazyListState(),
+                    )
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(700)
+        rule.waitForIdle()
+        val inPending = hasAnyAncestor(hasTestTag(PENDING_STEER_TAG))
+        rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG) and inPending).assertCountEquals(1)
+        rule.onAllNodes(hasTestTag(MESSAGE_TIME_TAG) and inPending).assertCountEquals(0)
+        // The semantics click (TalkBack's path): on a phone the right-docked timeline rail overlays the row's end edge, as the web's
+        // `.timeline` (pointer-events: auto) does, so a touch at the key's centre lands on the rail (R2 open item).
+        rule.onNode(hasTestTag(MESSAGE_COPY_TAG) and inPending).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        assertEquals(listOf(PendingSteerFixtures.STEER), copied)
     }
 
     @Test

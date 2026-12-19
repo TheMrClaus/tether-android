@@ -282,7 +282,8 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         val attachments = block.attachments
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
         if (block.steered == true) SteeredStamp(look.ink, pendingSteerNote(block.blockId) ?: STEERED_STAMP)
-        if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, copyText = copyText)
+        // chat-view.tsx MessageFooter: drawn with a time or a Copy text (the pending steer has Copy and no time).
+        if (timeLabel.isNotEmpty() || !copyText.isNullOrBlank()) MessageFooter(timeLabel, look.ink, copyText = copyText)
     }
 }
 
