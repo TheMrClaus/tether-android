@@ -33,11 +33,12 @@ object ModeVocabulary {
         ModeChoice(AUTO, "YOLO", "Runs tools without asking", danger = true),
     )
 
-    /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS (tether 15f74ecd): agy's own words; no Auto row. */
+    /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS (tether 15f74ecd): agy's own words plus the Tether-side Auto row (bypassPermissions). */
     val ANTIGRAVITY: List<ModeChoice> = listOf(
         ModeChoice("default", "Manual", "Ask before edits and commands, per your permission settings."),
         ModeChoice("acceptEdits", "Accept Edits", "Approve file edits in the workspace without asking."),
-        ModeChoice("plan", "Plan", "Plan carefully before executing a task."),
+        ModeChoice("plan", "Plan", "Plan carefully before executing a task. Antigravity's plan mode may still edit files."),
+        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
     )
 
     val PI: List<ModeChoice> = listOf(

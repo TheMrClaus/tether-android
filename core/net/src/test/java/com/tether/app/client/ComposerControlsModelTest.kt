@@ -255,7 +255,7 @@ class ComposerControlsModelTest {
         assertFalse(derive(session("opencode"), null).mode!!.options.single { it.value == "plan" }.danger)
     }
 
-    /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS + chat-view.tsx:3218, :4758 (tether 15f74ecd): a live row with agy's three modes (no Auto) and an effort. */
+    /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS + chat-view.tsx:3218, :4758 (tether 15f74ecd): a live row with agy's modes plus Auto (bypassPermissions, danger) and an effort. */
     @Test
     fun antigravityHasALiveRowWithItsThreeModesAndAnEffort() {
         val row = derive(session("antigravity"), claudeControls)
@@ -263,14 +263,23 @@ class ComposerControlsModelTest {
         assertEquals(opus.value, row.model!!.value)
         assertEquals(listOf("low", "high"), row.effort!!.options.map { it.value })
         assertEquals("default", row.mode!!.value)
-        assertEquals(listOf("default", "acceptEdits", "plan"), row.mode!!.options.map { it.value })
-        assertEquals(listOf("Manual", "Accept Edits", "Plan"), row.mode!!.options.map { it.label })
-        assertEquals(listOf(false, false, false), row.mode!!.options.map { it.danger })
+        assertEquals(listOf("default", "acceptEdits", "plan", "bypassPermissions"), row.mode!!.options.map { it.value })
+        assertEquals(listOf("Manual", "Accept Edits", "Plan", "Auto"), row.mode!!.options.map { it.label })
+        assertEquals(listOf(false, false, false, true), row.mode!!.options.map { it.danger })
         assertEquals("Ask before edits and commands, per your permission settings.", row.hint)
         assertNull(row.auto)
         val plan = derive(session("antigravity").copy(permissionMode = "plan"), claudeControls)
         assertEquals("plan", plan.mode!!.value)
-        assertEquals("Plan carefully before executing a task.", plan.hint)
+        assertEquals("Plan carefully before executing a task. Antigravity's plan mode may still edit files.", plan.hint)
+    }
+
+    /** Owner 12-19: an Antigravity session stored on Auto shows "Auto", never the orange "Unknown" mode label. */
+    @Test
+    fun antigravityOnAutoShowsAutoNotUnknown() {
+        val row = derive(session("antigravity").copy(permissionMode = "bypassPermissions"), claudeControls)
+        assertFalse(row.unknownMode)
+        assertEquals("bypassPermissions", row.mode!!.value)
+        assertEquals("Auto", row.mode!!.current!!.label)
     }
 
     @Test

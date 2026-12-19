@@ -331,6 +331,17 @@ class CreateFrameTest {
         }
     }
 
+    /** Owner 12-19: a fresh Antigravity draft starts on Auto and its create frame carries bypassPermissions. */
+    @Test
+    fun antigravityDraftDefaultsToAutoOnTheWire() {
+        val mode = DraftForm.defaultModeFor(JsStr("antigravity"))
+        assertEquals("bypassPermissions", mode)
+        val built = CreateFrame.build(form("mode" to mode), entry("antigravity"), DraftForm.INITIAL_USER_MODIFIED, "r").toJsonObject()
+        assertEquals("bypassPermissions", built["permissionMode"]!!.jsonPrimitive.content)
+        val manual = CreateFrame.build(form("mode" to "default"), entry("antigravity"), DraftForm.INITIAL_USER_MODIFIED, "r").toJsonObject()
+        assertEquals("default", manual["permissionMode"]!!.jsonPrimitive.content)
+    }
+
     /**
      * ta-93qs (negative control for the retired divergence): the app sends what the web sends, so a
      * Claude create names no sandbox tier at all, for any mode, profile or worktree; the server decides.
