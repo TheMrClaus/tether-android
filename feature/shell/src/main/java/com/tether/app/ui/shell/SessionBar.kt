@@ -189,7 +189,7 @@ internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit)
  */
 @Composable
 private fun NoIntrinsics(content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content = content, policy = NoIntrinsicsPolicy)
+    androidx.compose.ui.layout.Layout(content = content, measurePolicy = NoIntrinsicsPolicy)
 }
 
 private object NoIntrinsicsPolicy : androidx.compose.ui.layout.MeasurePolicy {
