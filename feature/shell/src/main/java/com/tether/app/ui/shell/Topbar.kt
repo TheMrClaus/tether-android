@@ -256,6 +256,14 @@ fun TetherTopbar(
         modifier
             .fillMaxWidth()
             .zIndex(2f) // z-sticky
+            // FLAT-BAR (owner 12-19): on the phone the bar is one straight bar, edge to edge, its
+            // glass filling the status-bar inset, a 1dp `--line` rule under it (topbar.module.css
+            // `.bar`: `border-bottom: 1px solid var(--line)`). The expanded shell keeps its pill.
+            .then(
+                if (wide) Modifier else Modifier
+                    .liquidGlassSurface(shape = RectangleShape, elevated = true, refractBackdrop = true)
+                    .drawBehind { drawRect(t.line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) },
+            )
             .windowInsetsPadding(WindowInsets.statusBars)
             .height(if (wide) WideTopbarHeight else TopbarHeight)
             .testTag(ShellTags.Topbar),
@@ -264,11 +272,11 @@ fun TetherTopbar(
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (wide) 12.dp else 8.dp, vertical = 2.dp)
-                .liquidGlassSurface(
-                    shape = LiquidGlassShapes.pill,
-                    elevated = true,
-                    refractBackdrop = true,
+                .then(
+                    if (wide) Modifier
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                        .liquidGlassSurface(shape = LiquidGlassShapes.pill, elevated = true, refractBackdrop = true)
+                    else Modifier,
                 )
                 // `padding-inline: 1.5rem`; narrow `0.625rem`.
                 .padding(horizontal = if (wide) 24.dp else 10.dp),
