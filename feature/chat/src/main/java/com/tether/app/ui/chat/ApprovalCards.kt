@@ -713,14 +713,11 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                 sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
             }
 
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = t.css.spaceXs),
-                horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-                verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-            ) {
-                // decision-gate.css:38-44: phone keys are 48dp and grow to fill the row; wider they are 32dp at their content width.
-                val phone = currentLayoutClass() == TetherLayoutClass.Phone
-                val keySize = if (phone) Modifier.weight(1f, fill = true).heightIn(min = 48.dp) else Modifier.heightIn(min = 32.dp)
+            // decision-gate.css:38-44: phone keys are 48dp, each starts at its FULL label width, the row wraps when they do not fit
+            // and only then the keys grow to fill it (`flex: 1 1 auto`); wider they are 32dp at their content width.
+            val phone = currentLayoutClass() == TetherLayoutClass.Phone
+            val gate: @Composable () -> Unit = {
+                val keySize = if (phone) Modifier.heightIn(min = 48.dp) else Modifier.heightIn(min = 32.dp)
                 if (view.choices.isNotEmpty()) {
                     val firstAllow = view.choices.firstOrNull { it.kind == "allow" }
                     view.choices.forEach { choice ->
@@ -729,11 +726,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             // The captured [pick] only draws the key; the tap re-reads the store (F1).
                             onClick = { if (pick != null) c.choose(choice) },
                             // chat-view.tsx:1307-1326: a deny-kind choice is the soft-rose one; the glyph follows the wire `kind`.
-                            classes = (if (choice.permissionGrant != null) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary) + when {
-                                choice.kind == "deny" -> setOf(KeyClass.ChatApprovalChoiceDeny)
-                                choice === firstAllow -> setOf(KeyClass.ChatApprovalAllow)
-                                else -> emptySet()
-                            },
+                            classes = approvalChoiceClasses(choice, firstAllow),
                             label = choice.label,
                             icon = when (choice.glyph) {
                                 ChoiceGlyph.Check -> TetherIcons.Check
@@ -765,10 +758,63 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                     )
                 }
             }
+            val rowModifier = Modifier.fillMaxWidth().padding(top = t.css.spaceXs)
+            if (phone) {
+                GrowRow(t.css.spaceSm, rowModifier, gate)
+            } else {
+                FlowRow(
+                    rowModifier,
+                    horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                    verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                ) { gate() }
+            }
         }
     }
 }
 
+/**
+ * A wrapping row in the web's `flex: 1 1 auto` order: every child is first sized at its full (max-intrinsic) width, a line
+ * breaks when the next child does not fit, and only then the line's spare width is shared equally between its children.
+ */
+@Composable
+private fun GrowRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val g = gap.roundToPx()
+        val limit = constraints.maxWidth
+        val natural = measurables.map { it.maxIntrinsicWidth(Int.MAX_VALUE).coerceAtMost(limit) }
+        val lines = ArrayList<MutableList<Int>>()
+        var used = 0
+        natural.forEachIndexed { i, w ->
+            val line = lines.lastOrNull()
+            if (line != null && used + g + w <= limit) { line += i; used += g + w } else { lines += mutableListOf(i); used = w }
+        }
+        val placeables = arrayOfNulls<androidx.compose.ui.layout.Placeable>(measurables.size)
+        val lineHeights = lines.map { line ->
+            val spare = limit - line.sumOf { natural[it] } - g * (line.size - 1)
+            line.forEachIndexed { n, i ->
+                val w = natural[i] + spare / line.size + if (n == line.lastIndex) spare % line.size else 0
+                placeables[i] = measurables[i].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+            }
+            line.maxOf { placeables[it]!!.height }
+        }
+        layout(limit, lineHeights.sum() + g * (lines.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            lines.forEachIndexed { li, line ->
+                var x = 0
+                line.forEach { i -> placeables[i]!!.placeRelative(x, y); x += placeables[i]!!.width + g }
+                y += lineHeights[li] + g
+            }
+        }
+    }
+}
+
+/** chat-view.tsx:1305-1326: a grant key is the primary key; a deny-kind choice is the soft-rose one, the first allow-kind choice the amber one. */
+internal fun approvalChoiceClasses(choice: ApprovalChoiceView, firstAllow: ApprovalChoiceView?): Set<KeyClass> =
+    (if (choice.permissionGrant != null) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary) + when {
+        choice.kind == "deny" -> setOf(KeyClass.ChatApprovalChoiceDeny)
+        choice === firstAllow -> setOf(KeyClass.ChatApprovalAllow)
+        else -> emptySet()
+    }
 
 /** `.chat-approval-reason` / `.chat-approval-context`: muted 0.8rem/1.5, the value in ink mono 0.76rem. */
 @Composable

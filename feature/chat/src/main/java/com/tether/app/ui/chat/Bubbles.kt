@@ -128,6 +128,8 @@ internal fun bubbleLook(t: TetherTokens, type: TetherTypography, user: Boolean, 
     }
 }
 
+internal const val BUBBLE_FRAME_TAG = "bubble-frame"
+
 @Composable
 internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, shrinkToFit: Boolean = true, footer: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart) {
@@ -137,6 +139,7 @@ internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, 
             Column(
                 Modifier
                     .maxWidthFraction(look.maxFraction)
+                    .testTag(BUBBLE_FRAME_TAG)
                     .cssSurface(look.shape, background = look.background, border = look.border, shadows = look.shadows)
                     .padding(look.border?.width ?: 0.dp)
                     .padding(look.padding),
@@ -155,7 +158,10 @@ internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, 
                 // growing text out once more per delta, and the text sizes itself to its content anyway, so its
                 // bounds, the caret (start-aligned) and the paragraph alignment are the same without it; the
                 // bubble is transparent and borderless, so nothing else shows the column's width.
-                .then(if (shrinkToFit) Modifier.widthMaxContent() else Modifier)
+                // A bubble that does not shrink (a send, pending or failed, or a sent block) is the full column, like the web's
+                // block `.chat-bubble-user`: a send keeps its width when it is confirmed.
+                .then(if (shrinkToFit) Modifier.widthMaxContent() else Modifier.fillMaxWidth())
+                .testTag(BUBBLE_FRAME_TAG)
                 .cssSurface(look.shape, background = look.background, border = look.border, shadows = look.shadows)
                 .padding(look.border?.width ?: 0.dp)
                 .padding(look.padding),

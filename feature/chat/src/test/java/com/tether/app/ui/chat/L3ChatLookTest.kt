@@ -136,6 +136,13 @@ class L3BubbleBehaviourTest {
             assertEquals("$tag left", sent.left, b.left, 0.5f)
             assertEquals("$tag width", sent.width, b.width, 0.5f)
         }
+        // the FRAME (not the tagged outer Box, which is always full width) is the same x and width too: a send is not a shrunk bubble
+        val frames = rule.onAllNodesWithTag(BUBBLE_FRAME_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(4, frames.size)
+        frames.forEach {
+            assertEquals("a send's frame starts where the sent block's does", frames[0].left, it.left, 0.5f)
+            assertEquals("a send's frame is as wide as the sent block's", frames[0].width, it.width, 0.5f)
+        }
         // each of them carries the "You" stand-in head, and the heads start at one x: the tagged node is the full-width outer Box,
         // so a right-aligned or shrunk send shows only in where its inner content starts
         rule.onAllNodesWithTag(MESSAGE_YOU_TAG).assertCountEquals(4)
