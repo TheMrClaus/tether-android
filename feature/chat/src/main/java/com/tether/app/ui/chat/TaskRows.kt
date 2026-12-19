@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -184,7 +185,7 @@ internal fun TaskRow(model: TaskRowModel, modifier: Modifier = Modifier) {
                 .testTag("task-row")
                 .focusRequester(focus)
                 .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Show details") { opener?.onOpen?.invoke(key) }
-                .clearAndSetSemantics { contentDescription = description }
+                .clearAndSetSemantics { contentDescription = description; stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .heightIn(min = TaskRowFloor)
                 .cssSurface(
                     RoundedCornerShape(t.radiusSm),
@@ -226,6 +227,8 @@ internal fun TaskSheetMeta(model: TaskRowModel) {
 @Composable
 internal fun TaskSheetBody(task: JsObj, state: JsObj) {
     var announce by remember { mutableStateOf("") }
+    // step-sheet.tsx:205 focuses the body on open, never a Copy key. Nothing here takes focus when the sheet opens (a forced
+    // focus makes the first Back press clear it instead of closing the sheet), and the Close key is the first stop of a keyboard.
     // The polite announcement of a copy (the web's `role=status` region at the top of the body).
     Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = announce }.testTag("task-copy-status"))
     val actions = remember(task) { taskCopyActions(task) }

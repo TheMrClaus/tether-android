@@ -22,14 +22,17 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** R1: the "Background & sub-agents" band with work in it (web 47-inspector-bg-a / 44d-bg-manage-sheet): a shell, a run with its Stop, a done run. */
-enum class BgBandShot(val id: String) { Rest("telemetry-bg-band"), Stopping("telemetry-bg-band-stopping"), Failed("telemetry-bg-band-failed") }
+enum class BgBandShot(val id: String) { Rest("telemetry-bg-band"), Stopping("telemetry-bg-band-stopping"), Failed("telemetry-bg-band-failed"), Stopped("telemetry-bg-band-stopped") }
 
 private fun snapBgBand(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule, shot: BgBandShot, skin: TetherSkin, name: String) {
-    val runs = collectSubagentRuns(InspectorBoards.Reference.state.obj).take(2).mapIndexed { i, r -> r.copy(status = if (i == 0) RUN_RUNNING else RUN_DONE) }
+    val runs = collectSubagentRuns(InspectorBoards.Reference.state.obj).take(2).mapIndexed { i, r ->
+        r.copy(status = if (shot == BgBandShot.Stopped) (if (i == 0) com.tether.app.ui.chat.RUN_STOPPED else RUN_DONE) else if (i == 0) RUN_RUNNING else RUN_DONE)
+    }
     val shell = shellRow("sh", "npm run dev")
     val stoppable = shellRow("ag", "Maker: ta-895 port", launcherToolId = runs[0].toolId).copy(noun = "Background agent", glyph = com.tether.app.protocol.helpers.BackgroundWorkGlyph.Bot, labelIsCode = false, stopName = "Stop background agent: Maker: ta-895 port", nextWords = "Stops this agent; it will not report back.")
-    val rows = listOf(shell, stoppable)
+    val rows = if (shot == BgBandShot.Stopped) emptyList() else listOf(shell, stoppable)
     val states = when (shot) {
+        BgBandShot.Stopped -> emptyMap()
         BgBandShot.Rest -> emptyMap()
         BgBandShot.Stopping -> mapOf(shell.key to BgStopState(BgStopState.Phase.Stopping, shell.record), stoppable.key to BgStopState(BgStopState.Phase.Stopping, stoppable.record))
         BgBandShot.Failed -> mapOf(shell.key to BgStopState(BgStopState.Phase.Failed, shell.record, "no such process"), stoppable.key to BgStopState(BgStopState.Phase.Failed, stoppable.record, "boom"))

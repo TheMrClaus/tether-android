@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -208,6 +209,16 @@ class SubagentRunBehaviourTest {
         rule.onNodeWithTag("subrun-task-record").assertIsDisplayed()
         rule.onNodeWithText("Task summary · All 12 checks passed").assertIsDisplayed()
         rule.onNodeWithText("Output file · /tmp/claude/tasks/task-1.output").assertIsDisplayed()
+    }
+
+    @Test fun aStoppedRunsResultCarriesTheStopGlyphAndStillSaysResultReturned() {
+        val vm = host(client(SubagentFixtures.stoppedForeground))
+        rule.runOnIdle { vm.selectRun("s1", "t1::toolu_s") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("subrun-panel").performScrollToNode(hasText("Result returned to the parent"))
+        rule.onNodeWithText("Result returned to the parent").assertIsDisplayed()
+        rule.onAllNodes(hasTestTag("run-status-stopped") and hasAnySibling(hasText("Result returned to the parent")), useUnmergedTree = true).assertCountEquals(1)
+        rule.onAllNodes(hasTestTag("run-status-done") and hasAnySibling(hasText("Result returned to the parent")), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun aStoppedSpawnedChildReadsItsRawStatusAndExitCode() {

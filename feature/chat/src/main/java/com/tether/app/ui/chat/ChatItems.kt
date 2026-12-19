@@ -450,7 +450,7 @@ internal fun buildChatItems(
             // L5b (chat-view.tsx:4389-4394): the finished background tasks launched in this segment, after its note, never inside a group.
             if (taskAnchors.afterBlock.isNotEmpty()) {
                 val segmentIds = when (segment) { is ActivitySegment.Group -> segment.blockIds; is ActivitySegment.Single -> listOf(segment.blockId) }
-                segmentIds.forEach { id -> taskAnchors.afterBlock[id]?.forEach { items.add(ChatItem.Task(scope, taskRowView(it, state, residue = false), opens())) } }
+                segmentIds.forEach { id -> taskAnchors.afterBlock[id]?.forEach { items.add(ChatItem.Task(scope, taskRowView(it, state, residue = false), startsGroup = true)) } }
             }
         }
         chunk.card?.let { items.add(ChatItem.Proposal(turnId, it, opens())) }

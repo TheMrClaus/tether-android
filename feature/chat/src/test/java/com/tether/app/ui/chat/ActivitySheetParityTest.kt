@@ -43,6 +43,8 @@ class ActivitySheetParityTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun words(node: SemanticsNode, out: MutableList<String>) {
+        // L5b: the sheet's own step header (verb, argument, state line) is not the card's body.
+        if (node.config.getOrNull(SemanticsProperties.TestTag) == "sheet-header") return
         node.config.getOrNull(SemanticsProperties.Text)?.let { out += it.joinToString("") { t -> t.text } }
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.let { out += it }
         node.children.forEach { words(it, out) }
@@ -94,8 +96,7 @@ class ActivitySheetParityTest {
             rule.waitForIdle()
             val card = mutableListOf<String>()
             words(rule.onNodeWithTag("alone", useUnmergedTree = true).fetchSemanticsNode(), card)
-            sheet.remove(activitySheetTitle(target))
-            sheet.remove("Close")
+            // the step header (verb, argument, state line, Close) is skipped by words(): the rest is the card's body
             assertTrue("${model.label}: the sheet is not empty", sheet.isNotEmpty())
             assertEquals("${model.label}: the sheet body is the card's words", card.sorted(), sheet.sorted())
             compared++

@@ -122,6 +122,26 @@ object SubagentFixtures {
         )
     }
 
+    /** L5b s2: a foreground Agent whose task was stopped: its result comes back with the stop glyph, and its task record joins the run. */
+    val stoppedForeground: ChatFixtures.Folded by lazy {
+        val t = T_SUB
+        ChatFixtures.fold(
+            ev("turn_started", "t1", ts = t) { put("idempotencyKey", "k-t1") },
+            ev("user_message_accepted", "t1", ts = t) { put("text", "Survey the tests, then stop if it drags.") },
+            ev("tool_start", "t1", ts = t) {
+                put("toolId", "toolu_s"); put("name", "Agent")
+                putJsonObject("input") { put("description", "Survey the tests"); put("prompt", "List the test files"); put("subagent_type", "explore") }
+            },
+            evNullTurn("task_started", ts = t) { put("taskId", "task-s"); put("toolUseId", "toolu_s"); put("taskType", "local_agent") },
+            ev("tool_end", "t1", ts = t) { put("toolId", "toolu_s"); put("output", "Stopped before it finished: two files listed."); put("isError", false) },
+            evNullTurn("task_completed", ts = t + 1) {
+                put("taskId", "task-s"); put("toolUseId", "toolu_s"); put("status", "stopped")
+                put("summary", "Stopped by the user after two files."); put("outputFile", "/tmp/claude/tasks/task-s.output")
+            },
+            ev("turn_end", "t1", ts = t) { put("outcome", "ok") },
+        )
+    }
+
     /** A finished spawned child: stopped with exit 143, its capped output marked truncated. */
     val spawnedStopped: ChatFixtures.Folded by lazy {
         val t = T_SUB

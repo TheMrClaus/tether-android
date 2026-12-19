@@ -192,8 +192,9 @@ internal fun activityKey(turnId: String, blockId: String): String = "$turnId/$bl
 internal fun activityTarget(projection: SessionProjection, tree: JsObj?, key: String, showThinking: Boolean): ActivityTarget? {
     if (key.startsWith(TASK_SHEET_PREFIX)) {
         // step-sheet.tsx:186-188: the record is read live; one that is gone or no longer terminal (reopened) is an orphan: null closes the sheet.
+        // A key that names no live terminal task falls through: a turn id may itself start with "task:" (`task:x/<block>`).
         val state = cardTree(projection, tree)
-        return terminalTask(state, key.removePrefix(TASK_SHEET_PREFIX))?.let { ActivityTarget.Task(it, state) }
+        terminalTask(state, key.removePrefix(TASK_SHEET_PREFIX))?.let { return ActivityTarget.Task(it, state) }
     }
     val turnId = projection.turnOrder.filter { key.startsWith("$it/") }.maxByOrNull { it.length } ?: return null
     val blockId = key.substring(turnId.length + 1)
