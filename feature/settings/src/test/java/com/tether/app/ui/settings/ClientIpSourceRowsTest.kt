@@ -146,7 +146,7 @@ class ClientIpSourceRowsTest {
     @Test fun aTrustedProxyOverrideLocksBothRowsToo() {
         val writer = RecordingWriter()
         val status = ServerFixtures.clientIpStatus(mode = "override", override = true, perVisitor = true, statusText = "Sign-in limits: per visitor")
-        show(binding(writer, settings("clientIpSource" to "custom", "clientIpHeader" to "x-real-ip", "clientIpStatus" to status)))
+        show(binding(writer, settings("clientIpSource" to "custom", "clientIpHeader" to "x-real-ip", "clientIpStatus" to status), envForced = emptyMap()))
         compose.onNodeWithContentDescription("Client IP source").performScrollTo().assertIsNotEnabled()
         tag(ServerSettingsTags.input(ServerSetting.ClientIpHeader)).performScrollTo().assertIsNotEnabled()
         assertEquals(2, texts().count { it == "Managed by environment." })
