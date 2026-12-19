@@ -550,6 +550,8 @@ fun Modifier.liquidGlassSurface(
     attentionTint: Boolean = false,
     borderWidth: Dp = if (focused) 1.75.dp else 1.1.dp,
     refractBackdrop: Boolean = false,
+    /** false: the fill only, no rim outline and no inner glint (the phone's straight top bar). */
+    rim: Boolean = true,
 ): Modifier = composed {
     val palette = LocalLiquidGlassPalette.current
     val light = LocalLiquidLight.current
@@ -701,12 +703,12 @@ fun Modifier.liquidGlassSurface(
                     )
                 }
 
-                if (innerOutline != null && cachedInnerBrush != null) {
+                if (rim && innerOutline != null && cachedInnerBrush != null) {
                     translate(left = innerInset, top = innerInset) {
                         drawOutline(outline = innerOutline, brush = cachedInnerBrush!!, style = innerGlintStroke)
                     }
                 }
-                if (borderPx > 0f && cachedRimBrush != null) {
+                if (rim && borderPx > 0f && cachedRimBrush != null) {
                     translate(left = halfBorder, top = halfBorder) {
                         drawOutline(outline = rimOutline, brush = cachedRimBrush!!, style = rimStroke)
                     }

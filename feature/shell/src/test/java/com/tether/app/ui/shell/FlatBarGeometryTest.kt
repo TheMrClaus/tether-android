@@ -32,6 +32,7 @@ import org.robolectric.annotation.Config
 class FlatBarGeometryTest {
     @get:Rule val rule = createComposeRule()
 
+    private var edge: List<Pair<Int, Int>> = emptyList()
     private val floor = Color.Magenta.toArgb()
 
     /** Pixels (left-edge column 1, top row 1), (right edge column), and the middle of the bar's left edge. */
@@ -54,6 +55,7 @@ class FlatBarGeometryTest {
         rule.waitForIdle()
         val b = rule.onRoot().captureToImage().asAndroidBitmap()
         val h = (if (wide) WideTopbarHeight else TopbarHeight).value.toInt() // mdpi: 1dp = 1px
+        edge = listOf(b.getPixel(0, h / 2) to b.getPixel(8, h / 2), b.getPixel(b.width - 1, h / 2) to b.getPixel(b.width - 9, h / 2))
         return listOf(b.getPixel(1, 1), b.getPixel(b.width - 2, 1), b.getPixel(1, h / 2), b.getPixel(b.width - 2, h - 2))
     }
 
@@ -62,6 +64,7 @@ class FlatBarGeometryTest {
 
     private fun phone(skin: TetherSkin) {
         corners(wide = false, skin = skin).forEach { assertNotEquals("phone bar covers every corner and edge", floor, it) }
+        edge.forEach { (outer, inner) -> assertEquals("no outline or glint line down the screen edge", inner, outer) }
     }
 
     @Test fun tabletBarKeepsItsPill() {

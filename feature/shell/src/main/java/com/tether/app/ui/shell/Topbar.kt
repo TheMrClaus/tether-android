@@ -261,7 +261,7 @@ fun TetherTopbar(
             // `.bar`: `border-bottom: 1px solid var(--line)`). The expanded shell keeps its pill.
             .then(
                 if (wide) Modifier else Modifier
-                    .liquidGlassSurface(shape = RectangleShape, elevated = true, refractBackdrop = true)
+                    .liquidGlassSurface(shape = RectangleShape, elevated = true, refractBackdrop = true, rim = false)
                     .drawBehind { drawRect(t.line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) },
             )
             .windowInsetsPadding(WindowInsets.statusBars)
