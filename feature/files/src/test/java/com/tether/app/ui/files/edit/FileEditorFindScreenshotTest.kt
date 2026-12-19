@@ -135,6 +135,13 @@ class FileEditorFindScreenshotTest {
         rule.shoot("file-editor-big", TetherSkin.Studio) { FileEditorScreen(state, onClose = {}, scrollThumbPreview = 35_463) }
     }
 
+    /** R5: a line past the highlight cap stays plain while the short lines around it keep their colours (the web has no per-line cap). */
+    @Test fun longLineNeighboursStayColoured() {
+        val text = "{\n  \"name\": \"demo\",\n  \"blob\": \"${"abcd".repeat(700)}\",\n  \"ok\": true,\n  \"n\": 42\n}\n"
+        val state = open("$ROOT/neighbours.json", "neighbours.json", text)
+        rule.shoot("file-editor-longline-neighbours", TetherSkin.Studio) { FileEditorScreen(state, onClose = {}, showKeys = false) }
+    }
+
     @Test fun longLine() {
         val route = "{\"path\":\"/orders/:id\",\"view\":\"order\",\"guard\":\"auth\"},"
         val long = buildString {
