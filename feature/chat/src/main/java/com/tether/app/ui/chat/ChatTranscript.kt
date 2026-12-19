@@ -509,8 +509,11 @@ private fun ChatTranscriptBody(
     val openActivity = rememberSaveable { mutableStateOf<String?>(null) }
     val activityOpener = remember { ActivityOpener { openActivity.value = it } }
     val copyNotices = remember { CopyNotices() }
+    // R8: "Ask in side chat" under a text selection, while the chat offers it (MessageActions.ask).
+    val selectionAsk = LocalMessageActions.current?.ask
+    val askLayer = remember { SelectionAskLayer() }
     Box(modifier.fillMaxSize().then(if (wellBackground) Modifier.background(chatWellColor(t)) else Modifier)) {
-        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport) {
+        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport, LocalSelectionAskLayer provides if (selectionAsk != null) askLayer else null) {
         ProvideApprovalState {
         ProvideReviewFocus(review) {
         LazyColumn(
@@ -613,6 +616,8 @@ private fun ChatTranscriptBody(
             )
         }
 
+        if (selectionAsk != null) SelectionAskChipLayer(askLayer, selectionAsk, { listState.firstVisibleItemIndex * 1_000_003 + listState.firstVisibleItemScrollOffset })
+
         // ta-coik.64: information only: how many hidden controls the copied (exact) text holds.
         CopyNoticeHost(copyNotices, Modifier.align(Alignment.BottomCenter).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceLg))
 
@@ -699,7 +704,7 @@ private fun ChatRow(
         // reading, stay out of it. ta-coik.64: a copy is the exact source text, as the browser's
         // ([SafeCopyClipboard] decodes the drawn tokens; the copy notice only informs).
         if (item.selectableText && item !is ChatItem.Question /* ta-bp5u: QuestionCard wraps its own words */) {
-            SelectableRow { ChatRowContent(item, onFetchTurns, find, toolRender, onToggleGroup, onOpenCommand, zone, segment) }
+            SelectableRow(askTargetOf(item)) { ChatRowContent(item, onFetchTurns, find, toolRender, onToggleGroup, onOpenCommand, zone, segment) }
         } else {
             ChatRowContent(item, onFetchTurns, find, toolRender, onToggleGroup, onOpenCommand, zone, segment)
         }
@@ -712,12 +717,28 @@ private fun ChatRow(
  * take their taps; a key that must never join a selection says so itself ([NoticeDismissButton]).
  */
 @Composable
-internal fun SelectableRow(content: @Composable () -> Unit) {
+internal fun SelectableRow(askTarget: AskTarget? = null, content: @Composable () -> Unit) {
     val base = androidx.compose.ui.platform.LocalClipboard.current
     val notices = LocalCopyNotices.current
     val clipboard = remember(base, notices) { SafeCopyClipboard(base, notices) }
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
-        SelectionContainer { content() }
+    val askLayer = LocalSelectionAskLayer.current
+    if (askLayer != null && askTarget != null) {
+        // R8: a message's words wrap the OS callout so the transcript can draw "Ask in side chat" under the selection.
+        AskSelectableRow(askLayer, askTarget, clipboard, content)
+    } else {
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
+            SelectionContainer { content() }
+        }
+    }
+}
+
+/** R8: where a row's selection may ask: a user message (no ids) or an agent message (its turn and block); any other row null. */
+internal fun askTargetOf(item: ChatItem): AskTarget? {
+    if (item !is ChatItem.Block) return null
+    return when (item.block.kind) {
+        Vocab.BLOCK_USER_MESSAGE -> AskTarget(null, null)
+        Vocab.BLOCK_MESSAGE -> AskTarget(item.turnId, item.block.blockId)
+        else -> null
     }
 }
 

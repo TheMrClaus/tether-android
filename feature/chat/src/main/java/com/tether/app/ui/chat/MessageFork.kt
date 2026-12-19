@@ -353,5 +353,11 @@ internal fun forkChatFor(
             onDismiss = { sheet.close(vm.forkState.value) },
         )
     }
-    return ForkChat(actions, lineage)
+    // R8: the selection chip's wiring rides on the message actions (null below v183, in the side variant, without a native fork).
+    val ask = remember(vm, session, projection, providers, serverProtocol, sideVariant, actions) {
+        val id = session?.id
+        if (actions == null || id == null) null else askOffer(session, projection, providers, serverProtocol, sideVariant) { chip -> vm.sideChat.ask(id, chip) }
+    }
+    val withAsk = remember(actions, ask?.waitText, ask == null) { if (ask == null) actions else actions?.withAsk(ask) }
+    return ForkChat(withAsk, lineage)
 }
