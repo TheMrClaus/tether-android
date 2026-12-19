@@ -123,6 +123,21 @@ class PhoneSessionBarTest {
         rule.onNodeWithTag(ShellTags.SessionBar).assertDoesNotExist()
     }
 
+    /** Owner 12-19: the Browser row (the band's old chip) sits in the session menu and flips the shared pane flag. */
+    @Test fun browserRowTogglesThePane() {
+        val control = com.tether.app.ui.chat.BrowserPaneControl()
+        val rows = sessionMenuRows(
+            ShellFixtures.idle, WorkspaceHeaderActions({}, {}, {}, {}, {}),
+            copiedPath = false, copiedTetherId = false, copiedResumeCommand = false,
+            onToggleBrowser = { control.open = !control.open },
+        )
+        val row = rows.single { it.label == "Browser" }
+        assertEquals(com.tether.app.ui.icons.TetherIcons.AppWindow, row.icon)
+        row.onPress(); assertTrue(control.open)
+        row.onPress(); assertEquals(false, control.open)
+        assertTrue(sessionMenuRows(ShellFixtures.idle, WorkspaceHeaderActions({}, {}, {}, {}, {}), false, false, false).none { it.label == "Browser" })
+    }
+
     @Test fun menuRowsFollowTheWebsOrderAndLabels() {
         val s = ShellFixtures.idle.copy(resumeCommand = "claude --resume x")
         fun labels(h: Handover.MenuState?, session: com.tether.app.protocol.model.AgentSession = s, copied: Boolean = false) = sessionMenuRows(

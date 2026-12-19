@@ -389,7 +389,7 @@ fun ChatScreen(
     }
     var focusFind by remember { mutableStateOf(0) }
     // T8.6 (dashboard.tsx 90fbb9f :229-236): the in-console browser pane's open flag, over sessions.
-    var browserOpen by remember { mutableStateOf(false) }
+    var browserOpen by (LocalBrowserPaneControl.current ?: remember { BrowserPaneControl() })::open
     // dashboard.tsx :235, :799-812: the picked elements, each tagged with its session so a session
     // switch simply shows another slice; a new pick prunes any other session's, and the page it was
     // picked on travels with it (chat-view.tsx `browserPageUrl`).

@@ -47,9 +47,7 @@ enum class SubagentShot(val id: String) {
     DeckOpen("deck-open"),
     Chips("chips"),
     Output("output"),
-    /** globals.css .subrun-lane: no runs -> the Browser chip alone in the band (D1-30). */
-    SwimlaneEmpty("swimlane-empty"),
-    /** runs -> the tabs scroll, the Browser chip stays pinned right (D1-30). */
+    /** runs, one RUNNING -> the band draws and the tabs scroll; no Browser chip on the phone (owner 12-19: it is a row of the session menu). */
     SwimlaneRuns("swimlane-runs"),
 
     /** R10: a finished background task's record (summary + a long unbroken output path) in the run panel. */
@@ -59,7 +57,8 @@ enum class SubagentShot(val id: String) {
 private const val CaptureAtMs = 600L
 
 private fun runFor(shot: SubagentShot): Pair<ChatFixtures.Folded, String?> = when (shot) {
-    SubagentShot.Session, SubagentShot.RosterOpen, SubagentShot.SwimlaneEmpty, SubagentShot.SwimlaneRuns -> SubagentFixtures.web to null
+    SubagentShot.Session, SubagentShot.RosterOpen -> SubagentFixtures.web to null
+    SubagentShot.SwimlaneRuns -> SubagentFixtures.running to null
     SubagentShot.Run -> SubagentFixtures.web to "t1::toolu_a"
     SubagentShot.RunError -> SubagentFixtures.web to "t1::toolu_b"
     SubagentShot.Spawned -> SubagentFixtures.running to "spawn::run-1"
@@ -106,9 +105,6 @@ fun ComposeContentTestRule.snapSubagents(shot: SubagentShot, skin: TetherSkin, n
                         zone = ChatFixtures.zone,
                         listState = listState,
                     )
-                    SubagentShot.SwimlaneEmpty -> Column(Modifier.fillMaxSize()) {
-                        SubagentSwimlane(runs = emptyList(), activeRunId = null, onSelect = {}, browserOpen = false, onToggleBrowser = {})
-                    }
                     SubagentShot.SwimlaneRuns -> Column(Modifier.fillMaxSize()) {
                         SubagentSwimlane(runs = collectSubagentRuns(fixture.tree), activeRunId = null, onSelect = {}, browserOpen = false, onToggleBrowser = {})
                     }
