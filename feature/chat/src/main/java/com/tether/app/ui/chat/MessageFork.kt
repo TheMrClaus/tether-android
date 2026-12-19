@@ -338,7 +338,9 @@ internal fun forkChatFor(
     val onFork: (String) -> Unit = remember(sheet, vm) { { turnId -> sheet.open(turnId, vm.forkState.value) } }
     val busyTurn = forkState.pending?.takeIf { it.sessionId == session?.id }?.turnId
     val actions = messageActionsFor(vm, session, projection, serverProtocol, replyChip, forkBlocks, onFork, busyTurn)
-    val lineage = remember(session, projection, sessions) { forkLineageOf(session, projection, sessions) }
+    // chat-view.tsx :4181: no origin band and no "Forked here" divider in the side variant.
+    val sideVariant = LocalSideChat.current != null
+    val lineage = remember(session, projection, sessions, sideVariant) { if (sideVariant) null else forkLineageOf(session, projection, sessions) }
     val sessionId = session?.id
     val turn = if (forkOn && sessionId != null) sheet.shownTurn(forkState) else null
     if (turn != null && sessionId != null) {
