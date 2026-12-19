@@ -157,6 +157,9 @@ internal class AskToolbarProvider(
 
 private const val SHOW_AFTER_TOUCH_MS = 300L
 
+/** How far below the last selected line [TextContextMenuData.contentBounds] reaches (the selection handles; measured, 100px at 2.625 density). */
+internal val SELECTION_HANDLE_EXTENT = 38.dp
+
 /**
  * The chip, drawn over the transcript's box: 300 ms after the callout shows, below the selection (selection-menu.tsx:155-167), hidden
  * while the selection is out of view; gone the moment the callout ends. [scroll] is any value that changes when the list scrolls (read
@@ -191,6 +194,7 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
     val density = androidx.compose.ui.platform.LocalDensity.current
     val gap = with(density) { 28.dp.roundToPx() }
     val clear = with(density) { 56.dp.roundToPx() }
+    val handles = with(density) { SELECTION_HANDLE_EXTENT.roundToPx() }
     val edge = with(density) { 8.dp.roundToPx() }
     val rise = with(density) { 2.dp.toPx() }
     Box(
@@ -202,7 +206,7 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
                     val r = runCatching { active.data.contentBounds(box) }.getOrNull()
                     val shown = r != null && (r.width > 0f || r.height > 0f) && r.bottom > 0f && r.top < constraints.maxHeight
                     if (r != null && shown) {
-                        var top = r.bottom.roundToInt() + gap
+                        var top = r.bottom.roundToInt() - handles + gap // selection-menu.tsx:148: 28 under the TEXT; contentBounds already ends under the handles
                         if (top + p.height > constraints.maxHeight) top = r.top.roundToInt() - clear - p.height
                         val left = (r.center.x.roundToInt() - p.width / 2)
                             .coerceIn(edge, max(edge, constraints.maxWidth - edge - p.width))
