@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -20,7 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import com.tether.app.ui.components.focusRing
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -113,10 +119,13 @@ fun ForkFailedHold(reason: String?, onForkAgain: (() -> Unit)?, forkAgainFocus: 
         Text(ForkActions.forkFailedText(reason), style = holdText(), color = t.ink, modifier = Modifier.weight(1f))
         if (onForkAgain != null) {
             val shape = RoundedCornerShape(t.css.rMd)
+            var focused by remember { mutableStateOf(false) }
             Box(
                 Modifier.heightIn(min = 44.dp)
+                    .focusRing(focused, shape, t.accent) // globals.css:11623 `.fork-again:focus-visible`: 2px accent, 2px offset
                     .background(t.accent, shape).border(1.dp, t.accent, shape)
-                    .focusRequester(forkAgainFocus).focusable()
+                    .onFocusChanged { focused = it.isFocused }
+                    .focusRequester(forkAgainFocus).focusable() // a programmatic focus lands in touch mode too, as the web's button.focus()
                     .clickable(role = Role.Button, onClick = onForkAgain)
                     .padding(horizontal = 14.dp)
                     .testTag(FORK_AGAIN_TAG),

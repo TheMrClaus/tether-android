@@ -3,7 +3,12 @@ package com.tether.app.ui.chat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,7 +34,7 @@ import org.robolectric.annotation.Config
  * server is at 183+), and a Send on a failed fork that keeps the draft and moves focus to Fork again.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w412dp-h915dp-420dpi")
+@Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
 class ForkHoldsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -106,5 +111,34 @@ class ForkHoldsTest {
         val text = rule.onNodeWithContentDescription("Message the agent").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
         assertEquals("hi", text)
         rule.onNodeWithTag(FORK_AGAIN_TAG).assertIsFocused()
+    }
+
+    @Test fun forkAgainIsDrawnWithAnAccentRingWhenItHoldsFocus() {
+        show(failed)
+        val before = rule.onNodeWithTag(FORK_FAILED_HOLD_TAG).captureToImage().asAndroidBitmap()
+        rule.onNodeWithTag(FORK_AGAIN_TAG).requestFocus()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FORK_AGAIN_TAG).assertIsFocused()
+        val after = rule.onNodeWithTag(FORK_FAILED_HOLD_TAG).captureToImage().asAndroidBitmap()
+        assertEquals(false, before.sameAs(after)) // globals.css:11623: the 2px/2px accent ring appears around the key
+    }
+
+    /** ChatScreen's own wiring (ChatScreen.kt onForkAgain): the key sends the FORK's id, and a server below 183 draws none. */
+    @Test fun theChatScreenSendsTheForksOwnIdOnForkAgain() {
+        val client = ChatTestClient().also {
+            it.protocol.value = 183
+            it.show(failed, ChatFixtures.fold())
+        }
+        val vm = com.tether.app.ui.TetherViewModel(client)
+        val prefs = com.tether.app.ui.prefs.UiPrefs(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        rule.setContent {
+            com.tether.app.ui.theme.TetherTheme(choiceFor(TetherSkin.StudioDark)) {
+                val projections by client.projections.collectAsStateWithLifecycle()
+                ChatScreen(vm = vm, session = failed, projection = projections[failed.id], workspaceRoot = "/w", prefs = prefs)
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(FORK_AGAIN_TAG).performClick()
+        assertEquals(listOf(failed.id), client.forkAgains)
     }
 }
