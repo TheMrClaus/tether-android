@@ -114,7 +114,7 @@ class SyntaxHighlighterTest {
         SyntaxHighlighter.Lang.Css to listOf("a", "a:", "1", "-", ".5", "a{", "/*"),
         SyntaxHighlighter.Lang.Markdown to listOf("](", "**", "`", "_", "#"),
         SyntaxHighlighter.Lang.Bash to listOf("\${", "$", "'", "a"),
-        SyntaxHighlighter.Lang.Html to listOf("<!a", "a=\"", "a", "<a", "="),
+        SyntaxHighlighter.Lang.Html to listOf("<!a", "a=\"", "a", "a:", "a.", "<a", "="),
         SyntaxHighlighter.Lang.TypeScript to listOf("/*", "'", "`", "a", "1"),
         SyntaxHighlighter.Lang.JavaScript to listOf("a", "1"),
         SyntaxHighlighter.Lang.Json to listOf("\"", "a", "1", "\"a\" "),
@@ -141,7 +141,7 @@ class SyntaxHighlighterTest {
     @Test fun thirtyTwoLinesOfNineteenNinetyNineCharsAreFastInEveryLanguage() {
         for ((lang, units) in langUnits) for (u in units) {
             val line = fill(u, 1999)
-            timed("32x1999 '$u'", lang, (1..32).joinToString("\n") { line }, PER_LINE_READS_PER_CHAR)
+            timed("32x1999 '$u'", lang, (1..32).joinToString("\n") { line }, if (lang == SyntaxHighlighter.Lang.Css) CSS_PER_LINE_READS_PER_CHAR else PER_LINE_READS_PER_CHAR)
         }
     }
 
@@ -160,13 +160,13 @@ class SyntaxHighlighterTest {
     }
 
     @Test fun aShortLineThenASixtyFourKiBLineThenAShortLineKeepsTheColoursAround() {
-        val long = "x".repeat(64 * 1024)
+        fun rep(unit: String) = unit.repeat(64 * 1024 / unit.length)
         val cases = mapOf(
-            SyntaxHighlighter.Lang.TypeScript to Triple("const a = 1;", long, "let b = 2;"),
-            SyntaxHighlighter.Lang.Css to Triple("@media x {", long, "a { color: red }"),
-            SyntaxHighlighter.Lang.Markdown to Triple("# Title", long, "# Other"),
-            SyntaxHighlighter.Lang.Json to Triple("{\"a\": 1,", long, "\"b\": true}"),
-            SyntaxHighlighter.Lang.Python to Triple("def f(): pass", long, "return None"),
+            SyntaxHighlighter.Lang.TypeScript to Triple("const a = 1;", rep("1 "), "let b = 2;"),
+            SyntaxHighlighter.Lang.Css to Triple("@media x {", rep("1px "), "a { color: red }"),
+            SyntaxHighlighter.Lang.Markdown to Triple("# Title", rep("`a` "), "# Other"),
+            SyntaxHighlighter.Lang.Json to Triple("{\"a\": 1,", rep("1, "), "\"b\": true}"),
+            SyntaxHighlighter.Lang.Python to Triple("def f(): pass", rep("1 "), "return None"),
         )
         for ((lang, c) in cases) {
             val src = c.first + "\n" + c.second + "\n" + c.third
@@ -212,7 +212,9 @@ class SyntaxHighlighterTest {
         const val BOUND_MS = 2_000L
         /** Reads per char where no rule may rescan a line (observed worst: about 15). */
         const val LINEAR_READS_PER_CHAR = 100L
-        /** 32 lines of 1999 chars: a rule may rescan its own line (CSS selector after a colon: about 510), never more. */
-        const val PER_LINE_READS_PER_CHAR = 700L
+        /** 32 lines of 1999 chars: CSS may rescan its own line for a selector after a colon (about 510), never more. */
+        const val CSS_PER_LINE_READS_PER_CHAR = 700L
+        /** The other languages rescan nothing worth 200 per char (observed worst: about 20). */
+        const val PER_LINE_READS_PER_CHAR = 200L
     }
 }
