@@ -1386,7 +1386,7 @@ private object ClientDecoders {
         "overview-subscribe" to { r ->
             ClientMessage.OverviewSubscribe(
                 filters = r.nested("filters")?.let { f ->
-                    com.tether.app.protocol.model.OverviewFilters(f.o.strList("workspaces"), f.o.strList("providers"), f.o.strList("statuses"))
+                    com.tether.app.protocol.model.OverviewFilters(f.o.strList("workspaces"), f.o.strList("providers"), f.o.strList("statuses"), f.o.long("activeWithinMs"))
                 },
                 page = r.o.long("page")?.toInt(),
                 pageSize = r.o.long("pageSize")?.toInt(),
