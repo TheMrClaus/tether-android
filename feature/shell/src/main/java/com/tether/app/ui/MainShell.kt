@@ -705,6 +705,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         LocalWorkspaceFileOpener provides fileLinks,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                         ChatScreen(
                             vm = vm,
                             session = session,
@@ -722,6 +723,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             onOpenBackgroundBand = { shell.openTelemetry(); bandRequested = true },
                             onRestoreRestartFocus = { runCatching { shell.linksKeyFocus.requestFocus() } },
                         )
+                        // W110 U3 (dashboard.tsx :2806-2816): the side chat sheet over the transcript and composer, under the header.
+                        com.tether.app.ui.chat.SideChatHost(vm, prefs, workspaceRoot, session, settingsOpen)
+                        }
                     }
                 },
                 // T9.1: the full inspector, in the phone's telemetry sheet and the expanded column alike.

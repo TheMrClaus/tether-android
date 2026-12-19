@@ -1027,6 +1027,8 @@ fun SubagentSwimlane(
     modifier: Modifier = Modifier,
 ) {
     if (runs.isEmpty() && onToggleBrowser == null) return
+    // dashboard.tsx :2817-2868: the side ChatView gets no swimlane, no browser toggle.
+    if (LocalSideChat.current != null) return
     val t = LocalTetherTokens.current
     val phone = currentLayoutClass() == TetherLayoutClass.Phone
     val pad = if (phone) t.css.spaceXs else t.css.spaceSm
