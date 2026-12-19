@@ -61,7 +61,7 @@ object ProposalSeed {
         var mode = seed.mode
         if (entry.provider == "antigravity") {
             val perm = suggestions.s("permissionMode")
-            mode = if (perm == "acceptEdits" || perm == "plan" || perm == "bypassPermissions") perm else DraftForm.defaultModeFor(JsStr("antigravity"))
+            mode = if (perm == "default" || perm == "acceptEdits" || perm == "plan" || perm == "bypassPermissions") perm else DraftForm.defaultModeFor(JsStr("antigravity"))
         }
         val worktree = suggestions["worktree"] as? JsObj
         val useWorktree = (suggestions["useWorktree"] as? JsBool)?.value ?: (worktree != null)

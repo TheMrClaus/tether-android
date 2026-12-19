@@ -23,6 +23,21 @@ class ProposalSeedTest {
     )
     private fun s(vararg pairs: Pair<String, com.tether.app.protocol.tree.JsValue>) = JsObj.of(*pairs)
 
+    private val agyEntries = entries + ProviderCatalogEntry("antigravity", "antigravity", "ready", emptyList())
+    private val agySession = session.copy(id = "s2", provider = "antigravity", permissionMode = "plan")
+
+    @Test
+    fun anExplicitManualAntigravityProposalSeedsManual() {
+        val r = ProposalSeed.of(s("permissionMode" to JsStr("default")), agyEntries, agySession, JsObj.EMPTY)!!
+        assertEquals("default", (r.form["mode"] as JsStr).value)
+    }
+
+    @Test
+    fun anAbsentAntigravityModeSeedsAuto() {
+        val r = ProposalSeed.of(JsObj.EMPTY, agyEntries, agySession, JsObj.EMPTY)!!
+        assertEquals("bypassPermissions", (r.form["mode"] as JsStr).value)
+    }
+
     @Test
     fun anEmptySuggestionStartsOnTheProposingSession() {
         val r = ProposalSeed.of(JsObj.EMPTY, entries, session, JsObj.EMPTY)!!
