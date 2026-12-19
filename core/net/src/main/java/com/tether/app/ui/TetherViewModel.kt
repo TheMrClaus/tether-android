@@ -599,6 +599,34 @@ class TetherViewModel(
         _handoverStopping.value = _handoverStopping.value - ids.toSet()
     }
 
+    /** The open session's background-work Stop states (background-work.tsx:83-98), one for the Inspector band and the phone line. */
+    val backgroundStop = MutableStateFlow(com.tether.app.protocol.helpers.BackgroundWork.StopModel())
+
+    /** One instance for the open session: the menus, the panel and the live row read it (dashboard.tsx:1754-1782). */
+    val restart = RestartEngineController(client, viewModelScope).also { controller ->
+        viewModelScope.launch { _selectedSessionId.collect { controller.setSession(it) } }
+        viewModelScope.launch { client.restartEngineReplies.collect { controller.onReplies(it) } }
+    }
+
+    /** A "Restart engine…" row: [enabled] = not pending and the dry view is not blocked; [line] is its second line. */
+    data class RestartMenu(val enabled: Boolean, val line: String, val dry: com.tether.app.protocol.helpers.RestartEngineUi.DryView?, val pending: Boolean)
+
+    /** The Restart row for [sessionId] (null = no row: [com.tether.app.protocol.helpers.RestartEngineUi.rowFacts]), live. */
+    fun restartMenuState(sessionId: String): kotlinx.coroutines.flow.Flow<RestartMenu?> =
+        combine(client.sessions, client.providers, client.serverProtocolVersion, restart.held, restart.pending) { sessions, providers, protocol, held, pending ->
+            val row = sessions.firstOrNull { it.id == sessionId } ?: return@combine null
+            val persistent = providers.firstOrNull { it.id == row.provider }?.capabilities?.persistentSessions == true
+            if (!com.tether.app.protocol.helpers.RestartEngineUi.rowFacts(persistent, row.readOnly, row.runtimeArchived, !row.handedOffTo.isNullOrEmpty(), protocol)) return@combine null
+            val dry = held?.takeIf { it.sessionId == sessionId }?.view
+            val isPending = pending?.sessionId == sessionId
+            RestartMenu(
+                enabled = !isPending && com.tether.app.protocol.helpers.RestartEngineUi.dryBlocked(dry) == null,
+                line = com.tether.app.protocol.helpers.RestartEngineUi.menuLine(dry, isPending),
+                dry = dry,
+                pending = isPending,
+            )
+        }.distinctUntilChanged()
+
     /** The session menu's Hand over row for [sessionId] (null while it is not listed), live. */
     fun handoverMenuState(sessionId: String): kotlinx.coroutines.flow.Flow<Handover.MenuState?> =
         combine(client.sessions, handoverClaims.requested, client.serverProtocolVersion, _handoverStopping, client.projections) { sessions, requested, protocol, stopping, projections ->

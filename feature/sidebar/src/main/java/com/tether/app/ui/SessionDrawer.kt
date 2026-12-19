@@ -67,6 +67,8 @@ fun SessionDrawer(
     onRenameSession: (String, String) -> Unit = { _, _ -> },
     onHandOver: () -> Unit = {},
     onStopHandover: () -> Unit = {},
+    /** R6: the Restart engine row's press: the shell closes the drawer; the panel request is the view model's. */
+    onRestartEngine: () -> Unit = {},
 ) {
     RecompositionProbe("SessionDrawer")
     val client = vm.client
@@ -90,6 +92,8 @@ fun SessionDrawer(
     // T9.3 dashboard.tsx:1542: the key's count — the schedules not completed plus the continuations.
     val scheduled by client.scheduledActions.collectAsStateWithLifecycle()
 
+    val restartMenu by remember(selectedId, vm) { selectedId?.let { vm.restartMenuState(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
+    val activeRestart = restartMenu?.let { com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(it.enabled, it.line) }
     val latestPrefs by rememberUpdatedState(preferences)
     val controller = remember(vm, prefs) {
         SidebarController(
@@ -173,6 +177,7 @@ fun SessionDrawer(
         scheduledActionsActive = scheduledActionsActive,
         archiveStale = archiveStale,
         activeHandover = activeHandover,
+        activeRestart = activeRestart,
     )
 
     // T5.3 dashboard.tsx:835-844 — debounce the typed filter into a server-side content search;
@@ -238,6 +243,8 @@ fun SessionDrawer(
             onTogglePinSession = { id, pinned -> client.pin(id, pinned) },
             onHandOver = onHandOver,
             onStopHandover = onStopHandover,
+            onRestartMenuOpen = { vm.restart.check() },
+            onRestartEngine = { vm.restart.openPanel(); onRestartEngine() },
         ),
     )
 

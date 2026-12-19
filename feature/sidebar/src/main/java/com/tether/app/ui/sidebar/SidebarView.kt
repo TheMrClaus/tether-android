@@ -52,6 +52,8 @@ data class SidebarState(
      * open session's row only, and not at all while [com.tether.app.client.Handover.MenuState.Hidden] (the web's `activeHandover`).
      */
     val activeHandover: com.tether.app.client.Handover.MenuState = com.tether.app.client.Handover.MenuState.Hidden,
+    /** R6: the open session's Restart engine row (null = none); only that session's row menu offers it. */
+    val activeRestart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow? = null,
 )
 
 /** One workspace block as rendered (session-sidebar.tsx:997-1190). */

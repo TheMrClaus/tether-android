@@ -80,6 +80,12 @@ class PhoneShellState(
         telemetryOpen = !telemetryOpen
     }
 
+    /** The background line's press (`setTelemetryOpen(true)`): open, never toggle. */
+    fun openTelemetry() {
+        linksOpen = false
+        telemetryOpen = true
+    }
+
     /** The panel's close key / back (`closeTelemetry`). */
     fun closeTelemetry() {
         telemetryOpen = false

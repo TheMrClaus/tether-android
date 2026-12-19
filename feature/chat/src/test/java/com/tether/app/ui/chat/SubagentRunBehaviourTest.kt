@@ -175,6 +175,40 @@ class SubagentRunBehaviourTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Watch the CI · claude sub-agent · running (unconfirmed)")))
     }
 
+    /** R10 (subagent-runs.tsx:551-559): the finished background task's own record, joined onto the launcher's run. */
+    private fun withTaskRecord(summary: String?, outputFile: String?): ChatFixtures.Folded {
+        val tree = foldTree(SubagentFixtures.running.tree, evNullTurn("task_completed", ts = 9) {
+            put("taskId", "task-1"); put("toolUseId", "toolu_bg"); put("status", "completed")
+            summary?.let { put("summary", it) }
+            outputFile?.let { put("outputFile", it) }
+        })
+        return ChatFixtures.Folded(checkNotNull(LegacyProjectionAdapter.adaptOnce(tree)), tree)
+    }
+
+    @Test fun aFinishedTaskRecordShowsItsSummaryAndOutputFileInOneBoxAndNothingWithoutThem() {
+        val both = collectSubagentRuns(withTaskRecord("All 12 checks passed", "/tmp/claude/tasks/task-1.output").tree).first { it.toolId == "toolu_bg" }
+        assertEquals("All 12 checks passed", both.taskSummary)
+        assertEquals("/tmp/claude/tasks/task-1.output", both.taskOutputFile)
+        val onlyFile = collectSubagentRuns(withTaskRecord(null, "/tmp/x.output").tree).first { it.toolId == "toolu_bg" }
+        assertEquals(null, onlyFile.taskSummary)
+        assertEquals(listOf("run-head", "run-prompt", "run-task-record"), panelRows(onlyFile, emptyList()).map { it.key }.take(3))
+        val none = collectSubagentRuns(withTaskRecord(null, null).tree).first { it.toolId == "toolu_bg" }
+        assertTrue(panelRows(none, emptyList()).none { it is PanelRow.TaskRecord })
+        // an empty string is no record (the reducer drops it; the model never maps "" through)
+        val empty = collectSubagentRuns(withTaskRecord("", "").tree).first { it.toolId == "toolu_bg" }
+        assertEquals(null, empty.taskSummary)
+        assertEquals(null, empty.taskOutputFile)
+    }
+
+    @Test fun theTaskRecordBoxIsDrawnWithItsLinesAndAnAccessibleName() {
+        val vm = host(client(withTaskRecord("All 12 checks passed", "/tmp/claude/tasks/task-1.output")))
+        rule.runOnIdle { vm.selectRun("s1", "t1::toolu_bg") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("subrun-task-record").assertIsDisplayed()
+        rule.onNodeWithText("Task summary · All 12 checks passed").assertIsDisplayed()
+        rule.onNodeWithText("Output file · /tmp/claude/tasks/task-1.output").assertIsDisplayed()
+    }
+
     @Test fun aStoppedSpawnedChildReadsItsRawStatusAndExitCode() {
         val vm = host(client(SubagentFixtures.spawnedStopped))
         rule.runOnIdle { vm.selectRun("s1", "spawn::run-3") }

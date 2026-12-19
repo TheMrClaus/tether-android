@@ -402,6 +402,26 @@ sealed interface ServerMessage {
      */
     data class QueueSteerResult(val sessionId: String, val queueId: String, val status: String, val reason: String? = null) : ServerMessage
 
+    /** v157 `stop_background_result`: [status] "stopped" | "not_running" | "busy" | "failed" (any other reads as unchanged); [error] only with failed. */
+    data class StopBackgroundResult(val sessionId: String, val target: BackgroundStopTarget, val status: String, val error: String? = null) : ServerMessage
+
+    /**
+     * v158 `restart_engine_result` (requester only). [reason] is "not running" | "turn active" | "busy" | "failed" (an unknown one is kept raw);
+     * [resumedNativeId] is required on the wire (a null is fine).
+     */
+    data class RestartEngineResult(
+        val sessionId: String,
+        val restarted: Boolean,
+        val reason: String?,
+        val resumedNativeId: String?,
+        val turnActive: Boolean,
+        val killedSubagents: Int,
+        val killedBackgroundTasks: Int,
+        val killedBackgroundTerminals: Int,
+        val dryRun: Boolean,
+        val error: String?,
+    ) : ServerMessage
+
     /**
      * v171 `browser_profiles`: the answer to one `browser-profiles`, to the asking socket only. [ok] is true only for a literal `true`;
      * a refusal carries [code] and [error] (the server's own sentence) and the list is empty on `grade_refused` / `failed`.
@@ -1095,6 +1115,24 @@ private object ServerDecoders {
                 code = r.o.str("code"),
                 idempotencyKey = r.o.str("idempotencyKey"),
                 queueId = r.o.str("queueId"),
+            )
+        },
+        "stop_background_result" to { r ->
+            ServerMessage.StopBackgroundResult(r.str("sessionId"), BackgroundStopTarget.fromJson(r.obj("target")) ?: throw MalformedFrame("bad target"), r.str("status"), r.o.str("error"))
+        },
+        "restart_engine_result" to { r ->
+            if (!r.o.containsKey("resumedNativeId")) throw MalformedFrame("required field `resumedNativeId` is missing")
+            ServerMessage.RestartEngineResult(
+                sessionId = r.str("sessionId"),
+                restarted = r.bool("restarted"),
+                reason = r.o.str("reason"),
+                resumedNativeId = r.o.str("resumedNativeId"),
+                turnActive = r.bool("turnActive"),
+                killedSubagents = r.int("killedSubagents"),
+                killedBackgroundTasks = r.int("killedBackgroundTasks"),
+                killedBackgroundTerminals = r.int("killedBackgroundTerminals"),
+                dryRun = r.o.boolTrue("dryRun"),
+                error = r.o.str("error"),
             )
         },
         "queue_steer_result" to { r -> ServerMessage.QueueSteerResult(r.str("sessionId"), r.str("queueId"), r.str("status"), r.o.str("reason")) },

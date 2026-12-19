@@ -36,6 +36,7 @@ enum class RowShot(val id: String) {
     RowMenuOpenRow("row-menu-open-row"),
     RowMenuHandoverDisabled("row-menu-handover-disabled"),
     RowMenuHandoverStop("row-menu-handover-stop"),
+    RowMenuRestart("row-menu-restart"),
     RowMenuHistory("row-menu-history"),
     RowMenuArmed("row-menu-armed"),
     RowMenuOffline("row-menu-offline"),
@@ -83,6 +84,7 @@ fun rowState(shot: RowShot): SidebarState = when (shot) {
     RowShot.RowMenuHandoverDisabled -> menuState(Handover.MenuState.Blocked("A handover is already under way."))
     RowShot.RowMenuHandoverStop -> menuState(Handover.MenuState.Stop("Writing the handover summary…"))
     RowShot.RowMenuOffline -> menuState(connected = false)
+    RowShot.RowMenuRestart -> menuState().copy(activeRestart = com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks."))
     RowShot.RowMenuFlip -> F.state(F.drawerSessions.take(9), activeId = "s01")
     else -> menuState()
 }
@@ -91,7 +93,7 @@ fun rowSeed(shot: RowShot): SidebarUiSeed = when (shot) {
     RowShot.HandedOver -> SidebarUiSeed(openChains = setOf("live:h0"))
     RowShot.NameGroupOpen -> SidebarUiSeed(openChains = setOf("live:m1"))
     RowShot.RowMenu -> SidebarUiSeed(menuKey = "history:h-away")
-    RowShot.RowMenuOpenRow, RowShot.RowMenuHandoverDisabled, RowShot.RowMenuHandoverStop -> SidebarUiSeed(menuKey = "live:a1")
+    RowShot.RowMenuOpenRow, RowShot.RowMenuHandoverDisabled, RowShot.RowMenuHandoverStop, RowShot.RowMenuRestart -> SidebarUiSeed(menuKey = "live:a1")
     RowShot.RowMenuHistory -> SidebarUiSeed(menuKey = "history:h-old")
     RowShot.RowMenuArmed -> SidebarUiSeed(menuKey = "live:a2", armedKey = "live:a2")
     RowShot.RowMenuOffline -> SidebarUiSeed(menuKey = "live:a2")

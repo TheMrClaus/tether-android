@@ -145,6 +145,26 @@ class PhoneSessionBarTest {
         assertTrue(!row.enabled)
         assertEquals("Why not", row.hint)
     }
+
+    /** GH #287 (dashboard.tsx:2378): "Restart engine…" sits between Copy Tether id and Hand over; no row without a MenuRow; disabled carries the line. */
+    @Test fun restartRowSitsBetweenCopyIdAndHandover() {
+        val s = ShellFixtures.idle
+        var opened = 0
+        fun rows(restart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow?) = sessionMenuRows(
+            s, WorkspaceHeaderActions({}, {}, {}, {}, {}, handover = Handover.MenuState.Enabled, restart = restart, onRestartEngine = { opened++ }),
+            false, false, false,
+        )
+        assertEquals(
+            listOf("Rename session", "Pin session", "Copy working directory", "Copy Tether id", "Restart engine…", "Hand over to a new session", "End session"),
+            rows(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "")).map { it.label },
+        )
+        assertTrue(rows(null).none { it.key == "restart" })
+        val off = rows(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(false, "Checking…")).first { it.key == "restart" }
+        assertTrue(!off.enabled)
+        assertEquals("Checking…", off.hint)
+        rows(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "")).first { it.key == "restart" }.onPress()
+        assertEquals(1, opened)
+    }
 }
 
 /** D1-07: from 26rem (416dp) the word shows beside the icon. */

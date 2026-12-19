@@ -35,6 +35,9 @@ fun ColumnScope.InspectorHost(
     view: SessionView?,
     /** T9.2: the shared Codex confirmation (inspector.tsx:761-766 `resetCreditDialogRef.open`). */
     onUseCodexReset: ((com.tether.app.ui.usage.CodexResetRequest) -> Unit)? = null,
+    /** R2: the phone line's "Manage" asked for the band. */
+    bandRequested: Boolean = false,
+    onBandHandled: () -> Unit = {},
 ) {
     RecompositionProbe("InspectorHost")
     val providers by vm.client.providers.collectAsStateWithLifecycle()
@@ -58,10 +61,11 @@ fun ColumnScope.InspectorHost(
     // clearing event), so the panel is re-derived at that instant too.
     val expiry = rememberRateLimitExpiry(view)
     val runs = remember(view) { collectSubagentRuns(view?.obj) }
+    val work = com.tether.app.ui.chat.rememberBackgroundWork(vm, session, view?.obj)
     val replies = InspectorReplies(diffs[session.id], scripts[session.id], changeRequests[session.id], logs[session.id])
     // Keyed on the minute tick and the expiry; derived at the real instant it recomputes.
-    val model = remember(session, providers, view, runs, selected[session.id], replies, now, origin, expiry, metadataGeneration, handoverV151) {
-        inspectorModel(session, providers, view, runs, selected[session.id], replies, ReadingEnv.current(), origin, metadataGeneration, handoverV151)
+    val model = remember(session, providers, view, runs, selected[session.id], replies, now, origin, expiry, metadataGeneration, handoverV151, work.rows) {
+        inspectorModel(session, providers, view, runs, selected[session.id], replies, ReadingEnv.current(), origin, metadataGeneration, handoverV151, work.rows)
     }
     // GH #311: the git panel's host. The panel is offered from protocol 177 for every session, a view-only one included.
     val gitApi = remember(vm.client, session.id) { vm.client.gitPanel(session.id) }
@@ -93,6 +97,9 @@ fun ColumnScope.InspectorHost(
         // T8.5 dashboard.tsx:1461 `onRequestDraft: requestDraft`, for this session.
         onRequestDraft = { kind -> vm.client.requestMetadataDraft(kind, session.id) },
         git = git,
+        work = work,
+        bandRequested = bandRequested,
+        onBandHandled = onBandHandled,
     )
 }
 

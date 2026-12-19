@@ -30,6 +30,8 @@ object WireTypeLists {
         "supervisor_status",
         // v165 (steer a queued message)
         "queue_steer_result",
+        // v157 / v158 (stop one background row, restart the engine)
+        "stop_background_result", "restart_engine_result",
         // v171 (named browser profiles)
         "browser_profiles",
         // v177 (the git panel)
@@ -68,20 +70,22 @@ object WireTypeLists {
         "set-prompt-suggestions",
         // v190 (Ask first, per session)
         "set-approval-rules",
+        // v157 / v158 (stop one background row, restart the engine)
+        "stop-background", "restart-engine",
     )
 
     /**
      * Types added after the reducer/helpers base (887c222): none now. The wire corpus is re-vendored at 19c56e25 (v152), which
      * carries them all (W48), so both SINCE_PARITY_BASE_* sets are empty and stay as the hook for the next re-vendor.
      */
-    val SINCE_PARITY_BASE_SERVER: Set<String> = setOf("supervisor_status", "queue_steer_result", "browser_profiles", "git-status", "git-branches", "git-hunks", "git-result", "account-usage")
+    val SINCE_PARITY_BASE_SERVER: Set<String> = setOf("supervisor_status", "queue_steer_result", "stop_background_result", "restart_engine_result", "browser_profiles", "git-status", "git-branches", "git-hunks", "git-result", "account-usage")
     /**
      * Server types newer than docs/parity/matrix.json: none since the matrix was re-baselined at PROTOCOL 191 (PR #38); the hook
      * stays for the next lag.
      */
     val SINCE_MATRIX_SERVER: Set<String> = emptySet()
 
-    val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions", "set-approval-rules")
+    val SINCE_PARITY_BASE_CLIENT: Set<String> = setOf("queue-steer", "stop-background", "restart-engine", "browser-profiles", "proposal-start", "proposal-here", "proposal-dismiss", "git-status", "git-branches", "git-hunks", "git-write", "git-stop", "session-fork", "set-prompt-suggestions", "set-approval-rules")
 
     /** Client types newer than docs/parity/matrix.json: none at PROTOCOL 191; the hook stays. */
     val SINCE_MATRIX_CLIENT: Set<String> = emptySet()

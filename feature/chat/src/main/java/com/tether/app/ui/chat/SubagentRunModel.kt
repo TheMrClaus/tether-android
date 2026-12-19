@@ -97,6 +97,9 @@ data class SubagentRun(
     val agentPath: String?,
     val lifecycle: List<String>,
     val spawned: SpawnedRunInfo?,
+    /** v148 (#264(d)): the joined terminal task record's summary and output file (non-empty or null). */
+    val taskSummary: String? = null,
+    val taskOutputFile: String? = null,
 )
 
 @Immutable
@@ -594,6 +597,8 @@ private fun launcherRun(block: JsObj, turnId: String, provider: String?, index: 
         agentPath = null,
         lifecycle = emptyList(),
         spawned = null,
+        taskSummary = task?.let { str(it["summary"]) }?.takeIf { it.isNotEmpty() },
+        taskOutputFile = task?.let { str(it["outputFile"]) }?.takeIf { it.isNotEmpty() },
     )
 }
 

@@ -103,6 +103,11 @@ fun ChatScreen(
      */
     reviewFocus: String? = null,
     onReviewShown: () -> Unit = {},
+    /** R2: the Telemetry sheet is open (the phone line's expanded state) and its press opens it on the band. */
+    telemetryOpen: Boolean = false,
+    onOpenBackgroundBand: () -> Unit = {},
+    /** R5: Cancel / Escape on the Restart panel: focus goes back to the trigger. */
+    onRestoreRestartFocus: () -> Unit = {},
 ) {
     val t = LocalTetherTokens.current
     // ta-coik.52: every preference is the server's own (the web's localStorage is per origin).
@@ -539,6 +544,7 @@ fun ChatScreen(
                     handoverV151 = com.tether.app.client.Handover.v151(chatProtocol),
                     handoverChange = HandoverChangeModel.of(session, controlsMap[session.id]),
                     onOpenSession = { id -> vm.selectSession(id) },
+                    restartLive = rememberRestartLive(vm, session),
                 ) } }
             }
             // ta-coik.68: the full-size viewer is hosted here, not in the tool card's row: a lazy transcript may
@@ -569,6 +575,10 @@ fun ChatScreen(
                 onForgetSteer = { session?.let { vm.client.forgetQueueSteer(it.id) } },
                 serverProtocol = chatProtocol,
                 persistentSessions = session != null && providers.firstOrNull { it.id == session.provider }?.capabilities?.persistentSessions == true,
+                backgroundWork = rememberBackgroundWork(vm, session, tree),
+                telemetryOpen = telemetryOpen,
+                onOpenBackgroundBand = onOpenBackgroundBand,
+                restart = rememberRestartWiring(vm, session, tree, onRestoreRestartFocus).restart,
                 attachments = attachments,
                 // A plain read, not a subscription: only the opening value matters here.
                 initialDraft = session?.let { vm.loadedDraft(it.id) },

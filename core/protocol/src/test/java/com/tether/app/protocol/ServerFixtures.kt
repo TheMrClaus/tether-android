@@ -104,6 +104,8 @@ object ServerFixtures {
     const val SUPERVISOR_STATUS = """{"type":"supervisor_status","state":"down"}"""
 
     /** v165: the answer to one `queue-steer` (hand-authored: newer than the corpus). */
+    const val STOP_BACKGROUND_RESULT = """{"type":"stop_background_result","sessionId":"s1","target":{"kind":"task","taskId":"t1"},"status":"failed","error":"boom"}"""
+    const val RESTART_ENGINE_RESULT = """{"type":"restart_engine_result","sessionId":"s1","restarted":false,"reason":"turn active","resumedNativeId":null,"turnActive":true,"killedSubagents":1,"killedBackgroundTasks":2,"killedBackgroundTerminals":0,"dryRun":true}"""
     const val QUEUE_STEER_RESULT = """{"type":"queue_steer_result","sessionId":"s1","queueId":"q1","status":"not_steerable","reason":"attachments"}"""
 
     /** v171: the answer to one `browser-profiles` (hand-authored: newer than the corpus). */
@@ -126,6 +128,8 @@ object ServerFixtures {
         "git-result" to GIT_RESULT,
         "browser_profiles" to BROWSER_PROFILES,
         "queue_steer_result" to QUEUE_STEER_RESULT,
+        "stop_background_result" to STOP_BACKGROUND_RESULT,
+        "restart_engine_result" to RESTART_ENGINE_RESULT,
         "supervisor_status" to SUPERVISOR_STATUS,
         "server-settings-result" to SERVER_SETTINGS_RESULT,
         "approval" to APPROVAL,

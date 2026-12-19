@@ -73,7 +73,7 @@ object SidebarRowModel {
         return WorkspaceCounts(by, placed, unplaced, placed + unplaced)
     }
 
-    enum class RowMenuItemId { Rename, Pin, Handover, CopyId, CopyPath, CopyResume, End }
+    enum class RowMenuItemId { Rename, Pin, RestartEngine, Handover, CopyId, CopyPath, CopyResume, End }
 
     data class RowMenuFacts(
         val hasLive: Boolean,
@@ -81,12 +81,15 @@ object SidebarRowModel {
         val cwd: String,
         val resumeCommand: String? = null,
         val handoverAvailable: Boolean,
+        /** R6: the open session's row, a persistent engine, restart row facts true ([RestartEngineUi.rowFacts]). */
+        val restartAvailable: Boolean = false,
     )
 
     /** D-L34-16: each item keeps its source's gate; groups manage / copy / end, an empty group is dropped. */
     fun rowMenuGroups(facts: RowMenuFacts): List<List<RowMenuItemId>> {
         val manage = ArrayList<RowMenuItemId>()
         if (facts.hasLive) { manage += RowMenuItemId.Rename; manage += RowMenuItemId.Pin }
+        if (facts.hasLive && facts.restartAvailable) manage += RowMenuItemId.RestartEngine
         if (facts.hasLive && facts.handoverAvailable) manage += RowMenuItemId.Handover
         val copy = ArrayList<RowMenuItemId>()
         if (facts.hasLive) copy += RowMenuItemId.CopyId

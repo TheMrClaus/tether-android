@@ -56,7 +56,7 @@ class SessionMenuRow(
 
 /**
  * The `Session` section in the web's order (dashboard.tsx:2370-2390): Rename, Pin, Copy working directory, Copy resume
- * command (only with a server-built command), Copy Tether id, [Restart engine: L5's], Hand over / Stop handover (not
+ * command (only with a server-built command), Copy Tether id, Restart engine (GH #287, dashboard.tsx:2378; only with a row), Hand over / Stop handover (not
  * with the Hidden state), End session. Pure: the labels, their order and what is enabled are the contract.
  */
 fun sessionMenuRows(
@@ -73,6 +73,9 @@ fun sessionMenuRows(
         add(SessionMenuRow("copy-resume", if (copiedResumeCommand) "Copied resume command" else "Copy resume command", if (copiedResumeCommand) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyResumeCommand))
     }
     add(SessionMenuRow("copy-id", if (copiedTetherId) "Copied Tether id" else "Copy Tether id", if (copiedTetherId) TetherIcons.Check else TetherIcons.Hash, keepOpen = true, onPress = actions.onCopyTetherId))
+    actions.restart?.let { restart ->
+        add(SessionMenuRow("restart", com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ROW_LABEL, TetherIcons.RotateCcw, hint = restart.line, enabled = restart.enabled, onPress = actions.onRestartEngine))
+    }
     when (val handover = actions.handover) {
         null, Handover.MenuState.Hidden -> Unit
         Handover.MenuState.Stopping -> add(SessionMenuRow("handover", Handover.STOPPING_LABEL, TetherIcons.CircleX, enabled = false, onPress = {}))

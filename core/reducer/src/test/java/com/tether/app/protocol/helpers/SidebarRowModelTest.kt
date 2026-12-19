@@ -118,4 +118,11 @@ class SidebarRowModelTest {
     @Test fun aRowWithNoVisibleItemHasNoKebab() {
         assertEquals(emptyList<List<RowMenuItemId>>(), rowMenuGroups(RowMenuFacts(hasLive = false, endable = false, cwd = "", handoverAvailable = false)))
     }
+
+    @Test fun restartEngineIsOfferedAfterPinOnlyWhenTheFactsSayAndBeforeHandOver() {
+        val facts = RowMenuFacts(hasLive = true, endable = true, cwd = "/w", resumeCommand = null, handoverAvailable = true, restartAvailable = true)
+        assertEquals(listOf(RowMenuItemId.Rename, RowMenuItemId.Pin, RowMenuItemId.RestartEngine, RowMenuItemId.Handover), rowMenuGroups(facts).first())
+        assertEquals(false, rowMenuGroups(facts.copy(restartAvailable = false)).flatten().contains(RowMenuItemId.RestartEngine))
+        assertEquals(false, rowMenuGroups(facts.copy(hasLive = false)).flatten().contains(RowMenuItemId.RestartEngine))
+    }
 }

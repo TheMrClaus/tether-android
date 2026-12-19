@@ -71,6 +71,12 @@ import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.SessionModelOption
 import com.tether.app.protocol.fold.backgroundTerminalCount
+import com.tether.app.protocol.helpers.RestartEngineUi
+import com.tether.app.protocol.tree.JsArr
+import com.tether.app.protocol.tree.arr
+import com.tether.app.protocol.tree.obj
+import com.tether.app.protocol.tree.str
+import androidx.compose.runtime.mutableIntStateOf
 import com.tether.app.protocol.fold.stoppableBackgroundTaskCount
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.focus.focusRequester
@@ -228,6 +234,12 @@ fun Composer(
     queueSteerMode: String? = null,
     /** v165: what a Steer press on each waiting row is doing (pending, or refused by the agent), by queue id. */
     queueSteerStates: Map<String, com.tether.app.client.QueueRowSteer> = emptyMap(),
+    /** R2: the open session's background work (the phone line); [telemetryOpen] its expanded state, [onOpenBackgroundBand] the press. */
+    backgroundWork: BackgroundWorkUi = BackgroundWorkUi.None,
+    telemetryOpen: Boolean = false,
+    onOpenBackgroundBand: () -> Unit = {},
+    /** R5: the Restart engine panel's inputs; null = no restart for this screen. */
+    restart: ComposerRestart? = null,
     /** v165: Steer on one waiting row. */
     onQueueSteer: (queueId: String) -> Unit = {},
     /** v165: "Interrupt and send" on one waiting row: that row is the next turn. Defaults to a plain interrupt. */
@@ -1161,6 +1173,8 @@ fun Composer(
                 progress?.let { TodoBar(it, session?.id) }
                 val runningCommands = remember(tree) { runningBackgroundCommands(tree) }
                 if (session != null) RunningCommandsBar(runningCommands, commandActions)
+                // R2 (background-work.tsx:206-245): the phone line, after the running commands bar and before the notices/queue.
+                if (session != null) BackgroundWorkLine(backgroundWork, telemetryOpen, onOpenBackgroundBand)
                 // #273: "Handover under way" (the composer stays usable: new messages go to the new lead).
                 if (session != null && !handedOffNow && handoverStage != null) HandoffNotice(HandoffVariant.Pending, null, onOpenSession, stage = handoverStage)
                 else if (session != null && !handedOffNow && handoverUnderWay) HandoffNotice(HandoffVariant.Pending, null, onOpenSession)
@@ -1264,6 +1278,20 @@ fun Composer(
                         onBoxFocusChange = { boxFocused[0] = it },
                     )
                 }
+
+                RestartPanelSlot(
+                    restart = restart,
+                    session = session,
+                    persistentSessions = persistentSessions,
+                    busy = busy,
+                    tree = tree,
+                    queued = projection?.queuedMessages.orEmpty(),
+                    outstandingBackground = liveWork.outstandingBackground,
+                    otherConfirmOpen = openConfirm != null,
+                    onOpened = { openConfirm = null },
+                    flash = ::flash,
+                    onFocusComposer = { if (keyboardMode()) runCatching { composerInputFocus.requestFocus() } },
+                )
 
                 if (hasPicksDrawn) {
                     // chat-view.tsx :4097-4120 `.chat-attachments` ("Selected page elements to send"), above the files.

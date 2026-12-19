@@ -79,19 +79,31 @@ fun liveBackgroundTaskCount(
 // fold marked `live: true`), else the running rows; never a task launched by a tool call that is still running; and (#278) never a
 // level id whose row already carries a terminal status. A level that went EMPTY leaves no `live` row, so it reads as "no level seen"
 // and falls back to the running rows (the web's known gap, kept so the two counts agree).
-fun stoppableBackgroundTaskCount(state: JsObj?): Int {
-    if (state == null) return 0
+fun stoppableBackgroundTaskCount(state: JsObj?): Int = stoppableBackgroundTaskIds(state).size
+
+// engines/events.ts:1120-1134 `stoppableBackgroundTaskIds`: the ids [stoppableBackgroundTaskCount] counts (ONE rule: the count is `.size`).
+fun stoppableBackgroundTaskIds(state: JsObj?): List<String> {
+    if (state == null) return emptyList()
     val tasks = state["backgroundTasks"].arr ?: JsArr.EMPTY
     val liveIds = tasks.mapNotNull { value ->
         val task = value.obj
         if (task != null && task["live"] == JsBool.TRUE) task["taskId"] else null
     }
-    return liveBackgroundTaskCount(
-        state,
-        levelTaskIds = if (liveIds.isNotEmpty()) liveIds else null,
-        excludeToolIds = runningToolIds(state),
-        terminalEnds = true,
-    )
+    val running = runningToolIds(state)
+    fun excluded(task: JsObj?): Boolean {
+        val toolUseId = task?.get("toolUseId")
+        return truthy(toolUseId) && toolUseId in running
+    }
+    if (liveIds.isNotEmpty()) {
+        return liveIds.filter { taskId ->
+            val task = tasks.firstOrNull { strictEquals(it.obj?.get("taskId"), taskId) }.obj
+            !excluded(task) && !(task != null && (task["status"] as? JsStr)?.value != "running")
+        }.mapNotNull { (it as? JsStr)?.value }
+    }
+    return tasks.mapNotNull { value ->
+        val task = value.obj
+        if (task != null && (task["status"] as? JsStr)?.value == "running" && !excluded(task)) (task["taskId"] as? JsStr)?.value else null
+    }
 }
 
 /** Tether `SessionProjection.backgroundTerminals` (v156, Codex app-server main-thread count): 0 when absent or not a finite number. */
