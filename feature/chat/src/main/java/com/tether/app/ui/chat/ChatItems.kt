@@ -54,6 +54,10 @@ internal sealed interface ChatItem {
         val grouped: Boolean = false,
         /** #273: the handover label of a user row ("Handover from <name>" / "Handover instruction · from Tether"), or null. */
         val attribution: UserAttribution? = null,
+        /** R2 (chat-view.tsx:836-843): the turn's first rendering reply carries the named agent head; null on every other block. */
+        val replyLead: AgentHead? = null,
+        /** R10 (live-thinking.ts): the newest thinking block of a turn with no reply text yet shows its latest lines under its row. */
+        val liveThinking: Boolean = false,
     ) : ChatItem {
         override val key: String get() = "$turnId/${block.blockId}"
         override val tight: Boolean get() = grouped
@@ -234,6 +238,35 @@ internal fun blockTimeLabel(tree: JsObj?, turn: TurnProjection, blockId: String,
     return MessageTime.messageClockTime(stamp, zone)
 }
 
+/** The agent reply head (chat-view.tsx:782-797): provider glyph, the provider's name, the model the turn was served by. */
+@Immutable
+internal data class AgentHead(val label: String, val provider: String?, val servedModel: String?)
+
+/** W6-B R2 (chat-view.tsx:836-843): the id of the turn's first message block that renders (text, or the interrupted mark), else null. */
+internal fun firstReplyBlockId(turn: TurnProjection): String? {
+    for (id in turn.blocks) {
+        val b = turn.blocksById[id] ?: continue
+        if (b.kind == Vocab.BLOCK_MESSAGE && (!b.text.isNullOrEmpty() || b.aborted == true)) return id
+    }
+    return null
+}
+
+/**
+ * R10 (components/live-thinking.ts:20-35): the id of the turn's live thinking block, or null. Off without [showThinking] or on a
+ * finished turn; any message block with non-blank text (even before a tool call) ends it; otherwise the newest thinking block
+ * with non-empty text is the live one.
+ */
+internal fun liveThinkingBlockId(turn: TurnProjection, showThinking: Boolean): String? {
+    if (!showThinking || turn.status == Vocab.TURN_DONE) return null
+    var newest: String? = null
+    for (id in turn.blocks) {
+        val b = turn.blocksById[id] ?: continue
+        if (b.kind == Vocab.BLOCK_MESSAGE && !b.text.isNullOrBlank()) return null
+        if (b.kind == Vocab.BLOCK_THINKING && !b.text.isNullOrEmpty()) newest = id
+    }
+    return newest
+}
+
 /**
  * The transcript rows for [projection], turn by turn in `turnOrder` (chat-view.tsx:3351-3527):
  * trimmed leading turns collapse into one [ChatItem.LoadEarlier]; each turn yields its
@@ -305,6 +338,8 @@ internal fun buildChatItems(
     projection.turnOrder.forEachIndexed { turnIndex, turnId ->
         if (turnIndex < trimmed) return@forEachIndexed
         val turn = projection.turnsById[turnId] ?: return@forEachIndexed
+        val firstReply = firstReplyBlockId(turn)
+        val liveThinking = liveThinkingBlockId(turn, showThinking)
         val turnObj = treeTurns?.get(turnId) as? JsObj
         // Monotonic clamp: a turn with no startedAt inherits the last known stamp.
         val startedAt = (turnObj?.get("startedAt") as? JsNum)?.value ?: turn.startedAt?.toDouble()
@@ -375,7 +410,8 @@ internal fun buildChatItems(
                     }
                     val time = when (block.kind) {
                         Vocab.BLOCK_USER_MESSAGE -> blockTimeLabel(tree, turn, blockId, zone)
-                        Vocab.BLOCK_MESSAGE -> if (block.done == true) blockTimeLabel(tree, turn, blockId, zone) else ""
+                        // R3: the web stamps a streaming reply too (chat-view.tsx:784, 815).
+                        Vocab.BLOCK_MESSAGE -> blockTimeLabel(tree, turn, blockId, zone)
                         else -> ""
                     }
                     // T7.3: a `!` command's output block reads the tree too (its fields are not typed).
@@ -383,7 +419,10 @@ internal fun buildChatItems(
                     val attribution = if (block.kind == Vocab.BLOCK_USER_MESSAGE) {
                         userMessageAttribution(rawFor(blockId), scope, handedOffFrom, firstUserBlock = turnId == firstUserTurn)
                     } else null
-                    items.add(ChatItem.Block(turnId, block, time, opens(), raw = raw, attribution = attribution))
+                    val replyLead = if (block.kind == Vocab.BLOCK_MESSAGE && blockId == firstReply) {
+                        AgentHead(sessionNoticeLabel, projection.provider, turn.usage?.model?.takeIf { it.isNotBlank() })
+                    } else null
+                    items.add(ChatItem.Block(turnId, block, time, opens(), raw = raw, attribution = attribution, replyLead = replyLead, liveThinking = blockId == liveThinking))
                     turnDenials?.byBlock?.get(blockId)?.forEach { d -> items.add(denialItem(turnId, cardTurn, d, nested = false, startsGroup = opens(), tight = false)) }
                 }
             } } while (false)

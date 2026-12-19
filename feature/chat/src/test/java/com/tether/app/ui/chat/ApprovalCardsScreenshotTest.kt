@@ -56,7 +56,7 @@ private const val CaptureAtMs = 600L
 
 private fun fixtureFor(shot: ApprovalShot): ChatFixtures.Folded = when (shot) {
     ApprovalShot.Write, ApprovalShot.Locked, ApprovalShot.Sent -> ApprovalFixtures.write
-    ApprovalShot.Choices -> ApprovalFixtures.choices
+    ApprovalShot.Choices -> ApprovalFixtures.choicesKinded
     ApprovalShot.Grants, ApprovalShot.FocusRing -> ApprovalFixtures.grants
     ApprovalShot.LongPaths -> ApprovalFixtures.longPaths
     ApprovalShot.GrantsDisabled -> ApprovalFixtures.grantsExactOnly

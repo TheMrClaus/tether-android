@@ -191,13 +191,13 @@ class ChatBehaviourTest {
     }
 
     @Test
-    fun aStreamingMessageShowsTheCaretAndNoTimeUntilDone() {
+    fun aStreamingMessageShowsTheCaretAndItsTime() {
         show(ChatFixtures.streaming)
         rule.onNodeWithContentDescription("Streaming").assertIsDisplayed()
         // The streaming text is plain: the backticks are still visible (no markdown yet).
         rule.onNodeWithText("`reducer`", substring = true).assertIsDisplayed()
-        // One finished reply + the user bubble carry 00:01; the streaming one carries none.
-        assertEquals(2, rule.onAllNodes(androidx.compose.ui.test.hasText("00:01")).fetchSemanticsNodes().size)
+        // R3 (chat-view.tsx:784, 815): the user bubble, the finished reply and now the streaming one carry 00:01.
+        assertEquals(3, rule.onAllNodes(androidx.compose.ui.test.hasText("00:01")).fetchSemanticsNodes().size)
     }
 
     @Test

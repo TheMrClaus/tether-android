@@ -204,6 +204,21 @@ class SessionControlsPhoneBehaviourTest {
         assertTrue("the picker re-reads the controls", h.requests.isNotEmpty())
     }
 
+    /** R7: the search sits in the sheet's header (every Root view), filters models, and the header rule goes while a query is typed. */
+    @Test
+    fun theSearchLivesInTheHeaderAndFiltersAndTheRuleGoesWhileTyping() {
+        h.show()
+        h.click("session-settings-trigger")
+        rule.onNodeWithTag("sheet-divider").assertExists()
+        val search = rule.onNodeWithContentDescription("Search models")
+        search.assertExists()
+        search.performTextInput("sonnet")
+        h.settle()
+        rule.onNodeWithTag("control-option-claude-sonnet-5").assertExists()
+        rule.onAllNodesWithTag("sheet-divider").assertCountEquals(0)
+        rule.onAllNodesWithTag("sheet-row-Model").assertCountEquals(0)
+    }
+
     @Test
     fun aModelThatCannotExpressTheEffortClearsItFirst() {
         h.session = SessionControlFixtures.claude.copy(reasoningEffort = "high")

@@ -233,7 +233,7 @@ class ReviewFocusTest {
 
     /** T7: the card is no standing focus stop: not focusable before the request, nor again once focus has left it. */
     @Test fun theCardIsFocusableOnlyFromTheRequestUntilFocusLeaves() {
-        folded = ChatFixtures.fold(*history(2).toTypedArray(), *open("t99").toTypedArray(), *write("t99", "req-w").toTypedArray())
+        folded = ChatFixtures.fold(*history(1).toTypedArray(), *open("t99").toTypedArray(), *write("t99", "req-w").toTypedArray())
         show(sticky = false)
         val noFocusAction = SemanticsMatcher.keyNotDefined(SemanticsActions.RequestFocus)
         head().assert(noFocusAction)

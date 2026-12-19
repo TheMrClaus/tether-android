@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -57,6 +59,7 @@ internal val LocalMessageCopier = staticCompositionLocalOf<MessageCopier?> { nul
 internal const val MESSAGE_FOOTER_TAG = "message-footer"
 internal const val MESSAGE_COPY_TAG = "message-copy"
 internal const val MESSAGE_COPY_CHIP_TAG = "message-copy-chip"
+internal const val MESSAGE_TIME_TAG = "message-time"
 internal const val MESSAGE_COPY_DESCRIPTION = "Copy message"
 internal const val MESSAGE_COPIED = "Copied"
 internal const val MESSAGE_COPY_FAILED = "Copy failed"
@@ -105,15 +108,17 @@ internal val LocalMessageActions = staticCompositionLocalOf<MessageActions?> { n
  * exactly the time text's height.
  */
 @Composable
-internal fun MessageFooter(label: String, ink: Color, copyText: String?, reply: MessageReplyAction? = null, fork: MessageForkAction? = null) {
+internal fun MessageFooter(label: String, ink: Color, copyText: String?, reply: MessageReplyAction? = null, fork: MessageForkAction? = null, endInset: Dp = 0.dp) {
     val type = LocalTetherTypography.current
-    Spacer(Modifier.height(3.2.dp))
+    // studio.css:422, 424, 431-432: the time is mono 600 11 in `inkMuted` at full strength; the row is 24dp tall and 8dp below the
+    // content on touch (the app is always touch). [ink] stays for the callers' signature.
+    Spacer(Modifier.height(8.dp))
     val time: @Composable () -> Unit = {
-        Text(label, style = type.timestamp, color = ink, textAlign = TextAlign.End, modifier = Modifier.alpha(0.55f))
+        Text(label, style = type.timestamp, color = LocalTetherTokens.current.css.inkMuted, textAlign = TextAlign.End, modifier = Modifier.testTag(MESSAGE_TIME_TAG))
     }
     val copy = !copyText.isNullOrBlank()
     Row(
-        Modifier.fillMaxWidth().testTag(MESSAGE_FOOTER_TAG),
+        Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(end = endInset).testTag(MESSAGE_FOOTER_TAG),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {

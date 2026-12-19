@@ -52,7 +52,19 @@ object ApprovalFixtures {
     }
 
     /** A Codex command outside its sandbox: provider choices, reason, working directory, network. */
-    val choices: ChatFixtures.Folded by lazy {
+    val choices: ChatFixtures.Folded by lazy { codexChoices() }
+
+    /** [choices] with the wire polarity (v172): Allow once is an allow choice, Decline a deny one, Allow for this session has none. */
+    val choicesKinded: ChatFixtures.Folded by lazy {
+        // The event fold drops a choice's `kind`; the snapshot path carries it (v172), so the polarity is written into the tree.
+        val json = com.tether.app.protocol.tree.JsCodec.stringify(choices.tree)
+            .replace("\"label\":\"Allow once\"", "\"label\":\"Allow once\",\"kind\":\"allow\"")
+            .replace("\"label\":\"Decline\"", "\"label\":\"Decline\",\"kind\":\"deny\"")
+        val tree = com.tether.app.protocol.tree.JsCodec.parse(json) as com.tether.app.protocol.tree.JsObj
+        ChatFixtures.Folded(com.tether.app.protocol.model.LegacyProjectionAdapter.adaptOnce(tree)!!, tree)
+    }
+
+    private fun codexChoices(): ChatFixtures.Folded =
         ChatFixtures.fold(
             *prompt("t1", "Publish the release.", "Version bumped. The publish script needs the network.").toTypedArray(),
             approval("t1", "req-c", "cmd-1", "command_execution") {
@@ -70,7 +82,6 @@ object ApprovalFixtures {
                 }
             },
         )
-    }
 
     /** A permission expansion (T6.3 "permission paths"): exact and subset grants over read/write paths + network. */
     val grants: ChatFixtures.Folded by lazy {

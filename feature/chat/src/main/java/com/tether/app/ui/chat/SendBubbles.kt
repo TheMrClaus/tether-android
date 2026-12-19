@@ -232,9 +232,13 @@ private val DISMISS_TARGET = 44.dp
 internal fun PendingSendBubble(row: PendingSendRow, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val look = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
     val waiting = row.status == SendStatus.Waiting
-    BubbleBox(look, alignEnd = true, modifier.alpha(if (waiting) 1f else 0.82f).testTag(PENDING_SEND_TAG)) {
+    val base = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
+    // globals.css:11479-11480: a pending send is the sent block with a dashed `lineStrong` edge, `warning` while waiting.
+    val look = BubbleLook(base.maxFraction, base.padding, base.shape, base.background, CssBorder(1.dp, if (waiting) t.warning else t.lineStrong, dashed = true), base.shadows, base.ink, base.style)
+    // A send does not jump sides when it is confirmed: the same full-width, start-aligned block with the "You" stand-in head (studio.css:441).
+    BubbleBox(look, alignEnd = false, modifier.alpha(if (waiting) 1f else 0.82f).testTag(PENDING_SEND_TAG), shrinkToFit = false) {
+        MessageHead { YouLabel() }
         if (row.text.isNotEmpty()) Text(proseText(row.text), style = look.style, color = look.ink)
         // §4.1d B/A.3: one glyph per state (V3 alert in warning, V1 the static Upload, V2 the spinner); the composer strip
         // is the ONE announcer of a pending record, so this line is not a live region.
@@ -281,7 +285,8 @@ private fun FailedSendBubbleBody(row: FailedSend, onDismiss: () -> Unit, onSendA
         if (hadSendAgain && !row.canSendAgain && sendAgainFocused) runCatching { dismissFocus.requestFocus() }
         hadSendAgain = row.canSendAgain
     }
-    BubbleBox(look, alignEnd = true, modifier.testTag(FAILED_SEND_TAG)) {
+    BubbleBox(look, alignEnd = false, modifier.testTag(FAILED_SEND_TAG), shrinkToFit = false) {
+        MessageHead { YouLabel() }
         // The operator's own words stay recoverable: selectable and copyable like every transcript row
         // (the Dismiss key below stays outside the selection, as the notice keys do).
         if (row.text.isNotEmpty()) SelectableRow { Text(proseText(row.text), style = look.style, color = look.ink) }

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -181,12 +182,15 @@ class MessageForkBehaviourTest {
         val opened = mutableListOf<String>()
         val lineage = forkLineageOf(forkOf("t1"), forkedTranscript.projection, listOf(source), ZoneOffset.UTC)
         transcript(lineage) { opened += it }
+        // The taller bubbles (R1/R2 heads) push the band off the first screenful: scroll to each row before asserting it.
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag(FORK_ORIGIN_TAG))
         rule.onNodeWithTag(FORK_ORIGIN_TAG).assertExists()
         rule.onNodeWithText("Forked from ").assertExists()
         rule.onNodeWithText(FORK_ORIGIN_SUB).assertExists()
         rule.onNodeWithText("Dec 7, 13:59").assertExists()
         rule.onNodeWithTag(FORK_ORIGIN_LINK_TAG).performClick()
         assertEquals(listOf("src"), opened)
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag(FORK_DIVIDER_TAG))
         rule.onNodeWithTag(FORK_DIVIDER_TAG).assertExists()
         rule.onNodeWithContentDescription(FORK_DIVIDER_LABEL).assertExists()
     }

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import com.tether.app.ui.components.currentLayoutClass
+import com.tether.app.ui.components.TetherLayoutClass
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,6 +100,7 @@ import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.CssBorder
+import com.tether.app.ui.components.KeyClass
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
@@ -514,8 +517,8 @@ private fun CardSegment(top: Boolean, bottom: Boolean, modifier: Modifier, ring:
         Column(
             modifier
                 .fillMaxWidth()
-                .segmentFocusRing(ring.drawn, top, bottom, 14.dp, t.violet)
-                .framed(top, bottom, 14.dp, t.attentionBorder, fill = t.attentionBg)
+                .segmentFocusRing(ring.drawn, top, bottom, t.css.rMd, t.violet)
+                .framed(top, bottom, t.css.rMd, t.attentionBorder, fill = t.attentionBg)
                 .padding(start = CARD_PADDING, end = CARD_PADDING, top = if (top) CARD_PADDING else 0.dp, bottom = if (bottom) CARD_PADDING else 0.dp),
             content = content,
         )
@@ -710,23 +713,20 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                 sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
             }
 
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = t.css.spaceXs),
-                horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-                verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-            ) {
+            // decision-gate.css:38-44: phone keys are 48dp, each starts at its FULL label width, the row wraps when they do not fit
+            // and only then the keys grow to fill it (`flex: 1 1 auto`); wider they are 32dp at their content width.
+            val phone = currentLayoutClass() == TetherLayoutClass.Phone
+            val gate: @Composable () -> Unit = {
+                val keySize = if (phone) Modifier.heightIn(min = 48.dp) else Modifier.heightIn(min = 32.dp)
                 if (view.choices.isNotEmpty()) {
+                    val firstAllow = view.choices.firstOrNull { it.kind == "allow" }
                     view.choices.forEach { choice ->
                         val pick = pickFor(view, choice, c.local.confirmed, c.subset)
                         TetherKey(
                             // The captured [pick] only draws the key; the tap re-reads the store (F1).
                             onClick = { if (pick != null) c.choose(choice) },
                             // chat-view.tsx:1307-1326: a deny-kind choice is the soft-rose one; the glyph follows the wire `kind`.
-                            classes = when {
-                                choice.permissionGrant != null -> KeyClasses.ButtonPrimary
-                                choice.kind == "deny" -> KeyClasses.ApprovalDeny
-                                else -> KeyClasses.ButtonSecondary
-                            },
+                            classes = approvalChoiceClasses(choice, firstAllow),
                             label = choice.label,
                             icon = when (choice.glyph) {
                                 ChoiceGlyph.Check -> TetherIcons.Check
@@ -736,17 +736,17 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             enabled = c.armed && pick != null,
                             // The web's `title` hover text; spoken with the label here.
                             contentDescription = choice.description?.let { "${choice.label}. $it" },
-                            modifier = Modifier.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-choice"),
+                            modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-choice"),
                         )
                     }
                 } else {
                     TetherKey(
                         onClick = { c.send(null, "allow", null) },
-                        classes = KeyClasses.ButtonPrimary,
-                        label = "Approve",
+                        classes = KeyClasses.ApprovalAllow,
+                        label = "Allow once",
                         icon = TetherIcons.Check,
                         enabled = c.armed,
-                        modifier = Modifier.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-allow"),
+                        modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-allow"),
                     )
                     TetherKey(
                         onClick = { c.send(null, "deny", null) },
@@ -754,14 +754,67 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                         label = "Deny",
                         icon = TetherIcons.Ban,
                         enabled = c.armed,
-                        modifier = Modifier.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-deny"),
+                        modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-deny"),
                     )
                 }
+            }
+            val rowModifier = Modifier.fillMaxWidth().padding(top = t.css.spaceXs)
+            if (phone) {
+                GrowRow(t.css.spaceSm, rowModifier, gate)
+            } else {
+                FlowRow(
+                    rowModifier,
+                    horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                    verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                ) { gate() }
             }
         }
     }
 }
 
+/**
+ * A wrapping row in the web's `flex: 1 1 auto` order: every child is first sized at its full (max-intrinsic) width, a line
+ * breaks when the next child does not fit, and only then the line's spare width is shared equally between its children.
+ */
+@Composable
+private fun GrowRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val g = gap.roundToPx()
+        val limit = constraints.maxWidth
+        val natural = measurables.map { it.maxIntrinsicWidth(Int.MAX_VALUE).coerceAtMost(limit) }
+        val lines = ArrayList<MutableList<Int>>()
+        var used = 0
+        natural.forEachIndexed { i, w ->
+            val line = lines.lastOrNull()
+            if (line != null && used + g + w <= limit) { line += i; used += g + w } else { lines += mutableListOf(i); used = w }
+        }
+        val placeables = arrayOfNulls<androidx.compose.ui.layout.Placeable>(measurables.size)
+        val lineHeights = lines.map { line ->
+            val spare = limit - line.sumOf { natural[it] } - g * (line.size - 1)
+            line.forEachIndexed { n, i ->
+                val w = natural[i] + spare / line.size + if (n == line.lastIndex) spare % line.size else 0
+                placeables[i] = measurables[i].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+            }
+            line.maxOf { placeables[it]!!.height }
+        }
+        layout(limit, lineHeights.sum() + g * (lines.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            lines.forEachIndexed { li, line ->
+                var x = 0
+                line.forEach { i -> placeables[i]!!.placeRelative(x, y); x += placeables[i]!!.width + g }
+                y += lineHeights[li] + g
+            }
+        }
+    }
+}
+
+/** chat-view.tsx:1305-1326: a grant key is the primary key; a deny-kind choice is the soft-rose one, the first allow-kind choice the amber one. */
+internal fun approvalChoiceClasses(choice: ApprovalChoiceView, firstAllow: ApprovalChoiceView?): Set<KeyClass> =
+    (if (choice.permissionGrant != null) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary) + when {
+        choice.kind == "deny" -> setOf(KeyClass.ChatApprovalChoiceDeny)
+        choice === firstAllow -> setOf(KeyClass.ChatApprovalAllow)
+        else -> emptySet()
+    }
 
 /** `.chat-approval-reason` / `.chat-approval-context`: muted 0.8rem/1.5, the value in ink mono 0.76rem. */
 @Composable
@@ -1138,11 +1191,12 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                 modifier
                     .reviewFocusTarget(view.requestId, ring)
                     .fillMaxWidth()
-                    .focusRing(ring.drawn, cardShape(t), t.violet)
+                    .focusRing(ring.drawn, RoundedCornerShape(t.css.rMd), t.violet)
                     .cssSurface(
-                        cardShape(t),
-                        background = t.questionBg,
-                        border = CssBorder(1.dp, t.questionBorder),
+                        // decision-gate.css:46-50: the quiet panel family (R6).
+                        RoundedCornerShape(t.css.rMd),
+                        background = t.css.bgPanel,
+                        border = CssBorder(1.dp, t.css.border),
                         shadows = emptyList(),
                     )
                     .padding(20.dp)
@@ -1159,7 +1213,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                     Column(Modifier.testTag("question-words"), verticalArrangement = Arrangement.spacedBy(t.css.spaceMd)) {
                         Box(Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
-                                Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.questionInk, modifier = Modifier.size(15.dp))
+                                Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.css.inkStrong, modifier = Modifier.size(15.dp))
                                 Text(
                                     "The agent needs your input",
                                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)),
@@ -1515,11 +1569,11 @@ private fun QuestionOption(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(t.radiusSm)
+    val shape = RoundedCornerShape(t.css.rMd)
     val border = when {
         active -> t.violetStrong
         !enabled -> t.lineStrong
-        else -> t.keySide
+        else -> t.css.border
     }
     // The rest / active bevels (--lit-*, --shadow-key, --bevel-pressed) were retired at tether
     // 887c222; all were transparent in Studio, so only the disabled side-wall remains.
@@ -1529,7 +1583,7 @@ private fun QuestionOption(
             .fillMaxWidth()
             .heightIn(min = TetherDimens.touchTargetDp)
             .alpha(if (enabled) 1f else 0.65f)
-            .cssSurface(shape, background = if (active) t.violetWash else t.keyFace, border = CssBorder(1.dp, border), shadows = shadows)
+            .cssSurface(shape, background = if (active) t.violetWash else t.css.bgRaised, border = CssBorder(1.dp, border), shadows = shadows)
             .refuseObscuredTouches(onBlocked)
             .clearsReviewRing()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)

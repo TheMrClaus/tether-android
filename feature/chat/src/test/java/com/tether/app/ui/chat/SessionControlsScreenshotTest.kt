@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -28,7 +30,8 @@ import org.robolectric.annotation.Config
  * this app does not know ("Unknown mode (dontAsk)", warning edge and hint) and the Fast key (I6).
  * The idle Claude row is composer-idle's tablet golden.
  */
-enum class ControlsShot(val id: String) { Sheet("sheet"), Mode("mode"), CodexPanel("codex-panel") }
+/** R7: `model` = the Model view (rows edge to edge, no rule); `search` = a typed query (results directly under the header, no rule). */
+enum class ControlsShot(val id: String) { Sheet("sheet"), Mode("mode"), CodexPanel("codex-panel"), Model("model"), Search("search") }
 
 enum class RowShot(val id: String) { Opencode("opencode-row"), Codex("codex-row"), Unknown("unknown-row") }
 
@@ -67,6 +70,8 @@ private fun AndroidComposeTestRule<*, ComponentActivity>.snapSheet(shot: Control
         ControlsShot.Sheet -> Unit
         ControlsShot.Mode -> { onNodeWithTag("sheet-row-Mode").performClick(); step(700) }
         ControlsShot.CodexPanel -> { onNodeWithTag("sheet-row-Provider controls").performClick(); step(700) }
+        ControlsShot.Model -> { onNodeWithTag("sheet-row-Model").performClick(); step(700) }
+        ControlsShot.Search -> { onNodeWithContentDescription("Search models").performTextInput("opus"); step(700) }
     }
     captureScreenRoboImage("src/test/screenshots/$name/${skin.id}-$size.png", roborazziOptions = exact)
 }

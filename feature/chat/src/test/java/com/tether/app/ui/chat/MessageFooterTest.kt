@@ -56,12 +56,16 @@ class MessageFooterTest {
         rule.waitForIdle()
         val userText = rule.onNodeWithText("Please run the whole suite now.").fetchSemanticsNode().boundsInRoot
         val userTime = rule.onNodeWithText("02:00").fetchSemanticsNode().boundsInRoot
-        assertEquals("user time right edge = bubble content end", px(userText.right), px(userTime.right), 0.5f)
+        val columnBox = rule.onNodeWithTag("message-column").fetchSemanticsNode().boundsInRoot
+        // CHANGED (R1, studio.css:408-413): the user block is full width, so its time sits at the content end: column edge less 1dp border and 12dp padding.
+        assertEquals("user time right edge = bubble content end", px(columnBox.right) - 13f, px(userTime.right), 0.5f)
+        assertTrue("a short message ends well before the content end", px(userTime.right) - px(userText.right) > 40f)
         val agentText = rule.onNodeWithText("Hello").fetchSemanticsNode().boundsInRoot
         val column = rule.onNodeWithTag("message-column").fetchSemanticsNode().boundsInRoot
         val agentTime = rule.onNodeWithText("03:00").fetchSemanticsNode().boundsInRoot
         // CHANGED (was: agent time right edge = text end): a one-word reply's footer sits at the message column's right edge.
-        assertEquals("agent time right edge = message column right edge", px(column.right), px(agentTime.right), 0.5f)
+        // R3: on a phone the footer stops 8dp short of the end (the timeline rail, studio.css:436-439).
+        assertEquals("agent time right edge = message column right edge less the rail inset", px(column.right) - 8f, px(agentTime.right), 0.5f)
         assertTrue("a one-word reply's text ends well before the column edge", px(column.right) - px(agentText.right) > 40f)
         val agentCopy = rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG))[1].fetchSemanticsNode().boundsInRoot
         val userCopy = rule.onAllNodes(hasTestTag(MESSAGE_COPY_TAG))[0].fetchSemanticsNode().boundsInRoot

@@ -44,7 +44,7 @@ import kotlin.math.max
  *    a generic outline falls back to its bounds.
  */
 @Immutable
-data class CssBorder(val width: Dp, val color: Color)
+data class CssBorder(val width: Dp, val color: Color, val dashed: Boolean = false)
 
 fun Modifier.cssSurface(
     shape: Shape,
@@ -109,7 +109,17 @@ fun Modifier.cssSurface(
                     addPath(padding.path())
                 }
                 paint.color = border.color.toArgb()
-                c.drawPath(ring, paint)
+                if (border.dashed) {
+                    // `border: 1px dashed`: a stroked rounded rect on the border's centre line, dash and gap 3x the width.
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = borderPx
+                    paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f * borderPx, 3f * borderPx), 0f)
+                    c.drawPath(box.deflate(borderPx / 2f).path(), paint)
+                    paint.pathEffect = null
+                    paint.style = Paint.Style.FILL
+                } else {
+                    c.drawPath(ring, paint)
+                }
             }
         }
     }

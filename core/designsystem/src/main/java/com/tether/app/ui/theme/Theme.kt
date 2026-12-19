@@ -99,7 +99,7 @@ private fun interopScheme(t: TetherTokens): ColorScheme {
  */
 internal fun materialTypography(t: TetherTypography): Typography = Typography(
     bodyLarge = t.body,
-    bodyMedium = t.chatBody,
+    bodyMedium = t.materialBody,
     titleMedium = t.screenTitle,
     labelLarge = t.keyLabel.style,
 )

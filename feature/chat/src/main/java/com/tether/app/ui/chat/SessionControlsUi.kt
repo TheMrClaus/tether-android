@@ -81,6 +81,8 @@ import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherDialogText
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
+import com.tether.app.ui.components.SheetHeader
+import com.tether.app.ui.components.SheetSearchField
 import com.tether.app.ui.components.TetherSheet
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.hardShadow
@@ -959,16 +961,20 @@ internal fun SessionSettingsSheet(
         title = title,
         onBack = if (view != SheetView.Root) ({ if (canStepBack) view = SheetView.Root else onDismiss() }) else null,
         backLabel = "Back to session settings",
+        cardWidth = 460.dp,
+        header = SheetHeader.Settings,
+        // R7 (session-settings-sheet.tsx:508-520, 546-548): the search lives in the header of every Root view; the one rule shows
+        // on Root with nothing typed; the Model view's rows run edge to edge.
+        headerExtra = if (view == SheetView.Root) ({ SheetSearchField(search, { search = it }, "Search models…", "Search models") }) else null,
+        showDivider = view == SheetView.Root && search.isBlank(),
+        bodyFlush = view == SheetView.Model,
     ) {
         BackHandler(enabled = canStepBack) { view = SheetView.Root }
-        Column(Modifier.fillMaxWidth().padding(t().css.spaceXs), verticalArrangement = Arrangement.spacedBy(t().css.spaceXs)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (view == SheetView.Model) 0.dp else 8.dp)) {
             controlLockCopy(lock)?.let { SheetHint(it, warning = true) }
             when (view) {
                 SheetView.Root -> {
                     val model = controls.model
-                    if (model != null && !controls.codexV2) {
-                        TetherInputWell(value = search, onValueChange = { search = it }, placeholder = "Search models…", singleLine = true, modifier = Modifier.fillMaxWidth())
-                    }
                     if (search.isNotBlank() && model != null) {
                         val q = search.trim().lowercase()
                         val matches = (model.options + model.legacy).filter { it.label.lowercase().contains(q) || it.value.lowercase().contains(q) }

@@ -30,6 +30,12 @@ enum class KeyClass(val css: String) {
 
     /** Only ever rendered inside `.chat-approval-actions`; its rules include that ancestor. */
     ChatApprovalDeny("chat-approval-deny"),
+
+    /** decision-gate.css:22: Allow once, inside the gate card's actions (the amber key). */
+    ChatApprovalAllow("chat-approval-allow"),
+
+    /** decision-gate.css:31: a Codex `kind=deny` choice, inside the gate card's actions. */
+    ChatApprovalChoiceDeny("chat-approval-choice-deny"),
     ChatSend("chat-send"),
     ChatInterrupt("chat-interrupt"),
     EndSession("end-session"),
@@ -54,6 +60,9 @@ object KeyClasses {
 
     /** The explicit approval Deny: `button-secondary chat-approval-deny` (chat-view.tsx:1316). */
     val ApprovalDeny: Set<KeyClass> = setOf(KeyClass.ButtonSecondary, KeyClass.ChatApprovalDeny)
+
+    /** The explicit approval Allow once: `button-primary chat-approval-allow` (chat-view.tsx:1304-1312). */
+    val ApprovalAllow: Set<KeyClass> = setOf(KeyClass.ButtonPrimary, KeyClass.ChatApprovalAllow)
 
     /** Composer Send / Queue: `chat-send` (chat-view.tsx:4470, 4502). */
     val ChatSend: Set<KeyClass> = setOf(KeyClass.ChatSend)
@@ -110,7 +119,7 @@ const val DisabledOpacity: Float = 0.48f
 val StudioKeyRadius: Dp = 999.dp
 
 /** Where a rule was written; studio.css loads after globals.css. */
-enum class CssFile { Globals, Studio }
+enum class CssFile { Globals, Studio, DecisionGate }
 
 /** What a key rule's selector requires beyond its classes. */
 enum class KeyPseudo { None, Active, Disabled, On }
@@ -145,7 +154,11 @@ class KeyRule(
     val declare: KeyComputed.(KeyContext) -> Unit,
 ) {
     val selector: String
-        get() = (if (file == CssFile.Studio) ":root:where(studio) " else ":root ") + classes.joinToString("") { ".${it.css}" } +
+        get() = when (file) {
+            CssFile.Studio -> ":root:where(studio) "
+            CssFile.DecisionGate -> ":root .chat-approval.is-decision-gate .chat-approval-actions "
+            CssFile.Globals -> ":root "
+        } + classes.joinToString("") { ".${it.css}" } +
             when (pseudo) {
                 KeyPseudo.None -> ""
                 KeyPseudo.Active -> ":active:not(:disabled)"
@@ -238,8 +251,19 @@ private val studioFlatDestructive: KeyComputed.(KeyContext) -> Unit = {
     shadows = emptyList()
 }
 
+private val gateDeny: KeyComputed.(KeyContext) -> Unit = { c ->
+    // decision-gate.css:31-41: soft rose, no brick, no transform
+    face = c.t.css.dangerBg
+    ink = c.t.danger
+    border = c.t.danger
+    shadows = emptyList()
+}
+
 private fun g(line: Int, classes: Set<KeyClass>, specificity: Int, pseudo: KeyPseudo = KeyPseudo.None, media: KeyMedia = KeyMedia.All, declare: KeyComputed.(KeyContext) -> Unit) =
     KeyRule(CssFile.Globals, line, classes, specificity, pseudo, media = media, declare = declare)
+
+private fun d(line: Int, classes: Set<KeyClass>, specificity: Int, pseudo: KeyPseudo = KeyPseudo.None, declare: KeyComputed.(KeyContext) -> Unit) =
+    KeyRule(CssFile.DecisionGate, line, classes, specificity, pseudo, declare = declare)
 
 private fun s(line: Int, classes: Set<KeyClass>, specificity: Int, pseudo: KeyPseudo = KeyPseudo.None, declare: KeyComputed.(KeyContext) -> Unit) =
     KeyRule(CssFile.Studio, line, classes, specificity, pseudo, declare = declare)
@@ -248,6 +272,9 @@ private val Primary = setOf(KeyClass.ButtonPrimary)
 private val Secondary = setOf(KeyClass.ButtonSecondary)
 private val Danger = setOf(KeyClass.ButtonPrimary, KeyClass.ButtonDanger)
 private val Deny = setOf(KeyClass.ChatApprovalDeny)
+private val Allow = setOf(KeyClass.ChatApprovalAllow)
+private val ChoiceDeny = setOf(KeyClass.ChatApprovalChoiceDeny)
+private val SendStop = setOf(KeyClass.ChatSend, KeyClass.ChatInterrupt)
 private val Send = setOf(KeyClass.ChatSend)
 private val Interrupt = setOf(KeyClass.ChatInterrupt)
 private val End = setOf(KeyClass.EndSession)
@@ -340,6 +367,9 @@ val KeyRules: List<KeyRule> = listOf(
     s(266, Send, spec(2), declare = studioAccentKey),
     s(267, NewSession, spec(2), declare = studioAccentKey),
     s(277, Secondary, spec(2)) { border = it.t.lineStrong; face = it.t.graphite; ink = it.t.ink },
+    // Delivery L6a (studio.css:282-292): Stop at rest is a NEUTRAL key; the pressed face is the hover face (a touch key has no hover).
+    s(284, SendStop, spec(3)) { border = it.t.lineStrong; face = it.t.keyFace; ink = it.t.ink; shadows = emptyList() },
+    s(290, SendStop, spec(6), KeyPseudo.Active) { face = it.t.keyFaceHover; ink = it.t.white; shadows = emptyList() },
     s(303, NewSession, spec(2)) { face = it.t.css.ctaPlatinumBg; ink = it.t.css.ctaPlatinumInk },
     s(304, NewSession, spec(3), KeyPseudo.Active) { face = it.t.css.ctaPlatinumHover; ink = it.t.css.ctaPlatinumInk; shadows = emptyList() },
     s(389, Attach, spec(3)) { border = Color.Transparent; radius = 9.6.dp; face = it.t.graphiteRaised; shadows = emptyList() }, // .chat-composer-toolbar .chat-attach-btn
@@ -347,6 +377,16 @@ val KeyRules: List<KeyRule> = listOf(
     s(491, Deny, spec(5), KeyPseudo.Active, declare = studioFlatDestructive),
     s(492, Danger, spec(3), declare = studioFlatDestructive),
     s(493, Danger, spec(5), KeyPseudo.Active, declare = studioFlatDestructive),
+
+    // ── decision-gate.css (loads after studio.css; every selector sits under `.chat-approval.is-decision-gate .chat-approval-actions`) ──
+    d(22, Allow, spec(5)) { face = it.t.css.waitSolid; ink = it.t.css.waitInk; border = Color.Transparent },
+    d(31, Deny, spec(5), declare = gateDeny),
+    d(31, ChoiceDeny, spec(5), declare = gateDeny),
+    d(33, Deny, spec(7), KeyPseudo.Active, declare = gateDeny),
+    d(33, ChoiceDeny, spec(7), KeyPseudo.Active, declare = gateDeny),
+    d(41, Allow, spec(5, 1), KeyPseudo.Disabled) { alpha = 0.55f },
+    d(41, Deny, spec(5, 1), KeyPseudo.Disabled) { alpha = 0.55f },
+    d(41, ChoiceDeny, spec(5, 1), KeyPseudo.Disabled) { alpha = 0.55f },
 )
 
 /** The rules that apply to [classes] in [state] for this skin, in cascade (application) order. */

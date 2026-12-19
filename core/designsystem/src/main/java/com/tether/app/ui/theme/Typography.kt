@@ -43,8 +43,11 @@ class TetherTypography internal constructor(val skin: TetherSkin) {
     /** `body` — globals.css:609-610: 1rem, weight 400 (initial), line-height normal. */
     val body: TextStyle = uiRole(1f, 400)
 
-    /** Chat bubble text (`.chat-bubble`): 0.9rem on phones (studio.css:455), line-height 1.8 (studio.css:372). */
-    val chatBody: TextStyle = uiRole(0.9f, 400, lineHeight = 1.8f)
+    /** Chat bubble text (`.chat-bubble`): 0.875rem / 1.55 / 400 at every width (studio.css:408, 420, 671). */
+    val chatBody: TextStyle = uiRole(0.875f, 400, lineHeight = 1.55f)
+
+    /** Material3's `bodyMedium` (dialogs, snackbars): the pre-L3 chat body, kept so the bubble type change moves no other surface. */
+    val materialBody: TextStyle = uiRole(0.9f, 400, lineHeight = 1.8f)
 
     /**
      * The composer textarea (`.chat-input`): `.chat-composer-well .chat-input:focus` 0.925rem / 1.6
@@ -89,10 +92,9 @@ class TetherTypography internal constructor(val skin: TetherSkin) {
     val codeInline: SpanStyle = SpanStyle(fontFamily = mono, fontSize = 0.85.em)
 
     /**
-     * A message send-time (`.chat-msg-time`, globals.css:4856-4863): tabular figures, 0.64rem in
-     * `--font-ui` (studio.css:375); line-height inherited from the bubble.
+     * A message send-time (`.chat-msg-time`, studio.css:422, 431-432): mono 600 11px, tabular figures, line-height 1.2.
      */
-    val timestamp: TextStyle = uiRole(0.64f, 400, lineHeight = 1.8f, tabular = true)
+    val timestamp: TextStyle = monoRole(0.6875f, 600, lineHeight = 1.2f, tabular = true)
 
     /**
      * A headline figure (`.usage-totals strong`): mono 1.35rem (globals.css:11748), 640, -0.01em,

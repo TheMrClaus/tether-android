@@ -11,6 +11,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -152,9 +155,18 @@ class MidBandComposerRowsTest {
         assertTrue("the rail docks at the right edge: ${dp(rail.right)} of $window", dp(rail.right) > window - 2f)
         assertTrue("and is not on the left: ${dp(rail.left)}", dp(rail.left) > window / 2f)
         // C2: the reply's paragraph starts 48 dp in and ends 32 dp short of the right edge; the rail overlays that 32.
-        val reply = rule.onNode(hasText("A reply that is long enough", substring = true)).fetchSemanticsNode().boundsInRoot
-        near("transcript content left", 48.0, dp(reply.left), 0.75)
-        near("transcript content right (the rail overlays the 32)", (window - 32f).toDouble(), dp(reply.right), 0.75)
+        // R1/R2: the bubbles grew (heads, full-width user block), so the long reply's own text node is no longer the measured one.
+        // The user block's "You" starts 48 + 1 (edge) + 16 (padding, off the phone) in; the block's time ends 32 + 17 short of the right edge.
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndex(0)
+        rule.waitForIdle()
+        val who = rule.onNodeWithTag(MESSAGE_YOU_TAG).fetchSemanticsNode().boundsInRoot
+        near("transcript content left (You at 48 + 1dp edge + 16dp padding off the phone)", 65.0, dp(who.left), 0.75)
+        // Scroll the list's end into view; the agent's time is the placed time label with the greatest right edge.
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndex(1)
+        rule.waitForIdle()
+        val time = rule.onAllNodes(hasTestTag(MESSAGE_TIME_TAG)).fetchSemanticsNodes().map { it.boundsInRoot }.maxByOrNull { it.right }!!
+        near("transcript content right (the rail overlays the 32; the user block ends 1dp edge + 16dp padding short)", (window - 32f - 17f).toDouble(), dp(time.right), 0.75)
+        val reply = time
         assertTrue("the rail overlays the right padding", dp(rail.left) < dp(reply.right))
         golden("mid-band-chat", "chat-rail-right-w914dp-h411dp-420dpi")
     }
