@@ -690,7 +690,7 @@ class TranscriptBidiBehaviourTest {
     // ---- every selectable row ----------------------------------------------------------------
 
     /** The kinds that are never selectable (single-control rows): everything else must be in a walk. */
-    private val notSelectable = setOf("LoadEarlier", "ToolGroup", "BgCommand")
+    private val notSelectable = setOf("LoadEarlier", "ToolGroup", "BgCommand", "RestartLive")
 
     /** ta-coik.22: the cards and notices, selectable as on the web; walked by [noSelectableCardOrNoticeDrawsRawControlsOrAForgedToken]. */
     private val cardKinds = setOf("Approval", "Question", "ProviderNotice", "Compaction", "SessionNotice", "RateLimit", "Proposal")

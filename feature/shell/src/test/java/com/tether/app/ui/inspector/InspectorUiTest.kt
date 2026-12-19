@@ -225,7 +225,7 @@ open class InspectorUiTest {
         }
         rule.onNodeWithTag(InspectorTags.RunUsage).assertDoesNotExist()
         rule.onAllNodesWithTag(InspectorTags.RunRow)[1].performScrollTo().performClick()
-        assertEquals(runs[1].runId, selected)
+        assertEquals("the band lists running runs first: row 1 is the second running run", runs[6].runId, selected)
         rule.onAllNodesWithTag(InspectorTags.RunRow)[1].assertIsSelected()
         rule.onNodeWithTag(InspectorTags.RunUsage).assertExists()
         rule.onNodeWithTag(InspectorTags.SessionDivider).assertExists()

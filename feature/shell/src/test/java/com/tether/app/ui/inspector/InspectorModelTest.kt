@@ -291,10 +291,11 @@ class InspectorModelTest {
             row.effort?.let { "${it.text.text} ${it.note}" } ?: "effort not set",
         )
         assertEquals(listOf("Maker: ta-895 port", "running", "63.2M tok", "claude-opus-5-5", "high declared"), line(band.rows[0]))
-        assertEquals(listOf("Verify ta-895", "done", "3.6M tok", "claude-opus-5-5", "low declared"), line(band.rows[1]))
-        assertEquals(listOf("Maker: ta-ceo defaults", "done", "25.2M tok", "claude-opus-5-5", "medium declared"), line(band.rows[3]))
+        assertEquals(listOf("Verify ta-895", "done", "3.6M tok", "claude-opus-5-5", "low declared"), line(band.rows[2]))
+        assertEquals(listOf("Maker: ta-ceo defaults", "done", "25.2M tok", "claude-opus-5-5", "medium declared"), line(band.rows[4]))
+        // The band lists running runs first (R1, background-band-model.ts): the second running run is row 1.
         // An explicit Agent-call effort beats the declaration and says "asked".
-        assertEquals(listOf("Maker: ta-lx3 tether", "running", "9.4M tok", "claude-opus-5-5", "high asked"), line(band.rows[6]))
+        assertEquals(listOf("Maker: ta-lx3 tether", "running", "9.4M tok", "claude-opus-5-5", "high asked"), line(band.rows[1]))
         assertEquals(RunSetting.SERVED, band.rows[0].model!!.source)
         assertNull("every run's tokens were captured", band.partialNote)
 
@@ -389,8 +390,9 @@ class InspectorModelTest {
         val runs = com.tether.app.ui.chat.collectSubagentRuns(st.obj)
         val old = InspectorBoards.Reference.session(InspectorBoards.Reference.metrics.copy(subagentDefaults = null))
         val rows = inspectorModel(old, InspectorBoards.Reference.providers, st, runs, null, InspectorReplies(), InspectorBoards.env).subagents!!.rows
+        val ordered = com.tether.app.protocol.helpers.BackgroundWork.orderBandRuns(runs) { it.status == com.tether.app.ui.chat.RUN_RUNNING }
         rows.forEachIndexed { i, row ->
-            if (row.effort == null) assertEquals(effortMissingReason(runs[i].agentType), row.effortMissingReason) else assertNull(row.effortMissingReason)
+            if (row.effort == null) assertEquals(effortMissingReason(ordered[i].agentType), row.effortMissingReason) else assertNull(row.effortMissingReason)
         }
         assertTrue("some run has no effort reading", rows.any { it.effort == null })
         assertTrue("some run has one", rows.any { it.effort != null })
@@ -403,8 +405,8 @@ class InspectorModelTest {
         val runs = com.tether.app.ui.chat.collectSubagentRuns(st.obj)
         val codex = InspectorBoards.Reference.session(InspectorBoards.Reference.metrics).copy(provider = "codex")
         val m = inspectorModel(codex, InspectorBoards.Reference.providers, st, runs, null, InspectorReplies(), InspectorBoards.env)
-        assertNull(m.subagents!!.rows[1].effort)
-        assertEquals(RunSetting.REQUESTED, m.subagents!!.rows[6].effort!!.source)
+        assertNull(m.subagents!!.rows[2].effort)
+        assertEquals(RunSetting.REQUESTED, m.subagents!!.rows[1].effort!!.source)
     }
 
     /** An older server sends no subagentDefaults: every row says "effort not set" unless asked. */
@@ -414,7 +416,7 @@ class InspectorModelTest {
         val runs = com.tether.app.ui.chat.collectSubagentRuns(st.obj)
         val old = InspectorBoards.Reference.session(InspectorBoards.Reference.metrics.copy(subagentDefaults = null))
         val m = inspectorModel(old, InspectorBoards.Reference.providers, st, runs, null, InspectorReplies(), InspectorBoards.env)
-        assertEquals(listOf(6), m.subagents!!.rows.mapIndexedNotNull { i, r -> if (r.effort != null) i else null })
+        assertEquals(listOf(1), m.subagents!!.rows.mapIndexedNotNull { i, r -> if (r.effort != null) i else null })
     }
 
     @Test
