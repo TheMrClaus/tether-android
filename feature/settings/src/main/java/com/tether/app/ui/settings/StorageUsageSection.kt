@@ -120,7 +120,7 @@ class StorageUsageController(
 internal fun StorageUsageSection(devices: DevicesBinding, narrow: Boolean, active: Boolean = true) {
     val c = devices.controller?.takeIf { it.origin != null } ?: return
     val scope = rememberCoroutineScope()
-    val controller = remember(c) { StorageUsageController(c.source, c.origin, scope) }
+    val controller = remember(c) { StorageUsageController(c.source, c.origin, scope, devices.now) }
     // The web mounts the report on the Server & integrations page only and measures on every entry (the page stays composed here, so `active` stands for that).
     LaunchedEffect(controller, active) {
         if (!active) return@LaunchedEffect
