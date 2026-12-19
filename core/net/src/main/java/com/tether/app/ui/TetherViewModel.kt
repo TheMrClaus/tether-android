@@ -338,6 +338,16 @@ class TetherViewModel(
         return true
     }
 
+    /** W110 U2 (use-tether.ts forkAgain): re-arm the failed fork [sessionId] itself. False when not sent (a server below 183, no link). */
+    fun forkAgain(sessionId: String): Boolean = client.forkAgain(sessionId)
+
+    /** W110 U3: the side chat of the session on screen (memory only, like the web's component state). */
+    val sideChat = com.tether.app.ui.SideChatModel(client)
+
+    init {
+        viewModelScope.launch { client.sideChatReply.collect { sideChat.onReply(it) } }
+    }
+
     private val _composerInserts = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /**

@@ -50,4 +50,18 @@ class ProtocolV183ForkWireTest {
         assertTrue(with.capabilities!!.fork)
         assertFalse(without.capabilities!!.fork)
     }
+
+    @Test fun theSideChatAndForkAgainFramesCarryTheWebsKeysOnly() {
+        val frames = listOf(
+            ClientMessage.SideChatOpen("s1", "r1") to """{"type":"side-chat-open","sessionId":"s1","requestId":"r1"}""",
+            ClientMessage.SideChatKeep("c1") to """{"type":"side-chat-keep","sessionId":"c1"}""",
+            ClientMessage.SideChatClose("c1") to """{"type":"side-chat-close","sessionId":"c1"}""",
+            ClientMessage.SessionForkAgain("f1") to """{"type":"session-fork-again","sessionId":"f1"}""",
+        )
+        for ((message, json) in frames) {
+            assertEquals(json, message.encode())
+            assertEquals(message, ClientMessage.decode(message.toJsonObject()).getOrThrow())
+            assertTrue((message.toJsonObject()["type"] as JsonPrimitive).content in ClientMessage.TYPES)
+        }
+    }
 }

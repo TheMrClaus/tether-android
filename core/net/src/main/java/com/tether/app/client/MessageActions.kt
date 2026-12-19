@@ -17,13 +17,35 @@ fun messageContextSupported(serverProtocol: Int?): Boolean = serverProtocol != n
 /** Fork from here rides the same protocol bump as Reply. */
 fun forkSupported(serverProtocol: Int?): Boolean = messageContextSupported(serverProtocol)
 
-/** The composer's Reply chip: the agent message it answers ([text] is its stored text, bounded) and the one-line [excerpt]. */
-data class ReplyChip(val turnId: String, val blockId: String, val text: String) {
+/** Which kind of context a composer chip sends (reply-excerpt.ts :6; chat-view.tsx :2159, :3939-3942). */
+enum class ChipKind { Reply, Selection }
+
+/**
+ * The composer's context chip: the agent message it answers ([text] is its stored text, bounded) and the one-line [excerpt].
+ * A [ChipKind.Selection] chip (the side chat's "Asking about") may carry empty [turnId] / [blockId] (= none) and names the
+ * session it was selected in ([sourceSessionId]).
+ */
+data class ReplyChip(
+    val turnId: String,
+    val blockId: String,
+    val text: String,
+    val kind: ChipKind = ChipKind.Reply,
+    val sourceSessionId: String? = null,
+) {
     val excerpt: String get() = ReplyExcerpt.chip(text)
 
-    /** The wire context of a send from [sessionId] (chat-view.tsx f9ac19b4 :3893-3898, `kind: "reply"`). */
-    fun context(sessionId: String): MessageContext =
-        MessageContext("reply", ReplyExcerpt.contextText(text), sourceSessionId = sessionId, sourceTurnId = turnId, sourceBlockId = blockId)
+    /** The wire context of a send from [sessionId] (chat-view.tsx f9ac19b4 :3893-3898; selection: ids only when BOTH are set). */
+    fun context(sessionId: String): MessageContext = when (kind) {
+        ChipKind.Reply ->
+            MessageContext("reply", ReplyExcerpt.contextText(text), sourceSessionId = sessionId, sourceTurnId = turnId, sourceBlockId = blockId)
+        ChipKind.Selection -> {
+            val ids = turnId.isNotEmpty() && blockId.isNotEmpty()
+            MessageContext(
+                "selection", ReplyExcerpt.contextText(text), sourceSessionId = sourceSessionId ?: sessionId,
+                sourceTurnId = if (ids) turnId else null, sourceBlockId = if (ids) blockId else null,
+            )
+        }
+    }
 }
 
 object ReplyExcerpt {
@@ -140,7 +162,7 @@ object ForkActions {
         "fork_preparing" to "the fork is still being prepared. Try again in a moment.",
         "fork_unavailable" to "the fork could not be created. Try again in a moment.",
         "fork_unsupported" to "this engine cannot fork a conversation.",
-        "fork_failed" to "the engine refused to make this fork. Use the message's Fork key to retry it, or start a new session.",
+        "fork_failed" to "the engine refused to make this fork. Use Fork again to retry it, or start a new session.",
         "grade_refused" to "this sign-in may not fork a session with these settings.",
     )
 
@@ -152,7 +174,35 @@ object ForkActions {
         val text = serverMessage?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
         return "Could not fork: ${text.ifEmpty { "the fork could not be created." }}"
     }
+
+    /** sideChatErrorText (fork-actions.ts :101-103): a refused side-chat-open, same reasons as a fork. */
+    fun sideChatErrorText(code: String?, serverMessage: String?): String =
+        errorText(code, serverMessage).replaceFirst("Could not fork: ", "Could not start the side chat: ")
+
+    /** forkFailedText (fork-actions.ts :106-109): the failed fork's composer notice (the row's forkFailed.reason). */
+    fun forkFailedText(reason: String?): String {
+        val why = reason?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        return if (why.isNotEmpty()) "This fork could not be made: $why" else "This fork could not be made."
+    }
+
+    /**
+     * use-tether.ts :1860-1863: a fork-code `error` with no requestId (Fork again, Keep, Close refusals) reads as the plain fork
+     * sentence; `fork_failed` / `fork_preparing` (a refused send) keep the server's own sentence, which names the fork's reason.
+     */
+    fun readsAsForkSentence(code: String?): Boolean = isForkErrorCode(code) && code != "fork_failed" && code != "fork_preparing"
 }
+
+/**
+ * W110 U3 (use-tether.ts SideChatReply): the answer to this device's `side-chat-open` [requestId] from [sourceId]: the side chat's
+ * [sessionId] (also for a reused one), else the [error] sentence.
+ */
+data class SideChatReply(val requestId: String, val sourceId: String, val sessionId: String?, val error: String?)
+
+/** use-tether.ts :1074: an Ask that could not be sent. */
+const val SIDE_CHAT_LINK_DOWN = "Could not start the side chat: the secure link is down. Try again."
+
+/** use-tether.ts :1890: an open in flight when the link dropped (the side chat may still have been made; Try again reuses it). */
+const val SIDE_CHAT_LINK_DROPPED = "Could not start the side chat: the secure link dropped. Try again."
 
 /** W110 (use-tether.ts f9ac19b4 ForkRequest): this device's fork in flight, from [sessionId] through turn [turnId]. */
 data class ForkRequest(val sessionId: String, val turnId: String, val requestId: String)

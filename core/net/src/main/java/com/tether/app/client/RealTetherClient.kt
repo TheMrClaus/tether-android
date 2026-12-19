@@ -3741,6 +3741,7 @@ class RealTetherClient(
         }
         connectionState.value = ConnectionState.Disconnected
         failForkOnLinkLoss()
+        failSideChatsOnLinkLoss()
         trace.mark(if (immediate) "socket-lost reconnect-now" else "socket-lost backoff")
         if (immediate) scheduleReconnect(delayMs = 0) else scheduleReconnect()
     }
@@ -3759,6 +3760,12 @@ class RealTetherClient(
             is ServerMessage.Pong -> Unit
             is ServerMessage.Created -> ifCurrent(webSocket) {
                 upsertSessionLocked(message.session)
+                // W110 U3 (use-tether.ts :1257-1264): a side chat opens in its panel; the main view does not move to it.
+                val sideChatSource = message.requestId?.let { sideChatRequests.remove(it) }
+                if (message.requestId != null && sideChatSource != null) {
+                    sideChatReplyFlow.value = SideChatReply(message.requestId!!, sideChatSource, message.session.id, null)
+                    return@ifCurrent
+                }
                 createdSeq += 1
                 // ta-2ew (R1): stamped with the server this socket was opened for, now, with the frame.
                 val reply = CreatedReply(message.session, createdSeq, message.requestId, epoch, socketOrigin)
@@ -3856,6 +3863,12 @@ class RealTetherClient(
             }
             is ServerMessage.ErrorFrame -> {
                 // W110 (use-tether.ts :1777-1785): a refused `session-fork` echoes its requestId; the confirmation shows it, nothing else.
+                // W110 U3 (use-tether.ts :1789-1795): a refused `side-chat-open` echoes its requestId; the panel shows it, nothing else does.
+                val sideChatSource = message.requestId?.let { sideChatRequests.remove(it) }
+                if (message.requestId != null && sideChatSource != null) {
+                    sideChatReplyFlow.value = SideChatReply(message.requestId!!, sideChatSource, null, ForkActions.sideChatErrorText(message.code, message.message))
+                    return
+                }
                 if (takeForkRefusal(message)) return
                 // v154: `supervisor_down` naming a pending send / queue-add is FINAL for it: failed at once, text
                 // kept, never redelivered (the record leaves the store and its key is tombstoned).
@@ -3883,7 +3896,10 @@ class RealTetherClient(
                         handoverRefusalsFlow.tryEmit(Unit)
                     }
                     HandoverRoute.Composer -> handoverRefusalsFlow.tryEmit(Unit)
-                    null -> {
+                    // use-tether.ts :1860-1863: a refused Fork again / keep / close (no requestId) reads as the plain fork sentence.
+                    null -> if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
+                        emitServerErrorIfCurrent(webSocket, ForkActions.errorText(message.code, message.message))
+                    } else {
                         val reading = Handover.readError(message.message, handoverRequestedAt, clock(), Handover.v151(serverProtocolVersionState.value))
                         if (emitServerErrorIfCurrent(webSocket, reading.text) && reading.refusal) handoverRefusalsFlow.tryEmit(Unit)
                     }
@@ -6721,6 +6737,38 @@ class RealTetherClient(
     }
 
     @Synchronized private fun nextForkRefusalSeq(): Long = ++forkRefusalSeq
+
+    // W110 U2/U3 (use-tether.ts :2587-2597): Fork again, and the side chat frames (all gated on protocol >= 183).
+    private val sideChatRequests = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val sideChatReplyFlow = MutableStateFlow<SideChatReply?>(null)
+    override val sideChatReply: StateFlow<SideChatReply?> = sideChatReplyFlow
+    internal var sideChatRequestIds: () -> String = { UUID.randomUUID().toString() }
+
+    override fun forkAgain(sessionId: String): Boolean =
+        forkSupported(serverProtocolVersionState.value) && sendFrame(ClientMessage.SessionForkAgain(sessionId))
+
+    override fun openSideChat(sourceId: String): String? {
+        if (!forkSupported(serverProtocolVersionState.value)) return null
+        val requestId = sideChatRequestIds()
+        sideChatRequests[requestId] = sourceId
+        if (sendFrame(ClientMessage.SideChatOpen(sourceId, requestId))) return requestId
+        sideChatRequests.remove(requestId)
+        return null
+    }
+
+    override fun keepSideChat(sessionId: String): Boolean =
+        forkSupported(serverProtocolVersionState.value) && sendFrame(ClientMessage.SideChatKeep(sessionId))
+
+    override fun closeSideChat(sessionId: String): Boolean =
+        forkSupported(serverProtocolVersionState.value) && sendFrame(ClientMessage.SideChatClose(sessionId))
+
+    /** use-tether.ts :1888-1893: an open in flight loses its `created` with the link; Try again reuses the side chat. */
+    private fun failSideChatsOnLinkLoss() {
+        for ((requestId, sourceId) in sideChatRequests.entries.toList()) {
+            sideChatReplyFlow.value = SideChatReply(requestId, sourceId, null, SIDE_CHAT_LINK_DROPPED)
+        }
+        sideChatRequests.clear()
+    }
 
     /** True when [requestId] was a proposal frame's: its refusal is kept on the proposal's local state, nothing else shows it. */
     private fun takeProposalRefusal(requestId: String, message: String): Boolean {

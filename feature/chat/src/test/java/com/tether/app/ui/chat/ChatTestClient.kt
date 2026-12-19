@@ -161,6 +161,12 @@ class ChatTestClient : TetherClient {
         return interruptResult
     }
 
+    /** L4a R2: the server protocol the chat reads (183+ shows Fork again) and every Fork again the UI sent, by session id. */
+    val protocol = MutableStateFlow<Int?>(null)
+    override val serverProtocolVersion: StateFlow<Int?> get() = protocol
+    val forkAgains = java.util.concurrent.CopyOnWriteArrayList<String>()
+    override fun forkAgain(sessionId: String): Boolean { forkAgains += sessionId; return true }
+
     /** T6.6 r3: every notice dismissal the UI asked for (`<session>:<key>@<origin>`), NOT de-duplicated. */
     val dismissCalls = java.util.concurrent.CopyOnWriteArrayList<String>()
     override fun dismissNotice(sessionId: String, dismissKey: String, expectedOrigin: String?): com.tether.app.client.NoticeResult {
