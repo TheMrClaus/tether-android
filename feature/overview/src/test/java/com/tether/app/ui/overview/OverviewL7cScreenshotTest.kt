@@ -6,7 +6,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -55,16 +56,15 @@ enum class OverviewL7cShot(
     DialogCustom("client-ip-dialog-custom", ClientIpFixtures.withConsole(ClientIpFixtures.ask), dialog = true, script = { r ->
         r.onNodeWithTag(ClientIpTags.Answer).performClick()
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
-        r.onNodeWithTag(ClientIpTags.choice("custom")).performScrollTo().performClick()
+        r.onNodeWithTag(ClientIpTags.choice("custom")).performSemanticsAction(SemanticsActions.OnClick)
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
-        r.onNodeWithTag(ClientIpTags.Header).performScrollTo()
     }),
     DialogDetails("client-ip-dialog-details", ClientIpFixtures.withConsole(ClientIpFixtures.ask), dialog = true, script = { r ->
         r.onNodeWithTag(ClientIpTags.Answer).performClick()
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
-        r.onNodeWithTag(ClientIpTags.choice("nginx")).performScrollTo().performClick()
+        r.onNodeWithTag(ClientIpTags.choice("nginx")).performSemanticsAction(SemanticsActions.OnClick)
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
-        r.onNodeWithTag(ClientIpTags.Details).performScrollTo().performClick()
+        r.onNodeWithTag(ClientIpTags.Details).performSemanticsAction(SemanticsActions.OnClick)
     }),
 }
 
