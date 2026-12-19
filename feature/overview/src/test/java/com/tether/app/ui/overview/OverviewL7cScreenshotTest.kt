@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -58,6 +59,7 @@ enum class OverviewL7cShot(
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
         r.onNodeWithTag(ClientIpTags.choice("custom")).performSemanticsAction(SemanticsActions.OnClick)
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
+        r.mainClock.autoAdvance = true; r.onNodeWithTag(ClientIpTags.Header).performScrollTo(); r.mainClock.autoAdvance = false
     }),
     DialogDetails("client-ip-dialog-details", ClientIpFixtures.withConsole(ClientIpFixtures.ask), dialog = true, script = { r ->
         r.onNodeWithTag(ClientIpTags.Answer).performClick()
@@ -65,6 +67,8 @@ enum class OverviewL7cShot(
         r.onNodeWithTag(ClientIpTags.choice("nginx")).performSemanticsAction(SemanticsActions.OnClick)
         r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
         r.onNodeWithTag(ClientIpTags.Details).performSemanticsAction(SemanticsActions.OnClick)
+        r.mainClock.advanceTimeBy(100); r.onAllNodes(isRoot()).fetchSemanticsNodes(); r.mainClock.advanceTimeByFrame()
+        r.mainClock.autoAdvance = true; r.onNodeWithTag(ClientIpTags.DetailsBody).performScrollTo(); r.mainClock.autoAdvance = false
     }),
 }
 

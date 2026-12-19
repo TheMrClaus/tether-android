@@ -602,12 +602,14 @@ private fun PendingPanel(
                     PendingItem(item, now, onReview, identityOf(item.sessionId))
                 }
                 consoleItems.forEach { item ->
-                    if (!first) AttentionDivider()
-                    first = false
-                    if (item.kind == "client_ip_ask") {
-                        ClientIpAskItem(item, actions.onUpdateServerSettings, focus)
-                    } else {
-                        ClientIpWarningItem(item, now, actions.onOpenClientIpSettings)
+                    androidx.compose.runtime.key(item.id) {
+                        if (!first) AttentionDivider()
+                        first = false
+                        if (item.kind == "client_ip_ask") {
+                            ClientIpAskItem(item, actions.onUpdateServerSettings, focus)
+                        } else {
+                            ClientIpWarningItem(item, now, actions.onOpenClientIpSettings)
+                        }
                     }
                 }
             }

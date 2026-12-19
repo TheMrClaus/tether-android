@@ -62,6 +62,10 @@ fun OverviewHost(
         announced = OverviewPresentation.panelKeys(panel)
     }
 
+    // The origin the shown data was received from: a write goes there, or nowhere when the server has since changed.
+    val dataOrigin = remember(state.data) { com.tether.app.client.serverOrigin(server) }
+    val currentOrigin = com.tether.app.client.serverOrigin(server)
+
     OverviewScreen(
         state = state,
         connected = connection == ConnectionState.Connected,
@@ -74,10 +78,15 @@ fun OverviewHost(
         onPage = { page = it },
         now = rememberTickingNow(),
         actions = actions.copy(
-            onUpdateServerSettings = { patch -> com.tether.app.client.serverOrigin(server)?.let { client.setServerSettings(patch, it) } ?: false },
+            onUpdateServerSettings = { patch -> OverviewWriteOrigin.resolve(dataOrigin, currentOrigin)?.let { client.setServerSettings(patch, it) } ?: false },
         ),
         modifier = modifier,
         announcement = announcement,
         hostUsage = hostUsage,
     )
+}
+
+/** Which origin an Overview write may go to: the one the shown data came from, and only while it is still the current one. */
+internal object OverviewWriteOrigin {
+    fun resolve(captured: String?, current: String?): String? = if (captured != null && captured == current) captured else null
 }

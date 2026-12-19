@@ -88,6 +88,18 @@ class ClientIpItemsTest {
         rule.onNodeWithTag(ClientIpTags.Answer).assertIsNotEnabled()
     }
 
+    @Test fun theSkipKeyIsDimmedToTheWebsDisabledOpacityOnlyWhileBusy() {
+        assertEquals(0.48f, skipAlpha(true))
+        assertEquals(1f, skipAlpha(false))
+    }
+
+    @Test fun anOverviewWriteGoesOnlyToTheOriginTheDataCameFrom() {
+        assertEquals("https://a.test", OverviewWriteOrigin.resolve("https://a.test", "https://a.test"))
+        assertEquals(null, OverviewWriteOrigin.resolve("https://a.test", "https://b.test"))
+        assertEquals(null, OverviewWriteOrigin.resolve(null, "https://b.test"))
+        assertEquals(null, OverviewWriteOrigin.resolve("https://a.test", null))
+    }
+
     @Test fun nothingIsSentWhenTheItemArrivesOrTheDialogOpens() {
         show(ClientIpFixtures.withConsole(ClientIpFixtures.askConfirm))
         assertTrue(sent.isEmpty())

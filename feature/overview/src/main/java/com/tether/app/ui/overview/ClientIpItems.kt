@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -100,6 +101,9 @@ internal class OverviewFocus(val scope: CoroutineScope) {
 }
 
 private enum class Busy { Skip, Save }
+
+/** The disabled Skip is dimmed like the web's `button:disabled { opacity: 0.48 }` (globals.css:88-92) while a write is in flight. */
+internal fun skipAlpha(busy: Boolean): Float = if (busy) 0.48f else 1f
 
 private class Awaiting {
     var awaiting = false
@@ -177,6 +181,7 @@ internal fun ClientIpAskItem(item: OverviewConsoleItem, onUpdate: (JsonObject) -
             Box(
                 Modifier
                     .testTag(ClientIpTags.Skip)
+                    .alpha(skipAlpha(busy != null))
                     .heightIn(min = TetherDimens.touchTargetDp)
                     .widthIn(min = TetherDimens.touchTargetDp)
                     .clickable(enabled = busy == null, role = Role.Button) { send(Busy.Skip, ClientIpModel.skipPatch()) }
