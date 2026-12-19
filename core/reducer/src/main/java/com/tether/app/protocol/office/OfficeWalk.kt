@@ -167,10 +167,35 @@ data class WalkCharacter(
     val tile: Tile? = null,
     val path: List<Tile>? = null,
     val facing: String? = null,
+    // The rest of the placed character (office-walk.ts spreads `...c`): carried untouched so a walked room hands the engine the whole character
+    // and the reducer's rebuild keeps it (ta: L8b-core2). Absent from the walk-only vectors.
+    val harness: String? = null,
+    val account: String? = null,
+    val title: String? = null,
+    val attention: String? = null,
+    val excerpt: String? = null,
+    val source: String? = null,
+    val turnStartedAt: Double? = null,
+    val extraRunning: Int? = null,
+    val pod: String? = null,
 )
 
+/** The walk input room: its placed characters and layout, and (not serialized) the room's own head (label, state, counts ...) the web's `{ ...built }` spread carries. */
 @Serializable
-data class WalkRoom(val characters: List<WalkCharacter>, val layout: OfficeLayout)
+data class WalkRoom(val characters: List<WalkCharacter>, val layout: OfficeLayout, @kotlinx.serialization.Transient val head: OfficeRoom? = null)
+
+fun OfficePlacedCharacter.toWalk() = WalkCharacter(
+    c.id, c.role, c.parent, c.status, c.pose, c.icon, c.readySince, c.startedAt, c.endedAt, tile, null, null,
+    c.harness, c.account, c.title, c.attention, c.excerpt, c.source, c.turnStartedAt, c.extraRunning, pod,
+)
+
+fun WalkCharacter.toPlaced() = OfficePlacedCharacter(
+    OfficeCharacter(
+        id, role, parent, harness ?: "", account, title ?: "", status, pose, icon, attention, excerpt, source, readySince, startedAt, endedAt,
+        turnStartedAt, extraRunning,
+    ),
+    tile, pod,
+)
 
 /** A drawn character: [index] is its place in the room's `characters`; the rest replaces the character's tile/offset/alpha/pose/facing/icon/path. */
 data class WalkedCharacter(

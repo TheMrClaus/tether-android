@@ -261,15 +261,26 @@ private fun engineCharacters(room: OfficeBuiltRoom, dark: Boolean): List<EngineC
     room.characters.mapNotNull { p -> p.tile?.let { engineCharacter(p.c, it, p.pod, p.c.pose, p.c.icon, dark) } }
 
 /**
- * office-view.ts:304 (M-4): a walked room as the engine's input. [source] is the room's `built.characters` (the walk's characters keep only what it reads; the
- * rest of each one, harness, account and pod, comes from the character at the walked one's `index`).
+ * office-view.ts:304 (M-4): a walked room as the engine's input. The walked character carries the whole placed character (`src`, harness, account, pod
+ * and the rest), the walk's own tile, offset, alpha, pose, icon, facing and path replace theirs.
  */
-fun officeEngineRoom(view: EngineRoom, walked: WalkedRoom, source: List<OfficePlacedCharacter>, dark: Boolean): EngineRoom {
+fun officeEngineRoom(view: EngineRoom, walked: WalkedRoom, dark: Boolean): EngineRoom {
     val characters = walked.characters.map { w ->
-        val p = source[w.index]
+        val p = w.src.toPlaced()
         engineCharacter(p.c, w.tile, p.pod, w.pose, w.icon, dark, Triple(listOf(w.offset.first.toDouble(), w.offset.second.toDouble()), w.alpha, w.facing to w.path))
     }
     return view.copy(characters = characters, layout = walked.layout.toEngine(), papers = walked.papers.map { PaperAt(it.x, it.y) })
+}
+
+/**
+ * office-view.ts:1019 (M-4 / M-7): the hit list at the walk's settled tiles: each character's tile is read from the STILL `roomAt` at [tMs]; a character the
+ * still room does not draw keeps the model's tile.
+ */
+fun officeWalkHits(view: OfficeViewRoom, entry: OfficeWalkEntry, tMs: Double, scale: Int, labels: Map<String, String> = emptyMap(), timing: OfficeTiming? = null): List<OfficeHit> {
+    val still = roomAt(entry.room, entry.facts, tMs, WalkOpts(true))
+    val tiles = still.characters.associate { it.src.id to it.tile }
+    val characters = view.built.characters.map { p -> tiles[p.c.id]?.let { p.copy(tile = it) } ?: p }
+    return roomHitList(view.key, HitRoom(view.label, view.state, view.order, still.layout.toFit(), characters), scale, labels, timing)
 }
 
 /** office-view.ts:310 */
