@@ -191,7 +191,8 @@ fun SideChatSheet(
             Modifier
                 .fillMaxSize()
                 .offset { androidx.compose.ui.unit.IntOffset(0, drag.toInt().coerceAtLeast(0)) }
-                .cssSurface(RoundedCornerShape(topStart = t.radiusLg, topEnd = t.radiusLg), background = t.css.bgPanel, border = CssBorder(1.dp, t.lineStrong))
+                .cssSurface(RoundedCornerShape(topStart = t.radiusLg, topEnd = t.radiusLg), background = t.css.bgPanel, border = null)
+                .topBorder(t.lineStrong, t.radiusLg)
                 .semantics { paneTitle = "Side chat" }
                 .testTag(SIDE_CHAT_SHEET_TAG),
         ) {
@@ -204,7 +205,7 @@ fun SideChatSheet(
                         detectVerticalDragGestures(
                             onDragStart = { drag = viewConfiguration.touchSlop },
                             onDragEnd = { if (drag > closeAt) onClose() else drag = 0f },
-                            onDragCancel = { drag = 0f },
+                            onDragCancel = { if (drag > closeAt) onClose() else drag = 0f }, // side-chat-panel.tsx:75-81: pointercancel runs the close check
                         ) { change, amount ->
                             change.consume()
                             drag = (drag + amount).coerceAtLeast(0f)
@@ -292,9 +293,58 @@ fun SideChatSheet(
     }
 }
 
+/**
+ * globals.css:11720 (phone sheet): `border-left: 0; border-top: 1px solid var(--border-strong)` on the rounded top: the stroke follows the
+ * two top corners and tapers to nothing at their sides (the ring between the outer rounded top and the same shape moved down by the width).
+ */
+private fun Modifier.topBorder(color: androidx.compose.ui.graphics.Color, radius: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
+    val bw = 1.dp.toPx()
+    val r = radius.toPx()
+    val zero = androidx.compose.ui.geometry.CornerRadius.Zero
+    val outer = androidx.compose.ui.graphics.Path().apply {
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(r), androidx.compose.ui.geometry.CornerRadius(r), zero, zero))
+    }
+    val inner = androidx.compose.ui.graphics.Path().apply {
+        val c = androidx.compose.ui.geometry.CornerRadius(r, (r - bw).coerceAtLeast(0f))
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, bw, size.width, size.height, c, c, zero, zero))
+    }
+    val ring = androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, outer, inner)
+    drawPath(ring, color)
+}
+
 private fun Modifier.drawBottomLine(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
     val w = 1.dp.toPx()
     drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - w), size = androidx.compose.ui.geometry.Size(size.width, w))
+}
+
+/** dashboard.tsx:2883: bumped by Keep and Close; the main composer takes focus when it changes (read in [Composer], provided by [SideChatMainSignals]). */
+val LocalMainComposerFocusSeq = staticCompositionLocalOf { 0 }
+
+/** The words Keep announces (dashboard.tsx:1081, polite), and the tag of the 1dp node that carries them. */
+const val SIDE_CHAT_KEPT_ANNOUNCEMENT = "Kept as a session"
+const val SIDE_CHAT_ANNOUNCE_TAG = "side-chat-announce"
+
+/** The side chat model's two counters turned into what the screen does (dashboard.tsx:1078-1094, 2883): see [MainSideChatSignals]. */
+@Composable
+fun SideChatMainSignals(vm: TetherViewModel, content: @Composable () -> Unit) {
+    val focus by vm.sideChat.mainComposerFocusSeq.collectAsStateWithLifecycle()
+    val kept by vm.sideChat.keptAnnouncementSeq.collectAsStateWithLifecycle()
+    MainSideChatSignals(focus, kept, content)
+}
+
+/**
+ * [content] (the main chat) sees [focusSeq] through [LocalMainComposerFocusSeq]; once [keptSeq] has moved a 1dp polite live region says
+ * "Kept as a session" (a zero-width mark on every second one so the same words are announced again, as dashboard.tsx:1081 does). Emits
+ * into the caller's box.
+ */
+@Composable
+internal fun MainSideChatSignals(focusSeq: Int, keptSeq: Int, content: @Composable () -> Unit) {
+    val keptAtMount = remember { keptSeq }
+    CompositionLocalProvider(LocalMainComposerFocusSeq provides focusSeq, content = content)
+    if (keptSeq != keptAtMount) {
+        val said = SIDE_CHAT_KEPT_ANNOUNCEMENT + if (keptSeq % 2 == 0) "\u200b" else ""
+        Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said }.testTag(SIDE_CHAT_ANNOUNCE_TAG))
+    }
 }
 
 /**

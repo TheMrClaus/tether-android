@@ -78,11 +78,15 @@ class SelectionAskTest {
     private val spy = AskMenuSpy()
     private val asked = mutableListOf<ReplyChip>()
 
-    private fun show(chat: ChatFixtures.Folded, ask: SelectionAsk? = SelectionAsk(null) { asked += it }) {
+    private fun show(chat: ChatFixtures.Folded, ask: SelectionAsk? = SelectionAsk(null) { asked += it }, viaVm: com.tether.app.ui.TetherViewModel? = null) {
         rule.setContent {
             CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides spy) {
                 ChatHost(TetherSkin.StudioDark) {
-                    val actions = MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
+                    val actions = if (viaVm != null) {
+                        forkChatFor(viaVm, askSession, chat.projection, askProviders, listOf(askSession), 190, null).actions
+                    } else {
+                        MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
+                    }
                     CompositionLocalProvider(LocalMessageActions provides actions) {
                         ChatTranscript(
                             projection = chat.projection, tree = chat.tree, showThinking = true, onFetchTurns = { _, _ -> },
@@ -129,6 +133,20 @@ class SelectionAskTest {
         chips().assertCountEquals(0)
     }
 
+    @Test fun theChipPressReachesTheSideChatModelOfTheSessionOnScreen() {
+        val vm = com.tether.app.ui.TetherViewModel(ChatTestClient())
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        show(idleChat(), viaVm = vm)
+        selectAndWaitForChip("Alpha bravo")
+        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        val ui = vm.sideChat.state.value
+        assertNotNull("the press opened a side chat", ui)
+        assertEquals("s1", ui!!.sourceId)
+        assertEquals("t1:m0", ui.seed.chip.blockId)
+        assertEquals(ChipKind.Selection, ui.seed.chip.kind)
+    }
+
     @Test fun userMessageSelectionCarriesNoIds() {
         show(idleChat())
         selectAndWaitForChip("Say something")
@@ -137,6 +155,15 @@ class SelectionAskTest {
         rule.waitForIdle()
         assertEquals("", asked.single().turnId)
         assertEquals("", asked.single().blockId)
+    }
+
+    @Test fun zzProbeBounds() {
+        show(idleChat())
+        selectAndWaitForChip("Alpha bravo")
+        val node = rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+        val c = node.layoutInfo.coordinates
+        val r = spy.shown!!.contentBounds(c)
+        println("PROBE density=${rule.activity.resources.displayMetrics.density} nodeSize=${node.size} contentBounds=$r")
     }
 
     @Test fun chipWaitsThreeHundredMilliseconds() {

@@ -718,6 +718,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        com.tether.app.ui.chat.SideChatMainSignals(vm) {
                         ChatScreen(
                             vm = vm,
                             session = session,
@@ -735,6 +736,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             onOpenBackgroundBand = { shell.openTelemetry(); bandRequested = true },
                             onRestoreRestartFocus = { runCatching { shell.linksKeyFocus.requestFocus() } },
                         )
+                        }
                         // W110 U3 (dashboard.tsx :2806-2816): the side chat sheet over the transcript and composer, under the header.
                         com.tether.app.ui.chat.SideChatHost(vm, prefs, workspaceRoot, session, settingsOpen)
                         }

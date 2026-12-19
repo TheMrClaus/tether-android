@@ -1347,6 +1347,10 @@ fun Composer(
                 }
                 // dashboard.tsx seed.seq: a new seed puts the keyboard in the side composer.
                 LaunchedEffect(sideChat?.sessionId, sideChat?.seq) { if (sideChat != null) runCatching { composerInputFocus.requestFocus() } }
+                // dashboard.tsx:2883 focusMainComposer: after Keep and Close (SideChatHost bumps the seq) the MAIN composer takes focus.
+                val mainFocusSeq = LocalMainComposerFocusSeq.current
+                val mainFocusAtMount = remember { mainFocusSeq }
+                LaunchedEffect(mainFocusSeq) { if (sideChat == null && mainFocusSeq != mainFocusAtMount) runCatching { composerInputFocus.requestFocus() } }
                 val liveControls = composerControls?.takeIf { it.live && session != null }
                 ComposerWell(metrics = metrics, inputFocused = inputFocused, command = commandMode) {
                     reply?.let { ComposerReplyChip(it, session?.id) }
