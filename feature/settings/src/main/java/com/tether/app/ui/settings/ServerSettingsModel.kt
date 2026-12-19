@@ -154,7 +154,7 @@ object AdvancedRows {
     val agentHandoverChoice = ServerRow(ServerSetting.AgentHandoverChoice, "Agent model choice on handover", "An agent handing over can name another model or effort for the new session; off keeps the same ones", "When on (default), an agent that hands its session over may name a different model and/or effort for the new session, up or down, and a short reason; the choice is checked against the account's model list and an unlisted name is confirmed by the agent before it is used. When off, a handover that names a model or effort is refused with a note, and a handover without them works as before. A handover always keeps this session's model and effort unless one is named, and the settings you pick when you ask for the handover yourself always win. Applies immediately.")
     val promptSuggestions = ServerRow(ServerSetting.PromptSuggestions, com.tether.app.client.PromptSuggestionCopy.LABEL, com.tether.app.client.PromptSuggestionCopy.CAPTION, com.tether.app.client.PromptSuggestionCopy.TIP)
     // v186: lib/claude-token-rotation-pure.ts:288-290 (shown only when the frame carries the key: web settings-dialog.tsx:3075).
-    val claudeTokenRotation = ServerRow(ServerSetting.ClaudeTokenRotation, "Keep Claude logins fresh", "Refreshes each account\u2019s login shortly before it expires, using the Claude CLI.", "When on (default), Tether runs the Claude CLI\u2019s own token refresh for the default login and each managed account shortly before its access token expires, so idle accounts keep working and the usage readings stay live. The CLI does all credential writes under its own lock. When off, a login refreshes only when that account\u2019s CLI next runs, as with the plain CLI.")
+    val claudeTokenRotation = ServerRow(ServerSetting.ClaudeTokenRotation, "Keep Claude logins fresh", "Refreshes each account's login shortly before it expires, using the Claude CLI.", "When on (default), Tether runs the Claude CLI's own token refresh for the default login and each managed account shortly before its access token expires, so idle accounts keep working and the usage readings stay live. The CLI does all credential writes under its own lock. When off, a login refreshes only when that account's CLI next runs, as with the plain CLI.")
     val browserAgentTools = ServerRow(ServerSetting.BrowserAgentTools, "Browser tools for agents", "Applies to each session\u2019s next start; running sessions keep their tools.", "When on (default), agents can open pages and act in the in-console browser through the browser tools. When off, no agent session on any engine is offered them. This applies to each session\u2019s next start (a new session, or an existing one after its process ends); a session that is already running keeps the tools it has. Your own browser pane keeps working either way.")
 
     /** ServerRootsRow's two uses (settings-dialog.tsx:2358-2375). */
@@ -328,7 +328,7 @@ object EngineRows {
     const val COMMAND = "Command"
     const val LAUNCH = "Launch command"
     const val WRAPPER_LOG = "Wrapper log"
-    const val WRAPPER_LOG_CAPTION = "Absolute path to the launch command\u2019s log file. If Claude dies before any output, the error shows its last 10 lines. Empty turns it off."
+    const val WRAPPER_LOG_CAPTION = "Absolute path to the launch command's log file. If Claude dies before any output, the error shows its last 10 lines. Empty turns it off."
     const val WRAPPER_LOG_PLACEHOLDER = "/path/to/wrapper.log"
     const val COMMAND_CAPTION = "CLI binary name or path"
 

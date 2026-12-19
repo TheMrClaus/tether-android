@@ -456,15 +456,15 @@ private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding
             if (com.tether.app.client.restartResumeSupported(binding.serverProtocol, view)) {
                 ServerToggleRow(AdvancedRows.restartResumeMessage, view, binding, narrow)
             }
-            if (com.tether.app.client.promptSuggestionsRowSupported(binding.serverProtocol, view)) {
-                ServerToggleRow(AdvancedRows.promptSuggestions, view, binding, narrow)
-            }
             if (com.tether.app.client.queueSteerSupported(binding.serverProtocol)) {
                 ServerSelectRow(AdvancedRows.queueSteerMode, AdvancedRows.queueSteerModes, view, binding, narrow, fallback = com.tether.app.client.QUEUE_STEER_MODE_DEFAULT)
             }
             ServerSelectRow(AdvancedRows.claudeModelFallback, AdvancedRows.claudeModelFallbacks, view, binding, narrow)
             if (view.has(ServerSetting.ClaudeTokenRotation)) {
                 ServerToggleRow(AdvancedRows.claudeTokenRotation, view, binding, narrow)
+            }
+            if (com.tether.app.client.promptSuggestionsRowSupported(binding.serverProtocol, view)) {
+                ServerToggleRow(AdvancedRows.promptSuggestions, view, binding, narrow)
             }
             ServerNumberRow(AdvancedRows.autoArchiveIdleDays, view, binding, narrow)
             ServerToggleRow(AdvancedRows.archiveOnMerge, view, binding, narrow)
