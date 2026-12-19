@@ -2,6 +2,11 @@ package com.tether.app.ui.chat
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import com.tether.app.protocol.tree.str
+import com.tether.app.protocol.tree.obj
+import com.tether.app.protocol.tree.arr
+import com.tether.app.protocol.tree.JsArr
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.disabled
@@ -961,9 +966,6 @@ internal const val STOP_COMMIT_LABEL = "Stop"
 internal sealed interface OpenConfirm {
     data class Stop(val turnId: String?, val stopBackground: Boolean) : OpenConfirm
     data class Row(val queueId: String, val turnId: String?) : OpenConfirm
-
-    /** R5: the "Restart this session’s engine?" panel (chat-view.tsx:2737-2766); one confirmation at a time. */
-    data object Restart : OpenConfirm
 }
 
 /**
@@ -1239,3 +1241,108 @@ internal class ComposerRestart(
     /** Cancel / Escape: focus back to the trigger (the drawer row's kebab if still on screen, else the `⋯` key). */
     val restoreFocus: () -> Unit = {},
 )
+
+/**
+ * R5 (chat-view.tsx:2737-2766, 3237-3301): the Restart panel's state and slot, kept OUT of [Composer]'s body (the compiler's heap).
+ * One confirmation at a time: opening it calls [onOpened] (the Stop panel closes), and another confirmation opening closes it.
+ */
+@Composable
+internal fun RestartPanelSlot(
+    restart: ComposerRestart?,
+    session: com.tether.app.protocol.model.AgentSession?,
+    persistentSessions: Boolean,
+    busy: Boolean,
+    tree: com.tether.app.protocol.tree.JsObj?,
+    queued: List<com.tether.app.protocol.model.QueuedMessage>,
+    outstandingBackground: Int,
+    otherConfirmOpen: Boolean,
+    onOpened: () -> Unit,
+    flash: (String, androidx.compose.ui.graphics.vector.ImageVector) -> Unit,
+    onFocusComposer: () -> Unit,
+) {
+    val eligible = restart != null && persistentSessions && session != null && !session.readOnly && !session.runtimeArchived && session.handedOffTo.isNullOrEmpty()
+    val blocked = RestartEngineUi.dryBlocked(restart?.dry)
+    var open by remember(session?.id) { mutableStateOf(false) }
+    val panelOpen = open && eligible && blocked == null
+    // A3 (chat-view.tsx:2758-2760, 3299): set only by a non-dry "turn active" reply; cleared when a request nonce opens the panel and on commit.
+    var refused by remember(session?.id) { mutableStateOf(false) }
+    val force = refused || RestartEngineUi.needsForce(restart?.dry, busy)
+    val cancelFocus = remember { FocusRequester() }
+    val spawnedRunning = remember(tree) {
+        (tree?.get("spawnedRuns").arr ?: JsArr.EMPTY).count { it.obj?.get("status").str == "running" && it.obj?.get("origin").str == "spawned" }
+    }
+    val commands = remember(tree) { runningBackgroundCommands(tree).size }
+    val sentence = RestartEngineUi.panelSentence(restart?.dry, force, spawnedRunning, backgroundCommands = commands, queuedRows = if (force) queued.count { !it.held } else 0)
+    val request = restart?.request ?: 0
+    var handled by remember(session?.id) { mutableIntStateOf(request) }
+    LaunchedEffect(request) {
+        if (request != handled) {
+            handled = request
+            if (eligible) {
+                refused = false
+                open = true
+                onOpened()
+            }
+        }
+    }
+    // Another confirmation opening, or the session losing eligibility, closes it; it never reopens by itself.
+    LaunchedEffect(eligible, otherConfirmOpen) { if (open && (!eligible || otherConfirmOpen)) open = false }
+    LaunchedEffect(panelOpen) { if (panelOpen) runCatching { cancelFocus.requestFocus() } }
+    androidx.activity.compose.BackHandler(enabled = panelOpen) {
+        open = false
+        restart?.restoreFocus?.invoke()
+    }
+    // A re-check that says "not running" / "busy" closes the panel and says why.
+    LaunchedEffect(blocked, open) {
+        if (open && blocked != null) {
+            open = false
+            flash(if (blocked == "busy") RestartEngineUi.RESTART_BUSY_FLASH else RestartEngineUi.RESTART_NOT_RUNNING_FLASH, TetherIcons.Terminal)
+            onFocusComposer()
+        }
+    }
+    // Live re-check while open: ONE debounced dry run (keep) when what a restart would stop changes.
+    val watch = "${tree?.get("activeTurnId").str ?: ""}|$outstandingBackground|${com.tether.app.protocol.fold.backgroundTerminalCount(tree)}|$spawnedRunning"
+    val seen = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(panelOpen, watch) {
+        if (!panelOpen) { seen[0] = null; return@LaunchedEffect }
+        if (seen[0] == null) { seen[0] = watch; return@LaunchedEffect }
+        if (seen[0] == watch) return@LaunchedEffect
+        seen[0] = watch
+        kotlinx.coroutines.delay(RestartEngineUi.RESTART_RECHECK_DEBOUNCE_MS)
+        restart?.check?.invoke(true)
+    }
+    // The outcome of THIS client's commit: a refusal reopens the panel with the line; a stop/failure flashes.
+    LaunchedEffect(restart?.outcomes, session?.id) {
+        restart?.outcomes?.collect { outcome ->
+            when (outcome) {
+                com.tether.app.ui.RestartEngineController.Outcome.Refused -> {
+                    refused = true
+                    open = true
+                    onOpened()
+                }
+                is com.tether.app.ui.RestartEngineController.Outcome.Flash -> flash(outcome.text, TetherIcons.RotateCcw)
+            }
+        }
+    }
+    if (panelOpen) {
+        RestartPanel(
+            sentence = sentence,
+            commitLabel = RestartEngineUi.commitLabel(force),
+            loses = RestartEngineUi.loses(restart?.dry, force),
+            refused = refused,
+            commitEnabled = restart?.dry != null && restart.dry !is RestartEngineUi.DryView.Checking,
+            cancelFocus = cancelFocus,
+            onCancel = {
+                open = false
+                restart?.restoreFocus?.invoke()
+            },
+            onCommit = {
+                val f = force
+                open = false
+                refused = false
+                restart?.commit?.invoke(f)
+                onFocusComposer()
+            },
+        )
+    }
+}
