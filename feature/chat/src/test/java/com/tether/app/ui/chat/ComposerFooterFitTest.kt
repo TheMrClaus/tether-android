@@ -134,12 +134,12 @@ class ComposerFooterFitTest(private val windowDp: Int, private val fontScale: Fl
         }
     }
 
-    // (d) at 845 x1.0 the readout starts where it always did: after the browser key and the 8 dp gap.
-    @Test fun theTotalsStartAfterTheBrowserKeyAtTheNormalScale() {
+    // (d) at 845 x1.0 the readout starts where it always did: after the attach key and the 8 dp gap (D1-30: the Browser key lives in the swimlane, not the composer).
+    @Test fun theTotalsStartAfterTheAttachKeyAtTheNormalScale() {
         if (!(windowDp == 845 && fontScale == 1.0f)) return
         rule.hostFooter(windowDp, fontScale)
-        val browser = rule.inPane(PANE_TAG, hasTestTag(BrowserPaneTags.Toggle)).rect()
-        assertEquals("the readout's left", browser.right + 8 * d, rule.totals(PANE_TAG).rect().left, 0.5f)
+        val attach = rule.inPane(PANE_TAG, hasContentDescription("Add attachment")).rect()
+        assertEquals("the readout's left", attach.right + 8 * d, rule.totals(PANE_TAG).rect().left, 0.5f)
         val interrupt = rule.interrupt(PANE_TAG).rect()
         val well = rule.inPane(PANE_TAG, hasTestTag(CHAT_COMPOSER_WELL_TAG)).rect()
         assertEquals("Interrupt is at the toolbar's right edge (the 0.65rem padding inside the well)", well.right - 10.4f * d, interrupt.right, 0.5f)

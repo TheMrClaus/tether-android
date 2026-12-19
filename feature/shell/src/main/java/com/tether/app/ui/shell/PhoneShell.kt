@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalFocusManager
@@ -17,6 +18,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.ui.components.FreshnessChip
+import com.tether.app.ui.components.FreshnessCopy
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.components.layoutClassFor
 import com.tether.app.ui.components.windowWidthDp
@@ -67,6 +70,13 @@ object ShellTags {
     const val ExpandDock = "shell-expand-dock"
     const val ConnectionReadout = "shell-connection"
     const val Dial = "shell-dial"
+    const val NewSession = "shell-new-session"
+    const val SessionBar = "shell-session-bar"
+    const val SessionMenu = "shell-session-menu"
+    const val SessionTitle = "shell-session-title"
+    const val SessionStatusLine = "shell-session-status-line"
+    const val SessionMenuAction = "shell-session-menu-action"
+    const val BrowserChip = "shell-browser-chip"
 
     // T15.4: the redesigned top bar and its utility menu.
     const val Brand = "shell-brand"
@@ -103,7 +113,10 @@ class PhoneShellSlots(
     /** The telemetry panel body and the expanded layout's third column: the inspector (T9.1). */
     val inspector: @Composable ColumnScope.() -> Unit,
     /** The header's context gauge, the panel's handle (T4.3). */
-    val gauge: GaugeSlot = { host -> TelemetryHandlePlaceholder(host.open == true, host.onToggle ?: {}) },
+    val gauge: GaugeSlot = { host ->
+        if (host.pill) com.tether.app.ui.statusline.ContextGauge(null, pressed = host.open, onClick = host.onToggle, pill = true, modifier = Modifier.testTag(ShellTags.TelemetryHandle))
+        else TelemetryHandlePlaceholder(host.open == true, host.onToggle ?: {})
+    },
     /** The header's elapsed dial, shown from 48rem only, so only the expanded layout hosts it (T4.3). */
     val dial: DialSlot = { session ->
         com.tether.app.ui.statusline.SessionDial(session.startedAt, session.endedAt, active = session.status != "exited")
@@ -166,6 +179,8 @@ fun PhoneShell(
     workspaceLabel: String = "Workspace",
     /** T15.4: the Sessions rail exists (dashboard.tsx `showRail`): false on the Overview, so no drawer. */
     showRail: Boolean = true,
+    /** The workspace name the session bar's status line prints (dashboard.tsx: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */
+    sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(it.cwd) },
 ) {
     RecompositionProbe("PhoneShell")
     val t = LocalTetherTokens.current
@@ -189,6 +204,7 @@ fun PhoneShell(
         viewportWidth = windowWidth,
         unseenWarnings = unseenWarnings,
         fileBrowserDisabled = session == null,
+        sessionBar = session != null,
     )
     val barActions = topbar.copy(onOpenDrawer = {
         state.openDrawer()
@@ -207,24 +223,29 @@ fun PhoneShell(
                 .background(glassPalette.ground)
                 .then(if (showRail && state.drawerOpen) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
+            // D1-01 (dashboard.tsx:2354, topbar.tsx:186): with a session open the phone has ONE 54px bar (title over the status
+            // line, the gauge pill, the `⋯` menu); the desktop WorkspaceHeader row is not mounted here.
+            val freshness = LocalShellFreshness.current
+            val sessionBar = session?.let { open ->
+                val (label, tone) = FreshnessCopy.statusPill(open.status, freshness.listLive, null, freshness.now)
+                PhoneSessionBar(
+                    title = open.name,
+                    statusLabel = label,
+                    statusTone = tone,
+                    workspace = sessionWorkspace(open),
+                    branch = open.metrics?.gitBranch?.takeIf { it.isNotEmpty() } ?: open.worktree?.branch?.takeIf { it.isNotEmpty() },
+                    gauge = { slots.gauge(GaugeHost(open = state.telemetryOpen, onToggle = state::toggleTelemetry, showLabel = false, pill = true)) },
+                )
+            }
             ProvideLiquidGlassLensRegistry(lensRegistry) {
-                TetherTopbar(actions = barActions, state = topbarState, onToggleMenu = state::toggleMenu)
+                TetherTopbar(actions = barActions, state = topbarState, onToggleMenu = state::toggleMenu, session = sessionBar, linksFocus = state.linksKeyFocus)
             }
             // T13.2: the link banner, under the topbar (never a modal).
             LocalShellFreshness.current.banner?.let { com.tether.app.ui.components.ConnectionBanner(it, Modifier.testTag(ShellTags.LinkBanner)) }
             Column(Modifier.weight(1f).fillMaxWidth().liquidGlassBackdropHost(lensRegistry)) {
                 if (session != null) {
-                    WorkspaceHeader(
-                        session = session,
-                        telemetryOpen = state.telemetryOpen,
-                        linksOpen = state.linksOpen,
-                        onToggleTelemetry = state::toggleTelemetry,
-                        onToggleLinks = state::toggleLinks,
-                        linksFocus = state.linksKeyFocus,
-                        actions = header,
-                        gauge = slots.gauge,
-                        badge = slots.headerBadge?.let { badge -> { badge(session) } },
-                    )
+                    // T13.2: how current this session's copy is (nothing while Live), under the bar.
+                    FreshnessChip(freshness.syncStates[session.id], freshness.now, Modifier.padding(start = LocalTetherTokens.current.css.spaceMd, end = LocalTetherTokens.current.css.spaceMd, top = LocalTetherTokens.current.css.spaceXs).testTag(ShellTags.FreshnessChip))
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val collapsed = state.telemetryOpen
                         Box(
@@ -269,20 +290,20 @@ fun PhoneShell(
 
         if (showRail) SessionDrawerHost(open = state.drawerOpen) { slots.drawer() }
 
-        if (session != null && state.linksOpen) {
-            SessionLinksPopover(
-                session = session,
-                workspaceRoot = workspaceRoot,
-                copiedPath = copiedPath,
-                copiedTetherId = copiedTetherId,
-                copiedResumeCommand = copiedResumeCommand,
-                actions = header,
-                onDismiss = state::closeLinks,
-                statusline = slots.statusline,
-            )
+        if (state.menuOpen) {
+            // D1-02 (topbar.tsx:466-531): ONE menu: the readouts, the Session rows, then navigation and tools.
+            val sessionMenu = session?.let { open ->
+                SessionMenuContent(
+                    readouts = {
+                        slots.dial(open)
+                        slots.headerBadge?.invoke(open)
+                        slots.statusline(false)
+                    },
+                    rows = sessionMenuRows(open, header, copiedPath, copiedTetherId, copiedResumeCommand),
+                )
+            }
+            TopbarMenu(actions = barActions, state = topbarState, onDismiss = state::closeMenu, session = sessionMenu)
         }
-
-        if (state.menuOpen) TopbarMenu(actions = barActions, state = topbarState, onDismiss = state::closeMenu)
     }
 }
 

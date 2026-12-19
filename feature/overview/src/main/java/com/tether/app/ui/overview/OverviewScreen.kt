@@ -192,7 +192,6 @@ fun OverviewScreen(
                 narrow = narrow,
                 filtersOpen = filtersOpen,
                 onToggleFilters = { filtersOpen = !filtersOpen },
-                onNewSession = actions.onNewSession,
             )
             if (filtersOpen) FilterPanel(state, choice, onChoice, narrow)
             StatusChips(state, choice, onChoice)
@@ -252,7 +251,6 @@ private fun Header(
     narrow: Boolean,
     filtersOpen: Boolean,
     onToggleFilters: () -> Unit,
-    onNewSession: () -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -296,16 +294,6 @@ private fun Header(
                 }
                 if (choice.filtered && countsLine.size > 1) Text("(filtered)", style = css(type.ui, 0.85f, 400), color = t.faint)
             }
-            TetherKey(
-                onClick = onNewSession,
-                classes = KeyClasses.ButtonPrimary,
-                label = if (narrow) "New" else "New session",
-                contentDescription = "New session",
-                icon = TetherIcons.Plus,
-                iconSize = 17.dp,
-                contentPadding = if (narrow) 14.4.dp else 20.dp,
-                modifier = Modifier.testTag(OverviewTags.NewSession),
-            )
         }
     }
 }

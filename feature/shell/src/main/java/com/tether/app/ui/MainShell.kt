@@ -589,6 +589,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 },
                 onOpenUsageAnalytics = openUsagePage,
                 onOpenSettings = { settingsOpen = true },
+                // topbar.tsx:421-423 (D1-06): the bar's "+ New" opens the same draft the page keys did.
+                onNewSession = vm::openDraft,
                 // dashboard.tsx:1351 navigateTo. Sessions comes back to the conversation still
                 // selected (or the empty workspace).
                 onNavigate = { next ->
@@ -724,7 +726,18 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     )
                 },
                 // T4.3's live gauge, dial and statusline (docs/parity/screens/statusline/README.md).
-                gauge = { host -> ContextGauge(metrics, showLabel = host.showLabel, pressed = host.open, onClick = host.onToggle, stale = staleReading) },
+                gauge = { host ->
+                    ContextGauge(
+                        metrics,
+                        showLabel = host.showLabel,
+                        pressed = host.open,
+                        onClick = host.onToggle,
+                        stale = staleReading,
+                        pill = host.pill,
+                        // dashboard.tsx:2355: the gauge's name when no context is reported.
+                        title = if (host.pill) "Session details (context not reported)" else null,
+                    )
+                },
                 statusline = { expanded ->
                     SessionStatusline(metrics, rememberSessionView(projectionTrees, session?.id), horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.End, stale = staleReading)
                 },
@@ -878,6 +891,11 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 link = link,
                 workspaceLabel = workspaceLabel,
                 showRail = showRail,
+                sessionWorkspace = { open ->
+                    com.tether.app.ui.util.projectName(
+                        com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(open.cwd, listOfNotNull(workspaceRoot)) ?: open.cwd,
+                    )
+                },
             )
         }
         }

@@ -67,7 +67,7 @@ abstract class TranscriptFloorBase(private val windowW: Int, private val windowH
             TetherTheme(choiceFor(TetherSkin.StudioDark)) {
                 val projections by client.projections.collectAsStateWithLifecycle()
                 Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.height(144.dp))
+                    Spacer(Modifier.height((144 - SWIMLANE_BAND_DP).dp)) // the chat's swimlane band (D1-30) now takes SWIMLANE_BAND_DP of the chat itself
                     Box(Modifier.fillMaxSize().testTag("mid-band-chat")) {
                         ChatScreen(vm = vm, session = session, projection = projections[session.id], workspaceRoot = "/w", prefs = prefs, showWorkspaceHeader = false)
                     }

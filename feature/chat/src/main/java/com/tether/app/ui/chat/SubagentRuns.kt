@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -161,6 +162,7 @@ fun SubagentTabs(
     runs: List<SubagentRun>,
     activeRunId: String?,
     onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val t = LocalTetherTokens.current
     val phone = currentLayoutClass() == TetherLayoutClass.Phone
@@ -183,18 +185,14 @@ fun SubagentTabs(
         }
     }
     val gap = t.css.spaceXs
+    // `.subrun-tabs` (globals.css 5109-5120): sideways scroll in the lane, `gap: space-xs`; the lane owns the padding and rule.
     LazyRow(
         state = listState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(chatWellColor(t))
-            // The strip's `border-bottom`; the selected tab paints over it (it joins the pane below).
-            .bottomRule(t.line)
+        modifier = modifier
             .semantics { contentDescription = "Session and sub-agent runs" }
             .testTag("subrun-tabs"),
-        contentPadding = PaddingValues(start = if (phone) gap else t.css.spaceSm, end = if (phone) gap else t.css.spaceSm, top = gap),
         horizontalArrangement = Arrangement.spacedBy(gap),
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         item(key = "session") {
             val selected = activeRunId == null
@@ -275,21 +273,17 @@ private fun RunTab(
         Modifier
             .heightIn(min = 44.dp)
             .widthIn(max = if (phone) 208.dp else 288.dp)
+            // `.subrun-tab` (globals.css 5121-5139, 5165-5170): a 1px `--line` border on every side, `--r-sm`; selected = white on
+            // `--graphite-raised` under a `--violet-strong` border (D1-30). Nested runs keep the dashed left rule (5201).
+            .clip(RoundedCornerShape(radius))
+            .background(if (selected) raised else Color.Transparent)
+            .border(1.dp, if (selected) violet else line, RoundedCornerShape(radius))
             .drawBehind {
-                val r = radius.toPx()
-                if (selected) {
-                    // Background + top/side border; the bottom edge stays open (covers the strip rule).
-                    drawRoundRect(raised, cornerRadius = CornerRadius(r), size = Size(size.width, size.height + r))
-                    drawRoundRect(line, cornerRadius = CornerRadius(r), size = Size(size.width, size.height + r), style = Stroke(1.dp.toPx()))
-                    drawRect(raised, topLeft = Offset(1.dp.toPx(), size.height - 1.dp.toPx()), size = Size(size.width - 2.dp.toPx(), 1.dp.toPx()))
-                    drawRect(violet, topLeft = Offset(r / 2, 0f), size = Size(size.width - r, 2.dp.toPx()))
-                }
                 if (nested) {
                     val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
                     drawLine(line, Offset(0.5f, 0f), Offset(0.5f, size.height), strokeWidth = 1.dp.toPx(), pathEffect = dash)
                 }
             }
-            .clip(RoundedCornerShape(topStart = radius, topEnd = radius))
             .clickable(onClick = onClick)
             .clearAndSetSemantics {
                 role = Role.Tab
@@ -993,5 +987,63 @@ private fun SpawnedNote(text: String, running: Boolean?) {
             null -> Unit
         }
         Text(text, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted)
+    }
+}
+
+/**
+ * `SubagentSwimlane` (components/subagent-swimlane.tsx, globals.css 5099-5108, 8363): the band above the transcript. The run
+ * tabs fill it and scroll sideways; the Browser chip is pinned to its end and the lane shows (chip only) with no runs.
+ * `padding: space-xs space-sm` (space-xs all round on a phone), `gap`, a `--line` rule under it. Shown whenever a session is open
+ * ([onToggleBrowser] non-null) or a run exists.
+ */
+@Composable
+fun SubagentSwimlane(
+    runs: List<SubagentRun>,
+    activeRunId: String?,
+    onSelect: (String?) -> Unit,
+    browserOpen: Boolean,
+    onToggleBrowser: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    if (runs.isEmpty() && onToggleBrowser == null) return
+    val t = LocalTetherTokens.current
+    val phone = currentLayoutClass() == TetherLayoutClass.Phone
+    val pad = if (phone) t.css.spaceXs else t.css.spaceSm
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(chatWellColor(t))
+            .bottomRule(t.line)
+            .padding(horizontal = pad, vertical = t.css.spaceXs)
+            .testTag("subrun-lane"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(pad),
+    ) {
+        if (runs.isNotEmpty()) SubagentTabs(runs, activeRunId, onSelect, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+        if (onToggleBrowser != null) BrowserChip(browserOpen, onToggleBrowser)
+    }
+}
+
+/** `.subrun-browser-chip` (globals.css 5140-5159): the in-console browser's toggle, outside the tab list; violet while open. */
+@Composable
+private fun BrowserChip(open: Boolean, onToggle: () -> Unit) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val ink = if (open) t.violet else t.muted
+    val shape = RoundedCornerShape(t.radiusSm)
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(shape)
+            .border(1.dp, if (open) t.violet else t.line, shape)
+            .toggleable(value = open, role = Role.Button, onValueChange = { onToggle() })
+            .semantics { contentDescription = "Open the in-console browser" }
+            .padding(horizontal = t.css.spaceMd)
+            .testTag(BrowserPaneTags.Toggle),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.4.dp),
+    ) {
+        Icon(TetherIcons.AppWindow, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
+        Text("Browser", color = ink, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), modifier = Modifier.clearAndSetSemantics { })
     }
 }

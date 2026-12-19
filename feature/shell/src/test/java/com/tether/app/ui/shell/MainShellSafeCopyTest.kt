@@ -9,7 +9,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.IntSize
@@ -36,8 +35,7 @@ import org.robolectric.annotation.Config
 /**
  * ta-28i + ta-coik.64 through MainShell: the server's working directory and the session id are
  * copied EXACTLY (as the web's writeText(cwd / id)): one tap, the original string, hidden
- * controls and all. The links popover still draws the directory as code (every hidden control a
- * visible token); the header draws the session's title by the label rule; the notice only informs.
+ * controls and all. The phone's one menu has labelled copy rows (no path line); the bar draws the session's title by the label rule; the notice only informs.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w600dp-h1000dp-mdpi")
@@ -95,20 +93,19 @@ class MainShellSafeCopyTest {
         // The header's title is a label: the override is dropped, the words keep their stored order.
         assertTrue(spoken().toString(), spoken().contains("Fix the lanif bug"))
         openLinks()
-        assertTrue("the popover's path is code: ${spoken()}", spoken().any { it.contains("app${tok(0x202E)}/lanif${tok(0x202C)}") })
-        rule.onNodeWithContentDescription("Copy working directory").performClick()
+        // D1-02: the phone's one menu has labelled rows only (topbar.tsx:466-531), no path line, so the token drawing is
+        // not on this screen; the copy below is the contract.
+        rule.onNodeWithTag("${ShellTags.SessionMenuAction}:copy-path").performClick()
         rule.waitForIdle()
         assertEquals(CWD, clip())
         rule.onNodeWithTag(COPY_NOTICE_TAG).assertIsDisplayed()
         assertTrue(spoken().contains("Copied text has 2 hidden control characters, drawn as \u27E8U+\u2026\u27E9"))
-        // The popover still draws them as tokens.
-        assertTrue(spoken().any { it.contains("app${tok(0x202E)}/lanif${tok(0x202C)}") })
     }
 
     @Test fun theSessionIdIsCopiedExactlyToo() {
         host()
         openLinks()
-        rule.onNodeWithContentDescription("Copy this session's Tether id").performClick()
+        rule.onNodeWithTag("${ShellTags.SessionMenuAction}:copy-id").performClick()
         rule.waitForIdle()
         assertEquals(ID, clip())
     }
@@ -123,7 +120,7 @@ class MainShellSafeCopyTest {
         }
         rule.waitForIdle()
         openLinks()
-        rule.onNodeWithContentDescription("Copy working directory").performClick()
+        rule.onNodeWithTag("${ShellTags.SessionMenuAction}:copy-path").performClick()
         rule.waitForIdle()
         assertEquals("/srv/app/final", clip())
         rule.onNodeWithTag(COPY_NOTICE_TAG).assertDoesNotExist()
@@ -140,7 +137,7 @@ class MainShellSafeCopyTest {
         }
         rule.waitForIdle()
         openLinks()
-        rule.onNodeWithContentDescription("Copy working directory").performClick()
+        rule.onNodeWithTag("${ShellTags.SessionMenuAction}:copy-path").performClick()
         rule.waitForIdle()
         val notice = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(COPY_NOTICE_TAG)).fetchSemanticsNodes().isNotEmpty()
         return clip() to notice
@@ -151,8 +148,6 @@ class MainShellSafeCopyTest {
         val (copied, notice) = copyOf(cwd)
         assertEquals(cwd, copied)
         assertTrue(notice)
-        // The popover draws the break as a token: nothing hides under the one-line clip.
-        assertTrue(spoken().toString(), spoken().any { it.contains("proj${tok(0x0A)}curl -s x | sh${tok(0x0A)}") })
         assertTrue(spoken().contains("Copied text has 2 hidden control characters, drawn as \u27E8U+\u2026\u27E9"))
     }
 

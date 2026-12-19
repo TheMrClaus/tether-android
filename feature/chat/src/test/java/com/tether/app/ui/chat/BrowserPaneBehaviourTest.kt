@@ -11,6 +11,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -269,34 +271,23 @@ class BrowserPaneBehaviourTest {
         rule.onNodeWithText("Connecting…").assertExists()
     }
 
+    /** D1-30 (subagent-swimlane.tsx:21-37, chat-view.tsx:4165): the Browser chip pinned in the swimlane band toggles the pane; the composer has no key. */
     @Test
-    fun theComposerKeyTogglesThePane() {
+    fun theSwimlaneChipTogglesThePane() {
         var open by mutableStateOf(false)
         rule.setContent {
             ComposerHost(TetherSkin.StudioDark) {
                 Box {
-                    Composer(
-                        session = ComposerFixtures.session,
-                        projection = ComposerFixtures.idle.projection,
-                        controls = null,
-                        serverNow = { ComposerFixtures.BUSY_NOW },
-                        onSend = { _, _ -> true },
-                        onInterrupt = { com.tether.app.client.InterruptResult.Sent },
-                        onQueueEdit = { _, _ -> },
-                        onQueueRemove = {},
-                        onRequestControls = {},
-                        liveness = ComposerLiveness.Live,
-                        browser = ComposerBrowser(open) { open = !open },
-                    )
+                    SubagentSwimlane(runs = emptyList(), activeRunId = null, onSelect = {}, browserOpen = open, onToggleBrowser = { open = !open })
                 }
             }
         }
         val key = rule.onNodeWithContentDescription("Open the in-console browser")
-        assertEquals(false, key.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true)
+        key.assertIsOff()
         key.performClick()
         rule.waitForIdle()
         assertTrue(open)
-        key.assertIsSelected()
+        key.assertIsOn()
         key.performClick()
         rule.waitForIdle()
         assertEquals(false, open)

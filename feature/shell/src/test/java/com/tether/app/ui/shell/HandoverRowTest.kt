@@ -32,7 +32,7 @@ class HandoverRowTest {
     private val events = mutableListOf<String>()
 
     private fun show(state: Handover.MenuState?) {
-        rule.setContent { ShellUnderTest(TetherSkin.Studio, PhoneShellState(linksOpen = true), ShellFixtures.idle, handover = state, onEvent = { events += it }) }
+        rule.setContent { ShellUnderTest(TetherSkin.Studio, PhoneShellState(menuOpen = true), ShellFixtures.idle, handover = state, onEvent = { events += it }) }
         rule.waitForIdle()
     }
 
@@ -55,7 +55,7 @@ class HandoverRowTest {
         rule.waitForIdle()
         assertTrue("a blocked row sends nothing and opens nothing: $events", events.none { it == "handover" })
         // The popover stays open (the row is a no-op, not a dismissal).
-        rule.onNodeWithTag(ShellTags.LinksPopover).assertExists()
+        rule.onNodeWithTag(ShellTags.ToolsMenu).assertExists()
     }
 
     @Test
@@ -86,10 +86,10 @@ class HandoverRowTest {
         show(Handover.MenuState.Stop(stage))
         val node = rule.onNodeWithTag(ShellTags.HandoverRow).fetchSemanticsNode()
         val text = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
-        assertTrue(text, text.contains("Stop handover") && text.contains(stage) && text.contains(Handover.STOP_EFFECT))
+        // The web's phone menu row (dashboard.tsx:2383): the stage line is its hint; the effect line is the desktop menu's.
+        assertTrue(text, text.contains("Stop handover") && text.contains(stage))
         assertEquals(androidx.compose.ui.semantics.Role.Button, node.config.getOrNull(SemanticsProperties.Role))
         assertTrue("enabled", !node.config.contains(SemanticsProperties.Disabled))
-        rule.onNodeWithTag(ShellTags.HandoverEffect, useUnmergedTree = true).assertExists()
         rule.onNodeWithTag(ShellTags.HandoverRow).performClick()
         rule.waitForIdle()
         assertEquals(listOf("stop-handover"), events)
@@ -99,7 +99,6 @@ class HandoverRowTest {
     fun theStoppingRowReadsStoppingStaysFocusableDisabledAndTapsDoNothing() {
         show(Handover.MenuState.Stopping)
         rule.onNodeWithText(Handover.STOPPING_LABEL).assertExists()
-        rule.onAllNodesWithTag(ShellTags.HandoverEffect, useUnmergedTree = true).let { assertEquals(0, it.fetchSemanticsNodes().size) }
         val node = rule.onNodeWithTag(ShellTags.HandoverRow).fetchSemanticsNode()
         assertTrue("disabled", node.config.contains(SemanticsProperties.Disabled))
         assertTrue(node.config.contains(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))

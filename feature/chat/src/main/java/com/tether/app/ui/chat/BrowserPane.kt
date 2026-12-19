@@ -1717,24 +1717,3 @@ internal object BrowserKeys {
         else -> codes[keyCode] ?: ""
     }
 }
-
-/** T8.6: the composer's browser toggle (chat-view.tsx 90fbb9f :4510-4524): [open] latches it. */
-class ComposerBrowser(val open: Boolean, val onToggle: () -> Unit)
-
-/**
- * `.chat-attach-btn` with the AppWindow glyph, beside the paperclip; violet while the pane is open
- * (the web's inline `color` / `border-color: var(--violet)`, `aria-pressed`).
- */
-@Composable
-internal fun ComposerBrowserKey(browser: ComposerBrowser, size: Dp) {
-    com.tether.app.ui.components.TetherKey(
-        onClick = browser.onToggle,
-        classes = com.tether.app.ui.components.KeyClasses.Attach,
-        icon = TetherIcons.AppWindow,
-        iconSize = 16.dp,
-        minHeight = size,
-        selected = browser.open,
-        modifier = Modifier.size(size).testTag(BrowserPaneTags.Toggle),
-        contentDescription = "Open the in-console browser",
-    )
-}

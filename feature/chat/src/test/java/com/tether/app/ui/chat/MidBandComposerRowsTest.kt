@@ -44,6 +44,9 @@ import org.robolectric.annotation.Config
  * 100 x 36 above the 44 footer, attach and browser 44 x 44, Send 88 x 44, `.chat-scroll` padding 32 / 32 / 32 / 48
  * with the right-docked rail over the 32.
  */
+/** D1-30: `.subrun-lane` = the 44 chip + 2 x space-xs (4); these hosts take it out of the spacer so the transcript region keeps the web numbers they were measured on. */
+internal const val SWIMLANE_BAND_DP = 52
+
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w914dp-h411dp-420dpi")
 class MidBandComposerRowsTest {
@@ -85,7 +88,7 @@ class MidBandComposerRowsTest {
             TetherTheme(choiceFor(TetherSkin.StudioDark)) {
                 val projections by client.projections.collectAsStateWithLifecycle()
                 Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.height(144.dp))
+                    Spacer(Modifier.height((144 - SWIMLANE_BAND_DP).dp)) // the chat's swimlane band (D1-30) now takes SWIMLANE_BAND_DP of the chat itself
                     Box(Modifier.fillMaxSize().testTag("mid-band-chat")) {
                         ChatScreen(vm = vm, session = session, projection = projections[session.id], workspaceRoot = "/w", prefs = prefs, showWorkspaceHeader = false)
                     }
@@ -114,6 +117,7 @@ class MidBandComposerRowsTest {
 
     @Test fun idleComposerIsTheWebsTwoRowsAndTheTranscriptTakesTheRest() {
         host(idle)
+        near("swimlane band (44 chip + 2 x space-xs)", SWIMLANE_BAND_DP.toDouble(), dp(bounds("subrun-lane").height) + 8f, 0.5)
         val composer = bounds(CHAT_COMPOSER_TAG)
         val transcript = bounds("chat-transcript")
         val input = boundsOfDescription("Message the agent")
@@ -122,7 +126,7 @@ class MidBandComposerRowsTest {
         // ta-4vun (R2): the box is max(region, 64); the region is the web-less-floor 59.4 plus C4, just under the floor.
         near("transcript box (the 64 dp floor over the 59.4 + C4 region)", 64.0, dp(transcript.height), 1.0)
         val (region, strip, band) = band(transcript, composer)
-        near("region (web-less-floor 59.4 plus C4)", 59.4 + c4, region.toFloat(), 1.0)
+        near("region (web-less-floor 59.4 plus C4)", 59.4 + c4, region.toFloat(), 2.0) // D1-30: the swimlane band rounds to 52.19 dp, so the tolerance is 2
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
         // The trigger is its own 36 dp pill row, 44 above the footer row's top (36 + the 8 gap).
         val trigger = bounds("session-settings-trigger")
@@ -135,10 +139,10 @@ class MidBandComposerRowsTest {
         val browser = bounds(BrowserPaneTags.Toggle)
         val send = boundsOfDescription("Send message")
         near("attach width", 44.0, dp(attach.width), 0.5); near("attach height", 44.0, dp(attach.height), 0.5)
-        near("browser width", 44.0, dp(browser.width), 0.5); near("browser height", 44.0, dp(browser.height), 0.5)
         near("Send width", 86.5, dp(send.width), 1.5); near("Send height", 44.0, dp(send.height), 0.5)
+        near("browser chip height (the swimlane chip, D1-30)", 44.0, dp(browser.height), 0.5)
         rule.onNode(hasText("Send")).assertIsDisplayed()
-        for ((name, r) in listOf("attach" to attach, "browser" to browser, "Send" to send, "trigger" to trigger)) {
+        for ((name, r) in listOf("attach" to attach, "Send" to send, "trigger" to trigger)) {
             assertTrue("$name is inside the composer: $r in $composer", r.top >= composer.top - 0.5f && r.bottom <= composer.bottom + 0.5f)
         }
         // C4: the well's height (the web's one-row equivalent is 127.58): composer minus its deck padding 16 + 20, the toolbar rows.
@@ -181,7 +185,7 @@ class MidBandComposerRowsTest {
         val transcriptBox = bounds("chat-transcript")
         near("transcript box (the 64 dp floor over the 33.4 + C4 region)", 64.0, dp(transcriptBox.height), 1.0)
         val (region, strip, band) = band(transcriptBox, composer)
-        near("region (36.14 on Atkinson; was 38.48 on Archivo, 33.4 plus C4 on Manrope)", 36.14, region.toFloat(), 1.0)
+        near("region (36.14 on Atkinson; was 38.48 on Archivo, 33.4 plus C4 on Manrope)", 36.14, region.toFloat(), 2.0) // D1-30: the swimlane band rounds to 52.19 dp
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
         rule.onNode(hasText("Waiting for your approval", substring = true)).assertIsDisplayed()
         val queue = boundsOfDescription("Queue message")

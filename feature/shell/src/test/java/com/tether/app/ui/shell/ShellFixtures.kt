@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -59,6 +63,8 @@ fun placeholderSlots(): PhoneShellSlots = PhoneShellSlots(
         Box(Modifier.fillMaxSize().background(t.graphite).testTag(ChatSlotTag))
     },
     inspector = { Box(Modifier.testTag(InspectorSlotTag)) },
+    // The menu's readouts hold the dial: a fixed clock keeps the menu goldens deterministic.
+    dial = { s -> com.tether.app.ui.statusline.SessionDial(s.startedAt, s.endedAt, active = s.status != "exited", clock = { ExpandedFixtures.Now }) },
 )
 
 fun choiceFor(skin: TetherSkin): ThemeMode = skin.mode
@@ -98,6 +104,7 @@ fun ShellUnderTest(
                     onOpenLog = { onEvent("log") },
                     onLogout = { onEvent("lock") },
                     onOpenSettings = { onEvent("settings") },
+                    onNewSession = { onEvent("new") },
                     onNavigate = { onEvent("nav:${it.key}") },
                 ),
                 header = WorkspaceHeaderActions(
@@ -137,3 +144,13 @@ fun liveShellFreshness(sessionId: String?) = ShellFreshness(
     listLive = true,
     liveSessions = setOfNotNull(sessionId),
 )
+
+/**
+ * L1a: the phone's session actions live in the bar's one `⋯` menu (topbar.tsx:466-531). Opens it when it is not open, then
+ * returns the node with [tag], scrolled into view (the menu scrolls inside a short window).
+ */
+fun androidx.compose.ui.test.junit4.ComposeTestRule.sessionMenuNode(tag: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+    if (onAllNodesWithTag(ShellTags.ToolsMenu).fetchSemanticsNodes().isEmpty()) onNodeWithTag(ShellTags.LinksKey).performClick()
+    waitForIdle()
+    return onNodeWithTag(tag).performScrollTo()
+}

@@ -477,8 +477,8 @@ class MainShellPhoneNavigationTest : NavigationBase(1082, 2402) {
         rule.onNodeWithTag(ShellTags.menuNav(TopBarDestination.Sessions)).performClick()
         awaitTag(ShellTags.MenuKey)
         assertFalse("an item closes the menu", exists(ShellTags.ToolsMenu))
-        // Back closes an open menu before it steps back a view.
-        rule.onNodeWithTag(ShellTags.ToolsMenuKey).performClick()
+        // Back closes an open menu before it steps back a view (D1-01: with the session open the phone's one `⋯` key is the links key).
+        rule.onNodeWithTag(ShellTags.LinksKey).performClick()
         back()
         assertFalse(exists(ShellTags.ToolsMenu))
         assertTrue(exists(ShellTags.MenuKey))

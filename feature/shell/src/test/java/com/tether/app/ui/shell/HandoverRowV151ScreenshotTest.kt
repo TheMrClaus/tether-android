@@ -27,7 +27,7 @@ private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.snapStop(shot
     mainClock.autoAdvance = false
     setContent {
         if (shot.expanded) ExpandedShellUnderTest(skin, PhoneShellState(linksOpen = true), ExpandedFixtures.idle, PanelStore(PanelPrefs()), handover = shot.state)
-        else ShellUnderTest(skin, PhoneShellState(linksOpen = true), ShellFixtures.idle, handover = shot.state)
+        else ShellUnderTest(skin, PhoneShellState(menuOpen = true), ShellFixtures.idle, handover = shot.state)
     }
     mainClock.advanceTimeBy(600)
     waitForIdle()

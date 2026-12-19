@@ -68,8 +68,9 @@ class OverviewBehaviourTest {
         // P8D-FIX3: the whole card is the button (the "Open" label is decoration), so the card tag is the click.
         rule.onNodeWithTag(OverviewTags.card("s-proto")).performScrollTo().performClick()
         rule.onNodeWithTag(OverviewTags.activityRow(OverviewFixtures.activity[2].id)).performScrollTo().performClick()
-        rule.onNodeWithTag(OverviewTags.NewSession).performClick()
-        assertEquals(listOf("review:s-sync:r-1", "open:s-proto", "open:s-game", "new"), calls)
+        // D3-34: the page head has no New key (the app bar's "+ New" is the one).
+        rule.onNodeWithTag(OverviewTags.NewSession).assertDoesNotExist()
+        assertEquals(listOf("review:s-sync:r-1", "open:s-proto", "open:s-game"), calls)
     }
 
     /** P8D-FIX3 (verifier r3): the capped fixture keeps the waiting card; its Review request reports the request id. */

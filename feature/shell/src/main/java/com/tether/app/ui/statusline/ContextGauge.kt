@@ -81,6 +81,11 @@ fun ContextGauge(
      * hears the qualifier after the reading, so a saved copy's gauge never reads as now.
      */
     stale: String? = null,
+    /**
+     * The phone session bar's pill (topbar.module.css 561-574, dashboard.tsx gauge label): a bordered `--bg-raised` box,
+     * 44dp, ring + the percent ("45%", or "—") in mono 0.8125rem / 600 `--accent` (no ring when nothing is reported).
+     */
+    pill: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -89,12 +94,12 @@ fun ContextGauge(
     val held by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val open = pressed == true
-    val shape = RoundedCornerShape(t.radiusKey)
+    val shape = RoundedCornerShape(if (pill) t.radiusMd else t.radiusKey)
     val active = held && onClick != null
 
-    val face = Color.Transparent
+    val face = if (pill) t.css.bgRaised else Color.Transparent
     val shadows = emptyList<CssShadow>()
-    val legend = if (open) t.violet else t.muted
+    val legend = if (pill) t.css.accent else if (open) t.violet else t.muted
 
     val interactive = when {
         onClick == null -> Modifier
@@ -105,7 +110,7 @@ fun ContextGauge(
     Row(
         modifier
             .focusRing(focused, shape, t.violet)
-            .cssSurface(shape, face, shadows = shadows)
+            .cssSurface(shape, face, if (pill) com.tether.app.ui.components.CssBorder(1.dp, t.css.borderControl) else null, shadows = shadows)
             .then(interactive)
             .semantics {
                 contentDescription = if (stale == null) reading.text else "${reading.text}, $stale"
@@ -113,12 +118,27 @@ fun ContextGauge(
             }
             .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp)
             // UA `button` padding (1px 6px): the web's reset sets font/colour only.
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.CenterHorizontally),
+            .padding(horizontal = if (pill) 11.2.dp else 6.dp, vertical = 1.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (pill) 6.4.dp else t.css.spaceSm, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GaugeDial(reading, t, Modifier.size(GaugeGlyphSize), stale = stale != null)
-        if (showLabel) {
+        // context-gauge.tsx: no reading, no ring at all (an empty track reads as a dead gauge).
+        if (!pill || reading.percent != null) GaugeDial(reading, t, Modifier.size(GaugeGlyphSize), stale = stale != null)
+        if (pill) {
+            Text(
+                reading.percent?.let { "$it%" } ?: "—",
+                style = TextStyle(
+                    fontFamily = type.mono,
+                    fontSize = (0.8125f * TetherTypography.SP_PER_REM).sp,
+                    fontWeight = FontWeight(600),
+                    fontFeatureSettings = "tnum",
+                    lineHeightStyle = CssLineHeight,
+                ),
+                color = legend,
+                maxLines = 1,
+                softWrap = false,
+            )
+        } else if (showLabel) {
             Text(
                 label,
                 style = TextStyle(

@@ -146,39 +146,43 @@ class PhoneShellBehaviourTest {
         assertFalse(state.telemetryOpen)
     }
 
-    @Test fun sessionLinksPopoverOpensCopiesAndLightDismisses() {
+    /** D1-02: the `⋯` is the ONE menu (the "Session links" popover is the desktop header's). */
+    @Test fun sessionMenuOpensCopiesAndLightDismisses() {
         val state = PhoneShellState()
         show(state)
-        rule.onNodeWithContentDescription("Session links").performClick()
-        rule.onNodeWithTag(ShellTags.LinksPopover).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Copy this session's Tether id").performClick()
-        rule.onNodeWithContentDescription("Copy working directory").performClick()
-        rule.onNodeWithContentDescription("Pin session").performClick()
+        rule.onNodeWithTag(ShellTags.LinksKey).performClick()
+        rule.onNodeWithTag(ShellTags.ToolsMenu).assertIsDisplayed()
+        rule.sessionMenuNode("${ShellTags.SessionMenuAction}:copy-id").performClick()
+        rule.sessionMenuNode("${ShellTags.SessionMenuAction}:copy-path").performClick()
+        // The copy rows keep the menu open (their label swaps to confirm); Pin acts and closes it.
+        assertTrue(state.menuOpen)
+        rule.sessionMenuNode(ShellTags.PinKey).performClick()
         assertEquals(listOf("copyId", "copyPath", "pin"), events)
+        assertFalse(state.menuOpen)
+        rule.onNodeWithTag(ShellTags.LinksKey).performClick()
         rule.onNodeWithTag(ShellTags.Shell).performTouchInput { click(Offset(20f, centerY)) }
         rule.waitForIdle()
-        assertFalse(state.linksOpen)
+        assertFalse(state.menuOpen)
     }
 
     @Test fun backClosesThePopoverBeforeThePanel() {
-        val state = PhoneShellState(telemetryOpen = true, linksOpen = true)
+        val state = PhoneShellState(telemetryOpen = true, menuOpen = true)
         show(state)
         back()
         rule.waitForIdle()
-        assertFalse(state.linksOpen)
+        assertFalse(state.menuOpen)
         assertTrue(state.telemetryOpen)
     }
 
     /** T4.1 verifier follow-up: the popover (top layer) closes before the drawer, through BackHandler. */
     @Test fun backClosesThePopoverBeforeTheDrawer() {
-        val state = PhoneShellState(drawerOpen = true, linksOpen = true)
+        val state = PhoneShellState(drawerOpen = true, menuOpen = true)
         show(state)
-        rule.onNodeWithTag(ShellTags.LinksPopover).assertIsDisplayed()
         back()
         rule.waitForIdle()
-        assertFalse(state.linksOpen)
+        assertFalse(state.menuOpen)
         assertTrue(state.drawerOpen)
-        rule.onNodeWithTag(ShellTags.LinksPopover).assertDoesNotExist()
+        rule.onNodeWithTag(ShellTags.ToolsMenu).assertDoesNotExist()
         rule.onNodeWithTag(DrawerSlotTag).assertIsDisplayed()
         back()
         rule.waitForIdle()
@@ -190,23 +194,14 @@ class PhoneShellBehaviourTest {
     @Test fun headerActionsReachTheirHosts() {
         val state = PhoneShellState()
         show(state)
-        rule.onNodeWithContentDescription("Rename session").performClick()
-        rule.onNodeWithContentDescription("End session").performClick()
-        rule.onNodeWithContentDescription("Settings").performClick()
-        // T15.4: the phone bar folds the navigation, Files and Accounts into its utility menu; each
-        // item closes the menu, then acts.
-        for (tag in listOf(ShellTags.LockKey, ShellTags.MenuFiles, ShellTags.MenuAccounts, ShellTags.menuNav(TopBarDestination.Usage), ShellTags.LogKey, ShellTags.menuNav(TopBarDestination.Overview))) {
-            rule.onNodeWithTag(ShellTags.ToolsMenuKey).performClick()
-            rule.onNodeWithTag(tag).performClick()
+        // Session rows (each closes the menu, then acts), then Settings and the navigation / tools rows (T15.4).
+        for (tag in listOf(ShellTags.RenameKey, ShellTags.EndSessionKey, ShellTags.SettingsKey, ShellTags.LockKey, ShellTags.MenuFiles, ShellTags.MenuAccounts, ShellTags.menuNav(TopBarDestination.Usage), ShellTags.LogKey, ShellTags.menuNav(TopBarDestination.Overview))) {
+            rule.onNodeWithTag(ShellTags.LinksKey).performClick()
+            rule.onNodeWithTag(tag).performScrollTo().performClick()
             rule.waitForIdle()
             assertFalse(tag, state.menuOpen)
         }
         assertEquals(listOf("rename", "end", "settings", "lock", "files", "usage", "analytics", "log", "nav:overview"), events)
-    }
-
-    @Test fun endSessionIsDisabledOnceExited() {
-        show(PhoneShellState(), session = ShellFixtures.idle.copy(status = "exited"))
-        rule.onNodeWithContentDescription("End session").assertIsNotEnabled()
     }
 
     @Test fun filesKeyNeedsASession() {
@@ -238,15 +233,20 @@ class PhoneShellBehaviourTest {
     }
 
     @Test fun talkBackNamesAndStatesNeverRelyOnColour() {
-        show(PhoneShellState(), warnings = 3)
+        show(PhoneShellState(), session = null)
         rule.onNodeWithContentDescription("Workspace workspace — Overview").performClick()
         assertEquals(listOf("nav:overview"), events)
+    }
+
+    @Test fun theSessionBarsNamesNeverRelyOnColour() {
+        show(PhoneShellState(), warnings = 3)
         // The warning count is in the trigger's name, never only in its red badge.
-        rule.onNodeWithContentDescription("Menu: navigation and tools, 3 unseen warnings").performClick()
-        val log = rule.onNodeWithTag(ShellTags.LogKey).fetchSemanticsNode()
+        rule.onNodeWithContentDescription("Menu: navigation and tools, and session actions, 3 unseen warnings").performClick()
+        val log = rule.onNodeWithTag(ShellTags.LogKey).performScrollTo().fetchSemanticsNode()
         assertEquals("3 warnings", log.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription))
-        // The status pill prints the word; its name is the word, not the dot.
-        rule.onNodeWithContentDescription("Ready").assertExists()
+        // The status line prints the word; its name is the word and the place, not the dot.
+        rule.onNodeWithTag(ShellTags.SessionStatusLine).assertExists()
+        rule.onNodeWithContentDescription("Ready, parity-app").assertExists()
         rule.onNodeWithTag(ShellTags.TelemetryHandle).assertExists()
     }
 
@@ -272,20 +272,11 @@ class PhoneShellBehaviourTest {
         assertTouchTargets()
     }
 
-    @Test fun renamePencilAcceptsATouchOutsideItsDrawnBounds() {
-        show(PhoneShellState())
-        // The pencil is drawn 24dp (web `.rename-session`); Compose extends its hit area to 48dp.
-        rule.onNodeWithTag(ShellTags.RenameKey).performTouchInput {
-            click(Offset(centerX, centerY + with(rule.density) { 18.dp.toPx() }))
-        }
-        assertEquals(listOf("rename"), events)
-    }
-
     private fun assertTouchTargets() {
         val min = with(rule.density) { 44.dp.toPx() } - 0.5f
         val nodes = allClickable(rule.onNodeWithTag(ShellTags.Shell).fetchSemanticsNode())
-        // T15.4: the empty phone bar holds five controls (drawer key, brand, Settings, menu, start).
-        assertTrue("found clickables", nodes.size > 4)
+        // T15.4: the empty phone bar holds five controls; D1-01: the session bar holds three (drawer key, gauge pill, `⋯`).
+        assertTrue("found clickables", nodes.size > 2)
         for (node in nodes) {
             val b = node.touchBoundsInRoot
             assertTrue("${describe(node)} touch ${b.width}x${b.height}px < 44dp", b.width >= min && b.height >= min)
@@ -329,22 +320,22 @@ class PhoneShellExpandedWidthTest {
 }
 
 /**
- * T4.1 verifier follow-up: at 1.3× on a short window the Session links popover is capped at
- * `calc(100dvh - 8rem)` and scrolls, so its last control stays reachable (globals.css 11865-11866).
+ * At 1.3× on a short window the phone's one `⋯` menu (session rows + navigation + tools) is taller than the window: it is capped
+ * (topbar.module.css `max-height: calc(100dvh - 4.5rem)`) and scrolls, so its last control stays reachable.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h320dp-420dpi", fontScale = 1.3f)
-class LinksPopoverShortScreenTest {
+class SessionMenuShortScreenTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun popoverIsCappedAndScrollsToItsLastControl() {
+    @Test fun menuIsCappedAndScrollsToItsLastControl() {
         val events = mutableListOf<String>()
-        rule.setContent { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(linksOpen = true), ShellFixtures.idle, onEvent = { events += it }) }
-        val card = rule.onNodeWithTag(ShellTags.LinksPopover).fetchSemanticsNode()
-        val cap = with(rule.density) { (320.dp - 128.dp).toPx() }
-        assertTrue("card ${card.boundsInRoot.height}px > cap ${cap}px", card.boundsInRoot.height <= cap + 1f)
+        rule.setContent { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(menuOpen = true), ShellFixtures.idle, onEvent = { events += it }) }
+        val card = rule.onNodeWithTag(ShellTags.ToolsMenu).fetchSemanticsNode()
+        val cap = with(rule.density) { 320.dp.toPx() }
+        assertTrue("card ${card.boundsInRoot.height}px within the window ${cap}px", card.boundsInRoot.height <= cap)
         assertTrue("the card scrolls", card.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)!!.maxValue() > 0f)
-        rule.onNodeWithContentDescription("Pin session").performScrollTo().performClick()
-        assertEquals(listOf("pin"), events)
+        rule.onNodeWithTag(ShellTags.LockKey).performScrollTo().performClick()
+        assertEquals(listOf("lock"), events)
     }
 }

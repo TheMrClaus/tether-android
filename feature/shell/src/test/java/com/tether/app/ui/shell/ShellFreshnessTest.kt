@@ -3,6 +3,7 @@ package com.tether.app.ui.shell
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -102,6 +103,9 @@ class ShellSyncExpandedScreenshotTest(private val skin: TetherSkin) {
 class ShellFreshnessTest {
     @get:Rule val rule = createComposeRule()
 
+    /** The bar's status line is named "<status>, <workspace>" (D1-01): its word is what these cases judge. */
+    private fun statusWord(word: String) = SemanticsMatcher("status word $word") { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$word, ") == true }
+
     private fun description(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text))
 
     @Test
@@ -118,14 +122,14 @@ class ShellFreshnessTest {
         rule.setContent { WithFreshness(offlineFreshness()) { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), offlineSession) } }
         rule.onNodeWithTag(ShellTags.LinkBanner).assert(description("Offline. Showing saved copies"))
         rule.onNodeWithTag(ShellTags.FreshnessChip).assert(description("Saved copy · updated 12 min ago"))
-        rule.onNodeWithTag(ShellTags.StatusPill).assert(description("Was running"))
+        rule.onNodeWithTag(ShellTags.SessionStatusLine).assert(statusWord("Was running"))
     }
 
     @Test
     fun aWaitingSessionFromASavedCopyNeverSaysItNeedsYouNow() {
         val waiting = offlineSession.copy(status = "waiting")
         rule.setContent { WithFreshness(offlineFreshness()) { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), waiting) } }
-        rule.onNodeWithTag(ShellTags.StatusPill).assert(description("Was waiting on you"))
+        rule.onNodeWithTag(ShellTags.SessionStatusLine).assert(statusWord("Was waiting on you"))
     }
 
     @Test
@@ -134,7 +138,7 @@ class ShellFreshnessTest {
         rule.setContent { WithFreshness(live) { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), offlineSession) } }
         rule.onNodeWithTag(ShellTags.LinkBanner).assertDoesNotExist()
         rule.onNodeWithTag(ShellTags.FreshnessChip).assertDoesNotExist()
-        rule.onNodeWithTag(ShellTags.StatusPill).assert(description("Active"))
+        rule.onNodeWithTag(ShellTags.SessionStatusLine).assert(statusWord("Active"))
     }
 
     @Test
@@ -142,7 +146,7 @@ class ShellFreshnessTest {
         val catching = ShellFreshness(syncStates = mapOf(offlineSession.id to SessionSync(Freshness.CatchingUp, VERIFIED)), listLive = true, now = NOW)
         rule.setContent { WithFreshness(catching) { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), offlineSession) } }
         rule.onNodeWithTag(ShellTags.FreshnessChip).assert(description("Catching up…"))
-        rule.onNodeWithTag(ShellTags.StatusPill).assert(description("Active"))
+        rule.onNodeWithTag(ShellTags.SessionStatusLine).assert(statusWord("Active"))
     }
 
     // ---- r2 ----------------------------------------------------------------------------------------
@@ -164,7 +168,7 @@ class ShellFreshnessTest {
     fun offlineTheRedEndSessionKeyIsLiveAsOnTheWeb() {
         val ends = mutableListOf<String>()
         rule.setContent { WithFreshness(offlineFreshness()) { ShellUnderTest(TetherSkin.Studio, PhoneShellState(), offlineSession, onEvent = { ends += it }) } }
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
         rule.waitForIdle()
         assertEquals(listOf("end"), ends.filter { it == "end" })
     }
@@ -175,14 +179,14 @@ class ShellFreshnessTest {
         val ends = mutableListOf<String>()
         var freshness by androidx.compose.runtime.mutableStateOf(liveShellFreshness(offlineSession.id))
         rule.setContent { WithFreshness(freshness) { ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), offlineSession, onEvent = { ends += it }) } }
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled()
         val cases = Freshness.entries.filter { it != Freshness.Live }.map { it.name to mapOf(offlineSession.id to SessionSync(it, VERIFIED)) } +
             ("missing entry" to emptyMap())
         var expected = 0
         for ((name, sync) in cases) {
             rule.runOnIdle { freshness = liveShellFreshness(offlineSession.id).copy(syncStates = sync) }
             rule.waitForIdle()
-            rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsEnabled().performClick()
+            rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsEnabled().performClick()
             rule.waitForIdle()
             expected++
             assertEquals("$name: the tap acts", expected, ends.count { it == "end" })
@@ -194,7 +198,7 @@ class ShellFreshnessTest {
     fun anExitedSessionsEndSessionKeyIsDisabled() {
         val ends = mutableListOf<String>()
         rule.setContent { WithFreshness(liveShellFreshness(offlineSession.id)) { ShellUnderTest(TetherSkin.Studio, PhoneShellState(), offlineSession.copy(status = "exited"), onEvent = { ends += it }) } }
-        rule.onNodeWithTag(ShellTags.EndSessionKey).assertIsNotEnabled().performClick()
+        rule.sessionMenuNode(ShellTags.EndSessionKey).assertIsNotEnabled().performClick()
         rule.waitForIdle()
         assertTrue("end" !in ends)
     }

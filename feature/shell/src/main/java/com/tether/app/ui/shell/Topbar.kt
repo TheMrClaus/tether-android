@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -79,6 +80,7 @@ import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyState
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.swallowTaps
+import androidx.compose.ui.focus.focusRequester
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.components.hardShadow
 import com.tether.app.ui.components.softShadow
@@ -94,8 +96,8 @@ import com.tether.app.ui.update.TopbarUpdate
 import com.tether.app.ui.update.UpdateCircle
 import com.tether.app.ui.update.updateRed
 
-/** Compact phone bar row, excluding the status-bar inset and including the bottom rule. */
-val TopbarHeight: Dp = 44.dp
+/** The phone bar's one row, topbar.module.css `min-height: 3.375rem` (54px), excluding the status-bar inset. */
+val TopbarHeight: Dp = 54.dp
 
 /** Compact expanded bar row, excluding the status-bar inset and including the bottom rule. */
 val WideTopbarHeight: Dp = 44.dp
@@ -139,6 +141,8 @@ data class TopbarActions(
     val onLogout: () -> Unit,
     /** `onOpenSettings`. */
     val onOpenSettings: (() -> Unit)? = null,
+    /** `onNewSession` (topbar.tsx:421-423): the accent "+ New" key on the phone bar, "+ New session" on the wide one; null = no key. */
+    val onNewSession: (() -> Unit)? = null,
     /** `onNavigate`: in-app navigation between the console's views. */
     val onNavigate: ((DashboardView) -> Unit)? = null,
     /** The views this host can show (the app's shell passes Scheduled too, T9.3): any other is shown unavailable. */
@@ -171,6 +175,25 @@ data class TopbarState(
     val viewportWidth: Int = if (wide) 1280 else 412,
     val unseenWarnings: Int = 0,
     val fileBrowserDisabled: Boolean = false,
+    /** D1-01: the phone's open session; the bar then shows its title block, gauge pill and the one `⋯` menu. */
+    val sessionBar: Boolean = false,
+)
+
+/** The open session as the phone bar shows it (topbar.tsx `TopBarSession`, m01). */
+class PhoneSessionBar(
+    val title: String,
+    val statusLabel: String,
+    val statusTone: com.tether.app.ui.components.StatusTone,
+    val workspace: String,
+    val branch: String?,
+    /** The context gauge pill, the telemetry sheet's handle. */
+    val gauge: @Composable () -> Unit,
+)
+
+/** What the `⋯` menu holds above Navigate when a session is open: readouts, then the Session heading and its rows. */
+class SessionMenuContent(
+    val readouts: @Composable () -> Unit,
+    val rows: List<SessionMenuRow>,
 )
 
 /** topbar.module.css `@media (max-width: 74rem)`: the brand's margin and the nav's gap tighten. */
@@ -201,8 +224,8 @@ class TopbarFold {
         internal set
 }
 
-/** topbar.module.css `@media (max-width: 23rem)`: the link word is visually hidden (still read). */
-internal const val TOPBAR_LINK_WORD_MIN = 368
+/** topbar.module.css `@media (max-width: 26rem)` (D1-07): the link word is visually hidden (still read). */
+internal const val TOPBAR_LINK_WORD_MIN = 416
 
 /**
  * T15.4: the console's shared top bar (components/topbar.tsx, topbar.module.css; the approved
@@ -222,6 +245,9 @@ fun TetherTopbar(
     modifier: Modifier = Modifier,
     /** r2: shared with [TopbarMenu], which lists what the bar folded. */
     fold: TopbarFold = remember { TopbarFold() },
+    session: PhoneSessionBar? = null,
+    /** dashboard.tsx:1734-1737: focus returns to the phone `⋯` key after the Hand over dialog closes. */
+    linksFocus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val t = LocalTetherTokens.current
     val wide = state.wide
@@ -265,7 +291,9 @@ fun TetherTopbar(
                         modifier = Modifier.testTag(ShellTags.MenuKey),
                     )
                 }
-                BrandLink(
+                if (session != null) {
+                    SessionBlock(session, Modifier.weight(1f))
+                } else BrandLink(
                     wide = wide,
                     workspaceLabel = state.workspaceLabel,
                     onClick = actions.onNavigate?.let { navigate -> { navigate(DashboardView.Overview) } },
@@ -303,12 +331,19 @@ fun TetherTopbar(
                 // `.actions { gap: 0.5rem }`; narrow `0.15rem`.
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 2.4.dp),
             ) {
-                ConnectionReadout(state.link, showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN)
+                session?.gauge?.invoke()
+                // topbar.module.css 547-560: the phone session bar shows the link pill only while the link is NOT up.
+                if (session == null || state.link != LinkReadout.Connected) {
+                    ConnectionReadout(state.link, showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN)
+                }
+                // D1-06 (topbar.tsx:421-423, topbar.module.css 160-177, 544): the one filled control on the bar.
+                if (session == null) actions.onNewSession?.let { NewSessionKey(wide = wide, onClick = it) } // topbar.tsx:421 `onNewSession && !sessionBar`
                 if (wide) {
                     // `.divider`: 1px × 1.75rem `--line`, `margin: 0 0.25rem`; hidden narrow.
                     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(28.dp).drawBehind { drawRect(t.line) })
                 }
-                TopbarIconKey(
+                // topbar.tsx:442: no gear on the phone session bar (Settings is a row of the `⋯` menu).
+                if (session == null) TopbarIconKey(
                     onClick = { actions.onOpenSettings?.invoke() },
                     icon = TetherIcons.Settings,
                     iconSize = 18.dp,
@@ -319,15 +354,17 @@ fun TetherTopbar(
                 val warnings = state.unseenWarnings
                 TopbarIconKey(
                     onClick = onToggleMenu,
-                    icon = if (wide) TetherIcons.Ellipsis else TetherIcons.Menu,
+                    icon = if (wide || session != null) TetherIcons.Ellipsis else TetherIcons.Menu,
                     iconSize = 19.dp,
                     // aria-label, plus the visually hidden ", N unseen warnings".
-                    contentDescription = (if (wide) "More tools" else "Menu: navigation and tools") +
+                    contentDescription = (if (session != null) "Menu: navigation and tools, and session actions" else if (wide) "More tools" else "Menu: navigation and tools") +
                         (if (warnings > 0) ", $warnings unseen warnings" else "") +
                         (actions.update?.takeIf { it.visible }?.let { ", ${it.menuNote}" } ?: ""),
                     stateDescription = if (state.menuOpen) "Expanded" else "Collapsed",
                     lit = state.menuOpen,
-                    modifier = Modifier.testTag(ShellTags.ToolsMenuKey),
+                    modifier = Modifier
+                        .then(if (session != null && linksFocus != null) Modifier.focusRequester(linksFocus) else Modifier)
+                        .testTag(if (session != null) ShellTags.LinksKey else ShellTags.ToolsMenuKey),
                     overlay = if (warnings > 0 || actions.update?.visible == true) {
                         {
                             if (warnings > 0) WarningBadge(warnings, Modifier.align(Alignment.TopEnd))
@@ -361,6 +398,7 @@ fun TopbarMenu(
     modifier: Modifier = Modifier,
     /** r2: what the bar folded ([TetherTopbar]'s); the phone bar folds everything. */
     fold: TopbarFold = remember { TopbarFold() },
+    session: SessionMenuContent? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -383,7 +421,7 @@ fun TopbarMenu(
                 .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line), t.css.shadowMenu)
                 .swallowTaps() // T14.2: pointer-only, so the menu items stay separate nodes
-                .semantics { paneTitle = if (wide) "Tools" else "Navigation and tools" }
+                .semantics { paneTitle = if (session != null) "Session, navigation and tools" else if (wide) "Tools" else "Navigation and tools" }
                 .testTag(ShellTags.ToolsMenu)
                 .heightIn(max = (maxHeight - (if (wide) WideTopbarHeight else TopbarHeight) - 16.dp).coerceAtLeast(120.dp))
                 .padding(1.dp)
@@ -391,6 +429,7 @@ fun TopbarMenu(
                 .verticalScroll(rememberScrollState())
                 .padding(6.4.dp),
         ) {
+            if (session != null) SessionMenuHead(session, onDismiss)
             if (menuDestinations.isNotEmpty()) {
                 Text(
                     "NAVIGATE",
@@ -410,6 +449,16 @@ fun TopbarMenu(
                     )
                 }
                 MenuSeparator()
+            }
+            // topbar.tsx:497: the session bar has no gear, so Settings is the first tools row.
+            if (session != null) {
+                MenuItem(
+                    label = "Settings",
+                    icon = TetherIcons.Settings,
+                    host = run(actions.onOpenSettings),
+                    reason = TopbarReasons.NOT_YET,
+                    modifier = Modifier.testTag(ShellTags.SettingsKey),
+                )
             }
             if (inMenu(BarItem.Files)) {
                 MenuItem(
@@ -520,7 +569,7 @@ private fun BrandLink(wide: Boolean, workspaceLabel: String, onClick: (() -> Uni
     Box(
         modifier
             .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp, max = if (wide) 180.dp else 136.dp)
+            .widthIn(min = 44.dp, max = if (wide) 180.dp else 144.dp)
             .testTag(ShellTags.Brand)
             .clickable(interaction, indication = null, enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
             .clearAndSetSemantics {
@@ -530,17 +579,22 @@ private fun BrandLink(wide: Boolean, workspaceLabel: String, onClick: (() -> Uni
             .focusRing(focused, RoundedCornerShape(t.radiusSm), t.violet),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            workspaceLabel,
-            color = t.white,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            style = when {
-                wide -> cssText(type.ui, 1.24f, 770, trackingEm = -0.04f)
-                else -> cssText(type.ui, 1.1f, 770, trackingEm = -0.04f)
-            }.copy(textDirection = proseDirection),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 0.dp else 8.dp)) {
+            // D1-05 (topbar.tsx:378-380, topbar.module.css 530-538): the phone's brand tile before the workspace name.
+            if (!wide) BrandMark(t)
+            Text(
+                workspaceLabel,
+                color = t.white,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+                style = when {
+                    wide -> cssText(type.ui, 1.24f, 770, trackingEm = -0.04f)
+                    else -> cssText(type.ui, 1.1f, 770, trackingEm = -0.04f)
+                }.copy(textDirection = proseDirection),
+            )
+        }
     }
 }
 
@@ -606,7 +660,7 @@ private fun RowScope.NavLink(
  * `--white`.
  */
 @Composable
-private fun TopbarIconKey(
+internal fun TopbarIconKey(
     onClick: () -> Unit,
     icon: ImageVector,
     iconSize: Dp,
@@ -647,7 +701,7 @@ private fun TopbarIconKey(
  * are the app's own constants: no server text reaches the bar.
  */
 @Composable
-private fun ConnectionReadout(link: LinkReadout, showWord: Boolean) {
+internal fun ConnectionReadout(link: LinkReadout, showWord: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val ink = if (link == LinkReadout.Connected) t.css.running else t.muted
@@ -702,7 +756,7 @@ private fun ConnectionReadout(link: LinkReadout, showWord: Boolean) {
  * reason in a 0.7rem / 500 hint under the label (`.menuHint`).
  */
 @Composable
-private fun MenuItem(
+internal fun MenuItem(
     label: String,
     icon: ImageVector?,
     host: (() -> Unit)?,
@@ -711,6 +765,12 @@ private fun MenuItem(
     active: Boolean = false,
     stateDescription: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** A second line under the label whether or not the row is available (topbar.tsx `action.hint`). */
+    hint: String? = null,
+    /** `.menuItemDanger`: End session (faint once unavailable). */
+    danger: Boolean = false,
+    /** The glyph for a copied row: `--muted` still, the row decides. */
+    iconTint: Color? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -721,6 +781,7 @@ private fun MenuItem(
     val shape = RoundedCornerShape(t.radiusSm)
     val ink = when {
         !enabled -> t.faint
+        danger -> t.danger
         active -> t.violet
         pressed || focused -> t.white
         else -> t.ink
@@ -745,11 +806,12 @@ private fun MenuItem(
             // `::before`: 3px × 1.1rem, radius 2px, `margin-right: -0.2rem` (0.5rem from the label).
             Box(Modifier.width(3.dp).height(17.6.dp).cssSurface(RoundedCornerShape(2.dp), t.violet))
         }
-        if (icon != null) Icon(icon, contentDescription = null, tint = if (enabled) t.muted else t.faint, modifier = Modifier.size(16.dp))
+        if (icon != null) Icon(icon, contentDescription = null, tint = if (!enabled) t.faint else if (danger) t.danger else iconTint ?: t.muted, modifier = Modifier.size(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.6.dp)) {
             Text(label, color = ink, maxLines = 1, style = cssText(type.ui, 0.84f, 600))
-            if (!enabled && reason != null) {
-                Text(reason, color = t.faint, style = cssText(type.ui, 0.7f, 500))
+            val line = hint ?: reason.takeIf { !enabled }
+            if (line != null) {
+                Text(line, color = t.faint, style = cssText(type.ui, 0.7f, 500))
             }
         }
         trailing?.invoke()
@@ -758,7 +820,7 @@ private fun MenuItem(
 
 /** `.menuSeparator`: 1px `--line`, `margin: 0.3rem 0.4rem`. */
 @Composable
-private fun MenuSeparator() {
+internal fun MenuSeparator() {
     val t = LocalTetherTokens.current
     Box(
         Modifier
@@ -774,7 +836,7 @@ private fun MenuSeparator() {
  * 700 0.62rem tabular figures ("9+" past nine). Its count is also the item's state description.
  */
 @Composable
-private fun ItemBadge(count: Int) {
+internal fun ItemBadge(count: Int) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Box(
@@ -829,7 +891,7 @@ internal fun TopbarBrand(
 }
 
 @Composable
-private fun BrandMark(t: TetherTokens, studioSize: Dp = 25.6.dp) {
+internal fun BrandMark(t: TetherTokens, studioSize: Dp = 25.6.dp) {
     // 1.6rem tile (1.85rem from 48rem), 0.58rem radius, --accent; bars 0.19×0.72rem, 3px radius, white, both opaque.
     val shape = RoundedCornerShape(9.28.dp)
     Canvas(Modifier.size(studioSize).cssSurface(shape, t.accent)) {
@@ -932,5 +994,38 @@ private fun FoldingNav(
                 x += (parts.maxOfOrNull { it.width } ?: 0) + gapPx
             }
         }
+    }
+}
+
+/**
+ * `.newSession` (topbar.module.css 160-177, 544): `--accent` fill, `--accent-ink` 650 0.8125rem, `--radius-sm`, 2.75rem tall,
+ * the plus 15px; phone: "New" (min 2.75rem wide, `0 0.75rem`), wide: "New session" (`0 0.85rem`). Its name is "New session".
+ */
+@Composable
+internal fun NewSessionKey(wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(t.radiusSm)
+    Row(
+        modifier
+            .heightIn(min = 44.dp)
+            .widthIn(min = 44.dp)
+            .focusRing(focused, shape, t.violet)
+            .cssSurface(shape, if (pressed) t.css.accentHover else t.css.accent)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = "New session"
+                role = Role.Button
+                testTag = ShellTags.NewSession
+            }
+            .padding(horizontal = if (wide) 13.6.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.6.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(TetherIcons.Plus, contentDescription = null, tint = t.css.accentInk, modifier = Modifier.size(15.dp))
+        Text(if (wide) "New session" else "New", color = t.css.accentInk, maxLines = 1, style = cssText(type.ui, 0.8125f, 650))
     }
 }
