@@ -54,6 +54,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -253,7 +254,7 @@ fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Strin
 
 /** #273: [attribution] is the handover label over the text ("HANDOVER FROM <name>" / "HANDOVER INSTRUCTION · FROM TETHER"). */
 @Composable
-internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?, copyText: String? = null) {
+internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?, copyText: String? = null, railClearance: Dp = 0.dp) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val base = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
@@ -283,7 +284,16 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
         if (block.steered == true) SteeredStamp(look.ink, pendingSteerNote(block.blockId) ?: STEERED_STAMP)
         // R2 (chat-view.tsx MessageFooter hasTime=false): the waiting steer has no time, and its footer is Copy alone.
-        if (timeLabel.isNotEmpty() || (pendingSteerNote(block.blockId) != null && !copyText.isNullOrBlank())) MessageFooter(timeLabel, look.ink, copyText = copyText)
+        // W122 COPY-GUTTER (studio.css e777c7dd): the right-docked timeline rail overlays the block's last pixels, and a footer with no
+        // time puts Copy at that end edge, under the rail. While the rail shows ([railClearance] = how far its column reaches past the
+        // transcript's end padding), that footer ends where the rail's column starts: the clearance less the block's end padding, plus
+        // Copy's touch overhang (its 44dp box around the 16dp glyph); the block's 1dp border is the clearance. A timed footer keeps its place.
+        val footerInset = if (timeLabel.isEmpty() && railClearance > 0.dp) {
+            railClearance - look.padding.calculateRightPadding(LayoutDirection.Ltr) + (MessageCopyTouch - MessageCopyVisual) / 2
+        } else {
+            0.dp
+        }
+        if (timeLabel.isNotEmpty() || (pendingSteerNote(block.blockId) != null && !copyText.isNullOrBlank())) MessageFooter(timeLabel, look.ink, copyText = copyText, endInset = footerInset)
     }
 }
 
