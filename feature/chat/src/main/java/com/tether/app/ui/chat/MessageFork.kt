@@ -361,5 +361,11 @@ internal fun forkChatFor(
     // The composer's chip is built in ChatScreen from the excerpt alone: its kind and ids reach the composer through the session's scroll holder.
     val scroll = session?.id?.let { rememberTranscriptScroll(it) }
     SideEffect { scroll?.contextChip = replyChip }
-    return ForkChat(actions, lineage)
+    // R8: the selection chip's wiring rides on the message actions (null below v183, in the side variant, without a native fork).
+    val ask = remember(vm, session, projection, providers, serverProtocol, sideVariant, actions) {
+        val id = session?.id
+        if (actions == null || id == null) null else askOffer(session, projection, providers, serverProtocol, sideVariant) { chip -> vm.sideChat.ask(id, chip) }
+    }
+    val withAsk = remember(actions, ask?.waitText, ask == null) { if (ask == null) actions else actions?.withAsk(ask) }
+    return ForkChat(withAsk, lineage)
 }

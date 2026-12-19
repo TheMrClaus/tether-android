@@ -98,7 +98,11 @@ internal class MessageActions(
     val onFork: (turnId: String) -> Unit,
     /** The turn whose fork this device has in flight ("Forking…": the key spins and takes no press); null = none. */
     val forkBusyTurn: String? = null,
-)
+    /** R8: the selection chip's wiring (null = not offered: protocol, provider, side variant, nothing forkable). */
+    val ask: SelectionAsk? = null,
+) {
+    fun withAsk(ask: SelectionAsk?): MessageActions = MessageActions(onReply, replyingTo, forkBlocks, onFork, forkBusyTurn, ask)
+}
 
 internal val LocalMessageActions = staticCompositionLocalOf<MessageActions?> { null }
 

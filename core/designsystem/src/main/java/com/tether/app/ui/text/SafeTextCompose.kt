@@ -93,6 +93,12 @@ fun styledDisplay(display: String, style: SpanStyle): AnnotatedString {
     return AnnotatedString.Builder(display.length).apply { appendStyled(display, style) }.toAnnotatedString()
 }
 
+/**
+ * R8: the string annotation (over the whole run) on every drawn message-text run: prose and the markdown body's text. A text
+ * selection offers "Ask in side chat" only when every selected piece carries it (never a code block, the head, the stub).
+ */
+const val MSG_TEXT_TAG = "tether-msg-text"
+
 /** [text] as prose draws it, tokens styled, laid out in its content's direction ([proseDirection]); remembered. */
 @Composable
 fun proseText(text: String): AnnotatedString {
@@ -100,6 +106,7 @@ fun proseText(text: String): AnnotatedString {
     return remember(text, t) {
         AnnotatedString.Builder(text.length).apply {
             withStyle(ParagraphStyle(textDirection = proseDirection)) { appendStyled(SafeText.prose(text), tokenStyle(t)) }
+            addStringAnnotation(MSG_TEXT_TAG, "", 0, length)
         }.toAnnotatedString()
     }
 }
