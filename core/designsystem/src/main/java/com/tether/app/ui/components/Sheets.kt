@@ -208,7 +208,7 @@ fun TetherSheetSurface(
                             )
                             if (stepArg.isNotEmpty()) {
                                 Text(
-                                    stepArg,
+                                    com.tether.app.ui.text.SafeText.code(stepArg), // server text: a bidi or control character is a token, never raw
                                     color = t.white,
                                     style = type.body.copy(fontFamily = type.mono, fontSize = 14.72.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp),
                                     maxLines = 1,

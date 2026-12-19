@@ -82,7 +82,7 @@ internal fun ActivitySheetSurface(target: ActivityTarget, flags: ToolRenderFlags
 private class StepHead(val verb: String, val arg: String, val pane: String = verb)
 
 private fun stepHeadOf(target: ActivityTarget): StepHead = when (target) {
-    is ActivityTarget.Task -> taskRowView(target.task, target.state, residue = false).let { StepHead(it.verb, it.arg, pane = "${it.verb} ${it.arg}") } // the sheet reads no residue line (step-sheet.tsx:190)
+    is ActivityTarget.Task -> taskRowView(target.task, target.state, residue = false).let { StepHead(it.verb, it.arg, pane = "${it.verb} ${com.tether.app.ui.text.SafeText.code(it.arg)}") } // the sheet reads no residue line (step-sheet.tsx:190)
     is ActivityTarget.Thinking -> StepHead(activitySheetTitle(target), "")
     is ActivityTarget.Tool -> {
         val model = target.rowModel()
