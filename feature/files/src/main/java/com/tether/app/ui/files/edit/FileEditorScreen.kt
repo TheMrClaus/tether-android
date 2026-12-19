@@ -732,7 +732,7 @@ private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument, rev
     val name = state.name
     val lang = SyntaxHighlighter.languageFor(name, SyntaxHighlighter.Flavour.Editor) ?: return emptyList()
     val out by produceState(emptyList<SyntaxSpan>(), doc, rev) {
-        if (rev > 0) kotlinx.coroutines.delay(EDIT_DEBOUNCE_MS)
+        if (rev > 0 && editDebounceMs > 0) kotlinx.coroutines.delay(editDebounceMs)
         val text = doc.text()
         value = if (text.length > SyntaxHighlighter.LIMIT_EDITOR) emptyList() else withContext(syntaxDispatcher) {
             SyntaxHighlighter.highlight(text, lang, SyntaxHighlighter.Flavour.Editor, cancelled = { !isActive })
@@ -741,7 +741,8 @@ private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument, rev
     return out
 }
 
-private const val EDIT_DEBOUNCE_MS = 120L
+/** The pause after an edit before a new pass starts (a test sets it to 0 so a golden is deterministic). */
+internal var editDebounceMs = 120L
 
 @Composable
 private fun KeysRow(state: FileEditorState) {
