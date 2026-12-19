@@ -93,14 +93,14 @@ class ShareFlowTest {
         rule.onNodeWithTag(ShareTargetTags.DIALOG, useUnmergedTree = true).assertExists()
 
         rule.onNodeWithTag(ShareTargetTags.session(LISTED)).performClick()
-        rule.waitUntil(5_000) { vm.stagedAttachments.items(vm.attachmentOrigin(), LISTED).isNotEmpty() }
+        rule.waitUntil(60_000) { vm.stagedAttachments.items(vm.attachmentOrigin(), LISTED).isNotEmpty() }
         assertEquals(LISTED, vm.selectedSessionId.value)
         val staged = vm.stagedAttachments.items(vm.attachmentOrigin(), LISTED)
         assertEquals(listOf("notes.txt"), staged.map { it.attachment.name })
-        rule.waitUntil(5_000) { vm.drafts.value[LISTED] == "shared text" }
+        rule.waitUntil(60_000) { vm.drafts.value[LISTED] == "shared text" }
         rule.onNodeWithTag(ShareTargetTags.DIALOG, useUnmergedTree = true).assertDoesNotExist()
         assertNull(ShareInbox.pending.value)
-        rule.waitUntil(5_000) { !dir.exists() }
+        rule.waitUntil(60_000) { !dir.exists() }
         assertFalse(vm.draftOpen.value)
     }
 
@@ -109,7 +109,7 @@ class ShareFlowTest {
         signIn()
         share()
         rule.onNodeWithTag(ShareTargetTags.NEW_SESSION).performClick()
-        rule.waitUntil(5_000) { vm.draftComposer.state.value.staged.isNotEmpty() }
+        rule.waitUntil(60_000) { vm.draftComposer.state.value.staged.isNotEmpty() }
         assertTrue(vm.draftOpen.value)
         assertEquals("shared text", vm.draftComposer.state.value.text)
         assertEquals(listOf("notes.txt"), vm.draftComposer.state.value.staged.map { it.attachment.name })

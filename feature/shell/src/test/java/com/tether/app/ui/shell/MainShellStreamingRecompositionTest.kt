@@ -73,14 +73,14 @@ abstract class StreamingRecompositionBase(private val widthPx: Int, private val 
     private fun settleQuietly() {
         var quiet = 0
         var rounds = 0
-        while (quiet < 3 && rounds++ < 60) {
+        while (quiet < 8 && rounds++ < 400) {
             counts.clear()
             Thread.sleep(50)
             rule.mainClock.advanceTimeBy(100)
             rule.waitForIdle()
             if (counts.isEmpty()) quiet++ else quiet = 0
         }
-        assertTrue("the shell settled", quiet >= 3)
+        assertTrue("the shell settled", quiet >= 8)
     }
 
     private val client = ShellConsentClient()

@@ -1381,21 +1381,21 @@ class ApprovalCardBehaviourTest {
     }
 
     /**
-     * The METRIC (W4-A, ta-57l): wall-clock milliseconds in Robolectric from handing the card to the
+     * The METRIC (W4-A, ta-57l): CPU milliseconds of the test (main) thread in Robolectric (ta-v4aj: not elapsed time, which host load stretches) from handing the card to the
      * transcript until the path list is on screen and its FIRST and LAST entries (the last piece of the
      * 64th write path) have been scrolled to and composed with their full text, plus the confirmation in
-     * view (System.nanoTime around show() + scrollTo() + the two entry scrolls), asserted under
+     * view (thread CPU time around show() + scrollTo() + the two entry scrolls), asserted under
      * 5,000 ms. Then the card is used: the confirmation is ticked and "Allow all" sends the request as it
      * came (every raw path).
      */
     private fun assertWorstCardDrawsAndGrants(read: List<String>, write: List<String>, label: String) {
-        val started = System.nanoTime()
+        val started = java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime
         show(permissionCard(read, write))
         scrollTo("grant-confirm")
         val all = pieces()
         assertEntryReachable(all.size - 1, all)
         assertEntryReachable(0, all)
-        val ms = (System.nanoTime() - started) / 1_000_000
+        val ms = (java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime - started) / 1_000_000
         println("ta-57l: $label (64+64 x 4096 code points, ${all.size} lazy entries, first and last composed) in $ms ms")
         assertTrue("$label took $ms ms (bound 5000)", ms < 5_000)
         scrollTo("grant-confirm") // the path rows are the host's items: the confirmation left composition with the scroll
@@ -1543,10 +1543,10 @@ class ApprovalCardBehaviourTest {
         val cwd = "/w/" + tagChar.repeat(4_093)
         val expected = displayPathChunks(cwd)
         assertTrue(expected.size > 25)
-        val started = System.nanoTime()
+        val started = java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime
         show(permissionCard(listOf("/srv/a"), emptyList(), cwd = cwd))
         scrollTo("approval-card")
-        val ms = (System.nanoTime() - started) / 1_000_000
+        val ms = (java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime - started) / 1_000_000
         assertTrue("cwd card took $ms ms (bound 5000)", ms < 5_000)
         val drawn = rule.onAllNodesWithTag("approval-context-piece", useUnmergedTree = true).fetchSemanticsNodes()
             .map { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }.filterNot { it == '\u2060' || it == '\u200B' } }

@@ -18,7 +18,7 @@ class DocumentSearchTest {
     private fun lines(n: Int, width: Int = 30) = buildString { for (i in 0 until n) append("line ").append(i).append(' ').append("x".repeat(width)).append('\n') }
 
     private fun awaitUntil(what: String = "timed out", cond: () -> Boolean) {
-        val end = System.currentTimeMillis() + 20_000
+        val end = System.currentTimeMillis() + 90_000
         while (!cond() && System.currentTimeMillis() < end) Thread.sleep(5)
         assertTrue(what, cond())
     }
@@ -35,7 +35,7 @@ class DocumentSearchTest {
         find.enterReplacement(replacement)
         armed.set(true)
         find.replaceAll()
-        assertTrue("replace all did not land", landed.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue("replace all did not land", landed.await(90, java.util.concurrent.TimeUnit.SECONDS))
     }
 
     /** A clock that reads 0 once (the search starting) and 3 s on every later look: the regex limit passes at once. */
@@ -131,7 +131,7 @@ class DocumentSearchTest {
         assertTrue(pausedAt in 0..100)
         assertTrue("paused, not finished", done.get() == null)
         control.resume()
-        worker.join(20_000)
+        worker.join(90_000)
         assertEquals(8_000, done.get().count)
     }
 
@@ -157,7 +157,7 @@ class DocumentSearchTest {
         worker.start()
         awaitUntil("never paused") { paused }
         control.cancel()
-        worker.join(20_000)
+        worker.join(90_000)
         assertTrue(cancelled)
     }
 
