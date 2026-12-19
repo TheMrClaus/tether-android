@@ -67,7 +67,7 @@ class SettingsModelTest {
     @Test fun theAppearanceOptionsAreTheWebs() {
         assertEquals(listOf("Light", "Dark", "Follow system"), ThemeMode.entries.map { it.label })
         assertEquals(listOf(LoginVariant.Default, LoginVariant.Retro), AppearanceChoices.loginVariants.map { it.value })
-        assertEquals(listOf("Default", "Retro terminal"), AppearanceChoices.loginVariants.map { it.label })
+        assertEquals(listOf("Vector sign-in", "Retro terminal"), AppearanceChoices.loginVariants.map { it.label })
         assertEquals(
             listOf("Studio's welcome sign-in. Default.", "Full-screen terminal layout with a real login: prompt."),
             AppearanceChoices.loginVariants.map { it.hint },

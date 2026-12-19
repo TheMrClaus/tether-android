@@ -176,6 +176,8 @@ internal fun ProfilesSection(
     val type = LocalTetherTypography.current
     val list = binding.list?.takeIf { binding.origin != null }
     var notices by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // settings-dialog.tsx:739 confirmRemoveId: one armed profile per section, no timeout, screen-local.
+    var armedId by remember { mutableStateOf<String?>(null) }
     // The list the last sent write was built from (epoch, generation): unconfirmed if it is still the newest after the timeout.
     var lastSent by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     val actions = remember(binding, list?.epoch) {
@@ -249,6 +251,16 @@ internal fun ProfilesSection(
                     notices[profile.id],
                     showIdentity = mode == ProfilesSectionMode.CustomProfiles,
                     allowRemove = mode == ProfilesSectionMode.CustomProfiles,
+                    removeArmed = armedId == profile.id,
+                    onRemovePress = {
+                        // settings-dialog.tsx:985-990: a press on the armed key removes; any other press arms this one.
+                        if (armedId == profile.id) {
+                            armedId = null
+                            actions.send(profile.id, ProfileEdit.Remove(profile.id))
+                        } else {
+                            armedId = profile.id
+                        }
+                    },
                 )
             }
         }
@@ -292,6 +304,8 @@ private fun ProfileCard(
     notice: String?,
     showIdentity: Boolean,
     allowRemove: Boolean,
+    removeArmed: Boolean = false,
+    onRemovePress: () -> Unit = {},
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -364,7 +378,7 @@ private fun ProfileCard(
                     control = { m ->
                         Box(m) {
                             TetherSelect(
-                                options = ProfileLimits.EXTENDS.map { TetherSelectOption(it, it) },
+                                options = ProfileRows.extendsChoices(p.extends).map { TetherSelectOption(it, it) },
                                 selectedValue = p.extends,
                                 onSelect = { choice -> latest.send(p.id, ProfileEdit.Extends(p.id, choice.value)) },
                                 placeholder = LabelText.visibleValue(p.extends),
@@ -460,10 +474,9 @@ private fun ProfileCard(
             }
             if (allowRemove) {
                 TetherKey(
-                    onClick = { latest.send(p.id, ProfileEdit.Remove(p.id)) },
+                    onClick = onRemovePress,
                     classes = KeyClasses.ButtonSecondary,
-                    label = ProfileRows.REMOVE,
-                    contentDescription = "${ProfileRows.REMOVE} ${ProfileRows.name(p)}",
+                    label = ProfileRows.removeLabel(removeArmed),
                     modifier = Modifier.padding(top = 12.dp).testTag(ProfileTags.remove(p.id)),
                 )
             }

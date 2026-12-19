@@ -274,6 +274,7 @@ class ProfilesBehaviourTest {
         assertEquals(frame(gemini(), WORK, zai().replace("\"enabled\":false", "\"enabled\":true")), w.frames()[0])
         tag(ProfileTags.switch("zai")).assertIsOn()
         tap(ProfileTags.remove("claude-work"))
+        tap(ProfileTags.remove("claude-work"))
         waitForWrites(w, 2)
         assertEquals(frame(gemini(), zai().replace("\"enabled\":false", "\"enabled\":true")), w.frames()[1])
         compose.waitForIdle()
@@ -285,6 +286,35 @@ class ProfilesBehaviourTest {
         // :696: another engine is written at once.
         waitForWrites(w, 3)
         assertEquals(frame(gemini(), zai().replace("\"enabled\":false", "\"enabled\":true").replace("\"extends\":\"claude\"", "\"extends\":\"codex\"")), w.frames()[2])
+    }
+
+    // ---- D3-51 (sd.tsx:739, :985-994): Remove profile arms, Confirm remove removes ---------------------
+
+    @Test fun removeNeedsASecondPressAndOnlyOneProfileIsArmed() {
+        val w = recording()
+        show(writer = w)
+        val a = ProfileTags.remove("gemini")
+        val b = ProfileTags.remove("claude-work")
+        assertEquals("Remove profile", textOf(a))
+        tap(a)
+        assertEquals("Confirm remove", textOf(a))
+        assertEquals(0, w.writes.size)
+        // Arming another profile disarms the first; nothing is sent.
+        tap(b)
+        assertEquals("Remove profile", textOf(a))
+        assertEquals("Confirm remove", textOf(b))
+        assertEquals(0, w.writes.size)
+        // A press on the armed key removes exactly that profile.
+        tap(b)
+        waitForWrites(w, 1)
+        assertEquals(1, w.writes.size)
+        assertEquals(frame(gemini(), zai()), w.frames()[0])
+    }
+
+    @Test fun reasonixIsOfferedOnlyToAProfileThatAlreadyExtendsIt() {
+        assertFalse("reasonix" in ProfileRows.extendsChoices("codex"))
+        assertEquals(listOf("claude", "codex", "opencode", "pi", "dsh", "acp", "antigravity"), ProfileRows.extendsChoices("claude"))
+        assertTrue("reasonix" in ProfileRows.extendsChoices("reasonix"))
     }
 
     @Test fun aTextFieldWritesOnDoneAsTheWebsBlur() {

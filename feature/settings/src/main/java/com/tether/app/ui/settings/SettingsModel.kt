@@ -100,7 +100,7 @@ data class AppearanceChoice<T>(val value: T, val label: String, val hint: String
 object AppearanceChoices {
     /** hooks/use-preferences.ts:51-54 `LOGIN_VARIANTS`, the web's labels and hints. */
     val loginVariants: List<AppearanceChoice<LoginVariant>> = listOf(
-        AppearanceChoice(LoginVariant.Default, "Default", "Studio's welcome sign-in. Default."),
+        AppearanceChoice(LoginVariant.Default, "Vector sign-in", "Studio's welcome sign-in. Default."),
         AppearanceChoice(LoginVariant.Retro, "Retro terminal", "Full-screen terminal layout with a real login: prompt."),
     )
 }

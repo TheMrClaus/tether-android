@@ -287,15 +287,16 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
             last = true,
         ) {
             val variants = AppearanceChoices.loginVariants
-            ThemeCards(Modifier.padding(top = 12.dp), variants.size) { i, m ->
+            SignInChoiceRows(variants.size) { i ->
                 val choice = variants[i]
-                ThemeCard(
+                SignInChoiceSpec(
+                    tag = SettingsPanelTags.loginVariant(choice.value.id),
                     icon = TetherIcons.Terminal,
                     label = choice.label,
                     hint = choice.hint,
                     selected = live.loginVariant == choice.value,
                     onClick = { scope.launchPreferenceWrite { prefs.setLoginVariant(origin, choice.value) } },
-                    modifier = m.testTag(SettingsPanelTags.loginVariant(choice.value.id)),
+                    onSelectAt = { to -> scope.launchPreferenceWrite { prefs.setLoginVariant(origin, variants[to].value) } },
                 )
             }
         }

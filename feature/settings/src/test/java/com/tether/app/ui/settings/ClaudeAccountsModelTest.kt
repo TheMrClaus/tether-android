@@ -230,6 +230,18 @@ class ClaudeAccountsModelTest {
         assertFalse(ClaudeAccountsModel.wantsPlanRetry(listOf(account(plan = ClaudeAccountPlan("Team", null, ClaudeAccountPlanSource.Unknown)))))
     }
 
+    /** D3-54 (settings-dialog.tsx:2203-2213, :1606-1607): the Account sync page by the visible credential accounts. */
+    @Test fun theSyncPageIsLoadingTooFewHiddenOrReady() {
+        val sync = AccountsFixtures.SYNC
+        val s = ClaudeAccountsPresentation.SyncState
+        assertEquals(s.Loading, ClaudeAccountsPresentation.syncState(null, sync, time))
+        assertEquals(s.TooFew, ClaudeAccountsPresentation.syncState(list.take(1), sync, time))
+        assertEquals(s.TooFew, ClaudeAccountsPresentation.syncState(emptyList(), sync, time))
+        assertEquals(s.Hidden, ClaudeAccountsPresentation.syncState(list.mapIndexed { i, a -> a.copy(syncEligible = i == 0) }, sync, time))
+        assertEquals(s.Hidden, ClaudeAccountsPresentation.syncState(list, null, time))
+        assertTrue(ClaudeAccountsPresentation.syncState(list, sync, time) is s.Ready)
+    }
+
     /** settings-dialog.tsx:1864 and :1309: two accounts to mount it, two sync-eligible ones and a config to show it. */
     @Test fun theSyncSectionShowsOnlyWithTwoEligibleAccountsAndItsConfig() {
         val sync = AccountsFixtures.SYNC

@@ -153,7 +153,6 @@ class EnginesBehaviourTest {
             EngineCard.Claude to "2.1.284 · host install",
             EngineCard.Codex to "0.159.0 · user PATH",
             EngineCard.Opencode to "not found",
-            EngineCard.Reasonix to "1.39.4 · bundled",
             EngineCard.Pi to "installed · user PATH",
             EngineCard.Dsh to "scanning…",
         )
