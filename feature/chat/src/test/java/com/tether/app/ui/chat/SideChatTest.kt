@@ -336,7 +336,7 @@ class SideChatBehaviourTest {
     }
 
     @Test fun pressingTheChipJumpsToTheMessageItIsAbout() {
-        jumpRig(ReplyChip("t3", "t3:m0", "Answer number 3", ChipKind.Selection, "src"))
+        jumpRig(ReplyChip("t3", "t3:m0", "Selected words", ChipKind.Selection, "src"))
         rule.onNodeWithText("Answer number 3").assertIsNotDisplayed()
         rule.onNodeWithTag(COMPOSER_REPLY_JUMP_TAG).performClick()
         rule.waitForIdle()
@@ -344,7 +344,7 @@ class SideChatBehaviourTest {
     }
 
     @Test fun aSelectionChipWithNoIdsJumpsNowhere() {
-        val store = jumpRig(ReplyChip("", "", "Answer number 3", ChipKind.Selection, "src"))
+        val store = jumpRig(ReplyChip("", "", "Selected words", ChipKind.Selection, "src"))
         val before = store.scrollFor(SIDE_ID).listState.firstVisibleItemIndex
         rule.onNodeWithTag(COMPOSER_REPLY_JUMP_TAG).performClick()
         rule.waitForIdle()
@@ -366,7 +366,7 @@ class SideChatBehaviourTest {
             }
         }
         rule.onNodeWithText(ASKING_ABOUT).assertExists()
-        rule.onNodeWithTag(COMPOSER_CONTEXT_ICON_SELECTION_TAG).assertExists()
+        rule.onNodeWithTag(COMPOSER_CONTEXT_ICON_SELECTION_TAG, useUnmergedTree = true).assertExists()
         assertEquals(listOf("Asking about: Explain the build. Show message"), rule.onNodeWithTag(REPLY_STUB_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription))
         rule.onNodeWithTag(REPLY_STUB_TAG).performClick()
         assertEquals(listOf("t1" to "t1:m0"), jumps)
@@ -376,7 +376,7 @@ class SideChatBehaviourTest {
         rule.setContent { ComposerHost(TetherSkin.Studio) { UserBubble(stubBlock("reply"), timeLabel = "14:01") } }
         rule.onNodeWithText(REPLYING_TO).assertExists()
         rule.onAllNodesWithText(ASKING_ABOUT).assertCountEquals(0)
-        rule.onNodeWithTag(COMPOSER_CONTEXT_ICON_REPLY_TAG).assertExists()
+        rule.onNodeWithTag(COMPOSER_CONTEXT_ICON_REPLY_TAG, useUnmergedTree = true).assertExists()
     }
 
     @Test fun theStubIsA44dpTouchBoxAndTheRowKeepsItsHeight() {
