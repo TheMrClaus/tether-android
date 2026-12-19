@@ -121,7 +121,7 @@ internal class FileLinkDraw(val host: WorkspaceFileLinks, val anchor: FileMentio
     /** A tap on a drawn mention: a relative one looks at the session's touched files first (ta-8hcc), else its path opens. */
     fun open(range: FileLinkRange) {
         val mention = range.mention
-        if (mention != null) host.openMention(mention, range.path, anchor) else host.open(range.path)
+        if (mention != null) host.openMention(mention, range.path, anchor, range) else host.openTarget(FileTarget(range.path, range.line, range.col, range.lineEnd))
     }
 
     internal companion object {

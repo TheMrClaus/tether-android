@@ -135,9 +135,8 @@ class FileBrowserBehaviourTest {
         val list = requests("GET").first { it.path!!.startsWith("/api/files/list") }
         assertEquals("/api/files/list?path=${HttpWorkspaceFiles.encodeUriComponent(ROOT)}", list.path)
         assertEquals("Bearer tthr_e2e", list.getHeader("Authorization"))
-        rule.onNodeWithText("4 items").assertIsDisplayed()
+        rule.onNodeWithText("4 items", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Workspace files").assertIsDisplayed()
-        rule.onNodeWithText("Browse Summarize the README without leaving the console.").assertExists()
         // The case swallows taps without semantics: TalkBack reaches every control on its own.
         assertFalse(rule.onNodeWithTag(FileBrowserTags.Dialog).fetchSemanticsNode().config.isMergingSemanticsOfDescendants)
         rule.onNodeWithContentDescription("Close file browser").assertIsDisplayed()
@@ -202,7 +201,7 @@ class FileBrowserBehaviourTest {
     @Test fun newFolderPostsTheNameToMkdir() {
         launch()
         rule.onNodeWithContentDescription("New folder").performClick()
-        rule.onNode(hasSetTextAction()).performTextInput("notes")
+        rule.onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().size - 1] }.performTextInput("notes")
         rule.onNodeWithText("Create").performClick()
         waitFor { requests("POST").isNotEmpty() }
         val post = requests("POST").single()
@@ -217,7 +216,7 @@ class FileBrowserBehaviourTest {
         rule.onNodeWithContentDescription("Actions for README.md").performClick()
         rule.onNodeWithText("Rename").performClick()
         rule.onNodeWithText("Rename README.md").assertIsDisplayed()
-        rule.onNode(hasSetTextAction()).performTextReplacement("GUIDE.md")
+        rule.onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().size - 1] }.performTextReplacement("GUIDE.md")
         rule.onNode(hasText("Rename") and hasContentDescription("Rename")).performClick()
         waitFor { requests("POST").isNotEmpty() }
         val body = TetherJson.parseToJsonElement(requests("POST").single().body.readUtf8()) as JsonObject

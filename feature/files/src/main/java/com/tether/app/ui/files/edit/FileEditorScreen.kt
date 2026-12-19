@@ -112,6 +112,15 @@ import com.tether.app.ui.files.IconKey
 import com.tether.app.ui.files.StateBlock
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.syntax
+import com.tether.app.ui.files.SyntaxHighlighter
+import com.tether.app.ui.files.syntaxDispatcher
+import com.tether.app.ui.files.SyntaxSpan
+import com.tether.app.ui.files.colorOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.drawWithContent
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
@@ -136,17 +145,17 @@ object FileEditorTags {
     fun block(i: Int) = "file-editor-block-$i"
 }
 
-/** The editor's body text: 14 sp over 24 sp, mono, ligatures off so a caret never lands inside a `=>` glyph. */
+/** The editor's body text: 16 sp over 24 sp (studio.css 981-982, phone), mono, ligatures off so a caret never lands inside a `=>` glyph. */
 @Composable
 internal fun editorTextStyle(): TextStyle {
     val t = LocalTetherTokens.current
     return TextStyle(
         fontFamily = LocalTetherTypography.current.mono,
-        fontSize = 14.sp,
+        fontSize = 16.sp,
         lineHeight = 24.sp,
         // No trim: every row of every block keeps its full 24 sp, so the pitch stays steady across a block join.
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None),
-        color = t.white,
+        color = t.syntax.ink,
         fontFeatureSettings = "liga 0, calt 0",
         textDirection = TextDirection.Ltr,
     )
@@ -442,13 +451,14 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
     val t = LocalTetherTokens.current
     val lazy = rememberLazyListState()
     val style = editorTextStyle()
-    val gutterStyle = style.copy(fontSize = 13.sp, color = t.faint)
+    val gutterStyle = style.copy(color = t.syntax.gutter, fontFeatureSettings = "tnum, liga 0, calt 0")
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val digits = doc.lineCount.toString().length
+    // file-editor.tsx 62: the gutter follows the digit count (the 3ch min-width sits inside the 28 px of padding and never binds).
+    val digits = maxOf(doc.lineCount.toString().length, 1)
     val numbersWidth = with(density) { measurer.measure("9".repeat(digits), gutterStyle).size.width.toDp() }
-    // 8 dp leading inset, the numbers, a 10 dp trailing gap; with the numbers off the text keeps a plain 12 dp inset.
-    val gutter = if (state.lineNumbers) 8.dp + numbersWidth + 10.dp else 12.dp
+    // file-editor.tsx 62: padding 0 12 0 16 around the numbers; with the numbers off the text keeps a plain 12 dp inset.
+    val gutter = if (state.lineNumbers) 16.dp + numbersWidth + 12.dp else 12.dp
     LaunchedEffect(state.caretMoves) {
         if (state.caretMoves == 0) return@LaunchedEffect
         val b = doc.blockAt(doc.focus)
@@ -462,11 +472,24 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
         if (lazy.layoutInfo.visibleItemsInfo.none { it.index == b }) lazy.scrollToItem(b)
     }
     // A new document (Reload from disk, Undo of it) starts its own rows.
+    // D3-29: the colours of the whole document (multi-line constructs cross blocks), re-lexed per revision; a big document is lexed
+    // off the main thread after a pause and keeps the last result meanwhile (spans only ever add colour: offsets never change).
+    val spans = rememberEditorSpans(state, doc)
+    var focused by remember { mutableStateOf(false) }
     androidx.compose.runtime.key(doc) {
-        Box(modifier.fillMaxWidth()) {
+        Box(
+            modifier.fillMaxWidth().background(t.syntax.bg).drawWithContent {
+                drawContent()
+                // studio.css 932: a 2 dp accent frame inset over the editor while it has focus.
+                if (focused) {
+                    val w = 2.dp.toPx()
+                    drawRect(t.accent, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                }
+            }.testTag(FileEditorMoreTags.Frame).semantics { stateDescription = if (focused) "framed" else "plain" },
+        ) {
             LazyColumn(state = lazy, modifier = Modifier.fillMaxSize().testTag(FileEditorTags.Body)) {
                 items(count = doc.blockCount, key = { doc.blockId(it) }) { i ->
-                    BlockRow(state, doc, i, rev, style, gutterStyle, gutter, onFocus)
+                    BlockRow(state, doc, i, rev, style, gutterStyle, gutter, spans) { f -> focused = f; onFocus(f) }
                 }
             }
             FastScrollThumb(lazy, doc, scrollThumbPreview)
@@ -487,6 +510,7 @@ private fun BlockRow(
     style: TextStyle,
     gutterStyle: TextStyle,
     gutterWidth: androidx.compose.ui.unit.Dp,
+    spans: List<SyntaxSpan>,
     onFocus: (Boolean) -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -529,7 +553,7 @@ private fun BlockRow(
         val margin = with(density) { 48.dp.toPx() }
         runCatching { bringIntoView.bringIntoView(Rect(0f, l.getLineTop(row), 1f, l.getLineBottom(row) + margin)) }
     }
-    val transform = remember(doc.eol, hideEnd) { CrDisplay(doc.eol, t.faint, hideEnd) }
+    val transform = remember(doc.eol, hideEnd, spans, start, t) { CrDisplay(doc.eol, t.faint, hideEnd, t.syntax, spans, start) }
     val first = doc.firstLine(i)
     val last = first + text.count { it == '\n' }
     val activeLine = if (caretHere) doc.lineOf(doc.focus) else -1
@@ -541,6 +565,11 @@ private fun BlockRow(
             .drawBehind {
                 // The selection wash of a range that spans blocks: drawn in every block it touches.
                 val l = layout
+                // D3-29 (file-editor.tsx 60/63): the active line's band spans the gutter cell and the text.
+                if (l != null && caretHere && text.isNotEmpty()) {
+                    val row = l.getLineForOffset((doc.focus - start).coerceIn(0, shownLength))
+                    drawRect(t.tintSm, Offset(0f, l.getLineTop(row)), Size(size.width, l.getLineBottom(row) - l.getLineTop(row)))
+                }
                 if (l != null && washRange != null && !caretHere) {
                     val to = minOf(washRange.last + 1, shownLength)
                     if (washRange.first < to) drawPath(l.getPathForRange(washRange.first, to), t.accentWash)
@@ -562,12 +591,12 @@ private fun BlockRow(
                 .drawBehind {
                     val l = layout ?: return@drawBehind
                     if (!state.lineNumbers) return@drawBehind
-                    val inset = 8.dp.toPx()
-                    val gap = 10.dp.toPx()
+                    val inset = 16.dp.toPx()
+                    val gap = 12.dp.toPx()
                     gutterNumbers(l, text, first, doc.startsLine(i)).forEachIndexed { line, number ->
                         if (number < 0) return@forEachIndexed
                         val active = number - 1 == activeLine
-                        val result = measurer.measure(number.toString(), gutterStyle.copy(color = if (active) t.white else t.faint))
+                        val result = measurer.measure(number.toString(), gutterStyle.copy(color = if (active) t.css.inkStrong else t.syntax.gutter))
                         val x = size.width - gap - result.size.width
                         val y = l.getLineTop(line) + (l.getLineBottom(line) - l.getLineTop(line) - result.size.height) / 2f
                         drawText(result, topLeft = Offset(maxOf(inset, x), y))
@@ -575,7 +604,7 @@ private fun BlockRow(
                 },
         )
         // The editor's selection (and the current find match, which find selects in its field) is the accent wash, not the platform blue.
-        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(handleColor = t.accent, backgroundColor = t.accentWash)) {
+        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(handleColor = t.accent, backgroundColor = t.css.accentSoft)) {
         BasicTextField(
             value = value,
             onValueChange = { next ->
@@ -598,15 +627,10 @@ private fun BlockRow(
                 .drawBehind {
                     val l = layout ?: return@drawBehind
                     if (find.isOpen) drawMatches(find, l, start, shownLength, t)
-                    if (caretHere) {
-                        val local = (doc.focus - start).coerceIn(0, shownLength)
-                        val row = l.getLineForOffset(local)
-                        drawRect(t.tintSm, Offset(0f, l.getLineTop(row)), Size(size.width, l.getLineBottom(row) - l.getLineTop(row)))
-                    }
                 },
             readOnly = state.saving,
             textStyle = style,
-            cursorBrush = SolidColor(t.white),
+            cursorBrush = SolidColor(t.css.inkStrong),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
@@ -646,7 +670,15 @@ internal fun gutterNumbers(l: TextLayoutResult, text: String, first: Int, starts
 }
 
 /** A CR shows faint (`␍`) in a mixed file and not at all in a CRLF one; every offset stays the same. */
-internal class CrDisplay(private val eol: String, private val faint: Color, private val hideEnd: Boolean = false) : VisualTransformation {
+internal class CrDisplay(
+    private val eol: String,
+    private val faint: Color,
+    private val hideEnd: Boolean = false,
+    private val colors: com.tether.app.ui.theme.SyntaxColors? = null,
+    /** The document's syntax spans (document offsets) and where this block starts in it. */
+    private val spans: List<SyntaxSpan> = emptyList(),
+    private val blockStart: Int = 0,
+) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = if (hideEnd && text.text.endsWith('\n')) text.text.dropLast(1) else text.text
         val last = raw.length
@@ -654,7 +686,8 @@ internal class CrDisplay(private val eol: String, private val faint: Color, priv
             override fun originalToTransformed(offset: Int) = minOf(offset, last)
             override fun transformedToOriginal(offset: Int) = offset
         }
-        if (raw.indexOf('\r') < 0) return TransformedText(if (raw.length == text.length) text else text.subSequence(0, raw.length), mapping)
+        val painted = painted(raw)
+        if (raw.indexOf('\r') < 0) return TransformedText(painted, mapping)
         val shown = buildAnnotatedString {
             for (ch in raw) {
                 if (ch != '\r') append(ch)
@@ -662,9 +695,58 @@ internal class CrDisplay(private val eol: String, private val faint: Color, priv
                 else withStyle(SpanStyle(color = faint)) { append('␍') }
             }
         }
-        return TransformedText(shown, mapping)
+        // CR display swaps characters one for one, so the syntax spans (added after) keep their offsets.
+        return TransformedText(shown.withSpans(raw.length), mapping)
+    }
+
+    private fun painted(raw: String): AnnotatedString = AnnotatedString(raw).withSpans(raw.length)
+
+    private fun AnnotatedString.withSpans(length: Int): AnnotatedString {
+        val c = colors
+        if (c == null || spans.isEmpty()) return this
+        return buildAnnotatedString {
+            append(this@withSpans)
+            for (s in spans) {
+                val from = s.start - blockStart
+                val to = s.end - blockStart
+                if (to <= 0 || from >= length) continue
+                addStyle(
+                    SpanStyle(
+                        color = c.colorOf(s.role),
+                        fontWeight = if (s.weight > 0) FontWeight(s.weight) else null,
+                        fontStyle = if (s.italic) androidx.compose.ui.text.font.FontStyle.Italic else null,
+                    ),
+                    from.coerceAtLeast(0), to.coerceAtMost(length),
+                )
+            }
+        }
     }
 }
+
+/**
+ * D3-29: the document's syntax spans for [rev], always lexed off the main thread (an untrusted file never blocks a keystroke).
+ * A newer edit cancels the running pass (the regex stops at its next read) and a pass past its deadline falls back to plain.
+ */
+@Composable
+private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument): List<SyntaxSpan> {
+    val name = state.name
+    val lang = SyntaxHighlighter.languageFor(name, SyntaxHighlighter.Flavour.Editor) ?: return emptyList()
+    // R6: keyed on the text version, not the revision (a caret move bumps the revision and must not re-lex).
+    val version = doc.textVersion
+    val out by produceState(emptyList<SyntaxSpan>(), doc, version) {
+        if (version > 0 && editDebounceMs > 0) kotlinx.coroutines.delay(editDebounceMs)
+        // R6b: the cap is checked on the length first, so an over-limit document never builds its string.
+        if (doc.length > SyntaxHighlighter.LIMIT_EDITOR) { value = emptyList(); return@produceState }
+        val text = doc.text()
+        value = if (text.length > SyntaxHighlighter.LIMIT_EDITOR) emptyList() else withContext(syntaxDispatcher) {
+            SyntaxHighlighter.highlight(text, lang, SyntaxHighlighter.Flavour.Editor, cancelled = { !isActive })
+        }
+    }
+    return out
+}
+
+/** The pause after an edit before a new pass starts (a test sets it to 0 so a golden is deterministic). */
+internal var editDebounceMs = 120L
 
 @Composable
 private fun KeysRow(state: FileEditorState) {

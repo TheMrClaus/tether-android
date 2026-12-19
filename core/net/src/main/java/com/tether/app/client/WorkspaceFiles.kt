@@ -66,6 +66,17 @@ interface WorkspaceFiles {
     suspend fun readText(path: String, listedSize: Long): FilesResult<String>
 
     /**
+     * [readText] plus whether the bytes read are NOT valid UTF-8 (a streaming strict decode, like the web's
+     * `TextDecoder("utf-8", {fatal: true}).decode(bytes, {stream: true})`: a cut in the middle of a character passes).
+     * Default: the text only, flagged valid.
+     */
+    suspend fun readTextChecked(path: String, listedSize: Long): FilesResult<TextRead> =
+        when (val r = readText(path, listedSize)) {
+            is FilesResult.Ok -> FilesResult.Ok(TextRead(r.value, notUtf8 = false))
+            is FilesResult.Failed -> r
+        }
+
+    /**
      * `GET /api/files?path=` streamed into [sink] and cut off past [maxBytes] (refused before
      * any byte when the declared length is already over). Returns the byte count.
      */
@@ -82,9 +93,10 @@ interface WorkspaceFiles {
      * one), the call fails before anything is sent, so a player never mixes two servers' bytes
      * and the credential never goes to an origin the read did not start on.
      *
+     * [serverWords]: a refusal carries the server's own `{error}` copy (the file viewer's probe shows it); off, the fallback only.
      * Default body: an implementation that cannot read ranges (a fake in a test) fails the call.
      */
-    suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String? = null): FilesResult<RangeRead> =
+    suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String? = null, serverWords: Boolean = false): FilesResult<RangeRead> =
         FilesResult.Failed(FilesCopy.FILE_FALLBACK)
 
     /**
@@ -95,6 +107,12 @@ interface WorkspaceFiles {
      * Default body: an implementation that cannot ask (a fake in a test) fails the call.
      */
     suspend fun exists(paths: List<String>): FilesResult<List<Boolean?>> = FilesResult.Failed(FilesCopy.FILE_FALLBACK)
+
+    /**
+     * D3-28: mints the sandboxed preview capability URL of an svg/html file (`GET /api/files/preview?path=`, a 303) and
+     * returns the ABSOLUTE url on the paired origin. The url is a bearer token: open it, never log or keep it.
+     */
+    suspend fun previewLocation(path: String): FilesResult<String> = FilesResult.Failed(FilesCopy.PREVIEW_FALLBACK)
 
     // File editor (`GET /api/files/edit`, `PUT /api/files/save`): see FileEditRoutes.kt.
 
@@ -176,6 +194,9 @@ class RangeRead(val bytes: ByteArray, val total: Long?, val origin: String)
 /** What `HEAD /api/files` reports. [length] is null when the server sent no usable Content-Length. */
 data class FileHead(val length: Long?, val contentType: String?)
 
+/** A text read: the lenient UTF-8 text and the strict streaming verdict. */
+data class TextRead(val text: String, val notUtf8: Boolean)
+
 sealed interface FilesResult<out T> {
     data class Ok<T>(val value: T) : FilesResult<T>
 
@@ -209,6 +230,7 @@ object FilesCopy {
     fun uploadFallback(name: String) = "\"$name\" could not be uploaded."
 
     /** Native-only copy (no web counterpart). */
+    const val PREVIEW_FALLBACK = "This preview could not be opened."
     const val FILE_FALLBACK = "This file could not be opened."
     const val UNREACHABLE = "The server could not be reached."
     const val NOT_SIGNED_IN = "Sign in to browse workspace files."

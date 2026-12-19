@@ -80,6 +80,8 @@ fun TetherKey(
     label: String? = null,
     icon: ImageVector? = null,
     iconSize: Dp = 15.dp,
+    /** True: the icon follows the legend (the web's Open preview key puts ExternalLink after its label). */
+    iconAfter: Boolean = false,
     /** Unspecified: Studio's key-legend size (0.8125rem). */
     fontSize: TextUnit = TextUnit.Unspecified,
     enabled: Boolean = true,
@@ -174,7 +176,7 @@ fun TetherKey(
         horizontalArrangement = contentArrangement ?: Arrangement.spacedBy(t.css.spaceSm, Alignment.CenterHorizontally),
     ) {
         leading?.invoke(this)
-        if (icon != null) {
+        if (icon != null && !iconAfter) {
             Icon(icon, contentDescription = null, tint = look.ink, modifier = Modifier.size(iconSize))
         }
         if (shown != null) {
@@ -186,9 +188,13 @@ fun TetherKey(
                     color = look.ink,
                     style = textStyle,
                     maxLines = maxLines,
-                    modifier = Modifier.clearAndSetSemantics { },
+                    // R4 D1: a trailing icon (Open preview's ExternalLink) must still be measured when the label wraps.
+                    modifier = (if (icon != null && iconAfter) Modifier.weight(1f, fill = false) else Modifier).clearAndSetSemantics { },
                 )
             }
+        }
+        if (icon != null && iconAfter) {
+            Icon(icon, contentDescription = null, tint = look.ink, modifier = Modifier.size(iconSize))
         }
         trailing?.invoke(this)
     }

@@ -76,6 +76,11 @@ class ShellFileLinkTest {
             }
         }
         override suspend fun readText(path: String, listedSize: Long): FilesResult<String> = FilesResult.Ok("remember the milk")
+        override suspend fun readRange(path: String, offset: Long, length: Int, pinnedOrigin: String?, serverWords: Boolean): FilesResult<com.tether.app.client.RangeRead> {
+            calls += "range $path"
+            val bytes = "remember the milk".toByteArray()
+            return FilesResult.Ok(com.tether.app.client.RangeRead(bytes, bytes.size.toLong(), "http://s"))
+        }
         override suspend fun mkdir(parent: String, name: String): FilesResult<WorkspaceMutation> = error("unused")
         override suspend fun touch(parent: String, name: String): FilesResult<WorkspaceMutation> = error("unused")
         override suspend fun rename(path: String, name: String): FilesResult<WorkspaceMutation> = error("unused")
@@ -112,20 +117,13 @@ class ShellFileLinkTest {
         rule.waitForIdle()
     }
 
-    @Test fun tappingAMentionedFileOpensTheBrowserOnIt() {
+    @Test fun tappingAMentionedFileOpensTheViewerSheetNotTheBrowser() {
         host()
         tapTheLink()
-        rule.onNodeWithTag(FileBrowserTags.Dialog).assertExists()
-        // The parent is listed: the breadcrumbs end at it.
-        val current = rule.onAllNodes(
-            SemanticsMatcher("current crumb") { it.config.getOrElseNullable(SemanticsProperties.StateDescription) { null } == "Current folder" } and
-                hasAnyAncestor(hasTestTag(FileBrowserTags.Breadcrumbs)),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes()
-        assertEquals(1, current.size)
-        assertTrue(rule.onAllNodes(hasText("w") and hasAnyAncestor(hasTestTag(FileBrowserTags.Breadcrumbs)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        // The file is selected: its name is the preview's title, its text is read.
-        assertTrue(rule.onAllNodes(hasText("notes.txt") and hasAnyAncestor(hasTestTag(FileBrowserTags.Preview)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        assertEquals(listOf("list /w/notes.txt", "list /w"), files.calls)
+        // D3-27: a bottom sheet over the chat, titled with the file, reading it with one ranged request.
+        rule.onNodeWithTag(com.tether.app.ui.files.FileViewerTags.Sheet, useUnmergedTree = true).assertExists()
+        assertTrue(rule.onAllNodes(hasText("notes.txt") and hasAnyAncestor(hasTestTag(com.tether.app.ui.files.FileViewerTags.Sheet)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag(FileBrowserTags.Dialog).assertDoesNotExist()
+        assertEquals(listOf("range /w/notes.txt"), files.calls)
     }
 }

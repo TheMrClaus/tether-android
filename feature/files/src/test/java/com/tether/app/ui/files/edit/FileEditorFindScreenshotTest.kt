@@ -54,6 +54,7 @@ private val LOG = listOf(
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class FileEditorFindScreenshotTest {
+    @org.junit.Before fun unconfinedSyntax() { com.tether.app.ui.files.syntaxDispatcher = kotlinx.coroutines.Dispatchers.Unconfined; editDebounceMs = 0 }
     @get:Rule val rule = createComposeRule()
 
     private fun ComposeContentTestRule.shoot(name: String, skin: TetherSkin, before: () -> Unit = {}, content: @Composable () -> Unit) {
@@ -132,6 +133,13 @@ class FileEditorFindScreenshotTest {
         val doc = state.document!!
         doc.placeCaret(doc.lineStartOffset(35_462))
         rule.shoot("file-editor-big", TetherSkin.Studio) { FileEditorScreen(state, onClose = {}, scrollThumbPreview = 35_463) }
+    }
+
+    /** R5: a line past the highlight cap stays plain while the short lines around it keep their colours (the web has no per-line cap). */
+    @Test fun longLineNeighboursStayColoured() {
+        val text = "{\n  \"name\": \"demo\",\n  \"ok\": true,\n  \"n\": 42,\n  \"blob\": \"${"abcd".repeat(700)}\"\n}\n"
+        val state = open("$ROOT/neighbours.json", "neighbours.json", text)
+        rule.shoot("file-editor-longline-neighbours", TetherSkin.Studio) { FileEditorScreen(state, onClose = {}, showKeys = false) }
     }
 
     @Test fun longLine() {

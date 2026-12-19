@@ -55,7 +55,9 @@ import com.composables.icons.lucide.FileCode2
 import com.composables.icons.lucide.FileDiff
 import com.composables.icons.lucide.FileImage
 import com.composables.icons.lucide.FilePlus
+import com.composables.icons.lucide.FilePen
 import com.composables.icons.lucide.FileText
+import com.composables.icons.lucide.FileX2
 import com.composables.icons.lucide.FileVideo2
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Fingerprint
@@ -325,6 +327,11 @@ object TetherIcons {
     // v188 (W118 SUGGEST-1): the suggested-next-message chip and the Suggestions switch (the web's TextQuote). Not in [byWebName]:
     // the vendored web inventory predates it (re-baselined with the corpus).
     val TextQuote: ImageVector get() = Lucide.TextQuote
+
+    // L7b (Files parity): the row-actions Edit item (web file-browser FilePen) and the file viewer's error glyph (FileX2). Not in
+    // [byWebName]: the vendored web inventory predates them (re-baselined with the corpus).
+    val FilePen: ImageVector get() = Lucide.FilePen
+    val FileX2: ImageVector get() = Lucide.FileX2
 
     /** Deprecated lucide-react names the web imports -> the canonical name used here. */
     val deprecatedAliases: Map<String, String> = linkedMapOf(

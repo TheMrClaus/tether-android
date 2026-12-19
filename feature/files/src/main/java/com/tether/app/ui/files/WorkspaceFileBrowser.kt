@@ -51,6 +51,14 @@ import com.tether.app.ui.theme.LocalTetherTokens
 fun rememberFileBrowserState(client: TetherClient): FileBrowserState =
     rememberFileBrowserState(client.files, remember(client) { FileBrowserViewModel.identityOf(client) })
 
+/** D3-27: the file viewer sheet's state (a chat file mention), kept like the browser's. */
+@Composable
+fun rememberFileViewerState(client: TetherClient): FileViewerState {
+    val context = LocalContext.current.applicationContext
+    val identity = remember(client) { FileBrowserViewModel.identityOf(client) }
+    return viewModel(key = VIEW_MODEL_KEY) { FileBrowserViewModel(client.files, AndroidBrowserPlatform(context), identity) }.viewer
+}
+
 /** [rememberFileBrowserState] on [files], torn down when [identity] changes from its first signed-in value. */
 @Composable
 fun rememberFileBrowserState(files: WorkspaceFiles, identity: Flow<String?>): FileBrowserState {
@@ -132,8 +140,13 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
     Dialog(onDismissRequest = state::close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NoWindowDim()
         val progress = rememberDialogIn()
+        val handlers = FileActionHandlers(
+            onSave = { entry -> saving = entry; createDocument.launch(LocalNames.safe(entry.name)) },
+            onShare = state::share,
+        )
         FileBrowserFrame(
             state = state,
+            handlers = handlers,
             onClose = state::close,
             onUpload = {
                 uploadInto = state.currentDir
@@ -168,7 +181,7 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
                 FileEditorScreen(editor, onClose = state::closeEditor)
             }
         }
-        state.itemActions?.let { entry ->
+        state.itemActions?.takeUnless { state.phoneLayout }?.let { entry ->
             SubDialog(state::closeItemActions) {
                 ItemActionsContent(
                     entry = entry,
@@ -259,14 +272,14 @@ private fun SubDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 
 /** Our scrim replaces the platform's black window dim, so the backdrop is the skin's colour. */
 @Composable
-private fun NoWindowDim() {
+internal fun NoWindowDim() {
     val view = LocalView.current
     SideEffect { (view.parent as? DialogWindowProvider)?.window?.setDimAmount(0f) }
 }
 
 /** `dialog-in`: 0 -> 1 over `--duration` with `--ease-out`; at once under reduced motion. */
 @Composable
-private fun rememberDialogIn(): Animatable<Float, *> {
+internal fun rememberDialogIn(): Animatable<Float, *> {
     val t = LocalTetherTokens.current
     val reduced = LocalReducedMotion.current
     val progress = remember { Animatable(if (reduced) 1f else 0f) }

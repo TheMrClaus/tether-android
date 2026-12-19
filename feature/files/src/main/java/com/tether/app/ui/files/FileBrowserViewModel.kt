@@ -34,6 +34,10 @@ class FileBrowserViewModel(
     var state by mutableStateOf(newState())
         private set
 
+    /** D3-27: the chat's file viewer sheet; replaced with the browser when the identity changes. */
+    var viewer by mutableStateOf(FileViewerState(files, platform, viewModelScope))
+        private set
+
     private var boundIdentity: String? = null
 
     init {
@@ -52,6 +56,8 @@ class FileBrowserViewModel(
         state.dispose()
         platform.sweep(SweepMode.All)
         state = newState()
+        viewer.close()
+        viewer = FileViewerState(files, platform, viewModelScope)
     }
 
     override fun onCleared() {

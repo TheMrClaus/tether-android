@@ -113,6 +113,7 @@ object FileEditorMoreTags {
     const val MenuGoToLine = "file-editor-menu-go-to-line"
     const val MenuLineNumbers = "file-editor-menu-line-numbers"
     const val KeyFind = "file-editor-key-find"
+    const val Frame = "file-editor-frame"
     const val GoToLine = "file-editor-go-to-line"
     const val Thumb = "file-editor-thumb"
     const val Bubble = "file-editor-thumb-bubble"

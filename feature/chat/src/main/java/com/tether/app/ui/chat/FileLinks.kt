@@ -10,6 +10,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * [LocalWorkspaceFileOpener]; with none provided nothing is drawn as a link.
  */
 class WorkspaceFileLinks(val cwd: String, val open: (String) -> Unit) {
+    /** D3-27: a tap with the line the mention named (and whether the path was a guess under [cwd]); unset: just the path via [open]. */
+    var openTarget: (FileTarget) -> Unit = { target -> open(target.path) }
+
     /**
      * ta-8hcc: the files the session on screen touched, published by its transcript. The identity of this object never
      * changes with the transcript, so drawing never rebuilds prose; a relative mention reads it when it is TAPPED.
@@ -20,8 +23,9 @@ class WorkspaceFileLinks(val cwd: String, val open: (String) -> Unit) {
      * A tap on a relative inline-code [mention] (as [mentionOf] reads it): the newest file the session touched at or before
      * [anchor] whose path ends with the mention's whole segments, else [fallback] (the mention under [cwd], as before).
      */
-    internal fun openMention(mention: String, fallback: String, anchor: FileMentionAnchor?) {
-        open(touched.latest.resolve(mention, anchor) ?: fallback)
+    internal fun openMention(mention: String, fallback: String, anchor: FileMentionAnchor?, range: FileLinkRange? = null) {
+        val found = touched.latest.resolve(mention, anchor)
+        openTarget(FileTarget(found ?: fallback, range?.line, range?.col, range?.lineEnd, relative = found == null))
     }
 }
 
@@ -33,7 +37,22 @@ val LocalWorkspaceFileOpener = staticCompositionLocalOf<WorkspaceFileLinks?> { n
  * ta-8hcc: a relative inline-code mention also carries its [mention] (`digests/cat.md`): a tap first looks for a file the
  * session touched that it names, and opens [path] (the mention under the working directory) only when there is none.
  */
-internal data class FileLinkRange(val start: Int, val end: Int, val path: String, val mention: String? = null)
+internal data class FileLinkRange(
+    val start: Int,
+    val end: Int,
+    val path: String,
+    val mention: String? = null,
+    val line: Int? = null,
+    val col: Int? = null,
+    val lineEnd: Int? = null,
+)
+
+/**
+ * D3-27: what a tap on a file mention opens in the file viewer (file-viewer.tsx `ViewerRequest`): the absolute [path], the
+ * [line] / [col] / [lineEnd] the mention named (`:12`, `:12:3`, `:12-20`, `#L12`, `#L12-L20`), and [relative] when the path is only
+ * a guess under the working directory (the error copy then says so).
+ */
+data class FileTarget(val path: String, val line: Int? = null, val col: Int? = null, val lineEnd: Int? = null, val relative: Boolean = false)
 
 /** Where a candidate token came from: a run of plain prose, or a whole inline-code span. */
 internal enum class FileLinkSource { Text, Code }
@@ -155,7 +174,28 @@ object FileLinks {
             if (exists?.invoke(abs) == false) return null
             abs
         }
-        return FileLinkRange(s, e, resolved, mention)
+        val (line, col, lineEnd) = lineSuffix(token)
+        return FileLinkRange(s, e, resolved, mention, line, col, lineEnd)
+    }
+
+    /** The line, column and end line a token's suffix names (web lib/file-mentions.ts 75-82); all null without one. */
+    internal fun lineSuffix(token: String): Triple<Int?, Int?, Int?> {
+        val m = LINE_SUFFIX.find(token) ?: return Triple(null, null, null)
+        val raw = m.value
+        val nums = Regex("\\d+").findAll(raw).map { it.value.toIntOrNull() }.toList()
+        val line = nums.getOrNull(0)?.takeIf { it > 0 } ?: return Triple(null, null, null)
+        return when {
+            raw.startsWith("#L") -> {
+                // #L10, #L10C3, #L10-L20, #L10C3-L20C4 (the end column is not used)
+                val colAt = Regex("^#L\\d+C(\\d+)").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+                val end = Regex("-L?(\\d+)").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+                Triple(line, colAt, end)
+            }
+            raw.startsWith("(") -> Triple(line, nums.getOrNull(1), null)
+            raw.count { it == ':' } == 2 && !raw.contains('-') -> Triple(line, nums.getOrNull(1), null)
+            raw.contains('-') -> Triple(line, null, nums.getOrNull(1))
+            else -> Triple(line, null, null)
+        }
     }
 
     /** [from, to) with the closing punctuation a sentence leaves behind removed; a ")" only when unmatched. */

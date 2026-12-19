@@ -196,6 +196,45 @@ class FileBrowserState(
     var uploading by mutableStateOf<String?>(null)
         private set
 
+    /** The frame is in the phone layout (the row popup is drawn by the frame, not by a dialog). */
+    var phoneLayout by mutableStateOf(false)
+
+    /** D3-20: the filter field's text; cleared on every folder load (web `loadDirectory`). */
+    var filter by mutableStateOf("")
+        private set
+
+    /** D3-20: the sort choice; kept for the browser's life. */
+    var sort by mutableStateOf(FileSort.Name)
+        private set
+
+    /** D3-19: the path box shows every crumb; kept across folder changes (web `useState(false)`, only the toggle changes it). */
+    var crumbsExpanded by mutableStateOf(false)
+        private set
+
+    /** D3-26: the text read of the selected file was not valid UTF-8 (streaming strict decode); Edit is hidden. */
+    var notUtf8 by mutableStateOf(false)
+        private set
+
+    /** The listing as shown: sorted, then filtered (web `visibleEntries`). */
+    val visibleEntries: List<WorkspaceFileEntry>
+        get() = FileListView.visible(listing?.entries.orEmpty(), sort, filter)
+
+    fun updateFilter(value: String) {
+        filter = value
+    }
+
+    fun clearFilter() {
+        filter = ""
+    }
+
+    fun selectSort(value: FileSort) {
+        sort = value
+    }
+
+    fun toggleCrumbs() {
+        crumbsExpanded = !crumbsExpanded
+    }
+
     var itemActions by mutableStateOf<WorkspaceFileEntry?>(null)
         private set
     var namePrompt by mutableStateOf<NamePrompt?>(null)
@@ -276,6 +315,7 @@ class FileBrowserState(
     /** web `loadDirectory(path)`; [then] gets whether it opened (false when it failed or was superseded). */
     fun loadDirectory(path: String, then: (Boolean) -> Unit = {}) {
         requestedPath = path
+        filter = ""
         listingJob?.cancel()
         previewJob?.cancel()
         loading = true
@@ -350,6 +390,7 @@ class FileBrowserState(
         releaseVideo()
         selected = entry
         text = null
+        notUtf8 = false
         image = null
         svg = null
         previewError = ""
@@ -375,10 +416,13 @@ class FileBrowserState(
         previewLoading = true
         launchLatest({ previewJob = it }) { self ->
             if (textFits) {
-                val result = files.readText(entry.path, entry.size)
+                val result = files.readTextChecked(entry.path, entry.size)
                 if (previewJob !== self) return@launchLatest
                 when (result) {
-                    is FilesResult.Ok -> text = result.value
+                    is FilesResult.Ok -> {
+                        notUtf8 = result.value.notUtf8
+                        text = result.value.text
+                    }
                     is FilesResult.Failed -> previewError = result.message
                 }
             } else if (FileKinds.isSvg(entry.name)) {
@@ -422,6 +466,7 @@ class FileBrowserState(
         releaseVideo()
         selected = null
         text = null
+        notUtf8 = false
         image = null
         svg = null
         previewError = ""
@@ -454,6 +499,7 @@ class FileBrowserState(
         if (FileKinds.previewKind(entry) != PreviewKind.Text || editRoute != EditRoute.Present) return EditEntry.None
         editNotices[entry.path]?.let { return EditEntry.ViewOnly(it) }
         if (entry.size > MAX_EDIT_BYTES) return EditEntry.ViewOnly(FileEditCopy.viewOnly(EditViewOnly.TooLarge))
+        if (notUtf8 && selected?.path == entry.path) return EditEntry.ViewOnly(FileEditCopy.viewOnly(EditViewOnly.NotUtf8))
         return EditEntry.Edit
     }
 
@@ -471,6 +517,18 @@ class FileBrowserState(
         )
         editor = opening
         opening.open()
+    }
+
+    /** D3-24: Edit from the row popup; the route is probed first when it is not known yet (a row is not a selected file). */
+    fun openEditorFromMenu(entry: WorkspaceFileEntry) {
+        if (editRoute != EditRoute.Unknown) {
+            openEditor(entry)
+            return
+        }
+        scope.launch {
+            editRoute = files.editRoute()
+            openEditor(entry)
+        }
     }
 
     private fun editRefused(entry: WorkspaceFileEntry, result: EditOpen) {
@@ -493,18 +551,43 @@ class FileBrowserState(
         if (closing.listingStale) loadDirectory(currentDir)
     }
 
+    /** The preview's error banner (a failed Copy path: "The path could not be copied."). */
+    fun reportPreviewError(message: String) {
+        previewError = message
+    }
+
     fun toggleFullscreen() {
         previewFullscreen = !previewFullscreen
     }
 
     // --- per-item actions sheet ---
 
-    fun openItemActions(entry: WorkspaceFileEntry) {
+    /** D3-24: the trigger's bounds in the window (the popup sits under it); null = no anchor known (a test, a fallback). */
+    var itemAnchor by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+        private set
+
+    fun openItemActions(entry: WorkspaceFileEntry, anchor: androidx.compose.ui.geometry.Rect? = null) {
         itemActions = entry
+        itemAnchor = anchor
+    }
+
+    /** D3-26: the Copy path key shows "Copied" for [COPIED_FLASH_MS] after a copy. */
+    var copiedPath by mutableStateOf(false)
+        private set
+    private var copiedJob: Job? = null
+
+    fun markPathCopied() {
+        copiedPath = true
+        copiedJob?.cancel()
+        copiedJob = scope.launch {
+            kotlinx.coroutines.delay(COPIED_FLASH_MS)
+            copiedPath = false
+        }
     }
 
     fun closeItemActions() {
         itemActions = null
+        itemAnchor = null
     }
 
     /** An action from the sheet: the sheet closes first, then the action's own step opens. */
@@ -736,6 +819,9 @@ class FileBrowserState(
         const val VIDEO_ERROR = "This video could not be played."
         const val LOG_TAG = "TetherFiles"
         const val NAME_MAX_LENGTH = 200
+
+        /** The Copy path key reads "Copied" this long (workspace-file-browser.tsx 1.5 s). */
+        const val COPIED_FLASH_MS = 1_500L
         private val PARENT_TAIL = Regex("/+[^/]+/?$")
     }
 }
