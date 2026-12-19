@@ -89,6 +89,8 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
     var serverProtocol by mutableStateOf<Int?>(null)
     /** v188: the session's projection (idle unless a test makes it busy). */
     var projection by mutableStateOf<com.tether.app.protocol.model.SessionProjection?>(ComposerFixtures.idle.projection)
+    /** L4b R10: the side chat's environment (null = the ordinary composer). */
+    var sideChat by mutableStateOf<SideChatEnv?>(null)
 
     fun show() {
         rule.mainClock.autoAdvance = false
@@ -99,6 +101,7 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
             }.collectAsState(emptyList())
             val scope = rememberCoroutineScope()
             ComposerHost(TetherSkin.StudioDark) {
+              androidx.compose.runtime.CompositionLocalProvider(LocalSideChat provides sideChat) {
                 Composer(
                     session = session,
                     projection = projection,
@@ -116,6 +119,7 @@ internal class ControlsHost(private val rule: androidx.compose.ui.test.junit4.An
                     pinnedModels = pins,
                     onToggleModelPin = store?.let { s -> { id -> scope.launch { s.toggleModelPin(com.tether.app.client.serverOrigin(serverUrl), id) } } },
                 )
+              }
             }
         }
         settle()

@@ -610,7 +610,8 @@ fun Composer(
         session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, serverProtocol, busy) }
     }
     // The web swaps the pill row for the sheet key below 64rem of VIEWPORT (globals.css:7347-7352).
-    val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
+    // globals.css :11673-11677 (design B2): the side chat keeps the compact control row at every width; the live mode row is off.
+    val wideRow = LocalSideChat.current == null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
     var sheetAt by rememberSaveable(session?.id, stateSaver = SheetViewSaver) { mutableStateOf<SheetView?>(null) }
     // T7.3 (chat-view.tsx:2249-2273): Codex has no command catalog of its own; the one action Tether
     // can run from the palette is compaction, once the live catalog says it is dispatchable.
@@ -1348,7 +1349,7 @@ fun Composer(
                 LaunchedEffect(sideChat?.sessionId, sideChat?.seq) { if (sideChat != null) runCatching { composerInputFocus.requestFocus() } }
                 val liveControls = composerControls?.takeIf { it.live && session != null }
                 ComposerWell(metrics = metrics, inputFocused = inputFocused, command = commandMode) {
-                    reply?.let { ComposerReplyChip(it) }
+                    reply?.let { ComposerReplyChip(it, session?.id) }
                     if (suggestionText != null && PromptSuggestionChip.visible(suggestionText, dismissedSuggestion, draft, busy, readOnly, handoverHolding, reply != null)) {
                         PromptSuggestionChipRow(suggestionText) {
                             // Puts the text in the field; never sends it.
@@ -1390,7 +1391,8 @@ fun Composer(
                         showAttach = sideChat == null,
                         // The web keeps the paperclip live while a turn runs; submit() asks the operator to wait.
                         attachEnabled = session != null,
-                        totals = if (projection != null && session != null) {
+                        // globals.css :11686: `.chat-composer-totals` is off in the side chat.
+                        totals = if (projection != null && session != null && sideChat == null) {
                             { TurnActivity(projection = projection, session = session, serverNow = serverNow, part = TurnActivityPart.Totals, stale = liveness.stale) }
                         } else {
                             null
