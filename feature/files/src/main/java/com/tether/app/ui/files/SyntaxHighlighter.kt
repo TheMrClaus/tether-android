@@ -56,11 +56,25 @@ object SyntaxHighlighter {
 
     /** An untrusted file must never crash the viewer or editor: any failure (a regex StackOverflowError included) renders with no colours. */
     fun highlight(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> =
-        try {
+        if (hasLongLine(text)) emptyList() else try {
             highlightUnchecked(text, lang, flavour)
         } catch (_: Throwable) {
             emptyList()
         }
+
+    /** R4 F1: several rules scan to the end of the line and retry per offset (quadratic); a line past this length renders plain. */
+    const val MAX_LINE = 2000
+
+    private fun hasLongLine(text: String): Boolean {
+        var start = 0
+        while (start < text.length) {
+            var end = text.indexOf('\n', start)
+            if (end < 0) end = text.length
+            if (end - start > MAX_LINE) return true
+            start = end + 1
+        }
+        return false
+    }
 
     private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> {
         val rules = RULES.getValue(lang)
@@ -162,7 +176,7 @@ object SyntaxHighlighter {
                 K.Word to "[A-Za-z_][\\w]*", K.Punct to "[{}()\\[\\];,.:=+\\-*/%&|^!~<>@]",
             ),
             Lang.Html to rules(
-                K.Comment to "<!--[\\s\\S]*?(?:-->|\\z)|<![A-Za-z][^>]*>", K.Str to "(?<==)(?:\"[^\"]*\"?|'[^']*'?)", K.Type to "</?[A-Za-z][\\w:-]*",
+                K.Comment to "<!--[\\s\\S]*?(?:-->|\\z)|<![A-Za-z][^>\\n]*>", K.Str to "(?<==)(?:\"[^\"]*\"?|'[^']*'?)", K.Type to "</?[A-Za-z][\\w:-]*",
                 K.Key to "\\b[A-Za-z_:][\\w:.-]*(?=\\s*=)", K.Punct to "/?>|=",
             ),
         )

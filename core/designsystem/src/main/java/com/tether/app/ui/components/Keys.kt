@@ -188,7 +188,8 @@ fun TetherKey(
                     color = look.ink,
                     style = textStyle,
                     maxLines = maxLines,
-                    modifier = Modifier.clearAndSetSemantics { },
+                    // R4 D1: a trailing icon (Open preview's ExternalLink) must still be measured when the label wraps.
+                    modifier = (if (icon != null && iconAfter) Modifier.weight(1f, fill = false) else Modifier).clearAndSetSemantics { },
                 )
             }
         }

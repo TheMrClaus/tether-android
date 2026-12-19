@@ -109,4 +109,35 @@ class SyntaxHighlighterTest {
         val not = SyntaxHighlighter.highlight("undef foo", SyntaxHighlighter.Lang.Python, Flavour.Editor)
         assertTrue(not.none { it.start == 6 && it.role == SyntaxRole.Type })
     }
+
+    private fun timed(lang: SyntaxHighlighter.Lang, src: String) {
+        val start = System.nanoTime()
+        SyntaxHighlighter.highlight(src, lang, Flavour.Editor)
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertTrue("$lang took $ms ms", ms < 1_000)
+    }
+
+    @Test fun anAdversarialSixtyFourKiBLineIsFastInEveryLanguage() {
+        val n = 64 * 1024
+        val lines = mapOf(
+            SyntaxHighlighter.Lang.Css to "a".repeat(n),
+            SyntaxHighlighter.Lang.Markdown to "](".repeat(n / 2),
+            SyntaxHighlighter.Lang.Bash to "\${".repeat(n / 2),
+            SyntaxHighlighter.Lang.Html to "<!a".repeat(n / 3),
+            SyntaxHighlighter.Lang.TypeScript to "/*".repeat(n / 2),
+            SyntaxHighlighter.Lang.Json to "\"".repeat(n),
+            SyntaxHighlighter.Lang.Yaml to "a:".repeat(n / 2),
+            SyntaxHighlighter.Lang.Python to "'''".repeat(n / 3),
+        )
+        for ((lang, src) in lines) timed(lang, src)
+        assertTrue(SyntaxHighlighter.highlight("x".repeat(SyntaxHighlighter.MAX_LINE + 1), SyntaxHighlighter.Lang.Css, Flavour.Editor).isEmpty())
+    }
+
+    @Test fun malformedUtf8IsReplacedAndHighlightedWithoutACrash() {
+        val bytes = "const a = 1;\n".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28, 0xFF.toByte(), 0xFE.toByte()) + "\nlet b = 2;".toByteArray()
+        val text = String(bytes, Charsets.UTF_8)
+        assertTrue(text.contains('�'))
+        val spans = SyntaxHighlighter.highlight(text, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor)
+        assertTrue(spans.any { text.substring(it.start, it.end) == "const" })
+    }
 }
