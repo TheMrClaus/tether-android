@@ -49,9 +49,11 @@ class OfficeWebCorpusTest {
             // buildRoom reads `characters` only; the fixtures' other room fields are pass-through (compared on the JSON side).
             val chars0 = decode(ListSerializer(OfficeCharacter.serializer()), src["characters"])
             val built = buildRoom(OfficeRoom(null, "", "", "", OfficeRoomCounts(), "", 0, 0, chars0))
-            val chars = src["characters"]!!.jsonArray.mapIndexed { i, c ->
-                val p = built.characters[i]
-                JsonObject(c.jsonObject + listOfNotNull(p.tile?.let { "tile" to enc(Tile.serializer(), it) }, p.pod?.let { "pod" to JsonPrimitive(it) }))
+            // The modelled fields of each character are the PORT's (p.c); only the fields OfficeCharacter does not model pass through from the input.
+            val modelled = OfficeCharacter.serializer().descriptor.let { d -> (0 until d.elementsCount).map(d::getElementName).toSet() }
+            val chars = built.characters.mapIndexed { i, p ->
+                val extra = src["characters"]!!.jsonArray[i].jsonObject.filterKeys { it !in modelled }
+                JsonObject(extra + enc(OfficeCharacter.serializer(), p.c).jsonObject + listOfNotNull(p.tile?.let { "tile" to enc(Tile.serializer(), it) }, p.pod?.let { "pod" to JsonPrimitive(it) }))
             }
             JsonObject(src + mapOf("characters" to JsonArray(chars), "layout" to enc(OfficeLayout.serializer(), built.layout)))
         }

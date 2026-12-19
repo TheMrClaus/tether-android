@@ -54,11 +54,15 @@ class OfficeWalkCorpusTest {
         val out = roomAt(room, facts, t, opts)
         val before = factsJson["layoutChange"]?.jsonObject
         val sourceChars = (if (before != null && t < before["t"]!!.jsonPrimitive.double) before["before"]!!.jsonObject else roomJson)["characters"]!!.jsonArray
-        val layoutJson = (if (before != null && t < before["t"]!!.jsonPrimitive.double) before["before"]!!.jsonObject else roomJson)["layout"]!!
+        // The layout is the PORT's: compared against the recorded web layout (v.res), never rebuilt from the input.
+        // The web's synthetic layouts omit fields the strict model defaults, so the recorded one is filled the same way before the comparison.
+        val wantLayout = (v.res as? JsonObject)?.get("layout")
+        val gotLayout = enc(OfficeLayout.serializer(), out.layout)
+        val layoutJson = if (wantLayout != null && gotLayout == enc(OfficeLayout.serializer(), layoutOf(wantLayout))) wantLayout else gotLayout
         val chars = out.characters.map { w ->
             val base = sourceChars[w.index].jsonObject.filterKeys { it !in setOf("path", "facing", "icon") }
             JsonObject(
-                base + mapOf("tile" to enc(Tile.serializer(), w.tile), "offset" to JsonArray(listOf(JsonPrimitive(w.offset.first), JsonPrimitive(w.offset.second))), "alpha" to JsonPrimitive(w.alpha), "pose" to JsonPrimitive(w.pose)) +
+                base + mapOf("id" to JsonPrimitive(w.src.id), "role" to JsonPrimitive(w.src.role), "tile" to enc(Tile.serializer(), w.tile), "offset" to JsonArray(listOf(JsonPrimitive(w.offset.first), JsonPrimitive(w.offset.second))), "alpha" to JsonPrimitive(w.alpha), "pose" to JsonPrimitive(w.pose)) +
                     listOfNotNull(w.facing?.let { "facing" to JsonPrimitive(it) }, w.icon?.let { "icon" to JsonPrimitive(it) }, w.path?.let { "path" to tiles(it) }),
             )
         }
