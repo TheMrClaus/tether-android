@@ -285,6 +285,17 @@ fun BrowserPaneHost(
     /** On wide windows the shell hosts the pane as one of its columns (flat, sized by [modifier]). */
     docked: Boolean = false,
 ) {
+    val openState = LocalBrowserOpenState.current
+    val latestClose by androidx.compose.runtime.rememberUpdatedState(onClose)
+    androidx.compose.runtime.DisposableEffect(openState) {
+        val close: () -> Unit = { latestClose() }
+        openState?.open = true
+        openState?.close = close
+        onDispose {
+            openState?.open = false
+            if (openState?.close === close) openState.close = null
+        }
+    }
     key(sessionId) {
         val channel = remember(opener) { BrowserChannel(opener, sessionId) }
         DisposableEffect(channel) {

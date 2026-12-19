@@ -44,3 +44,16 @@ class BrowserPaneControl {
 }
 
 val LocalBrowserPaneControl = staticCompositionLocalOf<BrowserPaneControl?> { null }
+
+/**
+ * dashboard.tsx :1052, :1061 (`browserOpen`): whether the session's browser pane is open ([open]) and the way to close it ([close]).
+ * The pane (BrowserPaneHost, overlay, phone sheet or docked) reports here; the shell provides one through [LocalBrowserOpenState]
+ * and the side chat sheet reads it: the sheet is hidden while the pane is open, and an Ask closes the pane.
+ */
+@Stable
+class BrowserOpenState {
+    var open by mutableStateOf(false)
+    var close: (() -> Unit)? = null
+}
+
+val LocalBrowserOpenState = staticCompositionLocalOf<BrowserOpenState?> { null }

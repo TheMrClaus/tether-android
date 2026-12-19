@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -195,6 +196,10 @@ internal fun forkLineageOf(session: AgentSession?, projection: SessionProjection
     return ForkLineage(view, ForkActions.dividerTurnId(origin, projection))
 }
 
+/** chat-view.tsx :4181, :4272: the side variant draws no origin band and no "Forked here" divider. */
+internal fun forkLineageFor(sideVariant: Boolean, session: AgentSession?, projection: SessionProjection?, sessions: List<AgentSession>): ForkLineage? =
+    if (sideVariant) null else forkLineageOf(session, projection, sessions)
+
 /** `.fork-origin`: the bordered band at the head of a fork's transcript (no journal row: drawn from the row's forkedFrom). */
 @Composable
 internal fun ForkOriginBand(view: ForkOriginView, onOpenSession: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -338,7 +343,9 @@ internal fun forkChatFor(
     val onFork: (String) -> Unit = remember(sheet, vm) { { turnId -> sheet.open(turnId, vm.forkState.value) } }
     val busyTurn = forkState.pending?.takeIf { it.sessionId == session?.id }?.turnId
     val actions = messageActionsFor(vm, session, projection, serverProtocol, replyChip, forkBlocks, onFork, busyTurn)
-    val lineage = remember(session, projection, sessions) { forkLineageOf(session, projection, sessions) }
+    // chat-view.tsx :4181: no origin band and no "Forked here" divider in the side variant.
+    val sideVariant = LocalSideChat.current != null
+    val lineage = remember(session, projection, sessions, sideVariant) { forkLineageFor(sideVariant, session, projection, sessions) }
     val sessionId = session?.id
     val turn = if (forkOn && sessionId != null) sheet.shownTurn(forkState) else null
     if (turn != null && sessionId != null) {
@@ -351,5 +358,14 @@ internal fun forkChatFor(
             onDismiss = { sheet.close(vm.forkState.value) },
         )
     }
-    return ForkChat(actions, lineage)
+    // The composer's chip is built in ChatScreen from the excerpt alone: its kind and ids reach the composer through the session's scroll holder.
+    val scroll = session?.id?.let { rememberTranscriptScroll(it) }
+    SideEffect { scroll?.contextChip = replyChip }
+    // R8: the selection chip's wiring rides on the message actions (null below v183, in the side variant, without a native fork).
+    val ask = remember(vm, session, projection, providers, serverProtocol, sideVariant, actions) {
+        val id = session?.id
+        if (actions == null || id == null) null else askOffer(session, projection, providers, serverProtocol, sideVariant) { chip -> vm.sideChat.ask(id, chip) }
+    }
+    val withAsk = remember(actions, ask?.waitText, ask == null) { if (ask == null) actions else actions?.withAsk(ask) }
+    return ForkChat(withAsk, lineage)
 }

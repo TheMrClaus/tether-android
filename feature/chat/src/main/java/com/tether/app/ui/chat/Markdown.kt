@@ -83,6 +83,7 @@ import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.TetherTypography
 import kotlinx.coroutines.delay
 import kotlin.math.max
+import com.tether.app.ui.text.MSG_TEXT_TAG
 import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.text.codeText
 import com.tether.app.ui.text.tokenStyle
@@ -348,6 +349,8 @@ internal fun MdText(
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,
     softWrap: Boolean = true,
+    /** R8: this run is message text a selection may "Ask in side chat" about (a code fence passes false). */
+    messageText: Boolean = true,
 ) {
     val t = LocalTetherTokens.current
     val density = LocalDensity.current
@@ -383,8 +386,15 @@ internal fun MdText(
             }
         }
     }
+    val drawn = remember(text, messageText) {
+        if (!messageText || text.getStringAnnotations(MSG_TEXT_TAG, 0, text.length).isNotEmpty()) {
+            text
+        } else {
+            buildAnnotatedString { append(text); addStringAnnotation(MSG_TEXT_TAG, "", 0, text.length) }
+        }
+    }
     Text(
-        text,
+        drawn,
         // r4: prose lays out in its content's direction; a caller that set one (a fence: LTR) keeps it.
         style = if (style.textDirection == androidx.compose.ui.text.style.TextDirection.Unspecified) style.copy(textDirection = proseDirection) else style,
         color = color,
@@ -606,7 +616,7 @@ private fun MdList(
             Layout(
                 content = {
                     if (ordered) {
-                        Text("${n + 1}. ", style = style, color = color, softWrap = false)
+                        Text(remember(n) { buildAnnotatedString { append("${n + 1}. "); addStringAnnotation(MSG_TEXT_TAG, "", 0, length) } }, style = style, color = color, softWrap = false)
                     } else {
                         Box(Modifier.size(disc).background(color, CircleShape))
                     }
@@ -900,7 +910,7 @@ internal fun MdCodeBlock(block: MdBlock.Code, mark: BlockMarks? = null) {
                         }
                         val body = if ((opened && !reveal) || !truncated || pastPeek) block.code else peek
                         val marked = remember(body, mark, t) { buildAnnotatedString { appendMarked(body, mark.cursor(), t, SafeText.Rule.Code) } }
-                        MdText(marked, style, t.ink, padding, softWrap = false)
+                        MdText(marked, style, t.ink, padding, softWrap = false, messageText = false)
                     }
                 }
             }

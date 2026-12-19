@@ -86,7 +86,7 @@ internal fun backgroundRowsOf(session: AgentSession?, state: JsObj?, persistent:
 
 /** R5/R7/R9: the restart controller's views for one screen, wired OUT of ChatScreen's body (the compiler's heap). */
 @Immutable
-class RestartWiring(val restart: ComposerRestart, val live: Boolean?)
+class RestartWiring(val restart: ComposerRestart?, val live: Boolean?)
 
 @Composable
 fun rememberRestartWiring(vm: TetherViewModel, session: AgentSession?, tree: JsObj?, onRestoreRestartFocus: () -> Unit): RestartWiring {
@@ -108,7 +108,8 @@ fun rememberRestartWiring(vm: TetherViewModel, session: AgentSession?, tree: JsO
         (tree?.get("providerNotices").arr ?: JsArr.EMPTY).count { it.obj?.get("code").str == RestartEngineUi.RESTART_NOTICE_CODE }
     }
     LaunchedEffect(sessionId, notices) { sessionId?.let { vm.restart.onNoticeCount(it, notices) } }
-    return RestartWiring(composerRestart, null)
+    // dashboard.tsx :2817-2868: the side ChatView is given no `restart` (chat-view.tsx :2738: no "Restart engine…" without it).
+    return RestartWiring(if (LocalSideChat.current != null) null else composerRestart, null)
 }
 
 /** R9: a pending restart commit's force flag for this session (the transcript's live row); null = none. */
@@ -116,5 +117,6 @@ fun rememberRestartWiring(vm: TetherViewModel, session: AgentSession?, tree: JsO
 fun rememberRestartLive(vm: TetherViewModel, session: AgentSession?): Boolean? {
     val sessionId = session?.id
     val pending by vm.restart.pending.collectAsStateWithLifecycle()
+    if (LocalSideChat.current != null) return null
     return pending?.takeIf { it.sessionId == sessionId }?.force
 }

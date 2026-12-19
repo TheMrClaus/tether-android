@@ -322,7 +322,9 @@ fun Composer(
     }
     // v188: the suggested next message. The row is the one source ([PromptSuggestionChip.textOf] reads null once a row arrives without
     // it); typing, or taking it, dismisses THAT text (a different suggestion shows again).
-    val suggestionText = PromptSuggestionChip.textOf(session)
+    // chat-view.tsx :1734 (variant "side"): the combined chip + Send only; no attach, no suggestion, no Forking hold, no Fork again key.
+    val sideChat = LocalSideChat.current
+    val suggestionText = if (sideChat != null) null else PromptSuggestionChip.textOf(session)
     var dismissedSuggestion by rememberSaveable(session?.id) { mutableStateOf<String?>(null) }
     val currentOnDraftChange by rememberUpdatedState(onDraftChange)
     val currentAwaitDraft by rememberUpdatedState(awaitDraft)
@@ -608,7 +610,8 @@ fun Composer(
         session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, serverProtocol, busy) }
     }
     // The web swaps the pill row for the sheet key below 64rem of VIEWPORT (globals.css:7347-7352).
-    val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
+    // globals.css :11673-11677 (design B2): the side chat keeps the compact control row at every width; the live mode row is off.
+    val wideRow = LocalSideChat.current == null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
     var sheetAt by rememberSaveable(session?.id, stateSaver = SheetViewSaver) { mutableStateOf<SheetView?>(null) }
     // T7.3 (chat-view.tsx:2249-2273): Codex has no command catalog of its own; the one action Tether
     // can run from the palette is compaction, once the live catalog says it is dispatchable.
@@ -1160,8 +1163,8 @@ fun Composer(
                 // ta-coik.19 (chat-view.tsx 90fbb9f :3754-3768): the operator never watches an idle-looking
                 // chat while a send is unresolved.
                 // chat-view.tsx :5361-5381: the fork holds sit above the well, before the supervisor hold.
-                if (forkingHere) ForkingHold()
-                session?.forkFailedReason?.let { ForkFailedHold(it, onForkAgain, forkAgainFocus) }
+                if (forkingHere && sideChat == null) ForkingHold()
+                session?.forkFailedReason?.let { ForkFailedHold(it, if (sideChat == null) onForkAgain else null, forkAgainFocus) }
                 ComposerSupervisorRow(supervisorDown)
                 ComposerSendRow(sendRows)
 
@@ -1338,9 +1341,19 @@ fun Composer(
                     DelegateBar(mention = mention, entry = delegateEntry, onChange = { delegateMention = it }, onRemove = { delegateMention = null })
                 }
 
+                // Q2 (spec judge): Back inside the side chat first dismisses the slash / @ menu, as Escape does (a later, so winning, handler).
+                BackHandler(enabled = sideChat != null && (liveMenu() != null || liveAtMenu() != null)) {
+                    if (liveMenu() != null) menuDismissed = true else atDismissed = true
+                }
+                // dashboard.tsx seed.seq: a new seed puts the keyboard in the side composer.
+                LaunchedEffect(sideChat?.sessionId, sideChat?.seq) { if (sideChat != null) runCatching { composerInputFocus.requestFocus() } }
+                // dashboard.tsx:2883 focusMainComposer: after Keep and Close (SideChatHost bumps the seq) the MAIN composer takes focus.
+                val mainFocusSeq = LocalMainComposerFocusSeq.current
+                val mainFocusAtMount = remember { mainFocusSeq }
+                LaunchedEffect(mainFocusSeq) { if (sideChat == null && mainFocusSeq != mainFocusAtMount) runCatching { composerInputFocus.requestFocus() } }
                 val liveControls = composerControls?.takeIf { it.live && session != null }
                 ComposerWell(metrics = metrics, inputFocused = inputFocused, command = commandMode) {
-                    reply?.let { ComposerReplyChip(it) }
+                    reply?.let { ComposerReplyChip(it, session?.id) }
                     if (suggestionText != null && PromptSuggestionChip.visible(suggestionText, dismissedSuggestion, draft, busy, readOnly, handoverHolding, reply != null)) {
                         PromptSuggestionChipRow(suggestionText) {
                             // Puts the text in the field; never sends it.
@@ -1362,6 +1375,7 @@ fun Composer(
                         placeholder = when {
                             handoverHolding -> if (metrics.phone) com.tether.app.client.Handover.PLACEHOLDER_COARSE else com.tether.app.client.Handover.PLACEHOLDER_FINE
                             busy -> if (steerCapable && steerHold) PLACEHOLDER_BUSY_HOLD else if (steerCapable) PLACEHOLDER_BUSY_STEER else PLACEHOLDER_BUSY
+                            sideChat != null -> if (projection != null && projection.turnOrder.size > sideCopiedTurns(projection.turnOrder, sideChat.throughTurnId).size) SIDE_CHAT_PLACEHOLDER_NEXT else SIDE_CHAT_PLACEHOLDER_FIRST
                             else -> PLACEHOLDER_IDLE
                         },
                         enabled = session != null,
@@ -1378,10 +1392,11 @@ fun Composer(
                         // ta-ceo: on a phone the Stop confirmation takes the attach and settings keys'
                         // room for the moment it is open (its price must be read whole; the web phone
                         // hides the words instead, globals.css:7894).
-                        showAttach = true,
+                        showAttach = sideChat == null,
                         // The web keeps the paperclip live while a turn runs; submit() asks the operator to wait.
                         attachEnabled = session != null,
-                        totals = if (projection != null && session != null) {
+                        // globals.css :11686: `.chat-composer-totals` is off in the side chat.
+                        totals = if (projection != null && session != null && sideChat == null) {
                             { TurnActivity(projection = projection, session = session, serverNow = serverNow, part = TurnActivityPart.Totals, stale = liveness.stale) }
                         } else {
                             null
@@ -1694,7 +1709,8 @@ private fun RowScope.ComposerActions(
             )
         }
     } else if (busy || handoverQueue) {
-        if (labelled || canQueue) {
+        // globals.css :11685: `.chat-queue-send:disabled` is hidden in the side variant.
+        if ((labelled && LocalSideChat.current == null) || canQueue) {
             TetherKey(
                 onClick = onSubmit,
                 classes = KeyClasses.ChatSend,

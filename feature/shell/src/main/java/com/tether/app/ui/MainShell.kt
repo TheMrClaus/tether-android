@@ -215,6 +215,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // ta-jyj0: and ONE transcript scroll position, above the same switch: a rotation that swaps PhoneShell
     // for ExpandedShell keeps the reader's place (and saved across the activity's recreation: MainActivity handles no configuration change itself).
     val transcriptScroll = rememberSaveable(saver = TranscriptScrollStore.Saver) { TranscriptScrollStore() }
+    val browserOpenState = remember { com.tether.app.ui.chat.BrowserOpenState() }
     val layout = shellLayoutFor(windowWidthDp())
     val persisted = rememberPersistedPanels(prefs, vm.client.serverUrl)
     // ta-jtfq: the two per-delta maps are held as State and read only where they are shown (the chat, the statusline,
@@ -716,6 +717,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         LocalWorkspaceFileOpener provides fileLinks,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        com.tether.app.ui.chat.SideChatMainSignals(vm) {
                         ChatScreen(
                             vm = vm,
                             session = session,
@@ -733,6 +736,10 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             onOpenBackgroundBand = { shell.openTelemetry(); bandRequested = true },
                             onRestoreRestartFocus = { runCatching { shell.linksKeyFocus.requestFocus() } },
                         )
+                        }
+                        // W110 U3 (dashboard.tsx :2806-2816): the side chat sheet over the transcript and composer, under the header.
+                        com.tether.app.ui.chat.SideChatHost(vm, prefs, workspaceRoot, session, settingsOpen)
+                        }
                     }
                 },
                 // T9.1: the full inspector, in the phone's telemetry sheet and the expanded column alike.
@@ -876,7 +883,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         }
         // dashboard.tsx:1446: the rail belongs to Sessions (and Scheduled); the Overview is full width.
         val showRail = (view == DashboardView.Sessions || view == DashboardView.Scheduled) && !usageOpen
-        CompositionLocalProvider(com.tether.app.ui.shell.LocalShellFreshness provides shellFreshness) {
+        CompositionLocalProvider(com.tether.app.ui.shell.LocalShellFreshness provides shellFreshness, com.tether.app.ui.chat.LocalBrowserOpenState provides browserOpenState) {
         if (layout == TetherLayoutClass.Expanded) {
             ExpandedShell(
                 state = shell,

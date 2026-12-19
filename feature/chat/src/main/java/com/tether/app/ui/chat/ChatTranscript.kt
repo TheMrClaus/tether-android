@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -240,7 +241,17 @@ private fun ChatTranscriptBody(
         // A stale toggle is dropped where its default was read (the replay on the main thread).
         onPublish = { built -> built.toggleReads.forEach { groupToggles.resolve(it.key, it.default) } },
     ) { toggles -> deriveChatRows(rowInputs, toggles) }
-    val items = rows.items
+    // chat-view.tsx :4538-4554 (side variant): the copied turns stay hidden behind the prefix line until it is opened.
+    val side = LocalSideChat.current
+    val copiedTurns = remember(projection.turnOrder, side?.throughTurnId) { side?.let { sideCopiedTurns(projection.turnOrder, it.throughTurnId) }.orEmpty() }
+    var prefixOpen by remember(side?.sessionId) { mutableStateOf(false) }
+    val items = if (side != null && copiedTurns.isNotEmpty() && !prefixOpen) {
+        remember(rows.items, copiedTurns) { val hide = copiedTurns.map { "$it/" }; rows.items.filterNot { item -> hide.any { item.key.startsWith(it) } } }
+    } else {
+        rows.items
+    }
+    val sidePrefix = if (copiedTurns.isNotEmpty()) 1 else 0
+    val sideEmpty = side != null && projection.turnOrder.size == copiedTurns.size && sends.pending.isEmpty() && sends.failed.isEmpty()
     // ta-8hcc: the files this session touched go to the opener's stable holder (a relative mention is resolved when tapped);
     // it takes a new index only when the touched paths change, so a streaming delta publishes nothing.
     val fileOpener = LocalWorkspaceFileOpener.current
@@ -259,7 +270,7 @@ private fun ChatTranscriptBody(
     val forkLineage = LocalForkLineage.current
     val forkBand = forkLineage?.origin
     val handoffStrip = !handedOffFrom.isNullOrEmpty()
-    val fromStrip = (if (handoffStrip) 1 else 0) + (if (forkBand != null) 1 else 0)
+    val fromStrip = (if (handoffStrip) 1 else 0) + (if (forkBand != null) 1 else 0) + sidePrefix + (if (sideEmpty) 1 else 0)
     // The "Forked here" divider sits above the first row of the fork's first turn of its own.
     val forkDividerRow = remember(host, forkLineage?.dividerTurnId) {
         forkLineage?.dividerTurnId?.let { turnId -> host.rows.indexOfFirst { it.item.key.startsWith("$turnId/") }.takeIf { it >= 0 } }
@@ -419,6 +430,31 @@ private fun ChatTranscriptBody(
     }
     val reportMark: (androidx.compose.ui.geometry.Rect) -> Unit = { mark[0] = it }
 
+    // chat-view.tsx :555-574 (jumpToMessage): the context chip's and the sent stub's jump to an agent message of THIS transcript.
+    val jumpScroll = consentSessionId?.let { rememberTranscriptScroll(it) }
+    val jumpScope = rememberCoroutineScope()
+    val latestItems by rememberUpdatedState(items)
+    val latestHost by rememberUpdatedState(host)
+    val latestLeading by rememberUpdatedState(leading)
+    val latestJumpReduced by rememberUpdatedState(reduced)
+    val messageJump: (String, String) -> Unit = remember(listState) {
+        { turnId, blockId ->
+            if (turnId.isNotEmpty() && blockId.isNotEmpty()) {
+                val row = latestItems.indexOfFirst { it is ChatItem.Block && it.turnId == turnId && it.block.blockId == blockId }
+                if (row >= 0) {
+                    val lazyIndex = latestHost.firstIndexOf[row] + latestLeading
+                    val plan = planJump(listState, lazyIndex, latestJumpReduced)
+                    if (plan.up) sticky = false
+                    jumpScope.launch { runJump(listState, lazyIndex, plan) }
+                }
+            }
+        }
+    }
+    DisposableEffect(jumpScroll, messageJump) {
+        jumpScroll?.jumpTo = messageJump
+        onDispose { if (jumpScroll?.jumpTo === messageJump) jumpScroll?.jumpTo = null }
+    }
+
     // ta-8h5k (C2): from 48rem to 63.99rem the web's `.chat-scroll` pads 32 / 32 / 32 / 48 (top, right, bottom, left) and
     // the right-docked rail overlays that 32; it is not added beside it.
     // ta-xxda: the phone's is the same. The web's `.chat-scroll` pads 16 / 16 (studio.css:461) and the right-docked rail is
@@ -499,8 +535,11 @@ private fun ChatTranscriptBody(
     val openActivity = rememberSaveable { mutableStateOf<String?>(null) }
     val activityOpener = remember { ActivityOpener { openActivity.value = it } }
     val copyNotices = remember { CopyNotices() }
+    // R8: "Ask in side chat" under a text selection, while the chat offers it (MessageActions.ask).
+    val selectionAsk = LocalMessageActions.current?.ask
+    val askLayer = remember { SelectionAskLayer() }
     Box(modifier.fillMaxSize().then(if (wellBackground) Modifier.background(chatWellColor(t)) else Modifier)) {
-        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport) {
+        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport, LocalMessageJump provides messageJump, LocalSelectionAskLayer provides if (selectionAsk != null) askLayer else null) {
         ProvideApprovalState {
         ProvideReviewFocus(review) {
         LazyColumn(
@@ -512,6 +551,12 @@ private fun ChatTranscriptBody(
                 .testTag("chat-transcript"),
             contentPadding = layoutPadding,
         ) {
+            if (side != null && copiedTurns.isNotEmpty()) {
+                item(key = "side-prefix", contentType = "side-prefix") {
+                    SideChatPrefix(sidePrefixLabel(side.forkAt, copiedTurns.size, zone), prefixOpen, { prefixOpen = !prefixOpen })
+                }
+            }
+            if (sideEmpty) item(key = "side-empty", contentType = "side-empty") { SideChatEmpty() }
             if (forkBand != null) {
                 item(key = "fork-origin", contentType = "fork-origin") {
                     ForkOriginBand(forkBand, onOpenSession, Modifier.padding(top = t.css.spaceMd))
@@ -596,6 +641,8 @@ private fun ChatTranscriptBody(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = t.css.spaceLg, bottom = t.css.spaceLg),
             )
         }
+
+        if (selectionAsk != null) SelectionAskChipLayer(askLayer, selectionAsk, { listState.firstVisibleItemIndex * 1_000_003 + listState.firstVisibleItemScrollOffset })
 
         // ta-coik.64: information only: how many hidden controls the copied (exact) text holds.
         CopyNoticeHost(copyNotices, Modifier.align(Alignment.BottomCenter).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceLg))
@@ -683,7 +730,7 @@ private fun ChatRow(
         // reading, stay out of it. ta-coik.64: a copy is the exact source text, as the browser's
         // ([SafeCopyClipboard] decodes the drawn tokens; the copy notice only informs).
         if (item.selectableText && item !is ChatItem.Question /* ta-bp5u: QuestionCard wraps its own words */) {
-            SelectableRow { ChatRowContent(item, onFetchTurns, find, toolRender, onToggleGroup, onOpenCommand, zone, segment) }
+            SelectableRow(askTargetOf(item)) { ChatRowContent(item, onFetchTurns, find, toolRender, onToggleGroup, onOpenCommand, zone, segment) }
         } else {
             ChatRowContent(item, onFetchTurns, find, toolRender, onToggleGroup, onOpenCommand, zone, segment)
         }
@@ -696,12 +743,28 @@ private fun ChatRow(
  * take their taps; a key that must never join a selection says so itself ([NoticeDismissButton]).
  */
 @Composable
-internal fun SelectableRow(content: @Composable () -> Unit) {
+internal fun SelectableRow(askTarget: AskTarget? = null, content: @Composable () -> Unit) {
     val base = androidx.compose.ui.platform.LocalClipboard.current
     val notices = LocalCopyNotices.current
     val clipboard = remember(base, notices) { SafeCopyClipboard(base, notices) }
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
-        SelectionContainer { content() }
+    val askLayer = LocalSelectionAskLayer.current
+    if (askLayer != null && askTarget != null) {
+        // R8: a message's words wrap the OS callout so the transcript can draw "Ask in side chat" under the selection.
+        AskSelectableRow(askLayer, askTarget, clipboard, content)
+    } else {
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
+            SelectionContainer { content() }
+        }
+    }
+}
+
+/** R8: where a row's selection may ask: a user message (no ids) or an agent message (its turn and block); any other row null. */
+internal fun askTargetOf(item: ChatItem): AskTarget? {
+    if (item !is ChatItem.Block) return null
+    return when (item.block.kind) {
+        Vocab.BLOCK_USER_MESSAGE -> AskTarget(null, null)
+        Vocab.BLOCK_MESSAGE -> AskTarget(item.turnId, item.block.blockId)
+        else -> null
     }
 }
 
