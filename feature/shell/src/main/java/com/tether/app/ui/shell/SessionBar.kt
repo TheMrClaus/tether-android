@@ -65,6 +65,8 @@ fun sessionMenuRows(
     copiedPath: Boolean,
     copiedTetherId: Boolean,
     copiedResumeCommand: Boolean,
+    /** Owner 12-19: the in-console browser pane's toggle, a row here instead of a key on the band (null: no row). */
+    onToggleBrowser: (() -> Unit)? = null,
 ): List<SessionMenuRow> = buildList {
     add(SessionMenuRow("rename", "Rename session", TetherIcons.Pencil, onPress = actions.onRename))
     add(SessionMenuRow("pin", if (session.pinned) "Unpin session" else "Pin session", TetherIcons.Pin, onPress = actions.onTogglePinned))
@@ -73,6 +75,7 @@ fun sessionMenuRows(
         add(SessionMenuRow("copy-resume", if (copiedResumeCommand) "Copied resume command" else "Copy resume command", if (copiedResumeCommand) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyResumeCommand))
     }
     add(SessionMenuRow("copy-id", if (copiedTetherId) "Copied Tether id" else "Copy Tether id", if (copiedTetherId) TetherIcons.Check else TetherIcons.Hash, keepOpen = true, onPress = actions.onCopyTetherId))
+    onToggleBrowser?.let { toggle -> add(SessionMenuRow("browser", "Browser", TetherIcons.AppWindow, onPress = toggle)) }
     actions.restart?.let { restart ->
         add(SessionMenuRow("restart", com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ROW_LABEL, TetherIcons.RotateCcw, hint = restart.line, enabled = restart.enabled, onPress = actions.onRestartEngine))
     }

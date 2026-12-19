@@ -33,3 +33,14 @@ class BrowserDock {
 }
 
 val LocalBrowserDock = staticCompositionLocalOf<BrowserDock?> { null }
+
+/**
+ * The in-console browser pane's open flag, hoisted so the phone shell's `⋯` menu can toggle what the swimlane's Browser
+ * chip used to (owner 12-19: the chip no longer sits on the phone's band). No provider = the chat keeps its own flag.
+ */
+@Stable
+class BrowserPaneControl {
+    var open by mutableStateOf(false)
+}
+
+val LocalBrowserPaneControl = staticCompositionLocalOf<BrowserPaneControl?> { null }

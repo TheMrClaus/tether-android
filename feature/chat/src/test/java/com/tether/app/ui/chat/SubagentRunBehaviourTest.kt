@@ -85,7 +85,8 @@ class SubagentRunBehaviourTest {
 
     // ---- tabs, roster, run panel --------------------------------------------------------------
 
-    @Test fun theTabStripListsEveryRunAsTabsOfAtLeast44dpAndSelectsOne() {
+    // Tablet width: the phone's band draws only while a sub-agent runs, and every run here has finished.
+    @Test @Config(qualifiers = "w1280dp-h800dp-mdpi") fun theTabStripListsEveryRunAsTabsOfAtLeast44dpAndSelectsOne() {
         val vm = host(client(SubagentFixtures.web))
         rule.onNodeWithTag("subrun-tab-session").assert(hasRole(Role.Tab)).assertIsSelected().assertHeightIsAtLeast(44.dp)
         val done = rule.onNodeWithTag("subrun-tab-t1::toolu_a")

@@ -1026,9 +1026,12 @@ fun SubagentSwimlane(
     onToggleBrowser: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val phone = currentLayoutClass() == TetherLayoutClass.Phone
+    // Owner 12-19 (phone): no Browser chip (it is a row of the session `⋯` menu) and no band at all unless a sub-agent is
+    // RUNNING (a run the operator is looking at stays reachable, so its tab never vanishes under them).
+    if (phone && runs.none { it.status == RUN_RUNNING } && activeRunId == null) return
     if (runs.isEmpty() && onToggleBrowser == null) return
     val t = LocalTetherTokens.current
-    val phone = currentLayoutClass() == TetherLayoutClass.Phone
     val pad = if (phone) t.css.spaceXs else t.css.spaceSm
     Row(
         modifier
@@ -1041,7 +1044,7 @@ fun SubagentSwimlane(
         horizontalArrangement = Arrangement.spacedBy(pad),
     ) {
         if (runs.isNotEmpty()) SubagentTabs(runs, activeRunId, onSelect, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
-        if (onToggleBrowser != null) BrowserChip(browserOpen, onToggleBrowser)
+        if (onToggleBrowser != null && !phone) BrowserChip(browserOpen, onToggleBrowser)
     }
 }
 
