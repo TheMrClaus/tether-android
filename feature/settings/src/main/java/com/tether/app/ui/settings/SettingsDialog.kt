@@ -176,6 +176,8 @@ fun SettingsScreen(
     initialRoute: RuntimeDeskRoute? = null,
     accountLimitEntities: List<RuntimeDeskNavItem> = emptyList(),
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit = {},
+    /** #258: raised by the Overview's "See how to fix it"; see [ServerSettingsBinding.clientIpFocus]. */
+    clientIpFocus: Int = 0,
 ) {
     val serverSettings by client.serverSettings.collectAsStateWithLifecycle()
     val connection by client.connection.collectAsStateWithLifecycle()
@@ -221,6 +223,7 @@ fun SettingsScreen(
         secrets = secretsState,
         scope = secretsScope,
         serverProtocol = steerProtocol,
+        clientIpFocus = clientIpFocus,
     )
     // ta-q6p: the custom-providers registry, asked for on open (the web asks on connect); every
     // write goes through the client's set-providers check, built from its newest list.

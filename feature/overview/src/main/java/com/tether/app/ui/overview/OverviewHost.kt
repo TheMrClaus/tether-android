@@ -58,8 +58,8 @@ fun OverviewHost(
     val panel = state.data?.pending
     LaunchedEffect(panel) {
         panel ?: return@LaunchedEffect
-        OverviewPresentation.announcement(announced, panel.items)?.let { announcement = it }
-        announced = panel.items.mapTo(HashSet()) { OverviewClient.pendingKey(it) }
+        OverviewPresentation.announcement(announced, panel.items, panel.consoleItems)?.let { announcement = it }
+        announced = OverviewPresentation.panelKeys(panel)
     }
 
     OverviewScreen(
@@ -73,7 +73,9 @@ fun OverviewHost(
         page = state.data?.page ?: page,
         onPage = { page = it },
         now = rememberTickingNow(),
-        actions = actions,
+        actions = actions.copy(
+            onUpdateServerSettings = { patch -> com.tether.app.client.serverOrigin(server)?.let { client.setServerSettings(patch, it) } ?: false },
+        ),
         modifier = modifier,
         announcement = announcement,
         hostUsage = hostUsage,

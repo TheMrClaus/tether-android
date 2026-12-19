@@ -53,10 +53,26 @@ object ServerFixtures {
             "claudeCommand" to "claude", "codexCommand" to "codex", "opencodeCommand" to "opencode",
             "reasonixCommand" to "reasonix", "piCommand" to "pi", "dshCommand" to "dsh",
             "claudeLaunchCommand" to "", "shareHostConfig" to true,
+            // v145 (#258): where visitors' addresses are read from, and the live status the server computes (read-only).
+            "clientIpSource" to "auto", "clientIpHeader" to "", "clientIpSourceConfirmed" to false,
+            "clientIpStatus" to clientIpStatus(),
         )
         base.putAll(overrides)
         return JsonObject(base.mapValues { (_, v) -> toJson(v) })
     }
+
+    /** `settings.clientIpStatus` (protocol-schema-cl.ts:68-90): the default is the web capture's "shared by all visitors". */
+    fun clientIpStatus(
+        mode: String = "auto",
+        override: Boolean = false,
+        perVisitor: Boolean? = false,
+        warning: String? = null,
+        statusText: String = "Sign-in limits: shared by all visitors",
+    ): Map<String, Any?> = linkedMapOf(
+        "mode" to mode, "override" to override, "header" to "", "detected" to "none", "perVisitor" to perVisitor, "shared" to perVisitor?.not(),
+        "confirmed" to false, "ask" to false, "askKind" to null, "suggestedSource" to null, "candidates" to emptyList<String>(),
+        "warning" to warning, "label" to null, "statusText" to statusText,
+    )
 
     private fun toJson(v: Any?): JsonElement = when (v) {
         null -> JsonNull
@@ -64,6 +80,7 @@ object ServerFixtures {
         is Number -> JsonPrimitive(v)
         is Boolean -> JsonPrimitive(v)
         is List<*> -> JsonArray(v.map(::toJson))
+        is Map<*, *> -> JsonObject(v.entries.associate { (k, x) -> k as String to toJson(x) })
         else -> error("unsupported $v")
     }
 
@@ -121,7 +138,8 @@ object ServerFixtures {
         scope: kotlinx.coroutines.CoroutineScope? = null,
         onPasswordChanged: () -> Unit = {},
         serverProtocol: Int? = null,
-    ) = ServerSettingsBinding(view, advanced, origin, writer, replies, secrets, scope, onPasswordChanged, serverProtocol)
+        clientIpFocus: Int = 0,
+    ) = ServerSettingsBinding(view, advanced, origin, writer, replies, secrets, scope, onPasswordChanged, serverProtocol, clientIpFocus)
 
     fun json(text: String): JsonObject = TetherJson.parseToJsonElement(text).jsonObject
 }

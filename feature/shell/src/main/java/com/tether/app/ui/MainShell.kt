@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -283,6 +284,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     var settingsRoute by rememberSaveable(stateSaver = com.tether.app.ui.settings.RuntimeDeskRoute.Saver) {
         mutableStateOf(com.tether.app.ui.settings.RuntimeDeskRoute.Root)
     }
+    // #258: raised by the Overview's "See how to fix it": Settings opens at Server & integrations with the Client IP row in view; back to 0 on leaving Settings.
+    var clientIpFocus by rememberSaveable { mutableIntStateOf(0) }
     // The app-level server update banner's key: Settings opens on Advanced's integrations, where the Tether server update is.
     val serverUpdate by vm.client.serverUpdate.state.collectAsStateWithLifecycle()
     // update-badge.tsx: the Menu's version row (and the dot) open ONE window that carries every state of the server update.
@@ -575,8 +578,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         },
     ) {
         if (settingsOpen) {
-            ShellSettings(vm, prefs, workspaceRoot, settingsRoute, accounts, codexReset, claudeReset, onReturn = {
+            ShellSettings(vm, prefs, workspaceRoot, settingsRoute, accounts, codexReset, claudeReset, clientIpFocus, onReturn = {
                 settingsOpen = false
+                clientIpFocus = 0
                 settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute.Root
             })
         } else {
@@ -849,6 +853,14 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                                     openFromOverview(id)
                                 },
                                 onNewSession = vm::openDraft,
+                                onOpenClientIpSettings = {
+                                    settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute(
+                                        com.tether.app.ui.settings.RuntimeDeskDestinations.ServerIntegrations,
+                                        level = com.tether.app.ui.settings.RuntimeDeskLevel.Detail,
+                                    )
+                                    clientIpFocus += 1
+                                    settingsOpen = true
+                                },
                                 onOpenEventLog = {
                                     vm.openLog()
                                     showLog = true
@@ -1096,6 +1108,7 @@ private fun ShellSettings(
     accounts: com.tether.app.ui.usage.UsageAccountsState,
     codexReset: com.tether.app.ui.usage.CodexResetState,
     claudeReset: com.tether.app.ui.usage.ClaudeResetState,
+    clientIpFocus: Int,
     onReturn: () -> Unit,
 ) {
     val preferences by remember(prefs, vm.client) { prefs.preferencesFor(vm.client.serverUrl) }.collectAsStateWithLifecycle(initialValue = com.tether.app.ui.prefs.TetherPreferences.Default)
@@ -1128,6 +1141,7 @@ private fun ShellSettings(
         onReturn = onReturn,
         initialRoute = route,
         accountLimitEntities = usageEntities,
+        clientIpFocus = clientIpFocus,
         accountsLimits = { target ->
             com.tether.app.ui.usage.UsageAccountsContent(
                 accounts,

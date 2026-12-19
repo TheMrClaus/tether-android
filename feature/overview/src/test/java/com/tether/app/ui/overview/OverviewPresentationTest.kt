@@ -126,9 +126,18 @@ class OverviewPresentationTest {
         assertEquals(6, OverviewPresentation.tabCount(counts, StatusTab.Active))
         assertEquals(4, OverviewPresentation.tabCount(counts, StatusTab.Ready))
         assertNull(OverviewPresentation.tabCount(null, StatusTab.Ready))
-        assertEquals(listOf("2 running", "1 waiting for you", "2 workspaces"), OverviewPresentation.countsLine(counts, offline = false))
-        assertEquals(listOf("Loading sessions…"), OverviewPresentation.countsLine(null, offline = false))
-        assertEquals(listOf("Waiting for the secure link…"), OverviewPresentation.countsLine(null, offline = true))
+        assertEquals(
+            listOf(OverviewPresentation.CountPart("2 running"), OverviewPresentation.CountPart("1 waiting for you", waiting = true), OverviewPresentation.CountPart("4 ready")),
+            OverviewPresentation.countsParts(counts, offline = false),
+        )
+        assertEquals(
+            listOf(OverviewPresentation.CountPart("0 running"), OverviewPresentation.CountPart("0 waiting for you", waiting = false), OverviewPresentation.CountPart("0 ready")),
+            OverviewPresentation.countsParts(OverviewCounts(workspaces = 3), offline = false),
+        )
+        assertEquals("2 active workspaces", OverviewPresentation.countsParts(counts, offline = false, wide = true).last().text)
+        assertEquals("1 active workspace", OverviewPresentation.countsParts(counts.copy(workspaces = 1), offline = false, wide = true).last().text)
+        assertEquals(listOf(OverviewPresentation.CountPart("Loading sessions…")), OverviewPresentation.countsParts(null, offline = false))
+        assertEquals(listOf(OverviewPresentation.CountPart("Waiting for the secure link…")), OverviewPresentation.countsParts(null, offline = true))
     }
 
     @Test fun `offline, live and the no-sessions state`() {
@@ -167,6 +176,23 @@ class OverviewPresentationTest {
         assertNull(OverviewPresentation.announcement(seen, listOf(a)))
         assertEquals("New question from Docs: Which?", OverviewPresentation.announcement(seen, listOf(a, b)))
         assertEquals("2 new requests need your attention.", OverviewPresentation.announcement(emptySet(), listOf(a, b)))
+    }
+
+    @Test fun `console items are announced on arrival only`() {
+        val ask = com.tether.app.protocol.model.OverviewConsoleItem("c1", "client_ip_ask", askKind = "choose", summary = "How?")
+        val warn = com.tether.app.protocol.model.OverviewConsoleItem("c2", "client_ip_warning", source = "nginx", summary = "Shared")
+        assertNull("the first snapshot announces nothing", OverviewPresentation.announcement(null, emptyList(), listOf(ask)))
+        assertEquals("Sign-in limits need your answer.", OverviewPresentation.announcement(emptySet(), emptyList(), listOf(ask)))
+        assertEquals(
+            "Sign-in limits are shared: your proxy isn't sending visitor addresses.",
+            OverviewPresentation.announcement(emptySet(), emptyList(), listOf(warn)),
+        )
+        assertNull("the same key again", OverviewPresentation.announcement(setOf(OverviewPresentation.consoleKey(ask)), emptyList(), listOf(ask)))
+        val a = OverviewPending("s1", "r1", "approval", title = "Build", summary = "Bash")
+        assertEquals(
+            "New approval request from Build: Bash Sign-in limits need your answer.",
+            OverviewPresentation.announcement(emptySet(), listOf(a), listOf(ask)),
+        )
     }
 
     @Test fun `the announcement speaks the panel's cleaned values, bounded`() {
