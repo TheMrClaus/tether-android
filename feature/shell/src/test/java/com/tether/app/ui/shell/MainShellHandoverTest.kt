@@ -67,11 +67,13 @@ class MainShellHandoverTest {
         ev("user_message_accepted", "t1", ts = 1) { put("text", "Keep going.") },
     )
 
+    private var inputMode: androidx.compose.ui.input.InputModeManager? = null
+
     private fun host(client: ShellConsentClient) {
         val vm = TetherViewModel(client)
         vm.selectSession("s1")
         rule.setContent {
-            TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { MainShell(vm, UiPrefs(ApplicationProvider.getApplicationContext())) } }
+            TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { inputMode = androidx.compose.ui.platform.LocalInputModeManager.current; MainShell(vm, UiPrefs(ApplicationProvider.getApplicationContext())) } }
         }
         rule.waitForIdle()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(ShellTags.LinksKey).fetchSemanticsNodes().isNotEmpty() }
@@ -108,6 +110,21 @@ class MainShellHandoverTest {
         rule.onNodeWithTag(ShellTags.HandoverRow).assertIsNotEnabled().performClick()
         rule.waitForIdle()
         assertEquals(listOf("s1"), client.handoverCalls)
+    }
+
+    @Test
+    fun focusReturnsToThePhoneLinksKeyAfterTheConfirmationCloses() {
+        val client = ShellConsentClient().also { it.show(session, tree) }
+        host(client)
+        // dashboard.tsx:1734-1737: the focus return is for keyboard users (touch mode refuses programmatic focus).
+        rule.runOnUiThread { inputMode!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        openMenuThenRow()
+        rule.onNodeWithTag(ShellTags.HandoverRow).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(com.tether.app.ui.chat.HANDOVER_CANCEL_TAG).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(Handover.DIALOG_TITLE).assertDoesNotExist()
+        rule.onNodeWithTag(ShellTags.LinksKey).assertIsFocused()
     }
 
     @Test

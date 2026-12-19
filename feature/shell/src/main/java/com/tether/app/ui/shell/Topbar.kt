@@ -80,6 +80,7 @@ import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyState
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.swallowTaps
+import androidx.compose.ui.focus.focusRequester
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.components.hardShadow
 import com.tether.app.ui.components.softShadow
@@ -245,6 +246,8 @@ fun TetherTopbar(
     /** r2: shared with [TopbarMenu], which lists what the bar folded. */
     fold: TopbarFold = remember { TopbarFold() },
     session: PhoneSessionBar? = null,
+    /** dashboard.tsx:1734-1737: focus returns to the phone `⋯` key after the Hand over dialog closes. */
+    linksFocus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val t = LocalTetherTokens.current
     val wide = state.wide
@@ -359,7 +362,9 @@ fun TetherTopbar(
                         (actions.update?.takeIf { it.visible }?.let { ", ${it.menuNote}" } ?: ""),
                     stateDescription = if (state.menuOpen) "Expanded" else "Collapsed",
                     lit = state.menuOpen,
-                    modifier = Modifier.testTag(if (session != null) ShellTags.LinksKey else ShellTags.ToolsMenuKey),
+                    modifier = Modifier
+                        .then(if (session != null && linksFocus != null) Modifier.focusRequester(linksFocus) else Modifier)
+                        .testTag(if (session != null) ShellTags.LinksKey else ShellTags.ToolsMenuKey),
                     overlay = if (warnings > 0 || actions.update?.visible == true) {
                         {
                             if (warnings > 0) WarningBadge(warnings, Modifier.align(Alignment.TopEnd))

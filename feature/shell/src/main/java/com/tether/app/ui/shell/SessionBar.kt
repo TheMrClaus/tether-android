@@ -128,7 +128,7 @@ internal fun SessionBlock(session: PhoneSessionBar, modifier: Modifier = Modifie
             val style = cssText(type.mono, 0.75f, 500, lineHeight = 1.2f)
             Text(session.statusLabel, color = t.css.inkMuted, maxLines = 1, softWrap = false, style = style)
             Text(
-                " · $place",
+                "· $place",
                 color = t.css.inkMuted,
                 maxLines = 1,
                 softWrap = false,
