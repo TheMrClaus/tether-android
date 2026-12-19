@@ -62,12 +62,15 @@ object SyntaxHighlighter {
         var reads = 0L
         override val length: Int get() = src.length
         override fun get(index: Int): Char {
-            if (++reads and 0x3FFL == 0L && (System.nanoTime() - deadlineNanos > 0 || cancelled())) throw PassStopped()
+            if (inRegexChecks && ++reads and 0x3FFL == 0L && (System.nanoTime() - deadlineNanos > 0 || cancelled())) throw PassStopped()
             return src[index]
         }
         override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = src.subSequence(startIndex, endIndex)
         override fun toString(): String = src
     }
+
+    /** A test turns the in-regex reads off to prove the slice-boundary checks alone stop a pass (a device's regex never reads through [Watched]). */
+    @Volatile internal var inRegexChecks = true
 
     /** Wall-clock budget of one pass; past it (or once [cancelled] says so) the pass gives up and the text stays plain. */
     const val PASS_DEADLINE_MS = 3_000L
@@ -84,8 +87,9 @@ object SyntaxHighlighter {
         deadlineMs: Long = PASS_DEADLINE_MS,
         cancelled: () -> Boolean = { false },
         work: LongArray? = null,
+        nanoTime: () -> Long = System::nanoTime,
     ): List<SyntaxSpan> = try {
-        highlightUnchecked(text, lang, flavour, System.nanoTime() + deadlineMs * 1_000_000, cancelled, work)
+        highlightUnchecked(text, lang, flavour, nanoTime() + deadlineMs * 1_000_000, cancelled, work, nanoTime)
     } catch (_: Throwable) {
         emptyList()
     }
@@ -93,7 +97,8 @@ object SyntaxHighlighter {
     /** R4 F1: several rules scan to the end of the line and retry per offset (quadratic); a line past this length is never matched. */
     const val MAX_LINE = 2000
 
-    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour, deadline: Long, cancelled: () -> Boolean, work: LongArray?): List<SyntaxSpan> {
+    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour, deadline: Long, cancelled: () -> Boolean, work: LongArray?, nanoTime: () -> Long): List<SyntaxSpan> {
+        val stop = Stop(deadline, cancelled, nanoTime)
         val rules = RULES.getValue(lang)
         val out = ArrayList<SyntaxSpan>()
         val watched = Watched(text, deadline, cancelled)
@@ -109,22 +114,55 @@ object SyntaxHighlighter {
                 if (runStart < 0) runStart = lineStart
                 runEnd = end
             } else if (runStart >= 0) {
-                lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out)
+                lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out, stop)
                 runStart = -1
             }
             if (end >= text.length) break
             lineStart = end + 1
         }
-        if (runStart >= 0) lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out)
+        if (runStart >= 0) lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out, stop)
         work?.set(0, watched.reads)
         return out
     }
 
+    /** R6: the deadline and cancel flag, checked between slices (Android's regex runs natively, so the in-regex check never fires there). */
+    private class Stop(val deadline: Long, val cancelled: () -> Boolean, val nanoTime: () -> Long) {
+        fun check() { if (nanoTime() - deadline > 0 || cancelled()) throw PassStopped() }
+    }
+
+    /** A run is lexed in slices of whole lines of about this many characters; the stop check sits on each boundary. */
+    const val SLICE = 16_384
+
     private fun lexRun(
-        text: String, matcher: java.util.regex.Matcher, from: Int, to: Int, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>,
+        text: String, matcher: java.util.regex.Matcher, from: Int, to: Int, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>, stop: Stop,
     ) {
-        matcher.region(from, to)
+        var pos = from
+        var size = SLICE
+        while (pos < to) {
+            stop.check()
+            val sliceEnd = if (to - pos <= size) to else text.indexOf('\n', pos + size).let { if (it < 0 || it > to) to else it }
+            var lastStart = -1
+            var lastEnd = -1
+            var beforeLast = out.size
+            matcher.region(pos, sliceEnd)
+            lexSlice(text, matcher, rules, lang, flavour, out) { s, e -> lastStart = s; lastEnd = e; beforeLast = out.size }
+            if (sliceEnd < to && lastEnd == sliceEnd && text.indexOf('\n', lastStart).let { it in 0 until lastEnd }) {
+                // A multi-line construct (block comment, template string) met the slice end: lex it again from its start in a larger slice.
+                while (out.size > beforeLast) out.removeAt(out.size - 1)
+                pos = lastStart
+                size *= 2
+            } else {
+                pos = sliceEnd + 1
+                size = SLICE
+            }
+        }
+    }
+
+    private inline fun lexSlice(
+        text: String, matcher: java.util.regex.Matcher, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>, onMatch: (Int, Int) -> Unit,
+    ) {
         while (matcher.find()) {
+            onMatch(matcher.start(), matcher.end())
             for (i in rules.groups.indices) {
                 if (matcher.start(i + 1) < 0) continue
                 val kind = rules.groups[i]

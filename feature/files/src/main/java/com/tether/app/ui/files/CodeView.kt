@@ -61,7 +61,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /** Where the syntax pass runs (a test swaps it for an unconfined one so a golden is deterministic). */
-internal var syntaxDispatcher: CoroutineDispatcher = Dispatchers.Default
+internal var syntaxDispatcher: CoroutineDispatcher = newSyntaxDispatcher()
+
+/** R6: one syntax pass at a time (a cancelled pass may still be inside a native regex call; it never runs beside the next one). */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun newSyntaxDispatcher(): CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 /** One drawn source line: its piece, the offset of its first character in the text and its syntax spans in line offsets. */
 internal class CodeLine(val piece: PreviewPiece, val start: Int, val spans: List<SyntaxSpan>)

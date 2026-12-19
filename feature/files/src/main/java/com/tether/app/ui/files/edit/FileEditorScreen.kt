@@ -474,7 +474,7 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
     // A new document (Reload from disk, Undo of it) starts its own rows.
     // D3-29: the colours of the whole document (multi-line constructs cross blocks), re-lexed per revision; a big document is lexed
     // off the main thread after a pause and keeps the last result meanwhile (spans only ever add colour: offsets never change).
-    val spans = rememberEditorSpans(state, doc, rev)
+    val spans = rememberEditorSpans(state, doc)
     var focused by remember { mutableStateOf(false) }
     androidx.compose.runtime.key(doc) {
         Box(
@@ -728,11 +728,13 @@ internal class CrDisplay(
  * A newer edit cancels the running pass (the regex stops at its next read) and a pass past its deadline falls back to plain.
  */
 @Composable
-private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument, rev: Int): List<SyntaxSpan> {
+private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument): List<SyntaxSpan> {
     val name = state.name
     val lang = SyntaxHighlighter.languageFor(name, SyntaxHighlighter.Flavour.Editor) ?: return emptyList()
-    val out by produceState(emptyList<SyntaxSpan>(), doc, rev) {
-        if (rev > 0 && editDebounceMs > 0) kotlinx.coroutines.delay(editDebounceMs)
+    // R6: keyed on the text version, not the revision (a caret move bumps the revision and must not re-lex).
+    val version = doc.textVersion
+    val out by produceState(emptyList<SyntaxSpan>(), doc, version) {
+        if (version > 0 && editDebounceMs > 0) kotlinx.coroutines.delay(editDebounceMs)
         val text = doc.text()
         value = if (text.length > SyntaxHighlighter.LIMIT_EDITOR) emptyList() else withContext(syntaxDispatcher) {
             SyntaxHighlighter.highlight(text, lang, SyntaxHighlighter.Flavour.Editor, cancelled = { !isActive })

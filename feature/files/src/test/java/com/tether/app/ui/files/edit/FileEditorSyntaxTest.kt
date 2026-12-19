@@ -79,6 +79,60 @@ class FileEditorSyntaxTest {
         }
     }
 
+    /** R6: a caret move bumps the state revision, never the text version; it must not start another lexing pass. */
+    @Test fun aCaretMoveDoesNotRelex() {
+        val path = "$ROOT/a.ts"
+        val text = "const a = 1;\nconst b = 2;\n"
+        val files = FakeFiles()
+        files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, text.length.toLong(), "1", "a".repeat(64), "lf", false, true, 420, text))
+        val state = FileEditorState(files, path, "a.ts", text.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
+        val passes = java.util.concurrent.atomic.AtomicInteger()
+        com.tether.app.ui.files.syntaxDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { passes.incrementAndGet(); block.run() }
+        }
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalReducedMotion provides true, LocalSvgDispatcher provides Dispatchers.Unconfined) {
+                    Box(Modifier.fillMaxSize()) { FileEditorScreen(state, onClose = {}, showKeys = false) }
+                }
+            }
+        }
+        rule.waitUntil(20_000) { state.phase == EditorPhase.Ready }
+        rule.waitUntil(20_000) { passes.get() >= 1 }
+        rule.waitForIdle()
+        val before = passes.get()
+        val rev = state.revision
+        state.document!!.placeCaret(5)
+        state.touch()
+        state.document!!.placeCaret(14)
+        state.touch()
+        rule.waitForIdle()
+        assertTrue("the revision moved", state.revision > rev)
+        assertEquals("no pass for a caret move", before, passes.get())
+        state.document!!.userEdit(0, 0, "x")
+        state.touch()
+        rule.waitForIdle()
+        assertTrue("an edit does start one", passes.get() > before)
+    }
+
+    /** R6: never two passes at once (a cancelled one may still be inside a native regex call). */
+    @Test fun theSyntaxDispatcherRunsOnePassAtATime() {
+        val d = com.tether.app.ui.files.newSyntaxDispatcher()
+        val running = java.util.concurrent.atomic.AtomicInteger()
+        val peak = java.util.concurrent.atomic.AtomicInteger()
+        val done = java.util.concurrent.CountDownLatch(8)
+        repeat(8) {
+            d.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable {
+                peak.accumulateAndGet(running.incrementAndGet()) { a, b -> maxOf(a, b) }
+                Thread.sleep(30)
+                running.decrementAndGet()
+                done.countDown()
+            })
+        }
+        assertTrue(done.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(1, peak.get())
+    }
+
     @Test fun theFrameShowsOnlyWhileTheEditorHasFocus() {
         val path = "$ROOT/a.ts"
         val text = "const a = 1;\n"

@@ -200,6 +200,40 @@ class SyntaxHighlighterTest {
         assertTrue("the cancel flag was polled while lexing", calls > 3)
     }
 
+    /** R6: the slice boundary is the check point (a device's native regex never reads through Watched), so these run with the in-regex reads off. */
+    private fun withoutInRegexChecks(block: () -> Unit) {
+        SyntaxHighlighter.inRegexChecks = false
+        try { block() } finally { SyntaxHighlighter.inRegexChecks = true }
+    }
+
+    @Test fun aPassPastItsDeadlineStopsAtTheNextSliceWithoutAnyRegexRead() = withoutInRegexChecks {
+        val big = "const a = 1;\n".repeat(20_000) // 260 KB: about 16 slices
+        var clock = 0L
+        var reads = 0
+        val spans = SyntaxHighlighter.highlight(big, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor, deadlineMs = 3_000, nanoTime = { reads++; clock += 1_000_000_000L; clock })
+        assertTrue("plain once past the deadline", spans.isEmpty())
+        assertTrue("stopped within a few slices, not after the whole text ($reads clock reads)", reads in 1..6)
+    }
+
+    @Test fun aCancelledPassStopsAtTheNextSliceWithoutAnyRegexRead() = withoutInRegexChecks {
+        val big = "const a = 1;\n".repeat(20_000)
+        var polls = 0
+        val spans = SyntaxHighlighter.highlight(big, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor, cancelled = { ++polls > 2 })
+        assertTrue(spans.isEmpty())
+        assertEquals(3, polls)
+    }
+
+    @Test fun aBlockCommentAcrossManySlicesStaysOneComment() = withoutInRegexChecks {
+        val body = "x ".repeat(40).trimEnd() + "\n"
+        val text = "const a = 1;\n/*\n" + body.repeat(1_500) + "*/\nconst b = 2;\n" // about 120 KB inside the comment
+        val spans = SyntaxHighlighter.highlight(text, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor)
+        val comments = spans.filter { it.role == SyntaxRole.Comment }
+        assertEquals(1, comments.size)
+        assertEquals(text.indexOf("/*"), comments[0].start)
+        assertEquals(text.indexOf("*/") + 2, comments[0].end)
+        assertTrue(spans.any { text.substring(it.start, it.end) == "b" || text.substring(it.start, it.end) == "const" && it.start > comments[0].end })
+    }
+
     @Test fun malformedUtf8IsReplacedAndHighlightedWithoutACrash() {
         val bytes = "const a = 1;\n".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28, 0xFF.toByte(), 0xFE.toByte()) + "\nlet b = 2;".toByteArray()
         val text = String(bytes, Charsets.UTF_8)
