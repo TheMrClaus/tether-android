@@ -56,6 +56,7 @@ class FilesViewerScreenshotTest(private val shot: ViewerShot, private val skin: 
 
     @Test fun shoot() {
         syntaxDispatcher = Dispatchers.Unconfined
+        com.tether.app.ui.files.edit.editDebounceMs = 0
         val ts = "$DIR/main.ts"
         val html = "$DIR/page.html"
         val base = FakeFiles().apply {

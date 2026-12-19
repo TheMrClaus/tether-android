@@ -51,6 +51,7 @@ class FilesL0ScreenshotTest(private val shot: L0Shot, private val skin: TetherSk
 
     @Test fun shoot() {
         syntaxDispatcher = Dispatchers.Unconfined
+        com.tether.app.ui.files.edit.editDebounceMs = 0
         val entries = listOf(l0("README.md", 53), l0("notes.txt", 14), l0("page.html", 230), l0("src", 0, dir = true))
         val ts = l0("main.ts", 70)
         val files = FakeFiles().apply {
