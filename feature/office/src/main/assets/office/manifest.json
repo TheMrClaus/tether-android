@@ -1,0 +1,147 @@
+{
+ "version": 1,
+ "chars": {
+  "acp": {
+   "png": {
+    "file": "acp.5ccfec6a.png",
+    "sha256": "5ccfec6abaaf194dcfe3acf69ada68734f77f6a7587e950ed382e2aeeb38bb5b"
+   },
+   "json": {
+    "file": "acp.97efb791.json",
+    "sha256": "97efb791df73353901d320184c8462197079b5e96a8c5fd9dd326946ccfc7a7d"
+   }
+  },
+  "antigravity": {
+   "png": {
+    "file": "antigravity.ab5f4945.png",
+    "sha256": "ab5f49452ef730e21483e976822effb2f5cff1ef3781ab37de0bd92b44d26705"
+   },
+   "json": {
+    "file": "antigravity.1a637bd5.json",
+    "sha256": "1a637bd5de58ac716a9f8981be916d8c341bdcf170ad88aa5615b626c1c69303"
+   }
+  },
+  "claude": {
+   "png": {
+    "file": "claude.bbec9036.png",
+    "sha256": "bbec9036101a4d735139a80dc6f24de1274c777b13adce5a90a8dc0e5e1b64e1"
+   },
+   "json": {
+    "file": "claude.6f51ddb6.json",
+    "sha256": "6f51ddb6bb2f7c6c08e37286ecf26785169c80b5c24596a704a904e9e7b45a59"
+   }
+  },
+  "codex": {
+   "png": {
+    "file": "codex.320fb9f0.png",
+    "sha256": "320fb9f0258ab4795ba6b1c5de2e65f9a0ff3f12408baa04cee89b2790afb159"
+   },
+   "json": {
+    "file": "codex.301e1876.json",
+    "sha256": "301e1876344f501c234a368925b9c281313221ded1b73831a92269f9d539c2c0"
+   }
+  },
+  "dsh": {
+   "png": {
+    "file": "dsh.a5c0d4dd.png",
+    "sha256": "a5c0d4dd5eb98ac9178311007b1f979d86a662d571974e15b309c64d0b9a248b"
+   },
+   "json": {
+    "file": "dsh.3bd91e19.json",
+    "sha256": "3bd91e19fb88c77a77c5bb48896cb9ef39dec0f1887821c6970c4c15957d9516"
+   }
+  },
+  "fallback": {
+   "png": {
+    "file": "fallback.ade6d912.png",
+    "sha256": "ade6d912e4a3159b1135cbd9acd92bbf2e22bee3dfa194840d22a49f9b43f04d"
+   },
+   "json": {
+    "file": "fallback.a002f87f.json",
+    "sha256": "a002f87fac06f06ea01d831331708dd9fbbaaab6f0a305d2bb6dc27e859d0e2f"
+   }
+  },
+  "gemini": {
+   "png": {
+    "file": "gemini.2d04b4b1.png",
+    "sha256": "2d04b4b168bb4981e0e4eb9634ec58b21f3f5285487ab8262d8741aa7477bd5e"
+   },
+   "json": {
+    "file": "gemini.177f3e33.json",
+    "sha256": "177f3e33615a9cabb7b311ef7bc36db746eb8628f745035e9dac694a3273022c"
+   }
+  },
+  "opencode": {
+   "png": {
+    "file": "opencode.a3069c08.png",
+    "sha256": "a3069c08e952faa9318cb230afd7c1eb66c5e363e7cc4429ea80d7d2da1528c4"
+   },
+   "json": {
+    "file": "opencode.80132cd3.json",
+    "sha256": "80132cd3c9e9c4cb8cad72d3347480deb5d101b0694e38c410c100cc844a3299"
+   }
+  },
+  "pi": {
+   "png": {
+    "file": "pi.cdc5b933.png",
+    "sha256": "cdc5b93348ac7648bb2095380df89a2adde4d65fe4d528a37f39a8cd7ff09dbc"
+   },
+   "json": {
+    "file": "pi.738dade3.json",
+    "sha256": "738dade3d1bc08704c7e494dbc558f85ae60c575a38a8f12f59e39099d52c6a3"
+   }
+  },
+  "reasonix": {
+   "png": {
+    "file": "reasonix.6f1a02c9.png",
+    "sha256": "6f1a02c92823a65cd9254954f3d084793fbd1d2a0f114450b3edb7c7a0aa0f7a"
+   },
+   "json": {
+    "file": "reasonix.03b8c1c6.json",
+    "sha256": "03b8c1c673163bfd5a91ce9497d41ef1a375abbe8510898d9ae8d3b24dc66996"
+   }
+  }
+ },
+ "tiles": {
+  "furniture": {
+   "png": {
+    "file": "furniture.a05f26f6.png",
+    "sha256": "a05f26f6c574d294d0d3293bc1b92ee0f43a21eac0aa338a46c3d8274682145a"
+   },
+   "json": {
+    "file": "furniture.19edcfc6.json",
+    "sha256": "19edcfc67f00fd6ea808de9291664510035836b53efe60143d8776a625c53116"
+   }
+  },
+  "ground": {
+   "png": {
+    "file": "ground.91c54979.png",
+    "sha256": "91c54979e297154bcb78dd395c8353fe9d7eac4a0388aaf8d79d0772ffc0e164"
+   },
+   "json": {
+    "file": "ground.f85b6b3a.json",
+    "sha256": "f85b6b3afc04b8c716fa7d8a6b444c39e7f680470de4474c1814d86732fa1936"
+   }
+  },
+  "icons": {
+   "png": {
+    "file": "icons.ff38e716.png",
+    "sha256": "ff38e71668e10f59117f917fa5320ec858f04554cad744781238fb2c7e0bd612"
+   },
+   "json": {
+    "file": "icons.d6d99179.json",
+    "sha256": "d6d991799025a3a9ba07c4f9f9788681f6f7acefb335df849f343cedec5c0526"
+   }
+  },
+  "wall-items": {
+   "png": {
+    "file": "wall-items.3c44bbd2.png",
+    "sha256": "3c44bbd2890e376ae9df6967be7863ea22c29942396948f2a96694891c6a4d5f"
+   },
+   "json": {
+    "file": "wall-items.767131fd.json",
+    "sha256": "767131fda53985ebeca3ffaf481cf314355c00e68a155bfad7e05e9610a8bf08"
+   }
+  }
+ }
+}

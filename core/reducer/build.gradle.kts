@@ -4,6 +4,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.android.lint)
+    alias(libs.plugins.kotlin.serialization)
     `java-test-fixtures`
 }
 
@@ -28,4 +29,11 @@ tasks.withType<Test>().configureEach {
     // T2.1D: FoldAdapterStressTest always reports its timings; `-Pparity.perfAssert=true` also enforces the 2 ms p99 bar (opt-in: wall-clock bars flake on loaded CI).
     providers.gradleProperty("parity.perfAssert").orNull?.let { systemProperty("parity.perfAssert", it) }
     maxHeapSize = "2g"
+}
+
+// L8a: the Office sprite sheets (in-house art, copied byte-identical from the web repo's public/office) live in the Office module's assets.
+tasks.withType<Test>().configureEach {
+    val assets = rootProject.layout.projectDirectory.dir("feature/office/src/main/assets/office")
+    systemProperty("office.assets", assets.asFile.absolutePath)
+    inputs.dir(assets).withPropertyName("officeAssets").withPathSensitivity(PathSensitivity.RELATIVE)
 }

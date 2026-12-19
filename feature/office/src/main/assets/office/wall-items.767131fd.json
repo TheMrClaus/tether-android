@@ -1,0 +1,26 @@
+{
+ "frame": [
+  16,
+  16
+ ],
+ "kind": "sprite",
+ "rows": [
+  {
+   "name": "wall",
+   "row": 0,
+   "frames": 4,
+   "fps": null
+  }
+ ],
+ "accountKey": {
+  "main": "#b8bcc6",
+  "shade": "#8a8f9c"
+ },
+ "source": "design/make-sprites.py (pixel data, no generation)",
+ "names": [
+  "window",
+  "board_l",
+  "board_r",
+  "clock"
+ ]
+}
