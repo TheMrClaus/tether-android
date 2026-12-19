@@ -96,10 +96,10 @@ class SyntaxHighlighterTest {
 
     @Test fun aMegabytePythonFileHighlightsUnderATimeBound() {
         val src = buildString { while (length < (1 shl 20)) append("def name_one(x): return x + 1\n").append("abc def_ ghi ".repeat(50)).append("\n") }
-        val start = System.nanoTime()
+        val start = java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime
         val spans = SyntaxHighlighter.highlight(src, SyntaxHighlighter.Lang.Python, Flavour.Editor)
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue("took $ms ms", ms < 5_000)
+        val ms = (java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime - start) / 1_000_000
+        assertTrue("took $ms ms of CPU", ms < 5_000)
         assertTrue(spans.isNotEmpty())
     }
 
@@ -130,10 +130,11 @@ class SyntaxHighlighterTest {
      */
     private fun timed(label: String, lang: SyntaxHighlighter.Lang, src: String, maxReadsPerChar: Long = LINEAR_READS_PER_CHAR): List<SyntaxSpan> {
         val work = LongArray(1)
-        val start = System.nanoTime()
+        // This thread's CPU time (ta-v4aj): host load stretches the wall clock, not the work; the reads bound below is the real guard.
+        val start = java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime
         val spans = SyntaxHighlighter.highlight(src, lang, Flavour.Editor, deadlineMs = 60_000, work = work)
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue("$lang $label took $ms ms", ms < BOUND_MS)
+        val ms = (java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime - start) / 1_000_000
+        assertTrue("$lang $label took $ms ms of CPU", ms < BOUND_MS)
         assertTrue("$lang $label read ${work[0]} chars of ${src.length}", work[0] <= maxReadsPerChar * src.length + 10_000)
         return spans
     }

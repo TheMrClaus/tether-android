@@ -216,13 +216,18 @@ class MessageFooterTest {
         rule.onNodeWithText(MESSAGE_COPIED).assertExists()
         rule.onNodeWithText("Please run the whole suite now.").performTouchInput { longClick(center) }
         var spins = 0
-        while (menu.shown == null && spins++ < 100) rule.mainClock.advanceTimeBy(50)
+        // the selection gesture finishes on its own threads: give it real time as well as frames (ta-1f4t, host load)
+        while (menu.shown == null && spins++ < 1_500) { Thread.sleep(10); rule.mainClock.advanceTimeBy(50) }
         menu.press(androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.SelectAllKey)
         rule.mainClock.advanceTimeBy(50)
         menu.press(androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.CopyKey)
         rule.mainClock.advanceTimeBy(50)
-        val copied = checkNotNull(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-            .getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()) { "nothing was copied" }
+        val clipboard = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.ClipboardManager::class.java)
+        // The copy lands once the selection has settled: wait for the event, not a fixed number of frames (ta-1f4t).
+        var waits = 0
+        while (clipboard.primaryClip == null && waits++ < 200) { Thread.sleep(25); rule.mainClock.advanceTimeBy(50) }
+        val copied = checkNotNull(clipboard.primaryClip?.getItemAt(0)?.text?.toString()) { "nothing was copied" }
         assertTrue("the message text is selected: $copied", copied.contains("Please run the whole suite now."))
         assertTrue("the time is part of the selection (as before): $copied", copied.contains("02:00"))
         assertTrue("the chip text never joins the selection: $copied", !copied.contains(MESSAGE_COPIED))

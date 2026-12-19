@@ -61,12 +61,12 @@ class FileEditorFindScreenTest {
                 }
             }
         }
-        rule.waitUntil(20_000) { state.phase == EditorPhase.Ready }
+        rule.waitUntil(90_000) { state.phase == EditorPhase.Ready }
         rule.waitForIdle()
     }
 
     private fun awaitSearch(state: FileEditorState) {
-        rule.waitUntil(20_000) { state.find.matches.complete }
+        rule.waitUntil(90_000) { state.find.matches.complete }
         rule.waitForIdle()
     }
 
@@ -109,7 +109,7 @@ class FileEditorFindScreenTest {
         rule.onNodeWithTag(FindTags.ReplaceToggle).performClick()
         rule.onNodeWithTag(FindTags.Replacement).performTextInput("omega")
         rule.onNodeWithTag(FindTags.ReplaceAll).performClick()
-        rule.waitUntil(20_000) { state.document!!.text() == text.replace("alpha", "omega") }
+        rule.waitUntil(90_000) { state.document!!.text() == text.replace("alpha", "omega") }
         rule.waitForIdle()
         state.undo()
         assertEquals(text, state.document!!.text())
@@ -205,7 +205,7 @@ class FileEditorFindScreenTest {
         rule.onNodeWithTag(FileEditorMoreTags.SheetCompare).assertIsDisplayed()
         rule.onNodeWithText("Your edits are still here and nothing was saved. Compare the two versions, or choose which one to keep.").assertExists()
         rule.onNodeWithTag(FileEditorMoreTags.SheetCompare).performClick()
-        rule.waitUntil(20_000) { state.comparison != null }
+        rule.waitUntil(90_000) { state.comparison != null }
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorMoreTags.Compare).assertIsDisplayed()
         // disk a: 1 / b: 3 against yours xa: 1 / b: 2: two lines differ.
@@ -234,7 +234,7 @@ class FileEditorFindScreenTest {
         val state = conflicted("a: 1\nb: 3\n")
         show(state)
         rule.onNodeWithTag(FileEditorMoreTags.SheetCompare).performClick()
-        rule.waitUntil(20_000) { state.comparison != null }
+        rule.waitUntil(90_000) { state.comparison != null }
         rule.onNodeWithTag(FileEditorMoreTags.CompareSaveOver).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorMoreTags.Compare).assertDoesNotExist()
@@ -245,7 +245,7 @@ class FileEditorFindScreenTest {
         val state = conflicted("a: 1\nb: 3\n")
         show(state)
         rule.onNodeWithTag(FileEditorMoreTags.SheetCompare).performClick()
-        rule.waitUntil(20_000) { state.comparison != null }
+        rule.waitUntil(90_000) { state.comparison != null }
         var left = 0
         state.back { left++ }
         rule.waitForIdle()

@@ -256,12 +256,13 @@ class SafeTextTest {
     @Test fun encodingAMegabyteIsFast() {
         val big = "normal ascii text with $ARABIC and emoji \uD83D\uDE00 ".repeat(25_000)
         val spiky = "x\u202Ey\u200B".repeat(200_000)
-        val start = System.nanoTime()
+        // This thread's CPU time, not elapsed time: a loaded host stretches the wall clock, never the work (ta-v4aj).
+        val start = java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime
         assertSame(big, SafeText.prose(big))
         SafeText.code(spiky)
         SafeText.original(SafeText.code(spiky))
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue("took $ms ms", ms < 3_000)
+        val ms = (java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime - start) / 1_000_000
+        assertTrue("took $ms ms of CPU", ms < 3_000)
     }
 
     // ---- decoding and copy -------------------------------------------------------------------
