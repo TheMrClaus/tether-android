@@ -79,11 +79,12 @@ internal fun ActivitySheetSurface(target: ActivityTarget, flags: ToolRenderFlags
 }
 
 /** The title row of the step header: the verb and the (mono) argument after it. */
-private class StepHead(val verb: String, val arg: String, val pane: String = verb)
+internal class StepHead(val verb: String, val arg: String, val pane: String = verb)
 
-private fun stepHeadOf(target: ActivityTarget): StepHead = when (target) {
+internal fun stepHeadOf(target: ActivityTarget): StepHead = when (target) {
     is ActivityTarget.Task -> taskRowView(target.task, target.state, residue = false).let { StepHead(it.verb, it.arg, pane = "${it.verb} ${com.tether.app.ui.text.SafeText.code(it.arg)}") } // the sheet reads no residue line (step-sheet.tsx:190)
-    is ActivityTarget.Thinking -> StepHead(activitySheetTitle(target), "")
+    // step-row-model.ts:355-363: "Thinking" while it streams, else "Thought", and the thinking line as the argument.
+    is ActivityTarget.Thinking -> StepHead(if (target.block.done == false) "Thinking" else "Thought", thinkingLine(target.block.text.orEmpty()))
     is ActivityTarget.Tool -> {
         val model = target.rowModel()
         // The generic kind is titled by the tool's name (ta-ktlw), so its argument is what follows that name.

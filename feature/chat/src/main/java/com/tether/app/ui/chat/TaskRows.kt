@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -133,6 +135,17 @@ internal fun TaskRow(model: TaskRowModel, modifier: Modifier = Modifier) {
     } else {
         TextStyle(fontFamily = type.mono, fontSize = 12.sp, fontWeight = FontWeight(450), lineHeight = 1.25.em, textDirection = codeDirection)
     }
+    // The inline-or-wrap rule (T2): the argument's slot keeps room for the meta, its 8 dp gap and an ellipsis, else the state wraps
+    // (a clipped duration would read as a wrong value).
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val argRoom = remember(model.meta, argStyle, density) {
+        if (model.meta.isEmpty()) 0 else {
+            fun w(text: String) = measurer.measure(text, argStyle, softWrap = false, maxLines = 1, density = density).size.width
+            w("…") + w(model.meta) + with(density) { TaskGap.roundToPx() }
+        }
+    }
+    val policy = remember(argRoom) { activityRowPolicyOf(argRoom) }
     val description = model.description
     Box(modifier.fillMaxWidth()) {
         Layout(
@@ -197,7 +210,7 @@ internal fun TaskRow(model: TaskRowModel, modifier: Modifier = Modifier) {
                     shadows = if (focused) listOf(CssShadow(true, 0.dp, 0.dp, 0.dp, 2.dp, t.violet)) else emptyList(),
                 )
                 .padding(start = TaskRowStart, end = 12.dp),
-            measurePolicy = activityRowPolicy,
+            measurePolicy = policy,
         )
     }
 }

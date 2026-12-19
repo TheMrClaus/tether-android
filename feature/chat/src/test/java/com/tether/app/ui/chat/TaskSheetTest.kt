@@ -121,10 +121,13 @@ class TaskSheetTest {
 
     @Test fun closeAndBackCloseItAndFocusReturnsToItsRow() {
         val h = harness()
+        rule.runOnUiThread { h.inputMode!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) } // a keyboard or TalkBack user
         h.openTask("Background shell Start the dev server")
         rule.onNode(h.inSheet(hasContentDescription("Close")), useUnmergedTree = true).assertExists()
+        rule.onNode(taskRow("Background shell Start the dev server")).assertIsNotFocused()
         Espresso.pressBack(); rule.waitForIdle()
         assertEquals(0, h.dialogs())
+        rule.onNode(taskRow("Background shell Start the dev server")).assertIsFocused()
         h.openTask("Background shell Start the dev server")
         assertEquals(1, h.dialogs())
     }

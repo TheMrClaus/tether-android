@@ -20,8 +20,8 @@ import org.robolectric.annotation.Config
  * one board per state. The sheet is drawn in place over the dimmed transcript (a Dialog is not in a node capture): the phone docks it,
  * the expanded width draws the right-edge panel. `copied` and `copy-failed` press the summary Copy key before the capture.
  */
-enum class TaskShot(val dir: String, val fixture: () -> ChatFixtures.Folded, val sheetKey: String?, val press: Boolean = false, val copyOk: Boolean = true) {
-    Rows("task-rows", { TaskFixtures.board }, null),
+enum class TaskShot(val dir: String, val fixture: () -> ChatFixtures.Folded, val sheetKey: String?, val press: Boolean = false, val copyOk: Boolean = true, val openKey: String? = sheetKey) {
+    Rows("task-rows", { TaskFixtures.board }, null, openKey = "task:bsh1"),
     Completed("task-sheet-completed", { TaskFixtures.board }, "task:bsh1"),
     Failed("task-sheet-failed", { TaskFixtures.board }, "task:bag1"),
     Empty("task-sheet-empty", { TaskFixtures.one(summary = null, outputFile = null) }, "task:bsh1"),
@@ -34,8 +34,8 @@ fun ComposeContentTestRule.snapTask(shot: TaskShot, skin: TetherSkin, dir: Strin
     val fixture = shot.fixture()
     setContent {
         ChatHost(skin, wellHeight, wellWidth) {
-            CompositionLocalProvider(LocalMessageCopier provides MessageCopier { shot.copyOk }) {
-                ActivityBoardContent(fixture, shot.sheetKey, richCodex = false, showThinking = true, docked = docked)
+            CompositionLocalProvider(LocalMessageCopier provides MessageCopier { shot.copyOk }, LocalWorkspaceFileOpener provides WorkspaceFileLinks("/") { }) {
+                ActivityBoardContent(fixture, shot.sheetKey, richCodex = false, showThinking = true, docked = docked, openKey = shot.openKey)
             }
         }
     }

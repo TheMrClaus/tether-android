@@ -157,7 +157,7 @@ class ExternalLinkBehaviourTest {
         rule.waitForIdle()
         rule.onNode(hasContentDescription("Thinking, done")).performClick()
         rule.waitForIdle()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thinking"), useUnmergedTree = true).assertExists()
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thought"), useUnmergedTree = true).assertExists()
         tapLink()
         assertEquals(listOf("https://example.com"), opened)
     }

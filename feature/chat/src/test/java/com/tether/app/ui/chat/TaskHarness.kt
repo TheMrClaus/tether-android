@@ -24,9 +24,13 @@ internal class TaskHarness(
 ) {
     val fixture: MutableState<ChatFixtures.Folded> = mutableStateOf(first)
 
+    /** The window's input mode: a row takes focus only in keyboard mode (a touch screen's clickable is not a focus stop). */
+    var inputMode: androidx.compose.ui.input.InputModeManager? = null
+
     fun show() {
         rule.setContent {
             ChatHost(skin) {
+                inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
                 CompositionLocalProvider(
                     LocalToolMediaLoader provides ToolFixtures.FakeLoader(),
                     LocalMessageCopier provides copier,
