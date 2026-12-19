@@ -114,11 +114,12 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.syntax
 import com.tether.app.ui.files.SyntaxHighlighter
+import com.tether.app.ui.files.syntaxDispatcher
 import com.tether.app.ui.files.SyntaxSpan
 import com.tether.app.ui.files.colorOf
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.drawWithContent
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.delay
@@ -722,21 +723,25 @@ internal class CrDisplay(
     }
 }
 
-/** D3-29: the document's syntax spans for [rev] (a small document is lexed at once, a big one off the main thread after a pause). */
+/**
+ * D3-29: the document's syntax spans for [rev], always lexed off the main thread (an untrusted file never blocks a keystroke).
+ * A newer edit cancels the running pass (the regex stops at its next read) and a pass past its deadline falls back to plain.
+ */
 @Composable
 private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument, rev: Int): List<SyntaxSpan> {
     val name = state.name
-    if (SyntaxHighlighter.languageFor(name, SyntaxHighlighter.Flavour.Editor) == null) return emptyList()
-    val small = doc.length <= SYNC_LEXING_LIMIT
-    if (small) return remember(doc, rev) { SyntaxHighlighter.highlight(doc.text(), name, SyntaxHighlighter.Flavour.Editor) }
+    val lang = SyntaxHighlighter.languageFor(name, SyntaxHighlighter.Flavour.Editor) ?: return emptyList()
     val out by produceState(emptyList<SyntaxSpan>(), doc, rev) {
-        kotlinx.coroutines.delay(250)
-        value = withContext(Dispatchers.Default) { SyntaxHighlighter.highlight(doc.text(), name, SyntaxHighlighter.Flavour.Editor) }
+        if (rev > 0) kotlinx.coroutines.delay(EDIT_DEBOUNCE_MS)
+        val text = doc.text()
+        value = if (text.length > SyntaxHighlighter.LIMIT_EDITOR) emptyList() else withContext(syntaxDispatcher) {
+            SyntaxHighlighter.highlight(text, lang, SyntaxHighlighter.Flavour.Editor, cancelled = { !isActive })
+        }
     }
     return out
 }
 
-private const val SYNC_LEXING_LIMIT = 65_536
+private const val EDIT_DEBOUNCE_MS = 120L
 
 @Composable
 private fun KeysRow(state: FileEditorState) {

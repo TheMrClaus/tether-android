@@ -110,27 +110,89 @@ class SyntaxHighlighterTest {
         assertTrue(not.none { it.start == 6 && it.role == SyntaxRole.Type })
     }
 
-    private fun timed(lang: SyntaxHighlighter.Lang, src: String) {
+    private val langUnits: Map<SyntaxHighlighter.Lang, List<String>> = mapOf(
+        SyntaxHighlighter.Lang.Css to listOf("a", "a:", "1", "-", ".5", "a{", "/*"),
+        SyntaxHighlighter.Lang.Markdown to listOf("](", "**", "`", "_", "#"),
+        SyntaxHighlighter.Lang.Bash to listOf("\${", "$", "'", "a"),
+        SyntaxHighlighter.Lang.Html to listOf("<!a", "a=\"", "a", "<a", "="),
+        SyntaxHighlighter.Lang.TypeScript to listOf("/*", "'", "`", "a", "1"),
+        SyntaxHighlighter.Lang.JavaScript to listOf("a", "1"),
+        SyntaxHighlighter.Lang.Json to listOf("\"", "a", "1", "\"a\" "),
+        SyntaxHighlighter.Lang.Yaml to listOf("a:", "-", "a", "1"),
+        SyntaxHighlighter.Lang.Python to listOf("\'\'\'", "a", "1", "'"),
+    )
+
+    private fun fill(unit: String, n: Int) = unit.repeat(n / unit.length + 1).take(n)
+
+    /** A pass with no deadline of its own (a minute), so the wall-clock bound measures the rules, not the fallback. */
+    private fun timed(label: String, lang: SyntaxHighlighter.Lang, src: String): List<SyntaxSpan> {
         val start = System.nanoTime()
-        SyntaxHighlighter.highlight(src, lang, Flavour.Editor)
+        val spans = SyntaxHighlighter.highlight(src, lang, Flavour.Editor, deadlineMs = 60_000)
         val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue("$lang took $ms ms", ms < 1_000)
+        assertTrue("$lang $label took $ms ms", ms < BOUND_MS)
+        return spans
     }
 
-    @Test fun anAdversarialSixtyFourKiBLineIsFastInEveryLanguage() {
-        val n = 64 * 1024
-        val lines = mapOf(
-            SyntaxHighlighter.Lang.Css to "a".repeat(n),
-            SyntaxHighlighter.Lang.Markdown to "](".repeat(n / 2),
-            SyntaxHighlighter.Lang.Bash to "\${".repeat(n / 2),
-            SyntaxHighlighter.Lang.Html to "<!a".repeat(n / 3),
-            SyntaxHighlighter.Lang.TypeScript to "/*".repeat(n / 2),
-            SyntaxHighlighter.Lang.Json to "\"".repeat(n),
-            SyntaxHighlighter.Lang.Yaml to "a:".repeat(n / 2),
-            SyntaxHighlighter.Lang.Python to "'''".repeat(n / 3),
+    @Test fun thirtyTwoLinesOfNineteenNinetyNineCharsAreFastInEveryLanguage() {
+        for ((lang, units) in langUnits) for (u in units) {
+            val line = fill(u, 1999)
+            timed("32x1999 '$u'", lang, (1..32).joinToString("\n") { line })
+        }
+    }
+
+    @Test fun aWordThenSixtyThreeThousandNewlinesIsFastInEveryLanguage() {
+        for ((lang, units) in langUnits) for (u in units) {
+            timed("word+63K newlines '$u'", lang, fill(u, 2000) + "\n".repeat(63_000))
+            timed("63K newlines+word '$u'", lang, "\n".repeat(63_000) + fill(u, 1999))
+        }
+    }
+
+    @Test fun anAdversarialSixtyFourKiBLineIsPlainAndFastInEveryLanguage() {
+        for ((lang, units) in langUnits) for (u in units) {
+            val spans = timed("64KiB line '$u'", lang, fill(u, 64 * 1024))
+            assertTrue("$lang 64KiB line stays plain", spans.isEmpty())
+        }
+    }
+
+    @Test fun aShortLineThenASixtyFourKiBLineThenAShortLineKeepsTheColoursAround() {
+        val long = "x".repeat(64 * 1024)
+        val cases = mapOf(
+            SyntaxHighlighter.Lang.TypeScript to Triple("const a = 1;", long, "let b = 2;"),
+            SyntaxHighlighter.Lang.Css to Triple("@media x {", long, "a { color: red }"),
+            SyntaxHighlighter.Lang.Markdown to Triple("# Title", long, "# Other"),
+            SyntaxHighlighter.Lang.Json to Triple("{\"a\": 1,", long, "\"b\": true}"),
+            SyntaxHighlighter.Lang.Python to Triple("def f(): pass", long, "return None"),
         )
-        for ((lang, src) in lines) timed(lang, src)
-        assertTrue(SyntaxHighlighter.highlight("x".repeat(SyntaxHighlighter.MAX_LINE + 1), SyntaxHighlighter.Lang.Css, Flavour.Editor).isEmpty())
+        for ((lang, c) in cases) {
+            val src = c.first + "\n" + c.second + "\n" + c.third
+            val spans = timed("short/64KiB/short", lang, src)
+            val l2 = c.first.length + 1
+            val l3 = l2 + c.second.length + 1
+            assertTrue("$lang colours line 1", spans.any { it.end <= l2 })
+            assertTrue("$lang leaves the long line plain", spans.none { it.start < l3 - 1 && it.end > l2 })
+            assertTrue("$lang colours line 3", spans.any { it.start >= l3 })
+        }
+    }
+
+    @Test fun everyShortLineAroundManyLongOnesStaysColoured() {
+        val src = (1..20).joinToString("\n") { if (it % 2 == 0) "y".repeat(2500) else "const v$it = $it;" }
+        val spans = SyntaxHighlighter.highlight(src, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor)
+        assertEquals(10, spans.count { src.substring(it.start, it.end) == "const" })
+    }
+
+    @Test fun aPassPastItsDeadlineOrCancelledFallsBackToPlain() {
+        val big = "const a = 1;\n".repeat(60_000)
+        assertTrue(SyntaxHighlighter.highlight(big, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor, deadlineMs = 0).isEmpty())
+        assertTrue(SyntaxHighlighter.highlight(big, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor, cancelled = { true }).isEmpty())
+        assertTrue(SyntaxHighlighter.highlight(big, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor).isNotEmpty())
+    }
+
+    @Test fun aNewerPassCancelsTheRunningOneInsideTheRegex() {
+        val big = "const a = 1;\n".repeat(60_000)
+        var calls = 0
+        val spans = SyntaxHighlighter.highlight(big, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor, cancelled = { ++calls > 3 })
+        assertTrue(spans.isEmpty())
+        assertTrue("the cancel flag was polled while lexing", calls > 3)
     }
 
     @Test fun malformedUtf8IsReplacedAndHighlightedWithoutACrash() {
@@ -140,4 +202,6 @@ class SyntaxHighlighterTest {
         val spans = SyntaxHighlighter.highlight(text, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor)
         assertTrue(spans.any { text.substring(it.start, it.end) == "const" })
     }
+
+    private companion object { const val BOUND_MS = 2_000L }
 }

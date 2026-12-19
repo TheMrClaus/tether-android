@@ -54,32 +54,73 @@ object SyntaxHighlighter {
         return highlight(text, lang, flavour)
     }
 
-    /** An untrusted file must never crash the viewer or editor: any failure (a regex StackOverflowError included) renders with no colours. */
-    fun highlight(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> =
-        if (hasLongLine(text)) emptyList() else try {
-            highlightUnchecked(text, lang, flavour)
-        } catch (_: Throwable) {
-            emptyList()
-        }
+    /** Thrown inside the matcher's character reads when a pass passes its deadline or is cancelled; the pass then renders plain. */
+    private class PassStopped : RuntimeException(null, null, false, false)
 
-    /** R4 F1: several rules scan to the end of the line and retry per offset (quadratic); a line past this length renders plain. */
-    const val MAX_LINE = 2000
-
-    private fun hasLongLine(text: String): Boolean {
-        var start = 0
-        while (start < text.length) {
-            var end = text.indexOf('\n', start)
-            if (end < 0) end = text.length
-            if (end - start > MAX_LINE) return true
-            start = end + 1
+    /** A char sequence whose reads watch the deadline and the cancel flag, so a blocking regex can be stopped from inside. */
+    private class Watched(private val src: String, private val deadlineNanos: Long, private val cancelled: () -> Boolean) : CharSequence {
+        private var reads = 0
+        override val length: Int get() = src.length
+        override fun get(index: Int): Char {
+            if (++reads and 0x3FF == 0 && (System.nanoTime() - deadlineNanos > 0 || cancelled())) throw PassStopped()
+            return src[index]
         }
-        return false
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = src.subSequence(startIndex, endIndex)
+        override fun toString(): String = src
     }
 
-    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour): List<SyntaxSpan> {
+    /** Wall-clock budget of one pass; past it (or once [cancelled] says so) the pass gives up and the text stays plain. */
+    const val PASS_DEADLINE_MS = 3_000L
+
+    /**
+     * An untrusted file must never crash or stall the viewer or editor: any failure (a regex StackOverflowError, a passed
+     * deadline, a cancelled pass) renders with no colours. A line past [MAX_LINE] is left plain and never scanned; every other
+     * line is coloured (the web has no per-line cap).
+     */
+    fun highlight(
+        text: String,
+        lang: Lang,
+        flavour: Flavour,
+        deadlineMs: Long = PASS_DEADLINE_MS,
+        cancelled: () -> Boolean = { false },
+    ): List<SyntaxSpan> = try {
+        highlightUnchecked(text, lang, flavour, System.nanoTime() + deadlineMs * 1_000_000, cancelled)
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
+    /** R4 F1: several rules scan to the end of the line and retry per offset (quadratic); a line past this length is never matched. */
+    const val MAX_LINE = 2000
+
+    private fun highlightUnchecked(text: String, lang: Lang, flavour: Flavour, deadline: Long, cancelled: () -> Boolean): List<SyntaxSpan> {
         val rules = RULES.getValue(lang)
         val out = ArrayList<SyntaxSpan>()
-        val matcher = rules.regex.matcher(text)
+        val matcher = rules.regex.matcher(Watched(text, deadline, cancelled))
+        // Runs of consecutive lines of at most MAX_LINE chars; the matcher only ever sees one run (opaque bounds, anchoring bounds).
+        var lineStart = 0
+        var runStart = -1
+        var runEnd = -1
+        while (lineStart <= text.length) {
+            var end = text.indexOf('\n', lineStart)
+            if (end < 0) end = text.length
+            if (end - lineStart <= MAX_LINE) {
+                if (runStart < 0) runStart = lineStart
+                runEnd = end
+            } else if (runStart >= 0) {
+                lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out)
+                runStart = -1
+            }
+            if (end >= text.length) break
+            lineStart = end + 1
+        }
+        if (runStart >= 0) lexRun(text, matcher, runStart, runEnd, rules, lang, flavour, out)
+        return out
+    }
+
+    private fun lexRun(
+        text: String, matcher: java.util.regex.Matcher, from: Int, to: Int, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>,
+    ) {
+        matcher.region(from, to)
         while (matcher.find()) {
             for (i in rules.groups.indices) {
                 if (matcher.start(i + 1) < 0) continue
@@ -87,9 +128,9 @@ object SyntaxHighlighter {
                 val s = matcher.start(i + 1)
                 val e = matcher.end(i + 1)
                 if (e <= s) break
-                val word = text.substring(s, e)
                 when (kind) {
-                    K.Word -> wordSpan(text, s, e, word, lang, flavour)?.let { out += it }
+                    K.Skip -> {}
+                    K.Word -> wordSpan(text, s, e, text.substring(s, e), lang, flavour)?.let { out += it }
                     K.Comment -> out += SyntaxSpan(s, e, SyntaxRole.Comment)
                     K.Str -> out += SyntaxSpan(s, e, SyntaxRole.Str)
                     K.Number -> out += SyntaxSpan(s, e, SyntaxRole.Number)
@@ -103,7 +144,6 @@ object SyntaxHighlighter {
                 break
             }
         }
-        return out
     }
 
     private fun wordSpan(text: String, s: Int, e: Int, word: String, lang: Lang, flavour: Flavour): SyntaxSpan? {
@@ -130,7 +170,7 @@ object SyntaxHighlighter {
         return start == 0 || !text[start - 1].isLetterOrDigit()
     }
 
-    private enum class K { Comment, Str, Number, Punct, Word, Key, Type, Heading, Bold, Italic }
+    private enum class K { Comment, Str, Number, Punct, Word, Key, Type, Heading, Bold, Italic, Skip }
 
     private class Rules(val groups: List<K>, pattern: String) {
         val regex: java.util.regex.Pattern = java.util.regex.Pattern.compile(pattern, java.util.regex.Pattern.MULTILINE)
@@ -151,24 +191,24 @@ object SyntaxHighlighter {
         mapOf(
             Lang.TypeScript to js, Lang.JavaScript to js,
             Lang.Json to rules(
-                K.Key to "\"(?:\\\\.|[^\"\\\\\\n])*+\"(?=\\s*:)", K.Comment to "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to DQ,
+                K.Key to "\"(?:\\\\.|[^\"\\\\\\n])*+\"(?=[ \\t]*:)", K.Comment to "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to DQ,
                 K.Number to "-?\\b\\d[\\d.]*(?:[eE][+-]?\\d+)?\\b", K.Word to "\\b(?:true|false|null)\\b", K.Punct to "[{}\\[\\],:]",
             ),
             Lang.Css to rules(
                 K.Comment to "/\\*[\\s\\S]*?(?:\\*/|\\z)", K.Str to "$DQ|$SQ", K.Key to "@[\\w-]+",
-                K.Number to "#[0-9a-fA-F]{3,8}\\b|-?\\d*\\.?\\d+(?:%|[a-zA-Z]+)?",
-                K.Type to "[^{}:;\\n@/][^{};\\n]*(?=\\{)", K.Key to "[\\w-]+(?=\\s*:)", K.Punct to "[{}();:,>+~]",
+                K.Number to "#[0-9a-fA-F]{3,8}\\b|-?(?:\\d++(?:\\.\\d++)?|\\.\\d++)(?:%|[a-zA-Z]++)?",
+                K.Type to "(?<![^{}:;\\n@/])[^{}:;\\n@/][^{};\\n]*+(?=\\{)", K.Key to "(?<![\\w-])[\\w-]++(?=[ \\t]*:)", K.Punct to "[{}();:,>+~]",
             ),
             Lang.Markdown to rules(
                 K.Str to "^(?:```|~~~)[\\s\\S]*?(?:^(?:```|~~~)[^\\n]*|\\z)", K.Heading to "^#{1,6}[ \\t].*$", K.Str to "`[^`\\n]+`",
-                K.Bold to "\\*\\*[^*\\n]+\\*\\*|__[^_\\n]+__", K.Italic to "\\*[^*\\n]+\\*|_[^_\\n]+_", K.Str to "\\]\\([^)\\n]*\\)",
+                K.Bold to "\\*\\*[^*\\n]+\\*\\*|__[^_\\n]+__", K.Italic to "\\*[^*\\n]+\\*|_[^_\\n]+_", K.Str to "\\]\\([^)\\n]*+\\)", K.Skip to "\\]\\([^)\\n]*+",
             ),
             Lang.Bash to rules(
-                K.Comment to "#[^\\n]*", K.Str to "$DQ|$SQ", K.Type to "\\$(?:\\{[^}\\n]*\\}|[\\w@*#?$!-]+)",
+                K.Comment to "#[^\\n]*", K.Str to "$DQ|$SQ", K.Type to "\\$(?:\\{[^}\\n]*+\\}|[\\w@*#?$!-]++)", K.Skip to "\\$\\{[^}\\n]*+",
                 K.Number to NUM, K.Word to "[A-Za-z_][\\w-]*", K.Punct to "[|&;<>(){}\\[\\]=]",
             ),
             Lang.Yaml to rules(
-                K.Comment to "#[^\\n]*", K.Key to "^[ \\t-]*[\\w.\\-/]+(?=\\s*:)", K.Str to "$DQ|$SQ", K.Number to "-?\\b\\d[\\d.]*\\b",
+                K.Comment to "#[^\\n]*", K.Key to "^[ \\t-]*+[\\w.\\-/]++(?=[ \\t]*:)", K.Str to "$DQ|$SQ", K.Number to "-?\\b\\d[\\d.]*\\b",
                 K.Word to "\\b(?:true|false|null|yes|no|~)\\b", K.Punct to "[:\\-\\[\\]{},|>]",
             ),
             Lang.Python to rules(
@@ -177,7 +217,7 @@ object SyntaxHighlighter {
             ),
             Lang.Html to rules(
                 K.Comment to "<!--[\\s\\S]*?(?:-->|\\z)|<![A-Za-z][^>\\n]*>", K.Str to "(?<==)(?:\"[^\"]*\"?|'[^']*'?)", K.Type to "</?[A-Za-z][\\w:-]*",
-                K.Key to "\\b[A-Za-z_:][\\w:.-]*(?=\\s*=)", K.Punct to "/?>|=",
+                K.Key to "(?<![\\w:.-])[A-Za-z_:][\\w:.-]*+(?=[ \\t]*=)", K.Punct to "/?>|=",
             ),
         )
     }

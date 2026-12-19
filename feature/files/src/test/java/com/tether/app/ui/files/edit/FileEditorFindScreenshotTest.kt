@@ -54,6 +54,7 @@ private val LOG = listOf(
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class FileEditorFindScreenshotTest {
+    @org.junit.Before fun unconfinedSyntax() { com.tether.app.ui.files.syntaxDispatcher = kotlinx.coroutines.Dispatchers.Unconfined }
     @get:Rule val rule = createComposeRule()
 
     private fun ComposeContentTestRule.shoot(name: String, skin: TetherSkin, before: () -> Unit = {}, content: @Composable () -> Unit) {

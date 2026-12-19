@@ -57,6 +57,7 @@ import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /** Where the syntax pass runs (a test swaps it for an unconfined one so a golden is deterministic). */
@@ -157,7 +158,11 @@ fun CodeView(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val spans by produceState(emptyList<SyntaxSpan>(), text, name) {
-        value = withContext(syntaxDispatcher) { SyntaxHighlighter.highlight(text, name, SyntaxHighlighter.Flavour.Viewer) }
+        value = withContext(syntaxDispatcher) {
+            val lang = SyntaxHighlighter.languageFor(name, SyntaxHighlighter.Flavour.Viewer)
+            if (lang == null || text.length > SyntaxHighlighter.LIMIT_VIEWER) emptyList()
+            else SyntaxHighlighter.highlight(text, lang, SyntaxHighlighter.Flavour.Viewer, cancelled = { !isActive })
+        }
     }
     val lines = remember(text, spans) { codeLines(text, spans) }
     val numbers = remember(lines) { lineNumbers(lines) }

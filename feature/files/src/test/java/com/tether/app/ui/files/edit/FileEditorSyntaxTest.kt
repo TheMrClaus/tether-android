@@ -36,6 +36,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-xhdpi")
 class FileEditorSyntaxTest {
+    @org.junit.Before fun unconfinedSyntax() { com.tether.app.ui.files.syntaxDispatcher = kotlinx.coroutines.Dispatchers.Unconfined }
     @get:Rule val rule = createComposeRule()
 
     @Test fun syntaxSpansColourTheBlockWithoutMovingAnyOffset() {

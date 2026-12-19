@@ -39,6 +39,7 @@ private const val YAML = "server:\n  port: 8080\n  host: 0.0.0.0\nlogging:\n  le
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class FileEditorStatesScreenshotTest {
+    @org.junit.Before fun unconfinedSyntax() { com.tether.app.ui.files.syntaxDispatcher = kotlinx.coroutines.Dispatchers.Unconfined }
     @get:Rule val rule = createComposeRule()
 
     private fun ComposeContentTestRule.shoot(name: String, skin: TetherSkin, content: @Composable () -> Unit) {
