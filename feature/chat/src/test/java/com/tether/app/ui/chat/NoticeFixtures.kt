@@ -72,6 +72,16 @@ object NoticeFixtures {
         )
     }
 
+    /** ta-l7c3: a live compaction with NO anchor in the event (what opencode emits): the fold anchors it after the turn's last block. */
+    val unanchoredCompaction: ChatFixtures.Folded by lazy {
+        ChatFixtures.fold(
+            *open("t1", "Keep going.").toTypedArray(),
+            *reply("t1", "Step done.").toTypedArray(),
+            ev("context_compacted", "t1", ts = TS) { put("itemId", "cmp-oc") },
+            end("t1"),
+        )
+    }
+
     /** External advancement and the two background-loss notices at the transcript foot. */
     val sessionNotices: ChatFixtures.Folded by lazy {
         ChatFixtures.fold(

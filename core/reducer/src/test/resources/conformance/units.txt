@@ -8,7 +8,7 @@
 # Units: H1 (core), A (turn/content), B (interaction/notices), C (session lists/background),
 # I (integration). ReducerConformanceTest ENFORCES `ready` cases and reports `pending` ones as
 # expected-red; a unit flips its cases to `ready` when they go green.
-# L6b-2: classes C D E G are ported (flipped ready); only F (L6b-3: task startedAt), H (choice kind), I (resume horizon) remain pending.
+# L6b-3: classes F H I L are ported; no case is pending any more (L6b-2 did C D E G).
 # L6b-1 (re-vendor at 83ac0ea5, protocol 191): the cases the Kotlin fold does not yet match are `pending` (classes C D E G -> L6b-2;
 # F H I L -> L6b-3, see receipts/l6b-1.md); each lane flips its cases back to `ready` as they go green.
 # H1 seeded (fully ported) the A/B event cases its own two cases need — see FoldTurn.kt and
@@ -67,7 +67,7 @@ case native-session-id-with-initial       A  ready
 case cancel-interrupted                   A  ready
 
 # ---- B: interaction and notices ----
-case approval-choices-metadata            B  pending
+case approval-choices-metadata            B  ready
 case approval-legacy-decision-and-expiry  B  ready
 case question-flow                        B  ready
 case permission-denials                   B  ready
@@ -80,8 +80,8 @@ case provider-notices-and-dismiss         B  ready
 case external-advancement                 B  ready
 case rate-limit-grace                     B  ready
 case rate-limit-resume-flow               B  ready
-case rate-limit-resume-guards             B  pending
-case limit-hit-resume-now                 B  pending
+case rate-limit-resume-guards             B  ready
+case limit-hit-resume-now                 B  ready
 case fast-mode                            B  ready
 
 # ---- C: session lists and background (plan-diff-reroute-review-compaction: C owns, runs after B) ----
@@ -96,8 +96,8 @@ case todo-write                           C  ready
 case model-fallback                       C  ready
 case background-command-lifecycle         C  ready
 case background-commands-cap              C  ready
-case background-task-lifecycle            C  pending
-case background-tasks-cap                 C  pending
+case background-task-lifecycle            C  ready
+case background-tasks-cap                 C  ready
 case spawned-run-keys-cap                 C  ready
 case background-terminals                 C  ready
 case session-proposals                    C  ready
@@ -117,7 +117,7 @@ case fixture-claude-init-capabilities-retry I ready
 case fixture-claude-model-fallback        I  ready
 case fixture-claude-multi-model-usage     I  ready
 case fixture-claude-permission-denials    I  ready
-case fixture-claude-task-telemetry        I  pending
+case fixture-claude-task-telemetry        I  ready
 case fixture-claude-todo-write            I  ready
 case fixture-claude-tool-lifecycle        I  ready
 case fixture-claude-tool-turn             I  ready

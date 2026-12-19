@@ -759,7 +759,7 @@ private fun ChatRowContent(
             is ChatItem.Question -> QuestionCard(item.question, answered = item.answered)
             is ChatItem.Outcome -> OutcomeBadge(item.turn, interrupt = item.interrupt, zone = zone, at = item.at, restartMessageFollows = item.restartMessageFollows)
             is ChatItem.ProviderNotice -> ProviderNoticeRow(item.notice)
-            is ChatItem.Compaction -> CompactionRow(item.compaction)
+            is ChatItem.Compaction -> CompactionRow(item.compaction, providerLabel = item.providerLabel)
             is ChatItem.SessionNotice -> SessionNoticeRow(item.notice)
             is ChatItem.RateLimit -> if (item.prompt.status == "awaiting_choice") RateLimitCard(item.prompt, zone = zone) else ScheduledResumeRow(item.prompt, zone = zone)
             is ChatItem.ToolGroup -> ToolActivityHeader(

@@ -293,7 +293,7 @@ fun ProviderNoticeRow(view: ProviderNoticeView, modifier: Modifier = Modifier) {
 
 /** A Codex turn's "Context compacted" row (Package icon, the lead-in, the one line of copy, the X). */
 @Composable
-internal fun CompactionRow(view: CompactionView, modifier: Modifier = Modifier) {
+internal fun CompactionRow(view: CompactionView, modifier: Modifier = Modifier, providerLabel: String = "Codex") {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     NoticeBox(t.line, modifier.testTag("compaction-notice")) {
@@ -304,7 +304,7 @@ internal fun CompactionRow(view: CompactionView, modifier: Modifier = Modifier) 
         ) {
             NoticeHeading("Context compacted")
             Text(
-                "Codex condensed earlier context to continue this turn.",
+                compactionSentence(providerLabel),
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f), lineHeight = rem(0.78f) * 1.45f),
                 color = t.muted,
             )
@@ -580,3 +580,6 @@ internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = 
         }
     }
 }
+
+/** codex-rich-renderers.tsx:398: the compaction row's sentence names the session's engine (`noticeProviderLabel(session.provider)`). */
+internal fun compactionSentence(providerLabel: String): String = "$providerLabel condensed earlier context to continue this turn."

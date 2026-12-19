@@ -146,16 +146,7 @@ class V40SessionLevelParityTest {
 
     @Test
     fun rateLimitBeyondHorizonOrUnstampedMakesNoOffer() {
-        // Beyond the 5h horizon.
-        val far = fold(
-            freshState(),
-            evNullTurn("rate_limit", seq = 1, ts = 1_000) {
-                put("status", "rejected")
-                put("resetsAt", 1_000 + 18_000_001)
-            },
-        )
-        assertNull(far.rateLimitResume)
-
+        // L6b-3 class I: the 5h horizon cap is gone (see RateLimitResumeLimitTypeTest.aResetOfAnyDistanceIsOffered); only the unstamped path stays here.
         // Unstamped event (no ts) makes no offer, but still records the status.
         val unstamped = reduce(
             freshState(),

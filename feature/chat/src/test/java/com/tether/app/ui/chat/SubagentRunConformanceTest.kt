@@ -135,7 +135,7 @@ class SubagentRunConformanceTest {
             val s = subagentRosterSummary(runs)
             val summary = JsObj.from(
                 linkedMapOf(
-                    "total" to js(s.total), "running" to js(s.running), "errored" to js(s.errored), "done" to js(s.done),
+                    "total" to js(s.total), "running" to js(s.running), "stopped" to js(s.stopped), "errored" to js(s.errored), "done" to js(s.done),
                     "tokens" to js(s.tokens), "measured" to js(s.measured), "partial" to js(s.partial),
                 ),
             )

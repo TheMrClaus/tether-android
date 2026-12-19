@@ -36,6 +36,15 @@ class RateLimitResumeLimitTypeTest {
     }
 
     @Test
+    fun aResetOfAnyDistanceIsOffered() {
+        // L6b-3 class I (events.ts:2151, REDUCER_VERSION 8): no 5h horizon cap; a past or equal reset still offers nothing.
+        val far = offerRateLimitResume(state, JsNum(1000.0 + 18_000_001), null, JsNum(1000.0))!!
+        assertEquals("awaiting_choice", (far["status"] as JsStr).value)
+        assertEquals(1000.0 + 18_000_001 + 120_000, (far["resumeAt"] as JsNum).value, 0.0)
+        assertEquals(null, offerRateLimitResume(state, JsNum(1000.0), null, JsNum(1000.0)))
+    }
+
+    @Test
     fun aLimitTypeIsKept() {
         assertTrue(offer(JsStr("session")).has("limitType"))
     }

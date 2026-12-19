@@ -28,8 +28,8 @@ object Limits {
     // events.mjs:168
     const val RATE_LIMIT_RESUME_DELAY_MS = 2.0 * 60 * 1000
 
-    // events.mjs:180
-    const val RATE_LIMIT_RESUME_MAX_HORIZON_MS = 5.0 * 60 * 60 * 1000
+    // events.ts:1805 (L): the id prefix of a steer replayed from a native transcript.
+    const val REPLAY_STEER_QUEUE_PREFIX = "replay-steer:"
 
     // events.mjs:182
     object SESSION_STATUS {
