@@ -550,7 +550,7 @@ private fun ActivityRow(e: com.tether.app.client.SignInActivityEvent, index: Int
     SettingsRow(
         kind = RowKind.Device,
         narrow = narrow,
-        modifier = Modifier.testTag(DevicesTags.activityRow(index)).semantics { contentDescription = SignInActivityCopy.absoluteTime(whenMs) },
+        modifier = Modifier.testTag(DevicesTags.activityRow(index)),
         text = { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -586,7 +586,7 @@ private fun StatusLine(tag: String, text: String, label: String? = null) {
         styled,
         color = t.muted,
         style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f),
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag(tag).semantics { liveRegion = LiveRegionMode.Polite }.padding(vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag(tag).then(if (label == null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier).padding(vertical = 16.dp),
     )
 }
 

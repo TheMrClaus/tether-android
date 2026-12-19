@@ -20,6 +20,7 @@ import com.tether.app.client.ClientIpStatus
 import com.tether.app.ui.settings.DevicesFixtures.ORIGIN
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,6 +76,15 @@ class DevicesAuditBehaviourTest {
         assertEquals("Sign-in limits: shared by all visitors", text(DevicesTags.LimitsLine))
         assertEquals("No addresses are blocked.", text(DevicesTags.LockoutsEmpty))
         rulesIn(DevicesTags.Blocked).assertCountEquals(1)
+    }
+
+    /** sign-in-security.tsx: only the Checking and clear-notice lines are role=status; the limits line and an activity row are not announced. */
+    @Test fun onlyCheckingAndNoticeLinesAreLiveRegionsAndAnActivityRowHasNoDescription() {
+        show(DevicesFixtures.seed().copy(lockouts = listOf(DevicesFixtures.BLOCKED), activity = DevicesFixtures.ACTIVITY, clearNotice = "Cleared 198.51.100.7. It can try to sign in again."))
+        fun cfg(t: String) = tag(t).fetchSemanticsNode().config
+        assertNull(cfg(DevicesTags.LimitsLine).getOrNull(SemanticsProperties.LiveRegion))
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, cfg(DevicesTags.ClearNotice).getOrNull(SemanticsProperties.LiveRegion))
+        assertNull(cfg(DevicesTags.activityRow(0)).getOrNull(SemanticsProperties.ContentDescription))
     }
 
     @Test fun notLoadedReadsCheckingWithoutARuleToo() {

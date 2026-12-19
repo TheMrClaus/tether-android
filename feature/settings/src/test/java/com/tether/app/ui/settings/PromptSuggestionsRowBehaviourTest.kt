@@ -3,6 +3,7 @@ package com.tether.app.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
@@ -86,5 +87,20 @@ class PromptSuggestionsRowBehaviourTest {
         assertEquals("Suggested next message", r.label)
         assertEquals(PromptSuggestionCopy.CAPTION, r.description)
         assertEquals(PromptSuggestionCopy.TIP, r.tip)
+    }
+
+    // L7a Q4 (sd.tsx:3072-3076): restart, steer, fallback, Keep logins fresh, Suggested next message, then auto-archive.
+    @Test fun theLifecycleRowsKeepTheWebsOrder() {
+        settings = ServerFixtures.settingsJson(overrides = mapOf(
+            "promptSuggestions" to true, ServerSetting.RestartResumeMessage.key to true, ServerSetting.ClaudeTokenRotation.key to true,
+        ))
+        show(RecordingWriter(), 191)
+        val order = listOf(
+            ServerSetting.RestartResumeMessage, ServerSetting.QueueSteerMode, ServerSetting.ClaudeModelFallback,
+            ServerSetting.ClaudeTokenRotation, ServerSetting.PromptSuggestions, ServerSetting.AutoArchiveIdleDays,
+        )
+        val ys = order.map { compose.onNodeWithTag(ServerSettingsTags.row(it), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
+        assertEquals("rows out of order: $ys", ys.sorted(), ys)
+        assertEquals(order.size, ys.distinct().size)
     }
 }

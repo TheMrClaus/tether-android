@@ -163,7 +163,10 @@ sealed interface SecurityResult<out T> {
      * Tether's owner-grade refusal: 403 `{"error":"This needs an owner sign-in …"}` (the sentence
      * changes with tether #236; it is recognised by its fixed opening, never shown as is).
      */
-    data class OwnerSignInNeeded(override val origin: String) : SecurityResult<Nothing>
+    data class OwnerSignInNeeded(override val origin: String) : SecurityResult<Nothing> {
+        /** The server's own sentence, raw (the web's requestJson shows it on a failed write); not part of equality. */
+        var message: String = ""
+    }
 
     /**
      * Tether refused with its own `{error}` sentence (400/403/404/409/429/500 JSON): the web shows
@@ -421,7 +424,7 @@ class HttpDeviceSecurity(
             out.code == 200 || out.code == 201 -> json?.let(parse)?.let { SecurityResult.Ok(it, out.origin, signIn) }
                 ?: SecurityResult.Unavailable(out.code, out.origin)
             out.code == 401 && out.jsonType -> SecurityResult.SignedOut(out.origin)
-            out.code == 403 && error != null && error.startsWith(DeviceSecuritySource.OWNER_REFUSAL_OPENING) -> SecurityResult.OwnerSignInNeeded(out.origin)
+            out.code == 403 && error != null && error.startsWith(DeviceSecuritySource.OWNER_REFUSAL_OPENING) -> SecurityResult.OwnerSignInNeeded(out.origin).also { it.message = error }
             out.code in REFUSAL_CODES && error != null -> SecurityResult.Refused(out.code, error, out.origin)
             else -> SecurityResult.Unavailable(out.code, out.origin)
         }

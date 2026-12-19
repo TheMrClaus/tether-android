@@ -125,6 +125,25 @@ class DevicesAuditModelTest {
         assertEquals("Cleared 10.0.0.8. It can try to sign in again.", c.clearNotice)
     }
 
+    @Test fun anOwnerOnlyRefusalOnClearShowsTheServersOwnSentence() {
+        val c = controller()
+        open(c)
+        val sentence = "This needs an owner sign-in (password or passkey in a browser)."
+        source.clearReply = SecurityResult.OwnerSignInNeeded(ORIGIN).also { it.message = sentence }
+        c.clearLockout("10.0.0.9")
+        assertEquals("Couldn't clear 10.0.0.9: $sentence", c.clearError)
+        assertTrue(c.securityOwnerNeeded)
+        source.answerReads()
+    }
+
+    @Test fun aSignedOutAnswerToClearShowsAnErrorLine() {
+        val c = controller()
+        open(c)
+        source.clearReply = SecurityResult.SignedOut(ORIGIN)
+        c.clearLockout("10.0.0.9")
+        assertEquals("Couldn't clear 10.0.0.9: The request failed.", c.clearError)
+    }
+
     @Test fun aClearWithoutASentenceSaysTheRequestFailed() {
         val c = controller()
         open(c)

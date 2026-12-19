@@ -532,9 +532,12 @@ class DevicesController(
                     is SecurityResult.Ok -> clearNotice = DevicesCopy.cleared(ip)
                     is SecurityResult.OwnerSignInNeeded -> {
                         securityOwnerNeeded = true
+                        clearError = DevicesCopy.clearFailed(ip, LabelText.error(r.message).ifEmpty { DevicesCopy.REQUEST_FAILED })
+                    }
+                    is SecurityResult.SignedOut -> {
+                        signedOut = true
                         clearError = DevicesCopy.clearFailed(ip, DevicesCopy.REQUEST_FAILED)
                     }
-                    is SecurityResult.SignedOut -> signedOut = true
                     else -> clearError = DevicesCopy.clearFailed(ip, DevicesRules.failure(r, DevicesCopy.REQUEST_FAILED) ?: DevicesCopy.REQUEST_FAILED)
                 }
             } catch (e: CancellationException) {

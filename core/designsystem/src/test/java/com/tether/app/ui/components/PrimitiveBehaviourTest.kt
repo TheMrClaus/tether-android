@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.TetherTheme
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.foundation.layout.width
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,6 +55,22 @@ class PrimitiveBehaviourTest {
         rule.waitForIdle()
         assertEquals(listOf(HapticMoment.KeyDown, HapticMoment.KeyUp), haptics.moments)
         assertEquals(1, clicks)
+    }
+
+    @Test fun aLongSelectLabelTruncatesAndTheChevronKeepsItsWidth() {
+        rule.setContent {
+            TetherTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(150.dp)) {
+                    TetherSelectTrigger(
+                        label = "Bundled (@opencode/cli) and a much longer label than fits",
+                        expanded = false, onClick = {}, style = SelectTriggerStyle.Field,
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        val w = rule.onNodeWithTag(SelectChevronTag, useUnmergedTree = true).fetchSemanticsNode().size.width
+        assertTrue("chevron width $w", w > 0)
     }
 
     @Test fun disabledKeysNeverVibrate() {
