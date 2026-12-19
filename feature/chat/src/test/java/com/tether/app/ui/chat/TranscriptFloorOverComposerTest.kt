@@ -67,7 +67,7 @@ abstract class TranscriptFloorBase(private val windowW: Int, private val windowH
             TetherTheme(choiceFor(TetherSkin.StudioDark)) {
                 val projections by client.projections.collectAsStateWithLifecycle()
                 Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.height((144 - SWIMLANE_BAND_DP).dp)) // the chat's swimlane band (D1-30) now takes SWIMLANE_BAND_DP of the chat itself
+                    Spacer(Modifier.height((144 - (if (phone) 0 else SWIMLANE_BAND_DP)).dp)) // the chat's swimlane band (D1-30) takes SWIMLANE_BAND_DP of the chat itself; on the phone it draws only while a sub-agent runs (none here)
                     Box(Modifier.fillMaxSize().testTag("mid-band-chat")) {
                         ChatScreen(vm = vm, session = session, projection = projections[session.id], workspaceRoot = "/w", prefs = prefs, showWorkspaceHeader = false)
                     }

@@ -215,6 +215,8 @@ fun PhoneShell(
 
     val glassPalette = LocalLiquidGlassPalette.current
     val lensRegistry = rememberLiquidGlassLensRegistry()
+    // Owner 12-19: the browser pane's flag lives here so the session `⋯` menu's Browser row and the chat share it.
+    val browserControl = androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserPaneControl() }
 
     Box(modifier.fillMaxSize().background(glassPalette.ground).testTag(ShellTags.Shell)) {
         // ta-1jj7 (owner-directed design): the open drawer is an opaque full-window panel, so the topbar and
@@ -262,7 +264,7 @@ fun PhoneShell(
                                 // Collapsed: the stage stays composed but leaves the semantics tree.
                                 .then(if (collapsed) Modifier.clearAndSetSemantics { } else Modifier)
                                 .testTag(ShellTags.Stage),
-                        ) { slots.chat() }
+                        ) { androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.chat.LocalBrowserPaneControl provides browserControl) { slots.chat() } }
                         if (collapsed) {
                             TelemetrySheet(
                                 onClose = state::closeTelemetry,
@@ -301,7 +303,7 @@ fun PhoneShell(
                         slots.headerBadge?.invoke(open)
                         slots.statusline(false)
                     },
-                    rows = sessionMenuRows(open, header, copiedPath, copiedTetherId, copiedResumeCommand),
+                    rows = sessionMenuRows(open, header, copiedPath, copiedTetherId, copiedResumeCommand, onToggleBrowser = { browserControl.open = !browserControl.open }),
                 )
             }
             TopbarMenu(actions = barActions, state = topbarState, onDismiss = state::closeMenu, session = sessionMenu)

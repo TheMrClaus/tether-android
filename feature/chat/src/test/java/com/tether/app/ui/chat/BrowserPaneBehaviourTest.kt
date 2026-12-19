@@ -272,7 +272,7 @@ class BrowserPaneBehaviourTest {
     }
 
     /** D1-30 (subagent-swimlane.tsx:21-37, chat-view.tsx:4165): the Browser chip pinned in the swimlane band toggles the pane; the composer has no key. */
-    @Test
+    @Test @Config(qualifiers = "w1280dp-h800dp-mdpi")
     fun theSwimlaneChipTogglesThePane() {
         var open by mutableStateOf(false)
         rule.setContent {
