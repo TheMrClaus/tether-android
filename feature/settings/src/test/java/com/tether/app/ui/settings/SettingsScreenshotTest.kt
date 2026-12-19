@@ -67,6 +67,8 @@ enum class SettingsShot(
     val serverUpdate: com.tether.app.client.ServerUpdateState? = null,
     /** The one tap of the Confirm shot: the Update key, so the "Update the server?" pair is open. */
     val pressUpdate: Boolean = false,
+    /** D3-08: press "See how to fix it" on the no-visitor-address warning. */
+    val pressFix: Boolean = false,
     /** v144: the Authentication shots (ServerSecretScreenshotTest sets their own sizes and skins; the generic classes skip them). */
     val own: Boolean = false,
 ) {
@@ -91,6 +93,12 @@ enum class SettingsShot(
     DevicesPasskeyAdded("settings-devices-passkey-added", SettingsTab.Devices, devices = DevicesShot.PasskeyAdded),
     /** T12.2: the push row stale (the server names another Firebase project): Re-enable. */
     DevicesPushStale("settings-devices-push-stale", SettingsTab.Devices, devices = DevicesShot.Top, push = com.tether.app.push.PushRegistrationStatus.ProjectChanged),
+    DevicesBlocked("settings-devices-blocked", SettingsTab.Devices, devices = DevicesShot.Blocked, own = true),
+    DevicesBlockedEmpty("settings-devices-blocked-empty", SettingsTab.Devices, devices = DevicesShot.BlockedEmpty, own = true),
+    DevicesBlockedWarning("settings-devices-blocked-warning", SettingsTab.Devices, devices = DevicesShot.BlockedWarning, own = true),
+    DevicesBlockedWarningOpen("settings-devices-blocked-warning-open", SettingsTab.Devices, devices = DevicesShot.BlockedWarningOpen, own = true, pressFix = true),
+    DevicesActivity("settings-devices-activity", SettingsTab.Devices, devices = DevicesShot.Activity, own = true),
+    DevicesActivityError("settings-devices-activity-error", SettingsTab.Devices, devices = DevicesShot.ActivityError, own = true),
     Engines("settings-engines", SettingsTab.Engines, accounts = AccountsShot.Loaded),
     EnginesSync("settings-engines-sync", SettingsTab.Engines, accounts = AccountsShot.Sync),
     EnginesLoading("settings-engines-loading", SettingsTab.Engines, accounts = AccountsShot.Loading),
@@ -231,6 +239,12 @@ enum class DevicesShot(val scrollTo: String?) {
     PasskeyAdding(DevicesTags.Passkeys),
     PasskeyDuplicate(DevicesTags.Passkeys),
     PasskeyAdded(DevicesTags.Passkeys),
+    Blocked(DevicesTags.Blocked),
+    BlockedEmpty(DevicesTags.Blocked),
+    BlockedWarning(DevicesTags.Blocked),
+    BlockedWarningOpen(DevicesTags.Blocked),
+    Activity(DevicesTags.Activity),
+    ActivityError(DevicesTags.Blocked),
     ;
 
     fun seed(): DevicesSeed = when (this) {
@@ -248,6 +262,22 @@ enum class DevicesShot(val scrollTo: String?) {
         PasskeyEmpty -> DevicesFixtures.seed().copy(passkeys = DevicesFixtures.NO_PASSKEYS)
         PasskeyAdding -> DevicesFixtures.seed().copy(securityBusy = DevicesAction.AddPasskey)
         PasskeyDuplicate -> DevicesFixtures.seed().copy(passkeys = DevicesFixtures.NO_PASSKEYS, securityLine = DevicesLine(DevicesCopy.PASSKEY_DUPLICATE, error = true))
+        Blocked -> DevicesFixtures.seed().copy(
+            lockouts = listOf(DevicesFixtures.BLOCKED),
+            clientIp = com.tether.app.client.ClientIpStatus("cloudflare", "Sign-in limits: per visitor (proxy)", true, "proxy", null),
+            clearNotice = "Cleared 198.51.100.7. It can try to sign in again.",
+        )
+        BlockedEmpty -> DevicesFixtures.seed()
+        BlockedWarning, BlockedWarningOpen -> DevicesFixtures.seed().copy(
+            clientIp = com.tether.app.client.ClientIpStatus("nginx", "Sign-in limits: shared by all visitors", false, null, com.tether.app.client.ClientIpStatus.WARNING_NO_VISITOR_ADDRESS),
+        )
+        Activity -> DevicesFixtures.seed().copy(activity = DevicesFixtures.ACTIVITY)
+        ActivityError -> DevicesFixtures.seed().copy(
+            lockouts = emptyList(),
+            lockoutsError = DevicesCopy.LOCKOUTS_FAILED,
+            activityError = DevicesCopy.ACTIVITY_FAILED,
+            clearError = DevicesCopy.clearFailed("203.0.113.42", "That address is not blocked."),
+        )
         PasskeyAdded -> DevicesFixtures.seed().copy(
             passkeys = DevicesFixtures.PASSKEYS.copy(passkeys = listOf(PasskeyShapes.NEW_KEY) + DevicesFixtures.PASSKEYS.passkeys),
             securityLine = DevicesLine(DevicesCopy.PASSKEY_ADDED, error = false),
@@ -635,6 +665,11 @@ fun ComposeContentTestRule.snapSettings(
     waitForIdle()
     if (shot.pressUpdate) {
         onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
+    }
+    if (shot.pressFix) {
+        onNodeWithTag(ClientIpWarningTags.Fix, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
         mainClock.advanceTimeBy(600)
         waitForIdle()
     }

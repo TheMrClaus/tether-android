@@ -104,7 +104,8 @@ class ServerSettingsModelTest {
         val engines = com.tether.app.client.EngineCard.entries.flatMap { listOfNotNull(it.home, it.command, it.launch) } +
             listOf(ServerSetting.HeadlessModes, ServerSetting.ClaudeWrapperLogPath, HostConfigRows.shareHostConfig.setting)
         // A7: MessageInterruptMode stays in the enum (an old server reply still decodes) but has no row.
-        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode).toSet())
+        // D3-03: the retired Reasonix engine keeps its two server keys (an old server still sends them) but has no card.
+        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode + ServerSetting.ReasonixHome + ServerSetting.ReasonixCommand).toSet())
     }
 
     /** Q4 (claude-token-rotation-pure.ts:289-290, settings-dialog.tsx:2866): the web's ASCII apostrophes, and the web's one `managed by environment` sentence (D3-16). */

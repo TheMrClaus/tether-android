@@ -164,7 +164,7 @@ class ClaudeAccountsModelTest {
         assertFalse(signedOut.notice!!.blocked)
         // Empty: no card, no sync (the web draws nothing between the intro and Add).
         val empty = ClaudeAccountsPresentation.view(ClaudeAccountsModel.foldList(ClaudeAccountsState(), ClaudeAccountsResult.Ok(emptyList(), ORIGIN), ORIGIN), time)
-        assertEquals(ClaudeAccountsPresentation.View(null, false, emptyList(), null), empty)
+        assertEquals(ClaudeAccountsPresentation.View(null, false, emptyList(), ClaudeAccountsPresentation.SyncState.TooFew), empty)
     }
 
     @Test fun aCardShowsTheLabelPlanOrganizationAndPathAsTheWebDoes() {
@@ -233,13 +233,12 @@ class ClaudeAccountsModelTest {
     /** D3-54 (settings-dialog.tsx:2203-2213, :1606-1607): the Account sync page by the visible credential accounts. */
     @Test fun theSyncPageIsLoadingTooFewHiddenOrReady() {
         val sync = AccountsFixtures.SYNC
-        val s = ClaudeAccountsPresentation.SyncState
-        assertEquals(s.Loading, ClaudeAccountsPresentation.syncState(null, sync, time))
-        assertEquals(s.TooFew, ClaudeAccountsPresentation.syncState(list.take(1), sync, time))
-        assertEquals(s.TooFew, ClaudeAccountsPresentation.syncState(emptyList(), sync, time))
-        assertEquals(s.Hidden, ClaudeAccountsPresentation.syncState(list.mapIndexed { i, a -> a.copy(syncEligible = i == 0) }, sync, time))
-        assertEquals(s.Hidden, ClaudeAccountsPresentation.syncState(list, null, time))
-        assertTrue(ClaudeAccountsPresentation.syncState(list, sync, time) is s.Ready)
+        assertEquals(ClaudeAccountsPresentation.SyncState.Loading, ClaudeAccountsPresentation.syncState(null, sync, time))
+        assertEquals(ClaudeAccountsPresentation.SyncState.TooFew, ClaudeAccountsPresentation.syncState(list.take(1), sync, time))
+        assertEquals(ClaudeAccountsPresentation.SyncState.TooFew, ClaudeAccountsPresentation.syncState(emptyList(), sync, time))
+        assertEquals(ClaudeAccountsPresentation.SyncState.Hidden, ClaudeAccountsPresentation.syncState(list.mapIndexed { i, a -> a.copy(syncEligible = i == 0) }, sync, time))
+        assertEquals(ClaudeAccountsPresentation.SyncState.Hidden, ClaudeAccountsPresentation.syncState(list, null, time))
+        assertTrue(ClaudeAccountsPresentation.syncState(list, sync, time) is ClaudeAccountsPresentation.SyncState.Ready)
     }
 
     /** settings-dialog.tsx:1864 and :1309: two accounts to mount it, two sync-eligible ones and a config to show it. */

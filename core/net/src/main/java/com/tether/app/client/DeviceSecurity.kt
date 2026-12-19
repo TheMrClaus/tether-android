@@ -353,7 +353,7 @@ class HttpDeviceSecurity(
 
     private val storageRoute = FixedRouteHttp(http, DeviceSecuritySource.STORAGE_MAX_BODY_BYTES, callTimeoutMs)
 
-    override suspend fun storage(origin: String) = call(origin, FixedRouteHttp.Method.GET, DeviceSecuritySource.STORAGE_PATH, null, StorageReportJson::report, storageRoute)
+    override suspend fun storage(origin: String) = callVia(storageRoute, origin, FixedRouteHttp.Method.GET, DeviceSecuritySource.STORAGE_PATH, null, StorageReportJson::report)
 
     override suspend fun lockouts(origin: String) = call(origin, FixedRouteHttp.Method.GET, DeviceSecuritySource.LOCKOUTS_PATH, null, DeviceSecurityJson::lockouts)
 
@@ -386,7 +386,15 @@ class HttpDeviceSecurity(
         path: String,
         body: JsonObject?,
         parse: (JsonObject) -> T?,
-        via: FixedRouteHttp = route,
+    ): SecurityResult<T> = callVia(route, origin, method, path, body, parse)
+
+    private suspend fun <T> callVia(
+        via: FixedRouteHttp,
+        origin: String,
+        method: FixedRouteHttp.Method,
+        path: String,
+        body: JsonObject?,
+        parse: (JsonObject) -> T?,
     ): SecurityResult<T> {
         val a = authority()
         val result: SecurityResult<T> = when (val out = via.call(a.files, origin, method, path, body)) {

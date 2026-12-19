@@ -21,7 +21,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import com.tether.app.ui.prefs.PreferenceKeys
@@ -255,7 +254,7 @@ class SettingsBehaviourTest {
         compose.waitForIdle()
         val vector = compose.onNodeWithTag(SettingsPanelTags.loginVariant("default")).performScrollTo()
         vector.assertIsSelected()
-        vector.assert(androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Vector sign-in")))
+        vector.assert(androidx.compose.ui.test.hasText("Vector sign-in"))
         compose.onNodeWithTag(SettingsPanelTags.loginVariant("retro")).performScrollTo().performClick()
         compose.waitUntil(5_000) { store.storedFor()[PreferenceKeys.LOGIN_VARIANT] == "retro" }
         // Down from Retro wraps to Vector, then Down again reaches Retro (selection follows focus).

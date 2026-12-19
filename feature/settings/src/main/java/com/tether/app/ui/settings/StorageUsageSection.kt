@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -155,7 +156,7 @@ private fun StorageGroup(title: String) {
             .fillMaxWidth()
             .padding(top = 22.dp, bottom = 4.dp)
             .testTag(StorageTags.group(title))
-            .clearAndSetSemantics { text = AnnotatedString(title); androidx.compose.ui.semantics.heading() },
+            .clearAndSetSemantics { text = AnnotatedString(title); heading() },
     )
 }
 

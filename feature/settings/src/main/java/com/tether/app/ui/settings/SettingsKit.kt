@@ -4,7 +4,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
@@ -515,6 +518,8 @@ internal fun SignInChoiceRows(
                         spec.onSelectAt(to)
                         true
                     }
+                    // Focusable in touch mode too: the arrow keys (and the test's requestFocus) land on the row.
+                    .focusable()
                     .selectable(selected = spec.selected, interactionSource = source, indication = null, role = Role.RadioButton, onClick = spec.onClick)
                     .padding(horizontal = 12.dp, vertical = 17.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
