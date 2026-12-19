@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -176,6 +178,48 @@ class SideChatBehaviourTest {
         rule.onNodeWithTag(SIDE_CHAT_HANDLE_TAG).performTouchInput { down(center); moveBy(Offset(0f, 60.dp.toPx())); up() }
         rule.waitForIdle()
         assertEquals(1, closed)
+    }
+
+    @Test fun aCancelledDragPastFortyEightDpClosesLikeThePointerCancelOfTheWeb() {
+        var closed = 0
+        sheet(SideChatBody.Open, onClose = { closed++ })
+        rule.onNodeWithTag(SIDE_CHAT_HANDLE_TAG).performTouchInput { down(center); moveBy(Offset(0f, 60.dp.toPx())); cancel() }
+        rule.waitForIdle()
+        assertEquals(1, closed)
+    }
+
+    @Test fun aCancelledShortDragSpringsBack() {
+        var closed = 0
+        sheet(SideChatBody.Open, onClose = { closed++ })
+        rule.onNodeWithTag(SIDE_CHAT_HANDLE_TAG).performTouchInput { down(center); moveBy(Offset(0f, 30.dp.toPx())); cancel() }
+        rule.waitForIdle()
+        assertEquals(0, closed)
+    }
+
+    // ---- F1: Keep announces and Keep/Close focus the main composer (dashboard.tsx:1078-1094, :2883) -------------------------
+
+    @Test fun keepSaysKeptAsASessionInAPoliteLiveRegionOnlyOnceKeepHappened() {
+        val kept = androidx.compose.runtime.mutableIntStateOf(0)
+        rule.setContent { ChatHost(TetherSkin.Studio, wellHeight = 200.dp) { Box(Modifier.fillMaxSize()) { MainSideChatSignals(0, kept.intValue) {} } } }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(SIDE_CHAT_ANNOUNCE_TAG).assertCountEquals(0)
+        kept.intValue = 1
+        rule.waitForIdle()
+        val config = rule.onNodeWithTag(SIDE_CHAT_ANNOUNCE_TAG).fetchSemanticsNode().config
+        assertEquals(listOf("Kept as a session"), config[SemanticsProperties.ContentDescription].map { it.removeSuffix("\u200b") })
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, config.getOrNull(SemanticsProperties.LiveRegion))
+    }
+
+    @Test fun theMainComposerTakesFocusWhenTheKeepOrCloseCounterMoves() {
+        val seq = androidx.compose.runtime.mutableIntStateOf(0)
+        rule.setContent {
+            ComposerHost(TetherSkin.Studio) { CompositionLocalProvider(LocalMainComposerFocusSeq provides seq.intValue) { SideComposer(sideTranscript(true), null, env = null) } }
+        }
+        rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsNotFocused()
+        seq.intValue = 1
+        rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
     }
 
     @Test fun draggingTheHandleThirtyDpSpringsBack() {
@@ -421,6 +465,11 @@ class SideChatScreenshotTest(private val skin: TetherSkin) {
         rule.setContent { ChatHost(skin, wellHeight = 788.dp) { SideChatSheet("forker", body, {}, {}, {}, Modifier.fillMaxSize(), content) } }
     }
 
+    private fun toTop(state: androidx.compose.foundation.lazy.LazyListState) {
+        rule.runOnIdle { kotlinx.coroutines.runBlocking { state.scrollToItem(0) } }
+        rule.waitForIdle()
+    }
+
     @Test fun starting() { sheet(SideChatBody.Starting); shot("side-chat-starting") }
 
     @Test fun error() {
@@ -442,6 +491,8 @@ class SideChatScreenshotTest(private val skin: TetherSkin) {
         sheet(SideChatBody.Open) { OpenSideChat(folded, store, null) }
         rule.waitForIdle()
         rule.onNodeWithTag(SIDE_CHAT_PREFIX_TAG).performClick()
+        rule.waitForIdle()
+        toTop(store.scrollFor(SIDE_ID).listState) // the web's 62d starts at the prefix line
         shot("side-chat-prefix-open")
     }
 
@@ -482,13 +533,15 @@ class SideChatScreenshotTest(private val skin: TetherSkin) {
         )
         val folded = sideTranscript(true)
         val lineage = forkLineageOf(kept, folded.projection, listOf(source), ZoneOffset.UTC)
+        val listState = androidx.compose.foundation.lazy.LazyListState()
         rule.setContent {
             ChatHost(skin, wellHeight = 520.dp) {
                 CompositionLocalProvider(LocalForkLineage provides lineage) {
-                    ChatTranscript(folded.projection, folded.tree, false, { _, _ -> }, Modifier.fillMaxSize(), zone = ZoneOffset.UTC, showTimeline = false)
+                    ChatTranscript(folded.projection, folded.tree, false, { _, _ -> }, Modifier.fillMaxSize(), zone = ZoneOffset.UTC, listState = listState, showTimeline = false)
                 }
             }
         }
+        toTop(listState) // the web's 62f starts at the origin band
         shot("side-chat-kept-band")
     }
 
