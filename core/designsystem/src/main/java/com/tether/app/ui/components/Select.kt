@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -125,11 +126,14 @@ fun TetherSelectTrigger(
             color = t.white,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clearAndSetSemantics { },
+            modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { },
         )
-        Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.faint, modifier = Modifier.size(13.dp))
+        Icon(TetherIcons.ChevronDown, contentDescription = null, tint = t.faint, modifier = Modifier.size(13.dp).testTag(SelectChevronTag))
     }
 }
+
+/** Test tag of the trigger's chevron (its width must survive a long label). */
+const val SelectChevronTag = "tether-select-chevron"
 
 /**
  * The open `tether-select` menu (globals.css 8174-8246): `var(--graphite)` panel, `1px

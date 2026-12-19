@@ -64,7 +64,9 @@ class DeviceSecurityClientTest {
         h.server.enqueue(json(DeviceSecurityFixtures.DEVICES_JSON))
         assertEquals(SecurityResult.Ok(DeviceSecurityFixtures.DEVICES, origin, AppSignIn.DeviceToken), h.client.deviceSecurity.devices(origin))
         h.server.enqueue(json(DeviceSecurityFixtures.OWNER_REFUSAL_887, 403))
-        assertEquals(SecurityResult.OwnerSignInNeeded(origin), h.client.deviceSecurity.pair(origin))
+        val refused = h.client.deviceSecurity.pair(origin)
+        assertEquals(SecurityResult.OwnerSignInNeeded(origin), refused)
+        assertEquals("This needs an owner sign-in (password or passkey in a browser).", (refused as SecurityResult.OwnerSignInNeeded).message)
         listOf(take(), take()).forEach { req ->
             assertEquals("Bearer tthr_device", req.getHeader("Authorization"))
             assertNull(req.getHeader("Cookie"))

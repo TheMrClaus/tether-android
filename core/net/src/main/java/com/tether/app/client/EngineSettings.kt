@@ -26,7 +26,6 @@ enum class EngineCard(
     Claude("claude", "Claude Code", "C", ServerSetting.ClaudeHome, ServerSetting.ClaudeCommand, ServerSetting.ClaudeLaunchCommand, homeOptional = true),
     Codex("codex", "Codex", "X", ServerSetting.CodexHome, ServerSetting.CodexCommand, null, homeOptional = false),
     Opencode("opencode", "OpenCode", "O", ServerSetting.OpencodeHome, ServerSetting.OpencodeCommand, null, homeOptional = false),
-    Reasonix("reasonix", "Reasonix", "R", ServerSetting.ReasonixHome, ServerSetting.ReasonixCommand, null, homeOptional = false),
     Pi("pi", "Pi", "P", ServerSetting.PiHome, ServerSetting.PiCommand, null, homeOptional = false),
     Dsh("dsh", "DeepSeek Harness", "D", ServerSetting.DshHome, ServerSetting.DshCommand, null, homeOptional = false),
     Antigravity("antigravity", "Antigravity", "G", null, ServerSetting.AntigravityCommand, null, homeOptional = true),

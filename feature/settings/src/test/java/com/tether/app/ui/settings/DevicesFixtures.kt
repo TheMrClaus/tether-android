@@ -1,6 +1,10 @@
 package com.tether.app.ui.settings
 
 import com.tether.app.client.AppSignIn
+import com.tether.app.client.ClientIpStatus
+import com.tether.app.client.BlockedAddress
+import com.tether.app.client.SignInActivityEvent
+import com.tether.app.client.LockoutsView
 import com.tether.app.client.DeviceRevoked
 import com.tether.app.client.DeviceSecuritySource
 import com.tether.app.client.DevicesList
@@ -71,6 +75,26 @@ object DevicesFixtures {
         sessions = sessions,
         signIn = signIn,
         code = code,
+        // D3-08 / D3-09: the audit sections are loaded and empty unless a shot says otherwise.
+        lockouts = emptyList(),
+        clientIp = ClientIpStatus("direct", "Sign-in limits: shared by all visitors", false, null, null),
+        activity = emptyList(),
+    )
+
+    /** Fake addresses from the documentation ranges only. */
+    val BLOCKED = BlockedAddress("203.0.113.42", NOW + 14 * 60_000L, 3)
+
+    private fun ev(minAgo: Long, event: String, result: String = "success", method: String = "password", ip: String = "198.51.100.7", extra: (SignInActivityEvent) -> SignInActivityEvent = { it }) =
+        extra(SignInActivityEvent(ts = NOW - minAgo * 60_000L, event = event, result = result, method = method, ip = ip))
+
+    val ACTIVITY: List<SignInActivityEvent> = listOf(
+        ev(2, "signin"),
+        ev(9, "signin_refused", "refused", "password", "203.0.113.42") { it.copy(reason = "bad_credentials", count = 4, lastTs = NOW - 9 * 60_000L, ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36") },
+        ev(30, "signin_refused", "refused", "password", "many") { it.copy(reason = "throttled_ip") },
+        ev(55, "lockout_started", "success", "password", "203.0.113.42"),
+        ev(90, "signin", "success", "odd-method"),
+        ev(130, "passkey_added", "success", "settings"),
+        ev(200, "logout"), ev(300, "signin"), ev(400, "device_paired"), ev(500, "signin"), ev(600, "weird_thing"), ev(700, "signin"), ev(800, "signin"), ev(900, "signin"),
     )
 }
 
@@ -123,6 +147,34 @@ class RecordingSecuritySource : DeviceSecuritySource {
         while (pending("passkeys")) answer("passkeys", SecurityResult.Ok(passkeys, origin, signIn))
         while (pending("sessions")) answer("sessions", SecurityResult.Ok(sessions, origin, signIn))
     }
+
+    // D3-08 / D3-09: the audit calls are kept apart from [calls] (the older tests count those). By default they answer at once with the
+    // `lockoutsReply` / `activityReply` / `clearReply` below; a test that sets [holdAudit] answers each one itself ([answerAudit]).
+    val auditCalls = CopyOnWriteArrayList<Call>()
+    var holdAudit = false
+    var lockoutsReply: SecurityResult<LockoutsView> = SecurityResult.Ok(LockoutsView(true, emptyList(), null), DevicesFixtures.ORIGIN, AppSignIn.SessionCookie)
+    var activityReply: SecurityResult<List<SignInActivityEvent>> = SecurityResult.Ok(emptyList(), DevicesFixtures.ORIGIN, AppSignIn.SessionCookie)
+    var clearReply: SecurityResult<Unit> = SecurityResult.Ok(Unit, DevicesFixtures.ORIGIN, AppSignIn.SessionCookie)
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T> audit(name: String, origin: String, arg: String?, ready: SecurityResult<T>): SecurityResult<T> {
+        val call = Call(name, origin, arg)
+        auditCalls += call
+        if (!holdAudit) return ready
+        return call.reply.await() as SecurityResult<T>
+    }
+
+    fun answerAudit(name: String, result: SecurityResult<*>, newest: Boolean = false) {
+        val open = auditCalls.filter { it.name == name && !it.reply.isCompleted }
+        val call = (if (newest) open.lastOrNull() else open.firstOrNull()) ?: error("no pending $name in ${auditCalls.map { it.name }}")
+        call.reply.complete(result)
+    }
+
+    fun auditNames(): List<String> = auditCalls.map { it.name }
+
+    override suspend fun lockouts(origin: String) = audit("lockouts", origin, null, lockoutsReply)
+    override suspend fun activity(origin: String) = audit("activity", origin, null, activityReply)
+    override suspend fun clearLockout(origin: String, ip: String) = audit("clearLockout", origin, ip, clearReply)
 
     override suspend fun devices(origin: String) = record<DevicesList>("devices", origin)
     override suspend fun pair(origin: String) = record<FreshPairingCode>("pair", origin)

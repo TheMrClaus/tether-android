@@ -3,6 +3,7 @@ package com.tether.app.ui.settings
 import com.tether.app.client.LabelText
 import com.tether.app.client.Profile
 import com.tether.app.client.ProfileEdit
+import com.tether.app.client.ProfileLimits
 import com.tether.app.client.ProvidersList
 import com.tether.app.client.ProvidersPatch
 import com.tether.app.client.ProvidersWrite
@@ -97,7 +98,14 @@ object ProfileRows {
 
     const val EMPTY = "No custom providers configured — sessions run on the built-in engines."
     const val ADD = "Add profile"
-    const val REMOVE = "Remove"
+    const val REMOVE = "Remove profile"
+    const val CONFIRM_REMOVE = "Confirm remove"
+
+    /** settings-dialog.tsx:993: the key's label; the visible label is the accessible name (the web has no aria-label). */
+    fun removeLabel(armed: Boolean): String = if (armed) CONFIRM_REMOVE else REMOVE
+
+    /** sd.tsx:458, :825-826: the retired Reasonix engine is offered only to a profile that already extends it. */
+    fun extendsChoices(current: String): List<String> = ProfileLimits.EXTENDS.filter { it != "reasonix" || it == current }
     const val LOADING = "Loading the custom providers…"
 
     const val LABEL = "Label"

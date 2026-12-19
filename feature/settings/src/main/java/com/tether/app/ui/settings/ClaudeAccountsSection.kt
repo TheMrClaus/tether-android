@@ -87,6 +87,7 @@ object ClaudeAccountsTags {
     const val Section = "claude-accounts"
     const val OwnerNeeded = "claude-accounts-owner-needed"
     const val Loading = "claude-accounts-loading"
+    const val SyncTooFew = "claude-accounts-sync-too-few"
     const val Notice = "claude-accounts-notice"
     const val Retry = "claude-accounts-retry"
     const val Add = "claude-accounts-add"
@@ -365,13 +366,23 @@ private fun ClaudeAccountsSyncSection(c: ClaudeAccountsController, view: ClaudeA
         if (c.ownerNeeded) OwnerNeeded()
         when {
             view.notice != null -> ListNotice(view.notice, narrow, c::reload)
-            view.loading || view.sync == null -> Text(
+            view.syncState is ClaudeAccountsPresentation.SyncState.Loading -> Text(
                 ClaudeAccountsPresentation.LOADING,
                 color = LocalTetherTokens.current.muted,
                 style = settingsText(LocalTetherTypography.current.ui, 12f, 400, lineHeight = 1.6f),
                 modifier = Modifier.testTag(ClaudeAccountsTags.Loading).padding(vertical = 17.dp),
             )
-            else -> SyncRows(view.sync, c, narrow)
+            view.syncState is ClaudeAccountsPresentation.SyncState.TooFew -> {
+                // sd.tsx:2210 `.settings-row.settings-field-note`: rule on top, 17dp top padding, 13sp / 1.65, 20dp below, min-height 78dp.
+                RowRule()
+                Text(
+                    ClaudeAccountsPresentation.TOO_FEW_NOTE,
+                    color = LocalTetherTokens.current.muted,
+                    style = settingsText(LocalTetherTypography.current.ui, 13f, 400, lineHeight = 1.65f),
+                    modifier = Modifier.testTag(ClaudeAccountsTags.SyncTooFew).fillMaxWidth().heightIn(min = 78.dp).padding(top = 17.dp, bottom = 20.dp),
+                )
+            }
+            view.syncState is ClaudeAccountsPresentation.SyncState.Ready -> SyncRows(view.syncState.view, c, narrow)
         }
     }
 }

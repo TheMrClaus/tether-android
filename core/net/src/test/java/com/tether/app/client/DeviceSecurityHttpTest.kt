@@ -74,6 +74,11 @@ class DeviceSecurityHttpTest {
             Case("GET", "/api/auth/sessions", "", { source.sessions(origin) }, ok(DeviceSecurityFixtures.SESSIONS_JSON)),
             Case("DELETE", "/api/auth/sessions/5e55a1d0000000000000000000000001", "", { source.revokeSession(origin, "5e55a1d0000000000000000000000001") }, ok("""{"ok":true,"disconnected":0}""")),
             Case("DELETE", "/api/auth/sessions", "", { source.revokeOtherSessions(origin) }, ok("""{"revoked":3,"disconnected":2}""")),
+            Case("GET", "/api/auth/lockouts", "", { source.lockouts(origin) }, ok("""{"enabled":true,"lockouts":[],"clientIp":null}""")),
+            // D3-08: the body is exactly {"ip"}; the UI never sends {"all":true}.
+            Case("DELETE", "/api/auth/lockouts", """{"ip":"10.0.0.9"}""", { source.clearLockout(origin, "10.0.0.9") }, ok("""{"ok":true,"cleared":1}""")),
+            Case("GET", "/api/auth/activity", "", { source.activity(origin) }, ok("""{"events":[]}""")),
+            Case("GET", "/api/storage", "", { source.storage(origin) }, ok("""{"computedAt":5,"roots":[]}""")),
         )
         for (case in cases) {
             server.enqueue(case.reply)

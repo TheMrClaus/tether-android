@@ -104,6 +104,17 @@ class ServerSettingsModelTest {
         val engines = com.tether.app.client.EngineCard.entries.flatMap { listOfNotNull(it.home, it.command, it.launch) } +
             listOf(ServerSetting.HeadlessModes, ServerSetting.ClaudeWrapperLogPath, HostConfigRows.shareHostConfig.setting)
         // A7: MessageInterruptMode stays in the enum (an old server reply still decodes) but has no row.
-        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode).toSet())
+        // D3-03: the retired Reasonix engine keeps its two server keys (an old server still sends them) but has no card.
+        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode + ServerSetting.ReasonixHome + ServerSetting.ReasonixCommand).toSet())
+    }
+
+    /** Q4 (claude-token-rotation-pure.ts:289-290, settings-dialog.tsx:2866): the web's ASCII apostrophes, and the web's one `managed by environment` sentence (D3-16). */
+    @Test fun theRotationAndWrapperLogCopyUsesAsciiApostrophesAndTheManagedSentence() {
+        val rotation = AdvancedRows.claudeTokenRotation
+        assertEquals("Refreshes each account's login shortly before it expires, using the Claude CLI.", rotation.description)
+        assertTrue(rotation.tip.contains("Claude CLI's own token refresh"))
+        assertFalse(rotation.tip.contains("\u2019"))
+        assertEquals("Absolute path to the launch command's log file. If Claude dies before any output, the error shows its last 10 lines. Empty turns it off.", EngineRows.WRAPPER_LOG_CAPTION)
+        assertEquals("Managed by environment.", ServerRowCopy.SET_BY_ENV)
     }
 }

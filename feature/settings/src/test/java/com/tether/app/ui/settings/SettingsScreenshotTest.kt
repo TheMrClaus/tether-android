@@ -16,7 +16,10 @@ import com.tether.app.client.ClaudeAccountStatus
 import com.tether.app.client.ClaudeAccountsResult
 import com.tether.app.client.ClaudeAccountsSource
 import com.tether.app.client.ClaudeAccountsSync
+import com.tether.app.client.DeviceSecuritySource
+import com.tether.app.client.SecurityResult
 import com.tether.app.client.ServerSetting
+import com.tether.app.client.StorageReport
 import com.tether.app.protocol.ClientMessage
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -67,6 +70,14 @@ enum class SettingsShot(
     val serverUpdate: com.tether.app.client.ServerUpdateState? = null,
     /** The one tap of the Confirm shot: the Update key, so the "Update the server?" pair is open. */
     val pressUpdate: Boolean = false,
+    /** D3-08: press "See how to fix it" on the no-visitor-address warning. */
+    val pressFix: Boolean = false,
+    /** A node to bring to the top of the frame (a shot with no seeded scroll target of its own). */
+    val scrollToTag: String? = null,
+    /** A node to press once before the picture (the armed Remove profile key). */
+    val pressTag: String? = null,
+    /** D3-15: the Storage report's seeded answer (the source behind the Devices controller the report reads through). */
+    val storage: StorageShot? = null,
     /** v144: the Authentication shots (ServerSecretScreenshotTest sets their own sizes and skins; the generic classes skip them). */
     val own: Boolean = false,
 ) {
@@ -91,6 +102,21 @@ enum class SettingsShot(
     DevicesPasskeyAdded("settings-devices-passkey-added", SettingsTab.Devices, devices = DevicesShot.PasskeyAdded),
     /** T12.2: the push row stale (the server names another Firebase project): Re-enable. */
     DevicesPushStale("settings-devices-push-stale", SettingsTab.Devices, devices = DevicesShot.Top, push = com.tether.app.push.PushRegistrationStatus.ProjectChanged),
+    DevicesBlocked("settings-devices-blocked", SettingsTab.Devices, devices = DevicesShot.Blocked, own = true),
+    DevicesBlockedEmpty("settings-devices-blocked-empty", SettingsTab.Devices, devices = DevicesShot.BlockedEmpty, own = true),
+    DevicesBlockedWarning("settings-devices-blocked-warning", SettingsTab.Devices, devices = DevicesShot.BlockedWarning, own = true),
+    DevicesBlockedWarningOpen("settings-devices-blocked-warning-open", SettingsTab.Devices, devices = DevicesShot.BlockedWarningOpen, own = true, pressFix = true),
+    DevicesActivity("settings-devices-activity", SettingsTab.Devices, devices = DevicesShot.Activity, own = true),
+    DevicesActivityError("settings-devices-activity-error", SettingsTab.Devices, devices = DevicesShot.ActivityError, own = true),
+    SignInScreen("settings-signin-screen", SettingsTab.Appearance, own = true, scrollToTag = SettingsPanelTags.loginVariant("default")),
+    EnginesOpencodeBinary("settings-engines-opencode-binary", SettingsTab.Engines, server = ServerShot.OpencodeBundled, own = true),
+    EnginesOpencodeCustom("settings-engines-opencode-custom", SettingsTab.Engines, server = ServerShot.OpencodeCustom, own = true),
+    ProfilesArmed("settings-profiles-armed", SettingsTab.Engines, profiles = ProfilesShot.Loaded, own = true, scrollToTag = ProfileTags.remove("gemini"), pressTag = ProfileTags.remove("gemini")),
+    AccountSyncOne("settings-account-sync-one", SettingsTab.Engines, accounts = AccountsShot.SyncOne, own = true),
+    Storage("settings-storage", SettingsTab.Advanced, server = ServerShot.Storage, storage = StorageShot.Loaded, own = true),
+    StorageMeasuring("settings-storage-measuring", SettingsTab.Advanced, server = ServerShot.Storage, storage = StorageShot.Measuring, own = true),
+    StorageError("settings-storage-error", SettingsTab.Advanced, server = ServerShot.Storage, storage = StorageShot.Error, own = true),
+    StorageStale("settings-storage-stale", SettingsTab.Advanced, server = ServerShot.Storage, storage = StorageShot.Stale, own = true),
     Engines("settings-engines", SettingsTab.Engines, accounts = AccountsShot.Loaded),
     EnginesSync("settings-engines-sync", SettingsTab.Engines, accounts = AccountsShot.Sync),
     EnginesLoading("settings-engines-loading", SettingsTab.Engines, accounts = AccountsShot.Loading),
@@ -158,7 +184,7 @@ private fun SettingsShot.runtimeRoute(): RuntimeDeskRoute = when {
     this == SettingsShot.Desk -> RuntimeDeskRoute.Root
     this == SettingsShot.EngineList -> RuntimeDeskRoute(RuntimeDeskDestinations.Engines, "claude", RuntimeDeskLevel.Entities)
     this == SettingsShot.AccountCombined -> RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, RuntimeDeskEntities.account("claude", "claude-work"), RuntimeDeskLevel.Detail)
-    accounts == AccountsShot.Sync -> RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, RuntimeDeskEntities.AccountSync, RuntimeDeskLevel.Detail)
+    accounts == AccountsShot.Sync || accounts == AccountsShot.SyncOne -> RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, RuntimeDeskEntities.AccountSync, RuntimeDeskLevel.Detail)
     accounts in setOf(AccountsShot.Loading, AccountsShot.Blocked, AccountsShot.Error, AccountsShot.Adding) ->
         RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, RuntimeDeskEntities.Credentials, RuntimeDeskLevel.Detail)
     accounts != null -> RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, RuntimeDeskEntities.account("claude", "claude-work"), RuntimeDeskLevel.Detail)
@@ -167,7 +193,7 @@ private fun SettingsShot.runtimeRoute(): RuntimeDeskRoute = when {
         RuntimeDeskRoute(RuntimeDeskDestinations.SessionsRouting, level = RuntimeDeskLevel.Detail)
     this == SettingsShot.AdvancedCli ->
         RuntimeDeskRoute(RuntimeDeskDestinations.Engines, RuntimeDeskEntities.ClaudeCli, RuntimeDeskLevel.Detail)
-    this == SettingsShot.EnginesMissing ->
+    this == SettingsShot.EnginesOpencodeBinary || this == SettingsShot.EnginesOpencodeCustom || this == SettingsShot.EnginesMissing ->
         RuntimeDeskRoute(RuntimeDeskDestinations.Engines, com.tether.app.client.EngineCard.Opencode.id, RuntimeDeskLevel.Detail)
     this == SettingsShot.EnginesLocked ->
         RuntimeDeskRoute(RuntimeDeskDestinations.Engines, com.tether.app.client.EngineCard.Codex.id, RuntimeDeskLevel.Detail)
@@ -231,6 +257,12 @@ enum class DevicesShot(val scrollTo: String?) {
     PasskeyAdding(DevicesTags.Passkeys),
     PasskeyDuplicate(DevicesTags.Passkeys),
     PasskeyAdded(DevicesTags.Passkeys),
+    Blocked(DevicesTags.Blocked),
+    BlockedEmpty(DevicesTags.Blocked),
+    BlockedWarning(DevicesTags.Blocked),
+    BlockedWarningOpen(DevicesTags.Blocked),
+    Activity(DevicesTags.Activity),
+    ActivityError(DevicesTags.Blocked),
     ;
 
     fun seed(): DevicesSeed = when (this) {
@@ -248,6 +280,22 @@ enum class DevicesShot(val scrollTo: String?) {
         PasskeyEmpty -> DevicesFixtures.seed().copy(passkeys = DevicesFixtures.NO_PASSKEYS)
         PasskeyAdding -> DevicesFixtures.seed().copy(securityBusy = DevicesAction.AddPasskey)
         PasskeyDuplicate -> DevicesFixtures.seed().copy(passkeys = DevicesFixtures.NO_PASSKEYS, securityLine = DevicesLine(DevicesCopy.PASSKEY_DUPLICATE, error = true))
+        Blocked -> DevicesFixtures.seed().copy(
+            lockouts = listOf(DevicesFixtures.BLOCKED),
+            clientIp = com.tether.app.client.ClientIpStatus("cloudflare", "Sign-in limits: per visitor (proxy)", true, "proxy", null),
+            clearNotice = "Cleared 198.51.100.7. It can try to sign in again.",
+        )
+        BlockedEmpty -> DevicesFixtures.seed()
+        BlockedWarning, BlockedWarningOpen -> DevicesFixtures.seed().copy(
+            clientIp = com.tether.app.client.ClientIpStatus("nginx", "Sign-in limits: shared by all visitors", false, null, com.tether.app.client.ClientIpStatus.WARNING_NO_VISITOR_ADDRESS),
+        )
+        Activity -> DevicesFixtures.seed().copy(activity = DevicesFixtures.ACTIVITY)
+        ActivityError -> DevicesFixtures.seed().copy(
+            lockouts = emptyList(),
+            lockoutsError = DevicesCopy.LOCKOUTS_FAILED,
+            activityError = DevicesCopy.ACTIVITY_FAILED,
+            clearError = DevicesCopy.clearFailed("203.0.113.42", "That address is not blocked."),
+        )
         PasskeyAdded -> DevicesFixtures.seed().copy(
             passkeys = DevicesFixtures.PASSKEYS.copy(passkeys = listOf(PasskeyShapes.NEW_KEY) + DevicesFixtures.PASSKEYS.passkeys),
             securityLine = DevicesLine(DevicesCopy.PASSKEY_ADDED, error = false),
@@ -339,6 +387,11 @@ enum class ServerShot(val scrollTo: String? = null) {
     BrowserProfiles(BrowserProfilesTags.Block),
     /** The Tether server update section, brought to the top of the frame. */
     ServerUpdate(ServerUpdateTags.Section),
+    /** D3-48: OpenCode's Binary row on a server that speaks it, the command Bundled (so the Command field is off) or a custom one. */
+    OpencodeBundled(EngineTags.OpencodeBinary),
+    OpencodeCustom(EngineTags.OpencodeBinary),
+    /** D3-15: Storage, with its report. */
+    Storage(ServerSettingsTags.section("storage")),
     ;
 
     fun binding(): ServerSettingsBinding = when (this) {
@@ -371,6 +424,17 @@ enum class ServerShot(val scrollTo: String? = null) {
             writer = NeverWrites,
         )
         SteerMode -> ServerFixtures.binding(writer = NeverWrites, serverProtocol = 165)
+        OpencodeBundled -> ServerFixtures.binding(
+            view = ServerFixtures.view(ServerFixtures.settingsJson(overrides = mapOf("opencodeCommand" to "bundled"))),
+            writer = NeverWrites,
+            serverProtocol = 190,
+        )
+        OpencodeCustom -> ServerFixtures.binding(
+            view = ServerFixtures.view(ServerFixtures.settingsJson(overrides = mapOf("opencodeCommand" to "/opt/opencode/bin/opencode"))),
+            writer = NeverWrites,
+            serverProtocol = 190,
+        )
+        Storage -> ServerFixtures.binding(writer = NeverWrites, serverProtocol = 190)
         BrowserTools -> ServerFixtures.binding(
             view = ServerFixtures.view(ServerFixtures.settingsJson(overrides = mapOf("browserAgentTools" to true))),
             writer = NeverWrites,
@@ -486,6 +550,8 @@ private object NeverWrites : ServerSettingsWriter {
 enum class AccountsShot(val scrollTo: String) {
     Loaded(ClaudeAccountsTags.Section),
     Sync(ClaudeAccountsTags.Sync),
+    /** D3-54: one account only: the "Add at least two Claude accounts" note. */
+    SyncOne(ClaudeAccountsTags.SyncTooFew),
     Loading(ClaudeAccountsTags.Section),
     Blocked(ClaudeAccountsTags.Section),
     Error(ClaudeAccountsTags.Section),
@@ -535,6 +601,7 @@ enum class AccountsShot(val scrollTo: String) {
         )
         return when (this) {
             Loaded, Sync, Owner, Login, LoginElsewhere, Adding, Rename -> loaded
+            SyncOne -> loaded.copy(accounts = AccountsFixtures.LIST.take(1))
             Loading -> ClaudeAccountsState(origin = origin)
             Blocked -> ClaudeAccountsState(origin = origin, listFault = AccountsFault.Blocked(302))
             Error -> ClaudeAccountsState(origin = origin, listFault = AccountsFault.Unavailable(500))
@@ -586,6 +653,7 @@ fun ComposeContentTestRule.snapSettings(
         focus = androidx.compose.ui.platform.LocalFocusManager.current
         val nodeActions = shot.nodes?.let { rememberNodesActions(NeverWritesNodes, it.notice) }
         val devicesController = shot.devices?.let { rememberDevicesController(NeverCalledSecurity, DevicesFixtures.ORIGIN, it.seed(), authenticator = NeverPromptsPasskeys) }
+            ?: shot.storage?.let { rememberDevicesController(it.source(), DevicesFixtures.ORIGIN, DevicesSeed(signIn = com.tether.app.client.AppSignIn.SessionCookie), authenticator = NeverPromptsPasskeys) }
         val githubScope = androidx.compose.runtime.rememberCoroutineScope()
         val github = shot.github?.let { g -> androidx.compose.runtime.remember { GitHubConnectionController(NeverCalledGitHub, ServerFixtures.ORIGIN, githubScope, seed = g.seed()) } }
         val browser = shot.browser?.let { b -> androidx.compose.runtime.remember { BrowserRuntimeController(NeverCalledBrowser, ServerFixtures.ORIGIN, githubScope, seed = b.seed()) } }
@@ -638,6 +706,16 @@ fun ComposeContentTestRule.snapSettings(
         mainClock.advanceTimeBy(600)
         waitForIdle()
     }
+    shot.pressTag?.let { tag ->
+        onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
+    }
+    if (shot.pressFix) {
+        onNodeWithTag(ClientIpWarningTags.Fix, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
+    }
     if (shot.accounts != null) {
         // ta-7rh: a field that took focus on opening (Add, Rename) is drawn at rest: no cursor in the shot.
         runOnIdle { focus?.clearFocus(force = true) }
@@ -652,7 +730,7 @@ fun ComposeContentTestRule.snapSettings(
         mainClock.advanceTimeBy(600)
         waitForIdle()
     }
-    (shot.accounts?.scrollTo ?: shot.server?.scrollTo ?: shot.profiles?.scrollTo ?: shot.nodes?.scrollTo ?: shot.devices?.scrollTo)?.let { scrollTo ->
+    (shot.scrollToTag ?: shot.accounts?.scrollTo ?: shot.server?.scrollTo ?: shot.profiles?.scrollTo ?: shot.nodes?.scrollTo ?: shot.devices?.scrollTo)?.let { scrollTo ->
         val body = onNode(
             hasScrollAction() and hasAnyDescendant(hasTestTag(scrollTo)),
             useUnmergedTree = true,
@@ -775,4 +853,30 @@ class SettingsBand640ScreenshotTest(shot: SettingsShot) : SettingsBandShotBase(s
 @Config(qualifiers = "w641dp-h900dp-mdpi")
 class SettingsBand641ScreenshotTest(shot: SettingsShot) : SettingsBandShotBase(shot, 641) {
     companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}") fun params() = SettingsBandShots.params() }
+}
+
+
+/** D3-15: what the Storage report's source answers in a shot (fake paths and sizes only). */
+enum class StorageShot {
+    Loaded,
+    Measuring,
+    Error,
+    Stale,
+    ;
+
+    fun source(): DeviceSecuritySource = object : DeviceSecuritySource by NeverCalledSecurity {
+        override suspend fun storage(origin: String): SecurityResult<StorageReport> = when (this@StorageShot) {
+            Loaded -> SecurityResult.Ok(StorageFixtures.report(computedAt = DevicesFixtures.NOW - 30_000), origin, null)
+            Stale -> SecurityResult.Ok(
+                StorageFixtures.report(
+                    computedAt = DevicesFixtures.NOW - 3_600_000,
+                    incomplete = true,
+                ),
+                origin,
+                null,
+            )
+            Error -> SecurityResult.Unavailable(500, origin)
+            Measuring -> kotlinx.coroutines.awaitCancellation()
+        }
+    }
 }

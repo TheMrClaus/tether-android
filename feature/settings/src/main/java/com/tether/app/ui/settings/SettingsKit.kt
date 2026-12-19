@@ -4,6 +4,14 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -243,8 +251,12 @@ internal fun SettingsTip(text: String, open: Boolean, onToggle: () -> Unit) {
 /** The rule above every `.settings-row` (`border-top: 1px solid var(--line)`). */
 @Composable
 internal fun RowRule() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line).testTag(RowRuleTag))
 }
+
+/** Lets a test count the rules drawn inside a section (the sign-in status lines draw none). */
+internal const val RowRuleTag = "settings-row-rule"
+
 
 /**
  * Which web row class a [SettingsRow] is (globals.css 3217-3226 and studio.css 957-987 treat them apart):
@@ -459,6 +471,92 @@ internal fun ThemeCard(
         }
     }
 }
+
+/** sd.tsx:1042-1053: Up/Left = previous, Down/Right = next, wrapping; null for any other key. */
+internal object SignInChoiceNav {
+    fun target(count: Int, index: Int, key: androidx.compose.ui.input.key.Key): Int? = when (key) {
+        androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionLeft -> (index - 1 + count) % count
+        androidx.compose.ui.input.key.Key.DirectionDown, androidx.compose.ui.input.key.Key.DirectionRight -> (index + 1) % count
+        else -> null
+    }
+}
+
+/** Test tags of [SignInChoiceRows]. */
+internal object SignInChoiceTags {
+    fun tick(i: Int) = "signin-choice-tick-$i"
+}
+
+/**
+ * The sign-in screen axis (sd.tsx:2644-2660 `ThemeAxis`, :1018-1058; studio.css:701, :780-783, :856-857, :1321): full-width rows
+ * in one column, `42dp icon | copy | 16dp tick`, 16dp gap, 17/12dp padding, min-height 78dp, a 1dp line on top of every row,
+ * 8dp radius, the selected row on the violet wash. A radio group; the arrow keys move the selection, wrapping.
+ */
+@Composable
+internal fun SignInChoiceRows(
+    count: Int,
+    modifier: Modifier = Modifier,
+    row: @Composable (index: Int) -> SignInChoiceSpec,
+) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val shape = RoundedCornerShape(8.dp)
+    val requesters = remember(count) { List(count) { androidx.compose.ui.focus.FocusRequester() } }
+    Column(modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Sign-in screen" }) {
+        repeat(count) { i ->
+            val spec = row(i)
+            val source = remember { MutableInteractionSource() }
+            val pressed by source.collectIsPressedAsState()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 78.dp)
+                    .clip(shape)
+                    .background(if (spec.selected) t.css.accentSoft else if (pressed) t.css.surface2 else Color.Transparent)
+                    .drawBehind { drawRect(t.line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+                    .testTag(spec.tag)
+                    .focusRequester(requesters[i])
+                    .onKeyEvent { e ->
+                        if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onKeyEvent false
+                        val to = SignInChoiceNav.target(count, i, e.key) ?: return@onKeyEvent false
+                        requesters[to].requestFocus()
+                        spec.onSelectAt(to)
+                        true
+                    }
+                    // Focusable in touch mode too: the arrow keys (and the test's requestFocus) land on the row.
+                    .focusable()
+                    .selectable(selected = spec.selected, interactionSource = source, indication = null, role = Role.RadioButton, onClick = spec.onClick)
+                    .padding(horizontal = 12.dp, vertical = 17.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(42.dp).height(28.dp), contentAlignment = Alignment.Center) {
+                    Icon(spec.icon, contentDescription = null, tint = if (spec.selected) t.white else t.muted, modifier = Modifier.size(17.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(spec.label, color = if (spec.selected) t.white else t.ink, style = settingsText(type.ui, 14f, 650, lineHeight = 1.5f))
+                    Text(spec.hint, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
+                }
+                Icon(
+                    TetherIcons.Check,
+                    contentDescription = null,
+                    tint = t.violet,
+                    modifier = Modifier.size(16.dp).alpha(if (spec.selected) 1f else 0f).testTag(SignInChoiceTags.tick(i)),
+                )
+            }
+        }
+    }
+}
+
+internal class SignInChoiceSpec(
+    val tag: String,
+    val icon: ImageVector,
+    val label: String,
+    val hint: String,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+    /** The arrow keys' target: selection follows focus. */
+    val onSelectAt: (Int) -> Unit,
+)
 
 /** The cards of one Appearance axis: side by side, equal width; stacked only when the type is so large a card could not hold its words. */
 @Composable

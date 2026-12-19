@@ -209,17 +209,40 @@ object ClaudeAccountsPresentation {
     /** ClaudeAccountSyncSection, read only (settings-dialog.tsx:1241-1376). */
     data class SyncView(val rows: List<Value>, val warning: String?, val summary: String, val canRun: Boolean)
 
-    data class View(val notice: Notice?, val loading: Boolean, val cards: List<Card>, val sync: SyncView?)
+    /** sd.tsx:2203-2213: the Account sync page by the visible credential accounts (D3-54). */
+    sealed interface SyncState {
+        data object Loading : SyncState
+        data object TooFew : SyncState
+        data object Hidden : SyncState
+        data class Ready(val view: SyncView) : SyncState
+    }
+
+    const val TOO_FEW_NOTE = "Add at least two Claude accounts before configuring sync."
+
+    data class View(val notice: Notice?, val loading: Boolean, val cards: List<Card>, val syncState: SyncState) {
+        val sync: SyncView? get() = (syncState as? SyncState.Ready)?.view
+    }
+
+    /** sd.tsx:1972-1974 `visibleAccounts`: the credential accounts of the projection (provider accounts, one per id). */
+    fun visibleAccounts(accounts: List<ClaudeAccount>): List<ClaudeAccount> =
+        accounts.filter(SettingsAccountProjector::isProviderAccount).distinctBy { it.id }
+
+    fun syncState(accounts: List<ClaudeAccount>?, sync: ClaudeAccountsSync?, timeOf: (Long) -> String): SyncState {
+        if (accounts == null) return SyncState.Loading
+        val visible = visibleAccounts(accounts)
+        if (visible.size < 2) return SyncState.TooFew
+        return sync(visible, sync, timeOf)?.let { SyncState.Ready(it) } ?: SyncState.Hidden
+    }
 
     fun view(state: ClaudeAccountsState, timeOf: (Long) -> String): View {
         val fault = state.listFault
         if (fault != null) {
             val notice = if (fault is AccountsFault.Blocked) Notice(true, BLOCKED, BLOCKED_DETAIL) else Notice(false, listError(fault))
             val accounts = state.accounts.orEmpty()
-            return View(notice, loading = false, cards = cards(accounts, state.statuses), sync = sync(accounts, state.sync, timeOf))
+            return View(notice, loading = false, cards = cards(accounts, state.statuses), syncState = syncState(accounts, state.sync, timeOf))
         }
-        val accounts = state.accounts ?: return View(null, loading = true, cards = emptyList(), sync = null)
-        return View(null, loading = false, cards = cards(accounts, state.statuses), sync = sync(accounts, state.sync, timeOf))
+        val accounts = state.accounts ?: return View(null, loading = true, cards = emptyList(), syncState = SyncState.Loading)
+        return View(null, loading = false, cards = cards(accounts, state.statuses), syncState = syncState(accounts, state.sync, timeOf))
     }
 
     /** The cards, each with its id drawn when its title could pass for another card's. */

@@ -163,7 +163,10 @@ sealed interface SecurityResult<out T> {
      * Tether's owner-grade refusal: 403 `{"error":"This needs an owner sign-in …"}` (the sentence
      * changes with tether #236; it is recognised by its fixed opening, never shown as is).
      */
-    data class OwnerSignInNeeded(override val origin: String) : SecurityResult<Nothing>
+    data class OwnerSignInNeeded(override val origin: String) : SecurityResult<Nothing> {
+        /** The server's own sentence, raw (the web's requestJson shows it on a failed write); not part of equality. */
+        var message: String = ""
+    }
 
     /**
      * Tether refused with its own `{error}` sentence (400/403/404/409/429/500 JSON): the web shows
@@ -195,6 +198,25 @@ fun SecurityResult.SignedOut.withHandle(handle: SignInHandle?): SecurityResult.S
  * The panel's calls, with the paired credential. Every call names the server ([origin]) the screen
  * was drawn from; it goes only there. There is no other way to these routes from the UI.
  */
+/** One blocked address (hooks/use-sign-in-security.ts:212-222 `readLockouts`). */
+data class BlockedAddress(val ip: String, val endsAt: Long, val offences: Int)
+
+/** GET /api/auth/lockouts: [enabled] is `body.enabled !== false`; [clientIp] the status the Sign-in limits line reads, or null. */
+data class LockoutsView(val enabled: Boolean, val lockouts: List<BlockedAddress>, val clientIp: ClientIpStatus?)
+
+/** One sign-in audit row (uss.ts:231-251 `readActivity`). */
+data class SignInActivityEvent(
+    val ts: Long,
+    val event: String,
+    val result: String,
+    val method: String,
+    val ip: String,
+    val lastTs: Long? = null,
+    val ua: String? = null,
+    val reason: String? = null,
+    val count: Int? = null,
+)
+
 /** PK-3: the two sources the server accepts for a passkey add (lib/auth-audit.ts PASSKEY_ADDED_SOURCES). */
 const val PASSKEY_SOURCE_SETTINGS = "settings"
 const val PASSKEY_SOURCE_SIGNIN_OFFER = "signin_offer"
@@ -210,6 +232,18 @@ interface DeviceSecuritySource {
     suspend fun sessions(origin: String): SecurityResult<List<SecuritySession>>
     suspend fun revokeSession(origin: String, sessionId: String): SecurityResult<Unit>
     suspend fun revokeOtherSessions(origin: String): SecurityResult<SessionsRevoked>
+
+    /** D3-08 (owner-grade): the blocked addresses and the Client IP status. Nothing is sent by default. */
+    suspend fun lockouts(origin: String): SecurityResult<LockoutsView> = SecurityResult.NotSent(origin)
+
+    /** D3-08 (owner-grade): lifts the block on [ip] (`DELETE /api/auth/lockouts {"ip"}`; never `{all:true}`). */
+    suspend fun clearLockout(origin: String, ip: String): SecurityResult<Unit> = SecurityResult.NotSent(origin)
+
+    /** D3-09 (owner-grade): the last sign-in events, newest first. */
+    suspend fun activity(origin: String): SecurityResult<List<SignInActivityEvent>> = SecurityResult.NotSent(origin)
+
+    /** D3-15 (owner-grade, read-only): the disk-use report. Nothing is sent by default. */
+    suspend fun storage(origin: String): SecurityResult<StorageReport> = SecurityResult.NotSent(origin)
 
     /** T10.5: a registration challenge (the web's registerPasskey, step 1). Nothing is sent by default. */
     suspend fun passkeyRegistrationOptions(origin: String): SecurityResult<PasskeyChallenge> = SecurityResult.NotSent(origin)
@@ -240,6 +274,10 @@ interface DeviceSecuritySource {
         override suspend fun sessions(origin: String): SecurityResult<List<SecuritySession>> = none()
         override suspend fun revokeSession(origin: String, sessionId: String): SecurityResult<Unit> = none()
         override suspend fun revokeOtherSessions(origin: String): SecurityResult<SessionsRevoked> = none()
+        override suspend fun storage(origin: String): SecurityResult<StorageReport> = none()
+        override suspend fun lockouts(origin: String): SecurityResult<LockoutsView> = none()
+        override suspend fun clearLockout(origin: String, ip: String): SecurityResult<Unit> = none()
+        override suspend fun activity(origin: String): SecurityResult<List<SignInActivityEvent>> = none()
         override suspend fun passkeyRegistrationOptions(origin: String): SecurityResult<PasskeyChallenge> = none()
         override suspend fun registerPasskey(origin: String, challengeId: String, response: JsonObject, label: String, source: String): SecurityResult<Passkey> = none()
     }
@@ -250,6 +288,12 @@ interface DeviceSecuritySource {
         const val PASSKEYS_PATH = "/api/auth/passkeys"
         const val POLICY_PATH = "/api/auth/passkeys/policy"
         const val SESSIONS_PATH = "/api/auth/sessions"
+        const val STORAGE_PATH = "/api/storage"
+
+        /** The storage report lists every root, retention row and unreadable path: bigger than the other bodies. */
+        const val STORAGE_MAX_BODY_BYTES: Long = 512L * 1024L
+        const val LOCKOUTS_PATH = "/api/auth/lockouts"
+        const val ACTIVITY_PATH = "/api/auth/activity"
         const val REGISTER_OPTIONS_PATH = "/api/auth/passkeys/register/options"
         const val REGISTER_VERIFY_PATH = "/api/auth/passkeys/register/verify"
         fun devicePath(id: String) = "$DEVICES_PATH/$id"
@@ -310,6 +354,17 @@ class HttpDeviceSecurity(
     override suspend fun revokeOtherSessions(origin: String) =
         call(origin, FixedRouteHttp.Method.DELETE, DeviceSecuritySource.SESSIONS_PATH, null, DeviceSecurityJson::sessionsRevoked)
 
+    private val storageRoute = FixedRouteHttp(http, DeviceSecuritySource.STORAGE_MAX_BODY_BYTES, callTimeoutMs)
+
+    override suspend fun storage(origin: String) = callVia(storageRoute, origin, FixedRouteHttp.Method.GET, DeviceSecuritySource.STORAGE_PATH, null, StorageReportJson::report)
+
+    override suspend fun lockouts(origin: String) = call(origin, FixedRouteHttp.Method.GET, DeviceSecuritySource.LOCKOUTS_PATH, null, DeviceSecurityJson::lockouts)
+
+    override suspend fun clearLockout(origin: String, ip: String) =
+        call(origin, FixedRouteHttp.Method.DELETE, DeviceSecuritySource.LOCKOUTS_PATH, buildJsonObject { put("ip", ip) }, DeviceSecurityJson::okUnit)
+
+    override suspend fun activity(origin: String) = call(origin, FixedRouteHttp.Method.GET, DeviceSecuritySource.ACTIVITY_PATH, null, DeviceSecurityJson::activity)
+
     override suspend fun passkeyRegistrationOptions(origin: String) =
         call(origin, FixedRouteHttp.Method.POST, DeviceSecuritySource.REGISTER_OPTIONS_PATH, JsonObject(emptyMap())) { o -> PasskeyRules.challenge(o, PasskeyPurpose.Register) }
 
@@ -334,9 +389,18 @@ class HttpDeviceSecurity(
         path: String,
         body: JsonObject?,
         parse: (JsonObject) -> T?,
+    ): SecurityResult<T> = callVia(route, origin, method, path, body, parse)
+
+    private suspend fun <T> callVia(
+        via: FixedRouteHttp,
+        origin: String,
+        method: FixedRouteHttp.Method,
+        path: String,
+        body: JsonObject?,
+        parse: (JsonObject) -> T?,
     ): SecurityResult<T> {
         val a = authority()
-        val result: SecurityResult<T> = when (val out = route.call(a.files, origin, method, path, body)) {
+        val result: SecurityResult<T> = when (val out = via.call(a.files, origin, method, path, body)) {
             FixedRouteHttp.Outcome.SignedOut -> SecurityResult.SignedOut()
             FixedRouteHttp.Outcome.LocalNetworkBlocked -> SecurityResult.LocalNetworkBlocked
             is FixedRouteHttp.Outcome.OtherOrigin -> SecurityResult.NotSent(out.origin)
@@ -360,7 +424,7 @@ class HttpDeviceSecurity(
             out.code == 200 || out.code == 201 -> json?.let(parse)?.let { SecurityResult.Ok(it, out.origin, signIn) }
                 ?: SecurityResult.Unavailable(out.code, out.origin)
             out.code == 401 && out.jsonType -> SecurityResult.SignedOut(out.origin)
-            out.code == 403 && error != null && error.startsWith(DeviceSecuritySource.OWNER_REFUSAL_OPENING) -> SecurityResult.OwnerSignInNeeded(out.origin)
+            out.code == 403 && error != null && error.startsWith(DeviceSecuritySource.OWNER_REFUSAL_OPENING) -> SecurityResult.OwnerSignInNeeded(out.origin).also { it.message = error }
             out.code in REFUSAL_CODES && error != null -> SecurityResult.Refused(out.code, error, out.origin)
             else -> SecurityResult.Unavailable(out.code, out.origin)
         }
@@ -499,6 +563,43 @@ object DeviceSecurityJson {
                 actionable = id.actionable,
             )
         }
+    }
+
+    const val MAX_IP = 256
+    const val MAX_EVENT = 64
+    const val MAX_LOCKOUTS = 256
+    const val MAX_EVENTS = 200
+
+    /** uss.ts:212-229: a row needs a non-empty string `ip`; `endsAt` a number or 0; `offences` at least 1. A body without a `lockouts` array is null. */
+    fun lockouts(o: JsonObject): LockoutsView? {
+        val list = o["lockouts"] as? JsonArray ?: return null
+        val rows = list.asSequence().take(MAX_LOCKOUTS * 4).mapNotNull { e ->
+            val r = e as? JsonObject ?: return@mapNotNull null
+            val ip = string(r["ip"], MAX_IP)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            BlockedAddress(ip, time(r["endsAt"]), maxOf(1, number(r["offences"])?.takeIf { it > 0 && it < 1e9 }?.toInt() ?: 1))
+        }.take(MAX_LOCKOUTS).toList()
+        return LockoutsView(enabled = bool(o["enabled"]) != false, lockouts = rows, clientIp = ClientIpStatus.decode(o["clientIp"]))
+    }
+
+    /** uss.ts:231-251: a row needs a string `event` and a finite `ts`; the rest default as the web does. */
+    fun activity(o: JsonObject): List<SignInActivityEvent>? {
+        val list = o["events"] as? JsonArray ?: return null
+        return list.asSequence().take(MAX_EVENTS * 4).mapNotNull { e ->
+            val r = e as? JsonObject ?: return@mapNotNull null
+            val event = string(r["event"], MAX_EVENT) ?: return@mapNotNull null
+            val ts = number(r["ts"])?.toLong() ?: return@mapNotNull null
+            SignInActivityEvent(
+                ts = ts,
+                event = event,
+                result = string(r["result"], MAX_EVENT) ?: "unknown",
+                method = string(r["method"], MAX_EVENT) ?: "unknown",
+                ip = string(r["ip"], MAX_IP) ?: "unknown",
+                lastTs = number(r["lastTs"])?.toLong(),
+                ua = string(r["ua"], MAX_USER_AGENT)?.takeIf { it.isNotEmpty() },
+                reason = string(r["reason"], MAX_EVENT)?.takeIf { it.isNotEmpty() },
+                count = number(r["count"])?.takeIf { it == Math.floor(it) && it > 1 && it < 1e9 }?.toInt(),
+            )
+        }.take(MAX_EVENTS).toList()
     }
 
     fun sessionsRevoked(o: JsonObject): SessionsRevoked? = if (o.containsKey("revoked")) SessionsRevoked(count(o["revoked"])) else null

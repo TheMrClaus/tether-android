@@ -648,7 +648,7 @@ private fun RuntimeDeskDetail(input: RuntimeDeskDetailInputs) {
             }
             if (RuntimeDeskDestinations.ServerIntegrations in mountedDestinations) {
                 Box(Modifier.keepRuntimeDeskMounted(route.destination == RuntimeDeskDestinations.ServerIntegrations)) {
-                    RuntimeServerIntegrationsPanel(input.narrow, input.serverSettings, input.github, input.browser)
+                    RuntimeServerIntegrationsPanel(input.narrow, input.serverSettings, input.github, input.browser, input.devices, route.destination == RuntimeDeskDestinations.ServerIntegrations)
                 }
             }
         }

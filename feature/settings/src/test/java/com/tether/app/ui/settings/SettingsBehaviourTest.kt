@@ -18,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import com.tether.app.ui.prefs.PreferenceKeys
@@ -243,6 +246,31 @@ class SettingsBehaviourTest {
         assertEquals(null, raw[PreferenceKeys.LEGACY_THEME])
         waitSelected(SettingsPanelTags.themeMode(ThemeMode.Light))
         compose.onNodeWithTag(SettingsPanelTags.themeMode(ThemeMode.Light)).assertIsSelected()
+    }
+
+    /** D3-07 (sd.tsx:1018-1058): two sign-in rows, the selected one's tick shown, arrow keys select and wrap. */
+    @Test fun theSignInRowsShowTheTickAndTheArrowKeysWrap() {
+        show()
+        compose.waitForIdle()
+        val vector = compose.onNodeWithTag(SettingsPanelTags.loginVariant("default")).performScrollTo()
+        vector.assertIsSelected()
+        vector.assert(androidx.compose.ui.test.hasText("Vector sign-in"))
+        compose.onNodeWithTag(SettingsPanelTags.loginVariant("retro")).performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.storedFor()[PreferenceKeys.LOGIN_VARIANT] == "retro" }
+        // Down from Retro wraps to Vector, then Down again reaches Retro (selection follows focus).
+        compose.onNodeWithTag(SettingsPanelTags.loginVariant("retro")).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithTag(SettingsPanelTags.loginVariant("retro")).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitUntil(5_000) { store.storedFor()[PreferenceKeys.LOGIN_VARIANT] == "default" }
+        compose.onNodeWithTag(SettingsPanelTags.loginVariant("default")).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitUntil(5_000) { store.storedFor()[PreferenceKeys.LOGIN_VARIANT] == "retro" }
+    }
+
+    @Test fun signInArrowTargetsWrapBothWays() {
+        assertEquals(1, SignInChoiceNav.target(2, 0, Key.DirectionDown))
+        assertEquals(0, SignInChoiceNav.target(2, 1, Key.DirectionRight))
+        assertEquals(1, SignInChoiceNav.target(2, 0, Key.DirectionUp))
+        assertEquals(1, SignInChoiceNav.target(2, 0, Key.DirectionLeft))
+        assertEquals(null, SignInChoiceNav.target(2, 0, Key.Enter))
     }
 
     @Test fun aFreshInstallFollowsTheSystemAndTheDefaultSignIn() {

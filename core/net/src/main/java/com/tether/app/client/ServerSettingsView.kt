@@ -370,10 +370,34 @@ object ServerSettingsPatch {
         return dir.takeIf { view.needsHome(engine) }
     }
 
+    /**
+     * D3-48 (settings-dialog.tsx:2807-2826): the OpenCode Binary select writes only `opencodeCommand`, "" (Auto, a string) or
+     * "bundled"; "custom" is the display value of a typed command and writes nothing; the env-forced key writes nothing.
+     */
+    fun opencodeBinary(view: ServerSettingsView, next: String): JsonObject? {
+        if (view.forced(ServerSetting.OpencodeCommand)) return null
+        if (next != "" && next != OPENCODE_BUNDLED) return null
+        return patch(ServerSetting.OpencodeCommand, JsonPrimitive(next))
+    }
+
+    /** The select's value (:2809): "bundled", "custom" for any other non-empty command, "" for Auto. */
+    fun opencodeBinaryValue(command: String): String = if (command == OPENCODE_BUNDLED) OPENCODE_BUNDLED else if (command.isNotEmpty()) "custom" else ""
+
     /** Within [setting]'s server limit (UTF-8 bytes; protocol-validate.mjs `isBoundedString`). */
     fun fits(setting: ServerSetting, value: String): Boolean =
         setting.maxBytes <= 0 || value.toByteArray(Charsets.UTF_8).size <= setting.maxBytes
 }
+
+/** v147: the first protocol whose server accepts the OpenCode command "bundled" (an older one would run a binary literally named "bundled"). */
+const val OPENCODE_BUNDLED_MIN_PROTOCOL = 147
+const val OPENCODE_BUNDLED = "bundled"
+
+fun opencodeBinarySupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= OPENCODE_BUNDLED_MIN_PROTOCOL
+
+/** v178: the first protocol whose server answers `GET /api/storage` (6036a9ea). */
+const val STORAGE_REPORT_MIN_PROTOCOL = 178
+
+fun storageReportSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= STORAGE_REPORT_MIN_PROTOCOL
 
 /** v165: whether the connected server speaks Steer and the `queueSteerMode` setting (one gate with the Steer frame, [com.tether.app.protocol.helpers.QueueWait.steerSupported]). */
 fun queueSteerSupported(serverProtocol: Int?): Boolean = com.tether.app.protocol.helpers.QueueWait.steerSupported(serverProtocol)

@@ -78,7 +78,6 @@ class EngineSettingsTest {
         assertNull(claude.configDir)
         assertEquals(EngineDetection(false, null, null, null, null), v.detection(EngineCard.Codex)) // truthy, not an object
         assertNull(v.detection(EngineCard.Opencode)) // falsy: no detection
-        assertEquals(EngineDetection(false, null, null, null, null), v.detection(EngineCard.Reasonix))
         val pi = v.detection(EngineCard.Pi)!!
         assertFalse(pi.found)
         assertNull("an over-long path reads as absent", pi.configDir)
@@ -135,7 +134,7 @@ class EngineSettingsTest {
     @Test fun everyCardKeepsItsHomeAndAntigravityIsCommandOnly() {
         val homes = mapOf(
             EngineCard.Claude to ServerSetting.ClaudeHome, EngineCard.Codex to ServerSetting.CodexHome,
-            EngineCard.Opencode to ServerSetting.OpencodeHome, EngineCard.Reasonix to ServerSetting.ReasonixHome,
+            EngineCard.Opencode to ServerSetting.OpencodeHome,
             EngineCard.Pi to ServerSetting.PiHome, EngineCard.Dsh to ServerSetting.DshHome,
         )
         for ((card, home) in homes) assertEquals(card.id, home, card.home)
