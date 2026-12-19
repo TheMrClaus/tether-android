@@ -63,7 +63,8 @@ class RestartEngineController(private val client: TetherClient, private val scop
         commitTimer?.cancel(); commitTimer = null
         _held.value = null
         _pending.value = null
-        lastN = 0
+        // use-restart-dry-run.ts:21-28: the baseline is the stored reply count of the session now open, never reset to 0.
+        lastN = sessionId?.let { client.restartEngineReplies.value.bySession[it]?.n } ?: 0
     }
 
     /** `check(keep)`: one dry-run frame; a menu opening shows "checking", a panel re-check (`keep`) leaves a Ready view in place. */

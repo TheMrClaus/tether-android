@@ -165,6 +165,24 @@ class PhoneShellBehaviourTest {
         assertFalse(state.menuOpen)
     }
 
+    /** dashboard.tsx:2403: opening the `⋯` menu runs the restart dry-run check, once per opening. */
+    @Test fun openingTheSessionMenuRunsTheDryRunCheckOncePerOpening() {
+        val state = PhoneShellState()
+        var checks = 0
+        rule.setContent { ShellUnderTest(TetherSkin.StudioDark, state, ShellFixtures.idle, onMenuOpen = { checks++ }) }
+        rule.waitForIdle()
+        assertEquals("a closed menu checks nothing", 0, checks)
+        rule.onNodeWithTag(ShellTags.LinksKey).performClick()
+        rule.waitForIdle()
+        assertEquals(1, checks)
+        rule.onNodeWithTag(ShellTags.LinksKey).performClick() // closes
+        rule.waitForIdle()
+        assertEquals(1, checks)
+        rule.onNodeWithTag(ShellTags.LinksKey).performClick() // opens again
+        rule.waitForIdle()
+        assertEquals(2, checks)
+    }
+
     @Test fun backClosesThePopoverBeforeThePanel() {
         val state = PhoneShellState(telemetryOpen = true, menuOpen = true)
         show(state)

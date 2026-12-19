@@ -39,9 +39,13 @@ internal fun ComposeContentTestRule.snapBgRestart(shot: BgRestartShot, skin: Tet
     mainClock.autoAdvance = false
     val fixture = when (shot) {
         BgRestartShot.RestartForce, BgRestartShot.RestartRefused -> ComposerFixtures.busy
-        BgRestartShot.RestartItems -> ComposerFixtures.delivery(tools = 0, background = 2)
         else -> ComposerFixtures.idle
     }
+    // C6 (58-restart-C6): no turn running, plus one running spawned agent ("1 spawned agent keeps running.", restart-engine-ui.ts:163).
+    val tree = if (shot == BgRestartShot.RestartItems) fixture.tree.put(
+        "spawnedRuns",
+        com.tether.app.protocol.tree.JsArr.of(com.tether.app.protocol.tree.JsObj.of("status" to com.tether.app.protocol.tree.JsStr("running"), "origin" to com.tether.app.protocol.tree.JsStr("spawned"))),
+    ) else fixture.tree
     val dry: DryView? = when (shot) {
         BgRestartShot.RestartCalm, BgRestartShot.RestartRefused -> ready()
         BgRestartShot.RestartItems -> ready(tasks = 2, agents = 1)
@@ -73,7 +77,7 @@ internal fun ComposeContentTestRule.snapBgRestart(shot: BgRestartShot, skin: Tet
                 serverProtocol = 158,
                 persistentSessions = true,
                 controlActions = SessionControlFixtures.Recorder().actions(),
-                tree = fixture.tree,
+                tree = tree,
                 backgroundWork = work,
                 restart = if (dry != null) ComposerRestart(dry, request, { }, { true }, outcomes) else null,
             )

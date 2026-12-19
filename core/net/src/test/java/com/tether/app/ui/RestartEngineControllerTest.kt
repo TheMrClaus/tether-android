@@ -21,6 +21,8 @@ import org.junit.Test
 class RestartEngineControllerTest {
     private class Client(var sends: Boolean = true) : StubClient() {
         val frames = mutableListOf<Triple<String, Boolean, Boolean>>()
+        val replies = kotlinx.coroutines.flow.MutableStateFlow(RestartReplies())
+        override val restartEngineReplies: kotlinx.coroutines.flow.StateFlow<RestartReplies> get() = replies
         override fun restartEngine(sessionId: String, force: Boolean, dryRun: Boolean): Boolean {
             if (sends) frames += Triple(sessionId, force, dryRun)
             return sends
@@ -81,6 +83,24 @@ class RestartEngineControllerTest {
         c.setSession("s2")
         assertNull(c.dry("s1"))
         assertNull(c.pending.value)
+    }
+
+    @Test fun aStaleReplyStoredBeforeASwitchBackNeverSettlesTheNewCheck() = runTest {
+        // use-restart-dry-run.ts:21-28: the baseline is the open session's stored reply count, not 0 after a switch.
+        val (c, client) = make()
+        c.check()
+        val old = reply(1, dry = true, tasks = 2)
+        client.replies.value = old
+        c.onReplies(old)
+        assertTrue(c.dry("s1") is DryView.Ready)
+        c.setSession("s2")
+        c.setSession("s1")
+        c.check()
+        assertEquals(DryView.Checking, c.dry("s1"))
+        c.onReplies(old) // the same map again (another session's late reply re-emits it)
+        assertEquals("the old reply must not settle the new check", DryView.Checking, c.dry("s1"))
+        c.onReplies(reply(2, dry = true))
+        assertTrue(c.dry("s1") is DryView.Ready)
     }
 
     @Test fun aTurnActiveReplyRefusesAndOtherRepliesFlash() = runTest {
