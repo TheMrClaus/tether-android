@@ -216,7 +216,8 @@ class MessageFooterTest {
         rule.onNodeWithText(MESSAGE_COPIED).assertExists()
         rule.onNodeWithText("Please run the whole suite now.").performTouchInput { longClick(center) }
         var spins = 0
-        while (menu.shown == null && spins++ < 100) rule.mainClock.advanceTimeBy(50)
+        // the selection gesture finishes on its own threads: give it real time as well as frames (ta-1f4t, host load)
+        while (menu.shown == null && spins++ < 1_500) { Thread.sleep(10); rule.mainClock.advanceTimeBy(50) }
         menu.press(androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.SelectAllKey)
         rule.mainClock.advanceTimeBy(50)
         menu.press(androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.CopyKey)
