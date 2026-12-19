@@ -66,7 +66,7 @@ fun rememberBackgroundWork(vm: TetherViewModel, session: AgentSession?, state: J
             }
         }
     }
-    return remember(busy, visible, folded.states, tap) { BackgroundWorkUi(if (busy) emptyList() else visible, folded.states, tap) }
+    return remember(busy, visible, folded.states, tap) { backgroundWorkUi(busy, visible, folded.states, tap) }
 }
 
 /** background-work.tsx:162: while a turn runs (`busy`) the visible rows are none. */
