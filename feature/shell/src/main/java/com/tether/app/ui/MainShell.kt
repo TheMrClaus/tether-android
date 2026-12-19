@@ -421,6 +421,10 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val handoverState by remember(vm, session?.id) {
         session?.id?.let { vm.handoverMenuState(it) } ?: kotlinx.coroutines.flow.flowOf(null)
     }.collectAsStateWithLifecycle(initialValue = null)
+    // GH #287: the session menu's Restart row (same flow the drawer row reads).
+    val restartMenu by remember(vm, session?.id) {
+        session?.id?.let { vm.restartMenuState(it) } ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
     // A closed confirmation (Cancel, back, an auto-dismiss or the send) puts focus back on the "Session links" trigger.
     LaunchedEffect(handoverClosed) {
         if (handoverClosed > 0) {
@@ -614,6 +618,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
             )
         val headerActions = WorkspaceHeaderActions(
                 handover = handoverState,
+                restart = restartMenu?.let { com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(it.enabled, it.line) },
+                onRestartEngine = { vm.restart.openPanel() },
+                onMenuOpen = { vm.restart.check() },
                 onHandOver = {
                     session?.let { confirmHandover = HandoverDraw(it.id, com.tether.app.ui.chat.endSessionServer(consentOrigin, vm.client.serverUrl.value)) }
                 },

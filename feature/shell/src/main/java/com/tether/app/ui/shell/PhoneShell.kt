@@ -193,6 +193,8 @@ fun PhoneShell(
     // ta-coik.31: so does opening the top bar's right-hand tools menu (tapping the key moves the
     // browser's focus off the textarea, which closes its keyboard).
     PutKeyboardAwayWhile(state.menuOpen)
+    // dashboard.tsx:2403: the restart dry-run check runs once per opening of the `⋯` menu.
+    LaunchedEffect(state.menuOpen) { if (state.menuOpen) header.onMenuOpen() }
     val windowWidth = windowWidthDp()
     val topbarState = TopbarState(
         current = current,

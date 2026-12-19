@@ -184,6 +184,12 @@ data class WorkspaceHeaderActions(
     val onHandOver: () -> Unit = {},
     /** W34 (v151): the Stop handover row (no confirm). */
     val onStopHandover: () -> Unit = {},
+    /** GH #287 (dashboard.tsx:2378): the menu's "Restart engine…" row (null = no row); disabled while the dry run blocks it. */
+    val restart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow? = null,
+    /** dashboard.tsx:2363 `openRestartPanel`: the press opens the chat's confirm panel. */
+    val onRestartEngine: () -> Unit = {},
+    /** dashboard.tsx:2403 `onMenuOpen`: the dry-run check, once per opening of the `⋯` menu. */
+    val onMenuOpen: () -> Unit = {},
 )
 
 /**
