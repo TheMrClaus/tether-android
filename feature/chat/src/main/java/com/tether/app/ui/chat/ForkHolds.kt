@@ -20,7 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusable
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -69,6 +69,10 @@ private fun holdText(): TextStyle {
     )
 }
 
+/** chat-view.tsx :5361 `forkingHere`: this device's fork in flight is of THIS session (the fork's source), not another's. */
+fun forkingHereOf(state: com.tether.app.client.ForkState, sessionId: String?): Boolean =
+    sessionId != null && state.pending?.sessionId == sessionId
+
 /** W110 U2 (chat-view.tsx :5361-5368): "Forking… The new session opens when it is ready." The source's composer stays usable. */
 @Composable
 fun ForkingHold(modifier: Modifier = Modifier) {
@@ -106,7 +110,7 @@ fun ForkFailedHold(reason: String?, onForkAgain: (() -> Unit)?, forkAgainFocus: 
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(TetherIcons.GitFork, contentDescription = null, tint = t.danger, modifier = Modifier.size(15.dp))
-        Text(ForkActions.forkFailedText(reason), style = holdText(), color = t.ink, modifier = Modifier.weight(1f, fill = false))
+        Text(ForkActions.forkFailedText(reason), style = holdText(), color = t.ink, modifier = Modifier.weight(1f))
         if (onForkAgain != null) {
             val shape = RoundedCornerShape(t.css.rMd)
             Box(

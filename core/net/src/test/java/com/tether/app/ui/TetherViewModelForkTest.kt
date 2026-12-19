@@ -44,6 +44,8 @@ class TetherViewModelForkTest {
             forks += sessionId to turnId
             return answer
         }
+        val forkAgains = mutableListOf<String>()
+        override fun forkAgain(sessionId: String): Boolean { forkAgains += sessionId; return true }
         val replies = MutableSharedFlow<CreatedReply>(extraBufferCapacity = 4)
         override val createdReplies: Flow<CreatedReply> get() = replies
     }
@@ -76,5 +78,13 @@ class TetherViewModelForkTest {
         val client = Client().apply { answer = null }
         val vm = vm(client)
         assertFalse(vm.forkSession("s1", "t2"))
+    }
+
+    // L4a R2: Fork again re-arms the failed fork's OWN id (use-tether.ts :2599), never its source's.
+    @Test fun forkAgainSendsTheFailedForksOwnId() = runTest(dispatcher) {
+        val client = Client()
+        val vm = vm(client)
+        assertTrue(vm.forkAgain("the-fork"))
+        assertEquals(listOf("the-fork"), client.forkAgains)
     }
 }

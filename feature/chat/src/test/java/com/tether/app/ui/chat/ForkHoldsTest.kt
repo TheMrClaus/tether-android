@@ -69,6 +69,14 @@ class ForkHoldsTest {
         assertEquals(listOf(failed.id, failed.id), forkAgains)
     }
 
+    @Test fun theForkingHoldIsForTheSourceSessionOnly() {
+        val state = com.tether.app.client.ForkState(pending = com.tether.app.client.ForkRequest("src", "t9", "r"))
+        assertEquals(true, forkingHereOf(state, "src"))
+        assertEquals(false, forkingHereOf(state, "t9"))
+        assertEquals(false, forkingHereOf(state, "other"))
+        assertEquals(false, forkingHereOf(com.tether.app.client.ForkState(), "src"))
+    }
+
     @Test fun aServerBelow183ShowsTheBarTextWithoutTheKey() {
         show(failed, v183 = false)
         rule.onNodeWithText("This fork could not be made: engine refused").assertIsDisplayed()

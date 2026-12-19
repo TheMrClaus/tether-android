@@ -615,7 +615,7 @@ fun ChatScreen(
                 takeover = takeover,
                 browserPicks = composerPicks,
                 reply = replyChip?.let { chip -> ComposerReply(chip.excerpt) { session?.let { vm.clearReply(it.id) } } },
-                forkingHere = session != null && forkStateNow.pending?.sessionId == session.id,
+                forkingHere = forkingHereOf(forkStateNow, session?.id),
                 onForkAgain = if (session != null && com.tether.app.client.forkSupported(chatProtocol)) ({ vm.forkAgain(session.id); Unit }) else null,
             )
             },
