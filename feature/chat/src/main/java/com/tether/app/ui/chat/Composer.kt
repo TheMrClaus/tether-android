@@ -302,8 +302,13 @@ fun Composer(
     browserPicks: ComposerPicks? = null,
     /** W110 (v183 Reply): the agent message the next send answers (the well's first row); null = none. */
     reply: ComposerReply? = null,
+    /** W110 U2 (chat-view.tsx :5361): this device's fork of THIS session is in flight: the "Forking…" hold shows; the composer stays usable. */
+    forkingHere: Boolean = false,
+    /** W110 U2: Fork again for a failed fork (the key shows only with it; null on a server below 183). */
+    onForkAgain: (() -> Unit)? = null,
 ) {
     RecompositionProbe("Composer")
+    val forkAgainFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val t = LocalTetherTokens.current
     val metrics = composerMetrics()
     // ta-coik.20: the typed draft (and its cursor) survives a rotation, as a browser resize keeps the textarea.
@@ -884,6 +889,11 @@ fun Composer(
         val pickItems = browserPicks?.items.orEmpty()
         val hasPicks = pickItems.isNotEmpty()
         if (text.isEmpty() && !hasAttachments && !hasPicks) return
+        // W110 U2 (chat-view.tsx :3910-3916): a failed fork has no conversation to continue; the draft stays and focus goes to Fork again.
+        if (session.forkFailedReason != null) {
+            runCatching { forkAgainFocus.requestFocus() }
+            return
+        }
         // v53/v54: `!` command mode gets first refusal (Enter runs it in the FOREGROUND).
         if (runActions.commandMode && field.text.startsWith("!")) {
             dispatchCommand(false)
@@ -1149,6 +1159,9 @@ fun Composer(
 
                 // ta-coik.19 (chat-view.tsx 90fbb9f :3754-3768): the operator never watches an idle-looking
                 // chat while a send is unresolved.
+                // chat-view.tsx :5361-5381: the fork holds sit above the well, before the supervisor hold.
+                if (forkingHere) ForkingHold()
+                session?.forkFailedReason?.let { ForkFailedHold(it, onForkAgain, forkAgainFocus) }
                 ComposerSupervisorRow(supervisorDown)
                 ComposerSendRow(sendRows)
 

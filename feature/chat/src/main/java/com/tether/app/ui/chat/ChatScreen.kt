@@ -340,6 +340,7 @@ fun ChatScreen(
     // W110 (v183): Reply and Fork exist only at a server that speaks 183 (lib/protocol.ts :1236-1237); below it neither shows.
     val replyChips by vm.replyChips.collectAsStateWithLifecycle()
     val replyChip = session?.id?.let { replyChips[it] }?.takeIf { com.tether.app.client.messageContextSupported(chatProtocol) }
+    val forkStateNow by vm.forkState.collectAsStateWithLifecycle()
     // W110 U2 (Fork from here): the Fork key, its confirmation, and a fork's origin band + "Forked here" divider (MessageFork.kt).
     val forkChat = forkChatFor(vm, session, projection, providers, allSessions, chatProtocol, replyChip)
     val messageActions = forkChat.actions
@@ -614,6 +615,8 @@ fun ChatScreen(
                 takeover = takeover,
                 browserPicks = composerPicks,
                 reply = replyChip?.let { chip -> ComposerReply(chip.excerpt) { session?.let { vm.clearReply(it.id) } } },
+                forkingHere = session != null && forkStateNow.pending?.sessionId == session.id,
+                onForkAgain = if (session != null && com.tether.app.client.forkSupported(chatProtocol)) ({ vm.forkAgain(session.id); Unit }) else null,
             )
             },
         )

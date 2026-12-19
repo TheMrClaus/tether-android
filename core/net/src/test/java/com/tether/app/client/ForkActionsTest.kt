@@ -87,4 +87,28 @@ class ForkActionsTest {
         assertEquals("Could not fork: the server words.", ForkActions.errorText("other", "  the server\\nwords. ".replace("\\n", "\n")))
         assertEquals("Could not fork: the fork could not be created.", ForkActions.errorText(null, null))
     }
+
+    // L4a R1 (fork-actions.ts :84): the fork_failed refusal names Fork again, the key that now exists.
+    @Test fun forkFailedNamesForkAgain() {
+        assertEquals(
+            "Could not fork: the engine refused to make this fork. Use Fork again to retry it, or start a new session.",
+            ForkActions.errorText("fork_failed", null),
+        )
+    }
+
+    @Test fun theSideChatAndFailedForkSentences() {
+        assertEquals("Could not start the side chat: this engine cannot fork a conversation.", ForkActions.sideChatErrorText("fork_unsupported", null))
+        assertEquals("Could not start the side chat: boom.", ForkActions.sideChatErrorText(null, "boom."))
+        assertEquals("This fork could not be made: a b", ForkActions.forkFailedText(" a \n b "))
+        assertEquals("This fork could not be made.", ForkActions.forkFailedText(""))
+    }
+
+    // L4a S2 (chat-view.tsx :3939-3942): a Selection chip names the session it was selected in; ids ride only when BOTH are set.
+    @Test fun aSelectionChipsContextCarriesTheSourceSessionAndIdsOnlyWhenBoth() {
+        val both = ReplyChip("t1", "b1", "pick", ChipKind.Selection, sourceSessionId = "src").context("side")
+        assertEquals(com.tether.app.protocol.MessageContext("selection", "pick", "src", "t1", "b1"), both)
+        val none = ReplyChip("", "b1", "pick", ChipKind.Selection).context("side")
+        assertEquals(com.tether.app.protocol.MessageContext("selection", "pick", "side", null, null), none)
+        assertEquals("reply", ReplyChip("t1", "b1", "x").context("s").kind)
+    }
 }

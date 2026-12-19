@@ -17,13 +17,35 @@ fun messageContextSupported(serverProtocol: Int?): Boolean = serverProtocol != n
 /** Fork from here rides the same protocol bump as Reply. */
 fun forkSupported(serverProtocol: Int?): Boolean = messageContextSupported(serverProtocol)
 
-/** The composer's Reply chip: the agent message it answers ([text] is its stored text, bounded) and the one-line [excerpt]. */
-data class ReplyChip(val turnId: String, val blockId: String, val text: String) {
+/** Which kind of context a composer chip sends (reply-excerpt.ts :6; chat-view.tsx :2159, :3939-3942). */
+enum class ChipKind { Reply, Selection }
+
+/**
+ * The composer's context chip: the agent message it answers ([text] is its stored text, bounded) and the one-line [excerpt].
+ * A [ChipKind.Selection] chip (the side chat's "Asking about") may carry empty [turnId] / [blockId] (= none) and names the
+ * session it was selected in ([sourceSessionId]).
+ */
+data class ReplyChip(
+    val turnId: String,
+    val blockId: String,
+    val text: String,
+    val kind: ChipKind = ChipKind.Reply,
+    val sourceSessionId: String? = null,
+) {
     val excerpt: String get() = ReplyExcerpt.chip(text)
 
-    /** The wire context of a send from [sessionId] (chat-view.tsx f9ac19b4 :3893-3898, `kind: "reply"`). */
-    fun context(sessionId: String): MessageContext =
-        MessageContext("reply", ReplyExcerpt.contextText(text), sourceSessionId = sessionId, sourceTurnId = turnId, sourceBlockId = blockId)
+    /** The wire context of a send from [sessionId] (chat-view.tsx f9ac19b4 :3893-3898; selection: ids only when BOTH are set). */
+    fun context(sessionId: String): MessageContext = when (kind) {
+        ChipKind.Reply ->
+            MessageContext("reply", ReplyExcerpt.contextText(text), sourceSessionId = sessionId, sourceTurnId = turnId, sourceBlockId = blockId)
+        ChipKind.Selection -> {
+            val ids = turnId.isNotEmpty() && blockId.isNotEmpty()
+            MessageContext(
+                "selection", ReplyExcerpt.contextText(text), sourceSessionId = sourceSessionId ?: sessionId,
+                sourceTurnId = if (ids) turnId else null, sourceBlockId = if (ids) blockId else null,
+            )
+        }
+    }
 }
 
 object ReplyExcerpt {
