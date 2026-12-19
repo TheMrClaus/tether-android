@@ -197,6 +197,15 @@ internal sealed interface ChatItem {
         override val startsGroup: Boolean get() = true
     }
 
+    /**
+     * L5b (chat-view.tsx:4383-4394, 4575-4580): a finished background task's row, after the segment that holds its launcher
+     * (or, [residue], after every turn). Carries the row's whole immutable [model] and nothing else: an unrelated change of the
+     * tree gives an equal item, so the row does not recompose.
+     */
+    data class Task(val scope: String, val model: TaskRowModel, override val startsGroup: Boolean, val residue: Boolean = false) : ChatItem {
+        override val key: String get() = "$scope/task${if (residue) "-residue" else ""}/${model.taskId}"
+    }
+
     companion object {
         const val LOAD_EARLIER_KEY = "load-earlier"
 
@@ -317,6 +326,7 @@ internal fun buildChatItems(
     // T6.3: the cards read the tree (the typed projection's when there is none).
     val state = cardTree(projection, tree)
     val placement = placeDenials(state)
+    val taskAnchors = anchorTaskRows(state)
     val firstUserTurn by lazy(LazyThreadSafetyMode.NONE) { firstUserTurnId(state) }
     val runs by lazy(LazyThreadSafetyMode.NONE) { collectSubagentRuns(state) }
     val denialKeys = HashMap<String, Int>()
@@ -437,6 +447,11 @@ internal fun buildChatItems(
             // v179 (chat-view.tsx:4387): a compaction note follows the segment that ends on its anchor block.
             val lastId = when (segment) { is ActivitySegment.Group -> segment.blockIds.last(); is ActivitySegment.Single -> segment.blockId }
             compactionPlace.byBlock[lastId]?.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight = false, providerLabel = sessionNoticeLabel)) }
+            // L5b (chat-view.tsx:4389-4394): the finished background tasks launched in this segment, after its note, never inside a group.
+            if (taskAnchors.afterBlock.isNotEmpty()) {
+                val segmentIds = when (segment) { is ActivitySegment.Group -> segment.blockIds; is ActivitySegment.Single -> listOf(segment.blockId) }
+                segmentIds.forEach { id -> taskAnchors.afterBlock[id]?.forEach { items.add(ChatItem.Task(scope, taskRowView(it, state, residue = false), startsGroup = true)) } }
+            }
         }
         chunk.card?.let { items.add(ChatItem.Proposal(turnId, it, opens())) }
         }
@@ -470,6 +485,8 @@ internal fun buildChatItems(
     }
     errors.flush(Double.POSITIVE_INFINITY, drop = false) // errors newer than every turn (chat-view.tsx:3877)
     flushBg(Double.POSITIVE_INFINITY) // any command launched after the last turn
+    // L5b (chat-view.tsx:4575-4580): a finished task with no launcher but a summary or an output file, after every turn.
+    taskAnchors.residue.forEach { items.add(ChatItem.Task(scope, taskRowView(it, state, residue = true), startsGroup = true, residue = true)) }
     // T6.7: the `lastError` row stays as the fallback for a server before v145 (no sessionErrors), only where no entry says it (R1).
     fallbackLastError(projection.lastError, sessionErrorEntries(projection, tree))?.let { items.add(ChatItem.SessionError(scope, it)) }
     // T6.6 (chat-view.tsx:3537-3539): the session's own provider notices, one `.notices` stack.

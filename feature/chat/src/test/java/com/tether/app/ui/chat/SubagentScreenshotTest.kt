@@ -52,6 +52,9 @@ enum class SubagentShot(val id: String) {
 
     /** R10: a finished background task's record (summary + a long unbroken output path) in the run panel. */
     TaskRecord("task-record"),
+
+    /** L5b s2: a foreground run whose task was stopped: the result row carries the stop glyph (web subagent-runs.tsx:582-587). */
+    RunStopped("run-stopped"),
 }
 
 private const val CaptureAtMs = 600L
@@ -63,6 +66,7 @@ private fun runFor(shot: SubagentShot): Pair<ChatFixtures.Folded, String?> = whe
     SubagentShot.RunError -> SubagentFixtures.web to "t1::toolu_b"
     SubagentShot.Spawned -> SubagentFixtures.running to "spawn::run-1"
     SubagentShot.Thread -> SubagentFixtures.codexThread to "thread::thread-rev"
+    SubagentShot.RunStopped -> SubagentFixtures.stoppedForeground to "t1::toolu_s"
     SubagentShot.TaskRecord -> taskRecordFixture() to "t1::toolu_bg"
     else -> SubagentFixtures.activity to null
 }

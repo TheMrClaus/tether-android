@@ -166,7 +166,7 @@ class ChatBehaviourTest {
         assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("attempt 1 fails", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNode(rowLabel("Thinking, done")).performClick()
         rule.waitForIdle()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thinking"), useUnmergedTree = true).assertExists()
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thought"), useUnmergedTree = true).assertExists()
         rule.onNode(androidx.compose.ui.test.hasText("attempt 1 fails", substring = true) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()), useUnmergedTree = true).assertExists()
     }
 

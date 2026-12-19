@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -228,12 +229,12 @@ class TranscriptBidiBehaviourTest {
         rule.onNode(rowLabel("Thinking, done")).assertExists()
         rule.onNode(rowLabel("Thinking, done")).performClick()
         rule.waitForIdle()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thinking"), useUnmergedTree = true).assertExists()
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thought"), useUnmergedTree = true).assertExists()
         for (expected in listOf(
             "Heading ${tok(0x202A)}one${tok(0x202C)}", "Rename ${tok(0x202E)}gnp.exe${tok(0x202C)}", "the ${tok(0x202E)}label${tok(0x202C)}",
             "item ${tok(0x202D)}two${tok(0x202C)}", "cell ${tok(0x202B)}three${tok(0x202C)}", "quote ${tok(0x202E)}four${tok(0x202C)}",
-            "think ${tok(0x202E)}deep${tok(0x202C)}",
-        )) rule.onNodeWithText(expected, substring = true, useUnmergedTree = true).assertExists()
+            "think ${tok(0x202E)}deep${tok(0x202C)}", // the sheet's header argument and its body both carry it
+        )) rule.onAllNodesWithText(expected, substring = true, useUnmergedTree = true)[0].assertExists()
         assertNoRawOverride()
     }
 
@@ -690,7 +691,7 @@ class TranscriptBidiBehaviourTest {
     // ---- every selectable row ----------------------------------------------------------------
 
     /** The kinds that are never selectable (single-control rows): everything else must be in a walk. */
-    private val notSelectable = setOf("LoadEarlier", "ToolGroup", "BgCommand", "RestartLive")
+    private val notSelectable = setOf("LoadEarlier", "ToolGroup", "BgCommand", "RestartLive", "Task")
 
     /** ta-coik.22: the cards and notices, selectable as on the web; walked by [noSelectableCardOrNoticeDrawsRawControlsOrAForgedToken]. */
     private val cardKinds = setOf("Approval", "Question", "ProviderNotice", "Compaction", "SessionNotice", "RateLimit", "Proposal")

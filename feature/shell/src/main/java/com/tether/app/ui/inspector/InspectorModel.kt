@@ -744,8 +744,8 @@ internal fun subagentsBand(
     )
     if (runs.isEmpty() && unmatched.isEmpty()) return null
     val summary = subagentRosterSummary(runs)
-    // inspector.tsx:442-536: "N stopped" has no Android run status yet (RUN_ERROR folds it), so its count stays 0 until the run model catches up.
-    val stopped = 0
+    // inspector.tsx:452-460: "N stopped" counts the runs the roster summary reads as stopped (a stopped / killed task).
+    val stopped = summary.stopped
     val aside = listOfNotNull(
         "${summary.total + unmatched.size} total",
         if (summary.running + unmatched.size > 0) "${summary.running + unmatched.size} running" else null,

@@ -202,7 +202,8 @@ class ToolCardBehaviourTest {
         rule.onNode(rowLabel("Shell npm test, done")).assertExists()
         open("Shell npm test, done")
         // The generic card names the tool as the engine called it; no rich card draws.
-        rule.onNode(inSheet(hasText("command_execution")), useUnmergedTree = true).assertExists()
+        // the step header's meta line names the tool too, so it is in the sheet twice (header, card)
+        org.junit.Assert.assertTrue(rule.onAllNodes(inSheet(hasText("command_execution")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, rule.onAllNodesWithTag("rich-card").fetchSemanticsNodes().size)
     }
 
@@ -235,7 +236,8 @@ class ToolCardBehaviourTest {
         rule.onNode(interrupted).performClick()
         rule.waitForIdle()
         assertEquals(1, sheets())
-        rule.onNode(inSheet(hasText("interrupted")), useUnmergedTree = true).assertExists()
+        // the header meta says it too (web step-sheet.tsx:236-243), so the word is in the sheet twice
+        org.junit.Assert.assertTrue(rule.onAllNodes(inSheet(hasText("interrupted")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, rule.onAllNodes(inSheet(hasText("[Request interrupted by user for tool use]")), useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNode(inSheet(hasText("What the CLI reported"))).performClick()
         rule.waitForIdle()

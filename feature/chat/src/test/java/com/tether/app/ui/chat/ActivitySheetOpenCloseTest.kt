@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -43,7 +44,8 @@ class ActivitySheetOpenCloseTest {
         rule.onNode(shellTitle, useUnmergedTree = true).assertExists()
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasText("Shell")).assertExists()
         // The whole command (it wraps; nothing clips it) and the output are in the sheet.
-        rule.onNode(hasText(ActivityFixtures.LONG_COMMAND, substring = true) and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
+        rule.onNode(hasText(ActivityFixtures.LONG_COMMAND, substring = true) and hasAnyAncestor(isDialog()) and !hasTestTag("sheet-arg"), useUnmergedTree = true).assertExists()
+        rule.onNode(hasTestTag("sheet-arg") and hasText(ActivityFixtures.LONG_COMMAND, substring = true), useUnmergedTree = true).assertExists()
         rule.onNode(hasText("ta-a5jl: compact rows", substring = true) and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
     }
 

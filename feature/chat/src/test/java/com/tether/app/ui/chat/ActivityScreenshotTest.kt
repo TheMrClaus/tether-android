@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -58,9 +59,11 @@ private fun keyOf(fixture: ChatFixtures.Folded, toolId: String): String = "${fix
 
 /** The transcript, and over it (when [sheetKey] is set) the dimmed scrim and the sheet's surface. */
 @androidx.compose.runtime.Composable
-internal fun ActivityBoardContent(fixture: ChatFixtures.Folded, sheetKey: String?, richCodex: Boolean, showThinking: Boolean, docked: Boolean) {
+internal fun ActivityBoardContent(fixture: ChatFixtures.Folded, sheetKey: String?, richCodex: Boolean, showThinking: Boolean, docked: Boolean, openKey: String? = sheetKey) {
     val t = LocalTetherTokens.current
-    CompositionLocalProvider(LocalToolMediaLoader provides ToolFixtures.FakeLoader()) {
+    // The open sheet's row is drawn open (violet wash, ink words) as the transcript's own host does: the board hands it the key.
+    val opener = remember(openKey) { ActivityOpener { }.also { o -> o.openKeyOf = { openKey } } }
+    CompositionLocalProvider(LocalToolMediaLoader provides ToolFixtures.FakeLoader(), LocalActivityOpener provides opener) {
         Box(Modifier.fillMaxSize()) {
             ChatTranscript(
                 projection = fixture.projection,
@@ -74,7 +77,7 @@ internal fun ActivityBoardContent(fixture: ChatFixtures.Folded, sheetKey: String
             )
             val target = sheetKey?.let { activityTarget(fixture.projection, fixture.tree, it, showThinking) }
             if (target != null) {
-                Box(Modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = if (docked) Alignment.BottomCenter else Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = if (docked) Alignment.BottomCenter else Alignment.CenterEnd) {
                     ActivitySheetSurface(target, ToolRenderFlags(richCodex, richOpencode = false, showThinking = showThinking), docked = docked)
                 }
             }

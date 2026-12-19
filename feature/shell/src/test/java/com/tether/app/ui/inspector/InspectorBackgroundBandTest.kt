@@ -50,6 +50,13 @@ class InspectorBackgroundBandModelTest {
         assertNull(subagentsBand(emptyList(), null, emptyMap(), emptyList()))
     }
 
+    @Test fun theAsideCountsStoppedRunsBetweenRunningAndFailed() {
+        val one = runs.take(1).map { it.copy(status = com.tether.app.ui.chat.RUN_STOPPED) }
+        assertEquals("1 total · 1 stopped", subagentsBand(one, null, emptyMap())!!.aside)
+        val two = runs.take(2).mapIndexed { i, r -> r.copy(status = if (i == 0) com.tether.app.ui.chat.RUN_STOPPED else com.tether.app.ui.chat.RUN_ERROR) }
+        assertEquals("2 total · 1 stopped · 1 failed", subagentsBand(two, null, emptyMap())!!.aside)
+    }
+
     @Test fun theAsideCountsUnmatchedWorkWithTheRuns() {
         val plain = subagentsBand(runs, null, emptyMap())!!
         val withWork = subagentsBand(runs, null, emptyMap(), listOf(shellRow("a")))!!
@@ -100,6 +107,20 @@ class InspectorBackgroundBandUiTest {
                 }
             }
         }
+    }
+
+    @Test fun aStoppedRunShowsTheStopGlyphNotTheCheck() {
+        val runs = collectSubagentRuns(InspectorBoards.Reference.state.obj).take(2).mapIndexed { i, r -> r.copy(status = if (i == 0) com.tether.app.ui.chat.RUN_STOPPED else RUN_DONE) }
+        val model = InspectorBoards.model(InspectorBoards.session(metrics = null)).copy(subagents = subagentsBand(runs, null, emptyMap(), emptyList()))
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.Studio)) {
+                Column(Modifier.width(380.dp).verticalScroll(rememberScrollState())) {
+                    Inspector(model, null, {}, null, {}, env = { InspectorBoards.env }, work = BackgroundWorkUi(emptyList(), emptyMap()) {})
+                }
+            }
+        }
+        rule.onAllNodesWithTag("run-glyph-stopped", useUnmergedTree = true).assertCountEquals(1)
+        rule.onAllNodesWithTag("run-glyph-done", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test fun theBandIsTitledAndListsTheWorkRowWithItsStopKey() {

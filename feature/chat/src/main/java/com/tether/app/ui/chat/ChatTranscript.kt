@@ -486,6 +486,8 @@ private fun ChatTranscriptBody(
             index + leading == 0 -> 0.dp
             // ta-a5jl: an activity row abuts the row or the group header above it (the 44 dp rows are the rhythm).
             r.item.isActivityRow && host.rows.getOrNull(index - 1)?.item.let { it != null && (it.isActivityRow || it is ChatItem.ToolGroup) } -> 0.dp
+            // L5b: an anchored task row is a `.chat-turn` child (studio.css:407, gap 1rem); only the residue is a `.chat-scroll` child (:667).
+            r.item is ChatItem.Task && !r.item.residue -> spacing.turnGap
             r.item.startsGroup -> spacing.scrollGap
             r.item.tight -> t.css.spaceSm
             else -> spacing.turnGap
@@ -533,7 +535,7 @@ private fun ChatTranscriptBody(
     // ta-a5jl: the detail sheet's host: one sheet at a time, keyed "<turnId>/<blockId>", saved with the screen so it
     // survives a rotation and a process restore. [activityOpener] is what the rows call to open it.
     val openActivity = rememberSaveable { mutableStateOf<String?>(null) }
-    val activityOpener = remember { ActivityOpener { openActivity.value = it } }
+    val activityOpener = LocalActivityOpener.current ?: remember { ActivityOpener { openActivity.value = it }.also { o -> o.openKeyOf = { openActivity.value } } }
     val copyNotices = remember { CopyNotices() }
     // R8: "Ask in side chat" under a text selection, while the chat offers it (MessageActions.ask).
     val selectionAsk = LocalMessageActions.current?.ask
@@ -788,7 +790,7 @@ internal val ChatItem.selectableText: Boolean
         is ChatItem.Approval, is ChatItem.Question, is ChatItem.RateLimit,
         is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive,
         -> true
-        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand -> false
+        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task -> false
     }
 
 @Composable
@@ -846,6 +848,7 @@ private fun ChatRowContent(
             is ChatItem.BgCommand -> BackgroundCommandChip(item.command) { onOpenCommand(item.command.commandId) }
             is ChatItem.SessionError -> SessionErrorRow(item.text, item.ts, zone)
             is ChatItem.Proposal -> ProposalCard(item.proposal)
+            is ChatItem.Task -> TaskRow(item.model)
         }
     }
 }

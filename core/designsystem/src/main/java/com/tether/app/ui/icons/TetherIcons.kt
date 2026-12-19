@@ -99,6 +99,7 @@ import com.composables.icons.lucide.Monitor
 import com.composables.icons.lucide.MonitorSmartphone
 import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.Network
+import com.composables.icons.lucide.OctagonX
 import com.composables.icons.lucide.Package
 import com.composables.icons.lucide.PackageCheck
 import com.composables.icons.lucide.PanelLeft
@@ -265,6 +266,7 @@ object TetherIcons {
     val MonitorSmartphone: ImageVector get() = Lucide.MonitorSmartphone
     val Moon: ImageVector get() = Lucide.Moon
     val Network: ImageVector get() = Lucide.Network
+    val OctagonX: ImageVector get() = Lucide.OctagonX
     val Package: ImageVector get() = Lucide.Package
     val PackageCheck: ImageVector get() = Lucide.PackageCheck
     val PanelLeftClose: ImageVector get() = Lucide.PanelLeftClose
@@ -450,6 +452,7 @@ object TetherIcons {
             "MoreVertical" to EllipsisVertical,
             "MousePointerSquareDashed" to SquareDashedMousePointer,
             "Network" to Network,
+            "OctagonX" to OctagonX,
             "Package" to Package,
             "PackageCheck" to PackageCheck,
             "PanelLeftClose" to PanelLeftClose,
