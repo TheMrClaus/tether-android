@@ -41,9 +41,9 @@ class PhoneSessionBarScreenshotTest {
         )
     }
 
-    private fun snap(name: String, state: PhoneShellState = PhoneShellState(), session: com.tether.app.protocol.model.AgentSession? = needsYou, link: LinkReadout = LinkReadout.Connected, warnings: Int = 0, handover: Handover.MenuState? = null) {
+    private fun snap(name: String, state: PhoneShellState = PhoneShellState(), session: com.tether.app.protocol.model.AgentSession? = needsYou, link: LinkReadout = LinkReadout.Connected, warnings: Int = 0, handover: Handover.MenuState? = null, restart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow? = null) {
         rule.mainClock.autoAdvance = false
-        rule.setContent { ShellUnderTest(TetherSkin.Studio, state, session, slots = slots(), link = link, unseenWarnings = warnings, handover = handover) }
+        rule.setContent { ShellUnderTest(TetherSkin.Studio, state, session, slots = slots(), link = link, unseenWarnings = warnings, handover = handover, restart = restart) }
         rule.mainClock.advanceTimeBy(600)
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(
@@ -53,7 +53,8 @@ class PhoneSessionBarScreenshotTest {
     }
 
     @Test fun sessionBar() = snap("session-bar")
-    @Test fun sessionBarMenu() = snap("session-bar-menu", PhoneShellState(menuOpen = true), warnings = 3, handover = Handover.MenuState.Enabled)
+    @Test fun sessionBarMenu() = snap("session-bar-menu", PhoneShellState(menuOpen = true), warnings = 3, handover = Handover.MenuState.Enabled,
+        restart = com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks."))
     @Test fun sessionBarLinkProblem() = snap("session-bar-link-problem", link = LinkReadout.Reconnecting)
     @Test fun noSessionBar() = snap("session-bar-none", session = null, warnings = 3)
 }

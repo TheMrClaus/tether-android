@@ -85,6 +85,7 @@ fun ShellUnderTest(
     link: LinkReadout = LinkReadout.Connected,
     /** #273: the links menu's Hand over row (null: not drawn). */
     handover: com.tether.app.client.Handover.MenuState? = null,
+    restart: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow? = null,
 ) {
     TetherTheme(choiceFor(skin)) {
         CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
@@ -114,6 +115,8 @@ fun ShellUnderTest(
                     onCopyPath = { onEvent("copyPath") },
                     onCopyTetherId = { onEvent("copyId") },
                     handover = handover,
+                    restart = restart,
+                    onRestartEngine = { onEvent("restart") },
                     onHandOver = { onEvent("handover") },
                     onStopHandover = { onEvent("stop-handover") },
                 ),
