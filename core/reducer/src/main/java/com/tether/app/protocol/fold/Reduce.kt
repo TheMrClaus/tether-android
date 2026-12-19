@@ -101,6 +101,7 @@ internal fun reduceEvent(state: JsObj, event: JsObj): JsObj {
         "queued_message_updated" -> foldInteraction(state, event, type) // events.mjs:2878
         "queued_message_removed" -> foldInteraction(state, event, type) // events.mjs:2888
         "queued_message_delivered" -> foldInteraction(state, event, type) // events.ts:3819 (v155)
+        "queued_message_deferred" -> foldInteraction(state, event, type) // events.ts:4187 (v192, 134f24ae)
         // events.mjs:2899 — background_pending (a journal-only breadcrumb) and any type this
         // reducer does not know.
         // v156 (tether events.ts background_terminals_changed): not an arm above, FoldSourceChecksTest pins the label set of the vendored reference.

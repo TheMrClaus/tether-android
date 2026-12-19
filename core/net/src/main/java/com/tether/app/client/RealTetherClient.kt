@@ -4406,6 +4406,8 @@ class RealTetherClient(
             "queued_message_added" -> event.raw.str("queueId")
             // v155 (delivery L1, D-L141-6 (2)): a steered delivery is the row's acceptance — key alone, same rule.
             "queued_message_delivered" -> event.raw.str("queueId")
+            // v192 (W122 OCB-C): a steer OpenCode accepted behind a parked form is the engine's (sent once, never re-sent): same rule.
+            "queued_message_deferred" -> event.raw.str("queueId")
             else -> null
         }
         if (ackedKey != null) {

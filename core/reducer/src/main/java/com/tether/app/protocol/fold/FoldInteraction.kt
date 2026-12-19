@@ -36,7 +36,9 @@ internal fun foldInteraction(state: JsObj, event: JsObj, type: String): JsObj = 
     "queued_message_added" -> foldQueuedAdded(state, event)
     "queued_message_updated" -> foldQueuedUpdated(state, event)
     "queued_message_removed" -> foldQueuedRemoved(state, event)
-    "queued_message_delivered" -> foldQueuedDelivered(state, event) // events.ts:3819 (v155)
+    // events.ts:4207 (v192, W122 OCB-C): the delivery (or a refused one: a closed turn takes no bubble) always settles the pending entry.
+    "queued_message_delivered" -> withoutPendingSteer(foldQueuedDelivered(state, event), event["queueId"]) // events.ts:3819 (v155)
+    "queued_message_deferred" -> foldQueuedDeferred(state, event) // events.ts:4187 (v192)
     else -> state
 }
 
@@ -283,8 +285,39 @@ private fun foldQueuedDelivered(state: JsObj, event: JsObj): JsObj {
     )
 }
 
+// events.ts:4187 (134f24ae, v192 W122 OCB-C, tth-l74t): a steer OpenCode admitted behind a parked form runs in a turn that is not
+// open yet. Session-level (no turn check); a pending bubble, never a queue row. Idempotent by queueId; R2 (verify F1): a no-op when the
+// steer's `user:<turnId>:<queueId>` bubble already exists in any turn (the compaction re-emits the delivery ahead of the deferral).
+private fun foldQueuedDeferred(state: JsObj, event: JsObj): JsObj {
+    val queueId = event["queueId"] ?: JsNull
+    val prior = state["pendingSteers"] as? JsArr ?: JsArr.EMPTY
+    if (prior.any { strictEquals(it.obj?.get("queueId"), queueId) }) return state
+    val turns = state["turnsById"].obj
+    if (turns != null && turns.any { (turnId, turn) -> turn.obj?.get("blocksById").obj?.get("user:$turnId:${jsToString(queueId)}") != null }) return state
+    val attachments = event["attachments"]
+    val deferredContext = messageContextExcerptOf(event["context"])
+    val deferredFrom = peerFrom(event["from"])
+    val entry = JsObj.of("queueId" to event["queueId"], "text" to event["text"])
+        .spread(if (attachments is JsArr && attachments.isNotEmpty()) JsObj.of("attachments" to attachments) else JsObj.EMPTY)
+        .spread(if (deferredContext != null) JsObj.of("context" to deferredContext) else JsObj.EMPTY)
+        .spread(if (deferredFrom != null) JsObj.of("from" to deferredFrom) else JsObj.EMPTY)
+    val pending = prior.add(entry)
+    return state.put("pendingSteers", if (pending.size > Limits.MAX_PENDING_STEERS) pending.slice(-Limits.MAX_PENDING_STEERS) else pending)
+}
+
+// events.ts:4224 (v192): the projection without the pending steer `queueId` (same object when it names none; the key goes when the list empties).
+private fun withoutPendingSteer(state: JsObj, queueId: JsValue?): JsObj {
+    val list = state["pendingSteers"] as? JsArr ?: return state
+    if (list.none { strictEquals(it.obj?.get("queueId"), queueId) }) return state
+    val rest = list.filterKeep { !strictEquals(it.obj?.get("queueId"), queueId) }
+    return if (rest.isNotEmpty()) state.put("pendingSteers", rest) else state.remove("pendingSteers")
+}
+
 // events.mjs:2912 (79c3d37)
 private fun foldQueuedRemoved(state: JsObj, event: JsObj): JsObj {
+    // events.ts:4155 (v192, W122 OCB-C): a deferred steer OpenCode never ran leaves the pending list only (it left the queue at its own
+    // "flushed" removal), before the queue-row guard below.
+    if (event["reason"].str == "not_run") return withoutPendingSteer(state, event["queueId"])
     if (!hasQueueId(state, event["queueId"])) return state
     // v130 (S13.1-C): remember the id (bounded, deduped, newest last) so a snapshot proves it was
     // accepted even after it left the queue. `?? []`: a projection folded before v130 has no list.

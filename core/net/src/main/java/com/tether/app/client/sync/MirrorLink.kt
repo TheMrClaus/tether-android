@@ -26,7 +26,8 @@ import kotlinx.coroutines.CompletableDeferred
  * port must not be reused, although the corpus did not move. T15.8: the corpus moved to 887c222.
  */
 // L6b-1: re-vendored at web 83ac0ea5 (v191); L6b-2/L6b-3 port the remaining fold classes under this same version.
-const val REDUCER_CORPUS_SHA = "83ac0ea5f9ff911ede765567dabb9204e3eeb096"
+// AND-122 OCB-A: re-vendored at web 134f24ae (v192, REDUCER_VERSION 12: queued_message_deferred / pendingSteers, removed "not_run").
+const val REDUCER_CORPUS_SHA = "134f24aee0de9e52757ecc4c2924dd19a757d206"
 
 /**
  * delivery A4a: the fold now folds v155's `queued_message_delivered` (steered `user:<turnId>:<queueId>` block), `heldReason` and the queued attachments
@@ -38,15 +39,16 @@ const val REDUCER_CORPUS_SHA = "83ac0ea5f9ff911ede765567dabb9204e3eeb096"
  * TARGET_PROTOCOL_VERSION stays 143 until ta-d3tj.7. The bump clears the cursors of local checkpoints, which re-base from
  * the server. A change to the fold bumps this, with the corpus.
  */
-const val REDUCER_PROTOCOL_VERSION = 191
+const val REDUCER_PROTOCOL_VERSION = 192
 
 /**
  * L6b-3: the fold revision under the same corpus/protocol. L6b-1 re-vendored 83ac0ea5 with the fold still partly behind (revision 1,
  * the bare "sha/v191"); L6b-2 ported the tool block ts / endedAt, the compaction afterBlockId and the turn contentVersion
  * (revision 2); L6b-3 ported the task startedAt, the approval choice kind, the uncapped resume horizon and the replay-steer
  * queue id (revision 3), so a checkpoint folded earlier re-bases once more. A fold change bumps it (the rule above).
+ * AND-122 OCB-A: the v192 corpus is ported whole, so the revision restarts at 0 under the new sha/protocol.
  */
-const val REDUCER_FOLD_REVISION = 3
+const val REDUCER_FOLD_REVISION = 0
 val REDUCER_VERSION: String = "$REDUCER_CORPUS_SHA/v$REDUCER_PROTOCOL_VERSION/r$REDUCER_FOLD_REVISION"
 
 /**

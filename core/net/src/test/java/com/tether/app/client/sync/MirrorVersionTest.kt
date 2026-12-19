@@ -17,9 +17,10 @@ class MirrorVersionTest {
         // delivery A4a: re-vendored at tether dc1bc720 (v155, delivery L1): queued_message_delivered, heldReason, queued attachments.
         // L6b-1: re-vendored at web 83ac0ea5 (v191, REDUCER_VERSION 10): background terminals, proposals, block ts/endedAt (ported by L6b-2/3).
         // L6b-2: fold revision 2 (block ts/endedAt, compaction afterBlockId, turn contentVersion); L6b-3: revision 3 (task startedAt, choice kind, resume horizon, replay steer).
-        assertEquals("83ac0ea5f9ff911ede765567dabb9204e3eeb096/v191/r3", REDUCER_VERSION)
-        // The hello/advertised protocol stays 143 (ta-d3tj.7 bumps it last); the FOLD is v191's, so older checkpoints re-base.
-        assertEquals(191, REDUCER_PROTOCOL_VERSION)
+        // AND-122 OCB-A: re-vendored at web 134f24ae (v192, REDUCER_VERSION 12): queued_message_deferred / pendingSteers; revision back to 0.
+        assertEquals("134f24aee0de9e52757ecc4c2924dd19a757d206/v192/r0", REDUCER_VERSION)
+        // The hello/advertised protocol stays 143 (L6c ruling: TARGET 143); the FOLD is v192's, so older checkpoints re-base.
+        assertEquals(192, REDUCER_PROTOCOL_VERSION)
         assertEquals(143, TARGET_PROTOCOL_VERSION)
     }
 }

@@ -89,6 +89,25 @@ data class SessionProjection(
      */
     @Serializable(with = SkippingStringListSerializer::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER) val withdrawnQueueIds: List<String> = emptyList(),
+    /**
+     * v192 (W122 OCB-C, protocol-schema-w4 pendingSteers): steers OpenCode accepted behind a parked approval or question and has not
+     * run yet, oldest first (the server keeps the newest 50). Never a queue row; the transcript shows each as a waiting user bubble.
+     * Absent = empty. A malformed entry is skipped ([PendingSteerListSerializer]).
+     */
+    @Serializable(with = PendingSteerListSerializer::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val pendingSteers: List<PendingSteer> = emptyList(),
+)
+
+/** v192: one `SessionProjection.pendingSteers` entry, the display fields of the deferred steer (the sent `engineText` never lands here). */
+@Serializable
+data class PendingSteer(
+    val queueId: String,
+    val text: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val attachments: List<AttachmentMeta>? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val context: MessageContextExcerpt? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val from: MessageSource? = null,
+    @Serializable(with = com.tether.app.protocol.NullOnBadNumberSerializer::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val ts: Long? = null,
 )
 
 /**

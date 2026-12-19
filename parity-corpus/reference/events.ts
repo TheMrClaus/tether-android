@@ -159,7 +159,7 @@ const TURN_INTERRUPT_SOURCE_SET = new Set(TURN_INTERRUPT_SOURCES);
 export const MAX_TURN_INTERRUPTED_NOTICES = 100;
 
 /** The reducer's cache key for boot summaries (engines/boot-summary.ts). A disk-cache key, never a wire version: bump it with any change to this module (2: the error-surface change to the reducer; 3: v183 forkAnchor and message context), which tests/events-purity-source-scan.test.mjs enforces by digest. */
-export const REDUCER_VERSION = 10; // 10: tth-axpy r2 (a Codex 0.167+ rollout opens a replay turn on its item_completed UserMessage prompt; a later one in that turn is a steer, whose replay-steer: id stays out of removedQueueIds); 9: PAR2 LC8 (Claude system/compact_boundary -> context_compacted); 8: w118d (a limit reset of any distance offers the resume, no five-hour cap); 7: tth-xux (queued_message_added folds held/heldReason); 6: tth-bscv (identity guard tool half: projectedToolIds) and tth-f21e batch fold (createProjectionFold; same projection, pinned by tests/projection-fold.test.mjs); 5: w7 (tth-7ekr.20 replay-N DSH ids, tth-7ekr.18 turn contentVersion); 4: W110 V1 peer `from` on a steered delivery
+export const REDUCER_VERSION = 12; // 12: W122 OCB-C R2 (queued_message_deferred is a no-op once the steer's delivered bubble exists: replay is order-independent across the compaction); 11: W122 OCB-C (queued_message_deferred / pendingSteers, queued_message_removed "not_run", delivered clears the pending entry); 10: tth-axpy r2 (a Codex 0.167+ rollout opens a replay turn on its item_completed UserMessage prompt; a later one in that turn is a steer, whose replay-steer: id stays out of removedQueueIds); 9: PAR2 LC8 (Claude system/compact_boundary -> context_compacted); 8: w118d (a limit reset of any distance offers the resume, no five-hour cap); 7: tth-xux (queued_message_added folds held/heldReason); 6: tth-bscv (identity guard tool half: projectedToolIds) and tth-f21e batch fold (createProjectionFold; same projection, pinned by tests/projection-fold.test.mjs); 5: w7 (tth-7ekr.20 replay-N DSH ids, tth-7ekr.18 turn contentVersion); 4: W110 V1 peer `from` on a steered delivery
 
 // The single 1.x -> 2.0 opencode tool-name table (pure data + pure functions; shared with the live adapter/renderers).
 import { canonicalOpencodeToolName, isOpencodeSubagentTool } from "../lib/opencode-tool-names.ts";
@@ -947,7 +947,7 @@ export function initialSessionState({ tetherSessionId, provider, cwd, nativeSess
     // fails in ~1.7s until the operator logs in again. Mirrors rateLimitResume's
     // lifecycle: SET when a turn is classified auth-expired (the `cause` field on
     // that turn's `error`/`turn_end`, stamped at emission by the engine — see
-    // lib/claude-auth-expiry.mjs), CLEARED by the next OK-outcome turn_end on
+    // lib/claude-auth-expiry.ts), CLEARED by the next OK-outcome turn_end on
     // this session (a turn that completed proves the credentials work again).
     // Null until one is classified.
     accountAuth: null,
@@ -2781,7 +2781,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       // v88 (issue #102): a Claude SESSION-limit turn error ("You've hit your
       // session limit · resets 12:50am (Europe/Madrid)") — the per-session
       // window, which the SDK does NOT push as a structured rate_limit_event.
-      // The classifier (lib/claude-session-limit.mjs, server-side only) parses
+      // The classifier (lib/claude-session-limit.ts, server-side only) parses
       // the reset from the prose; this fold turns that parsed instant into the
       // SAME durable resume choice as a rejected subscription/usage limit, so
       // scheduling, dismissal, durability, and firing need no second machine.
@@ -3910,7 +3910,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
 
     case "error": {
       // v91 (issue #106): `cause` is the engine's emission-time classification of
-      // the error prose ("auth_expired" — see lib/claude-auth-expiry.mjs — or, v99
+      // the error prose ("auth_expired" — see lib/claude-auth-expiry.ts — or, v99
       // issue #125, "usage_limit" — see lib/codex-usage-limit.ts). "auth_expired"
       // is a SESSION fact (the account is logged out, not this turn), so it also
       // latches onto state.accountAuth — including for a turnId:null error, which
@@ -4151,6 +4151,8 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
     }
 
     case "queued_message_removed": {
+      // v192 (W122 OCB-C): a deferred steer OpenCode never ran leaves the pending list only (it left the queue at its own "flushed" removal).
+      if (event.reason === "not_run") return withoutPendingSteer(state, event.queueId);
       // Remove a queued message — by the user (cancel) OR by the flush path (the
       // message is leaving the queue to become a turn). A no-op if already gone.
       if (!state.queuedMessages.some((m) => m.queueId === event.queueId)) return state;
@@ -4182,7 +4184,53 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
       };
     }
 
-    case "queued_message_delivered": {
+    case "queued_message_deferred": {
+      // v192 (W122 OCB-C, tth-l74t): a steer admitted behind a parked OpenCode form runs in a turn that is not open yet. Session-level (no turn
+      // check); a pending bubble, never a queue row. Idempotent by queueId (a replay or a second delivery of the frame is the same state).
+      if ((state.pendingSteers ?? []).some((p) => p.queueId === event.queueId)) return state;
+      // R2 (verify F1): order-independent with the delivery. The compaction re-emits a delivered bubble in its turn's leading group, AHEAD of the
+      // deferred event, so a file-order fold sees delivered first: a steer whose bubble already exists is not pending (never a false "not run").
+      if (Object.entries(state.turnsById).some(([turnId, turn]) => turn.blocksById[`user:${turnId}:${event.queueId}`] !== undefined)) return state;
+      const deferredContext = messageContextExcerptOf(event.context);
+      const deferredFrom = peerFrom(event.from);
+      const entry = {
+        queueId: event.queueId,
+        text: event.text,
+        ...(Array.isArray(event.attachments) && event.attachments.length ? { attachments: event.attachments } : {}),
+        ...(deferredContext ? { context: deferredContext } : {}),
+        ...(deferredFrom ? { from: deferredFrom } : {}),
+      };
+      const pending = [...(state.pendingSteers ?? []), entry];
+      return { ...state, pendingSteers: pending.length > MAX_PENDING_STEERS ? pending.slice(-MAX_PENDING_STEERS) : pending };
+    }
+
+    case "queued_message_delivered":
+      // v192 (W122 OCB-C): the delivery (or a refused one: a closed turn takes no bubble) always settles the pending entry of its queueId.
+      return withoutPendingSteer(foldQueuedMessageDelivered(state, event), event.queueId);
+
+    // background_pending stays a journal-only reduce()-NO-OP (falls through to
+    // default): it's the transition breadcrumb the boot reconciler reads to DERIVE
+    // background_interrupted, never surfaced directly. Keeping it a no-op is also
+    // what lets a pre-step-6 journal replay cleanly.
+    default:
+      return state;
+  }
+}
+
+/** v192 (W122 OCB-C): the session-level pending steer list's bound (oldest dropped). */
+export const MAX_PENDING_STEERS = 50;
+
+/** v192: the projection without the pending steer `queueId` (same object when it names none; the key is dropped when the list empties). */
+function withoutPendingSteer(state: Readonly<SessionProjection>, queueId: string): SessionProjection {
+  const list = state.pendingSteers;
+  if (!list || !list.some((p) => p.queueId === queueId)) return state as SessionProjection;
+  const rest = list.filter((p) => p.queueId !== queueId);
+  const { pendingSteers: _dropped, ...without } = state;
+  void _dropped;
+  return (rest.length > 0 ? { ...without, pendingSteers: rest } : without) as SessionProjection;
+}
+
+function foldQueuedMessageDelivered(state: Readonly<SessionProjection>, event: Extract<ReducerInput, { type: "queued_message_delivered" }>): SessionProjection {
       // v155 (delivery L1, D-L141-6 (2)): a queued message was steered into the RUNNING turn. Unlike the other queued_message_*
       // arms this one belongs to a turn, so a closed or non-current turn takes nothing (a late/replayed delivery for a turn that
       // already ended must not grow a finished turn; the row's own queued_message_removed already settled the queue).
@@ -4222,15 +4270,6 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
         queuedMessages: rowPresent ? afterTurn.queuedMessages.filter((m) => m.queueId !== event.queueId) : afterTurn.queuedMessages,
         removedQueueIds: removed.length > MAX_REMOVED_QUEUE_IDS ? removed.slice(-MAX_REMOVED_QUEUE_IDS) : removed,
       };
-    }
-
-    // background_pending stays a journal-only reduce()-NO-OP (falls through to
-    // default): it's the transition breadcrumb the boot reconciler reads to DERIVE
-    // background_interrupted, never surfaced directly. Keeping it a no-op is also
-    // what lets a pre-step-6 journal replay cleanly.
-    default:
-      return state;
-  }
 }
 
 // --------------------------------------------------------------------------

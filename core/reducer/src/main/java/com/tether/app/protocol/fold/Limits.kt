@@ -154,6 +154,9 @@ object Limits {
     // events.mjs:967 (79c3d37) — v130 (S13.1-C): how many removed queueIds the projection retains.
     const val MAX_REMOVED_QUEUE_IDS = 50
 
+    // events.ts:4221 (134f24ae, v192 W122 OCB-C): the session-level pendingSteers bound (oldest dropped).
+    const val MAX_PENDING_STEERS = 50
+
     // events.ts:1089 (#256): bound on SessionProjection.sessionErrors (newest kept).
     const val MAX_SESSION_ERRORS = 20
 
