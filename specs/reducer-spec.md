@@ -26,7 +26,7 @@ Every event is `{ type: string, turnId: string | null, ...payload }` plus journa
 TURN_OUTCOMES = ok | cancelled | error | outcome_unknown
 SESSION_STATUS = ready | active | waiting | exited   // reducer NEVER produces "exited"
 RATE_LIMIT_RESUME_DELAY_MS = 120000
-RATE_LIMIT_RESUME_MAX_HORIZON_MS = 18000000
+// no resume horizon cap since events.ts REDUCER_VERSION 8 (a reset of any distance is offered)
 ```
 
 Projection limits: approvalChoices 8, approvalChoiceIdChars 128, paths 64, planSteps 100, modelReroutes 20, reviews 50, compactions 50, providerNotices 50, mcpServers 128, idChars 200, labelChars 200, proseChars 2000, commandChars 16000, diffChars 256000, pathChars 4096. TODO: items 100, textChars 2000. MAX_WARNINGS = 50.

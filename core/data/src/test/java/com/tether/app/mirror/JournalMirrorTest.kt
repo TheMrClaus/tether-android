@@ -323,8 +323,8 @@ class JournalMirrorTest {
         m.checkpoint(origin, "local", 11, state("folded"))
         m.flush()
         assertEquals(mapOf("local" to 11L), m.bind(origin)!!.cursors)
-        // The fold moved (L6b-2 revision bump): the old checkpoint's cursor goes, once.
-        fx.restart(version = "sha/v191/r2")
+        // The fold moved (L6b-3 revision bump): the old checkpoint's cursor goes, once.
+        fx.restart(version = "sha/v191/r3")
         assertEquals(emptyMap<String, Long>(), m.bind(origin)!!.cursors)
         // The re-based session records a fresh cursor under the new version ...
         m.recordState(origin, "local", 20, null, state(), emptySet())
@@ -332,7 +332,7 @@ class JournalMirrorTest {
         m.checkpoint(origin, "local", 21, state("folded2"))
         m.flush()
         // ... and a second start at the same version keeps it (no repeated re-base).
-        fx.restart(version = "sha/v191/r2")
+        fx.restart(version = "sha/v191/r3")
         assertEquals(mapOf("local" to 21L), m.bind(origin)!!.cursors)
     }
 

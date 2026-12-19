@@ -71,6 +71,21 @@ add("r1-task-reopen-and-dedupe", "task_started reopens a terminal record; a term
   { type: "task_started", turnId: null, taskId: "k3", toolUseId: "tu4" },
 ]);
 
+// L6b-3: F (a duplicate task_started keeps the first start; a ts-less start stamps nothing; a reopen takes its own) and
+// L (a replay-steer: delivery adds nothing to removedQueueIds; a normal one does). Generated at 83ac0ea5.
+add("l6b3-task-start-stamp-and-replay-steer", "task startedAt: first start kept, reopen restamps, unstamped start stamps nothing; replay-steer delivery stays out of removedQueueIds", [
+  { type: "task_started", turnId: null, taskId: "a1" },
+  { type: "task_started", turnId: null, taskId: "a1" }, // duplicate while running: startedAt stays the first
+  { type: "task_completed", turnId: null, taskId: "a1", status: "completed" },
+  { type: "task_started", turnId: null, taskId: "a1" }, // reopen: a new run, its own start
+  { type: "task_started", turnId: null, taskId: "a2", unstamped: true }, // no ts: no startedAt
+  { type: "task_started", turnId: null, taskId: "a2" }, // first stamped sight after an unstamped one stamps now
+  turnStart("t1"),
+  { type: "queued_message_added", turnId: null, queueId: "q1", text: "queued" },
+  { type: "queued_message_delivered", turnId: "t1", queueId: "replay-steer:t1:1", text: "replayed steer", via: "steer" },
+  { type: "queued_message_delivered", turnId: "t1", queueId: "q1", text: "queued", via: "steer" },
+]);
+
 add("r1-queue-held-peer-withdrawn", "queued held set/cleared/left, peer + handover sender fields (bounded), withdrawn vs flushed removal and the flushed-then-requeued id", [
   { type: "queued_message_added", turnId: null, queueId: "q1", text: "hello", origin: "operator" },
   { type: "queued_message_updated", turnId: null, queueId: "q1", text: "hello edited", held: true },

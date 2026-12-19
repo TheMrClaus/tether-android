@@ -181,6 +181,18 @@ class NoticeModelTest {
     }
 
     @Test
+    fun anInlineCompactionNamesTheSessionsEngineLikeTheWeb() {
+        // ta-l7c3: web codex-rich-renderers.tsx:398 reads `${providerLabel} condensed ...`, the inline row's label is
+        // noticeProviderLabel(session.provider) (chat-view.tsx:4268); L6b-2 made opencode's live compaction anchor after the last block.
+        val f = NoticeFixtures.unanchoredCompaction
+        fun inline(provider: String) = items(f.copy(projection = f.projection.copy(provider = provider))).filterIsInstance<ChatItem.Compaction>().single()
+        assertEquals("opencode", inline("opencode").providerLabel)
+        assertEquals("opencode condensed earlier context to continue this turn.", compactionSentence(inline("opencode").providerLabel))
+        assertEquals("Pi condensed earlier context to continue this turn.", compactionSentence(inline("pi").providerLabel))
+        assertEquals("Codex condensed earlier context to continue this turn.", compactionSentence(inline("codex").providerLabel))
+    }
+
+    @Test
     fun sessionTailLabelMatchesTheWeb() {
         // lib/provider-notice-label.ts:5-15 (antigravity :11, tether 15f74ecd): any codex is "Codex" (rich or not), an unknown id is "Agent".
         val want = mapOf(

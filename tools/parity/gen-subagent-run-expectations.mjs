@@ -22,7 +22,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const repo = path.resolve(here, "../..");
 const load = (file) => import(pathToFileURL(file).href);
 
-const model = await load(path.join(root, "components/subagent-run-model.mjs"));
+const model = await load(path.join(root, fs.existsSync(path.join(root, "components/subagent-run-model.ts")) ? "components/subagent-run-model.ts" : "components/subagent-run-model.mjs"));
 
 function slice(source, name) {
   const start = source.search(new RegExp(`^(export )?function ${name}\\b`, "m"));

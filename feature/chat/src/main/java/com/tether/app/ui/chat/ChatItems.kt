@@ -155,7 +155,7 @@ internal sealed interface ChatItem {
     }
 
     /** T6.6: a Codex turn's "Context compacted" record. */
-    data class Compaction(val scope: String, val turnId: String, val compaction: CompactionView, override val startsGroup: Boolean, override val tight: Boolean) : ChatItem {
+    data class Compaction(val scope: String, val turnId: String, val compaction: CompactionView, override val startsGroup: Boolean, override val tight: Boolean, val providerLabel: String = "Codex") : ChatItem {
         override val key: String get() = "$scope/$turnId/compaction/${compaction.itemId}"
     }
 
@@ -428,7 +428,7 @@ internal fun buildChatItems(
             } } while (false)
             // v179 (chat-view.tsx:4387): a compaction note follows the segment that ends on its anchor block.
             val lastId = when (segment) { is ActivitySegment.Group -> segment.blockIds.last(); is ActivitySegment.Single -> segment.blockId }
-            compactionPlace.byBlock[lastId]?.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight = false)) }
+            compactionPlace.byBlock[lastId]?.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight = false, providerLabel = sessionNoticeLabel)) }
         }
         chunk.card?.let { items.add(ChatItem.Proposal(turnId, it, opens())) }
         }
@@ -442,7 +442,7 @@ internal fun buildChatItems(
             }
             reviews(turnObj).forEach { items.add(ChatItem.TurnReview(turnId, it, opens(), tight())) }
             // T6.6: `CodexNotices` (compactions first, then the turn's provider notices), same stack.
-            compactionPlace.trailing.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight())) }
+            compactionPlace.trailing.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight(), providerLabel = "Codex")) }
             providerNotices(turnObj["providerNotices"], "Codex", handoverV151).forEach { items.add(ChatItem.ProviderNotice(scope, turnId, it, opens(), tight())) }
         } else if (turnNoticeLabel != null && turnObj != null) {
             // issue #179 (chat-view.tsx:3438, 3751-3768): Claude / opencode / Pi / Reasonix turn notices, one `.notices` stack.

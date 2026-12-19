@@ -50,7 +50,6 @@ object Vocab {
     const val BLOCK_TOOL = "tool"
 
     const val RATE_LIMIT_RESUME_DELAY_MS = 120_000L
-    const val RATE_LIMIT_RESUME_MAX_HORIZON_MS = 18_000_000L
 }
 
 @Serializable

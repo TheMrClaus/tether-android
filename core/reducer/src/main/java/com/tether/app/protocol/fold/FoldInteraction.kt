@@ -270,6 +270,8 @@ private fun foldQueuedDelivered(state: JsObj, event: JsObj): JsObj {
         }
     }
     val queueId = event["queueId"] ?: JsNull
+    // events.ts:4213 (L): a steer replayed from a native transcript never was a queue row; its synthetic id stays out of removedQueueIds.
+    if (queueId.str?.startsWith(Limits.REPLAY_STEER_QUEUE_PREFIX) == true) return afterTurn
     val priorRemoved = afterTurn["removedQueueIds"].let { if (it == null || it is JsNull) JsArr.EMPTY else it.arr!! }
     val alreadyRemoved = priorRemoved.any { strictEquals(it, queueId) }
     val rowPresent = afterTurn["queuedMessages"].arr!!.any { strictEquals(it.obj?.get("queueId"), queueId) }
@@ -452,12 +454,16 @@ internal fun normalizeApprovalChoices(choices: JsValue?): JsArr? {
         val description = boundedDisplayText(record?.get("description"), limits.proseChars)
         val grant = record?.get("permissionGrant").str
         val permissionGrant = if (grant == "exact" || grant == "subset") grant else null
+        // events.ts:1513 (H): the choice's polarity, only the two known words.
+        val kindWord = record?.get("kind").str
+        val kind = if (kindWord == "allow" || kindWord == "deny") kindWord else null
         normalized.add(
             JsObj.of(
                 "choiceId" to js(choiceId),
                 "label" to js(label),
                 "description" to jsOrUndefined(description),
                 "permissionGrant" to jsOrUndefined(permissionGrant),
+                "kind" to jsOrUndefined(kind),
             ),
         )
     }
@@ -524,7 +530,7 @@ internal fun offerRateLimitResume(state: JsObj, resetsAt: JsValue?, limitType: J
     if (stampedNow == null || !isFiniteNumber(resetsAt) || resetsAt.num!! <= 0) return null
     val reset = resetsAt.num!!
     val horizon = reset - stampedNow.value
-    if (!(horizon > 0 && horizon <= Limits.RATE_LIMIT_RESUME_MAX_HORIZON_MS)) return null
+    if (!(horizon > 0)) return null
     if (strictEquals(state["rateLimitResume"].obj?.get("resetsAt"), resetsAt)) return null
     return JsObj.of(
         "status" to js("awaiting_choice"),

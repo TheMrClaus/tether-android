@@ -121,15 +121,19 @@ private fun foldTaskStarted(state: JsObj, event: JsObj): JsObj {
         "taskType" to jsOrUndefined(boundedDisplayText(event["taskType"], labelChars)),
         "subagentType" to jsOrUndefined(boundedDisplayText(event["subagentType"], labelChars)),
     )
+    // events.ts:3083-3097 (F): the start is stamped ONLY from a finite journal `ts` (never a local clock); the first
+    // start of a run is kept (a duplicate task_started while it runs does not move it), a reopen takes its own.
+    val startedTs = nonNegativeFiniteNumber(event["ts"])
+    val stamped = if (startedTs == null) patch else patch.put("startedAt", startedTs)
     // events.ts:2766-2772 (GH #264(d) F1): a task_started that follows a terminal record of the SAME id
     // is a later run (a resumed background agent), so it reopens the record instead of folding into it.
     val tasks = state["backgroundTasks"].arr!!
     val index = tasks.indexOfFirst { strictEquals(it.obj?.get("taskId"), JsStr(taskId)) }
     val existing = if (index == -1) null else tasks[index].obj
     if (existing != null && isTerminalTask(existing["status"])) {
-        return state.put("backgroundTasks", tasks.set(index, reopenBackgroundTask(existing, patch)))
+        return state.put("backgroundTasks", tasks.set(index, reopenBackgroundTask(existing, stamped)))
     }
-    return foldBackgroundTask(state, taskId, patch)
+    return foldBackgroundTask(state, taskId, if (startedTs == null || existing?.get("startedAt") != null) patch else stamped)
 }
 
 // events.ts:2346 reopenBackgroundTask: the launcher join survives; everything the finished run reported is dropped.

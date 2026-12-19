@@ -106,6 +106,7 @@ private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 private fun RunStatusIcon(status: String, size: Dp, tint: Color) {
     when (status) {
         RUN_RUNNING -> SpinningIcon(TetherIcons.Loader, tint = tint, size = size)
+        RUN_STOPPED -> Icon(TetherIcons.CircleStop, contentDescription = null, tint = tint, modifier = Modifier.size(size))
         RUN_ERROR -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = tint, modifier = Modifier.size(size))
         else -> Icon(TetherIcons.Check, contentDescription = null, tint = tint, modifier = Modifier.size(size))
     }

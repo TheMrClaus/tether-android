@@ -30,8 +30,8 @@ class ReducerR1FoldCasesTest(private val caseName: String) {
         fun cases(): List<Array<Any>> = dir.listFiles { f -> f.name.endsWith(".json") }!!.map { arrayOf<Any>(it.name.removeSuffix(".json")) }.sortedBy { it[0] as String }
     }
 
-    /** L6b-1: cases the fold does not yet match at 83ac0ea5 (class F, background task `startedAt`; L6b-3 empties this set). */
-    private val expectedRed = setOf("r1-task-reopen-and-dedupe")
+    /** L6b-3: empty. The cases the fold did not yet match at 83ac0ea5 (class F) are ported; a case that cannot be made green is a finding, never listed here. */
+    private val expectedRed = emptySet<String>()
 
     @Test
     fun foldsLikeTheWebReduce() {
@@ -64,7 +64,7 @@ class ReducerR1FoldCasesTest(private val caseName: String) {
     fun theSetOfCasesIsTheGeneratedOne() {
         assertEquals(
             listOf(
-                "r1-pi-dialog-notice-replace", "r1-queue-held-peer-withdrawn", "r1-session-errors", "r1-session-errors-cap",
+                "l6b3-task-start-stamp-and-replay-steer", "r1-pi-dialog-notice-replace", "r1-queue-held-peer-withdrawn", "r1-session-errors", "r1-session-errors-cap",
                 "r1-spawned-run-summary", "r1-task-reopen-and-dedupe", "r1-user-message-from",
             ),
             cases().map { it[0] as String },

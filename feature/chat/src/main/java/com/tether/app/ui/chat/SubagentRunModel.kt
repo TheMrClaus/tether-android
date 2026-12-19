@@ -30,6 +30,8 @@ import kotlin.math.floor
  */
 
 const val RUN_RUNNING = "running"
+/** tth-m5ve (H.3, subagent-run-model.ts:34): work ended from outside the run (a stopped / killed task, an interrupted run); not a failure. */
+const val RUN_STOPPED = "stopped"
 const val RUN_ERROR = "error"
 const val RUN_DONE = "done"
 
@@ -101,6 +103,7 @@ data class SubagentRun(
 data class SubagentRosterSummary(
     val total: Int,
     val running: Int,
+    val stopped: Int,
     val errored: Int,
     val done: Int,
     val tokens: Double?,
@@ -190,7 +193,7 @@ private fun lifecycleStatus(lifecycle: List<String>): String? {
         when (kind) {
             "started", "interacted" -> status = RUN_RUNNING
             "completed" -> status = RUN_DONE
-            "interrupted" -> status = RUN_ERROR
+            "interrupted" -> status = RUN_STOPPED
         }
     }
     return status
@@ -218,7 +221,8 @@ private fun deriveRunStatus(block: JsObj, task: JsObj?): String {
     if (task != null) {
         return when (str(task["status"])) {
             "completed" -> RUN_DONE
-            "failed", "stopped", "killed" -> RUN_ERROR
+            "stopped", "killed" -> RUN_STOPPED
+            "failed" -> RUN_ERROR
             else -> RUN_RUNNING
         }
     }
@@ -388,6 +392,7 @@ private fun withSpawnedRuns(topLevel: List<SubagentRun>, state: JsObj, turnOrder
 private fun spawnedRunStatus(status: String?): String = when (status) {
     "running" -> RUN_RUNNING
     "finished" -> RUN_DONE
+    "stopped", "interrupted" -> RUN_STOPPED
     else -> RUN_ERROR
 }
 
@@ -640,15 +645,16 @@ fun subagentRosterSummary(runs: List<SubagentRun>): SubagentRosterSummary {
     var tokens: Double? = null
     var measured = 0
     var running = 0
+    var stopped = 0
     var errored = 0
     for (run in runs) {
-        if (run.status == RUN_RUNNING) running++ else if (run.status == RUN_ERROR) errored++
+        if (run.status == RUN_RUNNING) running++ else if (run.status == RUN_STOPPED) stopped++ else if (run.status == RUN_ERROR) errored++
         run.totalTokens?.let {
             tokens = (tokens ?: 0.0) + it
             measured++
         }
     }
-    return SubagentRosterSummary(runs.size, running, errored, runs.size - running - errored, tokens, measured, measured < runs.size)
+    return SubagentRosterSummary(runs.size, running, stopped, errored, runs.size - running - stopped - errored, tokens, measured, measured < runs.size)
 }
 
 /** The entries of one run's thread in arrival order; thinking only when shown and non-empty. */
@@ -657,7 +663,7 @@ internal fun subagentRunEntries(run: SubagentRun?, showThinking: Boolean): List<
 
 // --- Labels (subagent-runs.tsx) --------------------------------------------------------------
 
-val STATUS_TEXT = mapOf(RUN_RUNNING to "running", RUN_ERROR to "error", RUN_DONE to "done")
+val STATUS_TEXT = mapOf(RUN_RUNNING to "running", RUN_STOPPED to "stopped", RUN_ERROR to "error", RUN_DONE to "done")
 internal const val UNCONFIRMED_STATUS_TEXT = "running (unconfirmed)"
 
 /** `statusLabel`: an unconfirmed running run says so in words (never by colour or icon alone). */
@@ -707,10 +713,12 @@ internal fun runTabMeta(run: SubagentRun): String = when {
 
 internal fun stepsLabel(steps: Int): String = "$steps step${if (steps == 1) "" else "s"}"
 
-/** The roster head's summary: "2 running · 1 failed · 12K tok" (only the parts that apply). */
+/** The roster head's summary: "2 running · 1 stopped · 1 failed · 12K tok" (only the parts that apply; subagent-runs.tsx:303-309). */
 internal fun rosterSummaryText(summary: SubagentRosterSummary, compact: (Double) -> String): String = buildString {
     if (summary.running > 0) append("${summary.running} running")
-    if (summary.running > 0 && (summary.errored > 0 || summary.tokens != null)) append(" · ")
+    if (summary.running > 0 && (summary.stopped > 0 || summary.errored > 0 || summary.tokens != null)) append(" · ")
+    if (summary.stopped > 0) append("${summary.stopped} stopped")
+    if (summary.stopped > 0 && (summary.errored > 0 || summary.tokens != null)) append(" · ")
     if (summary.errored > 0) append("${summary.errored} failed")
     if (summary.errored > 0 && summary.tokens != null) append(" · ")
     summary.tokens?.let { append("${compact(it)} tok") }
