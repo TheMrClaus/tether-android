@@ -45,8 +45,8 @@ fun ComposeContentTestRule.snapTask(shot: TaskShot, skin: TetherSkin, dir: Strin
     if (shot.press) {
         // The semantics click: a touch on the first key does not reach its click under Robolectric (see TaskSheetTest).
         onNodeWithTag("task-copy-summary", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        // No waitForIdle here: it lets the clock run on and the 1.5 s Check would already be gone.
         mainClock.advanceTimeBy(300)
-        waitForIdle()
     }
     onNodeWithTag(WellTag).captureRoboImage(
         "src/test/screenshots/$dir/${skin.id}-$size.png",
