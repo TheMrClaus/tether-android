@@ -836,7 +836,7 @@ private fun TaskRecord(run: SubagentRun) {
     val type = LocalTetherTypography.current
     Column(
         Modifier.fillMaxWidth().dashedBorder(t.line, t.radiusMd).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceMd)
-            .semantics { contentDescription = "Background task record" }.testTag(SubagentTags.TaskRecord),
+            .semantics { contentDescription = "Background task record" }.testTag("task-record"),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
         run.taskSummary?.let { Text(proseText("Task summary · $it"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }

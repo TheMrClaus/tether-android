@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -9,7 +10,11 @@ import com.tether.app.protocol.helpers.BackgroundWork
 import com.tether.app.protocol.helpers.BackgroundWorkRow
 import com.tether.app.protocol.helpers.BgStopState
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.protocol.helpers.RestartEngineUi
+import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
+import com.tether.app.protocol.tree.arr
+import com.tether.app.protocol.tree.obj
 import com.tether.app.protocol.tree.str
 import com.tether.app.ui.TetherViewModel
 
@@ -72,4 +77,39 @@ internal fun backgroundRowsOf(session: AgentSession?, state: JsObj?, persistent:
     if (session == null || session.readOnly || !BackgroundWork.stopBackgroundFrameSupported(protocol)) return emptyList()
     val titles = runs.filter { it.source == RunSource.SPAWNED }.associate { it.runId.removePrefix("spawn::") to it.title }
     return BackgroundWork.rows(state, session.provider, session.engineGeneration, persistent, session.handedOffTo, session.handoverStageCode, titles)
+}
+
+/** R5/R7/R9: the restart controller's views for one screen, wired OUT of ChatScreen's body (the compiler's heap). */
+@Immutable
+class RestartWiring(val restart: ComposerRestart, val live: Boolean?)
+
+@Composable
+fun rememberRestartWiring(vm: TetherViewModel, session: AgentSession?, tree: JsObj?, onRestoreRestartFocus: () -> Unit): RestartWiring {
+    val sessionId = session?.id
+    val held by vm.restart.held.collectAsStateWithLifecycle()
+    val request by vm.restart.request.collectAsStateWithLifecycle()
+    val composerRestart = remember(vm, sessionId, held, request, onRestoreRestartFocus) {
+        ComposerRestart(
+            dry = held?.takeIf { it.sessionId == sessionId }?.view,
+            request = request,
+            check = { keep -> vm.restart.check(keep) },
+            commit = { force -> vm.restart.commit(force) },
+            outcomes = vm.restart.outcomes,
+            restoreFocus = onRestoreRestartFocus,
+        )
+    }
+    // R9: the `engine_restarted` notice count going up ends the live row.
+    val notices = remember(tree) {
+        (tree?.get("providerNotices").arr ?: JsArr.EMPTY).count { it.obj?.get("code").str == RestartEngineUi.RESTART_NOTICE_CODE }
+    }
+    LaunchedEffect(sessionId, notices) { sessionId?.let { vm.restart.onNoticeCount(it, notices) } }
+    return RestartWiring(composerRestart, null)
+}
+
+/** R9: a pending restart commit's force flag for this session (the transcript's live row); null = none. */
+@Composable
+fun rememberRestartLive(vm: TetherViewModel, session: AgentSession?): Boolean? {
+    val sessionId = session?.id
+    val pending by vm.restart.pending.collectAsStateWithLifecycle()
+    return pending?.takeIf { it.sessionId == sessionId }?.force
 }

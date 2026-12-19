@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import com.tether.app.protocol.tree.str
@@ -1217,7 +1218,7 @@ internal const val RESTART_LIVE_TAG = "restart-live"
 /** `.chat-activity-spinner`: a 1.5dp ring, open top, one turn per 720 ms (static under reduced motion). */
 @Composable
 internal fun SpinningRing(color: Color, size: androidx.compose.ui.unit.Dp) {
-    val reduced = com.tether.app.ui.components.LocalReducedMotion.current
+    val reduced = com.tether.app.ui.theme.LocalReducedMotion.current
     val angle = if (reduced) 0f else {
         val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "restart-ring")
         transition.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(720, easing = androidx.compose.animation.core.LinearEasing)), label = "angle").value
@@ -1229,7 +1230,7 @@ internal fun SpinningRing(color: Color, size: androidx.compose.ui.unit.Dp) {
 }
 
 /** R5/R7/R9: what the composer's Restart panel reads and does, wired by the screen from [com.tether.app.ui.RestartEngineController]. */
-internal class ComposerRestart(
+class ComposerRestart(
     val dry: RestartEngineUi.DryView?,
     /** The nonce a menu press bumps (a value seen at first composition is not a request). */
     val request: Int,
