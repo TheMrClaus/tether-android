@@ -149,6 +149,7 @@ internal fun SessionBlock(session: PhoneSessionBar, modifier: Modifier = Modifie
 internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    NoIntrinsics {
     FlowRow(
         Modifier
             .fillMaxWidth()
@@ -159,6 +160,7 @@ internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit)
         verticalArrangement = Arrangement.spacedBy(6.4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content.readouts() }
+    }
     Text(
         "SESSION",
         color = t.faint,
@@ -178,4 +180,33 @@ internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit)
         )
     }
     MenuSeparator()
+}
+
+/**
+ * The menu's column is sized `IntrinsicSize.Max`, and the real readouts hold the statusline, a BoxWithConstraints
+ * (a SubcomposeLayout), which throws IllegalStateException on any intrinsic measurement: that crashed the `⋯` key on
+ * every session with a reading. The readouts take no part in the width the rows decide (0 intrinsic), then fill it.
+ */
+@Composable
+private fun NoIntrinsics(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content = content, measurePolicy = NoIntrinsicsPolicy)
+}
+
+private object NoIntrinsicsPolicy : androidx.compose.ui.layout.MeasurePolicy {
+    override fun androidx.compose.ui.layout.MeasureScope.measure(
+        measurables: List<androidx.compose.ui.layout.Measurable>,
+        constraints: androidx.compose.ui.unit.Constraints,
+    ): androidx.compose.ui.layout.MeasureResult {
+        val placeables = measurables.map { it.measure(constraints) }
+        val w = placeables.maxOfOrNull { it.width } ?: constraints.minWidth
+        val h = placeables.sumOf { it.height }
+        return layout(w.coerceIn(constraints.minWidth, constraints.maxWidth), h.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            placeables.forEach { it.placeRelative(0, y); y += it.height }
+        }
+    }
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(m: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int) = 0
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(m: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int) = 0
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(m: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int) = 0
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(m: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int) = 0
 }
