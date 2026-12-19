@@ -107,6 +107,9 @@ enum class SettingsShot(
     AdvancedAuthEnv("settings-advanced-auth-env", SettingsTab.Advanced, server = ServerShot.AuthEnv, github = GitHubShot.Fresh, own = true),
     AdvancedAuthUnset("settings-advanced-auth-unset", SettingsTab.Advanced, server = ServerShot.AuthUnset, github = GitHubShot.Fresh, own = true),
     AdvancedAuthSaved("settings-advanced-auth-saved", SettingsTab.Advanced, server = ServerShot.AuthSaved, github = GitHubShot.Fresh, own = true),
+    AdvancedAuthClientIpCustom("settings-advanced-auth-client-ip-custom", SettingsTab.Advanced, server = ServerShot.ClientIpCustom, github = GitHubShot.Fresh, own = true),
+    AdvancedAuthClientIpWarning("settings-advanced-auth-client-ip-warning", SettingsTab.Advanced, server = ServerShot.ClientIpWarning, github = GitHubShot.Fresh, own = true),
+    AdvancedAuthClientIpForced("settings-advanced-auth-client-ip-forced", SettingsTab.Advanced, server = ServerShot.ClientIpForced, github = GitHubShot.Fresh, own = true),
     AdvancedLocked("settings-advanced-locked", SettingsTab.Advanced, server = ServerShot.Locked, github = GitHubShot.Fresh),
     AdvancedLifecycle("settings-advanced-lifecycle", SettingsTab.Advanced, server = ServerShot.Lifecycle, github = GitHubShot.Fresh),
     AdvancedDefaults("settings-advanced-defaults", SettingsTab.Advanced, server = ServerShot.Defaults, github = GitHubShot.Fresh),
@@ -312,6 +315,12 @@ enum class ServerShot(val scrollTo: String? = null) {
     AuthUnset(ServerSettingsTags.section("auth")),
     /** v144: each write just succeeded: the password's saved line and the token's caption + line. */
     AuthSaved(ServerSettingsTags.section("auth")),
+    /** L7c: the Client IP source row (scrolled to it) with "Something else" chosen: the Header name row appears. */
+    ClientIpCustom(ServerSettingsTags.row(ServerSetting.ClientIpSource)),
+    /** L7c: nginx chosen (the code span in the description), the proxy not sending the visitor's address: the warning with its fix open. */
+    ClientIpWarning(ServerSettingsTags.row(ServerSetting.ClientIpSource)),
+    /** L7c: the source pinned by the environment (TETHER_CLIENT_IP_SOURCE): the lock and "Managed by environment.". */
+    ClientIpForced(ServerSettingsTags.row(ServerSetting.ClientIpSource)),
     Locked,
     Lifecycle(ServerSettingsTags.section("lifecycle")),
     Defaults(ServerSettingsTags.section("defaults")),
@@ -356,6 +365,19 @@ enum class ServerShot(val scrollTo: String? = null) {
                 saved[ServerSetting.Password] = SecretSaved.PasswordChanged
                 saved[ServerSetting.ProxyToken] = SecretSaved.TokenSaved
             },
+        )
+        ClientIpCustom -> ServerFixtures.binding(
+            view = ServerFixtures.view(ServerFixtures.settingsJson(overrides = mapOf("clientIpSource" to "custom", "clientIpHeader" to "x-real-ip", "clientIpSourceConfirmed" to true, "clientIpStatus" to ServerFixtures.clientIpStatus(mode = "custom", perVisitor = true, statusText = "Sign-in limits: per visitor (proxy)")))),
+            writer = NeverWrites,
+        )
+        ClientIpWarning -> ServerFixtures.binding(
+            view = ServerFixtures.view(ServerFixtures.settingsJson(overrides = mapOf("clientIpSource" to "nginx", "clientIpSourceConfirmed" to true, "clientIpStatus" to ServerFixtures.clientIpStatus(mode = "nginx", perVisitor = false, warning = "no_visitor_address")))),
+            writer = NeverWrites,
+            clientIpFocus = 1,
+        )
+        ClientIpForced -> ServerFixtures.binding(
+            view = ServerFixtures.view(ServerFixtures.settingsJson(overrides = mapOf("clientIpSource" to "nginx")), envForced = mapOf("stateDir" to true, "clientIpSource" to true)),
+            writer = NeverWrites,
         )
         Locked -> ServerFixtures.binding(
             view = ServerFixtures.view(envForced = mapOf("host" to true, "port" to true, "password" to true, "stateDir" to true, "workspaceRoot" to true)),

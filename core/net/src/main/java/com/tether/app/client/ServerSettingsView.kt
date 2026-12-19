@@ -105,6 +105,11 @@ enum class ServerSetting(val key: String, val kind: SettingKind, val maxBytes: I
     /** v153 (#277 part 2): the launch command's log file; its last lines are appended to a Claude startup-failure error. "" / null clears (web settings-dialog.tsx:2872). */
     ClaudeWrapperLogPath("claudeWrapperLogPath", SettingKind.Runs, maxBytes = 4096),
     ShareHostConfig("shareHostConfig", SettingKind.Toggle),
+
+    /** v145 (#258, web settings-dialog.tsx:336-382): where the server reads each visitor's address for sign-in limits; owner-grade server-side. */
+    ClientIpSource("clientIpSource", SettingKind.Choice),
+    /** The header the source "custom" reads; stored trimmed and lowercased by the server (never JSON null: the validator refuses a non-string). */
+    ClientIpHeader("clientIpHeader", SettingKind.Text),
 }
 
 /**
@@ -176,6 +181,15 @@ class ServerSettingsView private constructor(
         is JsonPrimitive -> if (v.isString) v.content.isNotEmpty() else v.booleanOrNull ?: (v.doubleOrNull?.let { it != 0.0 && !it.isNaN() } ?: false)
         else -> true
     }
+
+    /** `settings.clientIpStatus` (read-only, never written back), decoded tolerantly: null when absent or malformed. */
+    val clientIpStatus: ClientIpStatus? by lazy { ClientIpStatus.decode(raw["clientIpStatus"]) }
+
+    /**
+     * settings-dialog.tsx:345: the Client IP rows are read-only when the environment pins the key OR TETHER_TRUSTED_PROXY
+     * overrides the saved choice (`clientIpStatus.override`): the server would accept the write, the web disables it, so does the app.
+     */
+    fun clientIpLocked(setting: ServerSetting): Boolean = forced(setting) || clientIpStatus?.override == true
 
     /** Whether the server sent [setting] at all (web: `"key" in settings`); a key absent from an older server draws no row. */
     fun has(setting: ServerSetting): Boolean = raw.containsKey(setting.key)
@@ -278,6 +292,32 @@ object ServerSettingsPatch {
     fun toggle(view: ServerSettingsView, setting: ServerSetting): JsonObject? {
         if (!plain(setting) || view.forced(setting)) return null
         return patch(setting, JsonPrimitive(!view.toggle(setting)))
+    }
+
+    /**
+     * settings-dialog.tsx:347-352 `answer` for the Client IP source select: `{clientIpSource: v}` plus `clientIpSourceConfirmed: true`
+     * unless [value] is "custom" and the stored header is blank (still a question, so `{clientIpSource:"custom"}` alone). Null when locked or unchanged.
+     */
+    fun clientIpSource(view: ServerSettingsView, value: String): JsonObject? {
+        val current = view.choice(ServerSetting.ClientIpSource).ifEmpty { "auto" }
+        if (view.clientIpLocked(ServerSetting.ClientIpSource) || value == current) return null
+        val complete = value != "custom" || view.text(ServerSetting.ClientIpHeader).trim().isNotEmpty()
+        return JsonObject(buildMap {
+            put(ServerSetting.ClientIpSource.key, JsonPrimitive(value))
+            if (complete) put("clientIpSourceConfirmed", JsonPrimitive(true))
+        })
+    }
+
+    /**
+     * settings-dialog.tsx:366-373: the "Header name" commit, sent as typed (the server trims and lowercases; no client regex). A blank-free value
+     * also confirms; the empty field is `{clientIpHeader: ""}`, NEVER null (lw.ts:274-276 refuses a non-string). Null when locked or unchanged.
+     */
+    fun clientIpHeader(view: ServerSettingsView, typed: String, shown: String): JsonObject? {
+        if (view.clientIpLocked(ServerSetting.ClientIpHeader) || typed == shown) return null
+        return JsonObject(buildMap {
+            put(ServerSetting.ClientIpHeader.key, JsonPrimitive(typed))
+            if (typed.trim().isNotEmpty()) put("clientIpSourceConfirmed", JsonPrimitive(true))
+        })
     }
 
     /** ServerSelectRow (:274): `{ [field]: next === "" ? null : next }`, when it is another option. */

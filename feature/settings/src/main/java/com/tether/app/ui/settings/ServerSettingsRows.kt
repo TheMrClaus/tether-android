@@ -483,7 +483,7 @@ internal class NoCopyToolbar(private val delegate: TextToolbar) : TextToolbar {
 }
 
 /** The control's width: the row's on a phone, the web's 288dp cap beside the text. */
-private fun Modifier.serverInputWidth(narrow: Boolean): Modifier = if (narrow) fillMaxWidth() else widthIn(max = 288.dp).fillMaxWidth()
+internal fun Modifier.serverInputWidth(narrow: Boolean): Modifier = if (narrow) fillMaxWidth() else widthIn(max = 288.dp).fillMaxWidth()
 
 /** ServerTextRow (settings-dialog.tsx:114-162), not a secret. The field holds the value cleaned of hidden characters (the edit-field rule). */
 @Composable

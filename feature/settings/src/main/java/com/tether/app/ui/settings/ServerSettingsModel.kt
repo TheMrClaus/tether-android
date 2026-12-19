@@ -63,6 +63,8 @@ data class ServerSettingsBinding(
     val onPasswordChanged: () -> Unit = {},
     /** v165: the CONNECTED SERVER's protocol; the "Messages sent during a turn" row is drawn only at 165 or above. */
     val serverProtocol: Int? = null,
+    /** #258: raised by the Overview's "See how to fix it"; above 0 the Client IP row is brought into view and its fix line opens (reset to 0 on leaving Settings). */
+    val clientIpFocus: Int = 0,
 ) {
     /** v144: send the open credential dialog's write to the server this binding was drawn from. */
     fun submitSecret() {

@@ -104,6 +104,6 @@ class ServerSettingsModelTest {
         val engines = com.tether.app.client.EngineCard.entries.flatMap { listOfNotNull(it.home, it.command, it.launch) } +
             listOf(ServerSetting.HeadlessModes, ServerSetting.ClaudeWrapperLogPath, HostConfigRows.shareHostConfig.setting)
         // A7: MessageInterruptMode stays in the enum (an old server reply still decodes) but has no row.
-        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode).toSet())
+        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode + listOf(ServerSetting.ClientIpSource, ServerSetting.ClientIpHeader)).toSet())
     }
 }

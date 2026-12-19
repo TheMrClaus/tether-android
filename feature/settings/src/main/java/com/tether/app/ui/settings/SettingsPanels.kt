@@ -423,6 +423,7 @@ private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBind
             SettingsSection(AdvancedRows.AUTH, AnnotatedString(AdvancedRows.AUTH_CAPTION), narrow, modifier = Modifier.testTag(ServerSettingsTags.section("auth"))) {
                 ServerSecretRow(AdvancedRows.password, view, binding, narrow)
                 ServerSecretRow(AdvancedRows.proxyToken, view, binding, narrow)
+                ClientIpSourceRows(view, binding, narrow)
             }
             SettingsSection(AdvancedRows.STORAGE, AnnotatedString(AdvancedRows.STORAGE_CAPTION), narrow, modifier = Modifier.testTag(ServerSettingsTags.section("storage"))) {
                 ServerTextRow(AdvancedRows.stateDir, view, binding, narrow)

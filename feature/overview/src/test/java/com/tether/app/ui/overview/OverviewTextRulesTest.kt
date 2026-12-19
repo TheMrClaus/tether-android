@@ -120,7 +120,7 @@ class OverviewTextRulesTest {
         openSelect("Provider")
         val shown = shown()
         // The request detail is multi-line code on purpose: its line break stays, the RLO is a token.
-        val (details, rest) = shown.partition { it.replace("\u2060\u200B", "").startsWith("cd /x") }
+        val (details, rest) = shown.partition { it.replace("\u2060\u200B", "").startsWith("\$ cd /x") }
         assertTrue("the request detail is drawn: $shown", details.isNotEmpty())
         for (d in details) {
             assertFalse("detail keeps no raw bidi: $d", raw(d, lineBreaks = false))
@@ -139,7 +139,7 @@ class OverviewTextRulesTest {
         assertTrue("provider filter label: $shown", shown.any { it == "Evil AI" })
         assertTrue("status detail: $shown", shown.any { it == "Approve thisnow" || it == "Approve this now" })
         assertTrue("excerpt: $shown", shown.any { it == "said this that" })
-        assertTrue("pending summary: $shown", shown.any { it == "Run rm -rf now" })
+        // The pending entry's one preview line is the command (drawn above); its summary shows only when there is no command.
         assertTrue("activity line: $shown", shown.any { it == "text x y" })
         assertTrue("activity row speaks the workspace as code: $shown", shown.any { it.contains(", in workspace te\u2060⟨U+200B⟩ther") })
     }
@@ -170,7 +170,7 @@ class OverviewTextRulesTest {
     private fun agesFor(createdAt: Long): List<String> {
         val pend = listOf(OverviewPending("s-a", "r-a", "question", createdAt = createdAt, title = "ta", summary = "sa"))
         render(f.populated.copy(data = f.populated.data!!.copy(pending = OverviewPendingPanel(pend, 1, 0))))
-        return shown().filter { it.startsWith("waiting ") && !it.startsWith("waiting for ") }
+        return shown().filter { it.contains(", waiting ") }.map { "waiting " + it.substringAfter(", waiting ") }
     }
 
     @Test fun aZeroCreatedAtShowsNoAgeLikeTheWeb() {
@@ -219,9 +219,9 @@ class OverviewTextRulesTest {
         assertEquals("pageSizeMax cards", 48, tagged("overview-card:"))
         assertEquals("pendingItems", 20, tagged("overview-review-pending:"))
         val shown = shown().map { it.replace("\u2060\u200B", "") }
-        val details = shown.filter { it.startsWith("cd /x") }
+        val details = shown.filter { it.startsWith("\$ cd /x") }
         assertEquals(20, details.size)
-        assertTrue("detail cut to detailChars: ${details[0].length}", details.all { it.length == OverviewPresentation.DETAIL_CHARS && it.endsWith("…") })
+        assertTrue("detail cut to detailChars: ${details[0].length}", details.all { it.length == OverviewPresentation.DETAIL_CHARS + 2 && it.endsWith("…") })
         val excerpts = shown.filter { it.startsWith("Bash: ") }
         assertTrue("excerpt cut to excerptChars", excerpts.isNotEmpty() && excerpts.all { it.length == OverviewPresentation.EXCERPT_CHARS && it.endsWith("…") })
         assertTrue("workspace and branch cut to labelChars", shown.filter { it.startsWith("wqqq") || it.startsWith("brrr") }.all { it.length == OverviewPresentation.LABEL_CHARS })

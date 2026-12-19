@@ -2,6 +2,7 @@ package com.tether.app.ui.overview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,13 +28,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -109,6 +113,12 @@ object OverviewTags {
     fun reviewPending(sessionId: String, requestId: String) = "overview-review-pending:$sessionId:$requestId"
     fun activityRow(id: String) = "overview-activity-row:$id"
     fun tab(tab: StatusTab) = "overview-tab:${tab.key}"
+    fun waitChip(sessionId: String, requestId: String) = "overview-wait-chip:$sessionId:$requestId"
+    fun pendingPreview(sessionId: String, requestId: String) = "overview-pending-preview:$sessionId:$requestId"
+    fun tabCount(tab: StatusTab) = "overview-tab-count:${tab.key}"
+    const val Title = "overview-title"
+    const val Counts = "overview-counts"
+    const val PendingHeading = "overview-pending-heading"
 }
 
 /**
@@ -169,6 +179,8 @@ fun OverviewScreen(
     // does not list every one of its requests (the banner's item cap cut it).
     val cards = OverviewPresentation.cardsWithoutBannerCovered(allCards, data?.pending)
     val bannerCovered = allCards.size - cards.size
+    val focusScope = rememberCoroutineScope()
+    val focus = remember { OverviewFocus(focusScope) }
 
     // `.page { background: var(--mineral) }`.
     BoxWithConstraints(modifier.fillMaxSize().background(t.mineral).testTag(OverviewTags.Root)) {
@@ -186,15 +198,21 @@ fun OverviewScreen(
             verticalArrangement = Arrangement.spacedBy(if (narrow) 16.dp else 20.dp),
         ) {
             var filtersOpen by rememberSaveable { mutableStateOf(false) }
-            Header(
-                countsLine = counts?.let { OverviewPresentation.countsLine(it, offline) } ?: OverviewPresentation.countsLine(null, offline),
-                choice = choice,
-                narrow = narrow,
-                filtersOpen = filtersOpen,
-                onToggleFilters = { filtersOpen = !filtersOpen },
-            )
-            if (filtersOpen) FilterPanel(state, choice, onChoice, narrow)
-            StatusChips(state, choice, onChoice)
+            // `.head` (a 9.6dp gap on a phone): the title row, then the status strip, then (when open) the Filters panel;
+            // the 16dp page gap only separates this block from the sections below it (overview.module.css:1023-1024, 1039).
+            Column(verticalArrangement = Arrangement.spacedBy(9.6.dp)) {
+                Header(
+                    counts = counts,
+                    offline = offline,
+                    choice = choice,
+                    narrow = narrow,
+                    filtersOpen = filtersOpen,
+                    onToggleFilters = { filtersOpen = !filtersOpen },
+                    titleFocus = focus.title,
+                )
+                StatusChips(state, choice, onChoice)
+                if (filtersOpen) FilterPanel(state, choice, onChoice, narrow)
+            }
             if (offline && data != null) StaleNote(state.updatedAt, now)
 
             PendingPanel(
@@ -203,6 +221,9 @@ fun OverviewScreen(
                 filtered = choice.filtered,
                 onReview = actions.onReviewRequest,
                 onShowOutside = { onChoice(choice.copy(workspace = null, provider = null)) },
+                identityOf = { id -> allCards.firstOrNull { it.sessionId == id } },
+                actions = actions,
+                focus = focus,
             )
 
             // `.cardsArea` (its "Sessions" heading is visually hidden on the web; each card title is a heading here).
@@ -239,62 +260,77 @@ fun OverviewScreen(
 // ── Header ──────────────────────────────────────────────────────────────────
 
 /**
- * m03: "Overview" + the counts line on the left, one "Filters" control (and New session) on the
- * right. The Workspace / Provider selects live behind Filters ([FilterPanel]); a filter in force
- * says so on the control ("Filters · 1").
+ * overview.tsx:224-262 + overview.module.css:40-78: on a phone the title and its counts line are ONE column (the counts 4.8dp
+ * under the title) beside the one "Filters" control. The counts are units that never break inside; the "waiting for you" unit is
+ * amber and bold while it is above 0; "N active workspaces" shows from 768dp only. The Workspace / Provider selects live behind
+ * Filters ([FilterPanel]); a filter in force says so on the control ("Filters · 1").
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(
-    countsLine: List<String>,
+    counts: com.tether.app.protocol.model.OverviewCounts?,
+    offline: Boolean,
     choice: OverviewChoice,
     narrow: Boolean,
     filtersOpen: Boolean,
     onToggleFilters: () -> Unit,
+    titleFocus: androidx.compose.ui.focus.FocusRequester,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val active = listOfNotNull(choice.workspace, choice.provider).size
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val parts = OverviewPresentation.countsParts(counts, offline, wide = !narrow)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.6.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.8.dp)) {
             Text(
                 "Overview",
                 style = css(type.ui, if (narrow) 1.75f else 2.25f, 780, trackingEm = -0.04f, lineHeight = 1.1f),
                 color = t.white,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            TetherKey(
-                onClick = onToggleFilters,
-                classes = KeyClasses.ButtonSecondary,
-                label = if (active > 0) "Filters · $active" else "Filters",
-                contentDescription = if (active > 0) "Filters, $active in force" else "Filters",
                 modifier = Modifier
-                    .testTag(OverviewTags.Filters)
-                    .semantics { stateDescription = if (filtersOpen) "Expanded" else "Collapsed" },
-                trailing = {
-                    Icon(
-                        if (filtersOpen) TetherIcons.ChevronUp else TetherIcons.ChevronDown,
-                        contentDescription = null,
-                        tint = t.ink,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
+                    .testTag(OverviewTags.Title)
+                    .focusRequester(titleFocus)
+                    .focusable()
+                    .semantics { heading() },
             )
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FlowRow(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.2.dp),
+                Modifier.testTag(OverviewTags.Counts),
+                horizontalArrangement = Arrangement.spacedBy(3.2.dp),
+                verticalArrangement = Arrangement.spacedBy(7.2.dp),
             ) {
-                val style = css(type.ui, if (narrow) 0.9f else 1f, 400).copy(fontFeatureSettings = "tnum")
-                countsLine.forEachIndexed { index, part ->
-                    if (index > 0) Text("·", style = style, color = t.faint, modifier = Modifier.clearAndSetSemantics { })
-                    Text(part, style = style, color = t.muted)
+                val style = css(type.ui, if (narrow) 0.9f else 0.92f, 400).copy(fontFeatureSettings = "tnum")
+                parts.forEachIndexed { index, part ->
+                    // Each unit is unbreakable: its "· " lead and its words wrap together.
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        if (index > 0 && counts != null) Text("· ", style = style, color = t.faint, modifier = Modifier.clearAndSetSemantics { })
+                        Text(
+                            part.text,
+                            style = if (part.waiting) style.copy(fontWeight = FontWeight(700)) else style,
+                            color = if (part.waiting) t.attentionInk else t.muted,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
-                if (choice.filtered && countsLine.size > 1) Text("(filtered)", style = css(type.ui, 0.85f, 400), color = t.faint)
+                if (choice.filtered && counts != null) Text("(filtered)", style = css(type.ui, 0.85f, 400), color = t.faint)
             }
         }
+        TetherKey(
+            onClick = onToggleFilters,
+            classes = KeyClasses.ButtonSecondary,
+            label = if (active > 0) "Filters · $active" else "Filters",
+            contentDescription = if (active > 0) "Filters, $active in force" else "Filters",
+            modifier = Modifier
+                .testTag(OverviewTags.Filters)
+                .semantics { stateDescription = if (filtersOpen) "Expanded" else "Collapsed" },
+            trailing = {
+                Icon(
+                    if (filtersOpen) TetherIcons.ChevronUp else TetherIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = t.ink,
+                    modifier = Modifier.size(15.dp),
+                )
+            },
+        )
     }
 }
 
@@ -361,47 +397,58 @@ private fun FilterPanel(state: OverviewClientState, choice: OverviewChoice, onCh
 }
 
 /**
- * m03 `.statusTabs`: separate chips on ONE line, scrolling sideways when they do not fit, never
- * wrapping (the chip row is exactly one chip tall at any font scale). A pressed-state group
- * (aria-pressed), the selection carried by the outline and weight too.
+ * overview.module.css:131-176 + overview.tsx:250-267: the status tabs are ONE bordered strip (1dp line, `radiusSm`, graphite,
+ * 3.2dp padding, 2.4dp gaps) inside the page padding, on one line that scrolls sideways instead of wrapping. A tab is 44dp tall,
+ * borderless, sans 600; the pressed one is violet on a violet wash (750). Its count is a separate mono pill, shown once counts exist.
  */
 @Composable
 private fun StatusChips(state: OverviewClientState, choice: OverviewChoice, onChoice: (OverviewChoice) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Row(
+    Box(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .cssSurface(RoundedCornerShape(t.radiusSm), t.graphite, CssBorder(1.dp, t.line))
             .testTag(OverviewTags.StatusChips)
             .semantics { contentDescription = "Status" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusTab.entries.forEach { tab ->
-            val count = OverviewPresentation.tabCount(state.data?.counts, tab)
-            val pressed = choice.status == tab
-            val ink = if (pressed) t.violet else t.muted
-            Row(
-                Modifier
-                    .heightIn(min = TetherDimens.touchTargetDp)
-                    .cssSurface(RoundedCornerShape(t.radiusSm), if (pressed) t.violetWash else t.graphite, CssBorder(1.dp, if (pressed) t.violet else t.line))
-                    .clickable(role = Role.Button) { onChoice(choice.copy(status = tab)) }
-                    .semantics(mergeDescendants = true) {
-                        selected = pressed
-                        stateDescription = if (pressed) "Selected" else "Not selected"
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(3.2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusTab.entries.forEach { tab ->
+                val count = OverviewPresentation.tabCount(state.data?.counts, tab)
+                val pressed = choice.status == tab
+                val ink = if (pressed) t.violet else t.muted
+                Row(
+                    Modifier
+                        .heightIn(min = TetherDimens.touchTargetDp)
+                        .widthIn(min = TetherDimens.touchTargetDp)
+                        .cssSurface(RoundedCornerShape(t.radiusSm - 2.4.dp), if (pressed) t.violetWash else Color.Transparent)
+                        .clickable(role = Role.Button) { onChoice(choice.copy(status = tab)) }
+                        .semantics(mergeDescendants = true) {
+                            selected = pressed
+                            stateDescription = if (pressed) "Selected" else "Not selected"
+                            contentDescription = tab.label + (count?.let { ", $it" } ?: "")
+                        }
+                        .testTag(OverviewTags.tab(tab))
+                        .padding(horizontal = 13.6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.4.dp),
+                ) {
+                    Text(tab.label, style = css(type.ui, 0.9f, if (pressed) 750 else 600), color = ink, maxLines = 1, softWrap = false)
+                    if (count != null) {
+                        Box(
+                            Modifier
+                                .testTag(OverviewTags.tabCount(tab))
+                                .widthIn(min = 20.dp)
+                                .cssSurface(CircleShape, t.tintMd)
+                                .padding(horizontal = 4.8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("$count", style = css(type.mono, 0.7f, 650), color = ink, maxLines = 1, softWrap = false) }
                     }
-                    .testTag(OverviewTags.tab(tab))
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    tab.label + (count?.let { " · $it" } ?: ""),
-                    style = css(type.mono, 0.82f, if (pressed) 700 else 550),
-                    color = ink,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                }
             }
         }
     }
@@ -486,7 +533,12 @@ internal fun PanelTitle(text: String, badge: Int? = null, trailing: @Composable 
     }
 }
 
-/** overview-panels.tsx PendingPanel — "Needs your attention", oldest first, with each request's age. */
+/**
+ * overview-panels.tsx:19-107 PendingPanel — the one amber banner ("Needs your attention"): nothing until the panel arrives,
+ * the all-clear strip when nothing waits (and nothing waits outside the filters), else ONE amber box with an invisible
+ * heading, the session requests oldest first, then the console items (Client IP), the overflow note and the outside link.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PendingPanel(
     panel: OverviewPendingPanel?,
@@ -494,32 +546,75 @@ private fun PendingPanel(
     filtered: Boolean,
     onReview: (String, String) -> Unit,
     onShowOutside: () -> Unit,
+    identityOf: (String) -> OverviewCard?,
+    actions: OverviewActions,
+    focus: OverviewFocus,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val total = panel?.total ?: 0
-    val items = panel?.items.orEmpty()
-    val outside = panel?.outsideFilters ?: 0
-    // m03: nothing waiting (and nothing waiting outside the filters either) is ONE emerald line, not a panel.
-    if (panel != null && items.isEmpty() && total == 0 && outside == 0) {
+    if (panel == null) return
+    val items = panel.items
+    val consoleItems = panel.consoleItems
+    // `total` counts session requests only; the console items add to the heading and the tint.
+    val sessionTotal = panel.total
+    val total = sessionTotal + consoleItems.size
+    val outside = panel.outsideFilters
+    if (total == 0 && outside == 0) {
         AllClearStrip(filtered)
         return
     }
-    Panel(OverviewTags.Pending, attention = total > 0) {
-        PanelTitle("Needs your attention", badge = total)
-        when {
-            panel == null -> PanelEmpty(null, "Loading requests…")
-            items.isEmpty() -> PanelEmpty(TetherIcons.CircleCheck, if (filtered) "Nothing is waiting for you in these filters." else "Nothing is waiting for you.")
-            else -> Column(verticalArrangement = Arrangement.spacedBy(14.4.dp)) {
-                items.forEachIndexed { index, item ->
-                    if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).cssSurface(RoundedCornerShape(0.dp), t.attentionBorder))
-                    PendingItem(item, now, onReview)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .cssSurface(RoundedCornerShape(t.radiusMd), t.attentionBg, CssBorder(1.dp, t.attentionBorder))
+            .padding(horizontal = 17.6.dp, vertical = 14.4.dp)
+            .testTag(OverviewTags.Pending),
+    ) {
+        DisposableEffect(focus) {
+            focus.headingShown = true
+            onDispose { focus.headingShown = false }
+        }
+        // `<h2 class="visually-hidden" tabIndex=-1>`: the banner's name, and where focus lands after an answered console item leaves.
+        Box(
+            Modifier
+                .size(1.dp)
+                .testTag(OverviewTags.PendingHeading)
+                .focusRequester(focus.heading)
+                .focusable()
+                .semantics {
+                    heading()
+                    contentDescription = "Needs your attention: $total ${if (total == 1) "request" else "requests"}"
+                },
+        )
+        if (total == 0) {
+            Text(
+                if (filtered) "Nothing is waiting for you in these filters." else "Nothing is waiting for you.",
+                style = css(type.ui, 0.88f, 400),
+                color = t.muted,
+            )
+        }
+        if (items.isNotEmpty() || consoleItems.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.4.dp)) {
+                var first = true
+                items.forEach { item ->
+                    if (!first) AttentionDivider()
+                    first = false
+                    PendingItem(item, now, onReview, identityOf(item.sessionId))
+                }
+                consoleItems.forEach { item ->
+                    if (!first) AttentionDivider()
+                    first = false
+                    if (item.kind == "client_ip_ask") {
+                        ClientIpAskItem(item, actions.onUpdateServerSettings, focus)
+                    } else {
+                        ClientIpWarningItem(item, now, actions.onOpenClientIpSettings)
+                    }
                 }
             }
         }
-        if (total > items.size) {
+        if (sessionTotal > items.size) {
             Text(
-                "${OverviewFormat.plural(total - items.size, "more request")} — open their sessions from the cards.",
+                "${OverviewFormat.plural(sessionTotal - items.size, "more request")} — open their sessions from the cards.",
                 style = css(type.ui, 0.75f, 400),
                 color = t.faint,
                 modifier = Modifier.padding(top = 8.dp),
@@ -541,96 +636,6 @@ private fun PendingPanel(
     }
 }
 
-/** m03: the 0-waiting strip, emerald (`--run-*`): the check, the web's sentence, and "All clear" in mono. */
-@Composable
-private fun AllClearStrip(filtered: Boolean) {
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .cssSurface(RoundedCornerShape(t.radiusSm), t.css.runBg, CssBorder(1.dp, t.css.runBorder))
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .testTag(OverviewTags.AllClear),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(TetherIcons.CircleCheck, contentDescription = null, tint = t.running, modifier = Modifier.size(16.dp))
-        Text(
-            if (filtered) "Nothing is waiting for you in these filters." else "Nothing is waiting for you.",
-            style = css(type.ui, 0.9f, 650),
-            color = t.running,
-            modifier = Modifier.weight(1f),
-        )
-        Text("All clear", style = css(type.mono, 0.78f, 650), color = t.running, maxLines = 1, softWrap = false)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PendingItem(item: OverviewPending, now: Long, onReview: (String, String) -> Unit) {
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    val age = OverviewPresentation.requestAge(item.createdAt, now)
-    val approval = item.kind == "approval"
-    val sessionTitle = title(item.title)
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.2.dp)) {
-            ProviderMark(item.provider)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(if (approval) TetherIcons.ShieldAlert else TetherIcons.CircleHelp, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(13.dp))
-                Text(if (approval) "Approval" else "Question", style = css(type.ui, 0.8f, 650), color = t.attentionInk)
-            }
-            Text("·", style = css(type.ui, 0.8f, 400), color = t.faint, modifier = Modifier.clearAndSetSemantics { })
-            Text(sessionTitle, style = css(type.ui, 0.8f, 400), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (age != null) {
-                Text(
-                    OverviewFormat.duration(age),
-                    style = css(type.mono, 0.75f, 500),
-                    color = t.muted,
-                    modifier = Modifier.semantics { contentDescription = "waiting ${OverviewFormat.describeDuration(age)}" },
-                )
-            }
-        }
-        Text(
-            OverviewPresentation.requestSummary(item),
-            style = css(type.ui, 0.98f, 680),
-            color = t.white,
-            modifier = Modifier.padding(top = 5.6.dp),
-        )
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = 9.6.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.6.dp),
-            verticalArrangement = Arrangement.spacedBy(9.6.dp),
-        ) {
-            item.detail?.takeIf { it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.DETAIL_CHARS) }?.let { detail ->
-                // A command or path: the code rule (every hidden code point shown as a token).
-                // Its 200 characters fit in 8 lines at phone width; the full request is in the session.
-                Text(
-                    codeText(detail, breakAnywhere = true),
-                    style = css(type.mono, 0.78f, 500),
-                    color = t.ink,
-                    maxLines = 8,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .widthIn(min = 120.dp)
-                        .cssSurface(RoundedCornerShape(t.radiusSm), t.graphite, CssBorder(1.dp, t.line))
-                        .padding(horizontal = 11.2.dp, vertical = 8.8.dp),
-                )
-            }
-            TetherKey(
-                onClick = { onReview(item.sessionId, item.requestId) },
-                classes = KeyClasses.ButtonSecondary,
-                label = "Review in session",
-                contentDescription = "Review in session: $sessionTitle",
-                modifier = Modifier.testTag(OverviewTags.reviewPending(item.sessionId, item.requestId)),
-                trailing = { Arrow(t.ink) },
-            )
-        }
-    }
-}
-
 @Composable
 private fun PanelEmpty(icon: ImageVector?, text: String) {
     val t = LocalTetherTokens.current
@@ -638,6 +643,122 @@ private fun PanelEmpty(icon: ImageVector?, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         icon?.let { Icon(it, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
         Text(text, style = css(type.ui, 0.88f, 400), color = t.muted)
+    }
+}
+
+/** Between two entries of the banner: a 1dp attention line (the list's 14.4dp gap follows it). */
+@Composable
+private fun AttentionDivider() {
+    val t = LocalTetherTokens.current
+    Box(Modifier.fillMaxWidth().height(1.dp).cssSurface(RoundedCornerShape(0.dp), t.attentionBorder))
+}
+
+/** overview-panels.tsx:39-47 + overview.module.css:500-516: the 0-waiting strip (`role="status"`): the check, the web's sentence (no full stop), and "All clear" in mono. */
+@Composable
+private fun AllClearStrip(filtered: Boolean) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .cssSurface(RoundedCornerShape(t.radiusMd), t.running.copy(alpha = 0.10f), CssBorder(1.dp, t.running.copy(alpha = 0.45f)))
+            .padding(horizontal = 14.4.dp, vertical = 11.2.dp)
+            .testTag(OverviewTags.AllClear)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.4.dp)) {
+            Icon(TetherIcons.CircleCheck, contentDescription = null, tint = t.running, modifier = Modifier.size(16.dp))
+            Text(
+                if (filtered) "Nothing is waiting for you in these filters" else "Nothing is waiting for you",
+                style = css(type.ui, 0.95f, 650),
+                color = t.running,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text("All clear", style = css(type.mono, 0.8f, 600), color = t.running, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * overview-panels.tsx:55-90 — one session request: the wait chip ("Waiting for you" / "Question" + its age), the provider mark,
+ * the session's title, its workspace and branch when its card is on this page, one line of preview (an approval's command as
+ * a code chip, else the summary) and a full-width "Review in session".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PendingItem(item: OverviewPending, now: Long, onReview: (String, String) -> Unit, card: OverviewCard?) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val age = OverviewPresentation.requestAge(item.createdAt, now)
+    val approval = item.kind == "approval"
+    val sessionTitle = title(item.title)
+    // Server text, bounded like the card draws it.
+    val workspace = card?.workspace?.label?.takeIf { it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.LABEL_CHARS) }
+    val branch = card?.branch?.takeIf { it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.LABEL_CHARS) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.2.dp),
+            ) {
+                Text(
+                    (if (approval) "Waiting for you" else "Question") + (age?.let { " · ${OverviewFormat.duration(it)}" } ?: ""),
+                    style = css(type.ui, 0.78f, 650),
+                    color = t.attentionInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .testTag(OverviewTags.waitChip(item.sessionId, item.requestId))
+                        .cssSurface(RoundedCornerShape(t.radiusSm), androidx.compose.ui.graphics.Color.Transparent, CssBorder(1.dp, t.attentionBorder))
+                        .padding(horizontal = 8.8.dp, vertical = 2.4.dp)
+                        .semantics { if (age != null) contentDescription = "${if (approval) "Waiting for you" else "Question"}, waiting ${OverviewFormat.describeDuration(age)}" },
+                )
+                Box(Modifier.clearAndSetSemantics { }) { ProviderMark(item.provider) }
+                Text(sessionTitle, style = css(type.ui, 1.05f, 700, trackingEm = -0.015f, lineHeight = 1.3f), color = t.white)
+                if (workspace != null || branch != null) {
+                    Row(Modifier.semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
+                        val mono = css(type.mono, 0.8f, 500)
+                        workspace?.let { Text(codeText(it, breakAnywhere = true), style = mono, color = t.muted) }
+                        if (workspace != null && branch != null) Text(" · ", style = mono, color = t.faint, modifier = Modifier.clearAndSetSemantics { })
+                        branch?.let { Text(codeText(it, breakAnywhere = true), style = mono, color = t.muted, modifier = Modifier.semantics { contentDescription = "branch $it" }) }
+                    }
+                }
+            }
+            val detail = item.detail?.takeIf { approval && it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.DETAIL_CHARS) }
+            if (detail != null) {
+                // A command or path: the code rule (every hidden code point shown as a token), one line.
+                Text(
+                    codeText("\$ $detail"),
+                    style = css(type.mono, 0.82f, 500),
+                    color = t.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .testTag(OverviewTags.pendingPreview(item.sessionId, item.requestId))
+                        .cssSurface(RoundedCornerShape(t.radiusSm), t.graphite, CssBorder(1.dp, t.line))
+                        .padding(horizontal = 9.6.dp, vertical = 5.6.dp),
+                )
+            } else {
+                Text(
+                    OverviewPresentation.requestSummary(item),
+                    style = css(type.ui, 0.9f, 400),
+                    color = t.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag(OverviewTags.pendingPreview(item.sessionId, item.requestId)),
+                )
+            }
+        }
+        TetherKey(
+            onClick = { onReview(item.sessionId, item.requestId) },
+            classes = KeyClasses.ButtonSecondary,
+            label = "Review in session",
+            contentDescription = "Review in session: $sessionTitle",
+            modifier = Modifier.fillMaxWidth().testTag(OverviewTags.reviewPending(item.sessionId, item.requestId)),
+        )
     }
 }
 
@@ -879,7 +1000,7 @@ private fun StatusChip(status: CardStatus, qualified: String?, elapsed: Long?, c
 }
 
 @Composable
-private fun RowScope.Arrow(tint: Color) {
+internal fun RowScope.Arrow(tint: Color) {
     Icon(TetherIcons.ArrowRight, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
 }
 
