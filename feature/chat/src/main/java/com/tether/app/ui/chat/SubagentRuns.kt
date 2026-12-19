@@ -1031,6 +1031,8 @@ fun SubagentSwimlane(
     // RUNNING (a run the operator is looking at stays reachable, so its tab never vanishes under them).
     if (phone && runs.none { it.status == RUN_RUNNING } && activeRunId == null) return
     if (runs.isEmpty() && onToggleBrowser == null) return
+    // dashboard.tsx :2817-2868: the side ChatView gets no swimlane, no browser toggle.
+    if (LocalSideChat.current != null) return
     val t = LocalTetherTokens.current
     val pad = if (phone) t.css.spaceXs else t.css.spaceSm
     Row(

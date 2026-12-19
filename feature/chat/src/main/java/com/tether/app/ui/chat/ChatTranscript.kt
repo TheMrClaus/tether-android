@@ -240,7 +240,17 @@ private fun ChatTranscriptBody(
         // A stale toggle is dropped where its default was read (the replay on the main thread).
         onPublish = { built -> built.toggleReads.forEach { groupToggles.resolve(it.key, it.default) } },
     ) { toggles -> deriveChatRows(rowInputs, toggles) }
-    val items = rows.items
+    // chat-view.tsx :4538-4554 (side variant): the copied turns stay hidden behind the prefix line until it is opened.
+    val side = LocalSideChat.current
+    val copiedTurns = remember(projection.turnOrder, side?.throughTurnId) { side?.let { sideCopiedTurns(projection.turnOrder, it.throughTurnId) }.orEmpty() }
+    var prefixOpen by remember(side?.sessionId) { mutableStateOf(false) }
+    val items = if (side != null && copiedTurns.isNotEmpty() && !prefixOpen) {
+        remember(rows.items, copiedTurns) { val hide = copiedTurns.map { "$it/" }; rows.items.filterNot { item -> hide.any { item.key.startsWith(it) } } }
+    } else {
+        rows.items
+    }
+    val sidePrefix = if (copiedTurns.isNotEmpty()) 1 else 0
+    val sideEmpty = side != null && projection.turnOrder.size == copiedTurns.size && sends.pending.isEmpty() && sends.failed.isEmpty()
     // ta-8hcc: the files this session touched go to the opener's stable holder (a relative mention is resolved when tapped);
     // it takes a new index only when the touched paths change, so a streaming delta publishes nothing.
     val fileOpener = LocalWorkspaceFileOpener.current
@@ -259,7 +269,7 @@ private fun ChatTranscriptBody(
     val forkLineage = LocalForkLineage.current
     val forkBand = forkLineage?.origin
     val handoffStrip = !handedOffFrom.isNullOrEmpty()
-    val fromStrip = (if (handoffStrip) 1 else 0) + (if (forkBand != null) 1 else 0)
+    val fromStrip = (if (handoffStrip) 1 else 0) + (if (forkBand != null) 1 else 0) + sidePrefix + (if (sideEmpty) 1 else 0)
     // The "Forked here" divider sits above the first row of the fork's first turn of its own.
     val forkDividerRow = remember(host, forkLineage?.dividerTurnId) {
         forkLineage?.dividerTurnId?.let { turnId -> host.rows.indexOfFirst { it.item.key.startsWith("$turnId/") }.takeIf { it >= 0 } }
@@ -512,6 +522,12 @@ private fun ChatTranscriptBody(
                 .testTag("chat-transcript"),
             contentPadding = layoutPadding,
         ) {
+            if (side != null && copiedTurns.isNotEmpty()) {
+                item(key = "side-prefix", contentType = "side-prefix") {
+                    SideChatPrefix(sidePrefixLabel(side.forkAt, copiedTurns.size, zone), prefixOpen, { prefixOpen = !prefixOpen })
+                }
+            }
+            if (sideEmpty) item(key = "side-empty", contentType = "side-empty") { SideChatEmpty() }
             if (forkBand != null) {
                 item(key = "fork-origin", contentType = "fork-origin") {
                     ForkOriginBand(forkBand, onOpenSession, Modifier.padding(top = t.css.spaceMd))

@@ -67,7 +67,9 @@ import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.FolderPlus
 import com.composables.icons.lucide.Gauge
 import com.composables.icons.lucide.GitBranch
+import com.composables.icons.lucide.BookmarkPlus
 import com.composables.icons.lucide.GitFork
+import com.composables.icons.lucide.MessagesSquare
 import com.composables.icons.lucide.GitCommitHorizontal
 import com.composables.icons.lucide.GitPullRequest
 import com.composables.icons.lucide.GitPullRequestArrow
@@ -230,6 +232,10 @@ object TetherIcons {
     val Gauge: ImageVector get() = Lucide.Gauge
     val GitBranch: ImageVector get() = Lucide.GitBranch
     val GitFork: ImageVector get() = Lucide.GitFork
+
+    // L4b (R14): the side chat (side-chat-panel.tsx:9, selection-menu.tsx:15). Not in [byWebName].
+    val MessagesSquare: ImageVector get() = Lucide.MessagesSquare
+    val BookmarkPlus: ImageVector get() = Lucide.BookmarkPlus
     val GitCommitHorizontal: ImageVector get() = Lucide.GitCommitHorizontal
     val GitPullRequest: ImageVector get() = Lucide.GitPullRequest
     val GitPullRequestArrow: ImageVector get() = Lucide.GitPullRequestArrow
