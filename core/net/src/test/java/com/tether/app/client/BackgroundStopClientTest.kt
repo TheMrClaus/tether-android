@@ -89,8 +89,9 @@ class BackgroundStopClientTest {
         assertEquals(2, client.restartEngineReplies.value.bySession["s1"]!!.reply.counts.killedBackgroundTasks)
         val epoch = client.backgroundStopReplies.value.epoch
         h.handshake(ws, readyAt(158))
-        assertTrue(client.backgroundStopReplies.value.byKey.isEmpty())
-        assertTrue(client.restartEngineReplies.value.bySession.isEmpty())
+        h.serverBarrier(ws)
+        h.await(client.backgroundStopReplies) { it.byKey.isEmpty() }
+        h.await(client.restartEngineReplies) { it.bySession.isEmpty() }
         assertEquals(epoch + 1, client.backgroundStopReplies.value.epoch)
     }
 }
