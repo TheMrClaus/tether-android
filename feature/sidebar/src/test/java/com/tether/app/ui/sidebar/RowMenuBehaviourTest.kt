@@ -85,7 +85,7 @@ class RowMenuBehaviourTest {
 
     /** ta-7ox8 B5: EVERY item is a Button for TalkBack; the disabled Hand over also says disabled. */
     @Test fun everyMenuItemIsAButtonAndABlockedHandOverIsDisabled() {
-        show(state())
+        show(restartState(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks.")))
         open("live:open")
         val all = RowMenuItemId.entries.filter { has(it) }
         assertEquals(RowMenuItemId.entries.toList(), all)
