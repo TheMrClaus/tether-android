@@ -157,13 +157,14 @@ class SelectionAskTest {
         assertEquals("", asked.single().blockId)
     }
 
-    @Test fun zzProbeBounds() {
+    @Test fun theChipSitsTwentyEightDpUnderTheSelectedTextNotUnderTheHandles() {
         show(idleChat())
         selectAndWaitForChip("Alpha bravo")
-        val node = rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).fetchSemanticsNode()
-        val c = node.layoutInfo.coordinates
-        val r = spy.shown!!.contentBounds(c)
-        println("PROBE density=${rule.activity.resources.displayMetrics.density} nodeSize=${node.size} contentBounds=$r")
+        val text = rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val chip = rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val dp = rule.activity.resources.displayMetrics.density
+        val gap = (chip.top - text.bottom) / dp
+        assertTrue("chip top is ${gap}dp under the text, expected 28 (selection-menu.tsx:148)", gap in 26f..30f)
     }
 
     @Test fun chipWaitsThreeHundredMilliseconds() {
