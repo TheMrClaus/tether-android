@@ -394,6 +394,11 @@ const val OPENCODE_BUNDLED = "bundled"
 
 fun opencodeBinarySupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= OPENCODE_BUNDLED_MIN_PROTOCOL
 
+/** v178: the first protocol whose server answers `GET /api/storage` (6036a9ea). */
+const val STORAGE_REPORT_MIN_PROTOCOL = 178
+
+fun storageReportSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= STORAGE_REPORT_MIN_PROTOCOL
+
 /** v165: whether the connected server speaks Steer and the `queueSteerMode` setting (one gate with the Steer frame, [com.tether.app.protocol.helpers.QueueWait.steerSupported]). */
 fun queueSteerSupported(serverProtocol: Int?): Boolean = com.tether.app.protocol.helpers.QueueWait.steerSupported(serverProtocol)
 

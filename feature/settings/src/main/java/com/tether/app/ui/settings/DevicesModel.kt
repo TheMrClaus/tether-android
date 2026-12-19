@@ -9,6 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.tether.app.client.AppSignIn
+import com.tether.app.client.SignInActivityEvent
+import com.tether.app.client.ClientIpStatus
+import com.tether.app.client.BlockedAddress
 import com.tether.app.client.DeviceSecuritySource
 import com.tether.app.client.FreshPairingCode
 import com.tether.app.client.LabelText
@@ -41,6 +44,35 @@ import kotlinx.coroutines.launch
 
 /** The web's words (paired-devices.tsx, sign-in-security.tsx, the two hooks) and the app's own where the web has none. */
 object DevicesCopy {
+    // Blocked addresses (sign-in-security.tsx:366-424, use-sign-in-security.ts:285-333).
+    const val BLOCKED_TITLE = "Blocked addresses"
+    const val BLOCKED_CAPTION = "Addresses that used up their sign-in attempts get no sign-in until the block ends. Repeat blocks last longer: 15 minutes, 1 hour, then 24 hours."
+    const val SIGN_IN_LIMITS = "Sign-in limits:"
+    const val CHECKING_LIMITS = "checking…"
+    const val LOCKOUTS_FAILED = "Couldn't load blocked addresses."
+    const val LOCKOUTS_CHECKING = "Checking blocked addresses…"
+    const val LOCKOUTS_EMPTY = "No addresses are blocked."
+    const val LOCKOUTS_OFF = "In-app blocking is off (TETHER_LOGIN_LOCKOUT=0)."
+    const val CLEAR = "Clear"
+    const val CLEARING = "Clearing…"
+    const val REQUEST_FAILED = "The request failed."
+    fun clearLabel(ip: String) = "Clear the block on $ip"
+    fun offences(n: Int) = "$n ${if (n == 1) "offence" else "offences"}"
+    fun blockedUntil(time: String) = "Blocked until $time"
+    fun cleared(ip: String) = "Cleared $ip. It can try to sign in again."
+    fun clearFailed(ip: String, why: String) = "Couldn't clear $ip: $why"
+
+    // Recent sign-in activity (sign-in-security.tsx:426-496).
+    const val ACTIVITY_TITLE = "Recent sign-in activity"
+    const val ACTIVITY_CAPTION = "The last 50 sign-in events on this console, newest first. Addresses are as Tether reads them \u2014 see Client IP source under Advanced."
+    const val ACTIVITY_FAILED = "Couldn't load sign-in activity."
+    const val ACTIVITY_CHECKING = "Checking activity…"
+    const val ACTIVITY_EMPTY = "No sign-in activity recorded yet."
+    const val ACTIVITY_REFRESH = "Refresh"
+    const val SHOW_FEWER = "Show fewer"
+    fun showAll(n: Int) = "Show all $n"
+    const val ACTIVITY_VISIBLE = 10
+
     // Paired devices (paired-devices.tsx).
     const val DEVICES_TITLE = "Paired devices"
     const val DEVICES_CAPTION = "Native clients that hold their own access token for this server."
@@ -255,6 +287,18 @@ data class DevicesSeed(
     val code: FreshPairingCode? = null,
     /** T10.5: a Sign-in security write in flight (the goldens' "Adding…"). */
     val securityBusy: DevicesAction? = null,
+    /** D3-08: null = not read yet (the section reads "Checking blocked addresses…"). */
+    val lockouts: List<BlockedAddress>? = null,
+    val lockoutsEnabled: Boolean = true,
+    val clientIp: ClientIpStatus? = null,
+    val lockoutsError: String? = null,
+    val clearing: String? = null,
+    val clearError: String? = null,
+    val clearNotice: String? = null,
+    /** D3-09: null = not read yet. */
+    val activity: List<SignInActivityEvent>? = null,
+    val activityError: String? = null,
+    val activityExpanded: Boolean = false,
 )
 
 /**
@@ -269,7 +313,7 @@ data class DevicesSeed(
  */
 @Stable
 class DevicesController(
-    private val source: DeviceSecuritySource,
+    internal val source: DeviceSecuritySource,
     val origin: String?,
     parent: CoroutineScope,
     seed: DevicesSeed? = null,
@@ -310,6 +354,35 @@ class DevicesController(
         private set
     var securityBusy: DevicesAction? by mutableStateOf(seed?.securityBusy)
         private set
+    // D3-08 / D3-09: the sign-in audit sections (hooks/use-sign-in-security.ts lockouts*, clear*, activity*).
+    var lockouts: List<BlockedAddress> by mutableStateOf(seed?.lockouts.orEmpty())
+        private set
+    var lockoutsLoaded: Boolean by mutableStateOf(seed?.lockouts != null)
+        private set
+    var lockoutsEnabled: Boolean by mutableStateOf(seed?.lockoutsEnabled != false)
+        private set
+    var clientIp: ClientIpStatus? by mutableStateOf(seed?.clientIp)
+        private set
+    var lockoutsError: String? by mutableStateOf(seed?.lockoutsError)
+        private set
+    var clearing: String? by mutableStateOf(seed?.clearing)
+        private set
+    var clearError: String? by mutableStateOf(seed?.clearError)
+        private set
+    var clearNotice: String? by mutableStateOf(seed?.clearNotice)
+        private set
+    var activity: List<SignInActivityEvent> by mutableStateOf(seed?.activity.orEmpty())
+        private set
+    var activityLoaded: Boolean by mutableStateOf(seed?.activity != null)
+        private set
+    var activityLoading: Boolean by mutableStateOf(false)
+        private set
+    var activityError: String? by mutableStateOf(seed?.activityError)
+        private set
+    /** "Show all N" / "Show fewer": starts collapsed. */
+    var activityExpanded: Boolean by mutableStateOf(seed?.activityExpanded == true)
+        private set
+
     var shown: ShownCode? by mutableStateOf(seed?.code?.let { ShownCode(it, it.expiresAt, 0L) })
         private set
     /** T10.5: bumped by every passkey this panel added (the label field clears on it, as the web's does). */
@@ -319,6 +392,7 @@ class DevicesController(
     private var opened = seed != null
     private var devicesTicket = 0L
     private var securityTicket = 0L
+    private var activityTicket = 0L
     private var codeSerial = 0L
 
     /** The Devices tab opened: read once per controller (a seed counts as read). */
@@ -372,10 +446,16 @@ class DevicesController(
         val o = origin ?: return null
         val ticket = ++securityTicket
         return scope.launch {
+            // uss.ts:250-289: one Promise.all. Blocked addresses and activity are read with the listing but fail on their own;
+            // a passkeys or sessions failure rejects the whole read, and then neither of the two is applied.
             val p = async { source.passkeys(o) }
             val s = async { source.sessions(o) }
+            val l = async { source.lockouts(o) }
+            val a = async { source.activity(o) }
             val pr = p.await()
             val sr = s.await()
+            val lr = l.await()
+            val ar = a.await()
             if (ticket != securityTicket || !mine(pr) || !mine(sr)) return@launch
             if (pr is SecurityResult.Ok && sr is SecurityResult.Ok) {
                 passkeys = pr.value
@@ -383,10 +463,90 @@ class DevicesController(
                 signIn = pr.signIn
                 securityOwnerNeeded = false
                 if (securityLine?.error == true) securityLine = null
+                if (lr is SecurityResult.Ok && mine(lr)) {
+                    lockouts = lr.value.lockouts
+                    lockoutsEnabled = lr.value.enabled
+                    lockoutsLoaded = true
+                    lockoutsError = null
+                    clientIp = lr.value.clientIp
+                } else {
+                    lockoutsError = DevicesCopy.LOCKOUTS_FAILED
+                }
+                if (ar is SecurityResult.Ok && mine(ar)) {
+                    activity = ar.value
+                    activityLoaded = true
+                    activityLoading = false
+                    activityError = null
+                } else {
+                    activityLoading = false
+                    activityError = DevicesCopy.ACTIVITY_FAILED
+                }
             } else {
                 settle(if (pr !is SecurityResult.Ok) pr else sr, DevicesArea.Security, DevicesCopy.SECURITY_LOAD_FAILED)
             }
         }
+    }
+
+    /** uss.ts:294-307: the trail alone; its own ticket, so a stale answer never overwrites a newer one; a failure keeps the old rows. */
+    fun refreshActivity(): Boolean {
+        val o = origin ?: return false
+        if (signedOut) return false
+        val ticket = ++activityTicket
+        activityLoading = true
+        scope.launch {
+            val r = source.activity(o)
+            if (ticket != activityTicket || !mine(r)) return@launch
+            if (r is SecurityResult.Ok) {
+                activity = r.value
+                activityLoaded = true
+                activityLoading = false
+                activityError = null
+            } else {
+                activityLoading = false
+                activityError = DevicesCopy.ACTIVITY_FAILED
+                if (r is SecurityResult.SignedOut) signedOut = true
+            }
+        }
+        return true
+    }
+
+    fun toggleActivityExpanded() {
+        activityExpanded = !activityExpanded
+    }
+
+    /**
+     * uss.ts:309-333: lifts one address's block (no confirmation), then reads everything again (the trail gains "Address
+     * unblocked"). The notice or error stays until the next Clear. One clear at a time.
+     */
+    fun clearLockout(ip: String): Boolean {
+        val o = origin ?: return false
+        if (signedOut || clearing != null) return false
+        clearing = ip
+        clearError = null
+        clearNotice = null
+        scope.launch {
+            try {
+                val r = source.clearLockout(o, ip)
+                if (!mine(r)) return@launch
+                when (r) {
+                    is SecurityResult.Ok -> clearNotice = DevicesCopy.cleared(ip)
+                    is SecurityResult.OwnerSignInNeeded -> {
+                        securityOwnerNeeded = true
+                        clearError = DevicesCopy.clearFailed(ip, DevicesCopy.REQUEST_FAILED)
+                    }
+                    is SecurityResult.SignedOut -> signedOut = true
+                    else -> clearError = DevicesCopy.clearFailed(ip, DevicesRules.failure(r, DevicesCopy.REQUEST_FAILED) ?: DevicesCopy.REQUEST_FAILED)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                clearError = DevicesCopy.clearFailed(ip, DevicesCopy.REQUEST_FAILED)
+            } finally {
+                clearing = null
+            }
+            refreshSecurity()
+        }
+        return true
     }
 
     /** "Pair a device": no confirmation (the web). The code lands here only, and only for this server. */

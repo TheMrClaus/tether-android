@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tether.app.client.PairedDevice
 import com.tether.app.client.Passkey
 import com.tether.app.client.SecuritySession
@@ -80,6 +81,22 @@ object DevicesTags {
     const val PasskeyNeedsHttps = "passkeys-needs-https"
     const val PasswordToggle = "passkeys-password"
     const val SessionsChecking = "sessions-checking"
+    const val Blocked = "devices-blocked"
+    const val Activity = "devices-activity"
+    const val LimitsLine = "blocked-limits-line"
+    const val LockoutsChecking = "blocked-checking"
+    const val LockoutsEmpty = "blocked-empty"
+    const val LockoutsError = "blocked-error"
+    const val ClearError = "blocked-clear-error"
+    const val ClearNotice = "blocked-clear-notice"
+    const val ActivityChecking = "activity-checking"
+    const val ActivityEmpty = "activity-empty"
+    const val ActivityError = "activity-error"
+    const val ActivityToggle = "activity-toggle"
+    const val ActivityRefresh = "activity-refresh"
+    fun blockedRow(ip: String) = "blocked:$ip"
+    fun blockedClear(ip: String) = "blocked-clear:$ip"
+    fun activityRow(index: Int) = "activity-row:$index"
     const val SignOutOthers = "sessions-sign-out-others"
     const val Pair = "devices-pair"
     const val PairHint = "devices-pair-hint"
@@ -121,6 +138,8 @@ internal fun DevicesSecuritySections(binding: DevicesBinding, narrow: Boolean, a
     var confirm by remember(controller) { mutableStateOf<DevicesConfirm?>(null) }
     PasskeysSection(controller, binding, narrow, onConfirm = { confirm = it })
     SessionsSection(controller, binding, narrow, onConfirm = { confirm = it })
+    BlockedAddressesSection(controller, narrow)
+    SignInActivitySection(controller, narrow)
     PairedDevicesSection(controller, binding, narrow, active, onConfirm = { confirm = it })
     val pending = confirm
     if (controller != null && pending != null) {
@@ -415,6 +434,159 @@ private fun SessionRow(session: SecuritySession, now: Long, narrow: Boolean, bus
                 modifier = m.testTag(DevicesTags.signOut(session.id)),
             )
         },
+    )
+}
+
+// ---- Blocked addresses and Recent sign-in activity (D3-08, D3-09) ----------------------------------
+
+/**
+ * sign-in-security.tsx:366-424. Owner-grade data (Tether's own sign-in security): drawn only for the signed-in server, never
+ * logged, never saved. The status lines are `.settings-devices-status` (no rule); only the empty lines keep MutedLine's rule.
+ */
+@Composable
+private fun BlockedAddressesSection(controller: DevicesController?, narrow: Boolean) {
+    SettingsSection(DevicesCopy.BLOCKED_TITLE, AnnotatedString(DevicesCopy.BLOCKED_CAPTION), narrow, modifier = Modifier.testTag(DevicesTags.Blocked)) {
+        val c = controller ?: return@SettingsSection
+        if (c.signedOut) return@SettingsSection
+        val busy = c.clearing != null
+        StatusLine(DevicesTags.LimitsLine, label = DevicesCopy.SIGN_IN_LIMITS, text = if (c.lockoutsLoaded) com.tether.app.client.ClientIpCopy.signInLimitsFromStatus(c.clientIp) else DevicesCopy.CHECKING_LIMITS)
+        if (c.clientIp?.warning == com.tether.app.client.ClientIpStatus.WARNING_NO_VISITOR_ADDRESS) {
+            ClientIpWarning(c.clientIp?.mode, Modifier.padding(bottom = 16.dp))
+        }
+        c.lockoutsError?.let { LineView(DevicesLine(it, error = true), DevicesTags.LockoutsError) }
+        c.clearError?.let { LineView(DevicesLine(it, error = true), DevicesTags.ClearError) }
+        c.lockouts.forEach { entry -> key(entry.ip) { BlockedRow(entry, narrow, c.clearing, busy) { c.clearLockout(entry.ip) } } }
+        if (!c.lockoutsLoaded && c.lockoutsError == null) StatusLine(DevicesTags.LockoutsChecking, text = DevicesCopy.LOCKOUTS_CHECKING)
+        if (c.lockoutsLoaded && c.lockouts.isEmpty()) {
+            MutedLine(if (c.lockoutsEnabled) DevicesCopy.LOCKOUTS_EMPTY else DevicesCopy.LOCKOUTS_OFF, DevicesTags.LockoutsEmpty)
+        }
+        c.clearNotice?.let { StatusLine(DevicesTags.ClearNotice, text = it) }
+    }
+}
+
+@Composable
+private fun BlockedRow(entry: com.tether.app.client.BlockedAddress, narrow: Boolean, clearing: String?, busy: Boolean, onClear: () -> Unit) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val until = SignInActivityCopy.absoluteTime(entry.endsAt)
+    SettingsRow(
+        kind = RowKind.Device,
+        narrow = narrow,
+        modifier = Modifier.testTag(DevicesTags.blockedRow(entry.ip)),
+        text = { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // `.settings-ip`: mono at 0.92em, breaking anywhere.
+                    Text(entry.ip, color = t.ink, style = settingsText(type.mono, 14f * 0.92f, 650, lineHeight = 1.5f), modifier = Modifier.weight(1f, fill = false))
+                    Tag(DevicesCopy.offences(entry.offences))
+                }
+                Text(DevicesCopy.blockedUntil(until), color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
+            }
+        },
+        control = { m ->
+            TetherKey(
+                onClick = onClear,
+                classes = KeyClasses.ButtonSecondary,
+                label = if (clearing == entry.ip) DevicesCopy.CLEARING else DevicesCopy.CLEAR,
+                enabled = !busy,
+                contentDescription = DevicesCopy.clearLabel(entry.ip),
+                modifier = m.testTag(DevicesTags.blockedClear(entry.ip)),
+            )
+        },
+    )
+}
+
+/** sign-in-security.tsx:426-496. */
+@Composable
+private fun SignInActivitySection(controller: DevicesController?, narrow: Boolean) {
+    SettingsSection(DevicesCopy.ACTIVITY_TITLE, AnnotatedString(DevicesCopy.ACTIVITY_CAPTION), narrow, modifier = Modifier.testTag(DevicesTags.Activity)) {
+        val c = controller ?: return@SettingsSection
+        if (c.signedOut) return@SettingsSection
+        c.activityError?.let { LineView(DevicesLine(it, error = true), DevicesTags.ActivityError) }
+        val now = System.currentTimeMillis()
+        SignInActivityCopy.visible(c.activity, c.activityExpanded).forEachIndexed { index, e -> ActivityRow(e, index, now, narrow) }
+        if (!c.activityLoaded && c.activityError == null) StatusLine(DevicesTags.ActivityChecking, text = DevicesCopy.ACTIVITY_CHECKING)
+        if (c.activityLoaded && c.activity.isEmpty()) MutedLine(DevicesCopy.ACTIVITY_EMPTY, DevicesTags.ActivityEmpty)
+        val stack = LocalSettingsRowsStack.current
+        val keys: @Composable () -> Unit = {
+            SignInActivityCopy.toggleLabel(c.activity.size, c.activityExpanded)?.let { label ->
+                TetherKey(
+                    onClick = { c.toggleActivityExpanded() },
+                    classes = KeyClasses.ButtonSecondary,
+                    label = label,
+                    modifier = (if (stack) Modifier.fillMaxWidth() else Modifier).testTag(DevicesTags.ActivityToggle),
+                )
+            }
+            TetherKey(
+                onClick = { c.refreshActivity() },
+                classes = KeyClasses.ButtonSecondary,
+                label = DevicesCopy.ACTIVITY_REFRESH,
+                icon = TetherIcons.RefreshCw,
+                iconSize = 15.dp,
+                enabled = !c.activityLoading,
+                modifier = (if (stack) Modifier.fillMaxWidth() else Modifier).testTag(DevicesTags.ActivityRefresh),
+            )
+        }
+        if (stack) {
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { keys() }
+        } else {
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { keys() }
+        }
+    }
+}
+
+@Composable
+private fun ActivityRow(e: com.tether.app.client.SignInActivityEvent, index: Int, now: Long, narrow: Boolean) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val whenMs = e.lastTs ?: e.ts
+    val caption = buildAnnotatedString {
+        append(relativeTime(whenMs, now))
+        SignInActivityCopy.captionTail(e).forEach { part ->
+            if (part.mono) withStyle(SpanStyle(fontFamily = type.mono, fontSize = 12f.times(0.92f).sp)) { append(part.text) } else append(part.text)
+        }
+        e.ua?.let { append("\n" + SignInActivityCopy.userAgent(it)) }
+    }
+    SettingsRow(
+        kind = RowKind.Device,
+        narrow = narrow,
+        modifier = Modifier.testTag(DevicesTags.activityRow(index)).semantics { contentDescription = SignInActivityCopy.absoluteTime(whenMs) },
+        text = { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (SignInActivityCopy.refused(e)) {
+                        Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp).testTag("activity-refused:$index"))
+                    }
+                    Text(SignInActivityCopy.eventLabel(e.event), color = t.ink, style = settingsText(type.ui, 14f, 650, lineHeight = 1.5f), modifier = Modifier.weight(1f, fill = false))
+                    e.reason?.let { Tag(SignInActivityCopy.reasonLabel(it)) }
+                }
+                Text(caption, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
+            }
+        },
+        control = null,
+    )
+}
+
+/**
+ * `.settings-devices-status` (globals.css:9080-9085, studio.css:844): 8dp above, 16dp above and below inside, 13sp / 1.6 muted,
+ * NO rule; an optional bold label (700, the line's own muted colour).
+ */
+@Composable
+private fun StatusLine(tag: String, text: String, label: String? = null) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val styled = buildAnnotatedString {
+        if (label != null) {
+            withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(label) }
+            append(" ")
+        }
+        append(text)
+    }
+    Text(
+        styled,
+        color = t.muted,
+        style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag(tag).semantics { liveRegion = LiveRegionMode.Polite }.padding(vertical = 16.dp),
     )
 }
 

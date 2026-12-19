@@ -71,7 +71,7 @@ internal fun SettingsPanel(
         // ta-t7l: keyed on the server, so another server's tab starts from nothing (every secret
         // masked, every half-typed field dropped; a dropped edit is bound to its own server).
         SettingsTab.Metadata -> key(serverSettings.origin) { MetadataPanel(narrow, serverSettings) }
-        SettingsTab.Advanced -> key(serverSettings.origin) { AdvancedPanel(narrow, serverSettings, github, browser) }
+        SettingsTab.Advanced -> key(serverSettings.origin) { AdvancedPanel(narrow, serverSettings, github, browser, devices) }
     }
 }
 
@@ -192,8 +192,15 @@ internal fun RuntimeSessionsRoutingPanel(narrow: Boolean, binding: ServerSetting
 }
 
 @Composable
-internal fun RuntimeServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBinding, github: GitHubBinding, browser: BrowserBinding = BrowserBinding.None) {
-    key(binding.origin) { ServerIntegrationsPanel(narrow, binding, github, browser) }
+internal fun RuntimeServerIntegrationsPanel(
+    narrow: Boolean,
+    binding: ServerSettingsBinding,
+    github: GitHubBinding,
+    browser: BrowserBinding = BrowserBinding.None,
+    devices: DevicesBinding = DevicesBinding.None,
+    active: Boolean = true,
+) {
+    key(binding.origin) { ServerIntegrationsPanel(narrow, binding, github, browser, devices, active) }
 }
 
 /**
@@ -402,16 +409,16 @@ private fun MetadataPanel(narrow: Boolean, binding: ServerSettingsBinding) {
  * session's composer (T7.2).
  */
 @Composable
-private fun AdvancedPanel(narrow: Boolean, binding: ServerSettingsBinding, github: GitHubBinding, browser: BrowserBinding) {
+private fun AdvancedPanel(narrow: Boolean, binding: ServerSettingsBinding, github: GitHubBinding, browser: BrowserBinding, devices: DevicesBinding) {
     Column {
-        ServerIntegrationsPanel(narrow, binding, github, browser)
+        ServerIntegrationsPanel(narrow, binding, github, browser, devices, active = true)
         SessionSettingsPanel(narrow, binding)
         ClaudeCliSection(binding, narrow)
     }
 }
 
 @Composable
-private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBinding, github: GitHubBinding, browser: BrowserBinding) {
+private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBinding, github: GitHubBinding, browser: BrowserBinding, devices: DevicesBinding, active: Boolean) {
     val view = binding.settings?.takeIf { binding.origin != null }
     Column {
         if (view == null) {
@@ -425,9 +432,11 @@ private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBind
                 ServerSecretRow(AdvancedRows.password, view, binding, narrow)
                 ServerSecretRow(AdvancedRows.proxyToken, view, binding, narrow)
             }
-            SettingsSection(AdvancedRows.STORAGE, AnnotatedString(AdvancedRows.STORAGE_CAPTION), narrow, modifier = Modifier.testTag(ServerSettingsTags.section("storage"))) {
+            val storageReport = com.tether.app.client.storageReportSupported(binding.serverProtocol)
+            SettingsSection(AdvancedRows.STORAGE, AnnotatedString(if (storageReport) StorageCopy.CAPTION else AdvancedRows.STORAGE_CAPTION), narrow, modifier = Modifier.testTag(ServerSettingsTags.section("storage"))) {
                 ServerTextRow(AdvancedRows.stateDir, view, binding, narrow)
                 ServerTextRow(AdvancedRows.workspaceRoot, view, binding, narrow)
+                if (storageReport) StorageUsageSection(devices, narrow, active)
             }
             GitHubConnectionSection(github, narrow)
             BrowserRuntimeSection(browser, narrow, binding, view)
