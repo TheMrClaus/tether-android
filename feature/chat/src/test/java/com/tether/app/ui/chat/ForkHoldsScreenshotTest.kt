@@ -22,7 +22,8 @@ class ForkHoldsScreenshotTest(private val skin: TetherSkin) {
     @get:Rule val rule = createComposeRule()
 
     @Test fun failedBar() {
-        rule.setContent { ComposerHost(skin) { ForkFailedHold("engine refused", {}, FocusRequester()) } }
+        val focus = FocusRequester()
+        rule.setContent { ComposerHost(skin) { ForkFailedHold("engine refused", {}, focus) } }
         rule.waitForIdle()
         rule.onNodeWithTag(ComposerTag).captureRoboImage("src/test/screenshots/fork-failed-bar/${skin.id}-phone.png", roborazziOptions = exactHolds)
     }
