@@ -2,9 +2,15 @@ package com.tether.app.protocol.office
 
 // Port of the two console duration formatters the office view injects (components/overview/overview-format.ts:3-25, andpar-ref 83ac0ea5).
 // Kept on Double here (the web's number; NaN and +-Infinity read as "<1m"): core/reducer cannot see feature/overview's Long-based OverviewFormat.
-object OfficeDurations {
+/** The two formatters the view takes as an injected pair (office-view.ts:142). */
+interface DurationFormats {
+    fun formatDuration(ms: Double): String
+    fun describeDuration(ms: Double): String
+}
+
+object OfficeDurations : DurationFormats {
     /** Compact elapsed time: "<1m", "4m", "2h 14m", "3d". */
-    fun formatDuration(ms: Double): String {
+    override fun formatDuration(ms: Double): String {
         if (!ms.isFinite() || ms < 60_000) return "<1m"
         val minutes = Math.floor(ms / 60_000).toLong()
         if (minutes < 60) return "${minutes}m"
@@ -14,7 +20,7 @@ object OfficeDurations {
     }
 
     /** Spoken form of [formatDuration], for screen readers and titles. */
-    fun describeDuration(ms: Double): String {
+    override fun describeDuration(ms: Double): String {
         if (!ms.isFinite() || ms < 60_000) return "less than a minute"
         val minutes = Math.floor(ms / 60_000).toLong()
         if (minutes < 60) return "$minutes minute${if (minutes == 1L) "" else "s"}"
