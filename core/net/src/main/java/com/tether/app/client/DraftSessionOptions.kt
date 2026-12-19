@@ -131,20 +131,15 @@ object DraftSessionOptionsModel {
 
         // lib/draft-form.ts draftEffortState + draft-composer.tsx:177-189 (#292, owner ruling D2): never hidden for a Claude model.
         val state = DraftForm.draftEffortState(provider, entry.toDraftEntry()["models"], model)
+        // draft-composer.tsx:198 draftEffortOptions(effortState, form.reasoningEffort): Default first ("Default (<level>)" for a Codex
+        // model naming its default), then the model's own levels; a gap keeps the remembered value below Default.
         val effortControl = when (state) {
-            is DraftForm.EffortState.Levels -> SelectControl(
+            is DraftForm.EffortState.Levels, DraftForm.EffortState.Gap -> SelectControl(
                 value = effort,
-                options = state.variants.toList().map { v ->
-                    val value = (v["value"] as? JsStr)?.value.orEmpty()
-                    val label = (v["label"] as? JsStr)?.value.orEmpty()
-                    ControlOption(value, LabelText.label(label).ifEmpty { LabelText.visibleValue(value) })
+                options = DraftForm.draftEffortOptions(state, effort).map { o ->
+                    // The Default row's label is the web's own text; a level keeps the phone's label rule.
+                    ControlOption(o.value, if (o.value.isEmpty()) o.label else LabelText.label(o.label).ifEmpty { LabelText.visibleValue(o.value) })
                 },
-            )
-            // A gap makes no claim about the model: Default plus the remembered value when there is one.
-            DraftForm.EffortState.Gap -> SelectControl(
-                value = effort,
-                options = listOf(ControlOption("", "Default")) +
-                    if (effort.isEmpty()) emptyList() else listOf(ControlOption(effort, LabelText.label(effort).ifEmpty { LabelText.visibleValue(effort) })),
             )
             DraftForm.EffortState.None, DraftForm.EffortState.Absent -> null
         }
