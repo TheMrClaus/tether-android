@@ -139,7 +139,8 @@ object SyntaxHighlighter {
     private fun lexRun(
         text: String, matcher: java.util.regex.Matcher, from: Int, to: Int, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>, stop: Stop,
     ) {
-        matcher.useAnchoringBounds(false) // a slice may start mid-line (after a token): `^` still means a true line start
+        // Anchoring bounds stay ON: a token cut by the slice end ends at it (`\z`), which the straddle check below detects. A resume
+        // after a lexed-alone token starts at that token's end (a newline for a fence, a `*/` for a comment), where `^` has no rule to misfire.
         var pos = from
         while (pos < to) {
             stop.check()
@@ -154,7 +155,7 @@ object SyntaxHighlighter {
                 emit(text, matcher, rules, lang, flavour, out)
             }
             pos = sliceEnd + 1
-            if (sliceEnd < to && lastEnd == sliceEnd && text.indexOf('\n', lastStart).let { it in 0 until lastEnd }) {
+            if (sliceEnd < to && lastEnd == sliceEnd && text.indexOf('\n', lastStart).let { it in 0..lastEnd }) {
                 // R6b: a multi-line token (block comment, template string) met the slice end. Lex ONLY that token again (one anchored match
                 // bounded by its own end), then resume ordinary slices after it: ordinary code is never lexed in a region over SLICE.
                 while (out.size > beforeLast) out.removeAt(out.size - 1)
