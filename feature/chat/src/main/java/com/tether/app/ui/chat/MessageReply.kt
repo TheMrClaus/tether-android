@@ -37,16 +37,29 @@ class ComposerReply(val excerpt: String, val onClear: () -> Unit)
 
 internal const val COMPOSER_REPLY_TAG = "composer-reply"
 internal const val COMPOSER_REPLY_REMOVE_TAG = "composer-reply-remove"
-internal const val COMPOSER_REPLY_REMOVE_DESCRIPTION = "Stop replying"
+internal const val COMPOSER_REPLY_REMOVE_DESCRIPTION = "Remove reply"
+internal const val COMPOSER_SELECTION_REMOVE_DESCRIPTION = "Remove selection"
+internal const val COMPOSER_REPLY_JUMP_TAG = "composer-reply-jump"
+internal const val COMPOSER_CONTEXT_ICON_SELECTION_TAG = "context-icon-selection"
+internal const val COMPOSER_CONTEXT_ICON_REPLY_TAG = "context-icon-reply"
+internal const val SHOW_THE_MESSAGE = "Show the message"
+internal const val ASKING_ABOUT = "Asking about"
 
 /**
  * globals.css f9ac19b4 .composer-context (pointer: coarse): the well's first row, one 40dp chip on the raised surface, the Reply
  * glyph, "Replying to" in the muted ink, the excerpt ellipsized, and an X in a 40dp place with a 44dp touch box.
  */
 @Composable
-internal fun ComposerReplyChip(reply: ComposerReply) {
+internal fun ComposerReplyChip(reply: ComposerReply, sessionId: String? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    // chat-view.tsx :5384-5397: the kind (Selection = the side chat's "Asking about"), its ids for the jump; the chip itself comes down
+    // through the session's scroll holder (ChatScreen builds [reply] from the excerpt alone). A stale holder (another excerpt) is ignored.
+    val scroll = sessionId?.let { rememberTranscriptScroll(it) }
+    val chip = scroll?.contextChip?.takeIf { it.excerpt == reply.excerpt }
+    val selection = chip?.kind == com.tether.app.client.ChipKind.Selection
+    val label = if (selection) ASKING_ABOUT else REPLYING_TO
+    val jumpTo = scroll?.jumpTo
     Box(Modifier.fillMaxWidth().padding(start = 10.dp, top = 10.dp, end = 10.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -54,12 +67,21 @@ internal fun ComposerReplyChip(reply: ComposerReply) {
                 .height(40.dp)
                 .cssSurface(RoundedCornerShape(t.radiusMd), background = t.graphiteRaised, border = CssBorder(1.dp, t.line))
                 .padding(start = 10.dp, end = 2.dp)
+                .semantics { contentDescription = label }
                 .testTag(COMPOSER_REPLY_TAG),
         ) {
-            Icon(TetherIcons.Reply, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+            Icon(if (selection) TetherIcons.TextQuote else TetherIcons.Reply, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp).testTag(if (selection) COMPOSER_CONTEXT_ICON_SELECTION_TAG else COMPOSER_CONTEXT_ICON_REPLY_TAG))
             Spacer(Modifier.width(6.dp))
+            // The label and the excerpt are ONE press target that jumps to the message (a selection with no ids does nothing).
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable(onClickLabel = SHOW_THE_MESSAGE, role = Role.Button) { if (chip != null) jumpTo?.invoke(chip.turnId, chip.blockId) }
+                    .testTag(COMPOSER_REPLY_JUMP_TAG),
+            ) {
             Text(
-                REPLYING_TO,
+                label,
                 style = type.chatBody.copy(fontSize = 12.sp, fontWeight = FontWeight(650), lineHeight = 1.em),
                 color = t.muted,
                 maxLines = 1,
@@ -74,6 +96,7 @@ internal fun ComposerReplyChip(reply: ComposerReply) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            }
             Spacer(Modifier.width(6.dp))
             // The X keeps its 40dp place in the chip; its touch box is the app's 44dp, centred and overflowing it (no height added).
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
@@ -82,7 +105,7 @@ internal fun ComposerReplyChip(reply: ComposerReply) {
                         .wrapContentSize(Alignment.Center, unbounded = true)
                         .size(TetherDimens.touchTargetDp)
                         .clickable(role = Role.Button, onClick = reply.onClear)
-                        .semantics { contentDescription = COMPOSER_REPLY_REMOVE_DESCRIPTION }
+                        .semantics { contentDescription = if (selection) COMPOSER_SELECTION_REMOVE_DESCRIPTION else COMPOSER_REPLY_REMOVE_DESCRIPTION }
                         .testTag(COMPOSER_REPLY_REMOVE_TAG),
                     contentAlignment = Alignment.Center,
                 ) {

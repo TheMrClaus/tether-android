@@ -41,6 +41,12 @@ class TranscriptScroll internal constructor(
     internal val groupToggles: GroupToggles = toggles
     val follow: FollowState = FollowState().also { it.sticky = sticky }
 
+    /** The chip's and the stub's jump (chat-view.tsx :555): set by the transcript while it is composed (the composer is its sibling). */
+    internal var jumpTo: ((turnId: String, blockId: String) -> Unit)? = null
+
+    /** The composer's context chip as ChatScreen hands it down (its kind and ids; [ComposerReply] carries the excerpt only). */
+    internal var contextChip: com.tether.app.client.ReplyChip? by androidx.compose.runtime.mutableStateOf(null)
+
     /** The place a recreated activity left, to be put back once rows exist; handed out once. */
     internal fun takeRestore(): TranscriptAnchor? = restore.also { restore = null }
 

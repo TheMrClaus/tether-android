@@ -312,7 +312,11 @@ fun SideChatHost(
     val ui by vm.sideChat.state.collectAsStateWithLifecycle()
     val reply by vm.sideChat.reply.collectAsStateWithLifecycle()
     val current = ui ?: return
-    val visible = remember(current, reply, activeSession?.id, settingsOpen) { vm.sideChat.visible(activeSession?.id, settingsOpen, false) }
+    // dashboard.tsx :1052, :1061: the sheet is hidden while the browser pane is open, and an Ask closes the pane.
+    val browser = LocalBrowserOpenState.current
+    LaunchedEffect(current.seed.seq) { browser?.close?.invoke() }
+    val browserOpen = browser?.open == true
+    val visible = remember(current, reply, activeSession?.id, settingsOpen, browserOpen) { vm.sideChat.visible(activeSession?.id, settingsOpen, browserOpen) }
     if (!visible || activeSession == null) return
     val sessions by vm.displaySessions.collectAsStateWithLifecycle()
     val projections by vm.client.projections.collectAsStateWithLifecycle()
@@ -333,7 +337,7 @@ fun SideChatHost(
             onRetry = vm.sideChat::retry,
             onKeep = vm.sideChat::keep,
             onClose = vm.sideChat::close,
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().padding(top = 2.dp),
         ) {
             if (side != null) {
                 SideChatChat(vm, prefs, workspaceRoot, side, projections[side.id], current.seed.chip, current.seed.seq, name)

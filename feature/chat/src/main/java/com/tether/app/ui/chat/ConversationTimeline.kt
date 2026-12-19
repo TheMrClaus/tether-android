@@ -160,33 +160,9 @@ internal fun ConversationTimeline(
     fun scrollToStoryPoint(index: Int) {
         if (index < 0 || index >= latestSize) return
         val lazyIndex = latestLazy[index] ?: return
-        val info = listState.layoutInfo
-        val vh = info.viewportSize.height.toFloat()
-        val jumpLine = vh * TimelineModel.JUMP_LINE
-        val row = info.visibleItemsInfo.firstOrNull { it.index == lazyIndex }
-        val rowTop = row?.let { (it.offset - info.viewportStartOffset).toFloat() }
-        val distance = if (rowTop != null) {
-            abs(rowTop - jumpLine)
-        } else {
-            val shown = info.visibleItemsInfo
-            val average = if (shown.isEmpty()) vh else shown.sumOf { it.size }.toFloat() / shown.size
-            abs(lazyIndex - listState.firstVisibleItemIndex) * average
-        }
-        val up = if (rowTop != null) rowTop < jumpLine else lazyIndex < listState.firstVisibleItemIndex
-        if (up) latestScrolledUp()
-        // The row's top lands at 28% of the viewport (scrollOffset counts from past the top padding).
-        val scrollOffset = -info.viewportStartOffset - jumpLine.roundToInt()
-        scope.launch {
-            if (!TimelineModel.smoothJump(distance, vh, latestReduced)) {
-                listState.scrollToItem(lazyIndex, scrollOffset)
-                return@launch
-            }
-            // animateScrollToItem does not honour a negative offset exactly: glide to the row, then
-            // by what is left to the line.
-            if (rowTop == null) listState.animateScrollToItem(lazyIndex)
-            val now = listState.layoutInfo.let { i -> i.visibleItemsInfo.firstOrNull { it.index == lazyIndex }?.let { (it.offset - i.viewportStartOffset).toFloat() } }
-            if (now != null) listState.animateScrollBy(now - jumpLine) else listState.scrollToItem(lazyIndex, scrollOffset)
-        }
+        val plan = planJump(listState, lazyIndex, latestReduced)
+        if (plan.up) latestScrolledUp()
+        scope.launch { runJump(listState, lazyIndex, plan) }
     }
 
     fun updateScrubIndex(index: Int) {

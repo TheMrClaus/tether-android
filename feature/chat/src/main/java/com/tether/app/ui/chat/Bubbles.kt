@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.layout.layout
+import com.tether.app.ui.theme.TetherDimens
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -297,22 +299,37 @@ private fun ReplyStub(context: com.tether.app.protocol.model.MessageContextExcer
     val type = LocalTetherTypography.current
     val excerpt = remember(context.excerpt) { com.tether.app.client.ReplyExcerpt.display(context.excerpt) }
     val style = type.chatBody.copy(fontSize = 12.sp, lineHeight = 1.35.em)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+    // chat-view.tsx :663-677: the stub is ONE button; a selection says "Asking about" with the TextQuote glyph.
+    val selection = context.kind == "selection"
+    val label = if (selection) ASKING_ABOUT else REPLYING_TO
+    val jump = LocalMessageJump.current
+    Box(
+        Modifier
             .padding(top = 2.dp, bottom = 6.dp)
-            .height(IntrinsicSize.Min)
-            .semantics(mergeDescendants = true) {}
+            .overflowTouchHeight(TetherDimens.touchTargetDp)
+            .clickable(role = Role.Button) { jump?.invoke(context.sourceTurnId.orEmpty(), context.sourceBlockId.orEmpty()) }
+            .semantics(mergeDescendants = true) { contentDescription = "$label: $excerpt. Show message" }
             .testTag(REPLY_STUB_TAG),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxHeight().width(2.dp).background(t.lineStrong))
-        Spacer(Modifier.width(8.dp))
-        Icon(TetherIcons.Reply, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(REPLYING_TO, style = style.copy(fontWeight = FontWeight(650)), color = t.muted, maxLines = 1, softWrap = false)
-        Spacer(Modifier.width(6.dp))
-        Text(excerpt, style = style, color = t.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.fillMaxHeight().width(2.dp).background(t.lineStrong))
+            Spacer(Modifier.width(8.dp))
+            Icon(if (selection) TetherIcons.TextQuote else TetherIcons.Reply, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp).testTag(if (selection) COMPOSER_CONTEXT_ICON_SELECTION_TAG else COMPOSER_CONTEXT_ICON_REPLY_TAG))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = style.copy(fontWeight = FontWeight(650)), color = t.muted, maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(6.dp))
+            Text(excerpt, style = style, color = t.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
     }
+}
+
+/** A touch box at least [min] tall, centred on this node's natural height and overflowing it: the layout height is the natural one. */
+private fun Modifier.overflowTouchHeight(min: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val natural = measurable.minIntrinsicHeight(constraints.maxWidth)
+    val h = maxOf(natural, min.roundToPx())
+    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = maxOf(constraints.maxHeight, h)))
+    layout(placeable.width, natural) { placeable.place(0, (natural - placeable.height) / 2) }
 }
 
 /** Spec §1 V6: a queued message delivered INTO the running turn says so: `CornerDownRight` + [STEERED_STAMP]. A turn-end delivery has no stamp. */

@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -429,6 +430,31 @@ private fun ChatTranscriptBody(
     }
     val reportMark: (androidx.compose.ui.geometry.Rect) -> Unit = { mark[0] = it }
 
+    // chat-view.tsx :555-574 (jumpToMessage): the context chip's and the sent stub's jump to an agent message of THIS transcript.
+    val jumpScroll = consentSessionId?.let { rememberTranscriptScroll(it) }
+    val jumpScope = rememberCoroutineScope()
+    val latestItems by rememberUpdatedState(items)
+    val latestHost by rememberUpdatedState(host)
+    val latestLeading by rememberUpdatedState(leading)
+    val latestJumpReduced by rememberUpdatedState(reduced)
+    val messageJump: (String, String) -> Unit = remember(listState) {
+        { turnId, blockId ->
+            if (turnId.isNotEmpty() && blockId.isNotEmpty()) {
+                val row = latestItems.indexOfFirst { it is ChatItem.Block && it.turnId == turnId && it.block.blockId == blockId }
+                if (row >= 0) {
+                    val lazyIndex = latestHost.firstIndexOf[row] + latestLeading
+                    val plan = planJump(listState, lazyIndex, latestJumpReduced)
+                    if (plan.up) sticky = false
+                    jumpScope.launch { runJump(listState, lazyIndex, plan) }
+                }
+            }
+        }
+    }
+    DisposableEffect(jumpScroll, messageJump) {
+        jumpScroll?.jumpTo = messageJump
+        onDispose { if (jumpScroll?.jumpTo === messageJump) jumpScroll?.jumpTo = null }
+    }
+
     // ta-8h5k (C2): from 48rem to 63.99rem the web's `.chat-scroll` pads 32 / 32 / 32 / 48 (top, right, bottom, left) and
     // the right-docked rail overlays that 32; it is not added beside it.
     // ta-xxda: the phone's is the same. The web's `.chat-scroll` pads 16 / 16 (studio.css:461) and the right-docked rail is
@@ -510,7 +536,7 @@ private fun ChatTranscriptBody(
     val activityOpener = remember { ActivityOpener { openActivity.value = it } }
     val copyNotices = remember { CopyNotices() }
     Box(modifier.fillMaxSize().then(if (wellBackground) Modifier.background(chatWellColor(t)) else Modifier)) {
-        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport) {
+        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport, LocalMessageJump provides messageJump) {
         ProvideApprovalState {
         ProvideReviewFocus(review) {
         LazyColumn(
