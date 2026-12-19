@@ -737,6 +737,8 @@ data class SessionModelOption(
     val supportsEffort: Boolean? = null,
     /** The sessionless catalog's reported effort levels; an empty list is the same known-none signal. */
     val supportedEffortLevels: List<String>? = null,
+    /** v172 (lib/protocol-schema-w1.ts:518): Codex only, the model's own default reasoning level, one of its `variants`; the draft Effort select reads it as "Default (<level>)". */
+    val defaultEffort: String? = null,
 )
 
 /** TS ModelVariantOption: `value` is what the engine accepts, `label` the display string. */

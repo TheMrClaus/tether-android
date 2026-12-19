@@ -44,7 +44,7 @@ class DraftEffortStateTest {
 
     @Test fun levelsAreTodaysControlAndNoHint() {
         val o = options(claude, "opus", "high")
-        assertEquals(listOf("low", "high", "max"), o.effort!!.options.map { it.value })
+        assertEquals(listOf("", "low", "high", "max"), o.effort!!.options.map { it.value })  // draftEffortOptions: Default leads (draft-form.ts:673-683)
         assertEquals("High", o.effort!!.current!!.label)
         assertNull(o.effortNoneHint)
     }
