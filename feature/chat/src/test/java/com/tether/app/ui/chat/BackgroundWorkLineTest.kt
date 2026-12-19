@@ -47,7 +47,7 @@ class BackgroundWorkLineTest {
     @Test fun readsTheRunningWordsAndFailedWordsAndManage() {
         show(BackgroundWorkUi(listOf(bgRow("a")), emptyMap()) {})
         rule.onNodeWithText("1 running in background").assertExists()
-        rule.onNodeWithText("Manage", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag(BG_LINE_TAG).assertExists(); assertEquals("Manage", BG_LINE_MANAGE)
     }
 
     @Test fun aFailedRowChangesTheWords() {

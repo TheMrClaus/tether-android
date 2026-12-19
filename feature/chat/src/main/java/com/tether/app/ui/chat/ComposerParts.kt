@@ -1288,7 +1288,8 @@ internal fun RestartPanelSlot(
     }
     // Another confirmation opening, or the session losing eligibility, closes it; it never reopens by itself.
     LaunchedEffect(eligible, otherConfirmOpen) { if (open && (!eligible || otherConfirmOpen)) open = false }
-    LaunchedEffect(panelOpen) { if (panelOpen) runCatching { cancelFocus.requestFocus() } }
+    val inputModes = androidx.compose.ui.platform.LocalInputModeManager.current
+    LaunchedEffect(panelOpen) { if (panelOpen && inputModes.inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { cancelFocus.requestFocus() } }
     androidx.activity.compose.BackHandler(enabled = panelOpen) {
         open = false
         restart?.restoreFocus?.invoke()

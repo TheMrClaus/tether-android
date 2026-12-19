@@ -39,12 +39,15 @@ class RestartPanelBehaviourTest {
     private val checks = mutableListOf<Boolean>()
     private val commits = mutableListOf<Boolean>()
     private var restored = 0
+    private var inputMode: androidx.compose.ui.input.InputModeManager? = null
+    private fun keyboard() { rule.runOnUiThread { inputMode!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) } }
 
     private fun host(protocolRequest: Int = 0, session: com.tether.app.protocol.model.AgentSession = ComposerFixtures.session) {
         request = protocolRequest
         rule.mainClock.autoAdvance = false
         rule.setContent {
             ComposerHost(TetherSkin.Studio) {
+                inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
                 Composer(
                     session = session,
                     projection = fixture.projection,
@@ -80,6 +83,7 @@ class RestartPanelBehaviourTest {
 
     @Test fun aNonceSeenAtMountIsNotARequestAndABumpOpensThePanel() {
         host(protocolRequest = 3)
+        keyboard()
         rule.onNodeWithTag(RESTART_PANEL_TAG).assertDoesNotExist()
         open()
         rule.onNodeWithTag(RESTART_PANEL_TAG).assertExists()
@@ -105,6 +109,7 @@ class RestartPanelBehaviourTest {
 
     @Test fun cancelAndEscapeCloseAndHandFocusBack() {
         host()
+        keyboard()
         open()
         rule.onNodeWithTag(RESTART_CANCEL_TAG).performClick()
         frames()
