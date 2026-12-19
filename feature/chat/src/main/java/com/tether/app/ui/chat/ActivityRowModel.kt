@@ -172,7 +172,12 @@ internal fun thinkingRowModel(block: TurnBlock): ActivityRowModel =
 internal sealed interface ActivityTarget {
     class Tool(val raw: JsObj) : ActivityTarget
     class Thinking(val block: TurnBlock) : ActivityTarget
+
+    /** L5b: a finished background task (key `task:<taskId>`), read live from the tree; [state] is the card tree its label is read from. */
+    class Task(val task: JsObj, val state: JsObj) : ActivityTarget
 }
+
+internal const val TASK_SHEET_PREFIX = "task:"
 
 /** The sheet key of a row: `<turnId>/<blockId>`. */
 internal fun activityKey(turnId: String, blockId: String): String = "$turnId/$blockId"
@@ -185,6 +190,11 @@ internal fun activityKey(turnId: String, blockId: String): String = "$turnId/$bl
  * slash in it still resolves.
  */
 internal fun activityTarget(projection: SessionProjection, tree: JsObj?, key: String, showThinking: Boolean): ActivityTarget? {
+    if (key.startsWith(TASK_SHEET_PREFIX)) {
+        // step-sheet.tsx:186-188: the record is read live; one that is gone or no longer terminal (reopened) is an orphan: null closes the sheet.
+        val state = cardTree(projection, tree)
+        return terminalTask(state, key.removePrefix(TASK_SHEET_PREFIX))?.let { ActivityTarget.Task(it, state) }
+    }
     val turnId = projection.turnOrder.filter { key.startsWith("$it/") }.maxByOrNull { it.length } ?: return null
     val blockId = key.substring(turnId.length + 1)
     val turn = projection.turnsById[turnId] ?: return null

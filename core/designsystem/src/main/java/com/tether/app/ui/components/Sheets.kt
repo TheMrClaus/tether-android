@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -56,7 +58,18 @@ import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.liquidGlassSurface
 
 /** Which sheet header [TetherSheetSurface] draws: the attach-style one (default) or the session settings sheet's (studio.css:742-747, 1044-1056). */
-enum class SheetHeader { Attach, Settings }
+enum class SheetHeader {
+    Attach,
+    Settings,
+
+    /**
+     * The step sheet's (the activity and the finished-task sheet): `.step-sheet` (studio.css:547-582). A phone: a bottom sheet,
+     * max 88% of the window, header min 60dp (4/8/8/16 padding), verb 650 16.8sp + a mono arg, a meta line under them, Close 19dp.
+     * From 48rem (the web breakpoint): a right-edge panel `min(40rem, 100vw - 4rem)` wide and the window tall, header min 88dp
+     * (0/16/0/24), a 1dp `line-strong` left edge, no handle.
+     */
+    Step,
+}
 
 /**
  * The session settings sheet's search (`.settings-sheet-search`, studio.css:1046-1047 + globals.css:7289-7298): 48dp tall, 8dp radius,
@@ -120,6 +133,12 @@ fun TetherSheetSurface(
     header: SheetHeader = SheetHeader.Attach,
     /** R7: under the title row, inside the header (the settings search). */
     headerExtra: (@Composable () -> Unit)? = null,
+    /** [SheetHeader.Step]: the mono argument after the verb ([title]). */
+    stepArg: String = "",
+    /** The sheet's pane title for a screen reader (default [title]); the step sheet's is the verb and its argument (aria-labelledby the h2). */
+    paneName: String = title,
+    /** [SheetHeader.Step]: the meta line under the title (state glyph + words). */
+    stepMeta: (@Composable () -> Unit)? = null,
     /** R7: the rule under the header; the settings sheet shows it on its Root view with no search typed only. */
     showDivider: Boolean = true,
     /** R7: the body has no padding (the Model view: rows edge to edge). */
@@ -129,21 +148,31 @@ fun TetherSheetSurface(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val settings = header == SheetHeader.Settings
+    val step = header == SheetHeader.Step
+    val panel = step && !docked
     val r = if (settings) 16.dp else t.radiusLg
-    val shape = if (docked) RoundedCornerShape(topStart = r, topEnd = r) else RoundedCornerShape(r)
+    val shape = if (docked) RoundedCornerShape(topStart = r, topEnd = r) else if (panel) RoundedCornerShape(topStart = r, bottomStart = r) else RoundedCornerShape(r)
     val shadows: List<CssShadow> = t.css.shadowModal
     // ta-6gw: the sheet's title is its pane title.
-    BoxWithConstraints(modifier.semantics { paneTitle = title }) {
-        val boxWidth = if (docked) maxWidth else minOf(cardWidth, maxWidth - if (settings) 32.dp else 24.dp)
+    BoxWithConstraints(modifier.semantics { paneTitle = paneName }) {
+        val boxWidth = if (docked) maxWidth else if (panel) minOf(640.dp, maxWidth - 64.dp) else minOf(cardWidth, maxWidth - if (settings) 32.dp else 24.dp)
+        val edge = t.lineStrong
         Column(
             Modifier
                 .width(boxWidth)
-                .heightIn(max = if (docked) maxHeight * 0.8f else maxHeight - 24.dp)
-                .liquidGlassSurface(
-                    shape = shape,
-                    elevated = true,
-                    overlay = true,
-                    refractBackdrop = false,
+                .then(if (panel) Modifier.height(maxHeight) else Modifier.heightIn(max = if (docked) maxHeight * (if (step) 0.88f else 0.8f) else maxHeight - 24.dp))
+                .then(
+                    if (panel) {
+                        // studio.css:547-550: graphite, shadow-modal, and ONLY a 1px left edge (the others sit on the window's edge).
+                        Modifier.cssSurface(shape, t.graphite, shadows = shadows).drawBehind { drawLeftEdge(r.toPx(), edge) }
+                    } else {
+                        Modifier.liquidGlassSurface(
+                            shape = shape,
+                            elevated = true,
+                            overlay = true,
+                            refractBackdrop = false,
+                        )
+                    },
                 )
                 .then(if (docked) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
         ) {
@@ -157,7 +186,45 @@ fun TetherSheetSurface(
                         .clearAndSetSemantics { },
                 )
             }
-            if (settings) {
+            if (step) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (panel) 88.dp else 60.dp)
+                        .padding(start = if (panel) 24.dp else 16.dp, end = if (panel) 16.dp else 8.dp, top = if (panel) 0.dp else 4.dp, bottom = if (panel) 0.dp else 8.dp)
+                        .testTag("sheet-header"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.4.dp)) {
+                            Text(
+                                title,
+                                color = t.white,
+                                style = type.body.copy(fontSize = 16.8.sp, fontWeight = FontWeight(650), letterSpacing = (-0.02).em, lineHeight = 1.3.em),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.alignByBaseline().semantics { heading() }.testTag("sheet-verb"),
+                            )
+                            if (stepArg.isNotEmpty()) {
+                                Text(
+                                    stepArg,
+                                    color = t.white,
+                                    style = type.mono.copy(fontSize = 14.72.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().testTag("sheet-arg"),
+                                )
+                            }
+                        }
+                        if (stepMeta != null) Box(Modifier.padding(top = 4.dp)) { stepMeta() }
+                    }
+                    if (onClose != null) {
+                        TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 19.dp, contentDescription = "Close")
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(t.line).testTag("sheet-divider"))
+            } else if (settings) {
                 Column(Modifier.fillMaxWidth().padding(22.dp).testTag("sheet-header"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (onBack != null) {
@@ -215,7 +282,11 @@ fun TetherSheetSurface(
                 Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(if (settings) (if (bodyFlush) 0.dp else 16.dp) else t.css.spaceSm),
+                    .padding(
+                        if (step) {
+                            if (panel) PaddingValues(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 24.dp) else PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)
+                        } else PaddingValues(if (settings) (if (bodyFlush) 0.dp else 16.dp) else t.css.spaceSm),
+                    ),
                 verticalArrangement = if (settings && !bodyFlush) Arrangement.spacedBy(8.dp) else Arrangement.Top,
                 content = content,
             )
@@ -278,15 +349,19 @@ fun TetherSheet(
     cardWidth: Dp = 352.dp,
     header: SheetHeader = SheetHeader.Attach,
     headerExtra: (@Composable () -> Unit)? = null,
+    stepArg: String = "",
+    paneName: String = title,
+    stepMeta: (@Composable () -> Unit)? = null,
     showDivider: Boolean = true,
     bodyFlush: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val docked = currentLayoutClass() == TetherLayoutClass.Phone
+    val panel = header == SheetHeader.Step && !docked
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NoWindowDim()
-        ModalScrim(onDismiss, dialogScrim(t), if (docked) Alignment.BottomCenter else Alignment.Center) {
+        ModalScrim(onDismiss, dialogScrim(t), if (docked) Alignment.BottomCenter else if (panel) Alignment.CenterEnd else Alignment.Center) {
             val progress = rememberEnterProgress()
             TetherSheetSurface(
                 title = title,
@@ -298,6 +373,9 @@ fun TetherSheet(
                 cardWidth = cardWidth,
                 header = header,
                 headerExtra = headerExtra,
+                stepArg = stepArg,
+                paneName = paneName,
+                stepMeta = stepMeta,
                 showDivider = showDivider,
                 bodyFlush = bodyFlush,
                 content = content,
@@ -308,6 +386,9 @@ fun TetherSheet(
                         val p = progress.value
                         if (docked) {
                             translationY = (1f - p) * size.height
+                        } else if (panel) {
+                            alpha = p
+                            translationX = (1f - p) * 24.dp.toPx() // step-panel-in: from 1.5rem to the right
                         } else {
                             alpha = p
                             translationY = (1f - p) * 8.dp.toPx()
@@ -316,4 +397,17 @@ fun TetherSheet(
             )
         }
     }
+}
+
+/** The panel's `border-left: 1px` with its rounded start corners (a CSS border tapers round a radius): both corner arcs from their 45 degree points. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLeftEdge(radius: Float, color: Color) {
+    val w = 1.dp.toPx()
+    val half = w / 2f
+    val r = (radius - half).coerceAtLeast(0f)
+    val path = androidx.compose.ui.graphics.Path().apply {
+        arcTo(androidx.compose.ui.geometry.Rect(half, half, half + 2 * r, half + 2 * r), 225f, -45f, true)
+        lineTo(half, size.height - half - r)
+        arcTo(androidx.compose.ui.geometry.Rect(half, size.height - half - 2 * r, half + 2 * r, size.height - half), 180f, -45f, false)
+    }
+    drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w))
 }

@@ -106,9 +106,9 @@ private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 private fun RunStatusIcon(status: String, size: Dp, tint: Color) {
     when (status) {
         RUN_RUNNING -> SpinningIcon(TetherIcons.Loader, tint = tint, size = size)
-        RUN_STOPPED -> Icon(TetherIcons.CircleStop, contentDescription = null, tint = tint, modifier = Modifier.size(size))
-        RUN_ERROR -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = tint, modifier = Modifier.size(size))
-        else -> Icon(TetherIcons.Check, contentDescription = null, tint = tint, modifier = Modifier.size(size))
+        RUN_STOPPED -> Icon(TetherIcons.CircleStop, contentDescription = null, tint = tint, modifier = Modifier.size(size).testTag("run-status-stopped"))
+        RUN_ERROR -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = tint, modifier = Modifier.size(size).testTag("run-status-error"))
+        else -> Icon(TetherIcons.Check, contentDescription = null, tint = tint, modifier = Modifier.size(size).testTag("run-status-done"))
     }
 }
 
@@ -919,7 +919,8 @@ private fun RunResult(run: SubagentRun) {
     val text = remember(run.output) { runResultText(run) }
     ResultSection(
         heading = if (isError) "Error returned to the parent" else "Result returned to the parent",
-        status = if (isError) RUN_ERROR else RUN_DONE,
+        // subagent-runs.tsx:582-587: a stopped run's result carries the stop glyph; only an error says "Error returned".
+        status = when (run.status) { RUN_ERROR -> RUN_ERROR; RUN_STOPPED -> RUN_STOPPED; else -> RUN_DONE },
     ) {
         ToolMediaRow(media)
         if (text.isNotEmpty()) ToolIoPre(text, output = true)

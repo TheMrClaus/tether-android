@@ -533,7 +533,7 @@ private fun ChatTranscriptBody(
     // ta-a5jl: the detail sheet's host: one sheet at a time, keyed "<turnId>/<blockId>", saved with the screen so it
     // survives a rotation and a process restore. [activityOpener] is what the rows call to open it.
     val openActivity = rememberSaveable { mutableStateOf<String?>(null) }
-    val activityOpener = remember { ActivityOpener { openActivity.value = it } }
+    val activityOpener = remember { ActivityOpener { openActivity.value = it }.also { o -> o.openKeyOf = { openActivity.value } } }
     val copyNotices = remember { CopyNotices() }
     // R8: "Ask in side chat" under a text selection, while the chat offers it (MessageActions.ask).
     val selectionAsk = LocalMessageActions.current?.ask
@@ -788,7 +788,7 @@ internal val ChatItem.selectableText: Boolean
         is ChatItem.Approval, is ChatItem.Question, is ChatItem.RateLimit,
         is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive,
         -> true
-        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand -> false
+        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task -> false
     }
 
 @Composable
@@ -846,6 +846,7 @@ private fun ChatRowContent(
             is ChatItem.BgCommand -> BackgroundCommandChip(item.command) { onOpenCommand(item.command.commandId) }
             is ChatItem.SessionError -> SessionErrorRow(item.text, item.ts, zone)
             is ChatItem.Proposal -> ProposalCard(item.proposal)
+            is ChatItem.Task -> TaskRow(item.model)
         }
     }
 }

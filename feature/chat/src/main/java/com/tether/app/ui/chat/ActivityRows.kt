@@ -70,6 +70,9 @@ import com.tether.app.ui.theme.LocalTetherTypography
 @Stable
 internal class ActivityOpener(val onOpen: (String) -> Unit) {
     var returnKey: String? by mutableStateOf(null)
+
+    /** L5b: the key of the sheet that is open now (the host's state, read in the caller's composition): a task row shows `aria-expanded`. */
+    var openKeyOf: () -> String? = { null }
 }
 
 /** The host's [ActivityOpener]; null (previews) = a tap does nothing. */
@@ -248,7 +251,7 @@ private fun ActivityStateGlyph(state: ToolState, tint: Color) {
  * minimum, and a continuation line starts at the verb's x. The block of lines is centred in the row, every item centred
  * on its line (a single line sits in the middle of the 44 dp row, the kind glyph on line 1).
  */
-private val activityRowPolicy = androidx.compose.ui.layout.MeasurePolicy { measurables, constraints ->
+internal val activityRowPolicy = androidx.compose.ui.layout.MeasurePolicy { measurables, constraints ->
     val gap = ActivityGap.roundToPx()
     val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
     val argMin = ActivityArgMin.roundToPx()

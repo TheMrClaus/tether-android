@@ -817,8 +817,10 @@ private fun RunRowView(row: RunRow, statusBelow: Boolean, onClick: () -> Unit) {
                 val glyphTint = if (row.error) t.danger else t.muted
                 when (row.status) {
                     RUN_RUNNING -> SpinningIcon(TetherIcons.Loader, glyphTint, 12.dp)
-                    RUN_ERROR -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = glyphTint, modifier = Modifier.size(12.dp))
-                    else -> Icon(TetherIcons.Check, contentDescription = null, tint = glyphTint, modifier = Modifier.size(12.dp))
+                    RUN_ERROR -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = glyphTint, modifier = Modifier.size(12.dp).testTag("run-glyph-error"))
+                    // inspector.tsx:425-430: a stopped run (a stopped / killed task) shows the stop, in muted (`is-error` is only for status error).
+                    com.tether.app.ui.chat.RUN_STOPPED -> Icon(TetherIcons.CircleStop, contentDescription = null, tint = glyphTint, modifier = Modifier.size(12.dp).testTag("run-glyph-stopped"))
+                    else -> Icon(TetherIcons.Check, contentDescription = null, tint = glyphTint, modifier = Modifier.size(12.dp).testTag("run-glyph-done"))
                 }
                 RuledText(listOf(row.title), cssText(type.ui, 0.82f, 620), t.white, maxLines = 1)
             }
