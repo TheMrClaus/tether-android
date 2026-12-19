@@ -568,7 +568,7 @@ private fun ChatTranscriptBody(
             // steered user bubble with its waiting note, until the turn that runs it takes it (or it is settled as not run).
             items(pendingSteers, key = { "pending-steer:${it.queueId}" }, contentType = { "pending-steer" }) { block ->
                 val first = host.rows.size + leading == 0 && sends.isEmpty && block === pendingSteers.first()
-                UserBubble(block, Modifier.padding(top = if (first) 0.dp else spacing.scrollGap).testTag(PENDING_STEER_TAG), attribution = null)
+                UserBubble(block, Modifier.padding(top = if (first) 0.dp else spacing.scrollGap).testTag(PENDING_STEER_TAG), attribution = null, copyText = block.text)
             }
         }
         }
