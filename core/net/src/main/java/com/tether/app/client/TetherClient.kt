@@ -370,6 +370,18 @@ interface TetherClient {
     /** v158: this socket's `restart_engine_result` per session (requester only), emptied at every hello. */
     val restartEngineReplies: StateFlow<RestartReplies> get() = NoRestartReplies
 
+    /**
+     * v193 (W122 DMN-4A): ONE `stop-session-programs` request: the reply that echoes its requestId, or null when the server is below 193,
+     * there is no live handshaken socket, the frame could not be sent, or no reply came within [timeoutMs]. Never re-sent.
+     */
+    suspend fun stopSessionPrograms(
+        sessionId: String,
+        dryRun: Boolean = false,
+        force: Boolean = false,
+        expect: List<com.tether.app.protocol.StopProgramId>? = null,
+        timeoutMs: Long,
+    ): com.tether.app.protocol.ServerMessage.StopSessionProgramsResult? = null
+
     /** v165: forget this session's refused rows (the turn they were refused in ended). */
     fun forgetQueueSteer(sessionId: String) {}
 

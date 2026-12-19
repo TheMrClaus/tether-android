@@ -69,6 +69,8 @@ fun SessionDrawer(
     onStopHandover: () -> Unit = {},
     /** R6: the Restart engine row's press: the shell closes the drawer; the panel request is the view model's. */
     onRestartEngine: () -> Unit = {},
+    /** W122 DMN-4A: the Stop programs row's press: the shell closes the drawer; the confirm is the view model's. */
+    onStopPrograms: () -> Unit = {},
 ) {
     RecompositionProbe("SessionDrawer")
     val client = vm.client
@@ -93,6 +95,7 @@ fun SessionDrawer(
     val scheduled by client.scheduledActions.collectAsStateWithLifecycle()
 
     val restartMenu by remember(selectedId, vm) { selectedId?.let { vm.restartMenuState(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
+    val serverProtocol by client.serverProtocolVersion.collectAsStateWithLifecycle()
     val activeRestart = restartMenu?.let { com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(it.enabled, it.line) }
     val latestPrefs by rememberUpdatedState(preferences)
     val controller = remember(vm, prefs) {
@@ -245,6 +248,13 @@ fun SessionDrawer(
             onStopHandover = onStopHandover,
             onRestartMenuOpen = { vm.restart.check() },
             onRestartEngine = { vm.restart.openPanel(); onRestartEngine() },
+            // W122 DMN-4A (dashboard.tsx openStopPrograms): offered on a v193+ server; the Restart engine pointer only for the open session.
+            onStopPrograms = if (com.tether.app.protocol.helpers.StopProgramsUi.rowAvailable(true, serverProtocol)) { id, name ->
+                vm.stopPrograms.open(id, name, restartAvailable = activeRestart != null && id == selectedId)
+                onStopPrograms()
+            } else {
+                null
+            },
         ),
     )
 

@@ -120,7 +120,12 @@ object ServerFixtures {
     /** v191: one account's stored reading changed (tether tests/protocol-schema-w5.test.mjs's smoke sample; newer than the corpus). */
     const val ACCOUNT_USAGE = """{"type":"account-usage","provider":"claude","id":"default","readingId":"1-ab","at":1,"source":"http","rateLimited":true,"cooldownUntil":9,"windows":{"fiveHour":{"usedPercent":1,"windowMinutes":300}}}"""
 
+    /** v193 (W122 DMN-4): a truncated dry run and a commit with one still running (hand-authored: newer than the corpus). */
+    const val STOP_SESSION_PROGRAMS_RESULT = """{"type":"stop_session_programs_result","sessionId":"s1","requestId":"r1","dryRun":true,"turnActive":false,"engineWarm":true,"total":3,"programs":[{"pid":48213,"startTime":"123456","startedAt":1700000000000,"command":"npm run dev"},{"pid":48214,"startTime":"123457","command":"node server.mjs"}],"truncated":true,"moreIds":[{"pid":48215,"startTime":"123458"}]}"""
+    const val STOP_SESSION_PROGRAMS_COMMIT = """{"type":"stop_session_programs_result","sessionId":"s1","requestId":"r2","dryRun":false,"turnActive":false,"engineWarm":false,"total":2,"programs":[],"truncated":false,"stopped":1,"stillRunning":[{"pid":48214,"startTime":"123457","command":"node server.mjs","failReason":"timeout"}],"newSince":1}"""
+
     val HAND_AUTHORED: Map<String, String> = mapOf(
+        "stop_session_programs_result" to STOP_SESSION_PROGRAMS_RESULT,
         "account-usage" to ACCOUNT_USAGE,
         "git-status" to GIT_STATUS,
         "git-branches" to GIT_BRANCHES,

@@ -423,6 +423,30 @@ sealed interface ServerMessage {
     ) : ServerMessage
 
     /**
+     * v193 `stop_session_programs_result` (W122 DMN-4, requester only; [requestId] echoes the frame's). [reason] is "turn active" |
+     * "not_owner" | "unavailable" | "busy" | "failed" (an unknown one is kept raw). [programs] holds at most the 100 shown; [moreIds] the
+     * identities of every counted program past them (only when [truncated]); [customLaunch] = the session's latest engine launch was bound.
+     * A commit adds [stopped], [stillRunning] (each with its failReason) and [newSince].
+     */
+    data class StopSessionProgramsResult(
+        val sessionId: String,
+        val requestId: String? = null,
+        val dryRun: Boolean,
+        val reason: String? = null,
+        val error: String? = null,
+        val turnActive: Boolean,
+        val engineWarm: Boolean,
+        val total: Int,
+        val programs: List<StopProgram>,
+        val truncated: Boolean,
+        val moreIds: List<StopProgramId>? = null,
+        val customLaunch: Boolean = false,
+        val stopped: Int? = null,
+        val stillRunning: List<StopProgram>? = null,
+        val newSince: Int? = null,
+    ) : ServerMessage
+
+    /**
      * v171 `browser_profiles`: the answer to one `browser-profiles`, to the asking socket only. [ok] is true only for a literal `true`;
      * a refusal carries [code] and [error] (the server's own sentence) and the list is empty on `grade_refused` / `failed`.
      * A row without a string id and name is dropped (lib/browser-profiles-ui.ts `readProfilesReply`).
@@ -1135,6 +1159,31 @@ private object ServerDecoders {
                 killedBackgroundTerminals = r.int("killedBackgroundTerminals"),
                 dryRun = r.o.boolTrue("dryRun"),
                 error = r.o.str("error"),
+            )
+        },
+        "stop_session_programs_result" to { r ->
+            fun program(p: JsonObject, failReason: Boolean): StopProgram? {
+                val pid = p.long("pid") ?: return null
+                val startTime = p.str("startTime") ?: return null
+                val command = p.str("command") ?: return null
+                return StopProgram(pid, startTime, p.long("startedAt"), command, if (failReason) (p.str("failReason") ?: "other") else null)
+            }
+            ServerMessage.StopSessionProgramsResult(
+                sessionId = r.str("sessionId"),
+                requestId = r.o.str("requestId"),
+                dryRun = r.bool("dryRun"),
+                reason = r.o.str("reason"),
+                error = r.o.str("error"),
+                turnActive = r.bool("turnActive"),
+                engineWarm = r.bool("engineWarm"),
+                total = r.int("total"),
+                programs = r.objList("programs").mapNotNull { program(it, failReason = false) },
+                truncated = r.bool("truncated"),
+                moreIds = r.o.objList("moreIds")?.mapNotNull { m -> m.long("pid")?.let { pid -> m.str("startTime")?.let { StopProgramId(pid, it) } } },
+                customLaunch = r.o.boolTrue("customLaunch"),
+                stopped = r.o.intOrNull("stopped"),
+                stillRunning = r.o.objList("stillRunning")?.mapNotNull { program(it, failReason = true) },
+                newSince = r.o.intOrNull("newSince"),
             )
         },
         "queue_steer_result" to { r -> ServerMessage.QueueSteerResult(r.str("sessionId"), r.str("queueId"), r.str("status"), r.o.str("reason")) },

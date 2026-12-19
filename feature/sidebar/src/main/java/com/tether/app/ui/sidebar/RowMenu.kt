@@ -166,6 +166,8 @@ internal fun RowMenu(
     onStopHandover: () -> Unit,
     onEnd: () -> Unit,
     onDisarm: () -> Unit,
+    /** W122 DMN-4A: the "Stop programs this session started…" press (the confirm owns the dry run; the menu sends nothing). */
+    onStopPrograms: () -> Unit = {},
 ) {
     val t = LocalTetherTokens.current
     val density = LocalDensity.current
@@ -273,6 +275,12 @@ internal fun RowMenu(
                                 }
                             }
                         }
+                        // W122 DMN-4A (session-row-menu.tsx:149, :190): neutral, never armed or disabled; it only opens the confirm.
+                        RowMenuItemId.StopPrograms -> MenuItem(
+                            id, TetherIcons.OctagonX, com.tether.app.protocol.helpers.StopProgramsUi.ROW_LABEL,
+                            desc = com.tether.app.protocol.helpers.StopProgramsUi.ROW_LINE,
+                            focusRequester = reqFor(id),
+                        ) { onDisarm(); onDismiss(); onStopPrograms() }
                         RowMenuItemId.End -> MenuItem(
                             id, TetherIcons.CircleStop,
                             if (endArmed) "Tap again to end" else "End session",

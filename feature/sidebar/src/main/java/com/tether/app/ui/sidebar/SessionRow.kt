@@ -275,7 +275,7 @@ internal fun SessionRow(
     val handoverAvailable = activeHandover != com.tether.app.client.Handover.MenuState.Hidden && live != null && activeSessionId != null && live.id == activeSessionId
     val restartAvailable = activeRestart != null && live != null && activeSessionId != null && live.id == activeSessionId
     val menuGroups = SidebarRowModel.rowMenuGroups(
-        SidebarRowModel.RowMenuFacts(hasLive = live != null, endable = endable, cwd = rowCwd, resumeCommand = live?.resumeCommand, handoverAvailable = handoverAvailable, restartAvailable = restartAvailable),
+        SidebarRowModel.RowMenuFacts(hasLive = live != null, endable = endable, cwd = rowCwd, resumeCommand = live?.resumeCommand, handoverAvailable = handoverAvailable, restartAvailable = restartAvailable, stopProgramsAvailable = actions.onStopPrograms != null),
     )
 
     // ── swipe (mobile shortcut; the X stays the primary end control, issue #175) ──
@@ -514,6 +514,7 @@ internal fun SessionRow(
                         onTogglePin = { live?.let { actions.onTogglePinSession(it.id, !it.pinned) } },
                         onHandOver = actions.onHandOver,
                         onStopHandover = actions.onStopHandover,
+                        onStopPrograms = { live?.let { actions.onStopPrograms?.invoke(it.id, it.name) } },
                         onEnd = {
                             if (live != null) {
                                 if (armed) {

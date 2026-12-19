@@ -742,6 +742,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         onHandOver = headerActions.onHandOver,
                         onStopHandover = headerActions.onStopHandover,
                         onRestartEngine = shell::closeDrawer,
+                        onStopPrograms = shell::closeDrawer,
                     )
                 },
                 chat = {
@@ -1082,6 +1083,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
             onCancel = vm.client::cancelEnd,
         )
     }
+
+    // W122 DMN-4A (dashboard.tsx:3065): the Stop programs confirm, outside the drawer (the row's press closes it).
+    com.tether.app.ui.chat.StopProgramsHost(vm.stopPrograms)
 
     renaming?.let { target ->
         var name by rememberSaveable(target.id) { mutableStateOf(target.name) }

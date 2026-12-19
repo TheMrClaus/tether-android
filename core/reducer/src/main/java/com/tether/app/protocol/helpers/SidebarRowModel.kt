@@ -73,7 +73,7 @@ object SidebarRowModel {
         return WorkspaceCounts(by, placed, unplaced, placed + unplaced)
     }
 
-    enum class RowMenuItemId { Rename, Pin, RestartEngine, Handover, CopyId, CopyPath, CopyResume, End }
+    enum class RowMenuItemId { Rename, Pin, RestartEngine, Handover, CopyId, CopyPath, CopyResume, StopPrograms, End }
 
     data class RowMenuFacts(
         val hasLive: Boolean,
@@ -83,6 +83,8 @@ object SidebarRowModel {
         val handoverAvailable: Boolean,
         /** R6: the open session's row, a persistent engine, restart row facts true ([RestartEngineUi.rowFacts]). */
         val restartAvailable: Boolean = false,
+        /** W122 DMN-4A: the "Stop programs this session started…" row exists (a Tether session, live or ended, on a v193+ server). */
+        val stopProgramsAvailable: Boolean = false,
     )
 
     /** D-L34-16: each item keeps its source's gate; groups manage / copy / end, an empty group is dropped. */
@@ -95,7 +97,10 @@ object SidebarRowModel {
         if (facts.hasLive) copy += RowMenuItemId.CopyId
         if (facts.cwd.isNotEmpty()) copy += RowMenuItemId.CopyPath
         if (facts.hasLive && !facts.resumeCommand.isNullOrEmpty()) copy += RowMenuItemId.CopyResume
-        val end = if (facts.endable) listOf(RowMenuItemId.End) else emptyList()
+        // W122 DMN-4 (lib/sidebar-row-model.ts): the last group, before End; an ended or archived session keeps it alone.
+        val end = ArrayList<RowMenuItemId>()
+        if (facts.hasLive && facts.stopProgramsAvailable) end += RowMenuItemId.StopPrograms
+        if (facts.endable) end += RowMenuItemId.End
         return listOf<List<RowMenuItemId>>(manage, copy, end).filter { it.isNotEmpty() }
     }
 }

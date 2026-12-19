@@ -26,6 +26,7 @@ import com.tether.app.protocol.str
 import com.tether.app.protocol.helpers.BackgroundWork
 import com.tether.app.protocol.helpers.QueueWait
 import com.tether.app.protocol.helpers.RestartEngineUi
+import com.tether.app.protocol.helpers.StopProgramsUi
 import com.tether.app.protocol.BackgroundStopTarget
 import com.tether.app.protocol.helpers.PendingWorkspace
 import com.tether.app.protocol.helpers.get
@@ -3856,6 +3857,7 @@ class RealTetherClient(
             is ServerMessage.QueueSteerResult -> onQueueSteerResult(webSocket, message)
             is ServerMessage.StopBackgroundResult -> onStopBackgroundResult(webSocket, message)
             is ServerMessage.RestartEngineResult -> onRestartEngineResult(webSocket, message)
+            is ServerMessage.StopSessionProgramsResult -> onStopSessionProgramsResult(webSocket, message)
             is ServerMessage.SupervisorStatus -> ifCurrent(webSocket) {
                 when (message.state) {
                     "down" -> supervisorDownState.value = true
@@ -6004,6 +6006,52 @@ class RealTetherClient(
             if (protocol == null || protocol < RestartEngineUi.RESTART_ENGINE_MIN_PROTOCOL) return false
             val ws = (if (socketOpen && handshakeDone && !haltedLocked()) socket else null) ?: return false
             return ws.send(ClientMessage.RestartEngine(sessionId, force, dryRun).encode())
+        }
+    }
+
+    /** W122 DMN-4A: the request id of each stop-programs request (tests pin it). */
+    internal var stopProgramsRequestIds: () -> String = { "sp-" + UUID.randomUUID().toString() }
+    private val stopProgramsWaiting = HashMap<String, CompletableDeferred<ServerMessage.StopSessionProgramsResult>>()
+
+    /**
+     * W122 DMN-4A (lib/stop-programs-ui.ts `stopProgramsRequest` / `createStopProgramsRequester`): sends the frame ONCE and returns the
+     * reply that echoes its requestId, or null when the server is below v193, there is no live handshaken socket, the frame could not be
+     * sent, or no reply came within [timeoutMs]. The timeout only forgets the request: nothing is ever re-sent, and a later reply is dropped.
+     */
+    override suspend fun stopSessionPrograms(
+        sessionId: String,
+        dryRun: Boolean,
+        force: Boolean,
+        expect: List<com.tether.app.protocol.StopProgramId>?,
+        timeoutMs: Long,
+    ): ServerMessage.StopSessionProgramsResult? {
+        if (sessionId.isEmpty()) return null
+        val waiter = CompletableDeferred<ServerMessage.StopSessionProgramsResult>()
+        val requestId: String
+        synchronized(lock) {
+            val protocol = serverProtocolVersionState.value
+            if (protocol == null || protocol < StopProgramsUi.STOP_PROGRAMS_MIN_PROTOCOL) return null
+            val ws = (if (socketOpen && handshakeDone && !haltedLocked()) socket else null) ?: return null
+            requestId = stopProgramsRequestIds()
+            stopProgramsWaiting[requestId] = waiter
+            if (!ws.send(ClientMessage.StopSessionPrograms(sessionId, requestId, dryRun = dryRun, force = force, expect = expect).encode())) {
+                stopProgramsWaiting.remove(requestId)
+                return null
+            }
+        }
+        return try {
+            withTimeoutOrNull(timeoutMs) { waiter.await() }
+        } finally {
+            synchronized(lock) { stopProgramsWaiting.remove(requestId) }
+        }
+    }
+
+    /** `stop_session_programs_result` (requester only): settles the waiting request with that requestId; one after its timeout is dropped. */
+    private fun onStopSessionProgramsResult(webSocket: WebSocket, message: ServerMessage.StopSessionProgramsResult) {
+        synchronized(lock) {
+            if (socket !== webSocket) return
+            val id = message.requestId ?: return
+            stopProgramsWaiting.remove(id)?.complete(message)
         }
     }
 
