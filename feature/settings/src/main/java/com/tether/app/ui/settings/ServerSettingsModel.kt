@@ -307,7 +307,7 @@ object MetadataRows {
 
 /** Server-settings rows' shared words (settings-dialog.tsx:144-146). */
 object ServerRowCopy {
-    const val SET_BY_ENV = "Set by environment"
+    const val SET_BY_ENV = "Managed by environment."
     fun reveal(label: String) = "Reveal $label"
     fun hide(label: String) = "Hide $label"
 }
@@ -331,6 +331,19 @@ object EngineRows {
     const val WRAPPER_LOG_CAPTION = "Absolute path to the launch command\u2019s log file. If Claude dies before any output, the error shows its last 10 lines. Empty turns it off."
     const val WRAPPER_LOG_PLACEHOLDER = "/path/to/wrapper.log"
     const val COMMAND_CAPTION = "CLI binary name or path"
+
+    /** D3-48 (settings-dialog.tsx:2807-2826): the OpenCode Binary row (ASCII apostrophe, no final period). */
+    const val BINARY = "Binary"
+    const val BINARY_CAPTION = "Auto runs your own OpenCode 2.x (host first); Bundled runs Tether's own copy only"
+    const val BINARY_LABEL = "OpenCode binary"
+
+    /** Options of the Binary select; "Custom command" only while the command is a custom value. */
+    fun binaryOptions(command: String): List<ServerChoice> = buildList {
+        add(ServerChoice("", "Auto \u2014 host first"))
+        add(ServerChoice("bundled", "Bundled (@opencode/cli)"))
+        if (command.isNotEmpty() && command != "bundled") add(ServerChoice("custom", "Custom command"))
+    }
+    fun binaryCaption(view: ServerSettingsView): String = if (view.forced(ServerSetting.OpencodeCommand)) ServerRowCopy.SET_BY_ENV else BINARY_CAPTION
     const val HOME_PLACEHOLDER = "/path/to/home"
     const val DETECTED_HOME = "Detected home"
 
@@ -358,7 +371,7 @@ object EngineRows {
     fun switchLabel(engine: EngineCard) = "Enable ${engine.label}"
 
     fun switchHint(view: ServerSettingsView, engine: EngineCard, enabled: Boolean): String = when {
-        view.forced(ServerSetting.HeadlessModes) -> "Engines are set by environment"
+        view.forced(ServerSetting.HeadlessModes) -> ServerRowCopy.SET_BY_ENV
         view.needsHome(engine) -> "Set a home directory first"
         enabled -> "Disable this engine"
         else -> "Enable this engine"

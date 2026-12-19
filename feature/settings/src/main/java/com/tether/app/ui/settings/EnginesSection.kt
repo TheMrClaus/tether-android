@@ -37,12 +37,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.EngineCard
 import com.tether.app.client.LabelText
+import com.tether.app.client.OPENCODE_BUNDLED
+import com.tether.app.client.opencodeBinarySupported
 import com.tether.app.client.ServerSetting
 import com.tether.app.client.ServerSettingsPatch
 import com.tether.app.client.ServerSettingsView
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
+import com.tether.app.ui.components.TetherSelect
+import com.tether.app.ui.components.TetherSelectOption
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.ProviderLogoDefaults
 import com.tether.app.ui.icons.ProviderTile
@@ -56,6 +60,8 @@ import kotlinx.coroutines.delay
 object EngineTags {
     const val Section = "server-settings-section:engines"
     const val Scan = "engines-scan"
+    const val OpencodeBinary = "engine-opencode-binary"
+    const val OpencodeBinarySelect = "engine-opencode-binary-select"
     const val HostConfig = "server-settings-section:host-config"
     fun card(e: EngineCard) = "engine-card:${e.id}"
     fun status(e: EngineCard) = "engine-status:${e.id}"
@@ -283,12 +289,15 @@ private fun EngineCardView(engine: EngineCard, view: ServerSettingsView, binding
                     },
                 )
             }
+            if (engine == EngineCard.Opencode && opencodeBinarySupported(binding.serverProtocol)) OpencodeBinaryRow(view, binding, narrow)
             EngineValueRow(
                 engine, engine.command, view, binding, narrow,
                 title = EngineRows.COMMAND,
                 caption = AnnotatedString(EngineRows.commandCaption(view, engine)),
                 placeholder = det?.binPath ?: engine.id,
                 first = home == null,
+                // sd.tsx:2836: the OpenCode command field is disabled while the binary is Bundled.
+                locked = engine == EngineCard.Opencode && opencodeBinarySupported(binding.serverProtocol) && view.text(engine.command) == OPENCODE_BUNDLED,
             )
             val launch = engine.launch
             if (launch != null) {
@@ -310,6 +319,35 @@ private fun EngineCardView(engine: EngineCard, view: ServerSettingsView, binding
     }
 }
 
+/** D3-48: the OpenCode "Binary" select above the Command row (settings-dialog.tsx:2807-2826). */
+@Composable
+private fun OpencodeBinaryRow(view: ServerSettingsView, binding: ServerSettingsBinding, narrow: Boolean) {
+    val forced = view.forced(ServerSetting.OpencodeCommand)
+    val command = view.text(ServerSetting.OpencodeCommand)
+    val latest by rememberUpdatedState(binding)
+    SettingsRow(
+        kind = RowKind.Server,
+        narrow = narrow,
+        modifier = Modifier.testTag(EngineTags.OpencodeBinary),
+        text = { m -> SettingsRowText(EngineRows.BINARY, AnnotatedString(EngineRows.binaryCaption(view)), m, locked = forced) },
+        control = { m ->
+            Box(m) {
+                TetherSelect(
+                    options = EngineRows.binaryOptions(command).map { TetherSelectOption(it.value, it.label) },
+                    selectedValue = ServerSettingsPatch.opencodeBinaryValue(command),
+                    onSelect = { choice ->
+                        val v = latest.settings?.takeIf { latest.origin != null }
+                        if (v != null) ServerSettingsPatch.opencodeBinary(v, choice.value)?.let { latest.send(it) }
+                    },
+                    enabled = !forced,
+                    contentDescription = EngineRows.BINARY_LABEL,
+                    modifier = (if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth(0.52f) else Modifier.maxWidthFraction(if (narrow) 0.52f else 0.50f)).testTag(EngineTags.OpencodeBinarySelect),
+                )
+            }
+        },
+    )
+}
+
 /**
  * One home / command / launch command row: the field holds the server's value cleaned of hidden
  * characters (the edit-field rule) and is filled again when the server's value changes (the web's
@@ -327,6 +365,7 @@ private fun EngineValueRow(
     caption: AnnotatedString,
     placeholder: String,
     first: Boolean = false,
+    locked: Boolean = false,
 ) {
     val forced = view.forced(setting)
     val raw = view.text(setting)
@@ -347,7 +386,7 @@ private fun EngineValueRow(
                     shown = shown,
                     label = EngineRows.fieldLabel(engine, setting),
                     tag = ServerSettingsTags.input(setting),
-                    enabled = !forced,
+                    enabled = !forced && !locked,
                     narrow = narrow,
                     placeholder = "",
                     // The placeholder is server text (a detected path): drawn by the code rule.

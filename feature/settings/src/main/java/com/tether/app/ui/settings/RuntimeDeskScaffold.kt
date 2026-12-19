@@ -282,7 +282,7 @@ private fun CompactRuntimeDesk(
             val detailWidth = maxWidth
             when (effectiveLevel) {
                 RuntimeDeskLevel.Destinations -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(RuntimeDeskStyle.PanePadding)) {
-                    RuntimeDeskList(items, selected, onSelect, dark = false, showChevron = true, selectedFocus = paneFocus)
+                    RuntimeDeskList(items, selected, onSelect, dark = false, showChevron = true, selectedFocus = paneFocus, hairlines = true)
                 }
                 RuntimeDeskLevel.Entities -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     RuntimeDeskEntityList(entities, selectedEntity, onEntity, true, entityTrailing, paneFocus)
@@ -401,8 +401,11 @@ private fun RuntimeDeskList(
     dark: Boolean,
     showChevron: Boolean,
     selectedFocus: FocusRequester? = null,
+    hairlines: Boolean = false,
 ) {
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // runtime-desk-scaffold.module.css:508-519: on the phone the list gap is 0 and every row (the last of each group included)
+    // carries a 1dp line under it; the expanded rail keeps its 4dp gap and no lines.
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(if (hairlines) 0.dp else 4.dp)) {
         var group: String? = null
         items.forEach { item ->
             if (item.group != null && item.group != group) {
@@ -410,6 +413,7 @@ private fun RuntimeDeskList(
                 group = item.group
             }
             RuntimeDeskItem(item, item.id == selected, dark, showChevron, selectedFocus) { onSelect(item.id) }
+            if (hairlines) ListHairline()
         }
     }
 }
@@ -427,10 +431,11 @@ private fun RuntimeDeskEntityList(
         val foldTrailing = maxWidth < RuntimeDeskStyle.EntityWidth + RuntimeDeskStyle.TouchTarget
         Column(
             Modifier.fillMaxWidth().selectableGroup().padding(RuntimeDeskStyle.PanePadding),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            // runtime-desk-scaffold.module.css:235-238: the entity list's gap is 0 at every width; the rows are told apart by a hairline.
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             var group: String? = null
-            items.forEach { item ->
+            items.forEachIndexed { index, item ->
                 if (item.group != null && item.group != group) {
                     RuntimeDeskGroupLabel(item.group, first = group == null)
                     group = item.group
@@ -456,6 +461,8 @@ private fun RuntimeDeskEntityList(
                         ) { trailing(item.id) }
                     }
                 }
+                // :256-265 `.entityRow` border-bottom, `:last-child` none: under every row but the last of its group.
+                if (items.getOrNull(index + 1)?.let { it.group == item.group } == true) ListHairline()
             }
         }
     }
@@ -535,6 +542,14 @@ internal fun RuntimeDeskItem(
         if (showChevron) Icon(TetherIcons.ChevronRight, contentDescription = null, tint = supporting, modifier = Modifier.size(18.dp))
     }
 }
+
+/** The hairline under a destination or entity row (D3-02); counted by the tests. */
+@Composable
+internal fun ListHairline() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line).testTag(RuntimeDeskHairlineTag))
+}
+
+internal const val RuntimeDeskHairlineTag = "runtime-desk-hairline"
 
 @Composable
 private fun HorizontalRule() {
