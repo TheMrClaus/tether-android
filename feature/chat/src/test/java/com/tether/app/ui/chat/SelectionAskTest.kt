@@ -105,11 +105,17 @@ class SelectionAskTest {
         rule.waitForIdle()
     }
 
+    /** [select] for the tests that expect the chip: on a loaded host the chip's 300 ms and its frame can land after the fixed advance. */
+    private fun selectAndWaitForChip(text: String) {
+        select(text)
+        rule.waitUntil(10_000) { chips().fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun chips() = rule.onAllNodesWithTag("selection-ask-chip", useUnmergedTree = true)
 
     @Test fun agentSelectionShowsChipAndPressAsksWithIds() {
         show(idleChat())
-        select("Alpha bravo")
+        selectAndWaitForChip("Alpha bravo")
         chips().assertCountEquals(1)
         rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
         rule.waitForIdle()
@@ -125,7 +131,7 @@ class SelectionAskTest {
 
     @Test fun userMessageSelectionCarriesNoIds() {
         show(idleChat())
-        select("Say something")
+        selectAndWaitForChip("Say something")
         chips().assertCountEquals(1)
         rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
         rule.waitForIdle()
@@ -160,7 +166,7 @@ class SelectionAskTest {
 
     @Test fun waitingChipIsDisabledWithTheWaitText() {
         show(runningChat(), ask = SelectionAsk(FORK_WAIT_TEXT) { asked += it })
-        select("Alpha bravo")
+        selectAndWaitForChip("Alpha bravo")
         rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         assertTrue("a waiting chip presses nothing", asked.isEmpty())
