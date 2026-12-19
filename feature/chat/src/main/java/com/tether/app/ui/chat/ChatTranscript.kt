@@ -355,7 +355,9 @@ private fun ChatTranscriptBody(
             }
     }
     // ta-coik.19: the send bubbles are the list's last rows; following the newest content follows them.
-    val sendRows = sends.pending.size + sends.failed.size
+    // v192 (W122 OCB-C): the steers OpenCode holds behind a parked form follow the send bubbles (chat-view.tsx:4738).
+    val pendingSteers = remember(projection) { pendingSteerBlocks(projection) }
+    val sendRows = sends.pending.size + sends.failed.size + pendingSteers.size
     val lastIndex = host.rows.size + leading + sendRows - 1
     // A2 (chat-view.tsx:1942-1952, 3297): committing a restart re-arms follow-to-bottom so the pinned live row is scrolled into view.
     LaunchedEffect(restartLive != null) {
@@ -561,6 +563,12 @@ private fun ChatTranscriptBody(
             items(sends.failed, key = { "failed-send:${it.key}" }, contentType = { "failed-send" }) { row ->
                 val first = host.rows.size + leading == 0 && sends.pending.isEmpty() && row === sends.failed.first()
                 FailedSendBubble(row, { sends.onDismiss(row.key) }, Modifier.padding(top = if (first) 0.dp else spacing.scrollGap), onSendAgain = { sends.onSendAgain(row.key) })
+            }
+            // W122 OCB-C (chat-view.tsx:4738-4746): a steer OpenCode accepted behind a parked approval or question, not run yet: the
+            // steered user bubble with its waiting note, until the turn that runs it takes it (or it is settled as not run).
+            items(pendingSteers, key = { "pending-steer:${it.queueId}" }, contentType = { "pending-steer" }) { block ->
+                val first = host.rows.size + leading == 0 && sends.isEmpty && block === pendingSteers.first()
+                UserBubble(block, Modifier.padding(top = if (first) 0.dp else spacing.scrollGap).testTag(PENDING_STEER_TAG), attribution = null)
             }
         }
         }

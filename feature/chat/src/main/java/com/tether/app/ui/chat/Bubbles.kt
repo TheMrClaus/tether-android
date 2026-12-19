@@ -279,7 +279,7 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         }
         val attachments = block.attachments
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
-        if (block.steered == true) SteeredStamp(look.ink)
+        if (block.steered == true) SteeredStamp(look.ink, pendingSteerNote(block.blockId) ?: STEERED_STAMP)
         if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, copyText = copyText)
     }
 }
@@ -319,8 +319,49 @@ private fun ReplyStub(context: com.tether.app.protocol.model.MessageContextExcer
 internal const val STEERED_STAMP = "Sent during the turn"
 internal const val STEERED_STAMP_TAG = "steered-stamp"
 
+/**
+ * v192 (W122 OCB-C; lib/delivery-state.ts:30-41 at 134f24ae): a steer OpenCode holds behind a parked approval or question and has not
+ * run yet is drawn as the steered user bubble with a waiting note instead of [STEERED_STAMP]. The block id's prefix picks the copy:
+ * [PENDING_STEER_NOTE] while the open turn has a pending approval or question, else [PENDING_STEER_NEXT_NOTE] (after a Stop).
+ */
+internal const val PENDING_STEER_BLOCK_PREFIX = "pending-steer:"
+internal const val PENDING_STEER_TAG = "pending-steer"
+internal const val PENDING_STEER_NOTE = "Waiting — OpenCode runs this after you answer the request above."
+internal const val PENDING_STEER_NEXT_NOTE = "Waiting — OpenCode sends this with your next message."
+internal const val PENDING_STEER_NEXT_BLOCK_PREFIX = "pending-steer-next:"
+
+/** lib/delivery-state.ts:38 pendingSteerNote: the waiting note of a pending-steer block id, null for any other block. */
+internal fun pendingSteerNote(blockId: String): String? = when {
+    blockId.startsWith(PENDING_STEER_BLOCK_PREFIX) -> PENDING_STEER_NOTE
+    blockId.startsWith(PENDING_STEER_NEXT_BLOCK_PREFIX) -> PENDING_STEER_NEXT_NOTE
+    else -> null
+}
+
+/**
+ * chat-view.tsx:4738-4745 (134f24ae): the projection's `pendingSteers` as steered user blocks, oldest first, for the transcript's
+ * foot (after the local send bubbles). The copy is the ruled one while the open turn holds a pending approval or question.
+ */
+internal fun pendingSteerBlocks(projection: com.tether.app.protocol.model.SessionProjection): List<TurnBlock> {
+    if (projection.pendingSteers.isEmpty()) return emptyList()
+    val openTurn = projection.activeTurnId?.let { projection.turnsById[it] }
+    val requestOpen = openTurn != null && openTurn.pendingApprovals.size + openTurn.pendingQuestions.size > 0
+    val prefix = if (requestOpen) PENDING_STEER_BLOCK_PREFIX else PENDING_STEER_NEXT_BLOCK_PREFIX
+    return projection.pendingSteers.map { entry ->
+        TurnBlock(
+            blockId = prefix + entry.queueId,
+            kind = com.tether.app.protocol.model.Vocab.BLOCK_USER_MESSAGE,
+            text = entry.text,
+            attachments = entry.attachments,
+            from = entry.from,
+            steered = true,
+            queueId = entry.queueId,
+            context = entry.context,
+        )
+    }
+}
+
 @Composable
-private fun SteeredStamp(ink: Color) {
+private fun SteeredStamp(ink: Color, note: String = STEERED_STAMP) {
     val type = LocalTetherTypography.current
     Spacer(Modifier.height(4.8.dp))
     Row(
@@ -329,7 +370,7 @@ private fun SteeredStamp(ink: Color) {
         modifier = Modifier.alpha(0.75f).semantics(mergeDescendants = true) {}.testTag(STEERED_STAMP_TAG),
     ) {
         Icon(TetherIcons.CornerDownRight, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
-        Text(STEERED_STAMP, style = type.chatBody.copy(fontSize = 10.88.sp, fontWeight = FontWeight(600), lineHeight = 1.25.em), color = ink)
+        Text(note, style = type.chatBody.copy(fontSize = 10.88.sp, fontWeight = FontWeight(600), lineHeight = 1.25.em), color = ink)
     }
 }
 

@@ -6,7 +6,7 @@ was generated from (TRACKER.md's PARITY_BASE line says which base each layer is 
 
 | Corpus | Source branch @ sha | Manifest tetherSha |
 |---|---|---|
-| reducer+helpers | `(detached)` @ `83ac0ea5` | `83ac0ea5f9ff911ede765567dabb9204e3eeb096` |
+| reducer+helpers | `(detached)` @ `134f24ae` | `134f24aee0de9e52757ecc4c2924dd19a757d206` |
 | wire | `(detached)` @ `19c56e25` | `19c56e25eab4fdf75fb34bdf3e6962b9fc0ab074` |
 | tokens | `(detached)` @ `887c222` | `887c222` |
 | screens (PNGs gitignored) | `android-parity/ta-lx3` @ `97af028` | `97af028a88a99588af5db8f350e2a43aacf53935` |
@@ -51,3 +51,9 @@ clone of that sha (`scripts/export-parity-corpus.mjs --out <clone>/parity-corpus
 `events.ts` sha256 `cea998a7d0a07b4f3951a8005cde185c7d4ff0ffd632a5691c5a4f5c380d208c`. New reducer cases `background-terminals` and `session-proposals` (73 files); the
 `reduceEvent` label set is 78 (adds `background_terminals_changed`, `session_proposal`, `session_proposal_updated`). `core/reducer/src/test/resources/r1-fold/*` was
 regenerated with `tools/parity/gen-r1-fold-cases.mjs` from the same tree. The V40 resources are the retired v40 reducer's recorded outputs, not corpus projections, so they are not regenerated.
+
+AND-122 OCB-A (re-vendor at tether `134f24ae`, v192, REDUCER_VERSION 12, web W122 OCB-C): reducer+helpers, `corpus-manifest.json` and `reference/events.ts`
+re-exported from a clean clone of that sha (`scripts/export-parity-corpus.mjs --out <clone>/parity-corpus`, then `sync-corpus.sh <clone> - - -`); the wire corpus
+stays at `19c56e25`. `events.ts` sha256 `2dd72bbe969d4ee6c0b0b98469d31e612fc3e980bb3839801a01f827796e0f1f`. New reducer cases `queued-message-deferred-then-delivered`
+and `queued-message-deferred-not-run` (75 files); every other reducer and helper file is byte-identical to the `83ac0ea5` export. The `reduceEvent` label set is 79
+(adds `queued_message_deferred`). `core/reducer/src/test/resources/r1-fold/*` regenerated from the same tree: byte-identical.

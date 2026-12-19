@@ -43,6 +43,9 @@ object SkippingStringListSerializer : SkippingListSerializer<String>(String.seri
 /** `SessionProjection.sessionErrors`: rows that do not fit are dropped. */
 object SessionErrorListSerializer : SkippingListSerializer<SessionErrorProjection>(SessionErrorProjection.serializer())
 
+/** v192 `SessionProjection.pendingSteers`: a malformed entry is skipped, never fatal to the snapshot. */
+object PendingSteerListSerializer : SkippingListSerializer<PendingSteer>(PendingSteer.serializer())
+
 /** `OverviewPendingPanel.consoleItems`: an unknown `kind` (a newer server's) or a malformed item is skipped. */
 object OverviewConsoleItemListSerializer : SkippingListSerializer<OverviewConsoleItem>(
     OverviewConsoleItem.serializer(),

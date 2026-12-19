@@ -17,7 +17,7 @@ class ConformanceUnitsTest {
         assertTrue("listed more than once: $duplicated", duplicated.isEmpty())
         assertEquals("corpus cases missing from units.txt", emptySet<String>(), corpus - listed.keys)
         assertEquals("units.txt names cases the corpus does not have", emptySet<String>(), listed.keys - corpus)
-        assertEquals(73, corpus.size)
+        assertEquals(75, corpus.size) // AND-122 OCB-A (134f24ae): + the two v192 deferred-steer cases
     }
 
     @Test

@@ -23,8 +23,9 @@ class HelperCorpusIntegrityTest {
 
     @Test
     fun manifestPinsProtocolAndTetherSha() {
-        assertEquals(191.0, manifest["protocolVersion"].num)
-        assertEquals("83ac0ea5f9ff911ede765567dabb9204e3eeb096", manifest["tetherSha"].str)
+        // AND-122 OCB-A: re-vendored at 134f24ae (v192); the helper tables are byte-identical to the 83ac0ea5 export.
+        assertEquals(192.0, manifest["protocolVersion"].num)
+        assertEquals("134f24aee0de9e52757ecc4c2924dd19a757d206", manifest["tetherSha"].str)
         val environment = (manifest["helpers"] as JsObj)["environment"] as JsObj
         assertEquals("UTC", environment["timeZone"].str)
         assertEquals(1790078400000.0, environment["referenceNowMs"].num)
