@@ -170,7 +170,7 @@ internal fun TaskRow(model: TaskRowModel, modifier: Modifier = Modifier) {
                     Icon(model.stateGlyph.icon(), contentDescription = null, tint = stateInk, modifier = Modifier.size(12.dp).testTag("task-state-${model.status}"))
                     Text(
                         model.status,
-                        style = TextStyle(fontFamily = type.ui, fontSize = 11.52.sp, fontWeight = FontWeight(600), lineHeight = 1.sp),
+                        style = TextStyle(fontFamily = type.ui, fontSize = 11.52.sp, fontWeight = FontWeight(600), lineHeight = 1.em),
                         color = stateInk,
                         maxLines = 1,
                         softWrap = false,
@@ -285,7 +285,7 @@ internal fun TaskCopyKey(action: TaskCopyAction, onResult: (String) -> Unit) {
             tint = t.muted,
             modifier = Modifier.size(14.dp).testTag(if (phase == CopyPhase.Copied) "task-copy-check" else "task-copy-glyph"),
         )
-        Text(label, style = TextStyle(fontFamily = type.ui, fontSize = 12.sp, fontWeight = FontWeight(600), lineHeight = 1.sp), color = t.muted, maxLines = 1, softWrap = false)
+        Text(label, style = TextStyle(fontFamily = type.ui, fontSize = 12.sp, fontWeight = FontWeight(600), lineHeight = 1.em), color = t.muted, maxLines = 1, softWrap = false)
     }
 }
 

@@ -210,7 +210,7 @@ fun TetherSheetSurface(
                                 Text(
                                     stepArg,
                                     color = t.white,
-                                    style = type.mono.copy(fontSize = 14.72.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp),
+                                    style = type.body.copy(fontFamily = type.mono, fontSize = 14.72.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false).alignByBaseline().testTag("sheet-arg"),
