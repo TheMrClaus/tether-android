@@ -79,6 +79,13 @@ object V40Differences {
             Regex("""\$\.turnsById\["[^"]*"]\.compactions\[\d+]\.afterBlockId"""),
             "L6b-2: a compaction note carries its place in the turn (events.ts:3055-3063, v179); v40 had no such field",
         ),
+        // L6b-3 (web 83ac0ea5): the resume horizon cap is gone.
+        Allowed(
+            "V40SessionLevelParityTest",
+            "rateLimitBeyondHorizonOrUnstampedMakesNoOffer",
+            Regex("""\$\.rateLimitResume(\..*)?"""),
+            "L6b-3: a rejected limit whose reset is beyond five hours IS offered now (events.ts:2151, REDUCER_VERSION 8: no horizon); v40 capped it and made no offer",
+        ),
     )
 
     // NOT listed, and why none is needed: backgroundTasks[].summary / outputFile (events.ts:2813-2833), the spawned-run summary
