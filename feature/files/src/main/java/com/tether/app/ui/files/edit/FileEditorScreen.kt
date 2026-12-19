@@ -735,6 +735,8 @@ private fun rememberEditorSpans(state: FileEditorState, doc: EditorDocument): Li
     val version = doc.textVersion
     val out by produceState(emptyList<SyntaxSpan>(), doc, version) {
         if (version > 0 && editDebounceMs > 0) kotlinx.coroutines.delay(editDebounceMs)
+        // R6b: the cap is checked on the length first, so an over-limit document never builds its string.
+        if (doc.length > SyntaxHighlighter.LIMIT_EDITOR) { value = emptyList(); return@produceState }
         val text = doc.text()
         value = if (text.length > SyntaxHighlighter.LIMIT_EDITOR) emptyList() else withContext(syntaxDispatcher) {
             SyntaxHighlighter.highlight(text, lang, SyntaxHighlighter.Flavour.Editor, cancelled = { !isActive })

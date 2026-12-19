@@ -130,60 +130,64 @@ object SyntaxHighlighter {
         fun check() { if (nanoTime() - deadline > 0 || cancelled()) throw PassStopped() }
     }
 
+    /** Test probe: the longest ordinary-code region handed to the matcher (a straddling token is lexed apart, by itself). */
+    @Volatile internal var maxRegionSeen = 0
+
     /** A run is lexed in slices of whole lines of about this many characters; the stop check sits on each boundary. */
     const val SLICE = 16_384
 
     private fun lexRun(
         text: String, matcher: java.util.regex.Matcher, from: Int, to: Int, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>, stop: Stop,
     ) {
+        matcher.useAnchoringBounds(false) // a slice may start mid-line (after a token): `^` still means a true line start
         var pos = from
-        var size = SLICE
         while (pos < to) {
             stop.check()
-            val sliceEnd = if (to - pos <= size) to else text.indexOf('\n', pos + size).let { if (it < 0 || it > to) to else it }
+            val sliceEnd = if (to - pos <= SLICE) to else text.indexOf('\n', pos + SLICE).let { if (it < 0 || it > to) to else it }
             var lastStart = -1
             var lastEnd = -1
             var beforeLast = out.size
+            if (sliceEnd - pos > maxRegionSeen) maxRegionSeen = sliceEnd - pos
             matcher.region(pos, sliceEnd)
-            lexSlice(text, matcher, rules, lang, flavour, out) { s, e -> lastStart = s; lastEnd = e; beforeLast = out.size }
+            while (matcher.find()) {
+                lastStart = matcher.start(); lastEnd = matcher.end(); beforeLast = out.size
+                emit(text, matcher, rules, lang, flavour, out)
+            }
+            pos = sliceEnd + 1
             if (sliceEnd < to && lastEnd == sliceEnd && text.indexOf('\n', lastStart).let { it in 0 until lastEnd }) {
-                // A multi-line construct (block comment, template string) met the slice end: lex it again from its start in a larger slice.
+                // R6b: a multi-line token (block comment, template string) met the slice end. Lex ONLY that token again (one anchored match
+                // bounded by its own end), then resume ordinary slices after it: ordinary code is never lexed in a region over SLICE.
                 while (out.size > beforeLast) out.removeAt(out.size - 1)
-                pos = lastStart
-                size *= 2
-            } else {
-                pos = sliceEnd + 1
-                size = SLICE
+                matcher.region(lastStart, to)
+                if (matcher.lookingAt() && matcher.end() > lastStart) {
+                    emit(text, matcher, rules, lang, flavour, out)
+                    pos = matcher.end()
+                }
             }
         }
     }
 
-    private inline fun lexSlice(
-        text: String, matcher: java.util.regex.Matcher, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>, onMatch: (Int, Int) -> Unit,
-    ) {
-        while (matcher.find()) {
-            onMatch(matcher.start(), matcher.end())
-            for (i in rules.groups.indices) {
-                if (matcher.start(i + 1) < 0) continue
-                val kind = rules.groups[i]
-                val s = matcher.start(i + 1)
-                val e = matcher.end(i + 1)
-                if (e <= s) break
-                when (kind) {
-                    K.Skip -> {}
-                    K.Word -> wordSpan(text, s, e, text.substring(s, e), lang, flavour)?.let { out += it }
-                    K.Comment -> out += SyntaxSpan(s, e, SyntaxRole.Comment)
-                    K.Str -> out += SyntaxSpan(s, e, SyntaxRole.Str)
-                    K.Number -> out += SyntaxSpan(s, e, SyntaxRole.Number)
-                    K.Punct -> out += SyntaxSpan(s, e, SyntaxRole.Punct)
-                    K.Key -> out += SyntaxSpan(s, e, SyntaxRole.Keyword)
-                    K.Type -> out += SyntaxSpan(s, e, SyntaxRole.Type)
-                    K.Heading -> out += SyntaxSpan(s, e, SyntaxRole.Keyword, weight = 600)
-                    K.Bold -> out += SyntaxSpan(s, e, SyntaxRole.Keyword, weight = 650)
-                    K.Italic -> out += SyntaxSpan(s, e, SyntaxRole.Keyword, italic = true)
-                }
-                break
+    private fun emit(text: String, matcher: java.util.regex.Matcher, rules: Rules, lang: Lang, flavour: Flavour, out: MutableList<SyntaxSpan>) {
+        for (i in rules.groups.indices) {
+            if (matcher.start(i + 1) < 0) continue
+            val kind = rules.groups[i]
+            val s = matcher.start(i + 1)
+            val e = matcher.end(i + 1)
+            if (e <= s) break
+            when (kind) {
+                K.Skip -> {}
+                K.Word -> wordSpan(text, s, e, text.substring(s, e), lang, flavour)?.let { out += it }
+                K.Comment -> out += SyntaxSpan(s, e, SyntaxRole.Comment)
+                K.Str -> out += SyntaxSpan(s, e, SyntaxRole.Str)
+                K.Number -> out += SyntaxSpan(s, e, SyntaxRole.Number)
+                K.Punct -> out += SyntaxSpan(s, e, SyntaxRole.Punct)
+                K.Key -> out += SyntaxSpan(s, e, SyntaxRole.Keyword)
+                K.Type -> out += SyntaxSpan(s, e, SyntaxRole.Type)
+                K.Heading -> out += SyntaxSpan(s, e, SyntaxRole.Keyword, weight = 600)
+                K.Bold -> out += SyntaxSpan(s, e, SyntaxRole.Keyword, weight = 650)
+                K.Italic -> out += SyntaxSpan(s, e, SyntaxRole.Keyword, italic = true)
             }
+            break
         }
     }
 

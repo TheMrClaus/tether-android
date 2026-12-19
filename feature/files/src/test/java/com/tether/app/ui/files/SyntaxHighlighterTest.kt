@@ -234,6 +234,24 @@ class SyntaxHighlighterTest {
         assertTrue(spans.any { text.substring(it.start, it.end) == "b" || text.substring(it.start, it.end) == "const" && it.start > comments[0].end })
     }
 
+    /** R6b: a comment crossing every slice end must not grow the ordinary-code region; every region stays within one slice and the deadline is checked per slice. */
+    @Test fun aCommentAtEachSliceEndNeverWidensOrdinaryRegions() = withoutInRegexChecks {
+        val code = "const a = 1;\n"
+        val sb = StringBuilder()
+        // ordinary code up to just before a slice end, then a short multi-line comment straddling it, repeated to ~1 MB
+        while (sb.length < 1_000_000) {
+            while (sb.length % SyntaxHighlighter.SLICE < SyntaxHighlighter.SLICE - 40) sb.append(code)
+            sb.append("/* a\nb */\n")
+        }
+        val text = sb.toString()
+        SyntaxHighlighter.maxRegionSeen = 0
+        var checks = 0
+        val spans = SyntaxHighlighter.highlight(text, SyntaxHighlighter.Lang.TypeScript, Flavour.Editor, cancelled = { checks++; false })
+        assertTrue("every ordinary region within one slice plus a line (${SyntaxHighlighter.maxRegionSeen})", SyntaxHighlighter.maxRegionSeen <= SyntaxHighlighter.SLICE + 64)
+        assertTrue("the cancel flag was checked about once per slice ($checks)", checks >= text.length / (SyntaxHighlighter.SLICE + 64))
+        assertEquals("every comment stays one coloured comment", text.split("/* a").size - 1, spans.count { it.role == SyntaxRole.Comment && text.startsWith("/* a", it.start) })
+    }
+
     @Test fun malformedUtf8IsReplacedAndHighlightedWithoutACrash() {
         val bytes = "const a = 1;\n".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28, 0xFF.toByte(), 0xFE.toByte()) + "\nlet b = 2;".toByteArray()
         val text = String(bytes, Charsets.UTF_8)
