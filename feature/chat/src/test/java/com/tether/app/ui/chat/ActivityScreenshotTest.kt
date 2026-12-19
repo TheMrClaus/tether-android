@@ -74,7 +74,7 @@ internal fun ActivityBoardContent(fixture: ChatFixtures.Folded, sheetKey: String
             )
             val target = sheetKey?.let { activityTarget(fixture.projection, fixture.tree, it, showThinking) }
             if (target != null) {
-                Box(Modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = if (docked) Alignment.BottomCenter else Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = if (docked) Alignment.BottomCenter else Alignment.CenterEnd) {
                     ActivitySheetSurface(target, ToolRenderFlags(richCodex, richOpencode = false, showThinking = showThinking), docked = docked)
                 }
             }

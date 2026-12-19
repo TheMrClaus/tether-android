@@ -129,7 +129,6 @@ class TaskSheetTest {
         assertEquals(1, h.dialogs())
     }
 
-    @org.junit.Ignore("L5b open item: a touch on the FIRST Copy key (summary) never reaches its click under Robolectric (the path key works; a text Magnifier starts); the semantics click works")
     @Test fun theCopyKeysCopyTheExactTextAndShowCheckThenReturn() {
         val h = harness(TaskFixtures.one(summary = "  Dev server stopped cleanly\n", outputFile = "/tmp/claude/tasks/bsh1.output"))
         h.openTask("Background shell Start the dev server")
@@ -150,7 +149,6 @@ class TaskSheetTest {
         rule.onNode(hasTestTag("task-copy-status") and hasContentDescription("Copied path"), useUnmergedTree = true).assertExists()
     }
 
-    @org.junit.Ignore("L5b open item: same as theCopyKeysCopyTheExactText")
     @Test fun aFailedWriteSaysCopyFailedForTwoSecondsAndRestoresTheLabel() {
         copyOk = false
         val h = harness(TaskFixtures.one())

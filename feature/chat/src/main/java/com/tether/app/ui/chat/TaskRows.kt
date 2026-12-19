@@ -222,10 +222,17 @@ internal fun TaskSheetMeta(model: TaskRowModel) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 /** The task sheet's body: the Copy keys, the facts, Summary and Output file (or the empty line). */
 @Composable
 internal fun TaskSheetBody(task: JsObj, state: JsObj) {
+    // The sheet's body sits in a SelectionContainer (a box: its children are drawn on top of each other), so the status
+    // node, the keys and the detail are ONE column, or the detail would cover the first Copy key and take its touches.
+    Column(Modifier.fillMaxWidth()) { TaskSheetBodyColumn(task, state) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskSheetBodyColumn(task: JsObj, state: JsObj) {
     var announce by remember { mutableStateOf("") }
     // step-sheet.tsx:205 focuses the body on open, never a Copy key. Nothing here takes focus when the sheet opens (a forced
     // focus makes the first Back press clear it instead of closing the sheet), and the Close key is the first stop of a keyboard.
