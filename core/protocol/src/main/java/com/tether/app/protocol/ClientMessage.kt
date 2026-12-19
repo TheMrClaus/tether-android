@@ -1001,6 +1001,35 @@ sealed interface ClientMessage {
     }
 
     /**
+     * v183 (W110, lib/protocol-schema-lv.ts :488-491): retry the FAILED fork [sessionId] (the fork's own id, not its source's). No
+     * requestId: success is its `session` row without `forkFailed`; a refusal is a plain `error`. Sent only at protocol >= 183.
+     */
+    data class SessionForkAgain(val sessionId: String) : ClientMessage {
+        override fun toJsonObject() = frame("session-fork-again") { put("sessionId", sessionId) }
+    }
+
+    /**
+     * v183 (W110, protocol-schema-lv.ts :511-515): open (or reuse) the unkept side chat of [sessionId] (the SOURCE id). Answered
+     * on this socket by `created` or `error`, both echoing [requestId].
+     */
+    data class SideChatOpen(val sessionId: String, val requestId: String) : ClientMessage {
+        override fun toJsonObject() = frame("side-chat-open") {
+            put("sessionId", sessionId)
+            put("requestId", requestId)
+        }
+    }
+
+    /** v183 (protocol-schema-lv.ts :518-521): keep the side chat [sessionId] (its own id) as a normal session. No requestId. */
+    data class SideChatKeep(val sessionId: String) : ClientMessage {
+        override fun toJsonObject() = frame("side-chat-keep") { put("sessionId", sessionId) }
+    }
+
+    /** v183 (protocol-schema-lv.ts :522-525): close (archive) the side chat [sessionId] (its own id). No requestId. */
+    data class SideChatClose(val sessionId: String) : ClientMessage {
+        override fun toJsonObject() = frame("side-chat-close") { put("sessionId", sessionId) }
+    }
+
+    /**
      * v175 (tether #293): the operator's answer to a new-session proposal card, one frame per button. `proposal-start` carries
      * the final create-shaped [settings] (never prompt text: the server holds the prompt), `proposal-here` and
      * `proposal-dismiss` only the ids. [sessionId] is the PROPOSING session. A refusal is an `error` frame "<code>: text"
@@ -1457,6 +1486,10 @@ private object ClientDecoders {
         "stop-background" to { r -> ClientMessage.StopBackground(r.str("sessionId"), BackgroundStopTarget.fromJson(r.obj("target")) ?: throw MalformedFrame("bad target")) },
         "restart-engine" to { r -> ClientMessage.RestartEngine(r.str("sessionId"), r.o.boolTrue("force"), r.o.boolTrue("dryRun")) },
         "session-fork" to { r -> ClientMessage.SessionFork(r.str("sessionId"), r.str("throughTurnId"), r.str("requestId")) },
+        "session-fork-again" to { r -> ClientMessage.SessionForkAgain(r.str("sessionId")) },
+        "side-chat-open" to { r -> ClientMessage.SideChatOpen(r.str("sessionId"), r.str("requestId")) },
+        "side-chat-keep" to { r -> ClientMessage.SideChatKeep(r.str("sessionId")) },
+        "side-chat-close" to { r -> ClientMessage.SideChatClose(r.str("sessionId")) },
         "git-status" to { r -> ClientMessage.GitStatusRequest(r.str("sessionId"), r.o.str("requestId")) },
         "git-branches" to { r -> ClientMessage.GitBranchesRequest(r.str("sessionId"), r.o.str("requestId")) },
         "git-hunks" to { r ->

@@ -1105,6 +1105,24 @@ interface TetherClient {
     /** W110: this device's fork in flight and its last refusal. */
     val forkState: StateFlow<ForkState> get() = NO_FORK_STATE
 
+    /** W110 U2 (use-tether.ts forkAgain): re-arm the failed fork [sessionId] itself. False when not sent (a server below 183, no live link). */
+    fun forkAgain(sessionId: String): Boolean = false
+
+    /**
+     * W110 U3 (use-tether.ts openSideChat): fork [sourceId] into its side chat, or reopen its unkept one. Returns the requestId whose
+     * answer is [sideChatReply], or null when not sent (a server below 183, no live link).
+     */
+    fun openSideChat(sourceId: String): String? = null
+
+    /** W110 U3: keep the side chat [sessionId] as a session. Success is its `session` row; false when not sent. */
+    fun keepSideChat(sessionId: String): Boolean = false
+
+    /** W110 U3: close (archive) the side chat [sessionId]. Success is its `session` row; false when not sent. */
+    fun closeSideChat(sessionId: String): Boolean = false
+
+    /** W110 U3: the answer to the last [openSideChat] (a `created` or `error` echoing its requestId); never reaches [createdReplies]. */
+    val sideChatReply: StateFlow<SideChatReply?> get() = NO_SIDE_CHAT_REPLY
+
     /** v151: the source session id of each refused `handover-cancel` (use-tether.ts handoverStopRefusal). */
     val handoverStopRefusals: SharedFlow<String> get() = NO_STOP_REFUSALS
 
@@ -1473,6 +1491,7 @@ private val NO_NODE_RESULT: StateFlow<NodeActionResult?> = MutableStateFlow(null
 private val NO_HANDOVER_REFUSALS: SharedFlow<Unit> = MutableSharedFlow()
 private val NO_PROPOSAL_LOCAL: StateFlow<Map<String, ProposalLocalState>> = MutableStateFlow(emptyMap())
 private val NO_FORK_STATE: StateFlow<ForkState> = MutableStateFlow(ForkState())
+private val NO_SIDE_CHAT_REPLY: StateFlow<SideChatReply?> = MutableStateFlow(null)
 private val NO_STOP_REFUSALS: SharedFlow<String> = MutableSharedFlow()
 private val NO_SERVER_PROTOCOL: StateFlow<Int?> = MutableStateFlow(null)
 private val NO_GIT_FILE_DIFFS: StateFlow<Map<String, Map<String, ServerMessage.GitDiffFile>>> = MutableStateFlow(emptyMap())
