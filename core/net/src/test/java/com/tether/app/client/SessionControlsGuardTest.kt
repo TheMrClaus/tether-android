@@ -62,7 +62,8 @@ class SessionControlsGuardTest {
     fun antigravityModeModelAndEffortChangesAreAllowed() {
         val agy = session("antigravity")
         for (mode in listOf("default", "acceptEdits", "plan")) assertNull(mode, check(agy, null, SessionControl.Mode(mode)))
-        assertEquals(ControlResult.NotOffered, check(agy, null, SessionControl.Mode("bypassPermissions")))
+        assertNull(check(agy, null, SessionControl.Mode("bypassPermissions")))
+        assertEquals(ClientMessage.SetMode("s1", "bypassPermissions"), SessionControlsGuard.frame("s1", SessionControl.Mode("bypassPermissions"), "op"))
         assertEquals(ControlResult.NotOffered, check(agy, null, SessionControl.Mode("dontAsk")))
         assertNull(check(agy, claudeControls, SessionControl.Model("claude-sonnet-5")))
         assertNull(check(agy, claudeControls, SessionControl.Effort("high")))

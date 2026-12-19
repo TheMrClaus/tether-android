@@ -88,7 +88,8 @@ class HelperCatchUpL6bTest {
     // ta-mcdw: lib/draft-form.ts:75 defaultModeFor antigravity
     @Test
     fun anAntigravityDraftStartsOnDefaultMode() {
-        assertEquals("default", DraftForm.defaultModeFor(JsStr("antigravity")))
+        // owner 12-19: Android defaults agy to Auto (web: "default").
+        assertEquals("bypassPermissions", DraftForm.defaultModeFor(JsStr("antigravity")))
         assertEquals("", DraftForm.defaultModeFor(JsStr("pi")))
     }
 

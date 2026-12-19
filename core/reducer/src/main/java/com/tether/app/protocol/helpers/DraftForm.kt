@@ -29,7 +29,8 @@ object DraftForm {
     fun defaultModeFor(provider: JsValue?): String = when {
         provider.isStr("claude") -> CLAUDE_DEFAULT_PERMISSION_MODE
         provider.isStr("codex") -> CodexModePresets.CODEX_DEFAULT_MODE
-        provider.isStr("antigravity") -> "default" // lib/draft-form.ts:75
+        // lib/draft-form.ts:75 is "default"; the owner wants Auto (Tether-side approve-all) as the Android default (12-19).
+        provider.isStr("antigravity") -> CLAUDE_DEFAULT_PERMISSION_MODE
         else -> ""
     }
 

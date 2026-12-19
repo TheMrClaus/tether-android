@@ -86,6 +86,8 @@ object DraftModes {
         "claude" -> CLAUDE
         "codex" -> CODEX
         "opencode" -> OPENCODE
+        // composer-controls.tsx modeOptionsFor: agy's modes plus Auto, in the draft too.
+        "antigravity" -> ModeVocabulary.ANTIGRAVITY
         else -> null
     }
 
