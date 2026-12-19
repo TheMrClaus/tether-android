@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -55,7 +56,7 @@ fun rememberBackgroundWork(vm: TetherViewModel, session: AgentSession?, state: J
             all,
         )
     }
-    if (folded !== held) vm.backgroundStop.value = folded
+    SideEffect { if (folded !== held) vm.backgroundStop.value = folded }
     val busy = backgroundTurnRunning(state)
     val visible = remember(all, folded.states) { BackgroundWork.visible(all, folded.states) }
     val sessionId = session?.id
