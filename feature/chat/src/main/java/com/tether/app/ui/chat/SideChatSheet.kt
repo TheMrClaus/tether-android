@@ -200,7 +200,9 @@ fun SideChatSheet(
                     .fillMaxWidth()
                     .height(20.dp)
                     .pointerInput(closeAt) {
+                        // side-chat-panel.tsx :81: the finger's whole travel counts (the web follows it from the press), not what is left after the touch slop.
                         detectVerticalDragGestures(
+                            onDragStart = { drag = viewConfiguration.touchSlop },
                             onDragEnd = { if (drag > closeAt) onClose() else drag = 0f },
                             onDragCancel = { drag = 0f },
                         ) { change, amount ->
