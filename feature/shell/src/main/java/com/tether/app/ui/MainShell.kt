@@ -712,7 +712,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             onReviewShown = { reviewShown = true },
                             // R2: "Manage" opens Telemetry on its band (background-work.tsx openBand).
                             telemetryOpen = shell.telemetryOpen,
-                            onOpenBackgroundBand = { shell.telemetryOpen = true; bandRequested = true },
+                            onOpenBackgroundBand = { shell.openTelemetry(); bandRequested = true },
                             onRestoreRestartFocus = { runCatching { shell.linksKeyFocus.requestFocus() } },
                         )
                     }

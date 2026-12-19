@@ -70,9 +70,9 @@ private fun runFor(shot: SubagentShot): Pair<ChatFixtures.Folded, String?> = whe
 
 private fun taskRecordFixture(): ChatFixtures.Folded {
     val tree = com.tether.app.protocol.reduce.foldTree(SubagentFixtures.running.tree, com.tether.app.protocol.reduce.evNullTurn("task_completed", ts = 9) {
-        put("taskId", "task-1"); put("toolUseId", "toolu_bg"); put("status", "completed")
-        put("summary", "CI is green: 214 checks passed on main.")
-        put("outputFile", "/tmp/claude-1000/-home-operator-project/tasks/task-1-bg-2b7e0e0f4f8d4c0f9b1c.output")
+        put("taskId", kotlinx.serialization.json.JsonPrimitive("task-1")); put("toolUseId", kotlinx.serialization.json.JsonPrimitive("toolu_bg")); put("status", kotlinx.serialization.json.JsonPrimitive("completed"))
+        put("summary", kotlinx.serialization.json.JsonPrimitive("CI is green: 214 checks passed on main."))
+        put("outputFile", kotlinx.serialization.json.JsonPrimitive("/tmp/claude-1000/-home-operator-project/tasks/task-1-bg-2b7e0e0f4f8d4c0f9b1c.output"))
     })
     return ChatFixtures.Folded(checkNotNull(com.tether.app.protocol.model.LegacyProjectionAdapter.adaptOnce(tree)), tree)
 }
