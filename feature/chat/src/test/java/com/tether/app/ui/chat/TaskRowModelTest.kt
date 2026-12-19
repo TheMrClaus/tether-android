@@ -47,6 +47,11 @@ class TaskRowModelTest {
         assertEquals("1:01:01", taskRowView(task("bkl1"), state, false).meta)
     }
 
+    @Test fun eachTerminalStatusHasItsOwnStateGlyph() {
+        mapOf("bsh1" to TaskStateGlyph.Check, "bag1" to TaskStateGlyph.AlertTriangle, "bst1" to TaskStateGlyph.CircleStop, "bkl1" to TaskStateGlyph.OctagonX)
+            .forEach { (id, glyph) -> assertEquals(id, glyph, taskRowView(task(id), state, false).stateGlyph) }
+    }
+
     @Test fun aCommandOnlyLauncherGivesACodeArgument() {
         val cm = taskRowView(task("bcm1"), state, residue = false)
         assertEquals("tail -f /var/log/app.log", cm.arg)

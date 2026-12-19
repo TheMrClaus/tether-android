@@ -54,7 +54,7 @@ class ChatItemsTaskTest {
         val a = items(TaskFixtures.one()).filterIsInstance<ChatItem.Task>().single()
         val later = TaskFixtures.foldMore(
             TaskFixtures.one(),
-            ev("message_started", "t2", ts = 9) { put("blockId", "t2:m0") },
+            *ChatFixtures.turn("t2", "And then?", "More words in a second turn.", 9),
         )
         val b = items(later).filterIsInstance<ChatItem.Task>().single()
         assertEquals(a, b)
