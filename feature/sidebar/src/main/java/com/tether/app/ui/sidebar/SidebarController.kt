@@ -259,6 +259,12 @@ class SidebarController(
         /** use-tether.ts:1316. */
         const val REDISCOVER_INTERVAL_MS = 20_000L
 
+        /**
+         * Office (dashboard.tsx:2574 `serverSettings?.settings.pinnedWorkspaces ?? []`): the SERVER list only, `[]` while it is unknown;
+         * never this device's fallback (unlike [pinnedWorkspacesOf]).
+         */
+        fun officePinnedWorkspaces(settings: ServerMessage.ServerSettings?): List<String> = serverPinnedOf(settings) ?: emptyList()
+
         /** [serverPinned], for a host without a controller (T9.3's Scheduled workspace suggestions). */
         fun serverPinnedOf(settings: ServerMessage.ServerSettings?): List<String>? =
             (settings?.settings?.get("pinnedWorkspaces") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }

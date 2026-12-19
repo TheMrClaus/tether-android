@@ -34,6 +34,15 @@ class SidebarControllerTest {
         detected = JsonObject(emptyMap()),
     )
 
+    // ---- Office (L8a): dashboard.tsx:2574 reads the server list only ----------------------------
+
+    @Test fun officePinnedWorkspacesIsTheServerListAndEmptyWhenUnknown() {
+        prefs = prefs.copy(pinnedProjects = listOf("/local/only"))
+        assertEquals(listOf("/srv/a", "/srv/b"), SidebarController.officePinnedWorkspaces(settings(listOf("/srv/a", "/srv/b"))))
+        assertEquals(emptyList<String>(), SidebarController.officePinnedWorkspaces(settings(null)))
+        assertEquals(emptyList<String>(), SidebarController.officePinnedWorkspaces(null))
+    }
+
     // ---- v63 seen / unread ------------------------------------------------------------------
 
     @Test fun openingASessionStampsItSeenAndSendsMarkSeen() {

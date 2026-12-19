@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-const WRAP = /\/lib\/office-(model|room|workspaces|fit|engine)\.ts$/;
+const WRAP = /\/lib\/office-(model|room|workspaces|fit|engine|walk|view)\.ts$/;
 const here = new URL("./recorder.mjs", import.meta.url).href;
 export async function resolve(specifier, context, next) {
   if (specifier === "node:test") return { url: "rec-shim:test", shortCircuit: true };

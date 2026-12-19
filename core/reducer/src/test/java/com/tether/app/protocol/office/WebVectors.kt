@@ -30,8 +30,10 @@ object WebVectors {
     class Vector(val fn: String, val test: String, val args: List<JsonElement>, val res: JsonElement)
 
     val all: List<Vector> by lazy {
-        val stream = WebVectors::class.java.getResourceAsStream("/office/web-vectors.jsonl.gz")!!
-        GZIPInputStream(stream).bufferedReader().readLines().filter { it.isNotBlank() }.map {
+        listOf("web-vectors", "web-vectors-walk", "web-vectors-view", "web-vectors-format").flatMap { name ->
+            val stream = WebVectors::class.java.getResourceAsStream("/office/$name.jsonl.gz")!!
+            GZIPInputStream(stream).bufferedReader().readLines().filter { it.isNotBlank() }
+        }.map {
             val o = Json.parseToJsonElement(it) as JsonObject
             Vector(
                 (o["fn"] as JsonPrimitive).content, (o["test"] as JsonPrimitive).content,
@@ -75,4 +77,24 @@ object WebVectors {
     fun strings(e: JsonElement?): List<String> = decode(ListSerializer(String.serializer()), e)
 
     fun taggedOrder(e: JsonElement?): List<String>? = if (isUndefined(e) || e is JsonNull) null else strings(e)
+
+    /** Replays every vector whose fn starts with [prefix] through [run]; fails listing the first differences. Returns the vector count. */
+    fun replay(prefix: String, run: (Vector) -> JsonElement): Int {
+        val vs = all.filter { it.fn.startsWith(prefix) }
+        org.junit.Assert.assertTrue("no vectors for $prefix", vs.isNotEmpty())
+        val bad = ArrayList<String>()
+        for (v in vs) {
+            val got = try { run(v) } catch (e: Throwable) { buildJsonObject { put("\$throw", e.message ?: e.toString()) } }
+            val want = v.res.let { if (isUndefined(it)) JsonNull else it }
+            val gotN = norm(got)
+            if (gotN != norm(want)) bad.add("${v.fn} [${v.test}]\n  want ${want.toString().take(300)}\n  got  ${gotN.toString().take(300)}")
+        }
+        org.junit.Assert.assertEquals("${bad.size} of ${vs.size} web vectors differ:\n" + bad.take(5).joinToString("\n"), 0, bad.size)
+        return vs.size
+    }
+
+    fun a(v: Vector, i: Int): JsonElement? = v.args.getOrNull(i)?.takeUnless { isUndefined(it) }
+
+    /** A number as the recorder writes it: a non-finite one is `{ $n: "Infinity" }`. */
+    fun num(d: Double): JsonElement = if (d.isFinite()) JsonPrimitive(d) else buildJsonObject { put("\$n", d.toString().let { if (it == "Infinity" || it == "-Infinity") it else "NaN" }) }
 }

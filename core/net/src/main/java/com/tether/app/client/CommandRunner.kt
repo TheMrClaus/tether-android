@@ -88,6 +88,10 @@ data class ProviderCatalogEntry(
      * "Updated …" and the refresh throttle's settle signal). Null when absent or not a finite number.
      */
     val fetchedAt: Long? = null,
+    /** Office (L8a, office-model.ts:52-59): a profile row's position among its provider's profiles; null when the server sent none (those sort last). */
+    val order: Double? = null,
+    /** Office (protocol-types.typetest.ts:75): the row's `available` flag as the server sent it; null when absent. */
+    val available: Boolean? = null,
 ) {
     companion object {
         /**
@@ -104,7 +108,9 @@ data class ProviderCatalogEntry(
             }.toList()
             val fetchedAt = (o["fetchedAt"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toDoubleOrNull()
                 ?.takeIf { it.isFinite() && it >= 0 && it <= Long.MAX_VALUE.toDouble() }?.toLong()
-            ProviderCatalogEntry(key, provider, status, models, s("defaultModel"), s("label"), s("profileId"), s("error"), s("extends"), fetchedAt)
+            val order = (o["order"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            val available = (o["available"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull()
+            ProviderCatalogEntry(key, provider, status, models, s("defaultModel"), s("label"), s("profileId"), s("error"), s("extends"), fetchedAt, order, available)
         }.toList()
     }
 }
