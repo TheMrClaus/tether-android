@@ -1,11 +1,10 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -43,8 +42,7 @@ fun ComposeContentTestRule.snapTask(shot: TaskShot, skin: TetherSkin, dir: Strin
     mainClock.advanceTimeBy(600)
     waitForIdle()
     if (shot.press) {
-        // The semantics click: a touch on the first key does not reach its click under Robolectric (see TaskSheetTest).
-        onNodeWithTag("task-copy-summary", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        onNodeWithTag("task-copy-summary", useUnmergedTree = true).performClick()
         // No waitForIdle here: it lets the clock run on and the 1.5 s Check would already be gone.
         mainClock.advanceTimeBy(300)
     }
