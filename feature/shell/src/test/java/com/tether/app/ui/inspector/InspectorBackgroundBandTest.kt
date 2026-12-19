@@ -127,8 +127,8 @@ class InspectorBackgroundBandUiTest {
             "task:a" to BgStopState(BgStopState.Phase.Stopping, "r-a"),
             "task:b" to BgStopState(BgStopState.Phase.Failed, "r-b", "no such process"),
         ))
-        rule.onNodeWithText(STOP_STATE_STOPPING).assertExists()
-        rule.onNodeWithText(STOP_STATE_FAILED).assertExists()
+        rule.onNodeWithText("stopping…").assertExists()
+        rule.onNodeWithText("could not be stopped").assertExists()
     }
 
     @Test fun aPressOnAKeyReportsItsRow() {

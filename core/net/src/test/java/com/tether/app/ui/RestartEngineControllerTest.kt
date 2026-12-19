@@ -108,6 +108,17 @@ class RestartEngineControllerTest {
         assertEquals(RestartEngineController.Outcome.Flash("Restart engine failed: boom now"), seen.last())
     }
 
+    @Test fun aCommitIsNotEndedByAReplyThatIsNotNewerThanItsBaseline() = runTest {
+        val (c, _) = make()
+        c.onReplies(reply(1, dry = false, restarted = true))
+        assertTrue(c.commit(false))
+        c.onReplies(reply(1, dry = false, restarted = true))
+        runCurrent()
+        assertFalse("a stale reply leaves the live row", c.pending.value == null)
+        c.onReplies(reply(2, dry = false, restarted = true))
+        assertNull(c.pending.value)
+    }
+
     @Test fun noReplyEndsTheLiveRowAfterThirtySecondsWithAFlash() = runTest {
         val (c, _) = make()
         val seen = mutableListOf<RestartEngineController.Outcome>()

@@ -81,6 +81,12 @@ class BackgroundWorkGatesTest {
         assertTrue(backgroundRowsOf(session(), state, true, null, emptyList()).isEmpty())
     }
 
+    @Test fun theVisibleRowsAreNoneWhileATurnRuns() {
+        val rows = backgroundRowsOf(session(), state, true, 191, emptyList())
+        assertEquals(1, backgroundWorkUi(false, rows, emptyMap()) {}.rows.size)
+        assertTrue(backgroundWorkUi(true, rows, emptyMap()) {}.rows.isEmpty())
+    }
+
     @Test fun aTurnRunningHidesTheRows() {
         assertTrue(!backgroundTurnRunning(state))
         assertTrue(backgroundTurnRunning(JsCodec.parse("""{"activeTurnId":"t9"}""").obj))
