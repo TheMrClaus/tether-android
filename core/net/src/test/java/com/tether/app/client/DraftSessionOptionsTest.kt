@@ -194,15 +194,15 @@ class DraftSessionOptionsTest {
     @Test
     fun effortShowsOnlyWhenTheModelHasAVariantAndReadsDefaultUntouched() {
         val opus = options("claude", "opus")
-        assertEquals(listOf("low", "medium", "high"), opus.effort!!.options.map { it.value })
-        assertNull("untouched: no row is current (the pill reads Default)", opus.effort!!.current)
+        assertEquals(listOf("", "low", "medium", "high"), opus.effort!!.options.map { it.value })  // draftEffortOptions: Default leads
+        assertEquals("untouched: the Default row is the current one", "Default", opus.effort!!.current!!.label)
         // #292: Claude is never hidden: a model with no variant and no signal is a Default-only select (the gap).
         assertEquals("a Claude model with no variant keeps a Default-only Effort", listOf(""), options("claude", "haiku").effort!!.options.map { it.value })
         assertNull("another provider with no variant has none", options("opencode", "oc").effort)
         // issue #44: one variant is enough.
-        assertEquals(listOf("high"), options("codex", "gpt-5").effort!!.options.map { it.value })
+        assertEquals(listOf("", "high"), options("codex", "gpt-5").effort!!.options.map { it.value })
         // An untouched model ("") uses the default row, else the first row.
-        assertEquals(listOf("low", "medium", "high"), options("claude", "").effort!!.options.map { it.value })
+        assertEquals(listOf("", "low", "medium", "high"), options("claude", "").effort!!.options.map { it.value })
         assertEquals("high", options("claude", "opus", effort = "high").effort!!.current!!.label.lowercase())
     }
 
@@ -218,7 +218,7 @@ class DraftSessionOptionsTest {
             assertTrue(option.label.length <= LabelText.MAX_LABEL + 10)
             assertTrue("never blank", option.label.isNotEmpty())
         }
-        assertEquals("the value is kept raw for the wire", "y‮", o.effort!!.options[1].value)
+        assertEquals("the value is kept raw for the wire", "y‮", o.effort!!.options[2].value)
     }
 
     // --- the engine: picks, preferences, the create -----------------------------------------------------
@@ -526,7 +526,7 @@ class DraftSessionOptionsTest {
         h.model.selectProviderAndModel("claude", "opus")
         h.push(catalog.map { if (it.key == "claude") it.copy(models = listOf(SessionModelOption("sonnet", "Sonnet", variants = variants), SessionModelOption("haiku", "Haiku"))) else it })
         assertEquals("the pick is kept (userModified)", "opus", (h.model.state.value.form["model"] as JsStr).value)
-        assertEquals(listOf("low", "medium", "high"), DraftSessionOptionsModel.of(h.model.state.value).effort!!.options.map { it.value })
+        assertEquals(listOf("", "low", "medium", "high"), DraftSessionOptionsModel.of(h.model.state.value).effort!!.options.map { it.value })
         assertTrue(h.model.selectEffort("high"))
         assertEquals("high", h.send().reasoningEffort)
     }
