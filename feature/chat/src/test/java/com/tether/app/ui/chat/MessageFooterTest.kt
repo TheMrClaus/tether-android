@@ -125,8 +125,8 @@ class MessageFooterTest {
         rule.setContent {
             ChatHost(TetherSkin.Studio) {
                 Column {
-                    // neither a time nor a copy text: no footer, so no Copy (a text without a time has Copy: the pending steer, R2)
-                    UserBubble(userBlock, timeLabel = "", attribution = null, copyText = null)
+                    // a pending / failed send bubble has no time label: no footer, so no Copy
+                    UserBubble(userBlock, timeLabel = "", attribution = null, copyText = userBlock.text)
                     // an interrupted-only agent block: blank text
                     AgentBubble(TurnBlock("t1:m2", "message", text = "", aborted = true, done = true), timeLabel = "03:00", copyText = "")
                     // the public 4-arg overload (DraftLaunching's) never passes a copy text
