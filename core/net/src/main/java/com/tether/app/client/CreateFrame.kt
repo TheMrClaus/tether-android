@@ -119,6 +119,7 @@ fun ProviderCatalogEntry.toDraftEntry(): JsObj = JsObj.of(
                 "displayName" to JsStr(m.displayName),
                 "resolvedModel" to m.resolvedModel?.let(::JsStr),
                 "supportsEffort" to m.supportsEffort?.let { JsBool.of(it) },
+                "defaultEffort" to m.defaultEffort?.let(::JsStr),
                 "supportedEffortLevels" to m.supportedEffortLevels?.let { ls -> JsArr.of(ls.map(::JsStr)) },
                 "variants" to m.variants?.let { vs -> JsArr.of(vs.map { v -> JsObj.of("value" to JsStr(v.value), "label" to JsStr(v.label)) }) },
             )
