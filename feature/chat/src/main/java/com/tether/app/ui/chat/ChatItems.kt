@@ -442,7 +442,7 @@ internal fun buildChatItems(
             }
             reviews(turnObj).forEach { items.add(ChatItem.TurnReview(turnId, it, opens(), tight())) }
             // T6.6: `CodexNotices` (compactions first, then the turn's provider notices), same stack.
-            compactionPlace.trailing.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight(), providerLabel = sessionNoticeLabel)) }
+            compactionPlace.trailing.forEach { items.add(ChatItem.Compaction(scope, turnId, it, opens(), tight(), providerLabel = "Codex")) }
             providerNotices(turnObj["providerNotices"], "Codex", handoverV151).forEach { items.add(ChatItem.ProviderNotice(scope, turnId, it, opens(), tight())) }
         } else if (turnNoticeLabel != null && turnObj != null) {
             // issue #179 (chat-view.tsx:3438, 3751-3768): Claude / opencode / Pi / Reasonix turn notices, one `.notices` stack.
