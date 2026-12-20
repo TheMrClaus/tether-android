@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.office.OFFICE_ART_FAILED
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.theme.CssLineHeight
@@ -43,9 +44,19 @@ object OfficeTags {
     const val Title = "office-title"
     const val Loading = "office-loading"
     const val BackPill = "office-back"
+    const val ArtFailed = "office-art-failed"
+    const val Chips = "office-chips"
+    const val WorkspacesEntry = "office-workspaces-entry"
+    const val Strip = "office-strip"
+    const val Viewport = "office-viewport"
+    const val Foot = "office-foot"
+    fun stripItem(key: String) = "office-strip-$key"
+    fun room(key: String) = "office-room-$key"
+    fun plate(key: String) = "office-plate-$key"
+    fun pill(key: String, charId: String) = "office-pill-$key-$charId"
 }
 
-private fun officeText(family: FontFamily, rem: Float, weight: Int, lineHeight: Float? = null) = TextStyle(
+internal fun officeText(family: FontFamily, rem: Float, weight: Int, lineHeight: Float? = null) = TextStyle(
     fontFamily = family,
     fontSize = (rem * 16f).sp,
     fontWeight = FontWeight(weight),
@@ -54,16 +65,19 @@ private fun officeText(family: FontFamily, rem: Float, weight: Int, lineHeight: 
 )
 
 /**
- * The Office page (office.module.css:4-29, 120-134; office-view.tsx:835-854). This step draws the page, its title row (the whole office "Office", the
- * harness office's back pill + label, the workspace view's back pill + "Workspaces") and the loading note; the rooms are the next step.
- * [harness] is the route's harness id (its label comes with the provider list in the next step).
+ * The Office page (office.module.css:4-29, 120-134; office-view.tsx:833-930, phone branch). [harnessLabel] is the harness office's label (null: the whole office),
+ * [scene] the model (null while the feed or the art is not there), [art] the loaded sheets. The rooms are drawn still (one frame per change; motion is L8c).
  */
 @Composable
 fun OfficeScreen(
-    harness: String?,
+    harnessLabel: String?,
     workspaceView: Boolean,
-    loading: Boolean,
+    scene: OfficeScene?,
+    art: OfficeArt?,
+    artFailed: Boolean,
     onBack: () -> Unit,
+    onOpenHarness: (href: String, from: String) -> Unit = { _, _ -> },
+    onOpenWorkspaces: (href: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTetherTokens.current
@@ -73,8 +87,8 @@ fun OfficeScreen(
         modifier.fillMaxSize().background(t.mineral).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 24.dp).testTag(OfficeTags.Root),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val title = if (workspaceView) "Workspaces" else harness ?: "Office"
-        if (harness == null && !workspaceView) {
+        val title = if (workspaceView) "Workspaces" else harnessLabel ?: "Office"
+        if (harnessLabel == null && !workspaceView) {
             OfficeTitle(title)
         } else {
             // `.summaryRow` (gap 1rem): the back pill and the h1.
@@ -92,13 +106,20 @@ fun OfficeScreen(
                 OfficeTitle(title)
             }
         }
-        if (loading) {
-            Text(
-                "Loading the office…",
-                color = t.muted,
-                style = officeText(type.ui, 0.875f, 400),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(OfficeTags.Loading),
-            )
+        if (artFailed) {
+            Text(OFFICE_ART_FAILED, color = t.muted, style = officeText(type.ui, 0.875f, 400), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(OfficeTags.ArtFailed))
+        }
+        if (scene == null || art == null) {
+            if (!artFailed) {
+                Text(
+                    "Loading the office…",
+                    color = t.muted,
+                    style = officeText(type.ui, 0.875f, 400),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(OfficeTags.Loading),
+                )
+            }
+        } else {
+            OfficeBody(scene, art, onOpenHarness, onOpenWorkspaces)
         }
     }
 }

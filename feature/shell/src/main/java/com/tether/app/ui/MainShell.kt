@@ -843,7 +843,10 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         }
                     }
                 } else if (officeOpen) {
-                    com.tether.app.ui.office.officeContent(vm.client, viewHistory.office ?: ViewHistory.OFFICE_WHOLE) { search ->
+                    com.tether.app.ui.office.officeContent(
+                        vm.client, viewHistory.office ?: ViewHistory.OFFICE_WHOLE, com.tether.app.ui.sidebar.SidebarController.Companion::officePinnedWorkspaces,
+                        onReplace = { search -> userNavigated = true; viewHistorySaved = ViewHistory.decode(viewHistorySaved).officeReplace(search).encode() },
+                    ) { search ->
                         userNavigated = true
                         viewHistorySaved = ViewHistory.decode(viewHistorySaved).officePush(search).encode()
                     }
