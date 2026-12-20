@@ -146,6 +146,18 @@ class OfficePopoverTest {
         rule.onNodeWithText("Background work").assertDoesNotExist()
     }
 
+    // Plant: OfficeScene's background map drops its `role == "lead"` filter -> a child session's popover lists background work -> red.
+    @Test fun aChildSessionsPopoverHasNoBackgroundWorkEither() {
+        val lead = OfficeFixture.lead("c1", subs = listOf(OfficeFixture.sub("s1")))
+        val child = OfficeFixture.lead("c2", title = "Child c2").copy(
+            parentSessionId = "c1", backgroundWork = listOf(OfficeBackgroundWork("task", "npm run dev", OfficeFixture.NOW - 12 * 60_000.0)), backgroundWorkTotal = 1,
+        )
+        show(cards = listOf(lead, child))
+        hit("c2").performClick()
+        rule.onNodeWithTag(OfficeTags.Popover).assertExists()
+        rule.onNodeWithText("Background work").assertDoesNotExist()
+    }
+
     // Plant: a tap outside does not close -> red (office-view.tsx:914-918).
     @Test fun aTapInTheViewportOutsideAHitClosesThePopover() {
         show()

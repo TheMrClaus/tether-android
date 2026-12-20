@@ -4150,7 +4150,7 @@ class RealTetherClient(
         }
         // T15.1 (use-tether.ts:802-807): a new socket starts unsubscribed; a standing Overview wish
         // is replaced from a fresh snapshot before any delta is trusted. On THIS socket only.
-        synchronized(lock) { if (socket === webSocket) overviewSync.onReady { sendOverviewLocked(webSocket, it) } }
+        synchronized(lock) { if (socket === webSocket) overviewSync.onReady({ sendOverviewLocked(webSocket, it) }, com.tether.app.protocol.office.officeSupported(serverProtocolVersionState.value)) }
         // ta-q6p r2 (security F1): a registry asked for in this sign-in is asked for again on every
         // new socket, so the list a write is built from is always this socket's. On THIS socket only.
         if (synchronized(lock) { socket === webSocket && providersWanted }) sendFrameOn(webSocket, ClientMessage.ProvidersRequest)

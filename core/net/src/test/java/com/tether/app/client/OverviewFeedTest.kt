@@ -345,6 +345,24 @@ class OverviewFeedTest {
         assertEquals(listOf("overview-subscribe", "overview-subscribe", "overview-subscribe", "overview-unsubscribe"), sent.map { it.toJsonObject()["type"]!!.jsonPrimitive.content })
     }
 
+    @Test fun anOfficeWishIsNotReSentToAServerBelowProtocol174() {
+        val sent = mutableListOf<ClientMessage>()
+        val send: (ClientMessage) -> Boolean = { sent += it; true }
+        val sync = OverviewSync()
+        sync.subscribe(OverviewSubscription(filters = com.tether.app.protocol.model.OverviewFilters(activeWithinMs = 43_200_000L)), send)
+        sent.clear()
+        sync.onReady(send, officeSupported = false)
+        assertTrue("no frame to an older server: $sent", sent.isEmpty())
+        assertEquals(null, sync.wish)
+        // 174 and later (and a plain Overview wish at any protocol) still re-subscribe.
+        sync.subscribe(OverviewSubscription(filters = com.tether.app.protocol.model.OverviewFilters(activeWithinMs = 43_200_000L)), send); sent.clear()
+        sync.onReady(send, officeSupported = true)
+        assertEquals(1, sent.size)
+        sent.clear(); sync.subscribe(sub, send); sent.clear()
+        sync.onReady(send, officeSupported = false)
+        assertEquals(1, sent.size)
+    }
+
     @Test fun anUnsentResubscribeLeavesTheStateOutOfStepButNotRequested() {
         val sync = OverviewSync()
         sync.subscribe(sub) { true }

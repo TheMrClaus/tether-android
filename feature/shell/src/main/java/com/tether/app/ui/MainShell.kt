@@ -536,9 +536,15 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // dashboard.tsx `writeStoredView`: remember the last top-level view for the next launch.
     val viewOrigin = com.tether.app.client.serverOrigin(vm.client.serverUrl.collectAsStateWithLifecycle().value)
     LaunchedEffect(view, viewOrigin) { view?.let { prefs.setLastView(viewOrigin, it.key) } }
-    // L8b (judge #4): a reconnect to a server below protocol 174 leaves the Office the way an unknown view is left (Overview).
+    // L8b (judge #4): a reconnect to a server below protocol 174 leaves the Office exactly as normalizeView(null) does for an unknown view
+    // (lib/dashboard-view.ts:46-58: an existing install -> Sessions, else Overview). Only the current entry is replaced; the back stack is kept
+    // (the web has no reconnect step: its history is the browser's and is never wiped).
     LaunchedEffect(view, serverProtocol) {
-        if (view == DashboardView.Office && serverProtocol != null && !officeSupported(serverProtocol)) viewHistorySaved = ViewHistory(DashboardView.Overview).encode()
+        if (view != DashboardView.Office || serverProtocol == null || officeSupported(serverProtocol)) return@LaunchedEffect
+        val boot = prefs.viewBoot(com.tether.app.client.serverOrigin(vm.client.serverUrl.value))
+        val (resolved, _) = DashboardViews.resolve(false, DashboardView.Office.key, boot.hasExistingPreferences, serverProtocol)
+        val history = ViewHistory.decode(viewHistorySaved)
+        if (history.current == DashboardView.Office) viewHistorySaved = history.copy(current = resolved, session = null, office = null).encode()
     }
     // T15.2 / ta-4711 (dashboard.tsx:1411-1461 reviewRequest): the hand-off lands in the session; once a snapshot on this
     // connection has confirmed it, EVERY update of its projection re-checks the request (the web re-runs on each one):
