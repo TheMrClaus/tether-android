@@ -60,9 +60,13 @@ class PendingSteerCopyGutterTest {
         waitingTranscript(mutableListOf())
         val copy = rule.onNode(hasTestTag(MESSAGE_COPY_TAG) and inPending).getUnclippedBoundsInRoot()
         val rail = rule.onNodeWithTag(TIMELINE_TAG).getUnclippedBoundsInRoot()
-        // The key's node is its 16dp glyph; its touch box reaches (44 - 16) / 2 = 14dp past each side.
-        val touchRight = copy.right + (MessageCopyTouch - MessageCopyVisual) / 2
+        // The tagged node is Copy's 44dp touch box itself (it overflows the 16dp glyph's layout box by 14dp a side, MessageFooter.kt).
+        // Within one pixel: at 420dpi 44dp is 115.5px and lays out as 116px (44.19dp).
+        assertEquals(MessageCopyTouch.value, (copy.right - copy.left).value, 1f / 2.625f)
+        val touchRight = copy.right
         assertTrue("Copy's touch box ends at $touchRight, the rail starts at ${rail.left}", touchRight <= rail.left)
+        // ... and ends right at it (within the block's 1dp border and rounding), not anywhere left of it.
+        assertTrue("Copy's touch box ends ${rail.left - touchRight} before the rail", rail.left - touchRight < 3.dp)
     }
 
     @Test
