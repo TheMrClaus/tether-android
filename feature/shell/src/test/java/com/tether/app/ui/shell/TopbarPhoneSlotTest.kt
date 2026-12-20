@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.ThemeMode
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +60,29 @@ class TopbarPhoneSlotTest {
     @Test fun theHealthyLinkPillYieldsToTheSlotOnThePhone() {
         show(wide = false, slot = true)
         rule.onAllNodesWithTag(ShellTags.ConnectionReadout).assertCountEquals(0)
+    }
+
+    /** ta-la6c (topbar.tsx:410 + css:551-559): the hidden healthy link stays a status node with the web's text; a problem shows the pill instead. */
+    @Test fun theHiddenHealthyLinkStaysAStatusWithTheWebsText() {
+        show(wide = false, slot = true)
+        rule.onNodeWithTag(ShellTags.ConnectionStatusHidden)
+            .assertContentDescriptionEquals("Secure link")
+            .assertIsNotDisplayed()
+    }
+
+    @Test fun noHiddenStatusWhileThePillIsShown() {
+        show(wide = false, slot = false)
+        rule.onAllNodesWithTag(ShellTags.ConnectionStatusHidden).assertCountEquals(0)
+    }
+
+    /** ta-bah1 (topbar.tsx:383): the slot sits right after the brand, with the open space after it, not against the Settings cog. */
+    @Test fun theSlotSitsRightAfterTheBrand() {
+        show(wide = false, slot = true)
+        val brand = rule.onNodeWithTag(ShellTags.Brand).fetchSemanticsNode().boundsInRoot
+        val slot = rule.onNodeWithTag(ShellTags.PhoneSlot).fetchSemanticsNode().boundsInRoot
+        val cog = rule.onNodeWithTag(ShellTags.SettingsKey).fetchSemanticsNode().boundsInRoot
+        assertTrue("slot ${slot.left} follows brand ${brand.right}", slot.left >= brand.right - 0.5f && slot.left - brand.right < 12f)
+        assertTrue("gap to the cog ${cog.left - slot.right} exceeds the gap to the brand", cog.left - slot.right > 24f)
     }
 
     @Test fun theLinkPillStaysWithoutSlotOrWhenNotConnected() {

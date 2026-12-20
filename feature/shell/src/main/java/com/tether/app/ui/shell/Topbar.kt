@@ -276,6 +276,18 @@ fun TetherTopbar(
             .testTag(ShellTags.Topbar),
         contentAlignment = Alignment.Center,
     ) {
+        // topbar.tsx:410 + topbar.module.css:551-559 (ta-la6c): a healthy link the pill yields to stays a visually hidden status.
+        if (state.link == LinkReadout.Connected && !(session == null && (wide || phoneSlot == null))) {
+            Box(
+                Modifier
+                    .size(1.dp)
+                    .semantics {
+                        contentDescription = state.link.word
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                    .testTag(ShellTags.ConnectionStatusHidden),
+            )
+        }
         Row(
             Modifier
                 .fillMaxSize()
@@ -315,6 +327,11 @@ fun TetherTopbar(
                     // `.brand { margin-right: 2.5rem }` (1rem at ≤ 74rem, 0 narrow); the Row's gap is added.
                     modifier = Modifier.padding(end = if (!wide) 0.dp else if (tight) 16.dp else 40.dp),
                 )
+                // topbar.tsx:383 + topbar.module.css:539-541: the slot sits right after the brand (the actions' own margin takes
+                // the space after it); it keeps its size, the brand yields first. ta-bah1.
+                if (!wide && session == null && phoneSlot != null) {
+                    Box(Modifier.padding(start = 4.dp).testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot() }
+                }
             }
             if (wide) {
                 // `<nav aria-label="Primary">`: takes the room left between the brand and the
@@ -342,8 +359,6 @@ fun TetherTopbar(
                     )
                 }
             }
-            // topbar.module.css:539-541: the slot keeps its size, the brand yields first.
-            if (!wide && session == null && phoneSlot != null) Box(Modifier.testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 // `.actions { gap: 0.5rem }`; narrow `0.15rem`.
@@ -592,17 +607,18 @@ private fun BrandLink(wide: Boolean, workspaceLabel: String, onClick: (() -> Uni
             .testTag(ShellTags.Brand)
             .clickable(interaction, indication = null, enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
             .clearAndSetSemantics {
-                contentDescription = "$workspaceLabel workspace — Overview"
+                // topbar.tsx:374-376: the wide bar carries the product brand, the phone bar the workspace's name.
+                contentDescription = if (wide) "Tether — Overview" else "$workspaceLabel workspace — Overview"
                 role = Role.Button
             }
             .focusRing(focused, RoundedCornerShape(t.radiusSm), t.violet),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 0.dp else 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 11.2.dp else 8.dp)) {
             // D1-05 (topbar.tsx:378-380, topbar.module.css 530-538): the phone's brand tile before the workspace name.
-            if (!wide) BrandMark(t)
+            BrandMark(t, studioSize = if (wide) 29.6.dp else 25.6.dp)
             Text(
-                workspaceLabel,
+                if (wide) "tether" else workspaceLabel,
                 color = t.white,
                 maxLines = 1,
                 softWrap = false,

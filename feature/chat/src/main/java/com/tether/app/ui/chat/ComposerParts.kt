@@ -907,6 +907,9 @@ internal fun QueueRowActionPill(
     }
 }
 
+/** `.chat-queue-interrupt--confirm` ink: `--danger` (globals.css:7580), `--muted` otherwise. */
+internal fun queueInterruptInk(t: com.tether.app.ui.theme.TetherTokens, danger: Boolean): Color = if (danger) t.danger else t.muted
+
 /**
  * Spec §4.2 `button.chat-queue-interrupt`: `CircleStop` + "Interrupt and send", a neutral outline, 44dp. [danger] draws the
  * confirmation's commit in the danger recipe. It acts on its first tap (ta-coik.13); a press that began before the turn or
@@ -929,7 +932,8 @@ internal fun QueueInterruptButton(
 ) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusSm)
-    val ink = if (danger) t.brick else t.muted
+    // globals.css:7580 `.chat-queue-interrupt--confirm { color: var(--danger) }` (ta-yw2k).
+    val ink = queueInterruptInk(t, danger)
     val live = lock == null && turnId != null
     StaleTapGuard(identity) { guard ->
         Row(

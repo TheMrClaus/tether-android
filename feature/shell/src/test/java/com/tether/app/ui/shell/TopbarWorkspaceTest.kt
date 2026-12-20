@@ -114,9 +114,10 @@ class TopbarWorkspaceTest {
                 val touch = rule.onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
                 assertTrue("$tag touch target >= 44dp: ${touch.width} x ${touch.height}", touch.width >= 43.5f && touch.height >= 43.5f)
             }
+            // ta-objp (topbar.tsx:374-380): the wide bar says "tether" (the product), the phone bar the workspace's name.
             rule.onNodeWithTag(ShellTags.Brand)
-                .assertContentDescriptionEquals("${next.label} workspace — Overview")
-            rule.onNodeWithText(next.label, useUnmergedTree = true).assertExists()
+                .assertContentDescriptionEquals(if (next.wide) "Tether — Overview" else "${next.label} workspace — Overview")
+            rule.onNodeWithText(if (next.wide) "tether" else next.label, useUnmergedTree = true).assertExists()
         }
         rule.onNodeWithTag(ShellTags.Brand).performClick()
         assertEquals(listOf(DashboardView.Overview), navigated)
