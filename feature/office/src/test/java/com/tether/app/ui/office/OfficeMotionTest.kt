@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
@@ -243,6 +245,21 @@ class OfficeMotionTest {
         assertNull(still.rooms.first().live)
         val live = moving.rooms.first().live!!
         assertNotEquals(live(OfficeFixture.NOW).ops, live(OfficeFixture.NOW + 1700).ops)
+    }
+
+    /** A scene in which the claude lead has just left: it walks out until its drop time (the model remembers the earlier overview). */
+    private fun leavingScene(): OfficeScene {
+        val model = OfficeSceneModel()
+        model.build(OfficeFixture.input(tall, still = false), art.sprites.set)
+        return model.build(OfficeFixture.input(emptyList(), still = false, now = OfficeFixture.NOW + 1000), art.sprites.set)
+    }
+
+    // Plant: the live frame is built with the walk still (WalkOpts(still = true)) -> the walking lead never moves -> red (tsx:516-578).
+    @Test fun aLeadWalkingOutMovesItsCharacterWithTheClock() {
+        val room = leavingScene().rooms.first { it.key == "harness:claude" }
+        val a = room.live!!(OfficeFixture.NOW + 1100).labelRoom.characters.map { it.offset }
+        val b = room.live!!(OfficeFixture.NOW + 1900).labelRoom.characters.map { it.offset }
+        assertTrue("the walker's offset moves", a.isNotEmpty() && a != b)
     }
 
     // Plant: the pills are placed from the scene's still labels, not the live frame -> a moved character keeps a stale pill -> checked by id and by the live room's size.
