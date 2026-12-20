@@ -1,9 +1,9 @@
 {
  "parityBase": "83ac0ea5",
  "protocolVersion": 191,
- "appVersion": "1.6.33",
+ "appVersion": "1.6.41",
  "baselinedOn": "2026-12-18",
- "notes": "L0-mx (2026-12-18): web is protocol 191 (tether v0.2.35, 83ac0ea5), Android is app 1.6.33 whose hello TARGET_PROTOCOL_VERSION is still 143 (L6 bumps it). Statuses below are re-judged from Android code, not carried over from the 0.5.1 baseline; the 143-era beads stay verified, a row that regressed against the newer web is reopened (deferred) on its bead.",
+ "notes": "L0-mx (2026-12-18): web is protocol 191 (tether v0.2.35, 83ac0ea5), Android is app 1.6.33 whose hello TARGET_PROTOCOL_VERSION is still 143 (L6 bumps it). Statuses below are re-judged from Android code, not carried over from the 0.5.1 baseline; the 143-era beads stay verified, a row that regressed against the newer web is reopened (deferred) on its bead. P3-HYGIENE (2026-12-20): statuses re-judged at app 1.6.41 (origin/main f7cbc08d8) from code and the merged lane receipts; gap rows left are the open P3 look rows, the Office view (lane/l8c) and the no-caller ModeCycle / seen.prior items.",
  "rows": [
   {
    "kind": "component",
@@ -17,9 +17,9 @@
    "kind": "component",
    "artifact": "components/approvals-select.tsx",
    "behavior": "Approvals mode select (per-session approval posture)",
-   "android": "PARTIAL",
+   "android": "N/A",
    "task": "L3",
-   "evidence": "feature/chat/ui/chat/ApprovalsControlUi.kt:24"
+   "evidence": "Reasonix approvals control: Reasonix retired (v0.2.10), so the web component has no engine to serve; not a gap"
   },
   {
    "kind": "component",
@@ -49,9 +49,9 @@
    "kind": "component",
    "artifact": "components/background-work.tsx",
    "behavior": "Background work chip/line/band with per-item Stop (stop-background)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "feature/chat/ui/chat/Composer.kt:226"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/BackgroundWorkLine.kt:54 (phone line + Manage), Composer.kt, core/reducer BackgroundWork.kt:44; L5 #54"
   },
   {
    "kind": "component",
@@ -91,7 +91,7 @@
    "behavior": "Transcript: turns, blocks, streaming, cards, notices, paging",
    "android": "PARTIAL",
    "task": "L3",
-   "evidence": "feature/chat/ui/chat/ChatScreen.kt:89"
+   "evidence": "feature/chat/ui/chat/ChatScreen.kt:89; open look rows D2-08 (handover banners), D2-09 (TodoBar)"
   },
   {
    "kind": "component",
@@ -105,9 +105,9 @@
    "kind": "component",
    "artifact": "components/client-ip-confirm.tsx",
    "behavior": "Confirm dialog for the console client-IP setting from an Overview item (#258)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "none: grep -E 'clientIp|ClientIp|client-ip' = 0 hits in main sources"
+   "evidence": "feature/overview/src/main/java/com/tether/app/ui/overview/ClientIpConfirmDialog.kt:64; #65"
   },
   {
    "kind": "component",
@@ -137,9 +137,9 @@
    "kind": "component",
    "artifact": "components/composer-controls.tsx",
    "behavior": "Composer controls row: model pill, mode, Auto marker, Stop key",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L3",
-   "evidence": "feature/chat/ui/chat/ChatControls.kt:57"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/SessionControlsUi.kt:934, core/net/src/main/java/com/tether/app/client/ComposerControlsModel.kt:37 (Auto row, askFirst); L3 CONFIRMED"
   },
   {
    "kind": "component",
@@ -163,7 +163,7 @@
    "behavior": "App shell: layout switching phone/desktop, panels, dialogs, browser pane host",
    "android": "PARTIAL",
    "task": "L8",
-   "evidence": "feature/shell/ui/shell/DashboardView.kt:7"
+   "evidence": "feature/shell/ui/shell/DashboardView.kt:7; Office view not on main (lane/l8c unmerged)"
   },
   {
    "kind": "component",
@@ -177,9 +177,9 @@
    "kind": "component",
    "artifact": "components/draft-composer.tsx",
    "behavior": "Composer: multiline, send/queue, drafts, attachments, controls row",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L3",
-   "evidence": "feature/chat/ui/chat/Composer.kt:200"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/Composer.kt:206 (L1b launcher D1-25/26 CONFIRMED)"
   },
   {
    "kind": "component",
@@ -211,7 +211,7 @@
    "behavior": "File viewer: text/media/diff, Open preview for HTML/SVG (GH #339)",
    "android": "PARTIAL",
    "task": "L7",
-   "evidence": "feature/files/ui/files/WorkspaceFileBrowser.kt:51"
+   "evidence": "feature/files/ui/files/WorkspaceFileBrowser.kt:51; Open preview done (FileViewerState.kt:324); open D3-23, D3-30, D3-31"
   },
   {
    "kind": "component",
@@ -411,7 +411,7 @@
    "behavior": "Office view: character popover (session/subagent detail)",
    "android": "MISSING",
    "task": "L8",
-   "evidence": "none: grep -E 'OfficeView|OfficeRoom|OfficeSprite|OfficePopover|office-view' = 0 hits in main sources"
+   "evidence": "none on main: Office UI is on lane/l8c (unmerged); core/reducer protocol/office/OfficeView.kt:54 is model only"
   },
   {
    "kind": "component",
@@ -419,7 +419,7 @@
    "behavior": "Office view: animated office of every session and subagent (v174)",
    "android": "MISSING",
    "task": "L8",
-   "evidence": "none: grep -E 'OfficeView|OfficeRoom|OfficeSprite|OfficePopover|office-view' = 0 hits in main sources"
+   "evidence": "none on main: Office UI is on lane/l8c (unmerged); core/reducer protocol/office/OfficeView.kt:71 is model only"
   },
   {
    "kind": "component",
@@ -441,9 +441,9 @@
    "kind": "component",
    "artifact": "components/overview/client-ip-items.tsx",
    "behavior": "Overview console items: client-IP ask and warning (#258)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "core/protocol/protocol/model/Overview.kt:191"
+   "evidence": "feature/overview/src/main/java/com/tether/app/ui/overview/ClientIpItems.kt:214; #65"
   },
   {
    "kind": "component",
@@ -561,9 +561,9 @@
    "kind": "component",
    "artifact": "components/selection-menu.tsx",
    "behavior": "Selection menu on transcript text: Quote, Ask in side chat (v183)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "none: grep -E '(?i)selection.?menu|selectionMenu' = 0 hits in main sources"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/SelectionAsk.kt:67 (touch Ask in side chat); L4b"
   },
   {
    "kind": "component",
@@ -585,25 +585,25 @@
    "kind": "component",
    "artifact": "components/session-row-menu.tsx",
    "behavior": "Session row menu: pin, rename, archive, Restart engine",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "feature/sidebar/ui/sidebar/RowMenu.kt:110"
+   "evidence": "feature/sidebar/src/main/java/com/tether/app/ui/sidebar/RowMenu.kt:148 (Restart engine row); L5 CONFIRMED"
   },
   {
    "kind": "component",
    "artifact": "components/session-settings-sheet.tsx",
    "behavior": "Per-session settings sheet",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L3",
-   "evidence": "feature/chat/ui/chat/SessionControlsUi.kt:120"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/SessionControlsUi.kt:934; L3 CONFIRMED"
   },
   {
    "kind": "component",
    "artifact": "components/session-sidebar.tsx",
    "behavior": "Session list: workspaces, pins, order, unread, away digest, actions",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L2",
-   "evidence": "feature/sidebar/ui/SessionDrawer.kt:39"
+   "evidence": "feature/sidebar/src/main/java/com/tether/app/ui/SessionDrawer.kt:39; L2 CONFIRMED"
   },
   {
    "kind": "component",
@@ -619,7 +619,7 @@
    "behavior": "Settings: all tabs (appearance, providers, ACP, advanced, server, accounts)",
    "android": "PARTIAL",
    "task": "L7",
-   "evidence": "feature/settings/ui/settings/SettingsDialog.kt:311"
+   "evidence": "feature/settings/ui/settings/SettingsDialog.kt:311; open copy/look rows D3-01 04 05 06 11 12 13 46 49 50 52 53 55"
   },
   {
    "kind": "component",
@@ -641,9 +641,9 @@
    "kind": "component",
    "artifact": "components/side-chat-panel.tsx",
    "behavior": "Side chat panel: ask about a turn in a sibling chat, keep or close (v183)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "none: grep -E 'SideChatPanel|side-chat-open|sideChatOpen' = 0 hits in main sources"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/SideChatSheet.kt:171; L4b"
   },
   {
    "kind": "component",
@@ -689,9 +689,9 @@
    "kind": "component",
    "artifact": "components/storage-usage-section.tsx",
    "behavior": "Settings Storage: disk-use report (GET /api/storage)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "none: grep -E 'api/storage|StorageUsage' = 0 hits in main sources"
+   "evidence": "feature/settings/src/main/java/com/tether/app/ui/settings/StorageUsageSection.kt:120; L7"
   },
   {
    "kind": "component",
@@ -713,9 +713,9 @@
    "kind": "component",
    "artifact": "components/subagent-swimlane.tsx",
    "behavior": "Swimlane band under the bar: sub-agent pills and Browser chip",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L1",
-   "evidence": "feature/chat/ui/chat/SubagentRuns.kt:101"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/SubagentRuns.kt:1022 (SubagentSwimlane); L1a D1-30"
   },
   {
    "kind": "component",
@@ -769,9 +769,9 @@
    "kind": "component",
    "artifact": "components/topbar.tsx",
    "behavior": "Top bar: brand, session title, connection state, menu entry points",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L1",
-   "evidence": "feature/shell/ui/shell/Topbar.kt:338"
+   "evidence": "feature/shell/src/main/java/com/tether/app/ui/shell/Topbar.kt:241, SessionBar.kt:108, MainShell.kt:598 (update dot + version row); L1a/L1b"
   },
   {
    "kind": "component",
@@ -785,17 +785,17 @@
    "kind": "component",
    "artifact": "components/update-badge.tsx",
    "behavior": "Server update badge and deploy (owner grade)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "feature/shell/ui/update/ServerUpdateBanner.kt:57"
+   "evidence": "feature/settings/src/main/java/com/tether/app/ui/settings/ServerVersionWindow.kt, ServerUpdateSection.kt:136; feature/shell/src/main/java/com/tether/app/ui/MainShell.kt:598 (TopbarUpdate); L1b D1-08/09"
   },
   {
    "kind": "component",
    "artifact": "components/usage-accounts-dialog.tsx",
    "behavior": "Usage accounts dialog / account identity",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "feature/shell/ui/usage/UsageAccountsDialog.kt:131"
+   "evidence": "feature/shell/src/main/java/com/tether/app/ui/usage/UsageAccountsDialog.kt:143; L6 (limitsReading has no web reader)"
   },
   {
    "kind": "component",
@@ -803,7 +803,7 @@
    "behavior": "Usage dashboard (/usage)",
    "android": "PARTIAL",
    "task": "L6",
-   "evidence": "feature/shell/ui/usage/UsageDashboard.kt:195"
+   "evidence": "feature/shell/ui/usage/UsageDashboard.kt:195; open D3-39 (range in topbar), D3-40 (tab labels)"
   },
   {
    "kind": "component",
@@ -819,7 +819,7 @@
    "behavior": "Workspace header above the chat (cwd, branch, worktree, actions)",
    "android": "PARTIAL",
    "task": "L1",
-   "evidence": "feature/shell/ui/shell/WorkspaceHeader.kt:208"
+   "evidence": "feature/shell/ui/shell/WorkspaceHeader.kt:208; open: tablet header links menu has no Restart engine row (ta-ajzc)"
   },
   {
    "kind": "component",
@@ -835,7 +835,7 @@
    "behavior": "Dashboard (console)",
    "android": "PARTIAL",
    "task": "L8",
-   "evidence": "feature/shell/ui/shell/DashboardView.kt:7"
+   "evidence": "feature/shell/ui/shell/DashboardView.kt:7; Office view not on main (lane/l8c unmerged)"
   },
   {
    "kind": "page",
@@ -1105,9 +1105,9 @@
    "kind": "route",
    "artifact": "/api/files/preview + /preview/<token>/ (HTML/SVG capability URL, GH #339)",
    "behavior": "Open preview: 303 to a CSP-sandboxed capability URL",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "none: grep -E 'files/preview' = 0 hits in main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/HttpWorkspaceFiles.kt:163-170; feature/files FileViewerState.kt:324 openPreview; L7b"
   },
   {
    "kind": "route",
@@ -1129,9 +1129,9 @@
    "kind": "route",
    "artifact": "/api/storage (disk-use report)",
    "behavior": "Settings Storage report",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "none: grep -E 'api/storage' = 0 hits in main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/DeviceSecurity.kt:291 STORAGE_PATH; feature/settings/src/main/java/com/tether/app/ui/settings/StorageUsageSection.kt:74; L7"
   },
   {
    "kind": "route",
@@ -1153,17 +1153,17 @@
    "kind": "route",
    "artifact": "/api/auth/activity, /api/auth/lockouts (sign-in security)",
    "behavior": "Sign-in activity and lockouts lists",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "none: grep -E 'auth/activity|auth/lockouts' = 0 hits in main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/DeviceSecurity.kt:204 (lockouts), :239 (unblock); feature/settings/src/main/java/com/tether/app/ui/settings/DevicesSection.kt:131; L7"
   },
   {
    "kind": "hook/helper",
    "artifact": "hooks/use-tether.ts",
    "behavior": "Reference client: connect, seq dedupe, cursor, reconnect, visibility",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "core/net/client/RealTetherClient.kt:332"
+   "evidence": "core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:332 and the L4/L5/L6 senders (stop-background, restart-engine, side-chat-*, fork-again, set-approval-rules)"
   },
   {
    "kind": "hook/helper",
@@ -1217,9 +1217,9 @@
    "kind": "hook/helper",
    "artifact": "hooks/use-sign-in-security.ts",
    "behavior": "Passkeys/sessions data",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "core/net/client/RealTetherClient.kt:2836"
+   "evidence": "core/net/src/main/java/com/tether/app/client/DeviceSecurity.kt:204-239; feature/settings/src/main/java/com/tether/app/ui/settings/DevicesSection.kt:131; L7"
   },
   {
    "kind": "hook/helper",
@@ -1291,7 +1291,7 @@
    "behavior": "Mode cycling, presets, applied defaults",
    "android": "PARTIAL",
    "task": "L3",
-   "evidence": "core/reducer/protocol/helpers/ModeCycle.kt:14"
+   "evidence": "core/reducer/protocol/helpers/ModeCycle.kt:14 (conformance helper, no app caller: web cycleMode is Shift+Tab on a fine hover pointer only, chat-view.tsx:3195-3209)"
   },
   {
    "kind": "hook/helper",
@@ -1425,9 +1425,9 @@
    "kind": "hook/helper",
    "artifact": "hooks/use-restart-dry-run.ts",
    "behavior": "Restart engine dry run (counts before a forced restart)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "none: grep -E 'frame\\(\"restart-engine\"' = 0 hits in main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:5997 restartEngine(dryRun); L5"
   },
   {
    "kind": "hook/helper",
@@ -1441,17 +1441,17 @@
    "kind": "hook/helper",
    "artifact": "components/live-thinking.ts",
    "behavior": "Live inline thinking: the newest thinking block streams in place (w108)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L9",
-   "evidence": "none: grep -E '(?i)live.?thinking' = 0 hits in main sources"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/ActivityRows.kt:144-155 LiveThinkingWindow; L9"
   },
   {
    "kind": "hook/helper",
    "artifact": "components/fork-actions.ts",
    "behavior": "Fork from here / Fork again / side chat action rules",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "feature/chat/ui/chat/MessageFork.kt:94"
+   "evidence": "core/net/src/main/java/com/tether/app/client/MessageActions.kt:80 ForkActions, :179 sideChatErrorText; L4"
   },
   {
    "kind": "hook/helper",
@@ -1969,9 +1969,9 @@
    "kind": "client-msg",
    "artifact": "acp-agents",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "PARTIAL",
+   "android": "N/A",
    "task": "L7",
-   "evidence": "ClientMessage.kt:856 sender AcpAgentsRequest (no app call site)"
+   "evidence": "retired server-side (887c222 never sends it); decoded and routed nowhere: core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:3823 (ta-q6p); not a gap"
   },
   {
    "kind": "client-msg",
@@ -1985,9 +1985,9 @@
    "kind": "client-msg",
    "artifact": "set-acp-agents",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "PARTIAL",
+   "android": "N/A",
    "task": "L7",
-   "evidence": "ClientMessage.kt:868 sender SetAcpAgents (no app call site)"
+   "evidence": "retired server-side with acp-agents; sender core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:902 kept for wire parity, no call site by design; not a gap"
   },
   {
    "kind": "client-msg",
@@ -2057,17 +2057,17 @@
    "kind": "client-msg",
    "artifact": "stop-background",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "none: no sender frame(\"stop-background\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:505; core/net/src/main/java/com/tether/app/client/RealTetherClient.kt interrupt(stopBackground); L5"
   },
   {
    "kind": "client-msg",
    "artifact": "restart-engine",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "none: no sender frame(\"restart-engine\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:513; core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:5997; L5"
   },
   {
    "kind": "client-msg",
@@ -2161,33 +2161,33 @@
    "kind": "client-msg",
    "artifact": "side-chat-open",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "none: no sender frame(\"side-chat-open\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1016; L4a"
   },
   {
    "kind": "client-msg",
    "artifact": "side-chat-keep",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "none: no sender frame(\"side-chat-keep\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1024; L4a"
   },
   {
    "kind": "client-msg",
    "artifact": "side-chat-close",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "none: no sender frame(\"side-chat-close\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1029; L4a"
   },
   {
    "kind": "client-msg",
    "artifact": "session-fork-again",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "none: no sender frame(\"session-fork-again\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1008; L4a"
   },
   {
    "kind": "client-msg",
@@ -2201,9 +2201,9 @@
    "kind": "client-msg",
    "artifact": "set-approval-rules",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: no sender frame(\"set-approval-rules\") in ClientMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:803; L6"
   },
   {
    "kind": "server-msg",
@@ -2353,17 +2353,17 @@
    "kind": "server-msg",
    "artifact": "approval",
    "behavior": "ServerMessage (lib/protocol.ts); tolerant decode + UI",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "ServerMessage.kt:941 decode Approval (no real handler: only the decoder / an else-Unit drop)"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ServerMessage.kt:941 decode; pending UI is ApprovalCards.kt (the web hook only sends)"
   },
   {
    "kind": "server-msg",
    "artifact": "approval_resolved",
    "behavior": "ServerMessage (lib/protocol.ts); tolerant decode + UI",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "ServerMessage.kt:952 decode ApprovalResolved (no real handler: only the decoder / an else-Unit drop)"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ServerMessage.kt:952 decode; resolved state through the fold and ApprovalCards.kt"
   },
   {
    "kind": "server-msg",
@@ -2449,9 +2449,9 @@
    "kind": "server-msg",
    "artifact": "acp-agents",
    "behavior": "ServerMessage (lib/protocol.ts); tolerant decode + UI",
-   "android": "PARTIAL",
+   "android": "N/A",
    "task": "L7",
-   "evidence": "ServerMessage.kt:1013 decode AcpAgents (no real handler: only the decoder / an else-Unit drop)"
+   "evidence": "retired server-side; core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:3823-3824 `is ServerMessage.AcpAgents -> Unit` (ta-q6p); not a gap"
   },
   {
    "kind": "server-msg",
@@ -2569,17 +2569,17 @@
    "kind": "server-msg",
    "artifact": "stop_background_result",
    "behavior": "ServerMessage (lib/protocol.ts); tolerant decode + UI",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "none: no decoder for \"stop_background_result\" in ServerMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ServerMessage.kt:1122; core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:3856 onStopBackgroundResult; L5"
   },
   {
    "kind": "server-msg",
    "artifact": "restart_engine_result",
    "behavior": "ServerMessage (lib/protocol.ts); tolerant decode + UI",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "none: no decoder for \"restart_engine_result\" in ServerMessage.kt"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ServerMessage.kt:1125; core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:6030; L5"
   },
   {
    "kind": "server-msg",
@@ -3289,17 +3289,17 @@
    "kind": "field",
    "artifact": "v145 queued_message_removed.reason + withdrawnQueueIds",
    "behavior": "withdrawn queue rows never re-sent (fold stores withdrawnQueueIds, FoldInteraction.kt:293; PendingInput.acceptedKeys PendingInput.kt:73-92 reads only removedQueueIds, web settledKeys lib/pending-input.ts:309-318 also adds withdrawn)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "core/reducer/protocol/fold/FoldInteraction.kt:293"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Projection.kt:91; core/reducer FoldInteraction.kt:293; L6b-3"
   },
   {
    "kind": "field",
    "artifact": "v145 overview console items (client_ip_ask / client_ip_warning)",
    "behavior": "Overview shows the client-IP ask/warning items (#258)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L7",
-   "evidence": "core/protocol/protocol/model/Overview.kt:191"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Overview.kt:212-230; feature/overview ClientIpItems.kt:214; #65"
   },
   {
    "kind": "field",
@@ -3313,9 +3313,9 @@
    "kind": "field",
    "artifact": "v148 task_completed.summary / outputFile",
    "behavior": "task summary + output file on the task card (fold stores them, FoldBackground.kt:165; no UI reads task summary/outputFile; web: tool-card.tsx:177-178 facts, subagent-runs.tsx:552 \"Output file\", step-sheet.tsx:133 Copy path)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L5",
-   "evidence": "core/reducer/protocol/fold/FoldBackground.kt:165"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/TaskRows.kt:338, SubagentRuns.kt:843; core/reducer FoldBackground.kt:165"
   },
   {
    "kind": "field",
@@ -3345,9 +3345,9 @@
    "kind": "field",
    "artifact": "v153 claudeWrapperLogPath",
    "behavior": "server setting: Claude wrapper log path",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'claudeWrapperLogPath' = 0 hits in all main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/ServerSettingsView.kt:106; L7"
   },
   {
    "kind": "field",
@@ -3377,9 +3377,9 @@
    "kind": "field",
    "artifact": "v162 TurnBlock.endedAt",
    "behavior": "tool block end instant (fold stores it, FoldTurn.kt:483; no tool-card UI reads block endedAt)",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "core/reducer/protocol/fold/FoldTurn.kt:483"
+   "evidence": "core/reducer protocol/fold/FoldTurn.kt:322; L6b-2"
   },
   {
    "kind": "field",
@@ -3425,17 +3425,17 @@
    "kind": "field",
    "artifact": "v172 ApprovalChoice.kind (allow | deny)",
    "behavior": "choice polarity for coloured choices",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: ApprovalChoice (Projection.kt:257, ServerMessage.kt:821) and ApprovalChoiceView (ApprovalModel.kt:51) have no kind field; ApprovalModel.kt:653 is the turn-block kind"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Projection.kt:268-275 (kind); L6b-2"
   },
   {
    "kind": "field",
    "artifact": "v173 SessionMetrics.planName",
    "behavior": "Antigravity plan tier",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'planName' = 0 hits in all main sources"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Session.kt:343; feature/shell InspectorModel.kt:518"
   },
   {
    "kind": "field",
@@ -3443,31 +3443,31 @@
    "behavior": "up to 16 running subagents per overview card (Office view feed)",
    "android": "MISSING",
    "task": "L8",
-   "evidence": "none: Overview.kt (the overview card decoder) has 0 hits for `subagents`; the Session.kt / Inspector hits are the session's own subagent list, not the overview card field"
+   "evidence": "none on main: Overview.kt has no `subagents`; Office wire is on lane/l8c (unmerged)"
   },
   {
    "kind": "field",
    "artifact": "v178 ToolMediaRef.width / height",
    "behavior": "picture display dimensions",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: ToolMediaItem (ToolRenderModel.kt:136) has no width/height; the spawned-run media fold drops them (FoldBackground.kt:435-441); ToolMedia.kt:29 is only an import of widthIn"
+   "evidence": "feature/chat/src/main/java/com/tether/app/ui/chat/ToolRenderModel.kt:142-143, :171-172"
   },
   {
    "kind": "field",
    "artifact": "v179 CompactionProjection.afterBlockId",
    "behavior": "compaction note's place in the transcript",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'afterBlockId' = 0 hits in all main sources"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Projection.kt:527; L6b-2"
   },
   {
    "kind": "field",
    "artifact": "v179 codex set-model-selection modelId null",
    "behavior": "Codex model Default (unpin)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: SessionControl.CodexModelSelection(modelId: String, ...) (SessionControlsGuard.kt:82) cannot carry a null model id; no Default/unpin row sends one (Composer.kt:661,703)"
+   "evidence": "core/net/src/main/java/com/tether/app/client/SessionControlsGuard.kt:88 (modelId: String?); feature/chat/src/main/java/com/tether/app/ui/chat/Composer.kt:681"
   },
   {
    "kind": "field",
@@ -3481,33 +3481,33 @@
    "kind": "field",
    "artifact": "v182 seen.prior",
    "behavior": "cold-link divider across devices",
-   "android": "MISSING",
+   "android": "PARTIAL",
    "task": "L6",
-   "evidence": "none: grep -E '\"prior\"' = 0 hits in all main sources"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ServerMessage.kt:947 decodes prior; core/net SidebarSync.kt:81 does not read it. The web reads it for the New-since divider (use-tether.ts:1334, new-since-divider.ts:101-111); Android has no New-since divider"
   },
   {
    "kind": "field",
    "artifact": "v183 send / queue-add context (reply | selection)",
    "behavior": "Reply and selection-menu context on a message",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "core/protocol/protocol/ClientMessage.kt:392"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:397-420 (context); feature/chat/src/main/java/com/tether/app/ui/chat/SelectionAsk.kt:67; L4"
   },
   {
    "kind": "field",
    "artifact": "v183 AgentSession.sideChat / forkedFrom",
    "behavior": "side chat and fork markers on the session row",
-   "android": "PARTIAL",
+   "android": "DONE",
    "task": "L4",
-   "evidence": "core/protocol/protocol/model/Session.kt:142"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Session.kt:143-161 (forkedFrom, sideChatKept); L4"
   },
   {
    "kind": "field",
    "artifact": "v184 TurnProjection.contentVersion",
    "behavior": "turn content version",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'contentVersion' = 0 hits in all main sources"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Projection.kt:151; core/data JournalMirror.kt:789; L6b-2"
   },
   {
    "kind": "field",
@@ -3521,9 +3521,9 @@
    "kind": "field",
    "artifact": "v186 claudeTokenRotation",
    "behavior": "server setting: Claude CLI token refresh by Tether (Settings toggle)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'claudeTokenRotation' = 0 hits in all main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/ServerSettingsView.kt:83; feature/settings/src/main/java/com/tether/app/ui/settings/ServerSettingsModel.kt:159"
   },
   {
    "kind": "field",
@@ -3553,17 +3553,17 @@
    "kind": "field",
    "artifact": "v190 AgentSession.approvalRules + create.approvalRules (OpenCode Ask first)",
    "behavior": "OpenCode approval posture native | ask",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'approvalRules' = 0 hits in all main sources"
+   "evidence": "core/net/src/main/java/com/tether/app/client/ComposerControlsModel.kt:382 askFirst; core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:803; L6"
   },
   {
    "kind": "field",
    "artifact": "v191 SessionMetrics.limitsReading",
    "behavior": "account reading behind the limit windows (Inspector, Usage)",
-   "android": "MISSING",
+   "android": "DONE",
    "task": "L6",
-   "evidence": "none: grep -E 'limitsReading' = 0 hits in all main sources"
+   "evidence": "core/protocol/src/main/java/com/tether/app/protocol/model/Session.kt:300-346 (decoded; the web has no component that reads it)"
   }
  ],
  "retired": [
