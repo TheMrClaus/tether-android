@@ -107,7 +107,8 @@ class OverviewM03BehaviourTest {
         assertTrue("every chip on the same line", chips.all { it.positionInRoot.y == chip.positionInRoot.y && it.size.height == chip.size.height })
     }
 
-    @Test fun eventLogLinkIsInTheActivityHeaderAndHandsOff() {
+    /** D3-38 (overview-panels.tsx:165-170): "Open event log →" and "Activity since … (server start)" sit in the panel's footer. */
+    @Test fun eventLogLinkIsInTheActivityFooterAndHandsOff() {
         val calls = mutableListOf<String>()
         rule.setContent {
             OverviewUnderTest(TetherSkin.Studio, OverviewFixtures.populated, actions = OverviewActions(onOpenEventLog = { calls += "log" }))
@@ -115,10 +116,11 @@ class OverviewM03BehaviourTest {
         val link = rule.onNodeWithTag(OverviewTags.EventLog)
         link.performScrollTo().performClick()
         assertEquals(listOf("log"), calls)
-        val head = rule.onNodeWithTag(OverviewTags.Activity).fetchSemanticsNode().boundsInRoot
+        val panel = rule.onNodeWithTag(OverviewTags.Activity).fetchSemanticsNode().boundsInRoot
         val at = link.fetchSemanticsNode().boundsInRoot
-        assertTrue("in the panel's header (top 80dp): ${at.top - head.top}", at.top - head.top < 80 * 2.625f)
-        assertEquals("the old footer link is gone", 0, rule.onAllNodes(hasDescription("Open event log")).fetchSemanticsNodes().size)
+        assertTrue("in the panel's footer (bottom 80dp): ${panel.bottom - at.bottom}", panel.bottom - at.bottom < 80 * 2.625f)
+        rule.onNodeWithText("Open event log").assertExists()
+        rule.onNodeWithText("Activity since", substring = true).assertExists()
     }
 
     @Test fun viewUsageStillCallsOnViewUsage() {

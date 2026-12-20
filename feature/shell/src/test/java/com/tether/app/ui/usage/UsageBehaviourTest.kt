@@ -112,6 +112,39 @@ abstract class UsageBehaviourBase {
 
     // ── The Usage page ───────────────────────────────────────────────────────
 
+    /** D3-39 (usage-dashboard.tsx:128-135, :155, :187): on the phone the range switch is the bar's slot, the page header keeps only Refresh. */
+    @Test fun theRangeSwitchInTheBarDrivesThePageAndLeavesItsHeader() {
+        val source = FakeUsageSource()
+        val state = UsageDashboardState()
+        setUp {
+            androidx.compose.foundation.layout.Column {
+                UsageRangeSwitch(state)
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { UsagePage(source, ORIGIN, onOpenConsole = {}, state = state, rangeInBar = true) }
+            }
+        }
+        // One switch only (the bar's); the page header keeps Refresh.
+        rule.onAllNodesWithTag(UsageTags.Range).assertCountEquals(1)
+        rule.onNodeWithTag(UsageTags.Refresh).assertExists()
+        val before = source.of("analytics").size
+        rule.onNodeWithTag(UsageTags.range(UsageRange.Week)).performClick()
+        advance(50)
+        assertEquals("2026-10-05", source.of("analytics").last().a)
+        assertTrue(source.of("analytics").size > before)
+    }
+
+    @Test fun theBarsRangeKeysSelectTheSharedRange() {
+        val state = UsageDashboardState()
+        setUp { UsageRangeSwitch(state) }
+        rule.onAllNodesWithTag(UsageTags.Range).assertCountEquals(1)
+        rule.onNodeWithTag(UsageTags.range(UsageRange.All)).performClick()
+        assertEquals(UsageRange.All, state.range)
+    }
+
+    @Test fun thePageHeaderKeepsTheRangeWhenItIsNotInTheBar() {
+        setUp { UsagePage(FakeUsageSource(), ORIGIN, onOpenConsole = {}) }
+        rule.onAllNodesWithTag(UsageTags.Range).assertCountEquals(1)
+    }
+
     @Test fun thePageFetchesTheRangeThenPollsAndRefreshes() {
         val source = FakeUsageSource()
         var console = 0
@@ -480,9 +513,7 @@ abstract class UsageBehaviourBase {
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
-class UsageBehaviourPhoneTest : UsageBehaviourBase() {
-    override val subtitle = "48 sess · 1.3K turns"
-}
+class UsageBehaviourPhoneTest : UsageBehaviourBase()
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")

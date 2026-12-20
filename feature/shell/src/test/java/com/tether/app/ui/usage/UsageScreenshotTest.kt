@@ -81,7 +81,18 @@ fun ComposeContentTestRule.snapUsage(shot: UsageShot, skin: TetherSkin, size: Sc
                                 }
                             }
                         }
-                        UsageDashboard(state, onOpenConsole = {})
+                        if (size == ScreenSize.Phone) {
+                            // D3-39: on the phone the range switch rides in the app bar (usage-dashboard.tsx:155 `phoneSlot`).
+                            androidx.compose.foundation.layout.Column {
+                                com.tether.app.ui.shell.TetherTopbar(
+                                    actions = com.tether.app.ui.shell.TopbarActions(onOpenDrawer = {}, onOpenFiles = {}, onOpenLog = {}, onLogout = {}, onOpenSettings = {}, onNavigate = {}),
+                                    state = com.tether.app.ui.shell.TopbarState(current = com.tether.app.ui.shell.TopBarDestination.Usage, link = com.tether.app.ui.shell.LinkReadout.Connected, wide = false, drawerKey = false, viewportWidth = 412, workspaceLabel = "l0-plain"),
+                                    onToggleMenu = {},
+                                    phoneSlot = { UsageRangeSwitch(state) },
+                                )
+                                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { UsageDashboard(state, onOpenConsole = {}, rangeInBar = true) }
+                            }
+                        } else UsageDashboard(state, onOpenConsole = {})
                     }
                     else -> {
                         val scope = rememberCoroutineScope()

@@ -269,6 +269,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // T9.2: the Usage page (the web's `/usage` route, not a console view): shown over the views,
     // never stored as the last view; any move to a view leaves it (the web navigates away).
     var usageOpen by rememberSaveable { mutableStateOf(false) }
+    // The Usage page's state lives here so the phone bar's range switch (usage-dashboard.tsx:155 `phoneSlot`) and the page share it;
+    // keyed to the visit, so each open starts on 30d like the web's per-route `useState("30d")` (usage-dashboard.tsx:80).
+    val usageState = remember(configuredServer, usageOpen) { com.tether.app.ui.usage.UsageDashboardState() }
     val navigateTo: (DashboardView) -> Unit = { next ->
         usageOpen = false
         // ta-coik.43 (dashboard.tsx 90fbb9f :1357-1365, `pushView("sessions", target)`): a Sessions
@@ -830,6 +833,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         com.tether.app.ui.usage.UsagePage(
                             source = vm.client.usage,
                             origin = com.tether.app.client.serverOrigin(configuredServer),
+                            state = usageState,
+                            rangeInBar = layout != TetherLayoutClass.Expanded,
                             // The empty range's "Open console" (usage-dashboard.tsx:155, a link to "/").
                             onOpenConsole = { usageOpen = false },
                         )
@@ -973,6 +978,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 link = link,
                 workspaceLabel = workspaceLabel,
                 showRail = showRail,
+                phoneSlot = if (usageOpen) {
+                    { com.tether.app.ui.usage.UsageRangeSwitch(usageState) }
+                } else null,
                 sessionWorkspace = { open ->
                     com.tether.app.ui.util.projectName(
                         com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(open.cwd, listOfNotNull(workspaceRoot)) ?: open.cwd,
