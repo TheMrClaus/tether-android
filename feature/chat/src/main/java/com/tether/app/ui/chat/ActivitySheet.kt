@@ -202,7 +202,7 @@ private fun StepCopyRow(target: ActivityTarget, flags: ToolRenderFlags) {
     }
     var announce by remember { androidx.compose.runtime.mutableStateOf("") }
     androidx.compose.foundation.layout.Box(
-        Modifier.size(1.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite; contentDescription = announce }.testTag("step-copy-status"),
+        Modifier.size(0.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite; contentDescription = announce }.testTag("step-copy-status"),
     )
     if (actions.isNotEmpty()) {
         androidx.compose.foundation.layout.FlowRow(

@@ -24,7 +24,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.tether.app.protocol.reduce.ev
 import kotlin.math.abs
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * ACTROW-b: the step row's geometry and states at the web's values. A1 (studio.css:524-526: padding 0 12 0 33 on every row,
@@ -71,6 +76,43 @@ class ActivityRowGeometryTest {
         near(55f, (tile.left - r.left) / dp, "media tile x")
         // padding 4 0 8 55: the tile is 4 dp under the row, and runs to the lane's right edge (no end inset)
         near(4f, (tile.top - r.bottom) / dp, "media top gap")
+    }
+
+    /** V1 (studio.css:545): a GROUPED Agent row (no picture of its own) shows its sub-agent's picture at 55 dp too, not the old nested +21. */
+    @Test fun aGroupedAgentRowsSubagentPictureTileSitsAt55Dp() {
+        val s = ActivityFixtures.Script()
+        s.start("Shoot it.")
+        s.tool("g1", "Bash", """{"command":"git status"}""", ActivityFixtures.text("ok"))
+        s.tool("g2", "Agent", """{"description":"Shoot it","prompt":"p"}""", ActivityFixtures.text("ok"), done = false)
+        s.events += ev("subagent_message", "t1", ts = s.ts) {
+            put("parentToolUseId", "g2")
+            putJsonArray("items") {
+                addJsonObject { put("key", "e1"); put("kind", "tool"); put("name", "Read"); putJsonObject("input") { put("file_path", "/w/p/chart.png") } }
+                addJsonObject {
+                    put("key", "e1"); put("kind", "tool_result"); put("isError", false)
+                    putJsonArray("output") {
+                        addJsonObject { put("type", "media_ref"); put("mediaKind", "image"); put("mediaType", "image/png"); put("url", ToolFixtures.CHART_URL); put("bytes", 163) }
+                    }
+                }
+            }
+        }
+        s.events += ev("tool_end", "t1", ts = s.ts) { put("toolId", "g2"); put("output", "ok"); put("isError", false) }
+        rule.showTranscript(s.foldIn("/w/p"), showThinking = true, groupsOpen = true)
+        reach("Ran git status, done")
+        val agent = rule.onAllNodes(hasTestTag("activity-row")).fetchSemanticsNodes().map { it.boundsInRoot }.last()
+        val tile = rule.onNodeWithTag("tool-media").fetchSemanticsNode().boundsInRoot
+        near(55f, (tile.left - agent.left) / dp, "grouped media tile x")
+        near(2f, (agent.top - row("Ran git status, done").bottom) / dp, "agent row is grouped (2 dp under the Bash row)")
+    }
+
+    /** G1 (studio.css:523): a denial inside an open group sits 2 dp under the denied row, not a turn gap. */
+    @Test fun aDenialInsideAnOpenGroupIs2DpUnderItsRow() {
+        rule.showTranscript(ActivityFixtures.kinds, showThinking = true, groupsOpen = true)
+        rule.onNodeWithTag("chat-transcript").performScrollToNode(hasTestTag("denial-card"))
+        val denied = row("denied")
+        val card = rule.onNodeWithTag("denial-card").fetchSemanticsNode().boundsInRoot
+        // the card's testTag sits inside its vertical padding (spaceSm, 0.5rem = 8 dp): the outer top is 8 dp above it
+        near(2f, (card.top - denied.bottom) / dp - 8f, "gap above a nested denial")
     }
 
     @Test fun theLiveThinkingWindowStartsAt55Dp() {
