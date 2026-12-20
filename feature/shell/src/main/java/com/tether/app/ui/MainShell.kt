@@ -846,10 +846,18 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     com.tether.app.ui.office.officeContent(
                         vm.client, viewHistory.office ?: ViewHistory.OFFICE_WHOLE, com.tether.app.ui.sidebar.SidebarController.Companion::officePinnedWorkspaces,
                         onReplace = { search -> userNavigated = true; viewHistorySaved = ViewHistory.decode(viewHistorySaved).officeReplace(search).encode() },
-                    ) { search ->
-                        userNavigated = true
-                        viewHistorySaved = ViewHistory.decode(viewHistorySaved).officePush(search).encode()
-                    }
+                        onPush = { search ->
+                            userNavigated = true
+                            viewHistorySaved = ViewHistory.decode(viewHistorySaved).officePush(search).encode()
+                        },
+                        // ov.tsx openSession -> dashboard selectSession: shows Sessions (like the Overview's open).
+                        onOpenSession = { id ->
+                            userNavigated = true
+                            vm.selectSession(id)
+                            navigateTo(DashboardView.Sessions)
+                            shell.onSessionSelected()
+                        },
+                    )
                 } else if (!overviewOpen) {
                     null
                 } else if (overviewChoice == null) {

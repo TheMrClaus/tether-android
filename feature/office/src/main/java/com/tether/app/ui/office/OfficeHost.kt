@@ -22,7 +22,9 @@ import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.office.OfficeCatalogEntry
 import com.tether.app.protocol.office.OfficeClock
 import com.tether.app.protocol.office.OfficeCollator
+import com.tether.app.protocol.office.encodeUriComponent
 import com.tether.app.protocol.office.officeBackHref
+import com.tether.app.protocol.office.officeZoomUrl
 import com.tether.app.protocol.office.officeFromUrl
 import com.tether.app.protocol.office.UrlQuery
 import com.tether.app.protocol.office.officeClockOffset
@@ -47,6 +49,14 @@ const val OFFICE_TICK_MS = 30_000L
 /** The route's query: the shell keeps the search string, an entry's href is `/?<search>`. */
 fun officeSearchOf(href: String): String = href.substringAfter('?', "")
 
+/** dashboard.tsx:241 `markOfficeWorkspace`: the route with `ws=<room key>` last (a character tap in the workspace view REPLACES the entry). */
+fun officeMarkWorkspaceSearch(search: String, key: String): String {
+    val q = UrlQuery(search)
+    q.delete("ws")
+    val rest = q.toString()
+    return "$rest${if (rest.isEmpty()) "" else "&"}ws=${encodeUriComponent(key)}"
+}
+
 /**
  * L8b R10 (ov.tsx:281-304): the Office subscribes while it is composed AND the app is started (ON_START..ON_STOP, the native `document.hidden`),
  * unsubscribes on ON_STOP and on leaving; one subscription per socket (it replaces the Overview's). [search] is the route (the web's query string),
@@ -60,6 +70,7 @@ fun OfficeHost(
     pinnedOf: (ServerMessage.ServerSettings?) -> List<String>,
     onReplace: (String) -> Unit,
     onPush: (String) -> Unit,
+    onOpenSession: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by client.overview.collectAsStateWithLifecycle()
@@ -109,6 +120,9 @@ fun OfficeHost(
         onBack = { scene?.let { onPush(officeSearchOf(it.backHref)) } ?: onPush(officeSearchOf(officeBackHref(search, null))) },
         onOpenHarness = { href, from -> onReplace(officeSearchOf(officeFromUrl(search, from))); onPush(officeSearchOf(href)) },
         onOpenWorkspaces = { href -> onReplace(officeSearchOf(officeFromUrl(search, "workspaces"))); onPush(officeSearchOf(href)) },
+        onZoom = { zoom -> onReplace(officeSearchOf(officeZoomUrl(search, zoom))) },
+        onOpenSession = onOpenSession,
+        onMarkWorkspace = { key -> onReplace(officeMarkWorkspaceSearch(search, key)) },
         modifier = modifier,
     )
 }
@@ -116,4 +130,5 @@ fun OfficeHost(
 /** The shell's slot for the Office view (a small host so MainShell grows by one call). */
 fun officeContent(
     client: TetherClient, search: String, pinnedOf: (ServerMessage.ServerSettings?) -> List<String>, onReplace: (String) -> Unit, onPush: (String) -> Unit,
-): @Composable () -> Unit = { OfficeHost(client, search, pinnedOf, onReplace, onPush) }
+    onOpenSession: (String) -> Unit = {},
+): @Composable () -> Unit = { OfficeHost(client, search, pinnedOf, onReplace, onPush, onOpenSession) }

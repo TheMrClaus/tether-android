@@ -1,6 +1,12 @@
 package com.tether.app.ui.office
 
 import com.tether.app.protocol.office.DrawOp
+import com.tether.app.protocol.office.OfficeBackgroundRow
+import com.tether.app.protocol.office.OfficeHit
+import com.tether.app.protocol.office.backgroundMoreCount
+import com.tether.app.protocol.office.backgroundRows
+import com.tether.app.protocol.office.hitLabels
+import com.tether.app.protocol.office.officeWalkHits
 import com.tether.app.protocol.office.LabelCharacter
 import com.tether.app.protocol.office.LabelRoom
 import com.tether.app.protocol.office.LabelSize
@@ -65,6 +71,9 @@ data class OfficeProvider(val id: String, val label: String, val available: Bool
 /** One pill's text (office-view.tsx:393-405): a plain time, or in the workspace view the account's stripe + tag + time. */
 data class PillSpec(val charId: String, val text: String, val tag: String? = null, val stripe: String? = null)
 
+/** A lead's background work as its popover shows it (office-popover.tsx:19-23): the rows and the count beyond them. */
+data class OfficeBackground(val rows: List<OfficeBackgroundRow>, val more: Int)
+
 /** What the Office page draws of one room (office-view.tsx:716-830). The canvas is drawn STILL: [ops] is the one frame, [pills] are placed by [placePills]. */
 class OfficeRoomUi(
     val key: String,
@@ -84,6 +93,12 @@ class OfficeRoomUi(
     val labelRoom: LabelRoom,
     val foot: LeadsNotDrawn?,
     val scale: Int,
+    /** One hit per drawn character at the walked tiles (office-view.tsx:466-471), in canvas px at [scale]. */
+    val hits: List<OfficeHit> = emptyList(),
+    /** The workspace view's room key a tap marks (`ws=`); null outside it. */
+    val workspaceKey: String? = null,
+    /** A lead's background work by character id (office-view.tsx:498). */
+    val background: Map<String, OfficeBackground> = emptyMap(),
 )
 
 class OfficeScene(
@@ -166,6 +181,7 @@ class OfficeSceneModel {
         val timing = OfficeTiming(inp.nowMs, OfficeDurations)
         val marks = view.accounts?.associate { a -> a.key to (a.tag to (OFFICE_PALETTE_COLOURS[a.colour]?.main ?: OFFICE_NEUTRAL_COLOURS.main)) }
 
+        val labels = hitLabels(view.rooms.map { it.key to it.label }, view.accounts?.map { it.key to it.label })
         val rooms = scoped.mapNotNull { r ->
             val entry = entries[r.key] ?: return@mapNotNull null
             val walked = roomAt(entry.room, entry.facts, inp.nowMs, WalkOpts(still = true))
@@ -199,6 +215,11 @@ class OfficeSceneModel {
                 workspacePlate = workspaceView, canvasW = (walked.layout.cols * px), canvasH = (walked.layout.rows * px),
                 ops = frame.ops, pills = pills, labelRoom = labelRoom,
                 foot = leadsNotDrawnLabel(r.built.room.counts.leadsCounted, scale.toDouble()), scale = scale,
+                hits = officeWalkHits(r, entry, inp.nowMs, scale, labels, timing),
+                workspaceKey = if (workspaceView) (r.workspaceKey ?: "") else null,
+                background = r.built.characters.filter { it.c.role == "lead" }.mapNotNull { p ->
+                    inp.cards.firstOrNull { it.sessionId == p.c.id }?.let { card -> p.c.id to OfficeBackground(backgroundRows(card, inp.nowMs), backgroundMoreCount(card)) }
+                }.toMap(),
             )
         }
 

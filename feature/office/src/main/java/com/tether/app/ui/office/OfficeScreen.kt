@@ -50,6 +50,11 @@ object OfficeTags {
     const val Strip = "office-strip"
     const val Viewport = "office-viewport"
     const val Foot = "office-foot"
+    const val Popover = "office-popover"
+    const val PopoverTitle = "office-popover-title"
+    const val PopoverBackground = "office-popover-background"
+    const val ZoomGroup = "office-zoom"
+    fun hit(key: String, charId: String) = "office-hit-$key-$charId"
     fun stripItem(key: String) = "office-strip-$key"
     fun room(key: String) = "office-room-$key"
     fun plate(key: String) = "office-plate-$key"
@@ -80,6 +85,9 @@ fun OfficeScreen(
     onBack: () -> Unit,
     onOpenHarness: (href: String, from: String) -> Unit = { _, _ -> },
     onOpenWorkspaces: (href: String) -> Unit = {},
+    onZoom: (Int) -> Unit = {},
+    onOpenSession: (sessionId: String) -> Unit = {},
+    onMarkWorkspace: (key: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTetherTokens.current
@@ -121,7 +129,7 @@ fun OfficeScreen(
                 )
             }
         } else {
-            OfficeBody(scene, art, onOpenHarness, onOpenWorkspaces)
+            OfficeBody(scene, art, onOpenHarness, onOpenWorkspaces, onZoom, onOpenSession, onMarkWorkspace)
         }
     }
 }
