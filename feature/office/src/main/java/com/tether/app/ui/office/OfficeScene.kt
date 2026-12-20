@@ -27,6 +27,8 @@ import com.tether.app.protocol.office.OfficeTiming
 import com.tether.app.protocol.office.OfficeViewInput
 import com.tether.app.protocol.office.OfficeViewRoom
 import com.tether.app.protocol.office.OfficeWalkFlags
+import com.tether.app.protocol.office.PanRoom
+import com.tether.app.protocol.office.officePanTarget
 import com.tether.app.protocol.office.OfficeWalkState
 import com.tether.app.protocol.office.PlacedLabel
 import com.tether.app.protocol.office.SpriteSet
@@ -99,7 +101,12 @@ class OfficeRoomUi(
     val workspaceKey: String? = null,
     /** A lead's background work by character id (office-view.tsx:498). */
     val background: Map<String, OfficeBackground> = emptyMap(),
+    /** The room at server time t, walked (office-view.tsx:539-541); null in a still scene. The pills follow it each frame (tsx:545-562). */
+    val live: ((Double) -> LiveRoomFrame)? = null,
 )
+
+/** One animated frame of a room: its draw ops and the walked room the pills are placed on. */
+class LiveRoomFrame(val ops: List<DrawOp>, val labelRoom: LabelRoom)
 
 class OfficeScene(
     val harnessLabel: String?,
@@ -116,6 +123,12 @@ class OfficeScene(
     val roomsLabel: String,
     /** The room the first view pans to (ov.tsx:687-698), when one is named. */
     val panKey: String?,
+    /** The server time this scene was built at (the frame loop's base). */
+    val nowMs: Double = 0.0,
+    /** The one drop timer (tsx:362-368): when a finished lead's walk-out ends, the host rebuilds at that time. Null under still. */
+    val nextDropAt: Double? = null,
+    /** The room the first view pans to (officePanTarget: `from`/`ws=`, else a waiting lead, an attention lead, the first room). */
+    val panTarget: String? = null,
 )
 
 class OfficeSceneInput(
@@ -130,6 +143,8 @@ class OfficeSceneInput(
     /** The canvas's `--scene-dim` as a CSS colour string. */
     val dim: String,
     val collator: OfficeCollator,
+    /** Reduced motion or the app not started (tsx:262-263 `officeStill`): one still frame per change. */
+    val still: Boolean = true,
 )
 
 fun leadLast(characters: List<OfficePlacedCharacter>, pills: List<PillSpec>): List<PillSpec> {
@@ -147,6 +162,7 @@ fun splitPlate(label: String): Pair<String, String> {
 class OfficeSceneModel {
     private var walk: OfficeWalkState? = null
     private var workspaceKeys: List<String>? = null
+    private var nextDropAt: Double? = null
 
     fun build(inp: OfficeSceneInput, sprites: SpriteSet): OfficeScene {
         val q = UrlQuery(inp.search)
@@ -167,9 +183,10 @@ class OfficeSceneModel {
         workspaceKeys = if (workspaceView) firstView.workspaceKeys else null
         val result = officeWalkState(
             walk, inp.cards, firstView.rooms.map { WalkStateRoom(it.key, it.built, it.state) }, inp.nowMs,
-            OfficeWalkFlags(incomplete = inp.totalCards > inp.cards.size, still = true),
+            OfficeWalkFlags(incomplete = inp.totalCards > inp.cards.size, still = inp.still),
         )
         walk = result.state
+        nextDropAt = if (inp.still) null else result.nextDropAt
         val entries = result.entries.associateBy { it.key }
 
         val harness = if (workspaceView) null else activeHarness(firstView.rooms.map { it.harness }, harnessParam)
@@ -189,6 +206,15 @@ class OfficeSceneModel {
             val opts = engineOpts(view.colours, inp.dim, still = true, leadCue = leadCue).copy(dimAlpha = dimAlpha(entry.dimSince, inp.nowMs, true))
             val frame = buildRoomFrame(officeEngineRoom(r.engine, walked, inp.dark), sprites, engineSeconds(inp.nowMs), opts)
             val px = r.canvasW / r.built.layout.cols
+            val liveOf: ((Double) -> LiveRoomFrame)? = if (inp.still) null else { t ->
+                val w = roomAt(entry.room, entry.facts, t, WalkOpts(still = false))
+                val o = engineOpts(view.colours, inp.dim, still = false, leadCue = leadCue).copy(dimAlpha = dimAlpha(entry.dimSince, t, false))
+                val f = buildRoomFrame(officeEngineRoom(r.engine, w, inp.dark), sprites, engineSeconds(t), o)
+                LiveRoomFrame(f.ops, LabelRoom(
+                    (w.layout.cols * px).toDouble(), (w.layout.rows * px).toDouble(),
+                    w.characters.map { LabelCharacter(it.src.id, it.src.role, it.src.parent, it.pose, it.tile, listOf(it.offset.first.toDouble(), it.offset.second.toDouble())) }, f.ops,
+                ))
+            }
             val times = officeLabels(r.built.characters, timing)
             val pills = if (marks == null) {
                 leadLast(r.built.characters, times.map { PillSpec(it.charId, it.text) })
@@ -213,7 +239,7 @@ class OfficeSceneModel {
                 key = r.key, label = r.label, harness = r.harness, plateName = name, where = where, nameplate = r.nameplate, swatch = r.swatch,
                 entry = if (harness != null || workspaceView) null else officeEntry(inp.search, r.harness, harnessName, r.key, view.rooms.count { it.harness == r.harness }),
                 workspacePlate = workspaceView, canvasW = (walked.layout.cols * px), canvasH = (walked.layout.rows * px),
-                ops = frame.ops, pills = pills, labelRoom = labelRoom,
+                ops = frame.ops, pills = pills, labelRoom = labelRoom, live = liveOf,
                 foot = leadsNotDrawnLabel(r.built.room.counts.leadsCounted, scale.toDouble()), scale = scale,
                 hits = officeWalkHits(r, entry, inp.nowMs, scale, labels, timing),
                 workspaceKey = if (workspaceView) (r.workspaceKey ?: "") else null,
@@ -240,6 +266,8 @@ class OfficeSceneModel {
             backHref = if (workspaceView) officeWorkspaceBack(inp.search) else officeBackHref(inp.search, scoped.firstOrNull()?.key),
             roomsLabel = if (workspaceView) "Rooms, one per workspace" else "Rooms, one per account",
             panKey = if (workspaceView) ws.ws?.let { "ws:$it" } else fromParam,
+            nowMs = inp.nowMs, nextDropAt = nextDropAt,
+            panTarget = officePanTarget(scoped.map { r -> PanRoom(r.key, r.built.characters.map { it.c.role to it.c.status }) }, if (workspaceView) ws.ws?.let { "ws:$it" } else fromParam),
         )
     }
 }
@@ -249,11 +277,13 @@ class PlacedPill(val spec: PillSpec, val x: Double, val y: Double, val folded: B
 
 const val PILL_H = 14.0
 
-fun placePills(room: OfficeRoomUi, widths: Map<String, Double>): List<PlacedPill> {
-    val sizes = room.pills.map { LabelSize(it.charId, widths[it.charId] ?: 24.0, PILL_H) }
-    val placed: List<PlacedLabel> = placeLabels(room.labelRoom, sizes, room.scale.toDouble())
-    val folded = foldedLabels(room.labelRoom, sizes, room.scale.toDouble()).toSet()
+fun placePills(room: OfficeRoomUi, widths: Map<String, Double>): List<PlacedPill> = placePills(room.labelRoom, room.pills, room.scale, widths)
+
+fun placePills(labelRoom: LabelRoom, pills: List<PillSpec>, scale: Int, widths: Map<String, Double>): List<PlacedPill> {
+    val sizes = pills.map { LabelSize(it.charId, widths[it.charId] ?: 24.0, PILL_H) }
+    val placed: List<PlacedLabel> = placeLabels(labelRoom, sizes, scale.toDouble())
+    val folded = foldedLabels(labelRoom, sizes, scale.toDouble()).toSet()
     val blocked = blockedPills(placed).map { it.charId }.toSet()
     val at = placed.associateBy { it.charId }
-    return room.pills.mapNotNull { spec -> at[spec.charId]?.let { PlacedPill(spec, it.x, it.y, spec.charId in folded, spec.charId in blocked) } }
+    return pills.mapNotNull { spec -> at[spec.charId]?.let { PlacedPill(spec, it.x, it.y, spec.charId in folded, spec.charId in blocked) } }
 }

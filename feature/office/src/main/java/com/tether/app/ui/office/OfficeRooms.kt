@@ -26,6 +26,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.tether.app.protocol.office.OfficeHit
+import com.tether.app.protocol.office.Point
+import com.tether.app.protocol.office.Rect
+import com.tether.app.protocol.office.Rect4
+import com.tether.app.protocol.office.ZoomAnchor
+import com.tether.app.protocol.office.ZoomCard
+import com.tether.app.protocol.office.anchoredScroll
+import com.tether.app.protocol.office.officeScopeKey
+import com.tether.app.protocol.office.officeScrollReset
+import com.tether.app.protocol.office.officeZoomStep
+import com.tether.app.protocol.office.zoomAnchor
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.positionInWindow
 import com.tether.app.protocol.office.phoneHitTap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
@@ -113,6 +127,7 @@ fun tightGt(text: String): AnnotatedString = buildAnnotatedString {
 internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
     scene: OfficeScene, art: OfficeArt, onOpenHarness: (String, String) -> Unit, onOpenWorkspaces: (String) -> Unit,
     onZoom: (Int) -> Unit, onOpenSession: (String) -> Unit, onMarkWorkspace: (String) -> Unit,
+    open: Pair<String, String>?, setOpen: (Pair<String, String>?) -> Unit, still: Boolean,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -146,20 +161,70 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
     OfficeStrip(scene, pan)
     // The selected hit (office-view.tsx:266 `open`): one popover at a time. Back closes it before the view steps back (owner ruling): composed only while open,
     // so it registers after the shell's own handler and wins.
-    var open by remember { mutableStateOf<Pair<String, String>?>(null) }
-    if (open != null) androidx.activity.compose.BackHandler { open = null }
+    if (open != null) androidx.activity.compose.BackHandler { setOpen(null) }
     val tapHit = { room: OfficeRoomUi, hit: OfficeHit ->
         if (phoneHitTap(open?.let { "${it.first}\u0000${it.second}" }, "${room.key}\u0000${hit.charId}") == "open") {
             // openSession (office-view.tsx:760): the workspace view marks `ws=` first.
             if (scene.workspaceView) onMarkWorkspace(room.workspaceKey ?: "")
             onOpenSession(hit.sessionId)
         } else {
-            open = room.key to hit.charId
+            setOpen(room.key to hit.charId)
         }
+    }
+    val liveNow = rememberOfficeFrameTime(scene, still)
+    val vpCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val dpx = density.density.toDouble()
+    // The cards in CONTENT coordinates (the scroll box, 8 dp padding included), in css px = dp (office-view.tsx:76-81 cardRects).
+    fun cardRects(): List<ZoomCard> {
+        val vp = vpCoords[0] ?: return emptyList()
+        if (!vp.isAttached) return emptyList()
+        return coords.mapNotNull { (k, c) ->
+            if (!c.isAttached) null else vp.localPositionOf(c, Offset.Zero).let { o -> ZoomCard(k, (o.x + hs.value) / dpx, (o.y + vs.value) / dpx, c.size.width / dpx, c.size.height / dpx) }
+        }
+    }
+    // A zoom step (tsx:657-669): the anchor is the card under the point (the viewport's centre for a button, the fingers' midpoint for a pinch), read before the redraw;
+    // once the redraw is laid out at the new scale the scroll is the anchored one (tsx:670-678, P-6).
+    var pending by remember { mutableStateOf<ZoomPending?>(null) }
+    fun stepZoom(next: Int, at: Offset?) {
+        val vp = vpCoords[0] ?: return onZoom(next)
+        val point = if (at == null) Point(vp.size.width / 2.0 / dpx, vp.size.height / 2.0 / dpx) else Point(at.x / dpx, at.y / dpx)
+        val anchor = zoomAnchor(cardRects(), Point(point.x + hs.value / dpx, point.y + vs.value / dpx))
+        pending = anchor?.let { ZoomPending(it, point, next) }
+        onZoom(next)
+    }
+    val applyPending = { key: String ->
+        val p = pending
+        if (p != null && p.anchor.key == key && p.scale == scene.scale) {
+            pending = null
+            val card = cardRects().firstOrNull { it.key == key }
+            if (card != null) {
+                val to = anchoredScroll(Rect(card.x, card.y, card.w, card.h), p.anchor.fx, p.anchor.fy, p.point, hs.maxValue / dpx, vs.maxValue / dpx)
+            }
+        }
+    }
+    // The first view (tsx:686-698, A4.2): once per mount of the phone viewport (a scope change mounts it afresh, tsx:908), after the plan settled; the scroll starts at 0,0.
+    val scopeKey = officeScopeKey(scene.harnessLabel, scene.workspaceView)
+    var shownScope by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(scopeKey) {
+        if (officeScrollReset(shownScope, scopeKey)) { hs.scrollTo(0); vs.scrollTo(0) }
+        shownScope = scopeKey
+        val target = scene.panTarget ?: return@LaunchedEffect
+        // Frames until the target card and the grid are laid out (a snapshot flow would sleep until some later frame wrote state).
+        var frames = 0
+        while ((coords[target]?.isAttached != true || gridCoords[0]?.isAttached != true) && frames++ < 120) withFrameNanos { }
+        if (frames <= 120) pan(target)
+    }
+    val visibleArea = {
+        val vp = vpCoords[0]
+        if (vp == null || !vp.isAttached) null else vp.positionInWindow().let { Rect4(it.x.toDouble(), it.y.toDouble(), (it.x + vp.size.width).toDouble(), (it.y + vp.size.height).toDouble()) }
     }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         // A tap in the viewport that is not on a hit or the popover closes it (office-view.tsx:914-918); a drag pans and closes nothing.
-        Box(Modifier.fillMaxSize().testTag(OfficeTags.Viewport).pointerInput(open != null) { if (open != null) detectTapGestures { open = null } }.verticalScroll(vs).horizontalScroll(hs)) {
+        Box(
+            Modifier.fillMaxSize().testTag(OfficeTags.Viewport).onGloballyPositioned { vpCoords[0] = it }
+                .officePinch { step, mid -> val next = officeZoomStep(scene.scale, if (step > 0) "in" else "out", scene.fixedView); if (next != scene.scale) stepZoom(next, mid) }
+                .pointerInput(open != null) { if (open != null) detectTapGestures { setOpen(null) } }.verticalScroll(vs).horizontalScroll(hs),
+        ) {
             // `.viewport`: padding 8 8 (8+44+10) 8 (the zoom group's room); W = the box less its padding.
             val width = (this@BoxWithConstraints.maxWidth - 16.dp).value.toInt()
             val grid = fitGrid(scene.rooms.size, scene.scale, width, scene.fixedView, width)
@@ -173,8 +238,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
                             for (room in row) {
                                 OfficeRoomCard(
                                     room, art, onOpenHarness,
-                                    Modifier.onGloballyPositioned { coords[room.key] = it },
-                                    selected = open?.takeIf { it.first == room.key }?.second,
+                                    Modifier.onGloballyPositioned { coords[room.key] = it; applyPending(room.key) },
+                                    selected = open?.takeIf { it.first == room.key }?.second, liveNow = liveNow,
+                                    visibleArea = visibleArea, onClosePopover = { setOpen(null) },
                                     onHit = { tapHit(room, it) }, onOpenSession = { hit -> if (scene.workspaceView) onMarkWorkspace(room.workspaceKey ?: ""); onOpenSession(hit.sessionId) },
                                 )
                             }
@@ -185,7 +251,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
             }
         }
         // `.zoomGroup`: bottom-right 10 / 10 over the viewport, outside its scroll.
-        OfficeZoomGroup(scene.scale, scene.fixedView, onZoom, Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp))
+        OfficeZoomGroup(scene.scale, scene.fixedView, { stepZoom(it, null) }, Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp))
     }
 }
 
@@ -270,6 +336,9 @@ internal fun StretchFlow(modifier: Modifier, gap: Dp, content: @Composable () ->
     }
 }
 
+/** A zoom step waiting for its redraw: the anchor card and fractions, the point in the viewport (dp) and the scale the redraw is at. */
+private class ZoomPending(val anchor: ZoomAnchor, val point: Point, val scale: Int)
+
 private data class OfficeChipItem(val id: String, val text: String)
 
 @Composable
@@ -299,7 +368,7 @@ private fun OfficeStrip(scene: OfficeScene, pan: (String) -> Unit) {
 @Composable
 private fun OfficeRoomCard(
     room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (String, String) -> Unit, modifier: Modifier,
-    selected: String?, onHit: (OfficeHit) -> Unit, onOpenSession: (OfficeHit) -> Unit,
+    selected: String?, liveNow: State<Double>?, visibleArea: () -> Rect4?, onClosePopover: () -> Unit, onHit: (OfficeHit) -> Unit, onOpenSession: (OfficeHit) -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusMd)
@@ -310,7 +379,7 @@ private fun OfficeRoomCard(
     Box(modifier.width((room.canvasW * room.scale + 2).dp).fillMaxHeight().testTag(OfficeTags.room(room.key)).liquidGlassSurface(shape).clip(shape).padding(1.dp)) {
         Column(Modifier.fillMaxSize()) {
             OfficePlate(room, art, Modifier.onSizeChanged { plateH = it.height })
-            OfficeStage(room, art, selected, onHit, onOpenSession)
+            OfficeStage(room, art, selected, liveNow, visibleArea, onClosePopover, onHit, onOpenSession)
             val foot = room.foot
             if (foot != null) {
                 val type = LocalTetherTypography.current
@@ -391,11 +460,10 @@ private fun PlateMark(art: OfficeArt, harness: String) {
 }
 
 @Composable
-private fun OfficeStage(room: OfficeRoomUi, art: OfficeArt, selected: String?, onHit: (OfficeHit) -> Unit, onOpenSession: (OfficeHit) -> Unit) {
+private fun OfficeStage(room: OfficeRoomUi, art: OfficeArt, selected: String?, liveNow: State<Double>?, visibleArea: () -> Rect4?, onClosePopover: () -> Unit, onHit: (OfficeHit) -> Unit, onOpenSession: (OfficeHit) -> Unit) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val type = LocalTetherTypography.current
-    val t = LocalTetherTokens.current
     val pillStyle = TextStyle(fontFamily = type.ui, fontSize = 10.sp, fontWeight = FontWeight(700), fontFeatureSettings = "tnum")
     val widths = remember(room, density.density) {
         room.pills.associate { p ->
@@ -404,10 +472,31 @@ private fun OfficeStage(room: OfficeRoomUi, art: OfficeArt, selected: String?, o
             p.charId to if (tag == null) 6.0 + w(p.text) else 6.0 + (if (p.stripe != null) 6.0 else 0.0) + w(tag) + (if (p.text.isEmpty()) 0.0 else 4.0 + w(p.text))
         }
     }
-    val placed = remember(room, widths) { placePills(room, widths) }
-    val dim = t.css.sceneDim
     Box(Modifier.size((room.canvasW * room.scale).dp, (room.canvasH * room.scale).dp)) {
-        Canvas(Modifier.fillMaxSize()) { paintOps(room.ops, art, room.scale * density.density) }
+        OfficeLiveLayer(room, art, widths, pillStyle, liveNow)
+        // One button per drawn character at its hit rect (office-view.tsx:794-808), after the pills.
+        for (hit in room.hits) {
+            OfficeHitButton(room.key, hit, selected == hit.charId, onTap = { onHit(hit) }, visibleArea = visibleArea, onClose = onClosePopover) {
+                OfficePhonePopover(hit.lines, room.background[hit.charId], onOpenSession = { onOpenSession(hit) })
+            }
+        }
+    }
+}
+
+/**
+ * The canvas and the pills of one room (office-view.tsx:516-578). Still: the one frame of the scene. Moving: [liveNow] is the ONE frame loop's server time; this layer is
+ * the only part of the stage that recomposes per frame (the web paints canvases and moves pills by transform, without React state).
+ */
+@Composable
+private fun OfficeLiveLayer(room: OfficeRoomUi, art: OfficeArt, widths: Map<String, Double>, pillStyle: TextStyle, liveNow: State<Double>?) {
+    val density = LocalDensity.current
+    val t = LocalTetherTokens.current
+    val live = room.live
+    val tNow = liveNow?.value
+    val frame = if (live != null && tNow != null) live(tNow) else null
+    val ops = frame?.ops ?: room.ops
+    val placed = if (frame != null) placePills(frame.labelRoom, room.pills, room.scale, widths) else remember(room, widths) { placePills(room, widths) }
+    Canvas(Modifier.fillMaxSize()) { paintOps(ops, art, room.scale * density.density) }
         for (p in placed) {
             Row(
                 Modifier.offset((p.x * room.scale).dp, (p.y * room.scale).dp).height(14.dp)
@@ -429,11 +518,4 @@ private fun OfficeStage(room: OfficeRoomUi, art: OfficeArt, selected: String?, o
                 }
             }
         }
-        // One button per drawn character at its hit rect (office-view.tsx:794-808), after the pills.
-        for (hit in room.hits) {
-            OfficeHitButton(room.key, hit, selected == hit.charId, onTap = { onHit(hit) }) {
-                OfficePhonePopover(hit.lines, room.background[hit.charId], onOpenSession = { onOpenSession(hit) })
-            }
-        }
-    }
 }

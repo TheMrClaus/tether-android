@@ -54,6 +54,10 @@ import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.liquidGlassSurface
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import com.tether.app.protocol.office.Rect4
+import com.tether.app.protocol.office.popoverFollow
 import kotlin.math.roundToInt
 
 /** `office-view.ts:182` in window pixels: the hit's centre, 8 dp under it (above when it would pass the bottom), 8 dp inside the window (office-popover.tsx:63-75). */
@@ -73,10 +77,18 @@ private class PopoverPlacement(private val density: Float) : PopupPositionProvid
 
 /** One hit button (office-view.tsx:794-808): transparent, at the hit rect, named by the hit, a 2 px violet inset outline when selected (css:654-657). */
 @Composable
-internal fun OfficeHitButton(roomKey: String, hit: OfficeHit, selected: Boolean, onTap: () -> Unit, popover: @Composable () -> Unit) {
+internal fun OfficeHitButton(roomKey: String, hit: OfficeHit, selected: Boolean, onTap: () -> Unit, visibleArea: () -> Rect4? = { null }, onClose: () -> Unit = {}, popover: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
     Box(
         Modifier.offset(hit.x.dp, hit.y.dp).size(hit.w.dp, hit.h.dp)
+            // The popover follows its hit while the hit overlaps the visible area and closes once it has left it (office-popover.tsx:70-96, popoverFollow).
+            .onGloballyPositioned { c ->
+                if (selected && c.isAttached) {
+                    val area = visibleArea()
+                    val at = c.positionInWindow()
+                    if (area != null && popoverFollow(Rect4(at.x.toDouble(), at.y.toDouble(), (at.x + c.size.width).toDouble(), (at.y + c.size.height).toDouble()), area) == "close") onClose()
+                }
+            }
             .let { if (selected) it.border(2.dp, t.violet) else it }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onTap)
             .clearAndSetSemantics { contentDescription = hit.name; role = Role.Button; this.selected = selected; testTag = OfficeTags.hit(roomKey, hit.charId) },

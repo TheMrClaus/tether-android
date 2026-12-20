@@ -13,6 +13,19 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import com.tether.app.protocol.office.officeEscape
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,12 +102,28 @@ fun OfficeScreen(
     onOpenSession: (sessionId: String) -> Unit = {},
     onMarkWorkspace: (key: String) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Reduced motion or the app not started (office-view.tsx:262-263): one still frame per change, no frame loop. */
+    still: Boolean = true,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    // The selected hit (office-view.tsx:266 `open`), kept here so Esc (tsx:594-606, officeEscape) reaches it.
+    var open by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // `.page`: column, gap 0.75rem, padding 1.75rem 0.75rem 1.5rem, --mineral.
     Column(
-        modifier.fillMaxSize().background(t.mineral).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 24.dp).testTag(OfficeTags.Root),
+        modifier.fillMaxSize()
+            .onKeyEvent { e ->
+                if (e.key != Key.Escape || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (officeEscape(open != null, harnessLabel != null, workspaceView)) {
+                    "close" -> { open = null; true }
+                    "back" -> { onBack(); true }
+                    else -> false
+                }
+            }
+            .focusRequester(focus).focusable()
+            .background(t.mineral).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 24.dp).testTag(OfficeTags.Root),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val title = if (workspaceView) "Workspaces" else harnessLabel ?: "Office"
@@ -129,7 +158,7 @@ fun OfficeScreen(
                 )
             }
         } else {
-            OfficeBody(scene, art, onOpenHarness, onOpenWorkspaces, onZoom, onOpenSession, onMarkWorkspace)
+            OfficeBody(scene, art, onOpenHarness, onOpenWorkspaces, onZoom, onOpenSession, onMarkWorkspace, open, { open = it }, still)
         }
     }
 }

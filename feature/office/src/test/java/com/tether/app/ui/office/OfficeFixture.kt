@@ -29,8 +29,8 @@ object OfficeFixture {
 
     val whole = listOf(lead("c1", subs = listOf(sub("s1"), sub("s2"), sub("s3", "done"))))
 
-    fun input(cards: List<OfficeCard>, search: String = "view=office", skin: TetherSkin = TetherSkin.Studio, total: Int = cards.size, pinned: List<String> = emptyList()) = OfficeSceneInput(
-        cards, total, catalog, providers, pinned, search, skin.isDark, NOW, skin.tokens.sceneDim.toCssHex(), collator,
+    fun input(cards: List<OfficeCard>, search: String = "view=office", skin: TetherSkin = TetherSkin.Studio, total: Int = cards.size, pinned: List<String> = emptyList(), still: Boolean = true, now: Double = NOW) = OfficeSceneInput(
+        cards, total, catalog, providers, pinned, search, skin.isDark, now, skin.tokens.sceneDim.toCssHex(), collator, still,
     )
 
     fun art(context: Context): OfficeArt = (loadOfficeArt(context) as OfficeArtLoad.Ready).art

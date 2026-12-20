@@ -29,7 +29,9 @@ import com.tether.app.protocol.office.officeFromUrl
 import com.tether.app.protocol.office.UrlQuery
 import com.tether.app.protocol.office.officeClockOffset
 import com.tether.app.protocol.office.officeServerNow
+import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.protocol.office.officeStill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -97,7 +99,8 @@ fun OfficeHost(
     val collator = remember { platformOfficeCollator() }
     val art = (load as? OfficeArtLoad.Ready)?.art
     val pinned = pinnedOf(settings)
-    val scene = remember(data, tick, art, providers, catalog, pinned, search, dark, dim) {
+    val still = officeStill(LocalReducedMotion.current, !started)
+    val scene = remember(data, tick, art, providers, catalog, pinned, search, dark, dim, still) {
         if (data == null || art == null) return@remember null
         val received = System.currentTimeMillis().toDouble()
         clock[0] = officeClockOffset(clock[0], data.generatedAt.toDouble(), received)
@@ -107,10 +110,18 @@ fun OfficeHost(
             OfficeSceneInput(
                 cards = data.cards.map { it.toOfficeCard() }, totalCards = data.totalCards, search = search, dark = dark, dim = dim, collator = collator, pinned = pinned,
                 catalog = catalog.filter { it.available == true }.map { OfficeCatalogEntry(it.provider, it.label ?: labelOf(it.provider), it.profileId, it.order) },
-                providers = usable, nowMs = officeServerNow(received, clock[0]),
+                providers = usable, nowMs = officeServerNow(received, clock[0]), still = still,
             ),
             art.sprites.set,
         )
+    }
+    // The one drop timer (office-view.tsx:362-368): when a finished lead's walk-out ends, one rebuild at that time; none under still.
+    val drop = scene?.nextDropAt
+    LaunchedEffect(drop, still) {
+        if (drop != null && !still) {
+            delay(maxOf(0.0, drop - officeServerNow(System.currentTimeMillis().toDouble(), clock[0])).toLong())
+            tick++
+        }
     }
     val q = remember(search) { UrlQuery(search) }
     OfficeScreen(
@@ -124,6 +135,7 @@ fun OfficeHost(
         onOpenSession = onOpenSession,
         onMarkWorkspace = { key -> onReplace(officeMarkWorkspaceSearch(search, key)) },
         modifier = modifier,
+        still = still,
     )
 }
 

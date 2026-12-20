@@ -61,6 +61,8 @@ class OfficeScreenTest {
 
     private fun bounds(tag: String): androidx.compose.ui.geometry.Rect { val n = rule.onNodeWithTag(tag).fetchSemanticsNode(); val p = n.positionInRoot; return androidx.compose.ui.geometry.Rect(p.x, p.y, p.x + n.size.width, p.y + n.size.height) }
 
+    @Test fun goldenArtFailed() { show(artFailed = true); golden("office-art-failed") }
+
     @Test fun theArtFailedNoteReplacesTheLoadingNote() {
         show(artFailed = true)
         rule.onNodeWithTag(OfficeTags.ArtFailed).assertIsDisplayed()
