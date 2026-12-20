@@ -85,6 +85,25 @@ object FileListView {
         return if (text.endsWith('\n')) maxOf(n, 1) else n + 1
     }
 
+    /** The list footer's count (web workspace-file-browser.tsx:1097): "1 folder · 3 files". */
+    fun footerCounts(entries: List<WorkspaceFileEntry>): String {
+        val folders = entries.count { it.isDirectory }
+        val files = entries.size - folders
+        return "$folders ${if (folders == 1) "folder" else "folders"} · $files ${if (files == 1) "file" else "files"}"
+    }
+
+    /** The footer path cut at its START ("…p/work/l0-plain": the web's `direction: rtl` ellipsis): the longest tail that [fits]. */
+    fun startEllipsis(path: String, fits: (String) -> Boolean): String {
+        if (fits(path)) return path
+        var lo = 0
+        var hi = path.length
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (fits("…" + path.takeLast(mid))) lo = mid else hi = mid - 1
+        }
+        return "…" + path.takeLast(lo)
+    }
+
     /** Crumbs shown when collapsed: "…" then the last two (web: more than 2 crumbs and not expanded). */
     fun collapses(crumbCount: Int, expanded: Boolean) = crumbCount > 2 && !expanded
 

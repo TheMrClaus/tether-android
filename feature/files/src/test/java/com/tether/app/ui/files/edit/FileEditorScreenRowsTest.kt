@@ -129,7 +129,8 @@ class FileEditorScreenRowsTest {
         rule.onNodeWithTag(FileEditorSheetTags.MenuNewFile).assertIsDisplayed()
         rule.onNodeWithTag(FileEditorSheetTags.MenuSaveCopy).assertIsDisplayed()
         rule.onNodeWithTag(FileEditorSheetTags.MenuReload).assertIsDisplayed()
-        for (item in listOf("Find", "Go to line…", "Line numbers")) rule.onNodeWithText(item).assertIsDisplayed()
+        rule.onNodeWithTag(FileEditorMoreTags.MenuFind).assertIsDisplayed()
+        for (item in listOf("Go to line…", "Line numbers")) rule.onNodeWithText(item).assertIsDisplayed()
         // Compare belongs to a conflict, not to the menu.
         rule.onNodeWithText("Compare").assertDoesNotExist()
     }

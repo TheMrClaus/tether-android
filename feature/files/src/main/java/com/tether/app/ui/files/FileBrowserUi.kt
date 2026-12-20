@@ -112,6 +112,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 object FileBrowserTags {
     const val Dialog = "files-dialog"
     const val Breadcrumbs = "files-breadcrumbs"
+    const val ListFooter = "files-list-footer"
+    const val ListFooterPath = "files-list-footer-path"
+    const val ListFooterCounts = "files-list-footer-counts"
     const val ListPane = "files-list-pane"
     const val Preview = "files-preview"
     const val Text = "files-text"

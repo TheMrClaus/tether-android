@@ -119,6 +119,22 @@ class BrowserPaneBehaviourTest {
     }
 
     @Test
+    fun fullScreenSitsBetweenTheAddressAndCloseTogglesItsLabelAndRefitsTheStage() {
+        show()
+        rule.onNodeWithContentDescription("Full screen").assertExists()
+        rule.onNodeWithTag(BrowserPaneTags.Fullscreen).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Exit full screen").assertExists()
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
+        assertTrue(socket.sent.any { it.contains("\"t\":\"viewport\"") })
+        rule.onNodeWithTag(BrowserPaneTags.Fullscreen).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Full screen").assertExists()
+        assertTrue(closes == 0)
+    }
+
+    @Test
     fun anEmptyUrlSendsNothing() {
         show()
         rule.onNodeWithTag(BrowserPaneTags.Go).performClick()

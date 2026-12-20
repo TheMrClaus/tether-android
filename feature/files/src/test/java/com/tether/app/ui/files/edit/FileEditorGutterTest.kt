@@ -143,7 +143,7 @@ class FileEditorGutterTest {
         val state = FileEditorState(files, path, "app.log", big.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
         val doc = state.document!!
         doc.placeCaret(doc.lineStartOffset(35_462))
-        assertTrue(metaLine(state), metaLine(state).startsWith("Line 35,463, col 1 "))
+        assertTrue(metaLine(state), metaLine(state).endsWith("Line 35,463, column 1"))
     }
 
     @Test fun findOpenedOnASelectionPutsTheCaretAtTheEndOfTheQuery() {

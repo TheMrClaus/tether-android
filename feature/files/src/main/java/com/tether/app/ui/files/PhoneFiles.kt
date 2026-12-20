@@ -258,6 +258,32 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
                 }
             }
         }
+        ListFooter(listing?.current ?: state.cwd, listing?.entries.orEmpty())
+    }
+}
+
+/** `.file-browser-list-footer` on the phone (globals.css 2858-2878, 3090): 32 dp, the path cut at its start, "N folders · N files". */
+@Composable
+private fun ListFooter(directory: String, entries: List<WorkspaceFileEntry>) {
+    val t = LocalTetherTokens.current
+    val style = fbText(12f, 400, mono = true).copy(color = t.css.inkMuted)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    Column(Modifier.fillMaxWidth().background(t.css.bgPanel).testTag(FileBrowserTags.ListFooter)) {
+        Rule(t.css.border)
+        Row(
+            Modifier.fillMaxWidth().height(31.dp).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+                val maxPx = constraints.maxWidth
+                val shown = remember(directory, maxPx, style) {
+                    FileListView.startEllipsis(directory) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= maxPx }
+                }
+                Text(codeLabel(shown), style = style, maxLines = 1, softWrap = false, modifier = Modifier.testTag(FileBrowserTags.ListFooterPath))
+            }
+            Text(FileListView.footerCounts(entries), style = style, maxLines = 1, softWrap = false, modifier = Modifier.testTag(FileBrowserTags.ListFooterCounts))
+        }
     }
 }
 
