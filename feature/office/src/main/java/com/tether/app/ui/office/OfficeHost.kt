@@ -5,6 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,7 +100,7 @@ fun OfficeHost(
     val collator = remember { platformOfficeCollator() }
     val art = (load as? OfficeArtLoad.Ready)?.art
     val pinned = pinnedOf(settings)
-    val still = officeStill(LocalReducedMotion.current, !started)
+    val still = officeHostStill(LocalReducedMotion.current, started)
     val scene = remember(data, tick, art, providers, catalog, pinned, search, dark, dim, still) {
         if (data == null || art == null) return@remember null
         val received = System.currentTimeMillis().toDouble()
@@ -116,13 +117,7 @@ fun OfficeHost(
         )
     }
     // The one drop timer (office-view.tsx:362-368): when a finished lead's walk-out ends, one rebuild at that time; none under still.
-    val drop = scene?.nextDropAt
-    LaunchedEffect(drop, still) {
-        if (drop != null && !still) {
-            delay(maxOf(0.0, drop - officeServerNow(System.currentTimeMillis().toDouble(), clock[0])).toLong())
-            tick++
-        }
-    }
+    OfficeDropTimer(scene?.nextDropAt, still, { officeServerNow(System.currentTimeMillis().toDouble(), clock[0]) }) { tick++ }
     val q = remember(search) { UrlQuery(search) }
     OfficeScreen(
         harnessLabel = scene?.harnessLabel,
@@ -137,6 +132,23 @@ fun OfficeHost(
         modifier = modifier,
         still = still,
     )
+}
+
+/** The Office is still under reduced motion and while the app is not started (the web's `document.hidden`); the host's one wiring of [officeStill]. */
+internal fun officeHostStill(reducedMotion: Boolean, started: Boolean): Boolean = officeStill(reducedMotion, !started)
+
+/** The wait until the drop time (office-view.tsx:362-368), or null: none under still, none without a drop time; never negative. */
+internal fun officeDropDelayMs(drop: Double?, still: Boolean, serverNow: Double): Long? = if (drop == null || still) null else maxOf(0.0, drop - serverNow).toLong()
+
+/** The one drop timer: when a finished lead's walk-out ends, [onDrop] once (a rebuild at that time); a new drop time or still restarts or cancels it. */
+@Composable
+internal fun OfficeDropTimer(drop: Double?, still: Boolean, serverNow: () -> Double, onDrop: () -> Unit) {
+    val latest = rememberUpdatedState(onDrop)
+    LaunchedEffect(drop, still) {
+        val wait = officeDropDelayMs(drop, still, serverNow()) ?: return@LaunchedEffect
+        delay(wait)
+        latest.value()
+    }
 }
 
 /** The shell's slot for the Office view (a small host so MainShell grows by one call). */

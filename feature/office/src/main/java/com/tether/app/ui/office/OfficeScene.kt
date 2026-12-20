@@ -129,6 +129,8 @@ class OfficeScene(
     val nextDropAt: Double? = null,
     /** The room the first view pans to (officePanTarget: `from`/`ws=`, else a waiting lead, an attention lead, the first room). */
     val panTarget: String? = null,
+    /** The room whose plate entry takes focus after the first pan (tsx:697): `from`, never in the workspace view. */
+    val focusKey: String? = null,
 )
 
 class OfficeSceneInput(
@@ -267,6 +269,7 @@ class OfficeSceneModel {
             roomsLabel = if (workspaceView) "Rooms, one per workspace" else "Rooms, one per account",
             panKey = if (workspaceView) ws.ws?.let { "ws:$it" } else fromParam,
             nowMs = inp.nowMs, nextDropAt = nextDropAt,
+            focusKey = if (workspaceView) null else fromParam,
             panTarget = officePanTarget(scoped.map { r -> PanRoom(r.key, r.built.characters.map { it.c.role to it.c.status }) }, if (workspaceView) ws.ws?.let { "ws:$it" } else fromParam),
         )
     }

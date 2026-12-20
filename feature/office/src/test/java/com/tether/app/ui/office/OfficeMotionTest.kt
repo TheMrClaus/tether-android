@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -83,6 +84,9 @@ class OfficeMotionTest {
         return probe
     }
 
+    /** The viewport's own edges: its node is inside the scroll, so its position moves with the scroll; the root is the same width and does not. */
+    private fun vpLeft() = bounds(OfficeTags.Root).left
+    private fun vpRight() = vpLeft() + rule.onNodeWithTag(OfficeTags.Viewport).fetchSemanticsNode().size.width
     private fun bounds(tag: String): androidx.compose.ui.geometry.Rect { val n = rule.onNodeWithTag(tag).fetchSemanticsNode(); val p = n.layoutInfo.coordinates.positionOnScreen(); return androidx.compose.ui.geometry.Rect(p.x, p.y, p.x + n.size.width, p.y + n.size.height) }
     /** The fling after a swipe runs on the frame clock: let it finish before measuring. */
     private fun settle() { rule.mainClock.advanceTimeBy(2000); rule.waitForIdle(); repeat(10) { rule.mainClock.advanceTimeByFrame() }; rule.waitForIdle() }
@@ -131,13 +135,11 @@ class OfficeMotionTest {
     // ---- R27 zoom anchor ----
 
     // Plant: no anchored scroll after the redraw -> the content under the centre jumps -> red (tsx:657-678, P-6).
-    @org.junit.Ignore("L8c open item: the measured fraction after the step is not the anchored one under the test clock; unresolved, see the receipt")
     @Test fun aZoomStepKeepsThePointUnderTheViewportCentreOnTheSameRoom() {
         show(search = "view=office&zoom=2", cards = tall, follow = true)
         rule.onNodeWithTag(OfficeTags.Viewport).performTouchInput { swipeLeft(startX = right - 20f, endX = right - 20f - 420f) }
         settle()
-        val vp = bounds(OfficeTags.Viewport)
-        val cx = (vp.left + vp.right) / 2
+        val cx = (vpLeft() + vpRight()) / 2
         val keys = listOf("harness:claude", "harness:codex", "harness:pi", "harness:dsh").filter { cx in bounds(OfficeTags.room(it)).left..bounds(OfficeTags.room(it)).right }
         assertEquals(1, keys.size)
         val b = bounds(OfficeTags.room(keys[0]))
@@ -162,11 +164,27 @@ class OfficeMotionTest {
     // ---- R27 first view and scope ----
 
     // Plant: no first-view pan -> the named room is not 8 dp inside the viewport -> red (tsx:686-698).
-    @org.junit.Ignore("L8c open item: the effect pans (scroll state reaches 1055 px) but the semantics positions read after it still show scroll 0 under this rule")
-    @Test fun theFirstViewPansToTheFromRoomEightDpInside() {
+    @Test fun theFirstViewPansToTheWaitingRoomEightDpInside() {
+        // No `from`: the first room with a waiting lead (officePanTarget); no focus follows, so nothing scrolls after the pan.
+        val waiting = tall.map { if (it.sessionId == "x1") it.copy(status = "waiting", pending = listOf(com.tether.app.protocol.office.OfficeKind("approval"))) else it }
+        show(search = "view=office&zoom=3", cards = waiting)
+        settle()
+        assertEquals(8f, (bounds(OfficeTags.room("harness:codex")).left - vpLeft()) / dens, 1.5f)
+    }
+
+    // Plant: `from` is not the target -> the named room is not brought into view -> red (tsx:686-698); the focus then keeps its plate entry in view like the browser's focus().
+    @Test fun theFirstViewPansToTheFromRoomAndItsEntryIsInView() {
         show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
         settle()
-        assertEquals(8f, (bounds(OfficeTags.room("harness:codex")).left - bounds(OfficeTags.Viewport).left) / dens, 1f)
+        val tap = bounds(OfficeTags.plateTap("harness:codex"))
+        assertTrue("the entry is inside the viewport", tap.left >= vpLeft() - 1f && tap.right <= vpRight() + 1f)
+    }
+
+    // Plant: no focus request after the pan -> the plate entry is not focused -> red (tsx:697).
+    @Test fun theFromRoomsPlateEntryTakesFocusAfterThePan() {
+        show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
+        settle()
+        rule.onNodeWithTag(OfficeTags.plateTap("harness:codex")).assertIsFocused()
     }
 
     // Plant: re-pan on every scene -> the user's scroll is lost on the next feed -> red (A4.2 "never again on a later overview update").
@@ -190,7 +208,7 @@ class OfficeMotionTest {
         scene = OfficeSceneModel().build(OfficeFixture.input(tall, "view=office&group=workspace&zoom=2", still = true), art.sprites.set)
         rule.waitForIdle()
         val first = scene!!.rooms.first().key
-        assertEquals(8f, (bounds(OfficeTags.room(first)).left - bounds(OfficeTags.Viewport).left) / dens, 1.5f)
+        assertEquals(8f, (bounds(OfficeTags.room(first)).left - vpLeft()) / dens, 1.5f)
     }
 
     // ---- R29 motion ----

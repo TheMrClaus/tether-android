@@ -37,6 +37,8 @@ import com.tether.app.protocol.office.officeScrollReset
 import com.tether.app.protocol.office.officeZoomStep
 import com.tether.app.protocol.office.zoomAnchor
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.positionInWindow
@@ -141,6 +143,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
             }
         }
     }
+    val focusers = remember { HashMap<String, androidx.compose.ui.focus.FocusRequester>() }
     val hs = rememberScrollState()
     val vs = rememberScrollState()
     val coords = remember { HashMap<String, androidx.compose.ui.layout.LayoutCoordinates>() }
@@ -199,6 +202,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
             val card = cardRects().firstOrNull { it.key == key }
             if (card != null) {
                 val to = anchoredScroll(Rect(card.x, card.y, card.w, card.h), p.anchor.fx, p.anchor.fy, p.point, hs.maxValue / dpx, vs.maxValue / dpx)
+                scope.launch { hs.scrollTo((to.left * dpx).roundToInt()); vs.scrollTo((to.top * dpx).roundToInt()) }
             }
         }
     }
@@ -212,7 +216,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
         // Frames until the target card and the grid are laid out (a snapshot flow would sleep until some later frame wrote state).
         var frames = 0
         while ((coords[target]?.isAttached != true || gridCoords[0]?.isAttached != true) && frames++ < 120) withFrameNanos { }
-        if (frames <= 120) pan(target)
+        if (frames <= 120) {
+            pan(target)
+            // The plate entry of the `from` room takes focus (tsx:697 focus({focusVisible})), once the pan is in.
+            scene.focusKey?.let { k -> withFrameNanos { }; runCatching { focusers[k]?.requestFocus() } }
+        }
     }
     val visibleArea = {
         val vp = vpCoords[0]
@@ -237,7 +245,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
                         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gapOf(scene.scale).dp)) {
                             for (room in row) {
                                 OfficeRoomCard(
-                                    room, art, onOpenHarness,
+                                    room, art, onOpenHarness, focusers.getOrPut(room.key) { androidx.compose.ui.focus.FocusRequester() },
                                     Modifier.onGloballyPositioned { coords[room.key] = it; applyPending(room.key) },
                                     selected = open?.takeIf { it.first == room.key }?.second, liveNow = liveNow,
                                     visibleArea = visibleArea, onClosePopover = { setOpen(null) },
@@ -367,7 +375,7 @@ private fun OfficeStrip(scene: OfficeScene, pan: (String) -> Unit) {
 
 @Composable
 private fun OfficeRoomCard(
-    room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (String, String) -> Unit, modifier: Modifier,
+    room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (String, String) -> Unit, focusRequester: androidx.compose.ui.focus.FocusRequester, modifier: Modifier,
     selected: String?, liveNow: State<Double>?, visibleArea: () -> Rect4?, onClosePopover: () -> Unit, onHit: (OfficeHit) -> Unit, onOpenSession: (OfficeHit) -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -396,7 +404,7 @@ private fun OfficeRoomCard(
             // `[data-entry]::after` (css:638-646): the tap area is max(44, plate + 12) high from the plate's top, so it grows over the stage top.
             val tapH = with(density) { maxOf(44.dp, plateH.toDp() + 12.dp) }
             Box(
-                Modifier.align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key))
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key)).focusRequester(focusRequester).focusable()
                     .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
                     .clearAndSetSemantics { contentDescription = entry.name; role = Role.Button; testTag = OfficeTags.plateTap(room.key) },
             )
