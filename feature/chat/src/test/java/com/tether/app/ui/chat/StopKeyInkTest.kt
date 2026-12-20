@@ -3,7 +3,6 @@ package com.tether.app.ui.chat
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.tokensFor
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** ta-yw2k: the chat Stop key's ink is `--danger` (globals.css:7580), not `--brick`; the plain interrupt key stays `--muted`. */
@@ -14,7 +13,6 @@ class StopKeyInkTest {
             assertEquals("$skin", t.danger, queueInterruptInk(t, danger = true))
             assertEquals("$skin", t.muted, queueInterruptInk(t, danger = false))
         }
-        // The two tokens differ in at least one skin, so the assertion above separates them.
-        assertTrue(TetherSkin.entries.any { tokensFor(it).danger != tokensFor(it).brick })
+        // studio.css:136/213 `--brick: var(--danger)`: the two resolve to one colour, so this pins the token the web names, not a pixel change.
     }
 }
