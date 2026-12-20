@@ -25,12 +25,12 @@ import org.robolectric.annotation.Config
 class TopbarPhoneSlotTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(wide: Boolean, slot: Boolean) {
+    private fun show(wide: Boolean, slot: Boolean, link: LinkReadout = LinkReadout.Connected) {
         rule.setContent {
             TetherTheme(ThemeMode.Light) {
                 CompositionLocalProvider(LocalReducedMotion provides true) {
                     val actions = TopbarActions(onOpenDrawer = {}, onOpenFiles = {}, onOpenLog = {}, onLogout = {}, onOpenSettings = {}, onNavigate = {})
-                    val state = TopbarState(current = TopBarDestination.Usage, link = LinkReadout.Connected, wide = wide, drawerKey = false, viewportWidth = if (wide) 1280 else 412)
+                    val state = TopbarState(current = TopBarDestination.Usage, link = link, wide = wide, drawerKey = false, viewportWidth = if (wide) 1280 else 412)
                     TetherTopbar(actions, state, onToggleMenu = {}, phoneSlot = if (slot) ({ Box(Modifier.size(40.dp).testTag("slot-probe")) }) else null)
                 }
             }
@@ -51,5 +51,21 @@ class TopbarPhoneSlotTest {
     @Test fun theWideBarNeverHostsIt() {
         show(wide = true, slot = true)
         rule.onAllNodesWithTag(ShellTags.PhoneSlot).assertCountEquals(0)
+    }
+
+    /** topbar.tsx:410 + topbar.module.css:551-559: a healthy link is hidden while the phone bar carries a slot; a problem shows it. */
+    @Test fun theHealthyLinkPillYieldsToTheSlotOnThePhone() {
+        show(wide = false, slot = true)
+        rule.onAllNodesWithTag(ShellTags.ConnectionReadout).assertCountEquals(0)
+    }
+
+    @Test fun theLinkPillStaysWithoutSlotOrWhenNotConnected() {
+        show(wide = false, slot = false)
+        rule.onNodeWithTag(ShellTags.ConnectionReadout).assertExists()
+    }
+
+    @Test fun aLinkProblemShowsThePillBesideTheSlot() {
+        show(wide = false, slot = true, link = LinkReadout.Reconnecting)
+        rule.onNodeWithTag(ShellTags.ConnectionReadout).assertExists()
     }
 }

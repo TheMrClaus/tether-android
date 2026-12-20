@@ -669,6 +669,8 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
                 val shape = RoundedCornerShape(8.dp)
                 Box(
                     Modifier
+                        // `.tabBtn { flex: 1 1 auto; min-width: 0 }` (usage-dashboard.module.css:245-246): the tabs fill the row.
+                        .weight(1f, fill = true)
                         .heightIn(min = 44.dp)
                         .cssSurface(shape, if (active) t.accentWash else t.graphite, CssBorder(1.dp, if (active) t.accent else t.line))
                         .selectable(selected = active, interactionSource = interaction, indication = null, role = Role.Tab) { tab = x }

@@ -466,6 +466,28 @@ class MainShellPhoneNavigationTest : NavigationBase(1082, 2402) {
         onOverview()
     }
 
+    /** D3-39 (usage-dashboard.tsx:155 `phoneSlot`, :80 `useState("30d")`): the range is in the phone bar, and each visit starts on 30d. */
+    @Test fun usageShowsTheRangeInTheBarAndEachVisitStartsOn30d() {
+        launch()
+        onOverview()
+        assertFalse(exists(ShellTags.PhoneSlot))
+        rule.onNodeWithTag(ShellTags.ToolsMenuKey).performClick()
+        rule.onNodeWithTag(ShellTags.menuNav(TopBarDestination.Usage)).performClick()
+        awaitTag(com.tether.app.ui.usage.UsageTags.Page)
+        awaitTag(ShellTags.PhoneSlot)
+        assertTrue(selected(com.tether.app.ui.usage.UsageTags.range(com.tether.app.ui.usage.UsageRange.Month)))
+        rule.onNodeWithTag(com.tether.app.ui.usage.UsageTags.range(com.tether.app.ui.usage.UsageRange.All)).performClick()
+        rule.waitForIdle()
+        assertTrue(selected(com.tether.app.ui.usage.UsageTags.range(com.tether.app.ui.usage.UsageRange.All)))
+        back()
+        onOverview()
+        assertFalse("the slot leaves with the page", exists(ShellTags.PhoneSlot))
+        rule.onNodeWithTag(ShellTags.ToolsMenuKey).performClick()
+        rule.onNodeWithTag(ShellTags.menuNav(TopBarDestination.Usage)).performClick()
+        awaitTag(ShellTags.PhoneSlot)
+        assertTrue("a new visit starts on 30d", selected(com.tether.app.ui.usage.UsageTags.range(com.tether.app.ui.usage.UsageRange.Month)))
+    }
+
     @Test fun theMenuNavigatesAndTheDrawerKeyBelongsToSessions() {
         client.show(session("s1"), freshTree())
         launch()

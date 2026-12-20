@@ -350,8 +350,9 @@ fun TetherTopbar(
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 2.4.dp),
             ) {
                 session?.gauge?.invoke()
-                // topbar.module.css 547-560: the phone session bar shows the link pill only while the link is NOT up.
-                if (session == null || state.link != LinkReadout.Connected) {
+                // topbar.tsx:410 + topbar.module.css 551-559: the phone bar shows the link pill only while the link is NOT up when it carries
+                // the session bar or a page's slot (`data-link-ok`); a healthy link is then a visually hidden status.
+                if ((session == null && (wide || phoneSlot == null)) || state.link != LinkReadout.Connected) {
                     ConnectionReadout(state.link, showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN)
                 }
                 // D1-06 (topbar.tsx:421-423, topbar.module.css 160-177, 544): the one filled control on the bar.
