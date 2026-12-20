@@ -342,6 +342,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val selectedId = selectionShown(pendingSessionId, activeId) { id -> visibleSessions.any { it.id == id } }
     val selectedSession = if (showEnded == null) null else visibleSessions.firstOrNull { it.id == selectedId }
     val session = selectedSession?.takeIf { sessionsView }
+    // w105: the "new since you left" mark of the session on screen (NewSinceEffect.kt), read by the transcript.
+    val newSince = remember { com.tether.app.ui.chat.NewSinceHolder() }
+    NewSinceEffect(vm, prefs, session, newSince)
     // ta-coik.39 r2: the chat view on screen, as the web mounts its ChatView (dashboard.tsx 90fbb9f
     // :1572-1647: Sessions, a listed selection, no create in flight; the Usage page is another route
     // there). Reported on every change; the view model counts only a real mount, so a recomposition
@@ -742,6 +745,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     val projection = selectedId?.let { projections.value[it] }
                     CompositionLocalProvider(
                         LocalCardStates provides cardStates,
+                        com.tether.app.ui.chat.LocalNewSince provides newSince,
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),

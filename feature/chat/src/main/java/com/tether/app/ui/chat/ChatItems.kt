@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.helpers.MessageTime
+import com.tether.app.protocol.helpers.NewSinceDivider
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.TurnProjection
@@ -29,6 +30,12 @@ internal sealed interface ChatItem {
 
     /** T6.2: spaced by `space-sm` (inside an activity group or a turn's rich details), not the turn gap. */
     val tight: Boolean get() = false
+
+    /** w105 (chat-view.tsx:4560-4565): the "New since you left" divider, before the first turn the operator has not seen. */
+    data object NewSince : ChatItem {
+        override val key: String get() = "new-since"
+        override val startsGroup: Boolean get() = true
+    }
 
     /** v115: the "Load N earlier turns" key standing in for the trimmed leading turns. */
     data class LoadEarlier(val count: Int) : ChatItem {
@@ -321,6 +328,8 @@ internal fun buildChatItems(
     proposalCard: Boolean = false,
     /** R9: a restart commit is pending (its force flag); null = none. Drawn after the session's provider notices. */
     restartLive: Boolean? = null,
+    /** w105: the mark captured when the session was opened (null = no divider). */
+    newSince: NewSinceDivider.Mark? = null,
 ): List<ChatItem> {
     val items = ArrayList<ChatItem>(projection.turnOrder.size * 3)
     // T6.6 r2: the session the notice / limit rows belong to (their lazy keys carry it).
@@ -353,6 +362,13 @@ internal fun buildChatItems(
     val finishedBg = finishedBackgroundCommands(state)
     var bgIndex = 0
     var lastTs = 0.0
+    // w105 (chat-view.tsx:2343): the turn the divider goes before; a turn with no start time is old.
+    val newSinceTurnId = NewSinceDivider.dividerTurnId(
+        projection.turnOrder,
+        { id -> (treeTurns?.get(id) as? JsObj)?.get("startedAt").let { (it as? JsNum)?.value } ?: projection.turnsById[id]?.startedAt?.toDouble() },
+        trimmed,
+        newSince,
+    )
     val errors = SessionErrorFlusher(sessionErrorEntries(projection, tree), scope) { items.add(it) }
     fun flushBg(ts: Double) {
         while (bgIndex < finishedBg.size && finishedBg[bgIndex].startedAt <= ts) items.add(ChatItem.BgCommand(finishedBg[bgIndex++]))
@@ -368,6 +384,7 @@ internal fun buildChatItems(
         lastTs = maxOf(lastTs, startedAt ?: lastTs)
         errors.flush(lastTs, drop = turnIndex == trimmed && trimmed > 0)
         flushBg(lastTs)
+        if (turnId == newSinceTurnId) items.add(ChatItem.NewSince)
         val treeBlocks = turnObj?.get("blocksById") as? JsObj
         fun rawFor(blockId: String): JsObj? =
             treeBlocks?.get(blockId) as? JsObj ?: turn.blocksById[blockId]?.asTree()

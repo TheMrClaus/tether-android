@@ -38,6 +38,29 @@ class SidebarHandedUnreadTest {
         assertTrue(plain.js["digest"] != null)
     }
 
+    // w105 (handover-unread.ts historyRowFlags): the New pill compares the seen mark with the last MESSAGE, not updatedAt.
+    @Test fun aLiveRowBumpedWithoutANewTurnIsNotUnreadAndOneWithANewTurnIs() {
+        val seen = mapOf("h" to F.NOW - 5 * 60_000L)
+        val quiet = live("a", "h", ago = 1).copy(lastMessageAt = F.NOW - 9 * 60_000L)
+        assertFalse(rows(listOf(quiet), listOf(hist("h")), seen).single().unread)
+        val fresh = live("a", "h", ago = 1).copy(lastMessageAt = F.NOW - 2 * 60_000L)
+        assertTrue(rows(listOf(fresh), listOf(hist("h")), seen).single().unread)
+    }
+
+    @Test fun theNewSinceRowsCarryThePillStateAndTheOpenFlagOfEveryDiscoveredRow() {
+        val seen = mapOf("h" to F.NOW - 5 * 60_000L)
+        val fresh = live("a", "h", ago = 1).copy(lastMessageAt = F.NOW - 2 * 60_000L)
+        val map = { active: String? -> SidebarModel.newSinceRows(listOf(fresh), mapOf(F.APP to listOf(hist("h"), hist("g"))), seen, active, null, null) }
+        val closed = map(null).getValue("h")
+        assertTrue(closed.row.unread == true)
+        assertFalse(closed.isOpen)
+        assertEquals(F.NOW - 5 * 60_000L, closed.row.lastSeenAt)
+        assertEquals(F.NOW - 2 * 60_000L, closed.row.lastMessageAt)
+        assertTrue(map("a").getValue("h").isOpen)
+        assertFalse(map("a").getValue("h").row.unread == true)
+        assertTrue(map(null).getValue("g").row.unread == true)
+    }
+
     @Test fun aHandedOverActiveOrWaitingMemberLosesItsDigestToo() {
         for (status in listOf("active", "waiting")) {
             val r = rows(listOf(live("a", "h", status = status, to = "b")), listOf(hist("h"))).single()

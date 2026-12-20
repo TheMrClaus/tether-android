@@ -934,6 +934,7 @@ class RealTetherClient(
     override val historiesByCwd: StateFlow<Map<String, List<HistorySession>>> = sidebarSync.historiesByCwd
     override val sessionOrders: StateFlow<Map<String, List<String>>> = sidebarSync.sessionOrders
     override val remoteSeen: StateFlow<Map<String, Long>> = sidebarSync.remoteSeen
+    override val ownSeenReplies: StateFlow<Map<String, com.tether.app.protocol.helpers.NewSinceDivider.OwnSeenReply>> = sidebarSync.ownSeenReplies
     override val serverSettings: StateFlow<ServerMessage.ServerSettings?> = sidebarSync.serverSettings
     override val advancedSettings: StateFlow<ServerMessage.AdvancedSettings?> = sidebarSync.advancedSettings
 

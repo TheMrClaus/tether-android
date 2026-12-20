@@ -3,6 +3,8 @@ package com.tether.app.ui.sidebar
 import com.tether.app.protocol.fold.truthy
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.JsCollator
+import com.tether.app.protocol.helpers.NewSinceDivider
+import com.tether.app.protocol.helpers.NewSinceTracker
 import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarWorkspaces
 import com.tether.app.protocol.helpers.get
@@ -115,6 +117,70 @@ object SidebarModel {
         return rows.map { entry -> entry.live?.let { Handover.handedOffDescription(it, visible) }?.let { entry.copy(handedOffDescription = it) } ?: entry }
     }
 
+    /** One history row's open / seen / unread flags (dashboard.tsx:969 historyRowFlags); shared by the rows and the new-since capture. */
+    class RowFlags(val lastSeenAt: Long, val isOpen: Boolean, val handedOver: Boolean, val unread: Boolean)
+
+    fun rowFlags(
+        history: HistorySession,
+        live: AgentSession?,
+        lastSeen: Map<String, Long>,
+        activeId: String?,
+        openingHistoryId: String?,
+        pendingSessionId: String?,
+    ): RowFlags {
+        val lastSeenAt = max(lastSeen[history.historyId] ?: 0L, history.lastSeenAt ?: 0L)
+        val isOpen = history.historyId == openingHistoryId ||
+            (live != null && (live.id == activeId || live.id == pendingSessionId))
+        // ta-hkk7.2: a handed-over session (live `handedOffTo`) is never unread and carries no digest, whatever its
+        // status; only standalone sessions and the latest of a chain are. Live-linked rows only (history has no handedOffTo).
+        val handedOver = !live?.handedOffTo.isNullOrEmpty()
+        // A live row that finished while another was open reads unread before discovery catches up. w105: a live row
+        // compares against its last MESSAGE (turn start), not updatedAt (handover-unread.ts historyRowFlags).
+        val unread = NewSinceDivider.historyRowUnread(
+            handedOff = handedOver, isOpen = isOpen, liveStatus = live?.status, hasLive = live != null,
+            lastSeenAt = lastSeenAt, liveLastMessageAt = live?.lastMessageAt, liveUpdatedAt = live?.updatedAt,
+            historyUpdatedAt = history.updatedAt,
+        )
+        return RowFlags(lastSeenAt, isOpen, handedOver, unread)
+    }
+
+    /** dashboard.tsx:578 — one row per native chat, keeping the most recently active one. */
+    private fun dedupeLive(liveRows: List<AgentSession>): List<AgentSession> {
+        val deduped = LinkedHashMap<String, AgentSession>()
+        for (session in liveRows) {
+            val chatKey = session.resumeTargetNativeId?.takeIf { it.isNotEmpty() }
+                ?: session.nativeSessionId?.takeIf { it.isNotEmpty() }
+                ?: "id:${session.id}"
+            val kept = deduped[chatKey]
+            if (kept == null || session.updatedAt > kept.updatedAt) deduped[chatKey] = session
+        }
+        return deduped.values.toList()
+    }
+
+    /** Every discovered row's [NewSinceRow] by historyId, from the same flags as the sidebar's New pill. */
+    fun newSinceRows(
+        visible: List<AgentSession>,
+        historiesByCwd: Map<String, List<HistorySession>>,
+        lastSeen: Map<String, Long>,
+        activeId: String?,
+        openingHistoryId: String?,
+        pendingSessionId: String?,
+    ): Map<String, NewSinceTracker.Entry> {
+        val liveByHistory = HashMap<String, AgentSession>()
+        for (session in dedupeLive(visible)) session.historyId?.takeIf { it.isNotEmpty() }?.let { liveByHistory[it] = session }
+        val out = HashMap<String, NewSinceTracker.Entry>()
+        for (history in historiesByCwd.values.flatten()) {
+            val live = liveByHistory[history.historyId]
+            val flags = rowFlags(history, live, lastSeen, activeId, openingHistoryId, pendingSessionId)
+            out[history.historyId] = NewSinceTracker.Entry(
+                NewSinceDivider.RowAtOpen(history.historyId, flags.unread, flags.lastSeenAt, SidebarOrder.linkedStamp(live?.lastMessageAt, history.updatedAt)),
+                flags.isOpen,
+                NewSinceDivider.HistoryLike(history.historyId, history.updatedAt, history.lastSeenAt),
+            )
+        }
+        return out
+    }
+
     private fun buildBlock(
         workspace: String,
         liveRows: List<AgentSession>,
@@ -127,16 +193,7 @@ object SidebarModel {
         pendingSessionId: String?,
         collator: JsCollator,
     ): List<SidebarEntry> {
-        // dashboard.tsx:578 — one row per native chat, keeping the most recently active one.
-        val deduped = LinkedHashMap<String, AgentSession>()
-        for (session in liveRows) {
-            val chatKey = session.resumeTargetNativeId?.takeIf { it.isNotEmpty() }
-                ?: session.nativeSessionId?.takeIf { it.isNotEmpty() }
-                ?: "id:${session.id}"
-            val kept = deduped[chatKey]
-            if (kept == null || session.updatedAt > kept.updatedAt) deduped[chatKey] = session
-        }
-        val uniqueLive = deduped.values.toList()
+        val uniqueLive = dedupeLive(liveRows)
         val linkedLive = HashSet<String>()
         val liveByHistory = LinkedHashMap<String, AgentSession>()
         for (session in uniqueLive) session.historyId?.takeIf { it.isNotEmpty() }?.let { liveByHistory[it] = session }
@@ -145,18 +202,13 @@ object SidebarModel {
         for (history in histories) {
             val live = liveByHistory[history.historyId]
             if (live != null) linkedLive += live.id
-            val lastSeenAt = max(lastSeen[history.historyId] ?: 0L, history.lastSeenAt ?: 0L)
-            val isOpen = history.historyId == openingHistoryId ||
-                (live != null && (live.id == activeId || live.id == pendingSessionId))
-            // ta-hkk7.2: a handed-over session (live `handedOffTo`) is never unread and carries no digest, whatever its
-            // status; only standalone sessions and the latest of a chain are. Live-linked rows only (history has no handedOffTo).
-            val handedOver = !live?.handedOffTo.isNullOrEmpty()
+            val flags = rowFlags(history, live, lastSeen, activeId, openingHistoryId, pendingSessionId)
+            val handedOver = flags.handedOver
+            val lastSeenAt = flags.lastSeenAt
+            val isOpen = flags.isOpen
             // The "changed while away" digest only on a not-open row still unseen locally.
             val digest = history.digest?.takeIf { !handedOver && !isOpen && lastSeenAt < history.updatedAt }
-            // A live row that finished while another was open reads unread before discovery catches up.
-            val unread = !handedOver && !isOpen &&
-                (live == null || live.status == "ready" || live.status == "exited") &&
-                lastSeenAt < (live?.updatedAt ?: history.updatedAt)
+            val unread = flags.unread
             val historyJs = historyJs(history)
             val js = JsObj.of(
                 "key" to js("history:${history.historyId}"),

@@ -228,11 +228,13 @@ private fun ChatTranscriptBody(
     }
     // v175: the card shows only when the host says the server speaks protocol >= 175 (ProposalActions.cardShown).
     val proposalCard = LocalProposalActions.current.cardShown
+    // w105: the divider's mark, for the main chat only (a side chat's transcript is another session).
+    val newSince = if (LocalSideChat.current == null) LocalNewSince.current?.mark else null
     val proposalViewport = remember { TranscriptViewport() }
     proposalViewport.scrollBy = { delta -> listState.scrollBy(delta) }
     val observer = LocalChatDerivationObserver.current
-    val rowInputs = remember(projection, tree, showThinking, zone, richCodex, groupToggles.version, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive) {
-        ChatRowsInputs(projection, tree, showThinking, zone, richCodex, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive)
+    val rowInputs = remember(projection, tree, showThinking, zone, richCodex, groupToggles.version, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive, newSince) {
+        ChatRowsInputs(projection, tree, showThinking, zone, richCodex, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive, newSince)
     }
     val rows = rememberDerived(
         sessionKey = consentSessionId ?: projection.tetherSessionId,
@@ -791,7 +793,7 @@ internal val ChatItem.selectableText: Boolean
         is ChatItem.TurnPlan, is ChatItem.TurnDiff, is ChatItem.TurnReview,
         is ChatItem.Continuation, is ChatItem.Retry,
         is ChatItem.Approval, is ChatItem.Question, is ChatItem.RateLimit,
-        is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive,
+        is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive, is ChatItem.NewSince,
         -> true
         is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task -> false
     }
@@ -814,6 +816,7 @@ private fun ChatRowContent(
                 val range = loadEarlierRange(item.count)
                 onFetchTurns(range.first, range.last + 1)
             }
+            is ChatItem.NewSince -> NewSinceRow()
             is ChatItem.Continuation -> ContinuationMarker()
             is ChatItem.Block -> CompositionLocalProvider(
                 LocalFileMentionAnchor provides remember(item.turnId, item.block.blockId) { FileMentionAnchor(item.turnId, item.block.blockId) },
