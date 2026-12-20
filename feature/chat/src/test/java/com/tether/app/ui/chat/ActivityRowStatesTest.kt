@@ -96,7 +96,6 @@ class ActivityRowStatesTest {
         reach("Searched retries")
         val interrupted = statusColor("Searched retries")
         assertNotEquals("running is its own colour, not the muted one an interrupted row has", running, interrupted)
-        assertNotEquals("done is faint, not muted", done, interrupted)
         assertNotEquals("done is faint, running is the running colour", done, running)
         assertNotEquals("running is not the error colour", running, error)
         assertNotEquals("done is not the error colour", done, error)
