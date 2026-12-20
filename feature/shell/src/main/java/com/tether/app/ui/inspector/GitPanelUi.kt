@@ -340,15 +340,15 @@ private fun RemoteBox(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
             GitButton(
                 if (remoteOp?.kind == "fetch") "Fetching…" else "Fetch", { c.remote("fetch") }, Modifier.weight(1f).testTag(GitTags.Fetch), fill = true,
-                enabled = !disabled("fetch"), icon = TetherIcons.RefreshCw, busy = remoteOp?.kind == "fetch",
+                enabled = !disabled("fetch"), busy = remoteOp?.kind == "fetch",
             )
             GitButton(
                 if (remoteOp?.kind == "pull") "Pulling…" else "Pull", { c.remote("pull") }, Modifier.weight(1f).testTag(GitTags.Pull), fill = true,
-                enabled = !disabled("pull"), icon = TetherIcons.ArrowDown, busy = remoteOp?.kind == "pull",
+                enabled = !disabled("pull"), busy = remoteOp?.kind == "pull",
             )
             GitButton(
                 if (remoteOp?.kind == "push") "Pushing…" else "Push", { c.remote("push") }, Modifier.weight(1f).testTag(GitTags.Push), fill = true,
-                enabled = !disabled("push"), icon = TetherIcons.ArrowUp, busy = remoteOp?.kind == "push",
+                enabled = !disabled("push"), busy = remoteOp?.kind == "push",
                 count = if (!loading && remoteOp?.kind != "push") status?.ahead?.takeIf { it > 0 }?.toString() else null,
             )
         }

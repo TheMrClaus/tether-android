@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -140,10 +141,16 @@ internal fun HandoffNotice(
     val type = LocalTetherTypography.current
     val style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.82f))
     val linked = variant != HandoffVariant.Pending && peer != null
+    // decision-gate.css:72-78 (:root .handoff-notice): margin-inline --space-sm, 1px --border, --r-md, --bg-panel; padding
+    // space-sm / space-md (globals.css:7946-7954), `--from` padding-top space-md (7977) (D2-08, ta-zy6c).
+    val card = RoundedCornerShape(t.css.rMd)
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
+            .padding(horizontal = t.css.spaceSm)
+            .background(t.css.bgPanel, card)
+            .border(1.dp, t.css.border, card)
+            .padding(start = t.css.spaceMd, end = t.css.spaceMd, top = if (variant == HandoffVariant.From) t.css.spaceMd else t.css.spaceSm, bottom = t.css.spaceSm)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .testTag(variant.tag),
         verticalAlignment = Alignment.Top,
@@ -152,36 +159,36 @@ internal fun HandoffNotice(
         val stopping = variant == HandoffVariant.Pending && stage?.key == com.tether.app.client.Handover.StageKey.Stopping
         if (stopping) {
             // gc:7631: the spinner takes the glyph's place, about 2dp higher.
-            Box(Modifier.padding(top = 1.dp).size(14.dp), contentAlignment = Alignment.Center) { SpinnerRing(t.muted, 9.6.dp) }
+            Box(Modifier.padding(top = 1.dp).size(14.dp), contentAlignment = Alignment.Center) { SpinnerRing(t.css.inkMuted, 9.6.dp) }
         } else Icon(
             TetherIcons.ArrowRightLeft,
             contentDescription = null,
-            tint = t.muted,
+            tint = t.css.inkMuted,
             modifier = Modifier.padding(top = if (linked) 17.dp else 3.dp).size(14.dp),
         )
         if (variant == HandoffVariant.Pending && stage != null) {
             // gc:7630: the stage line is ink, 650, never violet and never muted; the sub line is muted.
             Column {
-                Text(stage.line, style = style.copy(fontWeight = FontWeight(650)), color = t.ink, modifier = Modifier.testTag(HANDOFF_STAGE_LINE_TAG))
-                if (!stopping) Text(com.tether.app.client.Handover.STRIP_SUB, style = style.copy(fontSize = rem(0.75f)), color = t.muted, modifier = Modifier.testTag(HANDOFF_STAGE_SUB_TAG))
+                Text(stage.line, style = style.copy(fontWeight = FontWeight(650)), color = t.css.inkStrong, modifier = Modifier.testTag(HANDOFF_STAGE_LINE_TAG))
+                if (!stopping) Text(com.tether.app.client.Handover.STRIP_SUB, style = style.copy(fontSize = rem(0.75f)), color = t.css.inkMuted, modifier = Modifier.testTag(HANDOFF_STAGE_SUB_TAG))
             }
         } else if (variant == HandoffVariant.Pending) {
             Column {
-                Text(HANDOFF_PENDING_LINE, style = style, color = t.muted)
-                Text(HANDOFF_PENDING_SUB, style = style.copy(fontSize = rem(0.75f)), color = t.muted)
+                Text(HANDOFF_PENDING_LINE, style = style, color = t.css.inkMuted)
+                Text(HANDOFF_PENDING_SUB, style = style.copy(fontSize = rem(0.75f)), color = t.css.inkMuted)
             }
         } else {
             val lead = if (variant == HandoffVariant.To) "Handed off to" else "Continued from"
             Column(Modifier.weight(1f, fill = false)) {
                 if (peer == null) {
-                    Text(handoffNoticeText(variant, null), style = style, color = t.muted)
+                    Text(handoffNoticeText(variant, null), style = style, color = t.css.inkMuted)
                 } else {
                     val name = LabelText.label(peer.name).ifEmpty { if (variant == HandoffVariant.To) "another session" else "an earlier session" }
                     val interaction = remember { MutableInteractionSource() }
                     val focused by interaction.collectIsFocusedAsState()
                     val linkShape = RoundedCornerShape(t.radiusSm)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$lead ", style = style, color = t.muted)
+                        Text("$lead ", style = style, color = t.css.inkMuted)
                         Row(
                             Modifier
                                 .heightIn(min = 48.dp)
@@ -228,19 +235,19 @@ private fun HandoverChangeBlock(change: HandoverChangeView) {
         ) {
             change.items.forEach { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${item.label} ", style = small, color = t.muted)
-                    Text(item.from, style = small.copy(fontWeight = FontWeight(650)), color = t.ink)
-                    Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.muted, modifier = Modifier.padding(horizontal = 4.dp).size(12.dp))
-                    Text(item.to, style = small.copy(fontWeight = FontWeight(650)), color = t.ink)
+                    Text("${item.label} ", style = small, color = t.css.inkMuted)
+                    Text(item.from, style = small.copy(fontWeight = FontWeight(650)), color = t.css.inkStrong)
+                    Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.css.inkMuted, modifier = Modifier.padding(horizontal = 4.dp).size(12.dp))
+                    Text(item.to, style = small.copy(fontWeight = FontWeight(650)), color = t.css.inkStrong)
                 }
             }
         }
         change.reason?.let { reason ->
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.muted)) { append("Reason: \u201C") }
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.ink)) { append(reason) }
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.muted)) { append("\u201D") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkMuted)) { append("Reason: \u201C") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkStrong)) { append(reason) }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkMuted)) { append("\u201D") }
                 },
                 style = small,
             )

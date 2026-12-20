@@ -48,8 +48,8 @@ private const val ActivityCaptureAtMs = 600L
 private class ActivityBoard(val fixture: ChatFixtures.Folded, val sheetKey: String?, val richCodex: Boolean = false, val openKey: String? = sheetKey)
 
 private fun boardFor(shot: ActivityShot): ActivityBoard = when (shot) {
-    // A7: one row (the Read) is drawn open, as the row whose sheet is open: violet wash, ink words.
-    ActivityShot.Rows -> ActivityBoard(ActivityFixtures.rows, null, openKey = keyOf(ActivityFixtures.rows, "a2"))
+    // A7 (ta-nni0: a6, the Read that stays on screen): one row (the Read) is drawn open, as the row whose sheet is open: violet wash, ink words.
+    ActivityShot.Rows -> ActivityBoard(ActivityFixtures.rows, null, openKey = keyOf(ActivityFixtures.rows, "a6"))
     // A Codex turn's step rows shown OPEN (Changed, mcp:, collaboration:, subagent_activity, a failed command).
     ActivityShot.CodexRows -> ActivityBoard(ToolFixtures.codexTools, null, richCodex = true)
     // S2 + cwd: the sheet title's argument is the path relative to the session's cwd.

@@ -924,6 +924,8 @@ internal fun QueueInterruptButton(
     label: String = QUEUE_INTERRUPT_LABEL,
     description: String = "Interrupt and send — stops the current turn, then sends this message",
     focusRequester: FocusRequester? = null,
+    /** globals.css:7579 `.chat-cost-actions .chat-queue-interrupt` (the Stop panel's keys): padding-inline --space-md, 0.78rem (ta-qem2). */
+    panelKey: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusSm)
@@ -942,15 +944,18 @@ internal fun QueueInterruptButton(
                     contentDescription = if (lock == null) description else "$description, unavailable: $lock"
                 }
                 .testTag(tag)
-                .padding(horizontal = t.css.spaceSm),
+                .padding(horizontal = if (panelKey) t.css.spaceMd else t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.8.dp),
         ) {
             Icon(TetherIcons.CircleStop, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
-            Text(label, color = ink, fontFamily = Manrope, fontSize = 11.84.sp, maxLines = 1)
+            Text(label, color = ink, fontFamily = Manrope, fontSize = if (panelKey) STOP_PANEL_KEY_SP else 11.84.sp, maxLines = 1)
         }
     }
 }
+
+/** 0.78rem: the Stop panel's key text (globals.css:7579). */
+internal val STOP_PANEL_KEY_SP = 12.48.sp
 
 // ---- spec AW.3 (twin of web §4.3 / §4.1f Part B): the Stop panel ----------------------------------------------------
 
@@ -1058,10 +1063,10 @@ internal fun StopPanel(
                     .clickable(onClick = onKeepRunning)
                     .semantics(mergeDescendants = true) { contentDescription = STOP_KEEP_RUNNING_LABEL }
                     .testTag(KEEP_RUNNING_KEY_TAG)
-                    .padding(horizontal = t.css.spaceSm),
+                    .padding(horizontal = t.css.spaceMd),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(STOP_KEEP_RUNNING_LABEL, color = t.ink, fontFamily = Manrope, fontSize = 11.84.sp, maxLines = 1)
+                Text(STOP_KEEP_RUNNING_LABEL, color = t.ink, fontFamily = Manrope, fontSize = STOP_PANEL_KEY_SP, maxLines = 1)
             }
             QueueInterruptButton(
                 onClick = onStop,
@@ -1072,6 +1077,7 @@ internal fun StopPanel(
                 tag = STOP_ANYWAY_KEY_TAG,
                 label = STOP_COMMIT_LABEL,
                 description = STOP_COMMIT_LABEL,
+                panelKey = true,
             )
         }
     }
