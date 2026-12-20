@@ -328,13 +328,13 @@ private const val FileEditCopyTitle = "Tether could not open this file for editi
 @Composable
 private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
     val t = LocalTetherTokens.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     state.name,
                     color = t.white,
@@ -345,19 +345,18 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                 )
                 if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file")
             }
-            Text(
-                metaLine(state),
-                color = t.faint,
-                style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.testTag(FileEditorTags.Meta),
-            )
+            if (state.phase == EditorPhase.Ready) OverflowMenu(state)
+            IconKey(TetherIcons.X, "Close file editor", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
         }
-        if (state.phase == EditorPhase.Ready) {
-            OverflowMenu(state)
-        }
-        IconKey(TetherIcons.X, "Close file editor", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
+        // The meta line has the full width under the name (file-edit-panel.tsx:372), so the caret position is never cut.
+        Text(
+            metaLine(state),
+            color = t.faint,
+            style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag(FileEditorTags.Meta),
+        )
     }
 }
 
