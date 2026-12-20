@@ -305,6 +305,37 @@ class MainShellSelectionModelTest {
         assertTrue("not another server's", stored.forServer("https://other.example:443").lastSeenSessions.isEmpty())
     }
 
+    /** dashboard.tsx:1300 -> reopen() :810 (w105): the boot restore marks seen only when no live session of that conversation is mid-turn or waiting. */
+    private fun restoreMarks(status: String): Boolean {
+        storedState("sessions", remembered = LastOpenedSession("/w", "gone", "h-gone"))
+        runPrefsWrite { prefs.updatePreferences { it.copy(lastSeenSessions = emptyMap(), lastSeenByOrigin = emptyMap()) } }
+        val client = Client()
+        list(client, chat("a", status = status).copy(historyId = "h-gone"))
+        val vm = TetherViewModel(client)
+        compose(vm)
+        client.discovered.value = mapOf("/w" to listOf(HistorySession("h-gone", "claude", "gone", "/w", 1)))
+        rule.waitUntil(5_000) { client.resumed.isNotEmpty() }
+        rule.waitForIdle()
+        if (status == "ready") rule.waitUntil(5_000) { "h-gone" in client.base.seenCalls }
+        rule.waitForIdle()
+        return "h-gone" in client.base.seenCalls
+    }
+
+    @Test
+    fun theBootRestoreOfAConversationMidTurnMarksNothingSeen() {
+        assertEquals(false, restoreMarks("active"))
+    }
+
+    @Test
+    fun theBootRestoreOfAConversationWaitingMarksNothingSeen() {
+        assertEquals(false, restoreMarks("waiting"))
+    }
+
+    @Test
+    fun theBootRestoreOfAReadyConversationMarksItSeen() {
+        assertEquals(true, restoreMarks("ready"))
+    }
+
     @Test
     fun aChatThatLeavesTheListLeavesTheWelcomeAndComesBackAttachedWhenItReturns() {
         storedState("sessions", remembered = null)

@@ -98,7 +98,8 @@ internal fun WebSelectionEffects(
         val hit = vm.bootRestoreStep(sessionsView, histories, remembered) ?: return@LaunchedEffect
         controller.focusWorkspaceFor(hit.cwd, workspaces, current)
         if (vm.resumeHistory(hit)) {
-            controller.markSeen(hit.historyId)
+            // dashboard.tsx:1300 -> reopen() :810 (w105): the restore's mark carries the same guard, no mark while a live session of this conversation is mid-turn or waiting.
+            if (sessions.none { it.historyId == hit.historyId && !com.tether.app.ui.sidebar.seenMarkAllowed(it.status) }) controller.markSeen(hit.historyId)
             onReopened()
         }
     }

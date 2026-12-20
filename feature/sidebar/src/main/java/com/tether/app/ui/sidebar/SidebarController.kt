@@ -292,4 +292,4 @@ class SidebarController(
  * handover-unread.ts:98-100 (w105): whether a seen mark may be written for a session in this status. Never while a turn is
  * running or waiting on the operator: a turn that finishes after the operator looked (or left) must still read New once ready.
  */
-internal fun seenMarkAllowed(status: String?): Boolean = status != "active" && status != "waiting"
+fun seenMarkAllowed(status: String?): Boolean = status != "active" && status != "waiting"

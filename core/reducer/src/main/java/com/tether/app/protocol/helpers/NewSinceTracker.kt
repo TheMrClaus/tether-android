@@ -39,6 +39,8 @@ class NewSinceTracker {
         private set
     private var lastOpened: String? = null
     private var cold: ColdOpen? = null
+    /** dashboard.tsx:1467-1468 (coldLinkSessionIdRef): the cold link is one-shot, spent by the first open. */
+    private var coldArmed = true
     private val snapshots = HashMap<String, RowAtOpen>()
 
     fun update(input: Input): Mark? {
@@ -47,7 +49,8 @@ class NewSinceTracker {
         if (NewSinceDivider.opened(lastOpened, open) && open != null) {
             lastOpened = open
             val row = snapshots[open]
-            cold = if (row == null && input.selectedLive != null) NewSinceDivider.coldOpen(open, input.localMarks, input.selectedLive) else null
+            cold = if (coldArmed && row == null && input.selectedLive != null) NewSinceDivider.coldOpen(open, input.localMarks, input.selectedLive) else null
+            coldArmed = false
             since = NewSinceDivider.markAtOpen(row)
         }
         // 2. :1480-1486: leaving the conversation (another one on screen, not mid-resume of this one) drops its divider.
