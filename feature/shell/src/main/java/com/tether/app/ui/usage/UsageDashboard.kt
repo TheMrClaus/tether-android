@@ -133,13 +133,13 @@ internal class VizPalette(val series: List<Color>, val seq: List<Color>, val gri
             VizPalette(
                 // `--s1: var(--accent)` (usage-dashboard.module.css:21, :66): the primary series is the skin's accent.
                 listOf(t.accent) + listOf(0xd95926, 0x199e70, 0xc98500, 0xd55181, 0x008300, 0x9085e9, 0xe66767).map(::rgb),
-                listOf(Color.White.copy(alpha = 0.05f)) + ramp(t.accent, t.bgPanel),
+                listOf(Color.White.copy(alpha = 0.05f)) + ramp(t.accent, t.css.bgPanel),
                 t.line,
             )
         } else {
             VizPalette(
                 listOf(t.accent) + listOf(0xeb6834, 0x1baf7a, 0xeda100, 0xe87ba4, 0x008300, 0x4a3aa7, 0xe34948).map(::rgb),
-                listOf(Color.Black.copy(alpha = 0.05f)) + ramp(t.accent, t.bgPanel),
+                listOf(Color.Black.copy(alpha = 0.05f)) + ramp(t.accent, t.css.bgPanel),
                 Color.Black.copy(alpha = 0.08f),
             )
         }
