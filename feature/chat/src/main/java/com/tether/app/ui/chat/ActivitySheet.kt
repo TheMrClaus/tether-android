@@ -2,7 +2,11 @@ package com.tether.app.ui.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -19,7 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -152,8 +158,14 @@ private fun ColumnScope.ActivitySheetBody(target: ActivityTarget, flags: ToolRen
         // The words are selectable and copyable here, as the card's were in the transcript (the row itself is a button).
         SelectableRow {
             when (target) {
-                is ActivityTarget.Tool -> ToolBlockView(target.raw, flags)
-                is ActivityTarget.Thinking -> ThinkingSheetBody(target.block.text.orEmpty())
+                is ActivityTarget.Tool -> Column(Modifier.fillMaxWidth()) {
+                    StepCopyRow(target, flags)
+                    ToolBlockView(target.raw, flags)
+                }
+                is ActivityTarget.Thinking -> Column(Modifier.fillMaxWidth()) {
+                    StepCopyRow(target, flags)
+                    ThinkingSheetBody(target.block.text.orEmpty())
+                }
                 is ActivityTarget.Task -> TaskSheetBody(target.task, target.state)
             }
         }
@@ -168,5 +180,37 @@ private fun ThinkingSheetBody(text: String) {
     val blocks = remember(text) { parseMarkdown(text) }
     Box(Modifier.fillMaxWidth().padding(8.dp)) {
         MarkdownBody(blocks, type.chatBody.copy(fontSize = 13.12.sp, lineHeight = 1.6.em), t.muted)
+    }
+}
+
+/**
+ * S1 (step-sheet.tsx:252-258, studio.css:569-574): the copy keys above the card, one polite status for the sheet. The kind's
+ * primary then "Copy output" ([copyActionsFor]); nothing is drawn (no gap) when there are none. The same key as the task sheet's.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun StepCopyRow(target: ActivityTarget, flags: ToolRenderFlags) {
+    val ctx = LocalStepRowContext.current
+    val actions = remember(target, ctx, flags) {
+        val view = target.stepView(ctx) ?: return@remember emptyList()
+        val raw = when (target) {
+            is ActivityTarget.Tool -> target.raw
+            is ActivityTarget.Thinking -> com.tether.app.protocol.tree.JsObj.of("kind" to com.tether.app.protocol.tree.JsStr("thinking"), "text" to com.tether.app.protocol.tree.JsStr(target.block.text.orEmpty()))
+            is ActivityTarget.Task -> return@remember emptyList()
+        }
+        copyActionsFor(raw, view, flags.richCodex, flags.richOpencode)
+    }
+    var announce by remember { androidx.compose.runtime.mutableStateOf("") }
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(1.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite; contentDescription = announce }.testTag("step-copy-status"),
+    )
+    if (actions.isNotEmpty()) {
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            actions.forEach { TaskCopyKey(it, tagPrefix = "step-copy") { result -> announce = result } }
+        }
     }
 }

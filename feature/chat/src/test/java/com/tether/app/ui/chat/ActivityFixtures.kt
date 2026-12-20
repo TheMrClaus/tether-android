@@ -117,7 +117,7 @@ object ActivityFixtures {
 
     /**
      * ACTROW-a: the row kinds the web model adds: a Read with a line range, an Edit with its diffstat, a denied Edit, an Agent
-     * (prose argument, "N steps"), a Grep ("in" meta), a WebFetch, an MCP call, and a long path whose head shrinks first.
+     * (prose argument; no sub-agent thread, so no "N steps" meta: that one is drawn only in the denials board), a Grep ("in" meta), a WebFetch, an MCP call, and a long path whose head shrinks first.
      */
     val kinds: ChatFixtures.Folded by lazy {
         val s = Script()
@@ -131,6 +131,28 @@ object ActivityFixtures {
         s.tool("k6", "mcp__github__create_issue", """{"title":"t"}""", q("ok"))
         s.tool("k7", "Read", """{"file_path":"/w/p/packages/some-long-package-name/src/components/deeply/nested/folder/TheFileName.tsx"}""", q("ok"))
         s.tool("k8", "Agent", """{"description":"Survey every test file for flaky timers","prompt":"p"}""", q("done"))
+        s.foldIn("/w/p")
+    }
+
+    /** G1: a thinking row, then a lone (picture) Read: two ungrouped rows one after the other in one turn. */
+    val singles: ChatFixtures.Folded by lazy {
+        val s = Script()
+        s.start("Where is it?")
+        s.thinking("th1", "Look at the config first.")
+        // a picture-bearing call is never grouped (it stays a bare row with its tile under it)
+        s.tool("r1", "Read", """{"file_path":"/w/p/chart.png"}""", """[{"type":"media_ref","mediaKind":"image","mediaType":"image/png","url":"${ToolFixtures.CHART_URL}","bytes":163}]""")
+        s.message("m1", "Found it.")
+        s.foldIn("/w/p")
+    }
+
+    /** S2 + cwd: the [edit] turn on a session whose cwd is /w/p, so the sheet's title argument is the relative path. */
+    val editRelative: ChatFixtures.Folded by lazy {
+        val s = Script()
+        s.start("Back off between retries.")
+        val old = "export async function retry(fn) {\n  for (let i = 0; i < 3; i++) {\n    try { return await fn(); } catch {}\n  }\n}\n"
+        val new = "export async function retry(fn, delay = 250) {\n  for (let i = 0; i < 3; i++) {\n    try { return await fn(); } catch {}\n    await sleep(delay * 2 ** i);\n  }\n}\n"
+        s.tool("e1", "Edit", """{"file_path":"/w/p/src/retry.ts","old_string":${q(old)},"new_string":${q(new)}}""", q("The file /w/p/src/retry.ts has been updated."))
+        s.message("m1", "Added the backoff.")
         s.foldIn("/w/p")
     }
 

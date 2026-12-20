@@ -486,8 +486,9 @@ private fun ChatTranscriptBody(
         when {
             r.segment != null && r.segment.part != ApprovalPart.Head -> 0.dp
             index + leading == 0 -> 0.dp
-            // ta-a5jl: an activity row abuts the row or the group header above it (the 44 dp rows are the rhythm).
-            r.item.isActivityRow && host.rows.getOrNull(index - 1)?.item.let { it != null && (it.isActivityRow || it is ChatItem.ToolGroup) } -> 0.dp
+            // G1 (studio.css:523 `.is-rows` gap 2px): every item of an OPEN group sits 2 dp under the one above, the first under the summary
+            // too; an ungrouped row takes the turn / scroll gap below (globals.css:4867-4875), like the task row.
+            r.item is ChatItem.Block && r.item.grouped || r.item is ChatItem.Denial && r.item.nested -> StepRowsGap
             // L5b: an anchored task row is a `.chat-turn` child (studio.css:407, gap 1rem); only the residue is a `.chat-scroll` child (:667).
             r.item is ChatItem.Task && !r.item.residue -> spacing.turnGap
             r.item.startsGroup -> spacing.scrollGap
