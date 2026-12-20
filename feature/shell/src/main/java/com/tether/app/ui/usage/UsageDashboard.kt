@@ -131,13 +131,14 @@ internal class VizPalette(val series: List<Color>, val seq: List<Color>, val gri
     companion object {
         fun of(t: TetherTokens): VizPalette = if (t.skin.isDark) {
             VizPalette(
-                listOf(0x3987e5, 0xd95926, 0x199e70, 0xc98500, 0xd55181, 0x008300, 0x9085e9, 0xe66767).map(::rgb),
+                // `--s1: var(--accent)` (usage-dashboard.module.css:21, :66): the primary series is the skin's accent.
+                listOf(t.accent) + listOf(0xd95926, 0x199e70, 0xc98500, 0xd55181, 0x008300, 0x9085e9, 0xe66767).map(::rgb),
                 listOf(Color.White.copy(alpha = 0.04f)) + listOf(0x184f95, 0x256abf, 0x2a78d6, 0x5598e7, 0x86b6ef).map(::rgb),
                 t.line,
             )
         } else {
             VizPalette(
-                listOf(0x2a78d6, 0xeb6834, 0x1baf7a, 0xeda100, 0xe87ba4, 0x008300, 0x4a3aa7, 0xe34948).map(::rgb),
+                listOf(t.accent) + listOf(0xeb6834, 0x1baf7a, 0xeda100, 0xe87ba4, 0x008300, 0x4a3aa7, 0xe34948).map(::rgb),
                 listOf(Color.Black.copy(alpha = 0.04f)) + listOf(0x86b6ef, 0x5598e7, 0x3987e5, 0x256abf, 0x184f95).map(::rgb),
                 Color.Black.copy(alpha = 0.08f),
             )
@@ -174,6 +175,8 @@ fun UsagePage(
     onOpenConsole: () -> Unit,
     modifier: Modifier = Modifier,
     state: UsageDashboardState = remember(origin) { UsageDashboardState() },
+    /** The phone: the range switch rides in the app bar (usage-dashboard.tsx:155 `phoneSlot`), not the page header (:187 `!phone`). */
+    rangeInBar: Boolean = false,
 ) {
     val env = LocalUsageEnv.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -187,12 +190,12 @@ fun UsagePage(
             delay(UsageDashboardModel.POLL_MS)
         }
     }
-    UsageDashboard(state = state, onOpenConsole = onOpenConsole, modifier = modifier)
+    UsageDashboard(state = state, onOpenConsole = onOpenConsole, modifier = modifier, rangeInBar = rangeInBar)
 }
 
 /** The page over [state] (stateless but for each breakdown's "Show all"). */
 @Composable
-fun UsageDashboard(state: UsageDashboardState, onOpenConsole: () -> Unit, modifier: Modifier = Modifier) {
+fun UsageDashboard(state: UsageDashboardState, onOpenConsole: () -> Unit, modifier: Modifier = Modifier, rangeInBar: Boolean = false) {
     val t = LocalTetherTokens.current
     val env = LocalUsageEnv.current
     BoxWithConstraints(modifier.fillMaxSize().cssSurface(androidx.compose.ui.graphics.RectangleShape, t.mineral).testTag(UsageTags.Page)) {
@@ -216,8 +219,8 @@ fun UsageDashboard(state: UsageDashboardState, onOpenConsole: () -> Unit, modifi
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 1560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                Header(state, layout)
-                Text(
+                Header(state, layout, rangeInBar)
+                if (!layout.compact) Text(
                     UsageDashboardModel.syncState(state, env),
                     color = t.muted,
                     style = px(LocalTetherTypography.current.ui, 12f, 400),
@@ -240,7 +243,8 @@ fun UsageDashboard(state: UsageDashboardState, onOpenConsole: () -> Unit, modifi
 }
 
 @Composable
-private fun Header(state: UsageDashboardState, layout: UsageLayout) {
+private fun Header(state: UsageDashboardState, layout: UsageLayout, rangeInBar: Boolean) {
+    val env = LocalUsageEnv.current
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     // `.header`: wraps; Studio aligns flex-start; ≤ 1100 the actions take a full row of their own.
@@ -253,26 +257,30 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout) {
         verticalArrangement = Arrangement.spacedBy(if (layout.compact) 20.dp else 24.dp),
     ) {
         if (layout.compact) {
-            // m04: the title and "N sess · M turns" on one line (they wrap apart when the type is large).
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.Bottom,
-            ) {
+            // usage-dashboard.module.css:226-233 (phone): `.header` is nowrap, the heading (flex 1) holds the 1.5rem title and the mono
+            // 0.75rem subtitle ("111 sessions · 453 turns", then the sync state, wrapping at a 0.75rem column gap); the refresh key sits at its right.
+            Column(Modifier.weight(1f, fill = true).widthIn(min = 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "Usage analytics",
                     color = t.white,
-                    style = px(type.ui, 26f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
+                    style = px(type.ui, 24f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
                     modifier = Modifier.semantics { heading() },
                 )
-                Text(
-                    UsageDashboardModel.subtitle(state.data, short = true),
-                    color = t.muted,
-                    maxLines = 1,
-                    style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
-                    modifier = Modifier.testTag(UsageTags.Subtitle),
-                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        UsageDashboardModel.subtitle(state.data),
+                        color = t.muted,
+                        style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
+                        modifier = Modifier.testTag(UsageTags.Subtitle),
+                    )
+                    val sync = UsageDashboardModel.syncState(state, env)
+                    if (sync.isNotEmpty()) Text(
+                        sync,
+                        color = t.muted,
+                        style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(UsageTags.SyncState),
+                    )
+                }
             }
         } else Column(Modifier.weight(1f, fill = layout.medium).widthIn(min = 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.4.dp)) {
@@ -296,7 +304,7 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (layout.compact) 8.dp else 10.dp),
         ) {
-            RangeGroup(state.range, layout, onSelect = state::selectRange)
+            if (!rangeInBar) RangeGroup(state.range, layout, onSelect = state::selectRange)
             PageKey(
                 onClick = state::refreshNow,
                 icon = TetherIcons.RefreshCw,
@@ -307,18 +315,24 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout) {
     }
 }
 
+/** The range switch as the phone bar's slot (usage-dashboard.tsx:128-135 `rangeSwitch`, the compact keys). */
+@Composable
+fun UsageRangeSwitch(state: UsageDashboardState) {
+    RangeGroup(state.range, UsageLayout(compact = true, medium = true), onSelect = state::selectRange)
+}
+
 /** `.range` (role="group" "Time range"): the three keys on `--slate`, the active one raised and pressed. */
 @Composable
-private fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (UsageRange) -> Unit) {
+internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (UsageRange) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
         Modifier
             .cssSurface(RoundedCornerShape(9.dp), t.slate)
-            .padding(3.dp)
+            .padding(if (layout.compact) 1.dp else 3.dp)
             .semantics { paneTitle = "Time range" }
             .testTag(UsageTags.Range),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (layout.compact) 2.dp else 3.dp),
     ) {
         UsageRange.entries.forEach { r ->
             val active = r == current
@@ -646,7 +660,8 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(x.label, color = if (active) t.violetStrong else t.muted, maxLines = 1, style = px(type.mono, 12f, if (active) 700 else 400))
+                    // `.tabBtn` (usage-dashboard.module.css:246): `600 0.8125rem var(--font-ui)`, sans, one weight.
+                    Text(x.label, color = if (active) t.violetStrong else t.muted, maxLines = 1, style = px(type.ui, 13f, 600))
                 }
             }
         }

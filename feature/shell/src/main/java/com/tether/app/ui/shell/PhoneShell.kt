@@ -33,6 +33,7 @@ import com.tether.app.ui.theme.rememberLiquidGlassLensRegistry
 object ShellTags {
     const val Shell = "shell"
     const val Topbar = "shell-topbar"
+    const val PhoneSlot = "shell-topbar-phone-slot"
     const val LinkBanner = "shell-link-banner"
     const val FreshnessChip = "shell-freshness"
     const val StatusPill = "shell-status-pill"
@@ -181,6 +182,8 @@ fun PhoneShell(
     showRail: Boolean = true,
     /** The workspace name the session bar's status line prints (dashboard.tsx: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */
     sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(it.cwd) },
+    /** The bar's page slot (topbar.tsx `phoneSlot`): the Usage range switch. */
+    phoneSlot: (@Composable () -> Unit)? = null,
 ) {
     RecompositionProbe("PhoneShell")
     val t = LocalTetherTokens.current
@@ -242,7 +245,7 @@ fun PhoneShell(
                 )
             }
             ProvideLiquidGlassLensRegistry(lensRegistry) {
-                TetherTopbar(actions = barActions, state = topbarState, onToggleMenu = state::toggleMenu, session = sessionBar, linksFocus = state.linksKeyFocus)
+                TetherTopbar(actions = barActions, state = topbarState, onToggleMenu = state::toggleMenu, session = sessionBar, linksFocus = state.linksKeyFocus, phoneSlot = phoneSlot)
             }
             // T13.2: the link banner, under the topbar (never a modal).
             LocalShellFreshness.current.banner?.let { com.tether.app.ui.components.ConnectionBanner(it, Modifier.testTag(ShellTags.LinkBanner)) }

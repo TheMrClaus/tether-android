@@ -253,6 +253,8 @@ fun TetherTopbar(
     session: PhoneSessionBar? = null,
     /** dashboard.tsx:1734-1737: focus returns to the phone `⋯` key after the Hand over dialog closes. */
     linksFocus: androidx.compose.ui.focus.FocusRequester? = null,
+    /** topbar.tsx:383 `phoneSlot`: a page's own control (the Usage range switch) between the brand and the actions, on the phone bar only. */
+    phoneSlot: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTetherTokens.current
     val wide = state.wide
@@ -340,6 +342,8 @@ fun TetherTopbar(
                     )
                 }
             }
+            // topbar.module.css:539-541: the slot keeps its size, the brand yields first.
+            if (!wide && session == null && phoneSlot != null) Box(Modifier.testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 // `.actions { gap: 0.5rem }`; narrow `0.15rem`.

@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -1139,19 +1142,6 @@ private fun ActivityPanel(
                 )
                 Text(if (live) "Live" else "Paused", style = css(type.ui, 0.82f, 600), color = ink)
             }
-            Spacer(Modifier.weight(1f))
-            // m03: "Event log →" in the header (was "Open event log" in the footer row).
-            Row(
-                Modifier
-                    .heightIn(min = TetherDimens.touchTargetDp)
-                    .clickable(role = Role.Button, onClick = onOpenEventLog)
-                    .testTag(OverviewTags.EventLog),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text("Event log", style = css(type.ui, 0.86f, 650), color = t.violet)
-                Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(14.dp))
-            }
         }
         if (activity.isEmpty()) {
             PanelEmpty(Lucide.MessageSquareText, activitySince?.let { "No activity since ${OverviewFormat.clock(it)}." } ?: "No activity yet.")
@@ -1163,13 +1153,37 @@ private fun ActivityPanel(
                 }
             }
         }
-        activitySince?.let {
-            Text(
-                "Activity since ${OverviewFormat.clock(it)} (server start)",
-                style = css(type.ui, 0.75f, 400),
-                color = t.faint,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+        // overview-panels.tsx:165-170 `.activityFoot` (overview.module.css:838-849): a 1px --line top rule, 0.5rem above and 0.25rem
+        // padding, the link at the start and the note at the end, wrapping on a 0.5rem gap.
+        FlowRow(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
+                .padding(top = 1.dp + 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .heightIn(min = TetherDimens.touchTargetDp)
+                    .widthIn(min = TetherDimens.touchTargetDp)
+                    .clickable(role = Role.Button, onClick = onOpenEventLog)
+                    .testTag(OverviewTags.EventLog),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.4.dp),
+            ) {
+                Text("Open event log", style = css(type.ui, 0.86f, 650), color = t.violet)
+                Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(14.dp))
+            }
+            activitySince?.let {
+                Text(
+                    "Activity since ${OverviewFormat.clock(it)} (server start)",
+                    style = css(type.ui, 0.75f, 400),
+                    color = t.faint,
+                )
+            }
         }
     }
 }
