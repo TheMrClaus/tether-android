@@ -131,6 +131,7 @@ object FileEditorTags {
     const val Screen = "file-editor"
     const val Back = "file-editor-back"
     const val Edited = "file-editor-edited"
+    const val EditedDot = "file-editor-edited-dot"
     const val Meta = "file-editor-meta"
     const val Status = "file-editor-status"
     const val Loading = "file-editor-loading"
@@ -342,7 +343,7 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
-                if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file")
+                if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file", quiet = true)
             }
             IconKey(TetherIcons.X, "Close file editor", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
         }
@@ -359,7 +360,8 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
 }
 
 @Composable
-private fun EditedLabel(text: String) {
+/** The status chip; [quiet] is the web's .is-plain (studio.css:929-930): no dot, muted text (file-edit-panel.tsx:374). */
+private fun EditedLabel(text: String, quiet: Boolean = false) {
     val t = LocalTetherTokens.current
     Row(
         Modifier
@@ -370,8 +372,8 @@ private fun EditedLabel(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(6.dp).background(t.white, CircleShape))
-        Text(text, color = t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(600)))
+        if (!quiet) Box(Modifier.size(6.dp).background(t.white, CircleShape).testTag(FileEditorTags.EditedDot))
+        Text(text, color = if (quiet) t.muted else t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(600)))
     }
 }
 
@@ -534,7 +536,7 @@ private fun BlockRow(
                 // The selection wash of a range that spans blocks: drawn in every block it touches.
                 val l = layout
                 // D3-29 (file-editor.tsx 60/63): the active line's band spans the gutter cell and the text.
-                if (l != null && caretHere && text.isNotEmpty()) {
+                if (l != null && caretHere) {
                     val row = l.getLineForOffset((doc.focus - start).coerceIn(0, shownLength))
                     drawRect(t.tintSm, Offset(0f, l.getLineTop(row)), Size(size.width, l.getLineBottom(row) - l.getLineTop(row)))
                 }
@@ -605,7 +607,7 @@ private fun BlockRow(
             decorationBox = { inner ->
                 Box {
                     if (state.isNew && doc.length == 0) {
-                        Text("Start typing. Enter adds a new line.", color = t.faint, style = style)
+                        Text("Start typing. Enter adds a new line.", color = t.faint, style = style.copy(fontFamily = LocalTetherTypography.current.ui))
                     }
                     inner()
                 }

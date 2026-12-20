@@ -160,6 +160,8 @@ class FileEditorScreenRowsTest {
         val state = FileEditorState(files, path, "app.yaml", 0L, CoroutineScope(Dispatchers.Unconfined), isNew = true).also { it.open() }
         show(state)
         rule.onNodeWithText("New file").assertIsDisplayed()
+        // The web's quiet chip (file-edit-panel.tsx:374, .is-plain): no dot.
+        rule.onNodeWithTag(FileEditorTags.EditedDot, useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Created app.yaml · nothing to save yet").assertIsDisplayed()
         rule.onNodeWithText("Start typing. Enter adds a new line.").assertIsDisplayed()
     }
