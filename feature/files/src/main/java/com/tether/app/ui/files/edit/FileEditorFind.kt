@@ -109,9 +109,6 @@ object FindTags {
 
 object FileEditorMoreTags {
     const val Find = "file-editor-find-open"
-    const val MenuFind = "file-editor-menu-find"
-    const val MenuGoToLine = "file-editor-menu-go-to-line"
-    const val MenuLineNumbers = "file-editor-menu-line-numbers"
     const val KeyFind = "file-editor-key-find"
     const val Frame = "file-editor-frame"
     const val GoToLine = "file-editor-go-to-line"
@@ -315,7 +312,7 @@ private fun TextKey(label: String, onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
-/** Overflow > Go to line…: title `Go to line`, field `Line number`, button `Go`. */
+/** Ctrl+Alt+G (the web's hardware-keyboard gotoLine): title `Go to line`, field `Line number`, button `Go`. */
 @Composable
 internal fun GoToLinePrompt(state: FileEditorState, value: String, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current

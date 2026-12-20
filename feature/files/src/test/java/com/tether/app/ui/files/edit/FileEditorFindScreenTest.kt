@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,21 +76,16 @@ class FileEditorFindScreenTest {
 
     private fun bigLog(lines: Int) = buildString { for (i in 1..lines) append("14:02:").append(i % 60).append(" INFO job ").append(i).append('\n') }
 
-    @Test fun theTopBarOverflowAndKeysAllOpenFind() {
+    @Test fun theKeyBarOpensFindAndTheTopBarHasNoOverflow() {
         val state = editor()
         show(state, showKeys = true)
+        rule.onNodeWithContentDescription("More actions").assertDoesNotExist()
         rule.onNodeWithTag(FileEditorMoreTags.KeyFind).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FindTags.Bar).assertIsDisplayed()
         rule.onNodeWithTag(FindTags.Close).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FindTags.Bar).assertDoesNotExist()
-        rule.onNodeWithTag(FileEditorSheetTags.Overflow).performClick()
-        rule.onNodeWithTag(FileEditorMoreTags.MenuFind).performClick()
-        rule.waitForIdle()
-        rule.onNodeWithTag(FindTags.Bar).assertIsDisplayed()
-        rule.onNodeWithTag(FindTags.Close).performClick()
-        rule.waitForIdle()
         rule.onNodeWithTag(FileEditorMoreTags.KeyFind).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FindTags.Bar).assertIsDisplayed()
@@ -139,11 +138,16 @@ class FileEditorFindScreenTest {
         assertEquals("beta", state.document!!.selectedText())
     }
 
-    @Test fun goToLineIsInTheOverflowAndLandsOnTheLine() {
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun goToLineIsTheHardwareShortcutCtrlAltGAndLandsOnTheLine() {
         val state = editor(bigLog(120))
         show(state)
-        rule.onNodeWithTag(FileEditorSheetTags.Overflow).performClick()
-        rule.onNodeWithTag(FileEditorMoreTags.MenuGoToLine).performClick()
+        rule.onNodeWithTag(FileEditorTags.block(0)).performClick()
+        // Ctrl+G alone is not the web's binding (Mod-Alt-g, file-editor.tsx:140 searchKeymap).
+        rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.CtrlLeft); keyDown(Key.G); keyUp(Key.G); keyUp(Key.CtrlLeft) }
+        rule.waitForIdle()
+        assertEquals(null, state.goToLine)
+        rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.CtrlLeft); keyDown(Key.AltLeft); keyDown(Key.G); keyUp(Key.G); keyUp(Key.AltLeft); keyUp(Key.CtrlLeft) }
         rule.waitForIdle()
         rule.onNodeWithText("Go to line").assertIsDisplayed()
         rule.onNodeWithText("Line number").assertIsDisplayed()
@@ -155,15 +159,12 @@ class FileEditorFindScreenTest {
         assertEquals(56, state.document!!.lineOf(state.document!!.focus))
     }
 
-    @Test fun lineNumbersAreOnByDefaultAndTheOverflowTurnsThemOff() {
+    @Test fun lineNumbersAreAlwaysOnAndThereIsNoToggle() {
         val state = editor()
         show(state)
         rule.onNodeWithTag(FileEditorMoreTags.gutter(0)).assertExists()
-        rule.onNodeWithTag(FileEditorSheetTags.Overflow).performClick()
-        rule.onNodeWithTag(FileEditorMoreTags.MenuLineNumbers).performClick()
-        rule.waitForIdle()
-        assertFalse(state.lineNumbers)
-        rule.onNodeWithTag(FileEditorMoreTags.gutter(0)).assertDoesNotExist()
+        rule.onNodeWithText("Line numbers").assertDoesNotExist()
+        rule.onNodeWithContentDescription("More actions").assertDoesNotExist()
     }
 
     @Test fun theThumbShowsOnlyOnAFileTallerThanTenScreens() {
