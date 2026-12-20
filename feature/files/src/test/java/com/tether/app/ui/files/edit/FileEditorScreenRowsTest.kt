@@ -126,6 +126,28 @@ class FileEditorScreenRowsTest {
         assertEquals("xa: 1\nb: 2\n", state.document!!.text())
     }
 
+    @Test fun aSaveErrorBandOffersSaveACopyWhichOpensTheNamePrompt() {
+        val files = FakeFiles().apply { editSaves += EditSave.Error("The disk is full.") }
+        val state = editor(files = files).also { it.type() }
+        show(state)
+        rule.onNodeWithTag(FileEditorTags.Save).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FileEditorSheetTags.SaveCopy).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FileEditorSheetTags.NamePrompt).assertIsDisplayed()
+        rule.onNodeWithText("Save copy").assertIsDisplayed()
+    }
+
+    @Test fun aDeletedFileBandOffersChooseAndTheSheetOffersSaveToTheSamePathAndSaveACopy() {
+        val files = FakeFiles().apply { editSaves += EditSave.Gone("gone") }
+        val state = editor(files = files).also { it.type() }
+        show(state)
+        rule.onNodeWithTag(FileEditorTags.Save).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FileEditorSheetTags.SaveToSamePath).assertIsDisplayed()
+        rule.onNodeWithTag(FileEditorSheetTags.SaveCopy).assertIsDisplayed()
+    }
+
     @Test fun theHeaderHasNoOverflowAndNoMenuActionsAtRest() {
         show(editor())
         rule.onNodeWithContentDescription("More actions").assertDoesNotExist()
