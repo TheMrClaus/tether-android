@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -58,6 +59,11 @@ class FileEditorP3Test {
         show(editor("export function main() {\n  return 1;\n}\n"))
         rule.onNodeWithTag(FileEditorTags.Keys).assertIsDisplayed()
         for (k in listOf("Tab", "Outdent", "Undo", "Redo", "Find")) rule.onNodeWithText(k).assertIsDisplayed()
+    }
+
+    @Test fun undoAndRedoAreEnabledOnAFreshlyOpenedFileLikeTheWeb() {
+        show(editor("a\n"))
+        for (k in listOf("Tab", "Outdent", "Undo", "Redo", "Find")) rule.onNodeWithText(k).assertIsEnabled()
     }
 
     @Test fun aCleanFileSaysNoChanges() {

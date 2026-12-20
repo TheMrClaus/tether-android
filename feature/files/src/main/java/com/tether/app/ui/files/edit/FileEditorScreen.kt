@@ -767,14 +767,13 @@ internal var editDebounceMs = 120L
 @Composable
 private fun KeysRow(state: FileEditorState) {
     val t = LocalTetherTokens.current
-    val doc = state.document
     Column(Modifier.fillMaxWidth().background(t.css.bgPanel).testTag(FileEditorTags.Keys)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             EditKey("Tab", true, Modifier.weight(1f), state::indent)
             EditKey("Outdent", true, Modifier.weight(1f), state::outdent)
-            EditKey("Undo", doc?.canUndo == true, Modifier.weight(1f), state::undo)
-            EditKey("Redo", doc?.canRedo == true, Modifier.weight(1f), state::redo)
+            EditKey("Undo", true, Modifier.weight(1f), state::undo)
+            EditKey("Redo", true, Modifier.weight(1f), state::redo)
             EditKey("Find", true, Modifier.weight(1f).testTag(FileEditorMoreTags.KeyFind), state.find::open)
         }
     }
