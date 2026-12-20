@@ -247,42 +247,23 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout, rangeInBar: 
     val env = LocalUsageEnv.current
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    if (layout.compact) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            CompactHeading(state, Modifier.weight(1f))
+            HeaderActions(state, layout, rangeInBar)
+        }
+        return
+    }
     // `.header`: wraps; Studio aligns flex-start; ≤ 1100 the actions take a full row of their own.
     FlowRow(
         Modifier
             .fillMaxWidth()
             .drawBehind { drawRect(t.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
-            .padding(bottom = 1.dp + if (layout.compact) 24.dp else 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (layout.compact) 20.dp else 24.dp),
-        verticalArrangement = Arrangement.spacedBy(if (layout.compact) 20.dp else 24.dp),
+            .padding(bottom = 1.dp + 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        if (layout.compact) {
-            // usage-dashboard.module.css:226-233 (phone): `.header` is nowrap, the heading (flex 1) holds the 1.5rem title and the mono
-            // 0.75rem subtitle ("111 sessions · 453 turns", then the sync state, wrapping at a 0.75rem column gap); the refresh key sits at its right.
-            Column(Modifier.weight(1f, fill = true).widthIn(min = 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Usage analytics",
-                    color = t.white,
-                    style = px(type.ui, 24f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
-                    modifier = Modifier.semantics { heading() },
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        UsageDashboardModel.subtitle(state.data),
-                        color = t.muted,
-                        style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
-                        modifier = Modifier.testTag(UsageTags.Subtitle),
-                    )
-                    val sync = UsageDashboardModel.syncState(state, env)
-                    if (sync.isNotEmpty()) Text(
-                        sync,
-                        color = t.muted,
-                        style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(UsageTags.SyncState),
-                    )
-                }
-            }
-        } else Column(Modifier.weight(1f, fill = layout.medium).widthIn(min = 0.dp)) {
+        Column(Modifier.weight(1f, fill = layout.medium).widthIn(min = 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.4.dp)) {
                 Icon(TetherIcons.ChartColumn, contentDescription = null, tint = t.violetStrong, modifier = Modifier.size(22.dp))
                 Text(
@@ -299,19 +280,55 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout, rangeInBar: 
                 modifier = Modifier.padding(top = 10.dp).widthIn(max = 520.dp),
             )
         }
-        Row(
-            Modifier.then(if (layout.medium) Modifier.fillMaxWidth() else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (layout.compact) 8.dp else 10.dp),
-        ) {
-            if (!rangeInBar) RangeGroup(state.range, layout, onSelect = state::selectRange)
-            PageKey(
-                onClick = state::refreshNow,
-                icon = TetherIcons.RefreshCw,
-                contentDescription = "Refresh usage",
-                modifier = Modifier.testTag(UsageTags.Refresh),
+        HeaderActions(state, layout, rangeInBar)
+    }
+}
+
+/** The phone heading (usage-dashboard.module.css:226-233): `.header` is nowrap, this column (flex 1) holds the 1.5rem title and the mono 0.75rem subtitle; the refresh key sits at its right. */
+@Composable
+private fun CompactHeading(state: UsageDashboardState, modifier: Modifier) {
+    val env = LocalUsageEnv.current
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Column(modifier.widthIn(min = 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            "Usage analytics",
+            color = t.white,
+            style = px(type.ui, 24f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                UsageDashboardModel.subtitle(state.data),
+                color = t.muted,
+                style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
+                modifier = Modifier.testTag(UsageTags.Subtitle),
+            )
+            val sync = UsageDashboardModel.syncState(state, env)
+            if (sync.isNotEmpty()) Text(
+                sync,
+                color = t.muted,
+                style = px(type.mono, 12f, 400, lineHeight = 1.7f).tabularNums(),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(UsageTags.SyncState),
             )
         }
+    }
+}
+
+@Composable
+private fun HeaderActions(state: UsageDashboardState, layout: UsageLayout, rangeInBar: Boolean) {
+    Row(
+        Modifier.then(if (layout.medium && !layout.compact) Modifier.fillMaxWidth() else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (layout.compact) 8.dp else 10.dp),
+    ) {
+        if (!rangeInBar) RangeGroup(state.range, layout, onSelect = state::selectRange)
+        PageKey(
+            onClick = state::refreshNow,
+            icon = TetherIcons.RefreshCw,
+            contentDescription = "Refresh usage",
+            modifier = Modifier.testTag(UsageTags.Refresh),
+        )
     }
 }
 
