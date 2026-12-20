@@ -307,10 +307,10 @@ class OfficeMotionTest {
         rule.waitForIdle()
         val first = OfficePopoverProbe.anchor
         assertNotNull(first)
-        rule.onNodeWithTag(OfficeTags.Viewport).performTouchInput { swipeLeft(startX = right - 100f, endX = right - 250f, durationMillis = 100) }
+        rule.onNodeWithTag(OfficeTags.Viewport).performTouchInput { swipeLeft(startX = centerX, endX = centerX - 90f, durationMillis = 100) }
         settle()
-        if (popoverCount() == 1) assertNotEquals("re-placed under the hit's new position", first, OfficePopoverProbe.anchor)
-        assertTrue("the hit moved", OfficePopoverProbe.anchor != first || popoverCount() == 0)
+        assertEquals("the hit is still in view, so the popover stays", 1, popoverCount())
+        assertNotEquals("re-placed under the hit's new position", first, OfficePopoverProbe.anchor)
     }
 
     // Plant: no close when the hit leaves the visible area -> the popover floats over other UI -> red (popoverFollow "close").
