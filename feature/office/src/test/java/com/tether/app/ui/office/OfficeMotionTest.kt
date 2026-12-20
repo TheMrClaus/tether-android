@@ -58,7 +58,7 @@ class OfficeMotionTest {
     private val dens get() = ctx.resources.displayMetrics.density
     private val art by lazy { OfficeFixture.art(ctx) }
 
-    private class Probe { val zoom = ArrayList<Int>(); var backs = 0 }
+    private class Probe { val zoom = ArrayList<Int>(); var backs = 0; val opened = ArrayList<String>() }
 
     private var scene by mutableStateOf<OfficeScene?>(null)
     private var shownStill = true
@@ -80,7 +80,7 @@ class OfficeMotionTest {
                     val im = androidx.compose.ui.platform.LocalInputModeManager.current
                     androidx.compose.runtime.SideEffect { focusManager = fm; if (keyboardMode) im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
                     OfficeScreen(
-                        sc?.harnessLabel, sc?.workspaceView ?: false, sc, art, false, { probe.backs++ },
+                        sc?.harnessLabel, sc?.workspaceView ?: false, sc, art, false, { probe.backs++ }, onOpenHarness = { _, from -> probe.opened.add(from) },
                         onZoom = { z ->
                             probe.zoom.add(z)
                             if (follow) scene = OfficeSceneModel().build(OfficeFixture.input(cards, search.replace(Regex("&?zoom=\\d"), "") + "&zoom=$z", total = total, still = still), art.sprites.set)
@@ -336,12 +336,15 @@ class OfficeMotionTest {
     // Web: one <a data-entry> = one tab stop (office-view.tsx:741-756).
     @Test fun aPlateEntryIsOneKeyboardTabStop() {
         keyboardMode = true
-        show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
+        val probe = show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
         settle()
         rule.onNodeWithTag(OfficeTags.plateTap("harness:codex")).assertIsFocused()
         rule.runOnIdle { focusManager!!.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }
         rule.waitForIdle()
-        rule.onNodeWithTag(OfficeTags.plateTap("harness:codex")).assertIsNotFocused()
+        // Enter acts on whatever holds the focus now: a second stop inside the codex plate would open codex again.
+        rule.onNodeWithTag(OfficeTags.Root).performKeyInput { pressKey(Key.Enter) }
+        rule.waitForIdle()
+        assertTrue("the next Tab left the codex plate: ${probe.opened}", probe.opened.none { it == "harness:codex" })
     }
 
     // Plant: no ring/label when focused -> red (office.module.css:97-117 .plateLink:focus-visible, .entryLabel).
