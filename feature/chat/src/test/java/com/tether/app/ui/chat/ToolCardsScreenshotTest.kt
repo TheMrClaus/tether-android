@@ -124,6 +124,8 @@ fun ComposeContentTestRule.snapTools(shot: ToolShot, skin: TetherSkin, name: Str
     mainClock.autoAdvance = true
     when (shot) {
         ToolShot.ToolsOpen -> {
+            // ACTROW-b G1: the rows below the group no longer abut it, so on a short well its header may start off screen.
+            onNodeWithTag("chat-transcript").performScrollToNode(hasTestTag("tool-activity-group"))
             onNodeWithTag("tool-activity-group").performClick()
             waitForIdle()
             onNodeWithTag("chat-transcript").performTouchInput { swipeDown() }
