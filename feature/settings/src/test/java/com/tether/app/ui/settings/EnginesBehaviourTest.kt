@@ -163,9 +163,11 @@ class EnginesBehaviourTest {
 
         select(EngineCard.Codex)
         val all = texts()
-        for (text in listOf("Dedicated credential home", "CLI binary name or path", "Enable Codex", "Codex command")) {
+        for (text in listOf("Dedicated credential home", "CLI binary name or path", "Codex enabled", "Codex command")) {
             assertTrue(text, all.contains(text))
         }
+        // D3-46 (settings-dialog.tsx:2750-2764): the switch key carries the visible "Enabled" label.
+        assertTrue("Enabled", all.contains(ENGINE_TOGGLE_LABEL))
         assertTrue(all.any { it.startsWith("Not the same as Claude account sync above") && it.contains("TETHER_CLAUDE_HOME") })
         tag(EngineTags.switch(EngineCard.Codex)).assertIsOn()
         assertEquals("codex", editable(ServerSetting.CodexCommand))

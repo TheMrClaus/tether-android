@@ -97,7 +97,7 @@ class RuntimeDeskBehaviourTest {
         compose.waitUntil(5_000) { state.draft != null }
 
         compose.onNodeWithText("Engines").performClick()
-        val waiting = hasText("Waiting for runtime status")
+        val waiting = hasText("Scanning…")
         compose.onNode(hasText("Claude Code") and hasClickAction()).assert(waiting)
         compose.onNode(hasText("Antigravity") and hasClickAction()).assert(waiting)
 

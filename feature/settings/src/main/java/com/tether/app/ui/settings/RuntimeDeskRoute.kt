@@ -21,7 +21,7 @@ object RuntimeDeskDestinations {
         RuntimeDeskNavItem(Accounts, "Accounts", "Connect provider accounts; sync and review limits and balances", icon = TetherIcons.UserRound, group = "Run agents"),
         RuntimeDeskNavItem(SessionsRouting, "Sessions & routing", "Control metadata, lifecycle, session defaults, and contextual providers", icon = TetherIcons.GitBranch, group = "Run agents"),
         RuntimeDeskNavItem(HostsNodes, "Hosts & nodes", "Add, probe, and remove nodes; check status, versions, and credentials", icon = TetherIcons.Network, group = "Manage infrastructure"),
-        RuntimeDeskNavItem(ServerIntegrations, "Server & integrations", "Configure network, authentication, storage, and GitHub", icon = TetherIcons.ServerCog, group = "Manage infrastructure"),
+        RuntimeDeskNavItem(ServerIntegrations, "Server & integrations", "Network, auth, storage, GitHub", icon = TetherIcons.ServerCog, group = "Manage infrastructure"),
     )
 
     fun hasEntities(destination: String): Boolean = destination == Engines || destination == Accounts

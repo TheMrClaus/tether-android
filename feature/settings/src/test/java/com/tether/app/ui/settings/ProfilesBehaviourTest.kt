@@ -200,8 +200,8 @@ class ProfilesBehaviourTest {
         show()
         val all = texts()
         val order = listOf(
-            ProfileRows.TITLE, "Gemini CLI", "Label", "ID", "Extends", "Command", "Home", "Env", "Drop env prefixes", "Disallowed tools", "Order",
-            "Verified through", "Models", "Additional models", "Remove profile", "Claude Code (work)", "Z.AI GLM", ProfileRows.ADD,
+            ProfileRows.TITLE, "Gemini CLI", "Profile name", "Profile ID", "Engine", "Command and arguments", "Home directory", "Environment variable name/value", "Removed environment prefixes", "Blocked tools", "Sort order",
+            "Verified through version", "Models", "Additional models", "Remove profile", "Claude Code (work)", "Z.AI GLM", ProfileRows.ADD,
         )
         val at = order.map { text -> all.indexOf(text).also { assertTrue("$text missing", it >= 0) } }
         assertEquals(at.sorted(), at)

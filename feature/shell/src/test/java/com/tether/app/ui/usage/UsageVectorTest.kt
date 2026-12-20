@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -176,6 +179,30 @@ class UsageVectorTest {
         rule.onNodeWithTag(AccountsTags.Subtitle).assertExists()
         rule.onNodeWithText("Accounts & reset grants across engines").assertExists()
         rule.onNodeWithText("Refresh").assertExists()
+        rule.onNodeWithTag(AccountsTags.Refresh).performClick()
+        advance()
+        assertEquals("all", source.of("accounts").last().a)
+    }
+
+    /** D3-55, usage-accounts-dialog.tsx:855-882: with the phone bar's slot the Refresh key is in the bar and the subtitle row holds only the subtitle. */
+    @Test fun onAPhoneTheRefreshKeySitsInTheTitleBarNotOnTheSubtitleRow() {
+        val source = FakeUsageSource()
+        val slot = com.tether.app.ui.settings.RuntimeDeskBarSlot()
+        setUp {
+            val scope = rememberCoroutineScope()
+            val state = remember { UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }) }
+            LaunchedEffect(state) { state.refresh() }
+            CompositionLocalProvider(com.tether.app.ui.settings.LocalRuntimeDeskBarSlot provides slot) {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.foundation.layout.Box(Modifier.testTag("bar")) { slot.content?.invoke() }
+                    UsageAccountsContent(state, onUseCredit = {}, onUseGrant = {}, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+                }
+            }
+        }
+        advance()
+        rule.onNodeWithTag(AccountsTags.Subtitle).assertExists()
+        rule.onAllNodesWithTag(AccountsTags.Refresh).assertCountEquals(1)
+        rule.onNode(hasTestTag(AccountsTags.Refresh) and hasAnyAncestor(hasTestTag("bar"))).assertExists()
         rule.onNodeWithTag(AccountsTags.Refresh).performClick()
         advance()
         assertEquals("all", source.of("accounts").last().a)

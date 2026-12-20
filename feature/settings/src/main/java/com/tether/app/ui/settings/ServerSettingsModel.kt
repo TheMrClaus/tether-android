@@ -129,11 +129,10 @@ object AdvancedRows {
     const val LIFECYCLE = "Session lifecycle"
     const val LIFECYCLE_CAPTION = "Warm-session persistence, eviction, and background-task handling."
     val claudePersistent = ServerRow(ServerSetting.ClaudePersistent, "Persistent mode", "Keep Claude sessions warm between turns (enables background tasks)", "Keeps Claude SDK processes alive between turns so background tasks can continue running. When off, each turn cold-starts a new process. Requires restart.")
-    val claudeTaskTelemetry = ServerRow(ServerSetting.ClaudeTaskTelemetry, "Task telemetry", "Wait for background tasks before evicting idle sessions", "Uses the SDK's background_tasks_changed signal to detect pending background work before evicting a session. Prevents premature eviction when tasks are still running. Requires restart.")
+    val claudeTaskTelemetry = ServerRow(ServerSetting.ClaudeTaskTelemetry, "Task telemetry", "Count background tasks from Claude's own task signal", "Uses Claude's background_tasks_changed signal as the count of running background tasks (what Stop reports and what a restart remembers). Idle sessions are never evicted while Claude reports work running, whether this is on or off. Requires restart.")
     val warmMaxSessions = ServerRow(ServerSetting.WarmMaxSessions, "Max warm sessions", "Cap on concurrent warm sessions", "How many Claude sessions can stay warm simultaneously. When the cap is reached, the oldest idle session is evicted. Applies immediately. Default: 8.", "8")
     val maxConcurrentTurns = ServerRow(ServerSetting.MaxConcurrentTurns, "Max concurrent turns", "Cap on simultaneous turns across all sessions (0 = unlimited)", "The maximum number of turns that can run at once across ALL sessions. 0 (the default) = unlimited — Tether never refuses or delays a turn because other sessions are mid-flight. Set a positive number to cap simultaneous turns; when the cap is reached new sends are rejected and queued continuations wait for a slot. Applies immediately. Default: 0 (unlimited).", "0")
     val warmIdleEvictionMs = ServerRow(ServerSetting.WarmIdleEvictionMs, "Idle eviction (ms)", "Evict idle sessions after this duration", "How long a warm session can sit idle before being evicted. In milliseconds — 900000 = 15 minutes. Applies immediately.", "900000")
-    val warmBgHardCapMs = ServerRow(ServerSetting.WarmBgHardCapMs, "Background hard cap (ms)", "Force-evict regardless of background state", "Force-evict a warm session after this duration even if background tasks are still running. Safety net for runaway processes. Applies immediately. Default: 1800000 (30 min).", "1800000")
     val warmSweepMs = ServerRow(ServerSetting.WarmSweepMs, "Sweep interval (ms)", "How often the eviction sweeper runs", "How frequently Tether checks for idle or expired warm sessions. Lower values detect idle sessions faster but use more CPU. Requires restart. Default: 60000 (1 min).", "60000")
     val shutdownDrainMs = ServerRow(ServerSetting.ShutdownDrainMs, "Shutdown drain (ms)", "Grace period for background work on shutdown", "How long to wait for background tasks to finish during a graceful server shutdown. Set to 0 to shut down immediately. Requires restart. Default: 0.", "0")
     val restartResumeMessage = ServerRow(ServerSetting.RestartResumeMessage, "Message agents after a restart", "Send one short message to each session a restart cut off so the agent carries on; off only shows a notice", "When on (default), each session whose turn was cut off by a Tether restart gets one short automated message once Tether is back, so the agent checks what already happened and carries on. The cut-off message is never sent again, and a cut turn gets at most one message. Delegated child sessions, and sessions that are archived, read-only, in plan mode, handed over or that already have a message waiting, only get the notice. When off, no new turn starts: the turn shows a notice and you send the next message yourself. Applies at the next restart.")
@@ -149,7 +148,7 @@ object AdvancedRows {
 
     const val DEFAULTS = "Session defaults"
     const val DEFAULTS_CAPTION = "What a new session starts with when the create dialog omits a choice. A client-sent value always wins. Each row says whether it applies immediately or needs a restart."
-    val defaultPermissionMode = ServerRow(ServerSetting.DefaultPermissionMode, "Default permission mode", "Preselected approval posture for new sessions", "The Claude permission mode a new session starts in when the create dialog does not specify one. Claude-shaped; Codex ignores it. Requires restart.")
+    val defaultPermissionMode = ServerRow(ServerSetting.DefaultPermissionMode, "Default permission mode", "The mode a new session starts in; each engine applies it differently.", "The permission mode a new session or a Server-default schedule starts in when nothing names one. Claude uses it as is. Reasonix: Plan runs Plan and anything else runs Normal; Auto also runs YOLO when no Approvals is set. opencode: Plan runs the plan agent and anything else runs Build. Codex, Pi, dsh and ACP ignore it. Requires restart.")
     val defaultSandboxPolicy = ServerRow(ServerSetting.DefaultSandboxPolicy, "Default sandbox tier", "Preselected sandbox for new sessions", "The sandbox tier a fresh session starts under when the create dialog omits it, and the tier a resumed Claude conversation opens under ('Provider default' resumes it as workspace-write). 'Provider default' keeps each engine's own default for new sessions. In containers, 'Full access' is recommended — nested sandboxing fail-closes. Requires restart.")
     val defaultUseWorktree = ServerRow(ServerSetting.DefaultUseWorktree, "Default to isolated worktree", "New sessions default to a separate Git worktree", "Whether new sessions default to running in an isolated Git worktree instead of the selected folder directly. The create dialog can still override per session. Requires restart.")
     val preferSpawnAgent = ServerRow(ServerSetting.PreferSpawnAgent, "Detached agent launches", "What a Claude session does with a hand-rolled background codex exec / claude -p", "When a Claude session's Bash call starts an agent CLI in the background (nohup, setsid, disown, a trailing &, or run_in_background with codex exec / claude -p), Tether can refuse it and point the agent at the spawn_agent tool instead — a run linked to the session, with tracked status and a notice when it ends. Require spawn_agent refuses every such launch (the default). Steer once refuses only the first per session, for repos whose own recipe insists on the hand-rolled form. Off never refuses. Foreground runs are always allowed, and sessions without spawn_agent (delegate children, read-only sessions) are never refused. This is steering, not a sandbox. Applies immediately.")
@@ -358,6 +357,13 @@ object EngineRows {
         else -> "not found"
     }
 
+    /** The Engines list row's supporting line (settings-dialog.tsx:2342-2346): `version · source`, "Installed" with no version, "Not found", "Scanning…". */
+    fun entityStatus(det: EngineDetection?): String = when {
+        det == null -> SCANNING
+        det.found -> "${det.version?.let(LabelText::visibleValue) ?: "Installed"} · ${EngineDetection.sourceLabel(det.source)}"
+        else -> "Not found"
+    }
+
     /** The home row's caption (:2164). */
     fun homeCaption(view: ServerSettingsView, engine: EngineCard): String = when {
         engine.home?.let(view::forced) == true -> ServerRowCopy.SET_BY_ENV
@@ -370,7 +376,7 @@ object EngineRows {
         if (view.forced(engine.command)) ServerRowCopy.SET_BY_ENV else COMMAND_CAPTION
 
     /** The switch's name (`aria-label`) and, as its state, the web's `title` (:2155). */
-    fun switchLabel(engine: EngineCard) = "Enable ${engine.label}"
+    fun switchLabel(engine: EngineCard) = "${engine.label} enabled"
 
     fun switchHint(view: ServerSettingsView, engine: EngineCard, enabled: Boolean): String = when {
         view.forced(ServerSetting.HeadlessModes) -> ServerRowCopy.SET_BY_ENV

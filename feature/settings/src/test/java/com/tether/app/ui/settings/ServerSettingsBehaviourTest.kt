@@ -171,9 +171,14 @@ class ServerSettingsBehaviourTest {
         sessions()
         ordered("Metadata generation", "Provider selection", "Session lifecycle", "Session defaults")
         for (label in listOf("Persistent mode", "Task telemetry", "Max warm sessions", "Max concurrent turns", "Idle eviction (ms)",
-            "Background hard cap (ms)", "Sweep interval (ms)", "Shutdown drain (ms)", "Claude model fallback",
+            "Sweep interval (ms)", "Shutdown drain (ms)", "Claude model fallback",
             "Auto-archive idle sessions (days)", "Archive on merge", "Default permission mode", "Default sandbox tier", "Default to isolated worktree",
             "Allowed folders", "Spawn extra writable roots", "Detached agent launches")) assertTrue(label, texts().contains(label))
+        // D3-11 (settings-dialog.tsx:3064-3079 has no such row): the fixture's reply still carries warmBgHardCapMs, the lifecycle shows no row for it.
+        assertFalse(texts().contains("Background hard cap (ms)"))
+        // D3-12: the web's Task telemetry caption.
+        assertTrue(texts().contains("Count background tasks from Claude's own task signal"))
+        assertTrue(texts().contains("The mode a new session starts in; each engine applies it differently."))
         // A7: the "Message while busy" row is gone (the server always queues), though the fixture's reply still carries the key.
         assertFalse(texts().contains("Message while busy"))
         assertTrue(texts().contains("2 allowed folders"))
@@ -210,7 +215,7 @@ class ServerSettingsBehaviourTest {
         // Roots: remove one, add one.
         tag(ServerSettingsTags.remove(ServerSetting.AllowedRoots, "/srv/scratch")).performScrollTo().performClick()
         tag(ServerSettingsTags.input(ServerSetting.SpawnExtraWritableRoots)).performScrollTo().performTextReplacement(" /srv/out ")
-        tag(ServerSettingsTags.add(ServerSetting.SpawnExtraWritableRoots)).performClick()
+        tag(ServerSettingsTags.add(ServerSetting.SpawnExtraWritableRoots)).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(
             listOf(

@@ -32,6 +32,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +68,29 @@ import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.ProvideTokenScope
+
+/**
+ * `[data-runtime-desk-bar-actions]` (usage-accounts-dialog.tsx:855-882): the phone title bar's action slot, between the title and
+ * the Return key. Content shown in the phone detail pane registers its action here ([RuntimeDeskBarActions]); only the phone layout
+ * provides it (null wide, where the content keeps its own heading-row key).
+ */
+class RuntimeDeskBarSlot {
+    var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+val LocalRuntimeDeskBarSlot = staticCompositionLocalOf<RuntimeDeskBarSlot?> { null }
+
+/** Registers [content] in the phone bar while this call is composed; false when there is no bar slot (the caller keeps its own key). */
+@Composable
+fun RuntimeDeskBarActions(content: @Composable () -> Unit): Boolean {
+    val slot = LocalRuntimeDeskBarSlot.current ?: return false
+    val latest = androidx.compose.runtime.rememberUpdatedState(content)
+    DisposableEffect(slot) {
+        slot.content = { latest.value() }
+        onDispose { slot.content = null }
+    }
+    return true
+}
 
 data class RuntimeDeskNavItem(
     val id: String,
@@ -267,6 +295,8 @@ private fun CompactRuntimeDesk(
         if (effectiveLevel == RuntimeDeskLevel.Detail) detailScroll.scrollTo(0)
     }
 
+    val barSlot = remember { RuntimeDeskBarSlot() }
+    CompositionLocalProvider(LocalRuntimeDeskBarSlot provides barSlot) {
     Column(Modifier.fillMaxSize().background(t.graphite).semantics { paneTitle = title }) {
         val backLabel = if (effectiveLevel == RuntimeDeskLevel.Detail && entities.isNotEmpty()) selectedDestination else "Settings"
         RuntimeDeskTopBar(
@@ -276,6 +306,7 @@ private fun CompactRuntimeDesk(
             onBack,
             onReturn,
             if (effectiveLevel == RuntimeDeskLevel.Detail) paneFocus else null,
+            barSlot.content,
         )
         banner?.invoke()
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -304,6 +335,7 @@ private fun CompactRuntimeDesk(
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterEnd) { it() }
         }
     }
+    }
 }
 
 @Composable
@@ -314,6 +346,7 @@ private fun RuntimeDeskTopBar(
     onBack: () -> Unit,
     onReturn: () -> Unit,
     titleFocus: FocusRequester? = null,
+    actions: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTetherTokens.current
     Row(
@@ -345,6 +378,7 @@ private fun RuntimeDeskTopBar(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+        actions?.invoke()
         TetherKey(
             onClick = onReturn,
             classes = KeyClasses.IconButton,

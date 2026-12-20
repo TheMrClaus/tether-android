@@ -21,6 +21,23 @@ class EnginesModelTest {
         assertEquals("2\\u{202E}0 · host install", EngineRows.status(EngineDetection(true, "2\u202E0", "host install", null, null)))
     }
 
+    /** D3-04, settings-dialog.tsx:2342-2346: the Engines list's supporting line (capitalised, "Installed" with no version). */
+    @Test fun theListRowSaysScanningNotFoundOrVersionAndSource() {
+        assertEquals("Scanning…", EngineRows.entityStatus(null))
+        assertEquals("Not found", EngineRows.entityStatus(EngineDetection(false, "1.0", "user PATH", null, null)))
+        assertEquals("Installed · bundled", EngineRows.entityStatus(EngineDetection(true, null, "bundled", null, null)))
+        assertEquals("2.0 · not found", EngineRows.entityStatus(EngineDetection(true, "2.0", "somewhere", null, null)))
+    }
+
+    /** D3-01, lib/runtime-desk.ts:8; D3-06, hooks/use-preferences.ts:30-34. */
+    @Test fun settingsHomeAndAppearanceCopyIsTheWebs() {
+        assertEquals("Network, auth, storage, GitHub", RuntimeDeskDestinations.items.single { it.id == RuntimeDeskDestinations.ServerIntegrations }.supporting)
+        assertEquals(
+            listOf("Always use the light appearance.", "Always use the dark appearance.", "Match this device's light/dark setting."),
+            com.tether.app.ui.theme.ThemeMode.entries.map { it.hint },
+        )
+    }
+
     /** settings-dialog.tsx 90fbb9f :2209 (the command's blur): the trimmed value, when it differs; no confirmation. */
     @Test fun aFieldWritesWhatItsBlurWouldOnTheWeb() {
         val s = ServerSetting.CodexCommand
