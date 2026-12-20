@@ -347,6 +347,34 @@ class OfficeMotionTest {
         assertTrue("the next Tab left the codex plate: ${probe.opened}", probe.opened.none { it == "harness:codex" })
     }
 
+    // Web: the plate is one <a href>, which activates on Enter (no keydown handler, so Space does not: office-view.tsx:741-756). Android adds NumPadEnter and D-pad centre (the keyboard/TV Enter keys).
+    // Plant: remove the onKeyEvent above the focusable (R3 chain) -> the key never reaches the clickable -> all three red.
+    private fun keyOpens(key: Key, expected: List<String>) {
+        keyboardMode = true
+        val probe = show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
+        settle()
+        rule.onNodeWithTag(OfficeTags.plateTap("harness:codex")).assertIsFocused()
+        rule.onNodeWithTag(OfficeTags.Root).performKeyInput { pressKey(key) }
+        rule.waitForIdle()
+        assertEquals("keys opened: ${probe.opened}", expected, probe.opened.toList())
+    }
+    @Test fun enterOnTheFocusedPlateOpensTheRoom() = keyOpens(Key.Enter, listOf("harness:codex"))
+    @Test fun numPadEnterOnTheFocusedPlateOpensTheRoom() = keyOpens(Key.NumPadEnter, listOf("harness:codex"))
+    @Test fun dpadCentreOnTheFocusedPlateOpensTheRoom() = keyOpens(Key.DirectionCenter, listOf("harness:codex"))
+    // Web: Space on a link opens nothing (scrolls). Plant: drop the Spacebar -> true branch and make Space open -> red.
+    @Test fun spaceOnTheFocusedPlateOpensNothingLikeALink() = keyOpens(Key.Spacebar, emptyList())
+
+    // Web order inside a room: the plate (the link) first, then the stage buttons (office-view.tsx:776-800). Plant: compose the tap Box after the Column -> Next from the plate leaves the room -> red.
+    @Test fun insideARoomTabReachesThePlateBeforeTheCharacters() {
+        keyboardMode = true
+        show(search = "view=office&zoom=3&from=harness:pi", cards = tall)
+        settle()
+        rule.onNodeWithTag(OfficeTags.plateTap("harness:pi")).assertIsFocused()
+        rule.runOnIdle { focusManager!!.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(OfficeTags.hit("harness:pi", "p1"), useUnmergedTree = true).assertIsFocused()
+    }
+
     // Plant: no ring/label when focused -> red (office.module.css:97-117 .plateLink:focus-visible, .entryLabel).
     @Test fun aFocusedPlateEntryShowsTheVioletRingAndTheEntryLabel() {
         show(search = "view=office&zoom=3&from=harness:codex", cards = tall)

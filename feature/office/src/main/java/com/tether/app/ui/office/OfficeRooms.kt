@@ -3,8 +3,14 @@ package com.tether.app.ui.office
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -389,6 +395,43 @@ private fun OfficeRoomCard(
     val entry = room.entry
     // The tag is on the outer box so its bounds are the whole card (canvas x scale + 2, the border included, css:716).
     Box(modifier.width((room.canvasW * room.scale + 2).dp).fillMaxHeight().testTag(OfficeTags.room(room.key)).liquidGlassSurface(shape).clip(shape).padding(1.dp)) {
+        if (entry != null && plateH > 0) {
+            // Composed BEFORE the Column so Tab reaches the plate before the characters (web order: renderPlate, then the stage buttons, office-view.tsx:776-800);
+            // zIndex keeps it (and the ring/label) painted and hit-tested above the stage like before.
+            // `[data-entry]::after` (css:638-646): the tap area is max(44, plate + 12) high from the plate's top, so it grows over the stage top.
+            val tapH = with(density) { maxOf(44.dp, plateH.toDp() + 12.dp) }
+            // ONE tab stop like the web's single <a data-entry>: the focusable is the stop (it takes focus in touch mode too, like the browser's focus(); a clickable
+            // alone would not). Key events go to the focused node and its ancestors only, so Enter / NumPadEnter / D-pad centre are handled by the onKeyEvent ABOVE
+            // the focusable (the link's Enter, office-view.tsx:741-756; the clickable below, canFocus = false, serves touch and TalkBack).
+            // A link does not activate on Space (no keydown handler there), so Space opens nothing.
+            val src = remember { MutableInteractionSource() }
+            val focused by src.collectIsFocusedAsState()
+            Box(
+                Modifier.zIndex(1f).align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key)).focusRequester(focusRequester)
+                    .onKeyEvent {
+                        when (it.key) {
+                            Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { if (it.type == KeyEventType.KeyDown) onOpenHarness(entry.href, room.key); true }
+                            Key.Spacebar -> true
+                            else -> false
+                        }
+                    }
+                    .focusable(interactionSource = src)
+                    .focusProperties { canFocus = false }
+                    .clickable(src, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
+                    .clearAndSetSemantics { contentDescription = entry.name; role = Role.Button; testTag = OfficeTags.plateTap(room.key) },
+            )
+            if (focused) {
+                // `.plateLink:focus-visible` (office.module.css:97-100): inset 2px violet ring on the plate; `.entryLabel` (css:102-117) under it at left 0.625rem.
+                val plateDp = with(density) { plateH.toDp() }
+                Box(Modifier.zIndex(1f).align(Alignment.TopStart).fillMaxWidth().height(plateDp).border(2.dp, t.violet).testTag(OfficeTags.PlateRing))
+                val type = LocalTetherTypography.current
+                Text(
+                    entry.label, color = t.white, maxLines = 1, style = officeText(type.ui, 0.75f, 400, 1.4f),
+                    modifier = Modifier.zIndex(1f).align(Alignment.TopStart).offset(x = 10.dp, y = plateDp).clip(shape).background(t.graphite)
+                        .padding(horizontal = 8.dp, vertical = 2.dp).testTag(OfficeTags.EntryLabel),
+                )
+            }
+        }
         Column(Modifier.fillMaxSize()) {
             OfficePlate(room, art, Modifier.onSizeChanged { plateH = it.height })
             OfficeStage(room, art, selected, liveNow, visibleArea, onClosePopover, onHit, onOpenSession)
@@ -402,31 +445,6 @@ private fun OfficeRoomCard(
                             .semantics { contentDescription = foot.full }.testTag(OfficeTags.Foot),
                     )
                 }
-            }
-        }
-        if (entry != null && plateH > 0) {
-            // `[data-entry]::after` (css:638-646): the tap area is max(44, plate + 12) high from the plate's top, so it grows over the stage top.
-            val tapH = with(density) { maxOf(44.dp, plateH.toDp() + 12.dp) }
-            // ONE tab stop like the web's single <a data-entry>: the focusable is the stop (it takes focus in touch mode too, like the browser's focus());
-            // the clickable below it is not a second one (canFocus = false) and still answers Enter.
-            val src = remember { MutableInteractionSource() }
-            val focused by src.collectIsFocusedAsState()
-            Box(
-                Modifier.align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key)).focusRequester(focusRequester).focusable(interactionSource = src)
-                    .focusProperties { canFocus = false }
-                    .clickable(src, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
-                    .clearAndSetSemantics { contentDescription = entry.name; role = Role.Button; testTag = OfficeTags.plateTap(room.key) },
-            )
-            if (focused) {
-                // `.plateLink:focus-visible` (office.module.css:97-100): inset 2px violet ring on the plate; `.entryLabel` (css:102-117) under it at left 0.625rem.
-                val plateDp = with(density) { plateH.toDp() }
-                Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(plateDp).border(2.dp, t.violet).testTag(OfficeTags.PlateRing))
-                val type = LocalTetherTypography.current
-                Text(
-                    entry.label, color = t.white, maxLines = 1, style = officeText(type.ui, 0.75f, 400, 1.4f),
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = 10.dp, y = plateDp).clip(shape).background(t.graphite)
-                        .padding(horizontal = 8.dp, vertical = 2.dp).testTag(OfficeTags.EntryLabel),
-                )
             }
         }
     }
