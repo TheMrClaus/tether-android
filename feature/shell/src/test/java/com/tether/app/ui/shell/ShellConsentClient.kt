@@ -100,6 +100,11 @@ class ShellConsentClient : TetherClient {
     }
     /** ta-coik.39 r2: a chat view mount (the web's ChatView mount attach); recorded in [attachCalls] too. */
     val mountCalls = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    /** ta-rk9b: the side chat calls a test can read (an open returns a request id so the reply can match it). */
+    val sideChatKept = java.util.concurrent.CopyOnWriteArrayList<String>()
+    override fun openSideChat(sourceId: String): String? = "side-req"
+    override fun keepSideChat(sessionId: String): Boolean { sideChatKept += sessionId; return true }
     override fun attachMounted(sessionId: String) {
         mountCalls += sessionId
         attach(sessionId)

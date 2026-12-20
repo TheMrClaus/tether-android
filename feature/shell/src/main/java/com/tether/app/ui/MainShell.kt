@@ -445,6 +445,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     var handoverClosed by remember { mutableStateOf(0) }
     val serverProtocol by vm.client.serverProtocolVersion.collectAsStateWithLifecycle()
     val handoverV151 = com.tether.app.client.Handover.v151(serverProtocol)
+    // ta-ws0p (lib/dashboard-view.ts:46-58): a server without the Office never gets the Office composed (the web normalizes such a view away before it
+    // renders); the reconnect effect below replaces the entry, but its first frame must not ask the server for the Office feed. Unknown protocol: unchanged.
+    val officeBlocked = serverProtocol != null && !officeSupported(serverProtocol)
     val handoverState by remember(vm, session?.id) {
         session?.id?.let { vm.handoverMenuState(it) } ?: kotlinx.coroutines.flow.flowOf(null)
     }.collectAsStateWithLifecycle(initialValue = null)
@@ -857,7 +860,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             shell.onSessionSelected()
                         }
                     }
-                } else if (officeOpen) {
+                } else if (officeOpen && !officeBlocked) {
                     com.tether.app.ui.office.officeContent(
                         vm.client, viewHistory.office ?: ViewHistory.OFFICE_WHOLE, com.tether.app.ui.sidebar.SidebarController.Companion::officePinnedWorkspaces,
                         onReplace = { search -> userNavigated = true; viewHistorySaved = ViewHistory.decode(viewHistorySaved).officeReplace(search).encode() },

@@ -333,7 +333,7 @@ fun SideChatMainSignals(vm: TetherViewModel, content: @Composable () -> Unit) {
 }
 
 /**
- * [content] (the main chat) sees [focusSeq] through [LocalMainComposerFocusSeq]; once [keptSeq] has moved a 1dp polite live region says
+ * [content] (the main chat) sees [focusSeq] through [LocalMainComposerFocusSeq]; a 1dp polite live region (empty until [keptSeq] has moved) says
  * "Kept as a session" (a zero-width mark on every second one so the same words are announced again, as dashboard.tsx:1081 does). Emits
  * into the caller's box.
  */
@@ -341,10 +341,10 @@ fun SideChatMainSignals(vm: TetherViewModel, content: @Composable () -> Unit) {
 internal fun MainSideChatSignals(focusSeq: Int, keptSeq: Int, content: @Composable () -> Unit) {
     val keptAtMount = remember { keptSeq }
     CompositionLocalProvider(LocalMainComposerFocusSeq provides focusSeq, content = content)
-    if (keptSeq != keptAtMount) {
-        val said = SIDE_CHAT_KEPT_ANNOUNCEMENT + if (keptSeq % 2 == 0) "\u200b" else ""
-        Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said }.testTag(SIDE_CHAT_ANNOUNCE_TAG))
-    }
+    // ta-rk9b: mounted up front and empty (the web's span is always there, dashboard.tsx:1081), so the first Keep changes the text of a node TalkBack
+    // already knows and is announced; a node first created by the Keep sends no change event for itself.
+    val said = if (keptSeq == keptAtMount) "" else SIDE_CHAT_KEPT_ANNOUNCEMENT + if (keptSeq % 2 == 0) "\u200b" else ""
+    Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said }.testTag(SIDE_CHAT_ANNOUNCE_TAG))
 }
 
 /**

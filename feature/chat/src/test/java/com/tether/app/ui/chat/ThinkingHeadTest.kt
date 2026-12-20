@@ -20,4 +20,11 @@ class ThinkingHeadTest {
         assertEquals("Thinking", head("Check the lease", false).verb)
         assertEquals("", head(null, true).head)
     }
+
+    /** ta-1tj4 (step-sheet.tsx:226 aria-labelledby the title): the pane's accessible name is the verb and the thinking line, as the task sheet's is. */
+    @Test fun thePaneNameCarriesTheThinkingLine() {
+        assertEquals("Thought Check the lease \u2026", head("Check the lease\nthen go", true).pane)
+        assertEquals("Thinking Check the lease", head("Check the lease", false).pane)
+        assertEquals("Thought", head(null, true).pane)
+    }
 }

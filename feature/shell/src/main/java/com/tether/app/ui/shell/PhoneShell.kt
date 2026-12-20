@@ -50,6 +50,8 @@ object ShellTags {
     const val PinKey = "shell-pin"
     const val HandoverRow = "handover-row"
     const val HandoverReason = "handover-reason"
+    const val RestartRow = "restart-row"
+    const val RestartReason = "restart-reason"
     const val HandoverEffect = "handover-effect"
     const val EndSessionKey = "shell-end-session"
     const val TelemetrySheet = "shell-telemetry-sheet"
@@ -306,7 +308,7 @@ fun PhoneShell(
                         slots.headerBadge?.invoke(open)
                         slots.statusline(false)
                     },
-                    rows = sessionMenuRows(open, header, copiedPath, copiedTetherId, copiedResumeCommand, onToggleBrowser = { browserControl.open = !browserControl.open }),
+                    rows = sessionMenuRows(open, header, copiedPath, copiedTetherId, copiedResumeCommand, onToggleBrowser = { browserControl.open = !browserControl.open }, browserOpen = browserControl.open),
                 )
             }
             TopbarMenu(actions = barActions, state = topbarState, onDismiss = state::closeMenu, session = sessionMenu)
