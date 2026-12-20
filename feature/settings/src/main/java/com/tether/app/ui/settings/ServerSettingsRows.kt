@@ -665,8 +665,10 @@ internal fun ServerRootsRow(row: AdvancedRows.RootsRow, view: ServerSettingsView
                         binding.send(ServerSettingsPatch.addPath(view, s, typed))
                         typed = ""
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AddPathField(typed, { typed = it }, row.addLabel, ServerSettingsTags.input(s), narrow, onDone = add, modifier = Modifier.weight(1f))
+                    // globals.css:3428 + studio.css:1325-1326 (phone): `.settings-server-input-wrap { width: 100%; flex-wrap: wrap }` and the
+                    // input fills the row, so the Add key wraps onto its own line under it (captures 30-5-d/e); wide they share one line.
+                    val field = @Composable { m: Modifier -> AddPathField(typed, { typed = it }, row.addLabel, ServerSettingsTags.input(s), narrow, onDone = add, modifier = m) }
+                    val key = @Composable {
                         TetherKey(
                             onClick = add,
                             classes = KeyClasses.ButtonSecondary,
@@ -674,6 +676,17 @@ internal fun ServerRootsRow(row: AdvancedRows.RootsRow, view: ServerSettingsView
                             contentDescription = row.addLabel,
                             modifier = Modifier.testTag(ServerSettingsTags.add(s)),
                         )
+                    }
+                    if (narrow) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            field(Modifier.fillMaxWidth())
+                            key()
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            field(Modifier.weight(1f))
+                            key()
+                        }
                     }
                 }
             }

@@ -8,8 +8,8 @@ package com.tether.app.ui.theme
  * choice; retired theme preferences are decoded by [ThemeMigration].
  */
 enum class ThemeMode(val id: String, val label: String, val hint: String) {
-    Light("light", "Light", "Always the light Studio finish."),
-    Dark("dark", "Dark", "Always the dark Studio finish."),
+    Light("light", "Light", "Always use the light appearance."),
+    Dark("dark", "Dark", "Always use the dark appearance."),
     System("system", "Follow system", "Match this device's light/dark setting."),
     ;
 

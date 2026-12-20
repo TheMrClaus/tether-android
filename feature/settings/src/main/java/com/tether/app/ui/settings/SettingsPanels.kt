@@ -264,7 +264,7 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
     val dark = live.themeMode.isDark(isSystemInDarkTheme())
     val t = LocalTetherTokens.current
     val caption = buildAnnotatedString {
-        append("Studio in light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing ")
+        append("Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing ")
         withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(if (dark) "Dark" else "Light") }
         append(".")
     }
@@ -460,7 +460,6 @@ private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding
             ServerNumberRow(AdvancedRows.warmMaxSessions, view, binding, narrow)
             ServerNumberRow(AdvancedRows.maxConcurrentTurns, view, binding, narrow)
             ServerNumberRow(AdvancedRows.warmIdleEvictionMs, view, binding, narrow)
-            ServerNumberRow(AdvancedRows.warmBgHardCapMs, view, binding, narrow)
             ServerNumberRow(AdvancedRows.warmSweepMs, view, binding, narrow)
             ServerNumberRow(AdvancedRows.shutdownDrainMs, view, binding, narrow)
             if (com.tether.app.client.restartResumeSupported(binding.serverProtocol, view)) {

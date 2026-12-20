@@ -53,7 +53,7 @@ import org.robolectric.annotation.Config
  */
 enum class UsageShot(val id: String) {
     Page("usage-page"), Loading("usage-page-loading"), Error("usage-page-error"), Empty("usage-page-empty"),
-    Accounts("usage-accounts"), RuntimeDeskLimits("runtime-desk-limits"), CodexReset("usage-codex-reset"), ClaudeReset("usage-claude-reset"),
+    Accounts("usage-accounts"), RuntimeDeskLimits("runtime-desk-limits"), RuntimeDeskLimitsBar("runtime-desk-limits-bar"), CodexReset("usage-codex-reset"), ClaudeReset("usage-claude-reset"),
 }
 
 private fun exact() = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
@@ -91,7 +91,16 @@ fun ComposeContentTestRule.snapUsage(shot: UsageShot, skin: TetherSkin, size: Sc
                         val claude = remember { ClaudeResetState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }) }
                         accounts = a
                         Box {
-                            if (shot == UsageShot.RuntimeDeskLimits) {
+                            if (shot == UsageShot.RuntimeDeskLimitsBar) {
+                                // P3 D3-55 R2: the phone title bar with the Refresh key (usage-accounts-dialog.tsx:855-882), inside the real scaffold.
+                                com.tether.app.ui.settings.RuntimeDeskScaffold(
+                                    items = listOf(com.tether.app.ui.settings.RuntimeDeskNavItem("limits", "Limits & balance", "Accounts & reset grants across engines")),
+                                    selected = "limits", onSelect = {}, entities = emptyList(), selectedEntity = null, onEntity = {},
+                                    level = com.tether.app.ui.settings.RuntimeDeskLevel.Detail, onBack = {}, onReturn = {},
+                                ) {
+                                    UsageAccountsContent(a, onUseCredit = { codex.open(it) }, onUseGrant = { claude.open(it) })
+                                }
+                            } else if (shot == UsageShot.RuntimeDeskLimits) {
                                 UsageAccountsContent(a, onUseCredit = { codex.open(it) }, onUseGrant = { claude.open(it) })
                             } else {
                                 UsageAccountsFrame(a, onUseCredit = { codex.open(it) }, onUseGrant = { claude.open(it) })
@@ -144,7 +153,7 @@ class UsageTabletScreenshotTest(private val shot: UsageShot, private val skin: T
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = shots(UsageShot.entries)
+        fun params(): List<Array<Any>> = shots(UsageShot.entries.filter { it != UsageShot.RuntimeDeskLimitsBar })
     }
 }
 

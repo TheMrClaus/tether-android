@@ -342,7 +342,10 @@ private fun Body(
             SectionTitle(title, embedded = true) { RefreshUsageKey(state, 48.dp) }
         }
         // m05 / usage-accounts-dialog.tsx:780-801: on the multi-engine list the first row is the one-line subtitle and Refresh.
-        if (embedded && active == null) SubtitleRefreshRow(state)
+        // P3B-1 (usage-accounts-dialog.tsx:855-882): on a phone the overview's Refresh moves into the scaffold's title bar and the
+        // subtitle row keeps only the subtitle; wide (no bar slot) the row's own key stays.
+        val inBar = embedded && active == null && com.tether.app.ui.settings.RuntimeDeskBarActions { BarRefreshKey(state) }
+        if (embedded && active == null) SubtitleRefreshRow(state, showRefresh = !inBar)
         if (data != null) androidx.compose.runtime.CompositionLocalProvider(LocalCardPadding provides if (narrow) 18.dp else 20.dp) {
             // `.usage-accounts-grid`: auto-fill columns of at least 15rem (one ≤ 640).
             val inner = width - if (narrow) 40.dp else 56.dp
@@ -444,7 +447,7 @@ private fun Body(
 
 /** The multi-engine list's first row (usage-accounts-dialog.tsx:780-801): the one-line subtitle, then a labelled Refresh key. */
 @Composable
-private fun SubtitleRefreshRow(state: UsageAccountsState) {
+private fun SubtitleRefreshRow(state: UsageAccountsState, showRefresh: Boolean = true) {
     val t = LocalTetherTokens.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp),
@@ -459,7 +462,7 @@ private fun SubtitleRefreshRow(state: UsageAccountsState) {
             style = cssText(LocalTetherTypography.current.ui, 0.75f, 400),
             modifier = Modifier.weight(1f).testTag(AccountsTags.Subtitle),
         )
-        TetherKey(
+        if (showRefresh) TetherKey(
             onClick = { state.refresh("all") },
             classes = KeyClasses.ButtonSecondary,
             label = if (state.loading) "Refreshing…" else "Refresh",
@@ -470,6 +473,21 @@ private fun SubtitleRefreshRow(state: UsageAccountsState) {
             modifier = Modifier.testTag(AccountsTags.Refresh),
         )
     }
+}
+
+/** `.usage-accounts-bar-refresh` (usage-accounts-dialog.tsx:873-877): the labelled Refresh key in the phone title bar; disabled while loading. */
+@Composable
+private fun BarRefreshKey(state: UsageAccountsState) {
+    TetherKey(
+        onClick = { state.refresh("all") },
+        classes = KeyClasses.ButtonSecondary,
+        label = "Refresh",
+        icon = TetherIcons.RefreshCw,
+        iconSize = 16.dp,
+        enabled = !state.loading,
+        contentDescription = "Refresh usage",
+        modifier = Modifier.testTag(AccountsTags.Refresh),
+    )
 }
 
 /** `.chips` / `.chip`: "All (N)" then each engine that has accounts, one scrolling row of 44dp keys; the chosen one is accent. */

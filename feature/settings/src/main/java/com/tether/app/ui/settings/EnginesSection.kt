@@ -122,10 +122,15 @@ internal fun EngineEntityToggle(engine: EngineCard, binding: ServerSettingsBindi
     val latest by rememberUpdatedState(binding)
     val on = engine.id in view.headlessModes
     val switchable = !view.forced(ServerSetting.HeadlessModes) && !(view.needsHome(engine) && engine.home?.let(view::forced) != true)
+    val t = LocalTetherTokens.current
+    // `.engine-list-toggle` (settings-dialog.tsx:2503-2514): a 44px button key keeping the browser button's face and 1px edge
+    // around the 40x24 switch (the capture's 44px bordered key), padding 0.
     Box(
         Modifier
             .testTag("runtime-${EngineTags.switch(engine)}")
             .alpha(if (switchable) 1f else 0.45f)
+            .size(44.dp)
+            .cssSurface(RoundedCornerShape(4.dp), engineKeyFace(t), CssBorder(1.dp, engineKeyEdge(t)), emptyList())
             .toggleable(
                 value = on,
                 enabled = switchable,
@@ -136,13 +141,60 @@ internal fun EngineEntityToggle(engine: EngineCard, binding: ServerSettingsBindi
                     latest.settings?.takeIf { latest.origin != null }?.let { latest.send(ServerSettingsPatch.headlessMode(it, engine)) }
                 },
             )
-            .semantics { contentDescription = EngineRows.switchLabel(engine) }
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+            .semantics { contentDescription = EngineRows.switchLabel(engine) },
         contentAlignment = Alignment.Center,
     ) {
         SettingsSwitchTrack(on)
     }
 }
+
+/** The browser's default button face and edge (capture 30-3-settings-engines-a: #F7F7F7 over a #E6E6E6 1px edge); dark keeps the raised tile. */
+private fun engineKeyFace(t: com.tether.app.ui.theme.TetherTokens) = if (t.skin.isDark) t.graphiteRaised else androidx.compose.ui.graphics.Color(0xFFF7F7F7)
+private fun engineKeyEdge(t: com.tether.app.ui.theme.TetherTokens) = if (t.skin.isDark) t.line else androidx.compose.ui.graphics.Color(0xFFE6E6E6)
+
+/**
+ * `.settings-toggle.engine-toggle` (settings-dialog.tsx:2750-2764; globals.css:3306-3310, 3430): `role="switch"` named "<engine> enabled",
+ * a visible "Enabled" label (0.72rem / 630) left of the switch, the browser button's face and 1px edge, min-height 44, padding 0.35rem,
+ * space-between at full width; disabled at 0.45 when the environment sets the engines or a needed home is missing.
+ */
+@Composable
+private fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boolean, latest: ServerSettingsBinding, modifier: Modifier, full: Boolean = false) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Row(
+        modifier
+            .testTag(EngineTags.switch(engine))
+            .alpha(if (switchable) 1f else 0.45f)
+            .cssSurface(RoundedCornerShape(4.dp), engineKeyFace(t), CssBorder(1.dp, engineKeyEdge(t)), emptyList())
+            .toggleable(
+                value = on,
+                enabled = switchable,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Switch,
+                onValueChange = {
+                    val v = latest.settings?.takeIf { latest.origin != null }
+                    if (v != null) latest.send(ServerSettingsPatch.headlessMode(v, engine))
+                },
+            )
+            .semantics { contentDescription = EngineRows.switchLabel(engine) }
+            .sizeIn(minHeight = 44.dp)
+            .padding(5.6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            ENGINE_TOGGLE_LABEL,
+            color = t.ink,
+            style = settingsText(type.ui, 11.5f, 630),
+            modifier = Modifier.testTag("engine-toggle-label"),
+        )
+        if (full) Spacer(Modifier.weight(1f))
+        SettingsSwitchTrack(on)
+    }
+}
+
+internal const val ENGINE_TOGGLE_LABEL = "Enabled"
 
 private fun Modifier.keepEngineMounted(visible: Boolean): Modifier = if (visible) {
     this
@@ -229,30 +281,13 @@ private fun EngineCardView(engine: EngineCard, view: ServerSettingsView, binding
                     modifier = Modifier.testTag(EngineTags.status(engine)),
                 )
             }
-            // `.settings-toggle.engine-toggle` (:2147-2160): `role="switch"`, named "Enable <engine>";
-            // disabled at 0.45 when the environment sets the engines or a needed home is missing.
-            Box(
-                Modifier
-                    .testTag(EngineTags.switch(engine))
-                    .alpha(if (switchable) 1f else 0.45f)
-                    .toggleable(
-                        value = on,
-                        enabled = switchable,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Switch,
-                        onValueChange = {
-                            val b = latest
-                            val v = b.settings?.takeIf { b.origin != null }
-                            if (v != null) b.send(ServerSettingsPatch.headlessMode(v, engine))
-                        },
-                    )
-                    .semantics { contentDescription = EngineRows.switchLabel(engine) }
-                    .sizeIn(minWidth = 48.dp, minHeight = 44.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                SettingsSwitchTrack(on)
-            }
+            // `.settings-toggle.engine-toggle` (:2750-2764): wide it trails the title (margin-left auto).
+            if (!narrow) EngineCardToggle(engine, on, switchable, latest, Modifier)
+        }
+        // globals.css:3430 (phone): `.engine-toggle { width: 100% }` wraps it onto its own full-width key under the title.
+        if (narrow) {
+            Spacer(Modifier.height(12.dp))
+            EngineCardToggle(engine, on, switchable, latest, Modifier.fillMaxWidth(), full = true)
         }
         // `.engine-card-body`: a rule, then the rows (the first without its own rule).
         Spacer(Modifier.height(t.css.spaceSm + 12.dp))

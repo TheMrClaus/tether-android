@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -85,6 +86,7 @@ import androidx.compose.runtime.snapshotFlow
 /** Tags of the Claude accounts section. */
 object ClaudeAccountsTags {
     const val Section = "claude-accounts"
+    const val OverviewNote = "claude-accounts-overview-note"
     const val OwnerNeeded = "claude-accounts-owner-needed"
     const val Loading = "claude-accounts-loading"
     const val SyncTooFew = "claude-accounts-sync-too-few"
@@ -315,12 +317,16 @@ private fun ClaudeAccountsSection(
                 )
             }
             overviewOnly -> {
+                // settings-dialog.tsx:1992-1994 `<p class="settings-row settings-field-note">` under studio.css:777-779: a hairline above,
+                // 78px min height, 17px padding, and `.settings-body section > p`'s 13px / 1.65 muted text with its 20px bottom margin.
+                RowRule()
                 Text(
                     if (view.cards.isEmpty()) "No provider accounts connected." else "Choose an account from the Accounts list to manage its access and usage together.",
                     color = LocalTetherTokens.current.muted,
-                    style = settingsText(LocalTetherTypography.current.ui, 12f, 400, lineHeight = 1.6f),
-                    modifier = Modifier.padding(vertical = 17.dp),
+                    style = settingsText(LocalTetherTypography.current.ui, 13f, 400, lineHeight = 1.65f),
+                    modifier = Modifier.testTag(ClaudeAccountsTags.OverviewNote).fillMaxWidth().heightIn(min = 78.dp).padding(top = 17.dp, bottom = 17.dp),
                 )
+                Spacer(Modifier.height(20.dp))
             }
             else -> Column(verticalArrangement = Arrangement.spacedBy(if (narrow) 16.dp else 20.dp)) {
                 val accounts = c.state.accounts.orEmpty().associateBy { it.id }
@@ -359,7 +365,7 @@ private fun ClaudeAccountRemovalSection(
 private fun ClaudeAccountsSyncSection(c: ClaudeAccountsController, view: ClaudeAccountsPresentation.View, narrow: Boolean) {
     SettingsSection(
         "Account sync",
-        AnnotatedString("Choose how account configuration is shared, then run a sync when needed."),
+        AnnotatedString("Share selected Claude configuration across the accounts already connected to Tether."),
         narrow,
         last = true,
     ) {

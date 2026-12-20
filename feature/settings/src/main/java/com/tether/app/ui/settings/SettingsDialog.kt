@@ -435,7 +435,7 @@ fun SettingsFrame(
         RuntimeDeskNavItem(
             id = engine.id,
             label = engine.label,
-            supporting = serverSettings.settings?.detection(engine)?.let(EngineRows::status) ?: "Waiting for runtime status",
+            supporting = EngineRows.entityStatus(serverSettings.settings?.detection(engine)),
             state = serverSettings.settings?.let { if (engine.id in it.headlessModes) "Enabled" else "Disabled" },
             group = "Built-in engines",
         )

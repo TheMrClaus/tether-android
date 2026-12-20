@@ -95,7 +95,7 @@ class ServerSettingsModelTest {
         val rows = listOf(
             AdvancedRows.host, AdvancedRows.port, AdvancedRows.password, AdvancedRows.proxyToken, AdvancedRows.stateDir, AdvancedRows.workspaceRoot,
             AdvancedRows.claudePersistent, AdvancedRows.claudeTaskTelemetry, AdvancedRows.warmMaxSessions, AdvancedRows.maxConcurrentTurns,
-            AdvancedRows.warmIdleEvictionMs, AdvancedRows.warmBgHardCapMs, AdvancedRows.warmSweepMs, AdvancedRows.shutdownDrainMs,
+            AdvancedRows.warmIdleEvictionMs, AdvancedRows.warmSweepMs, AdvancedRows.shutdownDrainMs,
             AdvancedRows.claudeModelFallback, AdvancedRows.autoArchiveIdleDays, AdvancedRows.archiveOnMerge, AdvancedRows.defaultPermissionMode,
             AdvancedRows.defaultSandboxPolicy, AdvancedRows.defaultUseWorktree, AdvancedRows.preferSpawnAgent, AdvancedRows.agentHandoverChoice, AdvancedRows.queueSteerMode, AdvancedRows.restartResumeMessage, AdvancedRows.promptSuggestions, AdvancedRows.browserAgentTools, AdvancedRows.claudeTokenRotation, MetadataRows.enabled, MetadataRows.mode,
         ).map { it.setting } + listOf(AdvancedRows.allowedRoots.setting, AdvancedRows.spawnExtraWritableRoots.setting, ServerSetting.MetadataGenerationProvider, ServerSetting.MetadataGenerationProviders)
@@ -103,9 +103,10 @@ class ServerSettingsModelTest {
         // list, and Host config's toggle.
         val engines = com.tether.app.client.EngineCard.entries.flatMap { listOfNotNull(it.home, it.command, it.launch) } +
             listOf(ServerSetting.HeadlessModes, ServerSetting.ClaudeWrapperLogPath, HostConfigRows.shareHostConfig.setting)
+        // D3-11: WarmBgHardCapMs likewise (the web has no such row, settings-dialog.tsx:3064-3079).
         // A7: MessageInterruptMode stays in the enum (an old server reply still decodes) but has no row.
         // D3-03: the retired Reasonix engine keeps its two server keys (an old server still sends them) but has no card.
-        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode + ServerSetting.ReasonixHome + ServerSetting.ReasonixCommand + listOf(ServerSetting.ClientIpSource, ServerSetting.ClientIpHeader)).toSet())
+        assertEquals(ServerSetting.entries.toSet(), (rows + engines + ServerSetting.MessageInterruptMode + ServerSetting.WarmBgHardCapMs + ServerSetting.ReasonixHome + ServerSetting.ReasonixCommand + listOf(ServerSetting.ClientIpSource, ServerSetting.ClientIpHeader)).toSet())
     }
 
     /** Q4 (claude-token-rotation-pure.ts:289-290, settings-dialog.tsx:2866): the web's ASCII apostrophes, and the web's one `managed by environment` sentence (D3-16). */
