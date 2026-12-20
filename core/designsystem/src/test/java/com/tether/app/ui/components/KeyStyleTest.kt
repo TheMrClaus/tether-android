@@ -201,4 +201,37 @@ class KeyStyleTest {
         assertEquals(99 / 255f, grey.red, 1.5f / 255f)
         assertEquals(grey.red, grey.blue, 0.002f)
     }
+
+    /**
+     * ta-0qtx (L3 re-verify N8): the gate keys pinned to the web's literal colours (tokens.css:64-72 light, 116-124 dark), so a repaint of
+     * a token or of the choice-deny rule cannot pass on "the class is the same". Allow = --wait-solid / --wait-ink; Deny and a Codex
+     * choice-deny (decision-gate.css:31) = --danger-bg face, --danger ink and border.
+     */
+    @Test fun gateKeysAreTheWebsLiteralColours() {
+        fun hex(v: Long) = Color(v.toInt())
+        val want = mapOf(
+            TetherSkin.Studio to listOf(0xFF9A4D06, 0xFFFFFFFF, 0xFFFFF1F4, 0xFFBE123C),
+            TetherSkin.StudioDark to listOf(0xFFFBBF24, 0xFF120E02, 0xFF2D141B, 0xFFFB7185),
+        )
+        val choiceDeny = setOf(KeyClass.ButtonSecondary, KeyClass.ChatApprovalChoiceDeny)
+        for ((skin, c) in want) {
+            val t = tokensFor(skin)
+            val allow = resolveKey(t, KeyClasses.ApprovalAllow, KeyState.Rest)
+            assertEquals("${skin.id} allow face", hex(c[0]), allow.face)
+            assertEquals("${skin.id} allow ink", hex(c[1]), allow.ink)
+            // decision-gate.css:26 border 1px solid transparent; the base rule has no :active override, so pressed keeps the same face/ink/border.
+            assertEquals("${skin.id} allow border", Color.Transparent, allow.border)
+            val allowDown = resolveKey(t, KeyClasses.ApprovalAllow, KeyState.Pressed)
+            assertEquals("${skin.id} allow pressed face", hex(c[0]), allowDown.face)
+            assertEquals("${skin.id} allow pressed ink", hex(c[1]), allowDown.ink)
+            for ((name, set) in listOf("deny" to KeyClasses.ApprovalDeny, "choice-deny" to choiceDeny)) {
+                for (state in listOf(KeyState.Rest, KeyState.Pressed)) {
+                    val k = resolveKey(t, set, state)
+                    assertEquals("${skin.id} $name $state face", hex(c[2]), k.face)
+                    assertEquals("${skin.id} $name $state ink", hex(c[3]), k.ink)
+                    assertEquals("${skin.id} $name $state border", hex(c[3]), k.border)
+                }
+            }
+        }
+    }
 }

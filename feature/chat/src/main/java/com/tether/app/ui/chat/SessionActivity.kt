@@ -113,15 +113,17 @@ internal fun TodoBar(progress: ProgressView, sessionKey: String?) {
     val reduced = LocalReducedMotion.current
     var expanded by rememberSaveable(sessionKey) { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) 90f else 0f, if (reduced) snap() else tween(160), label = "todoChevron")
-    val shape = RoundedCornerShape(t.radiusSm)
+    // decision-gate.css:63-68 (:root .chat-todo): --bg-panel, 1px --border, --r-md, --ink-muted (D2-09).
+    val shape = RoundedCornerShape(t.css.rMd)
+    val ink = t.css.inkMuted
     val summary = progressSummary(progress)
     val toggle = { expanded = !expanded }
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(t.graphite)
-            .border(1.dp, t.line, shape)
+            .background(t.css.bgPanel)
+            .border(1.dp, t.css.border, shape)
             // Issue #9: a tap anywhere on the bar toggles it. Pointer-only, like the web's container
             // handler (the head stays the one assistive control, so the items keep their own nodes).
             .pointerInput(Unit) { detectTapGestures { expanded = !expanded } }
@@ -144,14 +146,14 @@ internal fun TodoBar(progress: ProgressView, sessionKey: String?) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
-            Icon(TetherIcons.ListTodo, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp).alpha(0.85f))
-            Text(proseText(summary), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(TetherIcons.ListTodo, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp).alpha(0.85f))
+            Text(proseText(summary), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(
                 "${progress.completed}/${progress.total}",
                 style = TextStyle(fontFamily = type.ui, fontSize = rem(0.75f), fontFeatureSettings = "tnum"),
-                color = t.muted.copy(alpha = t.muted.alpha * 0.9f),
+                color = ink.copy(alpha = ink.alpha * 0.9f),
             )
-            Icon(TetherIcons.ChevronRight, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp).rotate(rotation))
+            Icon(TetherIcons.ChevronRight, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp).rotate(rotation))
         }
         if (expanded) {
             run {
@@ -177,7 +179,7 @@ private fun TodoItemRow(item: ProgressItem) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val done = item.status == ProgressStatus.COMPLETED
-    val ink = if (item.status == ProgressStatus.IN_PROGRESS) t.ink else t.muted
+    val ink = if (item.status == ProgressStatus.IN_PROGRESS) t.css.inkStrong else t.css.inkMuted
     val word = progressStatusWord(item.status)
     Row(
         Modifier

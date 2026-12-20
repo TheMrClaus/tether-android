@@ -99,7 +99,7 @@ internal object RowMenuLook {
     val MaxWidth = 288.dp
     val WindowMargin = 8.dp
     val AnchorGap = 4.dp
-    val ItemMinHeight = 48.dp
+    val ItemMinHeight = 48.dp // the run's 48dp touch floor over the web's --sb-item 2.75rem/44 (studio.css:1568; actrow-spec.md:12); padding/type/radius stay the web's; ta-p67v
 }
 
 /**
@@ -358,7 +358,7 @@ private fun HandoverItem(
 }
 
 /**
- * RM:155-200 `renderItem`: glyph 18 `muted` in a 20 slot, 12 gap, label 14/550 `ink`, the description under it 12/500 `faint`
+ * RM:155-200 `renderItem`: glyph 15 `muted` in a 16 slot, 10 gap, label 0.78rem/550 `ink`, the description under it 0.6875rem/500 `faint`
  * (wraps, never clamped). Pressed / focused: `keyFaceHover` and a `white` label; disabled stays focusable and does nothing and reads
  * `faint`; danger = `danger`; armed = `dangerWash` fill with a 700 label.
  */
@@ -378,7 +378,7 @@ private fun MenuItem(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(t.radiusSm)
+    val shape = RoundedCornerShape(6.4.dp) // studio.css:1771 border-radius 0.4rem, a literal (ta-p67v)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
@@ -413,7 +413,7 @@ private fun MenuItem(
                 }
             }
             .clickable(interaction, indication = null, role = Role.Button) { if (!disabled) onClick() } // aria-disabled: focusable, does nothing
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 4.8.dp) // studio.css:1771 padding 0.3rem 0.625rem
             // ta-hkk7.4: ONE node per item. A `.semantics(mergeDescendants){ role }` after `.clickable(role)` made Compose emit a fake
             // Role-only child Button (emitFakeNodes) under the clickable; the node states its own semantics instead (the ChainToggle
             // precedent). Not `enabled = false`: a blocked item stays focusable, the web's aria-disabled.
@@ -427,14 +427,15 @@ private fun MenuItem(
         // ta-7ox8 B2 (studio.css:1440-1444): with a description the glyph sits in row 1 of the web's grid, centred on the LABEL line
         // (14sp x 1.2857 = 18 dp), not on the whole block; a one-line item stays centred in the item's minimum height.
         verticalAlignment = if (desc != null) Alignment.Top else Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), // column-gap 0.625rem
     ) {
-        Box(if (desc != null) Modifier.size(20.dp, 18.dp) else Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            if (spinner) SpinnerRing(t.muted, 14.dp) else if (icon != null) SmallIcon(icon, glyph, 18.dp)
+        // grid-template-columns 1rem; the glyphs are 15 (session-row-menu.tsx:181-204)
+        Box(if (desc != null) Modifier.size(16.dp, 18.dp) else Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+            if (spinner) SpinnerRing(t.muted, 14.dp) else if (icon != null) SmallIcon(icon, glyph, 15.dp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = css(type.ui, 0.875f, if (armed) 700 else 550, lineHeight = 1.2857f), color = ink)
-            if (desc != null) Text(desc, style = css(type.ui, 0.75f, 500, lineHeight = 1.3333f), color = t.faint)
+            Text(label, style = css(type.ui, 0.78f, if (armed) 700 else 550, lineHeight = 1.4423f), color = ink) // 0.78rem (studio.css:1771), the 18dp line kept
+            if (desc != null) Text(desc, style = css(type.ui, 0.6875f, 500, lineHeight = 1.3f), color = t.faint)
         }
     }
 }

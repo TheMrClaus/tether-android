@@ -249,8 +249,8 @@ private fun TaskSheetBodyColumn(task: JsObj, state: JsObj) {
     var announce by remember { mutableStateOf("") }
     // step-sheet.tsx:205 focuses the body on open, never a Copy key. Nothing here takes focus when the sheet opens (a forced
     // focus makes the first Back press clear it instead of closing the sheet), and the Close key is the first stop of a keyboard.
-    // The polite announcement of a copy (the web's `role=status` region at the top of the body).
-    Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = announce }.testTag("task-copy-status"))
+    // The polite announcement of a copy (the web's visually-hidden `role=status` region, step-sheet.tsx:270: out of flow, so 0dp here; ta-attb).
+    Box(Modifier.size(0.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = announce }.testTag("task-copy-status"))
     val actions = remember(task) { taskCopyActions(task) }
     if (actions.isNotEmpty()) {
         FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

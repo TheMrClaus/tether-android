@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,7 +62,9 @@ fun ComposerNotice(message: String, icon: androidx.compose.ui.graphics.vector.Im
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
-        Text(message, color = t.ink, fontFamily = Manrope, fontWeight = TetherWeights.body, fontSize = 12.8.sp)
+        // `.chat-waiting.chat-notice`: `:root .chat-waiting` (globals.css:8929) --warning at weight 620 (10665) out-ranks `.chat-notice`
+        // (7617, muted); the glyph is currentColor, so amber too (ta-t2q0).
+        Icon(icon, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
+        Text(message, color = t.warning, fontFamily = Manrope, fontWeight = FontWeight(620), fontSize = 12.8.sp)
     }
 }
