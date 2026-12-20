@@ -174,6 +174,7 @@ object BrowserPaneTags {
     const val Go = "browser-go"
     const val Reload = "browser-reload"
     const val Close = "browser-close"
+    const val Fullscreen = "browser-fullscreen"
     const val Stage = "browser-stage"
     const val CustomWidth = "browser-custom-width"
     const val CustomHeight = "browser-custom-height"
@@ -594,6 +595,10 @@ internal fun BrowserPaneContent(
     val vw = state.viewport.width
     val vh = state.viewport.height
     var urlDraft by remember { mutableStateOf(defaultUrl ?: "") }
+    // browser-pane.tsx :90 `maximized`: Full screen (system bars away, the stage refitted) / Exit full screen.
+    var maximized by remember { mutableStateOf(false) }
+    var refitPending by remember { mutableStateOf(false) }
+    FullScreenBars(maximized)
     var customW by remember { mutableStateOf("") }
     var customH by remember { mutableStateOf("") }
     // The stage's width (`clientWidth - 16`, at least 240), measured by the page area; Fit reads it.
@@ -627,7 +632,14 @@ internal fun BrowserPaneContent(
                         onSubmit = { browserTarget(urlDraft)?.let(actions.navigate) },
                         modifier = Modifier.weight(1f),
                     )
-                    PaneIconButton(TetherIcons.X, "Close browser", actions.close, Modifier.testTag(BrowserPaneTags.Close))
+                    PaneIconButton(
+                        if (maximized) TetherIcons.Minimize2 else TetherIcons.Maximize2,
+                        if (maximized) "Exit full screen" else "Full screen",
+                        { maximized = !maximized; refitPending = true },
+                        Modifier.testTag(BrowserPaneTags.Fullscreen),
+                        pressed = maximized,
+                    )
+                    PaneIconButton(TetherIcons.X, "Close browser", { maximized = false; actions.close() }, Modifier.testTag(BrowserPaneTags.Close))
                 }
 
                 // .tools (:318-328 wide, :501-533 narrow): viewport, size, Select elements, screenshot, profile.
@@ -696,6 +708,13 @@ internal fun BrowserPaneContent(
                 } else {
                     val fitWidth = maxOf(240, (maxWidth.value - 16f).roundToInt())
                     SideEffect { stageWidthDp = fitWidth }
+                    // tsx :187-215 armToggleRefit: after Full screen / Exit, the stage is fitted once its new size is known.
+                    LaunchedEffect(refitPending, fitWidth, maxHeight) {
+                        if (!refitPending) return@LaunchedEffect
+                        delay(300)
+                        refitPending = false
+                        actions.setViewport(stageWidthDp, stageHeightDp, false)
+                    }
                     // tsx :102-112: from a 48rem window a tall frame is scaled to the area's height; a phone scrolls.
                     val room = if (windowWidth >= BrowserPaneMetrics.FitHeightWindowMin && maxHeight != Dp.Infinity) (maxHeight.value - 16f).toInt() else 0
                     val stageW = if (room > 0 && vh > 0) minOf(fitWidth, maxOf(120, floor(room * (vw.toDouble() / vh)).toInt())) else fitWidth
@@ -784,24 +803,42 @@ private fun LoadingBar(modifier: Modifier = Modifier) {
     }
 }
 
+/** Full screen hides the system bars (the pane's native full screen, tsx :187-205) and restores them on exit or when the pane leaves. */
+@Composable
+private fun FullScreenBars(on: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(on, view) {
+        var ctx = view.context
+        while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+        val window = (ctx as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        if (on) controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        onDispose { if (on) controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
 /** `.iconButton` (:90-117, :172-185): transparent, a muted 16dp glyph, a 48dp square; `--line` while pressed. */
 @Composable
-private fun PaneIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PaneIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, pressed: Boolean? = null) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusSm)
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val held by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
+    val active = pressed == true
     Box(
         modifier
             .size(BrowserPaneMetrics.Ctl)
             .focusRing(focused, t.violet, t.radiusSm)
-            .background(paneColor(if (pressed) t.line else Color.Transparent), shape)
+            .background(paneColor(if (active) t.css.violetWash else if (held) t.line else Color.Transparent), shape)
             .clickable(interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                if (pressed != null) stateDescription = if (pressed) "On" else "Off"
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = if (active) t.violet else t.muted, modifier = Modifier.size(16.dp))
     }
 }
 

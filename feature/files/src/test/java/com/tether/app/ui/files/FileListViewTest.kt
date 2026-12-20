@@ -32,6 +32,17 @@ class FileListViewTest {
         assertTrue(FileListView.visible(all, FileSort.Name, "zzz").isEmpty())
     }
 
+    @Test fun footerCountsSayFolderAndFileSingularAndPlural() {
+        assertEquals("1 folder · 3 files", FileListView.footerCounts(listOf(dir("a"), file("b"), file("c"), file("d"))))
+        assertEquals("0 folders · 1 file", FileListView.footerCounts(listOf(file("b"))))
+        assertEquals("2 folders · 0 files", FileListView.footerCounts(listOf(dir("a"), dir("b"))))
+    }
+
+    @Test fun startEllipsisKeepsTheTailLikeTheWebsRtlCut() {
+        assertEquals("/w/work", FileListView.startEllipsis("/w/work") { it.length <= 20 })
+        assertEquals("…work/l0-plain", FileListView.startEllipsis("/home/x/work/work/l0-plain") { it.length <= 14 })
+    }
+
     @Test fun kindAndTypeLabel() {
         assertEquals(EntryKind.Folder, FileListView.kindOf(dir("src")))
         assertEquals(EntryKind.Text, FileListView.kindOf(file("a.ts")))

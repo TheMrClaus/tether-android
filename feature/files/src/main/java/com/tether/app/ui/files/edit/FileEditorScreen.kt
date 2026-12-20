@@ -133,6 +133,7 @@ object FileEditorTags {
     const val Back = "file-editor-back"
     const val Edited = "file-editor-edited"
     const val Meta = "file-editor-meta"
+    const val Status = "file-editor-status"
     const val Loading = "file-editor-loading"
     const val Failed = "file-editor-failed"
     const val TryAgain = "file-editor-try-again"
@@ -186,20 +187,36 @@ internal fun languageOf(name: String): String {
     }
 }
 
-/** The meta line: the live part first, so an ellipsis never cuts it. */
+/** The meta line (web file-edit-panel.tsx:343-357): "TypeScript · 4 lines · UTF-8 · LF · Line 1, column 1". */
 internal fun metaLine(state: FileEditorState): String {
-    val doc = state.document ?: return "${languageOf(state.name)} · ${FileFormat.size(state.listedSize)}"
+    val doc = state.document ?: return "${languageOf(state.name)} · Opening…"
     val parts = ArrayList<String>()
-    parts += "Line ${grouped(doc.lineOf(doc.focus) + 1)}, col ${grouped(doc.columnOf(doc.focus))}"
     parts += languageOf(state.name)
+    val empty = doc.length == 0
+    val lines = if (empty) 0 else doc.lineCount - if (doc.endsWithNewline()) 1 else 0
+    parts += if (empty) "empty" else "${grouped(lines)} ${if (lines == 1) "line" else "lines"}"
+    parts += if (state.read?.bom == true) "UTF-8 with BOM" else "UTF-8"
     parts += when (doc.eol) {
         "crlf" -> "CRLF"
         "mixed" -> "Mixed line endings"
         else -> "LF"
     }
-    if (state.read?.bom == true) parts += "UTF-8 BOM"
-    if (doc.length > 0 && !doc.endsWithNewline()) parts += "no final newline"
+    if (!empty && !doc.endsWithNewline()) parts += "no final newline"
+    if ((state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) parts += "highlighting off over 1 MB"
+    if (state.read?.isLink == true) parts += "link"
+    parts += "Line ${grouped(doc.lineOf(doc.focus) + 1)}, column ${grouped(doc.columnOf(doc.focus))}"
     return parts.joinToString(" · ")
+}
+
+/**
+ * The status line above the save row (web file-edit-panel.tsx:360-371): "Saving…", "N lines changed" / "Unsaved changes",
+ * "Created x · nothing to save yet", else "No changes". [changed] is the debounced line count (null until it is known).
+ */
+internal fun statusLine(state: FileEditorState, changed: Int?): String = when {
+    state.saving -> "Saving…"
+    state.dirty -> if (changed == null || (state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) "Unsaved changes" else "${grouped(changed)} ${if (changed == 1) "line" else "lines"} changed"
+    state.isNew -> "Created ${state.name} · nothing to save yet"
+    else -> "No changes"
 }
 
 /**
@@ -237,7 +254,7 @@ fun FileEditorScreen(
     var focused by remember { mutableStateOf(false) }
     var findFocused by remember { mutableStateOf(false) }
     var mixedDismissed by remember(state.path) { mutableStateOf(false) }
-    val keysVisible = showKeys ?: (WindowInsets.isImeVisible && focused && !findFocused)
+    val keysVisible = showKeys ?: !findFocused
     val overlay = state.guardOpen || state.namePrompt != null || state.goToLine != null || state.compareOpen || (state.sheetOpen && state.blocked)
     Box(Modifier.fillMaxSize().background(t.graphite)) {
         Column(
@@ -292,7 +309,8 @@ fun FileEditorScreen(
                             ) { Text(data.visuals.message) }
                         }
                     }
-                    if (keysVisible) KeysRow(state)
+                    if (keysVisible && !state.compareOpen) KeysRow(state)
+                    StatusLine(state)
                     BottomBar(state, onClose)
                 }
             }
@@ -310,14 +328,13 @@ private const val FileEditCopyTitle = "Tether could not open this file for editi
 @Composable
 private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
     val t = LocalTetherTokens.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        IconKey(TetherIcons.ArrowLeft, "Back", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     state.name,
                     color = t.white,
@@ -328,19 +345,18 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                 )
                 if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file")
             }
-            Text(
-                metaLine(state),
-                color = t.faint,
-                style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.testTag(FileEditorTags.Meta),
-            )
+            if (state.phase == EditorPhase.Ready) OverflowMenu(state)
+            IconKey(TetherIcons.X, "Close file editor", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
         }
-        if (state.phase == EditorPhase.Ready) {
-            IconKey(TetherIcons.Search, "Find", t.white, state.find::open, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorMoreTags.Find), iconSize = 22.dp)
-            OverflowMenu(state)
-        }
+        // The meta line has the full width under the name (file-edit-panel.tsx:372), so the caret position is never cut.
+        Text(
+            metaLine(state),
+            color = t.faint,
+            style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag(FileEditorTags.Meta),
+        )
     }
 }
 
@@ -751,16 +767,36 @@ internal var editDebounceMs = 120L
 @Composable
 private fun KeysRow(state: FileEditorState) {
     val t = LocalTetherTokens.current
-    val doc = state.document
     Column(Modifier.fillMaxWidth().background(t.css.bgPanel).testTag(FileEditorTags.Keys)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             EditKey("Tab", true, Modifier.weight(1f), state::indent)
             EditKey("Outdent", true, Modifier.weight(1f), state::outdent)
-            EditKey("Undo", doc?.canUndo == true, Modifier.weight(1f), state::undo)
-            EditKey("Redo", doc?.canRedo == true, Modifier.weight(1f), state::redo)
+            EditKey("Undo", true, Modifier.weight(1f), state::undo)
+            EditKey("Redo", true, Modifier.weight(1f), state::redo)
             EditKey("Find", true, Modifier.weight(1f).testTag(FileEditorMoreTags.KeyFind), state.find::open)
         }
+    }
+}
+
+@Composable
+private fun StatusLine(state: FileEditorState) {
+    val t = LocalTetherTokens.current
+    val doc = state.document ?: return
+    val changed by produceState<Int?>(null, doc, doc.textVersion, state.dirty) {
+        value = null
+        if (!state.dirty) return@produceState
+        delay(300)
+        val disk = doc.baselineText()
+        value = withContext(kotlinx.coroutines.Dispatchers.Default) { FileCompare.compare(disk, doc.text()).changedLines }
+    }
+    Box(Modifier.fillMaxWidth().background(t.graphite).padding(top = 8.dp), contentAlignment = Alignment.Center) {
+        Text(
+            statusLine(state, changed),
+            color = t.faint,
+            style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp),
+            modifier = Modifier.testTag(FileEditorTags.Status).semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 

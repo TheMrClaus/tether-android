@@ -76,7 +76,7 @@ class FilesViewerScreenshotTest(private val shot: ViewerShot, private val skin: 
             rule.setContent {
                 TetherTheme(skin.mode) {
                     CompositionLocalProvider(LocalReducedMotion provides true, LocalSvgDispatcher provides Dispatchers.Unconfined) {
-                        Box(Modifier.fillMaxSize().background(LocalTetherTokens.current.mineral).testTag("files-shot")) { FileEditorScreen(editor, onClose = {}, showKeys = false) }
+                        Box(Modifier.fillMaxSize().background(LocalTetherTokens.current.mineral).testTag("files-shot")) { FileEditorScreen(editor, onClose = {}, showKeys = true) }
                     }
                 }
             }

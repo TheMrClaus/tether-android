@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
@@ -58,6 +59,14 @@ class PhoneFilesTest {
         show(opened())
         rule.onNodeWithText("Workspace files").assertIsDisplayed()
         rule.onNodeWithText("parity-app · 4 items").assertIsDisplayed()
+    }
+
+    @Test fun theFooterShowsThePathAndTheFolderAndFileCounts() {
+        val state = opened()
+        show(state)
+        rule.onNodeWithTag(FileBrowserTags.ListFooter).assertIsDisplayed()
+        rule.onNodeWithTag(FileBrowserTags.ListFooterCounts).assertTextEquals(FileListView.footerCounts(state.listing!!.entries))
+        rule.onNodeWithTag(FileBrowserTags.ListFooterPath).assertIsDisplayed()
     }
 
     @Test fun upIsDisabledAtTheRoot() {

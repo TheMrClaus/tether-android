@@ -75,7 +75,7 @@ class FileEditorFindScreenTest {
     @Test fun theTopBarOverflowAndKeysAllOpenFind() {
         val state = editor()
         show(state, showKeys = true)
-        rule.onNodeWithTag(FileEditorMoreTags.Find).performClick()
+        rule.onNodeWithTag(FileEditorMoreTags.KeyFind).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FindTags.Bar).assertIsDisplayed()
         rule.onNodeWithTag(FindTags.Close).performClick()
@@ -96,7 +96,7 @@ class FileEditorFindScreenTest {
         val text = "alpha one\nbeta two\nalpha three\n"
         val state = editor(text)
         show(state)
-        rule.onNodeWithTag(FileEditorMoreTags.Find).performClick()
+        rule.onNodeWithTag(FileEditorMoreTags.KeyFind).performClick()
         rule.onNodeWithTag(FindTags.Query).performTextInput("alpha")
         awaitSearch(state)
         rule.onNodeWithTag(FindTags.Count).assertIsDisplayed()
@@ -119,7 +119,7 @@ class FileEditorFindScreenTest {
     @Test fun anInvalidPatternSaysSoAndTheKeysRowHidesWhileTheFindFieldHasFocus() {
         val state = editor()
         show(state, showKeys = null)
-        rule.onNodeWithTag(FileEditorMoreTags.Find).performClick()
+        rule.onNodeWithTag(FileEditorMoreTags.KeyFind).performClick()
         rule.onNodeWithTag(FindTags.Regex).performClick()
         rule.onNodeWithTag(FindTags.Query).performTextInput("(")
         rule.waitForIdle()
@@ -130,7 +130,7 @@ class FileEditorFindScreenTest {
     @Test fun closingFindReturnsTheCaretToTheCurrentMatch() {
         val state = editor()
         show(state)
-        rule.onNodeWithTag(FileEditorMoreTags.Find).performClick()
+        rule.onNodeWithTag(FileEditorMoreTags.KeyFind).performClick()
         rule.onNodeWithTag(FindTags.Query).performTextInput("beta")
         awaitSearch(state)
         rule.onNodeWithTag(FindTags.Close).performClick()
