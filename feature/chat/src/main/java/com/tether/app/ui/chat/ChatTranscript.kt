@@ -793,9 +793,9 @@ internal val ChatItem.selectableText: Boolean
         is ChatItem.TurnPlan, is ChatItem.TurnDiff, is ChatItem.TurnReview,
         is ChatItem.Continuation, is ChatItem.Retry,
         is ChatItem.Approval, is ChatItem.Question, is ChatItem.RateLimit,
-        is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive, is ChatItem.NewSince,
+        is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive,
         -> true
-        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task -> false
+        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task, is ChatItem.NewSince -> false
     }
 
 @Composable
