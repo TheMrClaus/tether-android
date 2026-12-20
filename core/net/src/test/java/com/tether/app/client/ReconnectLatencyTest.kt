@@ -642,20 +642,37 @@ class ReconnectLatencyTest {
 
     @Test
     fun aNetworkChangeDuringTheProbeCancelsItAndItsLateVerdictDoesNothing() {
-        val lateMs = 2_000L
-        // The first probe answers late, and says the credential is no good.
-        serveByPath(MockResponse().setBody("""{"authenticated":false}""").setHeadersDelay(lateMs, TimeUnit.MILLISECONDS))
-        h.newClient()
-        h.client.start()
-        assertEquals("/api/auth/session", h.server.takeRequest(10, TimeUnit.SECONDS)?.path)
-        val changedAt = System.nanoTime()
-        h.client.onDefaultNetworkChanged()
-        h.handshake(h.nextSocket())
-        // The abandoned probe is cancelled, not left to run out on the previous network.
-        while (probesRunning() > 0 && System.nanoTime() - changedAt < TimeUnit.MILLISECONDS.toNanos(lateMs / 2)) Thread.sleep(5)
-        assertEquals("the abandoned probe was cancelled", 0, probesRunning())
-        // Past the moment its verdict would have come: nothing acted on it.
-        Thread.sleep(lateMs + 500)
+        // The first probe answers only when the test lets it (a latch, not a clock: a host that stalls the test for seconds cannot let the
+        // verdict arrive early), and says the credential is no good. Later probes and upgrades are served at once.
+        val verdict = java.util.concurrent.CountDownLatch(1)
+        val probes = java.util.concurrent.atomic.AtomicInteger()
+        h.server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/api/auth/session" ->
+                    if (probes.getAndIncrement() == 0) {
+                        verdict.await(60, TimeUnit.SECONDS)
+                        MockResponse().setBody("""{"authenticated":false}""")
+                    } else MockResponse().setBody("""{"authenticated":true}""")
+                "/ws" -> h.upgradeResponse()
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        try {
+            h.newClient()
+            h.client.start()
+            assertEquals("/api/auth/session", h.server.takeRequest(10, TimeUnit.SECONDS)?.path)
+            h.client.onDefaultNetworkChanged()
+            h.handshake(h.nextSocket())
+            // The abandoned probe is cancelled, not left to run out on the previous network: its verdict is held, so only the cancel (the
+            // retire is asynchronous, so it is waited for) ends it before the client's own 10 s read timeout. The bound starts here, after the handshake.
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6)
+            while (probesRunning() > 0 && System.nanoTime() < deadline) Thread.sleep(5)
+            assertEquals("the abandoned probe was cancelled", 0, probesRunning())
+        } finally {
+            // Now its verdict is sent, to a connection nobody reads.
+            verdict.countDown()
+        }
+        Thread.sleep(500)
         assertEquals(ConnectionState.Connected, h.client.connection.value)
         assertTrue("the credential is kept", h.client.configured.value)
         assertEquals(null, h.client.signedOutReason.value)
