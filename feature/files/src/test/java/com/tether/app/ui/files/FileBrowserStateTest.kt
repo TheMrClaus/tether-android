@@ -207,6 +207,37 @@ class FileBrowserStateTest {
         assertNull(s.namePrompt)
     }
 
+    @Test fun newFileCreatesTheFileAndOpensTheEditorInTheNewFileState() = runTest {
+        // Web workspace-file-browser.tsx:691-700: touch, reload the folder, then the editor opens on the empty file with isNew.
+        val created = "$ROOT/todo.txt"
+        files.editOpens[created] = com.tether.app.client.EditOpen.Ok(com.tether.app.client.EditRead(created, created, false, 0L, "1", "a".repeat(64), "lf", false, false, 420, ""))
+        val s = browser()
+        s.open()
+        advanceUntilIdle()
+        s.openNamePrompt(NamePromptMode.NewFile)
+        s.updateNamePrompt("todo.txt")
+        s.submitNamePrompt()
+        advanceUntilIdle()
+        assertNull(s.namePrompt)
+        assertEquals(listOf("list $ROOT", "touch $ROOT todo.txt", "list $ROOT"), files.calls.filter { it.startsWith("list") || it.startsWith("touch") })
+        val ed = s.editor!!
+        assertEquals("todo.txt", ed.name)
+        assertTrue(ed.isNew)
+    }
+
+    @Test fun aRefusedNewFileOpensNoEditor() = runTest {
+        files.failures["touch"] = FilesResult.Failed("That file already exists.", 409)
+        val s = browser()
+        s.open()
+        advanceUntilIdle()
+        s.openNamePrompt(NamePromptMode.NewFile)
+        s.updateNamePrompt("README.md")
+        s.submitNamePrompt()
+        advanceUntilIdle()
+        assertNull(s.editor)
+        assertEquals("That file already exists.", s.namePromptError)
+    }
+
     @Test fun aRejectedNameKeepsThePromptOpenWithTheServersCopy() = runTest {
         files.failures["touch"] = FilesResult.Failed("Name must be a single name (no path separators, no leading dot).", 400)
         val s = browser()

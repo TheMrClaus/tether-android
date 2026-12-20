@@ -154,6 +154,16 @@ class FileEditorScreenRowsTest {
         for (item in listOf("Go to line…", "Line numbers", "New file", "Save a copy…", "Reload from disk")) rule.onNodeWithText(item).assertDoesNotExist()
     }
 
+    @Test fun aNewFileShowsTheChipTheCreatedStatusAndThePlaceholder() {
+        val files = FakeFiles()
+        files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, 0L, "1", "a".repeat(64), "lf", false, false, 420, ""))
+        val state = FileEditorState(files, path, "app.yaml", 0L, CoroutineScope(Dispatchers.Unconfined), isNew = true).also { it.open() }
+        show(state)
+        rule.onNodeWithText("New file").assertIsDisplayed()
+        rule.onNodeWithText("Created app.yaml · nothing to save yet").assertIsDisplayed()
+        rule.onNodeWithText("Start typing. Enter adds a new line.").assertIsDisplayed()
+    }
+
     @Test fun theMixedEndingsNoticeShowsOnlyForAMixedFileAndDismisses() {
         show(editor("a\r\nb\nc\n", eol = "mixed"))
         rule.onNodeWithTag(FileEditorSheetTags.MixedNotice).assertIsDisplayed()

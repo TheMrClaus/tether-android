@@ -184,6 +184,12 @@ class FindState(
         return current in 0 until m.count && d.selStart == m.starts[current] && d.selEnd == m.ends[current]
     }
 
+    /** Mod-g / F3 (Shift: previous): CodeMirror's findNext runs the search, and opens the panel when there is none yet. */
+    fun nextOrOpen(backwards: Boolean) {
+        if (!isOpen) { open(); return }
+        if (backwards) previous() else next()
+    }
+
     fun next() {
         val d = doc() ?: return
         val m = matches

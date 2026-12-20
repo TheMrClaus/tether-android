@@ -139,11 +139,36 @@ class FileEditorFindScreenTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun ctrlGIsFindNextAndCtrlShiftGFindPreviousAndF3TheSame() {
+        val state = editor("alpha one\nbeta two\nalpha three\nalpha four\n")
+        show(state)
+        rule.onNodeWithTag(FileEditorTags.block(0)).performClick()
+        // Panel closed: Ctrl+G opens find like CodeMirror's findNext with no query.
+        rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.CtrlLeft); keyDown(Key.G); keyUp(Key.G); keyUp(Key.CtrlLeft) }
+        rule.waitForIdle()
+        assertTrue(state.find.isOpen)
+        state.find.setQuery("alpha")
+        rule.waitForIdle()
+        state.find.next()
+        rule.waitForIdle()
+        val at = state.find.current
+        rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.CtrlLeft); keyDown(Key.G); keyUp(Key.G); keyUp(Key.CtrlLeft) }
+        rule.waitForIdle()
+        assertEquals(at + 1, state.find.current)
+        rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.CtrlLeft); keyDown(Key.ShiftLeft); keyDown(Key.G); keyUp(Key.G); keyUp(Key.ShiftLeft); keyUp(Key.CtrlLeft) }
+        rule.waitForIdle()
+        assertEquals(at, state.find.current)
+        rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.F3); keyUp(Key.F3) }
+        rule.waitForIdle()
+        assertEquals(at + 1, state.find.current)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun goToLineIsTheHardwareShortcutCtrlAltGAndLandsOnTheLine() {
         val state = editor(bigLog(120))
         show(state)
         rule.onNodeWithTag(FileEditorTags.block(0)).performClick()
-        // Ctrl+G alone is not the web's binding (Mod-Alt-g, file-editor.tsx:140 searchKeymap).
+        // Ctrl+G alone is find next, not Go to line (CodeMirror searchKeymap: Mod-g findNext, Mod-Alt-g gotoLine).
         rule.onNodeWithTag(FileEditorTags.block(0)).performKeyInput { keyDown(Key.CtrlLeft); keyDown(Key.G); keyUp(Key.G); keyUp(Key.CtrlLeft) }
         rule.waitForIdle()
         assertEquals(null, state.goToLine)

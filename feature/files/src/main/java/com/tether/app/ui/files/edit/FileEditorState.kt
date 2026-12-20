@@ -49,6 +49,8 @@ class FileEditorState(
     },
     /** Where find, replace and Compare do their work: never the main thread. */
     work: CoroutineDispatcher = Dispatchers.Default,
+    /** The file was just created empty by the browser's New file (web openFileViewer isNew). */
+    isNew: Boolean = false,
 ) {
     private val compareWork = work
 
@@ -62,7 +64,7 @@ class FileEditorState(
         private set
 
     /** The file was just created empty (New file): the label reads "New file" until the first edit. */
-    var isNew by mutableStateOf(false)
+    var isNew by mutableStateOf(isNew)
         private set
 
     var phase by mutableStateOf(EditorPhase.Opening)

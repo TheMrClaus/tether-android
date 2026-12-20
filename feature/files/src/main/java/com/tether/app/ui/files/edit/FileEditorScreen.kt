@@ -818,12 +818,14 @@ private fun Modifier.editorShortcuts(state: FileEditorState, onClose: () -> Unit
     return onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || state.phase != EditorPhase.Ready) return@onPreviewKeyEvent false
         if (event.key == Key.Escape && !event.isCtrlPressed && state.find.isOpen) { state.find.close(); return@onPreviewKeyEvent true }
+        // CodeMirror's searchKeymap (file-editor.tsx:140): F3 / Shift-F3 and Mod-g / Shift-Mod-g are find next / previous.
+        if (event.key == Key.F3 && !event.isCtrlPressed && !event.isAltPressed) { state.find.nextOrOpen(event.isShiftPressed); return@onPreviewKeyEvent true }
         if (!event.isCtrlPressed) return@onPreviewKeyEvent false
         val doc = state.document ?: return@onPreviewKeyEvent false
         when (event.key) {
             Key.F -> { state.find.open(); true }
             // CodeMirror's searchKeymap binds gotoLine to Mod-Alt-g (file-editor.tsx:140); the web has no touch entry for it.
-            Key.G -> if (event.isAltPressed) { state.openGoToLine(); true } else false
+            Key.G -> if (event.isAltPressed) { state.openGoToLine(); true } else { state.find.nextOrOpen(event.isShiftPressed); true }
             Key.S -> { state.saveOrChoose(); true }
             Key.Z -> { if (event.isShiftPressed) state.redo() else state.undo(); true }
             Key.Y -> { state.redo(); true }
