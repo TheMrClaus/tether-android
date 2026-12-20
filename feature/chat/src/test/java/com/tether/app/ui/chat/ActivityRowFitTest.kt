@@ -49,8 +49,8 @@ abstract class ActivityRowFitBase(private val narrow: Boolean) {
         s.fold()
     }
 
-    private val doneShell = rowLabel("Shell git -C") and hasContentDescription(", done", substring = true)
-    private val runningShell = rowLabel("Shell git -C") and hasContentDescription(", running", substring = true)
+    private val doneShell = rowLabel("Ran git -C") and hasContentDescription(", done", substring = true)
+    private val runningShell = rowLabel("Running git -C") and hasContentDescription(", running", substring = true)
     private val read = rowLabel("Read /a.kt, done")
 
     private fun part(row: SemanticsMatcher, tag: String): SemanticsNode =
@@ -108,7 +108,7 @@ abstract class ActivityRowFitBase(private val narrow: Boolean) {
             }
             // The long argument ends in an ellipsis on its one line.
             reach(doneShell)
-            val arg = layoutOf(part(doneShell, "activity-row-arg"))
+            val arg = layoutOf(part(doneShell, "activity-row-head"))
             assertEquals(1, arg.lineCount)
             assertTrue("a long argument is ellipsized at $scale", arg.isLineEllipsized(0))
             // The running row's state cluster wraps below the verb once the line is full; the row grows with the font.

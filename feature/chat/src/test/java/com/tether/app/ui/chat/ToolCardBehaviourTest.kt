@@ -113,13 +113,13 @@ class ToolCardBehaviourTest {
         show(ToolFixtures.tools)
         group().assert(hasContentDescription(summary)).assert(collapsed)
         // Only the call kept out of the group (it returned a picture) is on screen, as a row; no call is a card.
-        rule.onNode(rowLabel("Tool mcp__parity__render_chart")).assertExists()
+        rule.onNode(rowLabel("Called parity · render_chart")).assertExists()
         assertEquals(1, rows())
         assertEquals(0, cards())
         group().performClick()
         rule.waitForIdle()
         group().assert(expanded)
-        rule.onNodeWithTag("chat-transcript").performScrollToNode(rowLabel("Edit src/config.ts"))
+        rule.onNodeWithTag("chat-transcript").performScrollToNode(rowLabel("Edited src/config.ts"))
         assertTrue("the group's calls are rows now: ${rows()}", rows() > 1)
         assertEquals(0, cards())
         group().performClick()
@@ -144,7 +144,7 @@ class ToolCardBehaviourTest {
         }
         rule.waitForIdle()
         group().assert(expanded)
-        rule.onNode(rowLabel("Shell npm run e2e, running, 12s")).assertExists()
+        rule.onNode(rowLabel("Running npm run e2e, running · 12s")).assertExists()
         rule.onNode(hasTestTag("activity-row-status") and hasText("running · 12s"), useUnmergedTree = true).assertExists()
         // The reader closes it while it runs: it stays closed.
         group().performClick()
@@ -181,15 +181,17 @@ class ToolCardBehaviourTest {
 
     @Test fun theCodexGatePicksTheRichCardsAndTheDefaultCardOtherwise() {
         show(ToolFixtures.codexTools, richCodex = true)
-        // The file change keeps its run open after the turn (hasFileChange).
+        // The Codex file_change forced-open rule is gone (chat-view.tsx:1024-1030): the done run is closed until the reader opens it.
+        group().assert(collapsed).performClick()
+        rule.waitForIdle()
         group().assert(expanded)
-        rule.onNode(rowLabel("Shell npm test, done")).assertExists()
+        rule.onNode(rowLabel("Ran npm test, done")).assertExists()
         assertEquals(0, rule.onAllNodesWithTag("rich-card").fetchSemanticsNodes().size)
         // The command's rich card is its sheet's body.
-        open("Shell npm test, done")
+        open("Ran npm test, done")
         rule.onNode(inSheet(hasContentDescription("Codex command")), useUnmergedTree = true).assertExists()
         closeSheet()
-        open("Edit src/config.ts")
+        open("Changed src/config.ts")
         rule.onNode(inSheet(hasContentDescription("Codex file changes")), useUnmergedTree = true).assertExists()
         // A headerless patch is labelled "Patch 1", as in the web shot.
         rule.onNode(inSheet(hasContentDescription("Unified diff for Patch 1")), useUnmergedTree = true).assertExists()
@@ -198,9 +200,11 @@ class ToolCardBehaviourTest {
 
     @Test fun withoutTheGateCodexToolsRenderAsGenericCards() {
         show(ToolFixtures.codexTools, richCodex = false)
+        group().assert(collapsed).performClick()
+        rule.waitForIdle()
         group().assert(expanded)
-        rule.onNode(rowLabel("Shell npm test, done")).assertExists()
-        open("Shell npm test, done")
+        rule.onNode(rowLabel("Ran npm test, done")).assertExists()
+        open("Ran npm test, done")
         // The generic card names the tool as the engine called it; no rich card draws.
         // the step header's meta line names the tool too, so it is in the sheet twice (header, card)
         org.junit.Assert.assertTrue(rule.onAllNodes(inSheet(hasText("command_execution")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
@@ -246,11 +250,11 @@ class ToolCardBehaviourTest {
 
     @Test fun opencodeTasksUnwrapTheirResultEnvelope() {
         show(ToolFixtures.opencodeTask, richOpencode = true)
-        open("Agent Survey the tests, done")
+        open("Delegated Survey the tests")
         rule.onNode(inSheet(hasText("Two test files: greeting and config.")), useUnmergedTree = true).assertExists()
         assertEquals(0, rule.onAllNodes(inSheet(hasText("<task_result>", substring = true)), useUnmergedTree = true).fetchSemanticsNodes().size)
         closeSheet()
-        open("Agent Check the changelog, running")
+        open("Delegating Check the changelog")
         rule.onNode(inSheet(hasText("Waiting for the subagent…")), useUnmergedTree = true).assertExists()
     }
 
@@ -292,7 +296,7 @@ class ToolCardBehaviourTest {
         rule.waitForIdle()
         // The row is one line; the long output is in its sheet, clamped behind the toggle there.
         assertEquals(0, rule.onAllNodesWithContentDescription("more line", substring = true).fetchSemanticsNodes().size)
-        open("Shell seq 60, done")
+        open("Ran seq 60, done")
         val toggle = rule.onAllNodes(inSheet(hasContentDescription("more line", substring = true))).onFirst()
         toggle.assertExists()
         toggle.performClick()

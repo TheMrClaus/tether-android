@@ -47,14 +47,16 @@ import com.tether.app.ui.theme.LocalTetherTypography
  */
 @Composable
 internal fun ActivitySheet(target: ActivityTarget, flags: ToolRenderFlags, onDismiss: () -> Unit) {
-    val head = remember(target) { stepHeadOf(target) }
+    val ctx = LocalStepRowContext.current
+    val head = remember(target, ctx) { stepHeadOf(target, ctx) }
     TetherSheet(
         onDismiss = onDismiss,
         title = head.verb,
         header = SheetHeader.Step,
-        stepArg = head.arg,
+        stepArg = head.head,
+        stepArgTail = head.tail,
         paneName = head.pane,
-        stepMeta = { StepSheetMeta(target) },
+        stepMeta = { StepSheetMeta(target, ctx) },
     ) {
         ActivitySheetBody(target, flags)
     }
@@ -63,84 +65,73 @@ internal fun ActivitySheet(target: ActivityTarget, flags: ToolRenderFlags, onDis
 /** The sheet's surface drawn in place (no window): what the boards shoot, since a Dialog is not in a node capture. */
 @Composable
 internal fun ActivitySheetSurface(target: ActivityTarget, flags: ToolRenderFlags, modifier: Modifier = Modifier, docked: Boolean = currentLayoutClass() == TetherLayoutClass.Phone) {
-    val head = remember(target) { stepHeadOf(target) }
+    val ctx = LocalStepRowContext.current
+    val head = remember(target, ctx) { stepHeadOf(target, ctx) }
     TetherSheetSurface(
         title = head.verb,
         modifier = modifier,
         docked = docked,
         onClose = {},
         header = SheetHeader.Step,
-        stepArg = head.arg,
+        stepArg = head.head,
+        stepArgTail = head.tail,
         paneName = head.pane,
-        stepMeta = { StepSheetMeta(target) },
+        stepMeta = { StepSheetMeta(target, ctx) },
     ) {
         ActivitySheetBody(target, flags)
     }
 }
 
-/** The title row of the step header: the verb and the (mono) argument after it. */
-internal class StepHead(val verb: String, val arg: String, val pane: String = verb)
+/** The title row of the step header (step-sheet.tsx:226-247): the verb and the (mono) argument as head and tail. */
+internal class StepHead(val verb: String, val head: String, val tail: String = "", val pane: String = verb)
 
-internal fun stepHeadOf(target: ActivityTarget): StepHead = when (target) {
-    is ActivityTarget.Task -> taskRowView(target.task, target.state, residue = false).let { StepHead(it.verb, it.arg, pane = "${it.verb} ${com.tether.app.ui.text.SafeText.code(it.arg)}") } // the sheet reads no residue line (step-sheet.tsx:190)
-    // step-row-model.ts:355-363: "Thinking" while it streams, else "Thought", and the thinking line as the argument.
-    is ActivityTarget.Thinking -> StepHead(if (target.block.done == false) "Thinking" else "Thought", thinkingLine(target.block.text.orEmpty()))
-    is ActivityTarget.Tool -> {
-        val model = target.rowModel()
-        // The generic kind is titled by the tool's name (ta-ktlw), so its argument is what follows that name.
-        val arg = if (model.verb == ActivityGenericVerb) model.arg.removePrefix(activityArgText(target.raw.toolName())).trim() else model.arg
-        StepHead(activitySheetTitle(target), arg)
-    }
+internal fun stepHeadOf(target: ActivityTarget, ctx: StepRowContext = StepRowContext()): StepHead = when (target) {
+    is ActivityTarget.Task -> taskRowView(target.task, target.state, residue = false).let { StepHead(it.verb, it.arg, "", pane = "${it.verb} ${com.tether.app.ui.text.SafeText.code(it.arg)}") } // the sheet reads no residue line (step-sheet.tsx:190)
+    else -> target.stepView(ctx)!!.let { StepHead(it.verb, it.head, it.tail, pane = "${it.verb} ${com.tether.app.ui.text.SafeText.code(it.head + it.tail)}".trim()) }
+}
+
+/** The step view of a tool or thinking target (step-sheet.tsx:182, with the row's own context); null for a task. */
+internal fun ActivityTarget.stepView(ctx: StepRowContext): StepRowView? = when (this) {
+    is ActivityTarget.Tool -> stepRowView(raw, ctx.copy(denied = denied))
+    is ActivityTarget.Thinking -> thinkingStepView(block, ctx.copy(turnOpen = turnOpen))
+    is ActivityTarget.Task -> null
+}
+
+/** step-sheet.tsx:60-64 `metaLabel`: `MCP · <server>` for an MCP call, "Thinking", else the tool name as the engine reported it. */
+internal fun stepMetaLabel(view: StepRowView): String = when (view.kind) {
+    StepKind.Mcp -> "MCP \u00b7 " + view.head.split(" \u00b7 ")[0]
+    StepKind.Thinking -> "Thinking"
+    else -> view.name
 }
 
 /** The meta line (step-sheet.tsx:236-243): a tool's name and `·` (never a task's), the state glyph and its word. */
 @Composable
-private fun StepSheetMeta(target: ActivityTarget) {
+private fun StepSheetMeta(target: ActivityTarget, ctx: StepRowContext) {
     if (target is ActivityTarget.Task) {
         TaskSheetMeta(taskRowView(target.task, target.state, residue = false))
         return
     }
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val model = remember(target) { target.rowModel() }
-    val name = (target as? ActivityTarget.Tool)?.raw?.toolName()?.let(::activityArgText)?.takeIf { it.isNotEmpty() } ?: model.verb
-    val ink = when (model.state) {
+    val view = remember(target, ctx) { target.stepView(ctx)!! }
+    val ink = when (view.state) {
         ToolState.Running -> t.running
         ToolState.Error -> t.danger
         else -> t.muted
     }
-    val words = if (model.state == ToolState.Done) "done" else model.words
     val style = TextStyle(fontFamily = type.ui, fontSize = 12.sp, fontWeight = FontWeight(550), lineHeight = 1.2.em)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.8.dp), modifier = Modifier.testTag("sheet-meta")) {
-        Text(com.tether.app.ui.text.SafeText.line(name), style = style, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text("·", style = style, color = t.muted)
-        when (model.state) {
-            ToolState.Running -> SpinningIcon(TetherIcons.Loader, tint = ink, size = 12.dp)
-            ToolState.Error -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
-            ToolState.Interrupted -> Icon(TetherIcons.CircleStop, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
-            ToolState.Done -> Icon(TetherIcons.Check, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
+        Text(com.tether.app.ui.text.SafeText.line(stepMetaLabel(view)), style = style, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text("\u00b7", style = style, color = t.muted)
+        when (view.stateGlyph) {
+            StepStateGlyph.Loader -> SpinningIcon(TetherIcons.Loader, tint = ink, size = 12.dp)
+            StepStateGlyph.AlertTriangle -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
+            StepStateGlyph.Ban -> Icon(TetherIcons.Ban, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
+            StepStateGlyph.CircleStop -> Icon(TetherIcons.CircleStop, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
+            StepStateGlyph.Check -> Icon(TetherIcons.Check, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
         }
-        Text(words, style = style, color = ink, maxLines = 1)
+        Text(view.words, style = style, color = ink, maxLines = 1)
     }
-}
-
-/**
- * ta-ktlw: the sheet's title names the action. The row's verb for a built-in kind (Shell, Read, Edit, Search, Thinking,
- * MCP ...); for the generic kind, whose verb is only "Tool", the tool's display name (the row argument's first token).
- * The ROW keeps its verb. The name is the tool's own word, so it is drawn by the one-line code rule (a bidi or control
- * character in it is a token, never raw: the title is a plain string).
- */
-internal fun activitySheetTitle(target: ActivityTarget): String {
-    val model = target.rowModel()
-    if (target !is ActivityTarget.Tool || model.verb != ActivityGenericVerb) return model.verb
-    return activityArgText(target.raw.toolName()).let { if (it.isEmpty()) model.verb else com.tether.app.ui.text.SafeText.line(it) }
-}
-
-private fun ActivityTarget.rowModel(): ActivityRowModel = when (this) {
-    is ActivityTarget.Tool -> activityRowModel(raw)
-    is ActivityTarget.Thinking -> thinkingRowModel(block)
-    // Not an activity row: the task's own model draws it (TaskRows.kt); these are only the title the sheet shows.
-    is ActivityTarget.Task -> taskRowView(task, state, residue = false).let { ActivityRowModel(it.verb, ActivityGlyph.Wrench, it.arg, ToolState.Done) }
 }
 
 /** A phone's sheet is docked edge to edge; a wider window gets a centred card up to 720 dp. */

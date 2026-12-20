@@ -31,21 +31,21 @@ class ActivitySheetOpenCloseTest {
 
     private fun dialogs() = rule.onAllNodes(isDialog()).fetchSemanticsNodes().size
 
-    private val shellTitle = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Shell")
+    private val shellTitle = paneTitled("Ran git -C")
 
     private fun open() {
         rule.showTranscript(ActivityFixtures.finishedShell, groupsOpen = true)
-        rule.openRow("Shell git -C")
+        rule.openRow("Ran git -C")
     }
 
     @Test fun aTapOpensTheSheetWithTheCommandAndItsOutput() {
         open()
         assertEquals(1, dialogs())
         rule.onNode(shellTitle, useUnmergedTree = true).assertExists()
-        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasText("Shell")).assertExists()
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasText("Ran")).assertExists()
         // The whole command (it wraps; nothing clips it) and the output are in the sheet.
-        rule.onNode(hasText(ActivityFixtures.LONG_COMMAND, substring = true) and hasAnyAncestor(isDialog()) and !hasTestTag("sheet-arg"), useUnmergedTree = true).assertExists()
-        rule.onNode(hasTestTag("sheet-arg") and hasText(ActivityFixtures.LONG_COMMAND, substring = true), useUnmergedTree = true).assertExists()
+        rule.onNode(hasText(ActivityFixtures.LONG_COMMAND, substring = true) and hasAnyAncestor(isDialog()) and !hasTestTag("sheet-arg-head"), useUnmergedTree = true).assertExists()
+        rule.onNode(hasTestTag("sheet-arg-head") and hasText(ActivityFixtures.LONG_COMMAND, substring = true), useUnmergedTree = true).assertExists()
         rule.onNode(hasText("ta-a5jl: compact rows", substring = true) and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
     }
 
@@ -55,7 +55,7 @@ class ActivitySheetOpenCloseTest {
         rule.onNode(hasContentDescription("Close") and hasAnyAncestor(isDialog())).performClick()
         rule.waitForIdle()
         assertEquals(0, dialogs())
-        rule.openRow("Shell git -C")
+        rule.openRow("Ran git -C")
         assertEquals(1, dialogs())
         Espresso.pressBack()
         rule.waitForIdle()

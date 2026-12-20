@@ -265,6 +265,8 @@ private fun ChatTranscriptBody(
     val host = remember(items) { hostRows(items) }
     val onToggleGroup: (ChatItem.ToolGroup) -> Unit = remember(groupToggles) { { group -> groupToggles.toggle(group) } }
     val toolRender = remember(richCodex, richOpencode, showThinking) { ToolRenderFlags(richCodex, richOpencode, showThinking) }
+    // M2: the session's cwd rides on the projection (no ChatScreen argument); "" is none.
+    val stepRowContext = remember(projection.cwd, richCodex, richOpencode, showThinking) { StepRowContext(projection.cwd.ifEmpty { null }, richCodex, richOpencode, showThinking = showThinking) }
     // #273: the successor's "Continued from" strip is the list's first item, before the roster.
     // W110 U2: a fork's origin band leads the list the same way (chat-view.tsx f9ac19b4 :4125-4140).
     val forkLineage = LocalForkLineage.current
@@ -541,7 +543,7 @@ private fun ChatTranscriptBody(
     val selectionAsk = LocalMessageActions.current?.ask
     val askLayer = remember { SelectionAskLayer() }
     Box(modifier.fillMaxSize().then(if (wellBackground) Modifier.background(chatWellColor(t)) else Modifier)) {
-        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalTranscriptViewport provides proposalViewport, LocalMessageJump provides messageJump, LocalSelectionAskLayer provides if (selectionAsk != null) askLayer else null) {
+        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalStepRowContext provides stepRowContext, LocalTranscriptViewport provides proposalViewport, LocalMessageJump provides messageJump, LocalSelectionAskLayer provides if (selectionAsk != null) askLayer else null) {
         ProvideApprovalState {
         ProvideReviewFocus(review) {
         LazyColumn(
@@ -658,7 +660,7 @@ private fun ChatTranscriptBody(
                 LaunchedEffect(sheetKey) { openActivity.value = null }
             } else {
                 val sheetAnchor = remember(projection.turnOrder, sheetKey) { activityKeyAnchor(projection, sheetKey) }
-                CompositionLocalProvider(LocalCopyNotices provides copyNotices, LocalFileMentionAnchor provides sheetAnchor) {
+                CompositionLocalProvider(LocalCopyNotices provides copyNotices, LocalFileMentionAnchor provides sheetAnchor, LocalStepRowContext provides stepRowContext) {
                     ActivitySheet(
                         target = target,
                         flags = toolRender,
@@ -818,8 +820,8 @@ private fun ChatRowContent(
                 Vocab.BLOCK_USER_MESSAGE -> UserBubble(item.block, timeLabel = item.timeLabel, find = find, attribution = item.attribution, copyText = item.block.text)
                 Vocab.BLOCK_MESSAGE -> AgentBubble(item.block, timeLabel = item.timeLabel, find = find, copyText = item.block.text, turnId = item.turnId, head = item.replyLead)
                 // ta-a5jl: a tool call and a thinking block are one compact row; the card / text is in the detail sheet.
-                Vocab.BLOCK_THINKING -> ActivityThinkingRow(item.block, item.activityKey, live = item.liveThinking)
-                Vocab.BLOCK_TOOL -> ActivityToolRow(item.raw ?: remember(item.block) { item.block.asTree() }, item.activityKey, item.grouped, toolRender.showThinking)
+                Vocab.BLOCK_THINKING -> ActivityThinkingRow(item.block, item.activityKey, live = item.liveThinking, turnOpen = item.turnOpen)
+                Vocab.BLOCK_TOOL -> ActivityToolRow(item.raw ?: remember(item.block) { item.block.asTree() }, item.activityKey, item.grouped, item.denied)
                 // T7.3: the v54 `!` command panel (command_output_started / _delta / _completed).
                 COMMAND_OUTPUT_BLOCK -> remember(item.raw) { commandOutputView(item.raw) }?.let { CommandOutputPanel(it) }
                 else -> {}

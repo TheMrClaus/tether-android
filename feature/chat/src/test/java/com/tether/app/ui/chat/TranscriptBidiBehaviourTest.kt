@@ -226,10 +226,10 @@ class TranscriptBidiBehaviourTest {
         ).joinToString("\n")
         show(fixture("Show me.", reply, thinking = "think ${RLO}deep$PDF"))
         // ta-a5jl: the thinking is a row; its markdown is in the sheet the row opens.
-        rule.onNode(rowLabel("Thinking, done")).assertExists()
-        rule.onNode(rowLabel("Thinking, done")).performClick()
+        rule.onNode(thinkingRow).assertExists()
+        rule.onNode(thinkingRow).performClick()
         rule.waitForIdle()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thought"), useUnmergedTree = true).assertExists()
+        rule.onNode(paneTitled("Thought"), useUnmergedTree = true).assertExists()
         for (expected in listOf(
             "Heading ${tok(0x202A)}one${tok(0x202C)}", "Rename ${tok(0x202E)}gnp.exe${tok(0x202C)}", "the ${tok(0x202E)}label${tok(0x202C)}",
             "item ${tok(0x202D)}two${tok(0x202C)}", "cell ${tok(0x202B)}three${tok(0x202C)}", "quote ${tok(0x202E)}four${tok(0x202C)}",
@@ -567,9 +567,9 @@ class TranscriptBidiBehaviourTest {
         rule.onNodeWithTag("tool-activity-group").performClick()
         rule.waitForIdle()
         // ta-a5jl: the call is a row; its output is drawn as code in the sheet the row opens.
-        rule.onNode(rowLabel("Shell ls, done")).performClick()
+        rule.onNode(rowLabel("Ran ls, done")).performClick()
         rule.waitForIdle()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Shell"), useUnmergedTree = true).assertExists()
+        rule.onNode(paneTitled("Ran ls"), useUnmergedTree = true).assertExists()
         rule.onNodeWithText("out ${tok(0x202E)}txt.exe${tok(0x202C)}$WJ$ZWSP${tok(0x200B)}", substring = true, useUnmergedTree = true).assertExists()
         assertNoRawOverride()
     }
@@ -590,7 +590,7 @@ class TranscriptBidiBehaviourTest {
         rule.onAllNodesWithTag("tool-activity-group").fetchSemanticsNodes().let { if (it.isNotEmpty()) rule.onNodeWithTag("tool-activity-group").performClick() }
         rule.waitForIdle()
         // ta-a5jl: the command is a row; its terminal output is in the sheet.
-        rule.onNode(rowLabel("Shell npm test, done")).performClick()
+        rule.onNode(rowLabel("Ran npm test, done")).performClick()
         rule.waitForIdle()
         rule.onNodeWithText("FAIL ${tok(0x202E)}exe.txt", substring = true, useUnmergedTree = true).assertExists()
         rule.onNodeWithText("${tok(0x1B)}[2Kx", substring = true, useUnmergedTree = true).assertExists()

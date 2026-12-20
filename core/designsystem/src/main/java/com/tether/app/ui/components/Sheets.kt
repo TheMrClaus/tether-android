@@ -135,6 +135,8 @@ fun TetherSheetSurface(
     headerExtra: (@Composable () -> Unit)? = null,
     /** [SheetHeader.Step]: the mono argument after the verb ([title]). */
     stepArg: String = "",
+    /** [SheetHeader.Step]: the tail of the argument (the file name): kept at its width while [stepArg] (the head, the folder part) ellipsizes first. */
+    stepArgTail: String = "",
     /** The sheet's pane title for a screen reader (default [title]); the step sheet's is the verb and its argument (aria-labelledby the h2). */
     paneName: String = title,
     /** [SheetHeader.Step]: the meta line under the title (state glyph + words). */
@@ -206,15 +208,25 @@ fun TetherSheetSurface(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.alignByBaseline().semantics { heading() }.testTag("sheet-verb"),
                             )
-                            if (stepArg.isNotEmpty()) {
-                                Text(
-                                    com.tether.app.ui.text.SafeText.code(stepArg), // server text: a bidi or control character is a token, never raw
-                                    color = t.white,
-                                    style = type.body.copy(fontFamily = type.mono, fontSize = 14.72.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().testTag("sheet-arg"),
-                                )
+                            if (stepArg.isNotEmpty() || stepArgTail.isNotEmpty()) {
+                                // step-sheet.tsx:229-232: the argument is always mono; the head ellipsizes first, the tail keeps its width.
+                                val argStyle = type.body.copy(fontFamily = type.mono, fontSize = 14.72.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)
+                                Row(Modifier.weight(1f, fill = false).alignByBaseline().testTag("sheet-arg")) {
+                                    if (stepArg.isNotEmpty()) {
+                                        Text(
+                                            com.tether.app.ui.text.SafeText.code(stepArg), // server text: a bidi or control character is a token, never raw
+                                            color = t.white, style = argStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false).testTag("sheet-arg-head"),
+                                        )
+                                    }
+                                    if (stepArgTail.isNotEmpty()) {
+                                        Text(
+                                            com.tether.app.ui.text.SafeText.code(stepArgTail),
+                                            color = t.white, style = argStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("sheet-arg-tail"),
+                                        )
+                                    }
+                                }
                             }
                         }
                         if (stepMeta != null) Box(Modifier.padding(top = 4.dp)) { stepMeta() }
@@ -350,6 +362,7 @@ fun TetherSheet(
     header: SheetHeader = SheetHeader.Attach,
     headerExtra: (@Composable () -> Unit)? = null,
     stepArg: String = "",
+    stepArgTail: String = "",
     paneName: String = title,
     stepMeta: (@Composable () -> Unit)? = null,
     showDivider: Boolean = true,
@@ -374,6 +387,7 @@ fun TetherSheet(
                 header = header,
                 headerExtra = headerExtra,
                 stepArg = stepArg,
+                stepArgTail = stepArgTail,
                 paneName = paneName,
                 stepMeta = stepMeta,
                 showDivider = showDivider,

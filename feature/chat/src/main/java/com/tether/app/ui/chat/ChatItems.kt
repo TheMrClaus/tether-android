@@ -58,6 +58,10 @@ internal sealed interface ChatItem {
         val replyLead: AgentHead? = null,
         /** R10 (live-thinking.ts): the newest thinking block of a turn with no reply text yet shows its latest lines under its row. */
         val liveThinking: Boolean = false,
+        /** M2 (chat-view.tsx:4314-4322): a permission denial is anchored to this block (its row reads "denied"). */
+        val denied: Boolean = false,
+        /** M2: the block's turn is not done (a thinking row is only "running" while it is). */
+        val turnOpen: Boolean = false,
     ) : ChatItem {
         override val key: String get() = "$turnId/${block.blockId}"
         override val tight: Boolean get() = grouped
@@ -66,7 +70,7 @@ internal sealed interface ChatItem {
     /**
      * T6.2: a run of consecutive tool calls collapsed into one summary line (chat-view.tsx
      * `ToolActivityGroup`). Open, its cards follow as [Block] rows with `grouped = true`, so a
-     * long run stays lazy row by row. [defaultOpen]: running, or it holds a Codex file change.
+     * long run stays lazy row by row. [defaultOpen]: running, or a child row carries inline media.
      */
     data class ToolGroup(
         val turnId: String,
@@ -402,7 +406,7 @@ internal fun buildChatItems(
                     if (open) {
                         segment.blockIds.forEach { blockId ->
                             val block = turn.blocksById[blockId] ?: return@forEach
-                            items.add(ChatItem.Block(turnId, block, "", startsGroup = false, raw = rawFor(blockId), grouped = true))
+                            items.add(ChatItem.Block(turnId, block, "", startsGroup = false, raw = rawFor(blockId), grouped = true, denied = !turnDenials?.byBlock?.get(blockId).isNullOrEmpty(), turnOpen = turn.status != Vocab.TURN_DONE))
                             turnDenials?.byBlock?.get(blockId)?.forEach { d ->
                                 items.add(denialItem(turnId, cardTurn, d, nested = true, startsGroup = false, tight = true))
                             }
@@ -440,7 +444,7 @@ internal fun buildChatItems(
                     val replyLead = if (block.kind == Vocab.BLOCK_MESSAGE && blockId == firstReply) {
                         AgentHead(sessionNoticeLabel, projection.provider, turn.usage?.model?.takeIf { it.isNotBlank() })
                     } else null
-                    items.add(ChatItem.Block(turnId, block, time, opens(), raw = raw, attribution = attribution, replyLead = replyLead, liveThinking = blockId == liveThinking))
+                    items.add(ChatItem.Block(turnId, block, time, opens(), raw = raw, attribution = attribution, replyLead = replyLead, liveThinking = blockId == liveThinking, denied = !turnDenials?.byBlock?.get(blockId).isNullOrEmpty(), turnOpen = turn.status != Vocab.TURN_DONE))
                     turnDenials?.byBlock?.get(blockId)?.forEach { d -> items.add(denialItem(turnId, cardTurn, d, nested = false, startsGroup = opens(), tight = false)) }
                 }
             } } while (false)

@@ -85,7 +85,7 @@ class ActivitySheetParityTest {
         for (key in toolKeys(fixture)) {
             val target = activityTarget(fixture.projection, fixture.tree, key, showThinking = true) as ActivityTarget.Tool
             if (skip(target.raw)) continue
-            val model = activityRowModel(target.raw)
+            val model = stepRowView(target.raw, StepRowContext(cwd = fixture.projection.cwd.ifEmpty { null }, richCodex = richCodex, richOpencode = richOpencode, denied = target.denied))
             rule.openRow(model.label)
             val sheet = mutableListOf<String>()
             words(rule.onNode(isDialog(), useUnmergedTree = true).fetchSemanticsNode(), sheet)
