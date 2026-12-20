@@ -9,10 +9,11 @@ import com.tether.app.client.SetupClaudeStatus
 import com.tether.app.client.SetupCopy
 import com.tether.app.client.SetupGitHubPoll
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,17 +23,29 @@ import org.junit.Test
 
 /** T10.6 (ta-pqui): the GitHub and Claude accounts stations' rules (page.tsx StepGitHub / StepClaudeAccounts), no screen. */
 class SetupAccountModelTest {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // ta-cjlj: the models run on ONE virtual-time dispatcher (no second thread, no wall clock): a cancel can no
+    // longer race the poll loop's last assignment, and `eventually` advances virtual time instead of waiting for it.
+    private val scheduler = TestCoroutineScheduler()
+    private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(scheduler))
     private val fast = SetupAccountTiming(initialMs = 1, pollMs = 5, retryMs = 5)
     private val api = FakeSetupApi()
 
     @After fun tearDown() = scope.cancel()
 
+    /** 30 ms of virtual time with every launched coroutine run: what a negative assertion waits for. */
+    private fun settle() {
+        scheduler.advanceTimeBy(30)
+        scheduler.runCurrent()
+    }
+
     private fun eventually(what: String, condition: () -> Boolean) {
-        val until = System.currentTimeMillis() + 5_000
+        scheduler.runCurrent()
+        var virtualMs = 0
         while (!condition()) {
-            check(System.currentTimeMillis() < until) { "timed out: $what" }
-            Thread.sleep(2)
+            check(virtualMs < 5_000) { "timed out (5 s of virtual time): $what" }
+            scheduler.advanceTimeBy(1)
+            scheduler.runCurrent()
+            virtualMs++
         }
     }
 
@@ -136,7 +149,7 @@ class SetupAccountModelTest {
         m.chooseToken()
         m.typeToken("   ")
         m.saveToken()
-        Thread.sleep(30)
+        settle()
         assertTrue(api.githubTokens.isEmpty())
     }
 
@@ -156,7 +169,7 @@ class SetupAccountModelTest {
     @Test fun withNoClaudeHarnessTheStationMakesNoRequestAtAll() {
         val m = claude(available = false)
         m.enter()
-        Thread.sleep(30)
+        settle()
         assertEquals(0, api.claudeListCalls)
         assertFalse(m.available)
     }
@@ -269,7 +282,7 @@ class SetupAccountModelTest {
         val m = claude()
         runBlocking { m.startLoginNow("claude-work") }
         m.startLogin("claude-work")
-        Thread.sleep(30)
+        settle()
         assertEquals(listOf("claude-work"), api.claudeStarted)
     }
 

@@ -455,13 +455,8 @@ class ChatSyncTest {
         assertEquals(listOf("s1@https://other.example"), client.killCalls)
     }
 
-    // ta-9dpl: the folder is the outer rule, deleted only once the composition is gone: a preference
-    // write still on the disk at the end can no longer fail (and fail the test) under a live screen.
-    val tmp = org.junit.rules.TemporaryFolder()
-    @get:Rule val chain: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(tmp).around(rule)
-    private val storeJob = kotlinx.coroutines.Job()
-
-    @org.junit.After fun closeStore() = storeJob.cancel()
+    // The header tests keep their preferences in memory (no disk, no I/O thread): the rule stands alone.
+    @get:Rule val chain: org.junit.rules.TestRule = rule
 
     /**
      * T10.1 (dashboard.tsx:1170-1180): with Settings → General's "Confirm before ending" off, the
@@ -473,10 +468,9 @@ class ChatSyncTest {
         val client = ChatTestClient().also { it.reports = true }
         client.show(running, ApprovalFixtures.write, live = true)
         client.sync.value = live("s1")
-        val store = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
-            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + storeJob),
-        ) { java.io.File(tmp.root, "ui.preferences_pb") }
-        val prefs = UiPrefs.on(store)
+        // ta-v67r: an in-memory store, so the stored value is in the header on its first composition (the file-backed
+        // store's first read is a real thread hop: under load the click came first and met the default, "ask").
+        val prefs = UiPrefs.on(com.tether.app.testsupport.InMemoryPreferencesStore())
         runPrefsWrite { prefs.updatePreferences { it.copy(confirmBeforeEnd = false) } }
         host(client, running, header = true, prefs = prefs)
         rule.onNodeWithContentDescription("End session").assertIsEnabled().performClick()
@@ -496,10 +490,9 @@ class ChatSyncTest {
         client.show(running, ApprovalFixtures.write, live = true)
         client.sync.value = live("s1")
         client.server.value = server
-        val store = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
-            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + storeJob),
-        ) { java.io.File(tmp.root, "ui.preferences_pb") }
-        val prefs = UiPrefs.on(store)
+        // ta-v67r: an in-memory store, so the stored value is in the header on its first composition (the file-backed
+        // store's first read is a real thread hop: under load the click came first and met the default, "ask").
+        val prefs = UiPrefs.on(com.tether.app.testsupport.InMemoryPreferencesStore())
         runPrefsWrite {
             prefs.updatePreferencesFor("https://a.example:443") { it.copy(confirmBeforeEnd = a) }
             prefs.updatePreferencesFor("https://b.example:443") { it.copy(confirmBeforeEnd = b) }
