@@ -168,7 +168,7 @@ class OfficeViewCorpusTest {
         )
         "openerTapRect" -> enc(Rect.serializer(), openerTapRect(a(v, 0)!!.jsonPrimitive.int, dbl(a(v, 1))))
         "phoneHitTap" -> JsonPrimitive(phoneHitTap(str(a(v, 0)), str(a(v, 1))!!))
-        "isPlainClick" -> a(v, 0)!!.jsonObject.let { o -> JsonPrimitive(o["button"]!!.jsonPrimitive.int == 0 && !bool(o["metaKey"]) && !bool(o["ctrlKey"]) && !bool(o["shiftKey"]) && !bool(o["altKey"])) }
+        "isPlainClick" -> a(v, 0)!!.jsonObject.let { o -> JsonPrimitive(isPlainClick(o["button"]!!.jsonPrimitive.int, bool(o["metaKey"]), bool(o["ctrlKey"]), bool(o["shiftKey"]), bool(o["altKey"]))) }
         "officeClockOffset" -> {
             val prev = a(v, 0)?.takeIf { it !is JsonNull }?.jsonObject?.let { OfficeClock(it["generatedAt"]?.jsonPrimitive?.doubleOrNull, dbl(it["offset"])) }
             val gen = a(v, 1)?.jsonPrimitive?.let { if (it is JsonNull) null else it.doubleOrNull ?: Double.NaN }
@@ -219,6 +219,12 @@ class OfficeViewCorpusTest {
     @Test fun rectsAndGestures() { assertTrue(check("rectsOverlap") >= 500); check("pinchStep", "zoomAnchor", "anchoredScroll", "panScroll", "officePanTarget", "openerTapRect", "phoneHitTap", "isPlainClick") }
     @Test fun stripClockTime() { check("officeStrip", "officeClockOffset", "officeServerNow", "officeBuildTime", "officeWalkTime", "officeLeadCue", "officeCueRecord", "scaleReadout", "backgroundMoreCount") }
     @Test fun labels() { check("officeHeadRect", "officeIconRects", "placeLabels", "foldedLabels") }
+    /** Hand cases, expected from the web lib: `URLSearchParams.set` replaces a key IN PLACE (not last), never appends. */
+    @Test fun querySetReplacesInPlace() {
+        assertEquals("/?fit=all&a=1", officeFitUrl("?fit=x&a=1", true, "/"))
+        assertEquals("/?from=k&harness=b", officeFromUrl("?from=a&harness=b", "k", "/"))
+    }
+
     @Test fun routeUrls() { check("officeFitState", "officeFitUrl", "officeEntry", "officeWorkspaceParams", "officeWorkspaceEntry", "officeWorkspaceBack", "officeFromUrl", "officeBackHref", "officeTopBarHref", "officeTopBarIdle") }
     @Test fun routeZoomAndScope() { check("officeEscape", "officeZoom", "officeZoomStep", "officeZoomControls", "officeZoomUrl", "officeScopeKey", "officeScrollReset") }
 }

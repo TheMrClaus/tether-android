@@ -198,3 +198,6 @@ fun officeScopeKey(harness: String?, workspaceView: Boolean) = if (workspaceView
 
 /** office-view.ts:1397 */
 fun officeScrollReset(previousScope: String?, scope: String) = previousScope != null && previousScope != scope
+
+/** office-view.ts:608: the top bar's plain-click rule: a primary-button click with no modifier; any other is left alone. */
+fun isPlainClick(button: Int, metaKey: Boolean, ctrlKey: Boolean, shiftKey: Boolean, altKey: Boolean) = button == 0 && !metaKey && !ctrlKey && !shiftKey && !altKey
