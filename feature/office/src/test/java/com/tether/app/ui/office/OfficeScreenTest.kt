@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.click
@@ -140,6 +142,22 @@ class OfficeScreenTest {
         assertEquals(1, got)
         rule.onNodeWithTag(OfficeTags.room("harness:claude")).performTouchInput { click(androidx.compose.ui.geometry.Offset(x, plate.bottom - card.top + 20 * dens)) }
         assertEquals(1, got)
+    }
+
+    // Plant: one column whatever the width -> the second room sits under the first at 1x -> red (R15, fitGrid).
+    @Test fun atOneXTwoRoomsShareARowOfTheGrid() {
+        show(loading = false, search = "view=office&zoom=1")
+        assertEquals(bounds(OfficeTags.room("harness:claude")).top, bounds(OfficeTags.room("harness:codex")).top, 1f)
+    }
+
+    // Plant: no chevron on the phone link plate -> red (R16, css:627-636).
+    @Test fun everyWholeOfficePlateHasTheChevronAndAPlainPlateHasNone() {
+        show(loading = false)
+        rule.onAllNodesWithText("›", useUnmergedTree = true).assertCountEquals(5)
+    }
+    @Test fun theHarnessViewPlateHasNoChevron() {
+        show(loading = false, search = "view=office&harness=claude")
+        rule.onAllNodesWithText("›", useUnmergedTree = true).assertCountEquals(0)
     }
 
     // Plant: no -2 dp margin on the mark -> the name sits 18 dp from it -> red (css:74-82).

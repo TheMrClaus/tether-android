@@ -112,6 +112,23 @@ class OfficeSceneTest {
         assertNull(OfficeFixture.scene(ctx).notAllShown)
     }
 
+    // Plant: the pinned roots are not handed to the workspace chips -> no "Pinned, no sessions" chip -> red (host wiring, office-view.tsx:340-345).
+    @Test fun thePinnedWorkspacesWithNoSessionsAreAChipInTheWorkspaceView() {
+        val s = OfficeFixture.scene(ctx, search = "view=office&group=workspace", pinned = listOf("/work/pinned"))
+        assertTrue(s.chips.any { it.id == "pinned" && it.text.startsWith("Pinned, no sessions: ") })
+        assertTrue(OfficeFixture.scene(ctx, search = "view=office&group=workspace").chips.none { it.id == "pinned" })
+    }
+
+    // Plant: the ">" is not pulled in (letterSpacing 0) -> red (R12, office-view.tsx:196).
+    @Test fun theGreaterThanOfAnIdleChipIsPulledInBy014Em() {
+        val t = tightGt("3 idle >12 h")
+        assertEquals("3 idle >12 h", t.text)
+        val span = t.spanStyles.single()
+        assertEquals(-0.14f, span.item.letterSpacing.value, 0.001f)
+        assertEquals(" ", t.text.substring(span.start, span.end))
+        assertEquals("3 idle", tightGt("3 idle").text.substring(0, 6)); assertTrue(tightGt("3 idle").spanStyles.isEmpty())
+    }
+
     @Test fun cssColoursOfTheEngineParse() {
         assertEquals(Color(6, 10, 20, 107), parseCssColour("rgb(6 10 20 / 0.42)"))
         assertEquals(Color(255, 0, 128, 255), parseCssColour("#ff0080"))
