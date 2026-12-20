@@ -16,7 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What each save outcome, the guard, Discard / Reload with Undo, Save a copy and New file do to the buffer. */
+/** What each save outcome, the guard, Discard / Reload with Undo, and Save a copy do to the buffer. */
 class FileEditorOutcomesTest {
     private val path = "$ROOT/app.yaml"
     private val token = "a".repeat(64)
@@ -271,29 +271,5 @@ class FileEditorOutcomesTest {
         r.editor.submitNamePrompt()
         assertEquals("A file name cannot contain a slash.", r.editor.namePrompt!!.error)
         assertEquals(1, r.files.savedEdits.size)
-    }
-
-    @Test fun newFileCreatesThenOpensTheEmptyFileLabelledNewFile() {
-        val r = rig()
-        val fresh = "$ROOT/notes.md"
-        r.files.editOpens[fresh] = EditOpen.Ok(EditRead(fresh, fresh, false, 0, "1", "b".repeat(64), "none", false, false, 420, ""))
-        r.editor.requestNewFile()
-        assertEquals(EditorPromptKind.NewFile, r.editor.namePrompt!!.kind)
-        r.editor.updateNamePrompt("notes.md")
-        r.editor.submitNamePrompt()
-        assertTrue(r.files.calls.any { it == "touch $ROOT notes.md" })
-        assertEquals("notes.md", r.editor.name)
-        assertTrue(r.editor.isNew)
-        assertEquals("", r.editor.document!!.text())
-        assertTrue(r.editor.listingStale)
-    }
-
-    @Test fun newFileOverUnsavedEditsAsksFirst() {
-        val r = rig(); r.type()
-        r.editor.requestNewFile()
-        assertTrue(r.editor.guardOpen)
-        assertNull(r.editor.namePrompt)
-        r.editor.keepEditing()
-        assertEquals("xa: 1\nb: 2\n", r.editor.document!!.text())
     }
 }

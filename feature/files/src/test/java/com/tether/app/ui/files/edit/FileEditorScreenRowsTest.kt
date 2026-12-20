@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -111,6 +112,9 @@ class FileEditorScreenRowsTest {
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorSheetTags.Sheet).assertIsDisplayed()
         rule.onNodeWithTag(FileEditorSheetTags.SaveOver).assertExists()
+        // The conflict sheet carries Save a copy and Reload (the menu no longer does).
+        rule.onNodeWithTag(FileEditorSheetTags.SaveCopy).assertExists()
+        rule.onNodeWithTag(FileEditorSheetTags.Reload).assertExists()
         rule.onNodeWithTag(FileEditorSheetTags.SheetScrim).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(FileEditorSheetTags.Sheet).assertDoesNotExist()
@@ -122,17 +126,44 @@ class FileEditorScreenRowsTest {
         assertEquals("xa: 1\nb: 2\n", state.document!!.text())
     }
 
-    @Test fun theOverflowOffersFindGoToLineLineNumbersAndTheFileActionsAndNoCompare() {
-        show(editor())
-        rule.onNodeWithTag(FileEditorSheetTags.Overflow).performClick()
+    @Test fun aSaveErrorBandOffersSaveACopyWhichOpensTheNamePrompt() {
+        val files = FakeFiles().apply { editSaves += EditSave.Error("The disk is full.") }
+        val state = editor(files = files).also { it.type() }
+        show(state)
+        rule.onNodeWithTag(FileEditorTags.Save).performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag(FileEditorSheetTags.MenuNewFile).assertIsDisplayed()
-        rule.onNodeWithTag(FileEditorSheetTags.MenuSaveCopy).assertIsDisplayed()
-        rule.onNodeWithTag(FileEditorSheetTags.MenuReload).assertIsDisplayed()
-        rule.onNodeWithTag(FileEditorMoreTags.MenuFind).assertIsDisplayed()
-        for (item in listOf("Go to line…", "Line numbers")) rule.onNodeWithText(item).assertIsDisplayed()
-        // Compare belongs to a conflict, not to the menu.
-        rule.onNodeWithText("Compare").assertDoesNotExist()
+        rule.onNodeWithTag(FileEditorSheetTags.SaveCopy).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FileEditorSheetTags.NamePrompt).assertIsDisplayed()
+        rule.onNodeWithText("Save copy").assertIsDisplayed()
+    }
+
+    @Test fun aDeletedFileBandOffersChooseAndTheSheetOffersSaveToTheSamePathAndSaveACopy() {
+        val files = FakeFiles().apply { editSaves += EditSave.Gone("gone") }
+        val state = editor(files = files).also { it.type() }
+        show(state)
+        rule.onNodeWithTag(FileEditorTags.Save).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(FileEditorSheetTags.SaveToSamePath).assertIsDisplayed()
+        rule.onNodeWithTag(FileEditorSheetTags.SaveCopy).assertIsDisplayed()
+    }
+
+    @Test fun theHeaderHasNoOverflowAndNoMenuActionsAtRest() {
+        show(editor())
+        rule.onNodeWithContentDescription("More actions").assertDoesNotExist()
+        for (item in listOf("Go to line…", "Line numbers", "New file", "Save a copy…", "Reload from disk")) rule.onNodeWithText(item).assertDoesNotExist()
+    }
+
+    @Test fun aNewFileShowsTheChipTheCreatedStatusAndThePlaceholder() {
+        val files = FakeFiles()
+        files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, 0L, "1", "a".repeat(64), "lf", false, false, 420, ""))
+        val state = FileEditorState(files, path, "app.yaml", 0L, CoroutineScope(Dispatchers.Unconfined), isNew = true).also { it.open() }
+        show(state)
+        rule.onNodeWithText("New file").assertIsDisplayed()
+        // The web's quiet chip (file-edit-panel.tsx:374, .is-plain): no dot.
+        rule.onNodeWithTag(FileEditorTags.EditedDot, useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Created app.yaml · nothing to save yet").assertIsDisplayed()
+        rule.onNodeWithText("Start typing. Enter adds a new line.").assertIsDisplayed()
     }
 
     @Test fun theMixedEndingsNoticeShowsOnlyForAMixedFileAndDismisses() {
@@ -157,7 +188,7 @@ class FileEditorScreenRowsTest {
     @Test fun theBarsKeepTheirTargetsAndFitAtFontScale13() {
         val state = editor().also { it.type() }
         show(state, fontScale = 1.3f)
-        for (tag in listOf(FileEditorTags.Back, FileEditorSheetTags.Overflow)) {
+        for (tag in listOf(FileEditorTags.Back)) {
             rule.onNodeWithTag(tag).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         }
         for (tag in listOf(FileEditorTags.Save, FileEditorTags.Discard)) {

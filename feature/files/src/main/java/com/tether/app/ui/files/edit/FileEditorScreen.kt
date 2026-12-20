@@ -33,8 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Snackbar
@@ -64,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -132,6 +131,7 @@ object FileEditorTags {
     const val Screen = "file-editor"
     const val Back = "file-editor-back"
     const val Edited = "file-editor-edited"
+    const val EditedDot = "file-editor-edited-dot"
     const val Meta = "file-editor-meta"
     const val Status = "file-editor-status"
     const val Loading = "file-editor-loading"
@@ -343,9 +343,8 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
-                if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file")
+                if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file", quiet = true)
             }
-            if (state.phase == EditorPhase.Ready) OverflowMenu(state)
             IconKey(TetherIcons.X, "Close file editor", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
         }
         // The meta line has the full width under the name (file-edit-panel.tsx:372), so the caret position is never cut.
@@ -361,53 +360,8 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
 }
 
 @Composable
-private fun OverflowMenu(state: FileEditorState) {
-    val t = LocalTetherTokens.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconKey(TetherIcons.EllipsisVertical, "More actions", t.white, { open = true }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorSheetTags.Overflow), iconSize = 22.dp)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Find") },
-                onClick = { open = false; state.find.open() },
-                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorMoreTags.MenuFind),
-            )
-            DropdownMenuItem(
-                text = { Text("Go to line…") },
-                onClick = { open = false; state.openGoToLine() },
-                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorMoreTags.MenuGoToLine),
-            )
-            DropdownMenuItem(
-                text = { Text("Line numbers") },
-                trailingIcon = if (state.lineNumbers) {
-                    { androidx.compose.material3.Icon(TetherIcons.Check, contentDescription = "On", tint = t.white, modifier = Modifier.size(18.dp)) }
-                } else null,
-                onClick = { open = false; state.toggleLineNumbers() },
-                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorMoreTags.MenuLineNumbers),
-            )
-            DropdownMenuItem(
-                text = { Text("New file") },
-                onClick = { open = false; state.requestNewFile() },
-                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorSheetTags.MenuNewFile),
-            )
-            DropdownMenuItem(
-                text = { Text("Save a copy…") },
-                enabled = !state.saving,
-                onClick = { open = false; state.openCopyPrompt() },
-                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorSheetTags.MenuSaveCopy),
-            )
-            DropdownMenuItem(
-                text = { Text("Reload from disk") },
-                enabled = !state.saving,
-                onClick = { open = false; state.reloadFromDisk() },
-                modifier = Modifier.heightIn(min = 48.dp).testTag(FileEditorSheetTags.MenuReload),
-            )
-        }
-    }
-}
-
-@Composable
-private fun EditedLabel(text: String) {
+/** The status chip; [quiet] is the web's .is-plain (studio.css:929-930): no dot, muted text (file-edit-panel.tsx:374). */
+private fun EditedLabel(text: String, quiet: Boolean = false) {
     val t = LocalTetherTokens.current
     Row(
         Modifier
@@ -418,8 +372,8 @@ private fun EditedLabel(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(6.dp).background(t.white, CircleShape))
-        Text(text, color = t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(600)))
+        if (!quiet) Box(Modifier.size(6.dp).background(t.white, CircleShape).testTag(FileEditorTags.EditedDot))
+        Text(text, color = if (quiet) t.muted else t.white, style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(600)))
     }
 }
 
@@ -473,8 +427,8 @@ private fun EditorBody(state: FileEditorState, doc: EditorDocument, modifier: Mo
     // file-editor.tsx 62: the gutter follows the digit count (the 3ch min-width sits inside the 28 px of padding and never binds).
     val digits = maxOf(doc.lineCount.toString().length, 1)
     val numbersWidth = with(density) { measurer.measure("9".repeat(digits), gutterStyle).size.width.toDp() }
-    // file-editor.tsx 62: padding 0 12 0 16 around the numbers; with the numbers off the text keeps a plain 12 dp inset.
-    val gutter = if (state.lineNumbers) 16.dp + numbersWidth + 12.dp else 12.dp
+    // file-editor.tsx 62: padding 0 12 0 16 around the numbers. Line numbers are always on (file-editor.tsx:131).
+    val gutter = 16.dp + numbersWidth + 12.dp
     LaunchedEffect(state.caretMoves) {
         if (state.caretMoves == 0) return@LaunchedEffect
         val b = doc.blockAt(doc.focus)
@@ -582,7 +536,7 @@ private fun BlockRow(
                 // The selection wash of a range that spans blocks: drawn in every block it touches.
                 val l = layout
                 // D3-29 (file-editor.tsx 60/63): the active line's band spans the gutter cell and the text.
-                if (l != null && caretHere && text.isNotEmpty()) {
+                if (l != null && caretHere) {
                     val row = l.getLineForOffset((doc.focus - start).coerceIn(0, shownLength))
                     drawRect(t.tintSm, Offset(0f, l.getLineTop(row)), Size(size.width, l.getLineBottom(row) - l.getLineTop(row)))
                 }
@@ -596,17 +550,12 @@ private fun BlockRow(
             Modifier
                 .width(gutterWidth)
                 .fillMaxHeight()
-                .then(
-                    if (state.lineNumbers) {
-                        Modifier.testTag(FileEditorMoreTags.gutter(i)).semantics {
-                            // What the gutter draws, row by row ("-" for a row with no number): the rendered numbers, for the tests.
-                            layout?.let { stateDescription = gutterNumbers(it, text, first, doc.startsLine(i)).joinToString(",") { n -> if (n < 0) "-" else n.toString() } }
-                        }
-                    } else Modifier,
-                )
+                .testTag(FileEditorMoreTags.gutter(i)).semantics {
+                    // What the gutter draws, row by row ("-" for a row with no number): the rendered numbers, for the tests.
+                    layout?.let { stateDescription = gutterNumbers(it, text, first, doc.startsLine(i)).joinToString(",") { n -> if (n < 0) "-" else n.toString() } }
+                }
                 .drawBehind {
                     val l = layout ?: return@drawBehind
-                    if (!state.lineNumbers) return@drawBehind
                     val inset = 16.dp.toPx()
                     val gap = 12.dp.toPx()
                     gutterNumbers(l, text, first, doc.startsLine(i)).forEachIndexed { line, number ->
@@ -658,7 +607,7 @@ private fun BlockRow(
             decorationBox = { inner ->
                 Box {
                     if (state.isNew && doc.length == 0) {
-                        Text("Start typing. Enter adds a new line.", color = t.faint, style = style)
+                        Text("Start typing. Enter adds a new line.", color = t.faint, style = style.copy(fontFamily = LocalTetherTypography.current.ui))
                     }
                     inner()
                 }
@@ -862,7 +811,7 @@ internal fun WideButton(label: String, primary: Boolean, onClick: () -> Unit, mo
     }
 }
 
-/** A hardware keyboard: Ctrl+S saves, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo and redo, Ctrl+A / C / X / V act on the whole document. */
+/** A hardware keyboard: Ctrl+S saves, Ctrl+Alt+G goes to a line, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo and redo, Ctrl+A / C / X / V act on the whole document. */
 @Composable
 private fun Modifier.editorShortcuts(state: FileEditorState, onClose: () -> Unit): Modifier {
     val clipboard = LocalClipboard.current
@@ -871,10 +820,14 @@ private fun Modifier.editorShortcuts(state: FileEditorState, onClose: () -> Unit
     return onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || state.phase != EditorPhase.Ready) return@onPreviewKeyEvent false
         if (event.key == Key.Escape && !event.isCtrlPressed && state.find.isOpen) { state.find.close(); return@onPreviewKeyEvent true }
+        // CodeMirror's searchKeymap (file-editor.tsx:140): F3 / Shift-F3 and Mod-g / Shift-Mod-g are find next / previous.
+        if (event.key == Key.F3 && !event.isCtrlPressed && !event.isAltPressed) { state.find.nextOrOpen(event.isShiftPressed); return@onPreviewKeyEvent true }
         if (!event.isCtrlPressed) return@onPreviewKeyEvent false
         val doc = state.document ?: return@onPreviewKeyEvent false
         when (event.key) {
             Key.F -> { state.find.open(); true }
+            // CodeMirror's searchKeymap binds gotoLine to Mod-Alt-g (file-editor.tsx:140); the web has no touch entry for it.
+            Key.G -> if (event.isAltPressed) { state.openGoToLine(); true } else { state.find.nextOrOpen(event.isShiftPressed); true }
             Key.S -> { state.saveOrChoose(); true }
             Key.Z -> { if (event.isShiftPressed) state.redo() else state.undo(); true }
             Key.Y -> { state.redo(); true }

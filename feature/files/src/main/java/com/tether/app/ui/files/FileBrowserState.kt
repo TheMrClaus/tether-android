@@ -503,17 +503,12 @@ class FileBrowserState(
         return EditEntry.Edit
     }
 
-    /** The editor's line-numbers choice, kept for the next file opened in this browser. */
-    private var editorLineNumbers = true
-
     fun openEditor(entry: WorkspaceFileEntry) {
         if (editEntry(entry) != EditEntry.Edit) return
         editor?.cancel()
         val opening = FileEditorState(
             files, entry.path, entry.name, entry.size, scope,
             onRefused = { refused -> editRefused(entry, refused) },
-            lineNumbers = editorLineNumbers,
-            onLineNumbers = { editorLineNumbers = it },
         )
         editor = opening
         opening.open()
@@ -529,6 +524,19 @@ class FileBrowserState(
             editRoute = files.editRoute()
             openEditor(entry)
         }
+    }
+
+    /** The browser's New file: the editor opens on the created empty file in the new-file state. */
+    private suspend fun openNewFile(path: String, name: String) {
+        if (editRoute == EditRoute.Unknown) editRoute = files.editRoute()
+        editor?.cancel()
+        val opening = FileEditorState(
+            files, path, name, 0L, scope,
+            onRefused = { refused -> editRefused(WorkspaceFileEntry(name = name, path = path, size = 0L, mtime = 0.0, isDirectory = false), refused) },
+            isNew = true,
+        )
+        editor = opening
+        opening.open()
     }
 
     private fun editRefused(entry: WorkspaceFileEntry, result: EditOpen) {
@@ -633,6 +641,11 @@ class FileBrowserState(
                 is FilesResult.Ok -> {
                     closeNamePrompt()
                     loadDirectory(dir)
+                    // Web workspace-file-browser.tsx:691-700: a new file opens straight in the editor, on the empty file.
+                    if (prompt.mode == NamePromptMode.NewFile) {
+                        val created = result.value.path ?: (dir.trimEnd('/') + "/" + value)
+                        openNewFile(created, value)
+                    }
                 }
                 is FilesResult.Failed -> namePromptError = result.message
             }

@@ -116,4 +116,22 @@ class FileEditorStatesScreenshotTest {
         val editor = edited()
         rule.shoot("file-editor-kb", TetherSkin.Studio) { FileEditorScreen(editor, onClose = {}, showKeys = true) }
     }
+
+    /** The browser's New file: the editor on the created empty file (web file-edit-panel.tsx:371, 374, 469). */
+    private fun newFile(): FileEditorState {
+        val files = FakeFiles()
+        val created = "$ROOT/todo.txt"
+        files.editOpens[created] = EditOpen.Ok(EditRead(created, created, false, 0L, "1", "a".repeat(64), "lf", false, false, 420, ""))
+        return FileEditorState(files, created, "todo.txt", 0L, CoroutineScope(Dispatchers.Unconfined), isNew = true).also { it.open() }
+    }
+
+    @Test fun newFileLight() {
+        val editor = newFile()
+        rule.shoot("file-editor-new-file", TetherSkin.Studio) { FileEditorScreen(editor, onClose = {}) }
+    }
+
+    @Test fun newFileDark() {
+        val editor = newFile()
+        rule.shoot("file-editor-new-file", TetherSkin.StudioDark) { FileEditorScreen(editor, onClose = {}) }
+    }
 }

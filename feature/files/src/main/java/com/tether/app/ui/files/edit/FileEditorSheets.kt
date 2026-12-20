@@ -70,10 +70,6 @@ object FileEditorSheetTags {
     const val GuardKeep = "file-editor-guard-keep"
     const val NamePrompt = "file-editor-name-prompt"
     const val NameError = "file-editor-name-error"
-    const val Overflow = "file-editor-overflow"
-    const val MenuNewFile = "file-editor-menu-new-file"
-    const val MenuSaveCopy = "file-editor-menu-save-copy"
-    const val MenuReload = "file-editor-menu-reload"
     const val MixedNotice = "file-editor-mixed"
     const val MixedDismiss = "file-editor-mixed-dismiss"
 }
@@ -310,11 +306,10 @@ internal fun GuardDialog(state: FileEditorState, modifier: Modifier = Modifier) 
     }
 }
 
-/** Save a copy (title `Save a copy`, button `Save copy`) and New file (`New file` / `Create`): the browser's name prompt. */
+/** Save a copy (title `Save a copy`, button `Save copy`): the browser's name prompt. */
 @Composable
 internal fun NamePromptOverlay(state: FileEditorState, prompt: EditorNamePrompt, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
-    val copy = prompt.kind == EditorPromptKind.Copy
     Box(
         modifier
             .fillMaxSize()
@@ -324,13 +319,13 @@ internal fun NamePromptOverlay(state: FileEditorState, prompt: EditorNamePrompt,
     ) {
         TetherDialogSurface(
             modifier = Modifier.pointerInput(Unit) { detectTapGestures { } }.testTag(FileEditorSheetTags.NamePrompt),
-            title = if (copy) "Save a copy" else "New file",
+            title = "Save a copy",
             footer = {
                 TetherKey(onClick = state::closeNamePrompt, classes = KeyClasses.ButtonSecondary, label = "Cancel")
                 TetherKey(
                     onClick = state::submitNamePrompt,
                     classes = KeyClasses.ButtonPrimary,
-                    label = if (copy) "Save copy" else "Create",
+                    label = "Save copy",
                     enabled = prompt.value.isNotBlank() && !prompt.submitting,
                 )
             },
@@ -339,7 +334,7 @@ internal fun NamePromptOverlay(state: FileEditorState, prompt: EditorNamePrompt,
                 value = prompt.value,
                 onValueChange = state::updateNamePrompt,
                 singleLine = true,
-                placeholder = if (copy) "File name" else "Name",
+                placeholder = "File name",
                 modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceMd),
             )
             if (prompt.error.isNotEmpty()) {

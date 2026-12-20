@@ -21,8 +21,8 @@ import java.time.format.DateTimeFormatter
 
 enum class EditorPhase { Opening, Failed, Ready }
 
-/** The name prompt over the editor: Save a copy (title "Save a copy", button "Save copy") or New file. */
-enum class EditorPromptKind { Copy, NewFile }
+/** The name prompt over the editor: Save a copy (title "Save a copy", button "Save copy"). New file lives in the browser. */
+enum class EditorPromptKind { Copy }
 
 data class EditorNamePrompt(val kind: EditorPromptKind, val value: String, val error: String = "", val submitting: Boolean = false)
 
@@ -49,24 +49,13 @@ class FileEditorState(
     },
     /** Where find, replace and Compare do their work: never the main thread. */
     work: CoroutineDispatcher = Dispatchers.Default,
-    /** The gutter's line numbers: on by default; the choice is handed back so the browser keeps it for the next file. */
-    lineNumbers: Boolean = true,
-    private val onLineNumbers: (Boolean) -> Unit = {},
+    /** The file was just created empty by the browser's New file (web openFileViewer isNew). */
+    isNew: Boolean = false,
 ) {
     private val compareWork = work
 
     /** Find and replace over the document (spec 3.3.1). */
     val find = FindState(doc = { document }, scope = scope, work = work, changed = { touch() }, returnToText = { caretMoved() })
-
-    /** Line numbers in the gutter (overflow > Line numbers). */
-    var lineNumbers by mutableStateOf(lineNumbers)
-        private set
-
-    fun toggleLineNumbers() {
-        lineNumbers = !lineNumbers
-        onLineNumbers(lineNumbers)
-        touch()
-    }
 
     /** The file on screen: changes when Save a copy switches the editor to the copy, or New file opens another. */
     var path: String = path
@@ -75,7 +64,7 @@ class FileEditorState(
         private set
 
     /** The file was just created empty (New file): the label reads "New file" until the first edit. */
-    var isNew by mutableStateOf(false)
+    var isNew by mutableStateOf(isNew)
         private set
 
     var phase by mutableStateOf(EditorPhase.Opening)
@@ -500,14 +489,6 @@ class FileEditorState(
         }
     }
 
-    /** New file: the browser's name prompt; the file is created empty and the editor opens on it. A dirty buffer goes through the guard first. */
-    fun requestNewFile() {
-        guard {
-            namePrompt = EditorNamePrompt(EditorPromptKind.NewFile, "")
-            touch()
-        }
-    }
-
     fun updateNamePrompt(value: String) {
         namePrompt = namePrompt?.copy(value = value, error = "")
     }
@@ -527,10 +508,7 @@ class FileEditorState(
         }
         namePrompt = prompt.copy(submitting = true, error = "")
         val dir = dirOf(path)
-        when (prompt.kind) {
-            EditorPromptKind.Copy -> submitCopy(value, dir)
-            EditorPromptKind.NewFile -> submitNewFile(value, dir)
-        }
+        submitCopy(value, dir)
     }
 
     private fun submitCopy(value: String, dir: String) {
@@ -561,27 +539,6 @@ class FileEditorState(
                 is EditSave.Exists -> namePrompt = namePrompt?.copy(submitting = false, error = result.message)
                 is EditSave.Error -> namePrompt = namePrompt?.copy(submitting = false, error = result.message.ifEmpty { "That file could not be saved." })
                 else -> namePrompt = namePrompt?.copy(submitting = false, error = "That file could not be saved.")
-            }
-            touch()
-        }
-    }
-
-    private fun submitNewFile(value: String, dir: String) {
-        scope.launch {
-            when (val result = files.touch(dir, value)) {
-                is com.tether.app.client.FilesResult.Ok -> {
-                    namePrompt = null
-                    listingStale = true
-                    path = result.value.path ?: join(dir, value)
-                    name = value
-                    isNew = true
-                    saveRow = null
-                    lastSave = null
-                    sheetOpen = false
-                    guardAfter = null
-                    open()
-                }
-                is com.tether.app.client.FilesResult.Failed -> namePrompt = namePrompt?.copy(submitting = false, error = result.message)
             }
             touch()
         }
