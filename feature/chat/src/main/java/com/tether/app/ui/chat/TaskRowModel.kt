@@ -51,7 +51,9 @@ internal data class TaskRowModel(
 }
 
 private const val DOM_CAP = 240
-private val WhiteSpace = Regex("(?U)\\s+")
+// JS `\s` (the web's whitespace). Not the JVM-only Unicode-class inline flag: Android's ICU regex rejects it (PatternSyntaxException at class
+// init, which crashed every launch that rendered a chat), and a plain `\s` is ASCII-only on the JVM but Unicode on ICU, so list the set.
+private val WhiteSpace = Regex("[\\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+")
 
 /** step-row-model.ts:77-81 `oneLine`: the first non-empty line, whitespace collapsed, " …" when more lines follow. */
 internal fun oneLine(value: String): String {
