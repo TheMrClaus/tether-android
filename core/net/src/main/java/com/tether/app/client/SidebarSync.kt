@@ -31,6 +31,8 @@ internal class SidebarSync(now: () -> Long = { System.nanoTime() / 1_000_000 }) 
     val historiesByCwd = MutableStateFlow<Map<String, List<HistorySession>>>(emptyMap())
     val sessionOrders = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val remoteSeen = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** v182 (dashboard.tsx:329-330): the server's answers to this device's own `mark-seen` (`seen` frames carrying `prior`), by historyId. */
+    val ownSeenReplies = MutableStateFlow<Map<String, com.tether.app.protocol.helpers.NewSinceDivider.OwnSeenReply>>(emptyMap())
     val serverSettings = MutableStateFlow<ServerMessage.ServerSettings?>(null)
     val advancedSettings = MutableStateFlow<ServerMessage.AdvancedSettings?>(null)
 
@@ -78,9 +80,14 @@ internal class SidebarSync(now: () -> Long = { System.nanoTime() / 1_000_000 }) 
         when (message) {
             is ServerMessage.Histories -> historiesByCwd.update { it + (message.cwd to message.sessions) }
             is ServerMessage.SessionOrder -> sessionOrders.update { it + (message.cwd to message.order) }
-            is ServerMessage.Seen -> remoteSeen.update { current ->
-                val known = current[message.historyId]
-                if (known != null && known >= message.seenAt) current else current + (message.historyId to message.seenAt)
+            is ServerMessage.Seen -> {
+                message.prior?.let { prior ->
+                    ownSeenReplies.update { it + (message.historyId to com.tether.app.protocol.helpers.NewSinceDivider.OwnSeenReply(message.seenAt, prior)) }
+                }
+                remoteSeen.update { current ->
+                    val known = current[message.historyId]
+                    if (known != null && known >= message.seenAt) current else current + (message.historyId to message.seenAt)
+                }
             }
             is ServerMessage.ServerSettings -> {
                 serverSettings.value = message
@@ -117,6 +124,7 @@ internal class SidebarSync(now: () -> Long = { System.nanoTime() / 1_000_000 }) 
         historiesByCwd.value = emptyMap()
         sessionOrders.value = emptyMap()
         remoteSeen.value = emptyMap()
+        ownSeenReplies.value = emptyMap()
         serverSettings.value = null
         advancedSettings.value = null
         archiveStale.value = null

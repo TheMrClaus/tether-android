@@ -1204,6 +1204,9 @@ interface TetherClient {
     /** v63: the newest `seen` broadcast per historyId (another device saw the conversation). */
     val remoteSeen: StateFlow<Map<String, Long>> get() = NO_REMOTE_SEEN
 
+    /** v182: the server's answers to this device's own `mark-seen` (the mark it held just before the write), by historyId. */
+    val ownSeenReplies: StateFlow<Map<String, com.tether.app.protocol.helpers.NewSinceDivider.OwnSeenReply>> get() = NO_OWN_SEEN_REPLIES
+
     /** v50: the last `server-settings` frame (null until one arrives on this server). */
     val serverSettings: StateFlow<ServerMessage.ServerSettings?> get() = NO_SERVER_SETTINGS
 
@@ -1467,6 +1470,7 @@ private val NO_EVENT_LOG: StateFlow<EventLog> = MutableStateFlow(EventLog())
 private val NO_HISTORIES_BY_CWD: StateFlow<Map<String, List<HistorySession>>> = MutableStateFlow(emptyMap())
 private val NO_SESSION_ORDERS: StateFlow<Map<String, List<String>>> = MutableStateFlow(emptyMap())
 private val NO_REMOTE_SEEN: StateFlow<Map<String, Long>> = MutableStateFlow(emptyMap())
+private val NO_OWN_SEEN_REPLIES: StateFlow<Map<String, com.tether.app.protocol.helpers.NewSinceDivider.OwnSeenReply>> = MutableStateFlow(emptyMap())
 private val NO_ARCHIVE_STALE: StateFlow<ArchiveStaleReply?> = MutableStateFlow(null)
 private val NO_SERVER_SETTINGS: StateFlow<ServerMessage.ServerSettings?> = MutableStateFlow(null)
 private val NO_ADVANCED_SETTINGS: StateFlow<ServerMessage.AdvancedSettings?> = MutableStateFlow(null)

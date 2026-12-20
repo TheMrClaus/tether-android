@@ -83,7 +83,8 @@ class SidebarController(
     /** dashboard.tsx:966-973 — the visible session settled (not mid-turn): its report is seen. */
     fun onActiveSettled(active: AgentSession) {
         val historyId = active.historyId ?: return
-        if (active.status == "active") return
+        // dashboard.tsx:1477 (w105): never while the turn runs or waits on the operator (seenMarkAllowed).
+        if (!seenMarkAllowed(active.status)) return
         markSeen(historyId, active.updatedAt)
     }
 
@@ -228,14 +229,16 @@ class SidebarController(
             onSelect(id)
             val target = sessions.firstOrNull { it.id == id }
             if (target != null) focusWorkspaceFor(target.cwd, workspaces, current)
-            markSeen(target?.historyId)
+            // dashboard.tsx:1524 (w105): no mark while that session is mid-turn or waiting.
+            if (target == null || seenMarkAllowed(target.status)) markSeen(target?.historyId)
         },
         // dashboard.tsx:394-409 — resume a history row into a live session: the block that owns
         // it becomes current; only a sent `resume` marks it seen, opens it and closes the drawer.
         onReopenHistory = { history ->
             focusWorkspaceFor(history.cwd, workspaces, current)
             if (onResume(history)) {
-                markSeen(history.historyId)
+                // dashboard.tsx:810 (w105): no mark while a live session of this conversation is mid-turn or waiting.
+                if (sessions.none { it.historyId == history.historyId && !seenMarkAllowed(it.status) }) markSeen(history.historyId)
                 onClose()
             }
         },
@@ -284,3 +287,9 @@ class SidebarController(
                 ?: workspaceRoot?.takeIf { it.isNotEmpty() }
     }
 }
+
+/**
+ * handover-unread.ts:98-100 (w105): whether a seen mark may be written for a session in this status. Never while a turn is
+ * running or waiting on the operator: a turn that finishes after the operator looked (or left) must still read New once ready.
+ */
+fun seenMarkAllowed(status: String?): Boolean = status != "active" && status != "waiting"

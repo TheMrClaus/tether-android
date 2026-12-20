@@ -92,6 +92,17 @@ class SidebarSyncTest {
         assertEquals(first["origin"]?.jsonPrimitive?.content, listed.first().origin)
     }
 
+    @Test fun aSeenFrameWithPriorIsTheAnswerToThisDevicesOwnWriteAndOneWithoutIsNot() {
+        val sync = SidebarSync()
+        sync.onFrame(ServerMessage.Seen("h", 200, prior = 150))
+        assertEquals(com.tether.app.protocol.helpers.NewSinceDivider.OwnSeenReply(200, 150), sync.ownSeenReplies.value["h"])
+        sync.onFrame(ServerMessage.Seen("g", 300))
+        assertEquals(null, sync.ownSeenReplies.value["g"])
+        assertEquals(300L, sync.remoteSeen.value["g"])
+        sync.clear()
+        assertEquals(emptyMap<String, Any>(), sync.ownSeenReplies.value)
+    }
+
     @Test fun anOlderSeenNeverRewindsANewerOne() {
         val sync = SidebarSync()
         sync.onFrame(ServerMessage.Seen("h", 200))
