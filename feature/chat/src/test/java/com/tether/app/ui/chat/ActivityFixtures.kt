@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -13,6 +14,8 @@ import androidx.compose.ui.unit.Dp
 import com.tether.app.protocol.AgentEvent
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.reduce.ev
+import com.tether.app.protocol.reduce.foldTree
+import com.tether.app.protocol.fold.initialSessionState
 import com.tether.app.ui.theme.TetherSkin
 import kotlinx.serialization.json.put
 
@@ -67,6 +70,17 @@ object ActivityFixtures {
         }
 
         fun fold(): ChatFixtures.Folded = ChatFixtures.fold(*events.toTypedArray())
+
+        /** [fold] on a session whose cwd is [cwd] (the rows read `projection.cwd`: a path inside it shows relative). */
+        fun foldIn(cwd: String): ChatFixtures.Folded {
+            val tree = foldTree(initialSessionState("s1", "claude", cwd), *events.toTypedArray())
+            return ChatFixtures.Folded(checkNotNull(com.tether.app.protocol.model.LegacyProjectionAdapter.adaptOnce(tree)), tree)
+        }
+
+        /** A permission denial anchored to tool [toolId] (the web's `placement.byBlock`): its row reads "denied". */
+        fun denial(toolId: String, name: String) {
+            events += ev("permission_denied", turnId, ts = ts) { put("toolId", toolId); put("name", name); put("reason", "classifier"); put("reasonCode", "classifier") }
+        }
     }
 
     fun text(s: String): String = q(s)
@@ -98,7 +112,26 @@ object ActivityFixtures {
             "a6", "Read", """{"file_path":"/w/p/chart.png"}""",
             """[{"type":"media_ref","mediaKind":"image","mediaType":"image/png","url":"${ToolFixtures.CHART_URL}","bytes":163}]""",
         )
-        s.fold()
+        s.foldIn("/w/p")
+    }
+
+    /**
+     * ACTROW-a: the row kinds the web model adds: a Read with a line range, an Edit with its diffstat, a denied Edit, an Agent
+     * (prose argument, "N steps"), a Grep ("in" meta), a WebFetch, an MCP call, and a long path whose head shrinks first.
+     */
+    val kinds: ChatFixtures.Folded by lazy {
+        val s = Script()
+        s.start("Survey the config.")
+        s.tool("k1", "Read", """{"file_path":"/w/p/src/config.ts","offset":10,"limit":20}""", q("ok"))
+        s.tool("k2", "Edit", """{"file_path":"/w/p/src/config.ts","old_string":"retries: 3","new_string":"retries: 5"}""", q("ok"))
+        s.tool("k3", "Edit", """{"file_path":"/w/p/src/config.ts","old_string":"a","new_string":"b"}""", q("denied"), isError = true)
+        s.denial("k3", "Edit")
+        s.tool("k4", "Grep", """{"pattern":"retries","path":"/w/p/src"}""", q("src/config.ts:4"))
+        s.tool("k5", "WebFetch", """{"url":"https://www.example.com/docs?x=1"}""", q("ok"))
+        s.tool("k6", "mcp__github__create_issue", """{"title":"t"}""", q("ok"))
+        s.tool("k7", "Read", """{"file_path":"/w/p/packages/some-long-package-name/src/components/deeply/nested/folder/TheFileName.tsx"}""", q("ok"))
+        s.tool("k8", "Agent", """{"description":"Survey every test file for flaky timers","prompt":"p"}""", q("done"))
+        s.foldIn("/w/p")
     }
 
     /** A finished turn: one Bash (long command, output) in a closed group, and the thinking block. */
@@ -146,6 +179,14 @@ object ActivityFixtures {
 
 /** The matcher of one activity row by the start of its accessible name. */
 fun rowLabel(prefix: String): SemanticsMatcher = hasTestTag("activity-row") and hasContentDescription(prefix, substring = true)
+
+/** A sheet whose pane title (the step header: verb and argument) starts with [prefix]. */
+fun paneTitled(prefix: String): SemanticsMatcher = SemanticsMatcher("pane title starts with $prefix") {
+    it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.PaneTitle)?.startsWith(prefix) == true
+}
+
+/** A thinking row: "Thought <line>, done" once its turn is done, "Thinking <line>, running" while it streams in an open turn. */
+val thinkingRow: SemanticsMatcher = hasTestTag("activity-row") and (hasContentDescription("Thought", substring = true) or hasContentDescription("Thinking", substring = true))
 
 /** Composes [fixture] in a transcript the way the chat screen does (no timeline rail), on a fake media loader. */
 fun ComposeContentTestRule.showTranscript(

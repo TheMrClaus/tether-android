@@ -129,7 +129,7 @@ class SubagentThreadPagingTest {
         }
         events += com.tether.app.protocol.reduce.ev("tool_end", "t1", ts = 1) { put("toolId", "task-1"); put("output", "finished") }
         rule.showTranscript(ChatFixtures.fold(*events.toTypedArray()), groupsOpen = true)
-        rule.openRow("Agent Read all, done")
+        rule.openRow("Delegated Read all")
         val inSheet = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())
         // Presence first: the sheet's thread holds 50 and counts the rest; then the key pages, and at the end it is gone.
         rule.onAllNodes(androidx.compose.ui.test.hasText("+70 more steps") and inSheet).fetchSemanticsNodes().single()

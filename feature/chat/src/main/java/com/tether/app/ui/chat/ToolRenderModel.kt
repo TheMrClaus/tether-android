@@ -439,9 +439,6 @@ internal fun groupHasRunning(blocks: List<JsObj>): Boolean = blocks.any { it.isT
 /** An interrupted call is not an error (issue #184). */
 internal fun groupHasErrors(blocks: List<JsObj>): Boolean = blocks.any { it.isErrorBlock() && !it.isInterrupted() }
 
-/** A group with a Codex file change stays open once the turn ends (its diffs sit in place). */
-internal fun groupHasFileChange(blocks: List<JsObj>): Boolean = blocks.any { it.isToolBlock() && it.toolName() == "file_change" }
-
 /** One `ActivitySegment`: a lone block or a run of groupable tool blocks. */
 internal sealed interface ActivitySegment {
     data class Single(val blockId: String) : ActivitySegment
@@ -474,5 +471,8 @@ internal fun segmentBlocks(blockIds: List<String>, breakAfter: Set<String> = emp
     return segments
 }
 
-/** The default state of a group's `<details open={running || hasFileChange}>`. */
-internal fun groupOpenByDefault(blocks: List<JsObj>): Boolean = groupHasRunning(blocks) || groupHasFileChange(blocks)
+/**
+ * The default state of a group's `<details open={running || hasMedia}>` (chat-view.tsx:1024-1030, G4): open while a call runs,
+ * or when a child row carries inline media (a sub-agent's screenshot). The Codex file_change forced-open rule is gone on the web.
+ */
+internal fun groupOpenByDefault(blocks: List<JsObj>): Boolean = groupHasRunning(blocks) || blocks.any { stepRowMediaItems(it).isNotEmpty() }

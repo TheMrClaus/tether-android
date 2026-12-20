@@ -36,8 +36,8 @@ class ActivityRowEntryTest {
         rule.onNodeWithTag("chat-transcript").performScrollToNode(hasTestTag("tool-activity-group"))
         rule.onNodeWithTag("tool-activity-group").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("chat-transcript").performScrollToNode(rowLabel("Shell npm test, done"))
-        val row = rule.onNode(rowLabel("Shell npm test, done"))
+        rule.onNodeWithTag("chat-transcript").performScrollToNode(rowLabel("Ran npm test, done"))
+        val row = rule.onNode(rowLabel("Ran npm test, done"))
         row.assertHeightIsAtLeast(44.dp)
         row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         row.assert(SemanticsMatcher("onClick label is Show details") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show details" })
@@ -47,8 +47,8 @@ class ActivityRowEntryTest {
 
     @Test fun theMediaToolIsARowToo() {
         rule.showTranscript(ToolFixtures.tools)
-        rule.onNodeWithTag("chat-transcript").performScrollToNode(rowLabel("Tool mcp__parity__render_chart"))
-        rule.onNode(rowLabel("Tool mcp__parity__render_chart")).assertHeightIsAtLeast(44.dp)
+        rule.onNodeWithTag("chat-transcript").performScrollToNode(rowLabel("Called parity · render_chart"))
+        rule.onNode(rowLabel("Called parity · render_chart")).assertHeightIsAtLeast(44.dp)
         assertEquals(0, rule.onAllNodesWithTag("tool-card").fetchSemanticsNodes().size)
     }
 }

@@ -162,11 +162,11 @@ class ChatBehaviourTest {
     fun thinkingIsOneRowAndItsTextOpensInASheet() {
         show(ChatFixtures.thinking, showThinking = true)
         // ta-a5jl: the web's collapsed <details> is a row here; the reasoning is in the sheet its tap opens.
-        rule.onNode(rowLabel("Thinking, done")).assertExists()
+        rule.onNode(thinkingRow).assertExists()
         assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("attempt 1 fails", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
-        rule.onNode(rowLabel("Thinking, done")).performClick()
+        rule.onNode(thinkingRow).performClick()
         rule.waitForIdle()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Thought"), useUnmergedTree = true).assertExists()
+        rule.onNode(paneTitled("Thought"), useUnmergedTree = true).assertExists()
         rule.onNode(androidx.compose.ui.test.hasText("attempt 1 fails", substring = true) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()), useUnmergedTree = true).assertExists()
     }
 
@@ -183,10 +183,10 @@ class ChatBehaviourTest {
         }
         rule.waitForIdle()
         // The preference on: the row is there; off: nothing of it is (the web's default: off).
-        rule.onNode(rowLabel("Thinking, done")).assertExists()
+        rule.onNode(thinkingRow).assertExists()
         rule.runOnIdle { showThinking = false }
         rule.waitForIdle()
-        assertEquals(0, rule.onAllNodes(rowLabel("Thinking")).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodes(thinkingRow).fetchSemanticsNodes().size)
         assertEquals(0, rule.onAllNodesWithContentDescription("Thinking").fetchSemanticsNodes().size)
     }
 

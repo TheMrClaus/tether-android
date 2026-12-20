@@ -32,6 +32,7 @@ import org.robolectric.annotation.Config
  */
 enum class ActivityShot(val dir: String) {
     Rows("activity-rows"),
+    Kinds("activity-rows-kinds"),
     SheetShell("activity-sheet-shell"),
     SheetThinking("activity-sheet-thinking"),
     SheetEdit("activity-sheet-edit"),
@@ -46,6 +47,7 @@ private class ActivityBoard(val fixture: ChatFixtures.Folded, val sheetKey: Stri
 
 private fun boardFor(shot: ActivityShot): ActivityBoard = when (shot) {
     ActivityShot.Rows -> ActivityBoard(ActivityFixtures.rows, null)
+    ActivityShot.Kinds -> ActivityBoard(ActivityFixtures.kinds, null)
     ActivityShot.SheetShell -> ActivityBoard(ActivityFixtures.finishedShell, keyOf(ActivityFixtures.finishedShell, "c1"))
     ActivityShot.SheetThinking -> ActivityBoard(ChatFixtures.thinking, "t1/t1:th0")
     ActivityShot.SheetEdit -> ActivityBoard(ActivityFixtures.edit, keyOf(ActivityFixtures.edit, "e1"))
@@ -78,7 +80,9 @@ internal fun ActivityBoardContent(fixture: ChatFixtures.Folded, sheetKey: String
             val target = sheetKey?.let { activityTarget(fixture.projection, fixture.tree, it, showThinking) }
             if (target != null) {
                 Box(Modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = if (docked) Alignment.BottomCenter else Alignment.CenterEnd) {
-                    ActivitySheetSurface(target, ToolRenderFlags(richCodex, richOpencode = false, showThinking = showThinking), docked = docked)
+                    CompositionLocalProvider(LocalStepRowContext provides StepRowContext(fixture.projection.cwd.ifEmpty { null }, richCodex, showThinking = showThinking)) {
+                        ActivitySheetSurface(target, ToolRenderFlags(richCodex, richOpencode = false, showThinking = showThinking), docked = docked)
+                    }
                 }
             }
         }
@@ -127,7 +131,7 @@ class ActivityPhoneScreenshotTest(private val shot: ActivityShot, private val sk
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> =
-            listOf(ActivityShot.Rows, ActivityShot.SheetShell, ActivityShot.SheetThinking, ActivityShot.SheetEdit).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } } +
+            listOf(ActivityShot.Rows, ActivityShot.Kinds, ActivityShot.SheetShell, ActivityShot.SheetThinking, ActivityShot.SheetEdit).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } } +
                 listOf(arrayOf<Any>(ActivityShot.SheetRunning, TetherSkin.StudioDark)) +
                 listOf(ActivityShot.SheetGeneric).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }

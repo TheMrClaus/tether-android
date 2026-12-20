@@ -77,6 +77,11 @@ import com.composables.icons.lucide.GitPullRequestDraft
 import com.composables.icons.lucide.Hash
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.Image
+import com.composables.icons.lucide.TextSearch
+import com.composables.icons.lucide.Plug
+import com.composables.icons.lucide.ListChecks
+import com.composables.icons.lucide.Globe
+import com.composables.icons.lucide.FolderSearch
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.KeyRound
 import com.composables.icons.lucide.Laptop
@@ -244,6 +249,11 @@ object TetherIcons {
     val Hash: ImageVector get() = Lucide.Hash
     val History: ImageVector get() = Lucide.History
     val Image: ImageVector get() = Lucide.Image
+    val FolderSearch: ImageVector get() = Lucide.FolderSearch
+    val Globe: ImageVector get() = Lucide.Globe
+    val ListChecks: ImageVector get() = Lucide.ListChecks
+    val Plug: ImageVector get() = Lucide.Plug
+    val TextSearch: ImageVector get() = Lucide.TextSearch
     val Info: ImageVector get() = Lucide.Info
     val KeyRound: ImageVector get() = Lucide.KeyRound
     val Laptop: ImageVector get() = Lucide.Laptop

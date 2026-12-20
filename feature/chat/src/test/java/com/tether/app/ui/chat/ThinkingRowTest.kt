@@ -48,8 +48,8 @@ class ThinkingRowTest {
             }
         }
         rule.waitForIdle()
-        rule.onNode(rowLabel("Thinking, done")).assertExists()
-        rule.onNode(rowLabel("Thinking, done")).performClick()
+        rule.onNode(thinkingRow).assertExists()
+        rule.onNode(thinkingRow).performClick()
         rule.waitForIdle()
         // First and last paragraph are both in the sheet; nothing is clamped behind a toggle.
         rule.onNode(hasText("Paragraph 1 of the reasoning.") and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
@@ -61,7 +61,7 @@ class ThinkingRowTest {
         // The gate off: no row (and nothing else stands in for it).
         rule.runOnIdle { showThinking = false }
         rule.waitForIdle()
-        rule.onAllNodes(rowLabel("Thinking")).assertCountEquals(0)
+        rule.onAllNodes(thinkingRow).assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Thinking").assertCountEquals(0)
     }
 
@@ -77,16 +77,16 @@ class ThinkingRowTest {
             }
         }
         rule.waitForIdle()
-        rule.onNode(rowLabel("Thinking, done")).performClick()
+        rule.onNode(thinkingRow).performClick()
         rule.waitForIdle()
         rule.onNode(hasText("Paragraph 1 of the reasoning.") and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
         rule.runOnIdle { showThinking = false }
         rule.waitUntil(5_000) { rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
-        rule.onAllNodes(rowLabel("Thinking")).assertCountEquals(0)
+        rule.onAllNodes(thinkingRow).assertCountEquals(0)
         // The gate back on: the row is back and the sheet stays shut (the open key was cleared, not parked).
         rule.runOnIdle { showThinking = true }
         rule.waitForIdle()
-        rule.onNode(rowLabel("Thinking, done")).assertExists()
+        rule.onNode(thinkingRow).assertExists()
         assertEquals(0, rule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
     }
 }

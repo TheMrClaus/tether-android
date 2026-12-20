@@ -120,10 +120,11 @@ class ToolMediaWireRenderTest {
             MockResponse().setResponseCode(302).setHeader("Location", "https://login.example.test/").setHeader("Content-Type", "text/html").setBody("<html>login</html>")
         }
         rule.waitUntil(20_000) { rule.onAllNodes(hasText(MediaCopy.BLOCKED), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, rule.onAllNodes(hasText(MediaCopy.BLOCKED_DETAIL), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // V2: two rows draw a tile (the screenshot tool's own picture and the Task's sub-agent entry picture), each blocked the same way.
+        assertEquals(2, rule.onAllNodes(hasText(MediaCopy.BLOCKED_DETAIL), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue(rule.onAllNodes(hasText(MediaCopy.IMAGE_UNAVAILABLE), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue("nothing from the gateway's answer is shown", rule.onAllNodes(hasText("login", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        assertEquals("one request, the redirect never followed", 1, server.requestCount)
+        assertEquals("one request per tile (two rows draw the picture, V2), the redirect never followed", 2, server.requestCount)
     }
 
     @Test fun anyOtherFailureKeepsTheGenericLine() {

@@ -4,174 +4,419 @@ import com.tether.app.protocol.helpers.Elapsed
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.Vocab
+import com.tether.app.protocol.tree.JsArr
+import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsNum
+import com.tether.app.protocol.tree.JsNumberFormat
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
 import com.tether.app.ui.text.SafeText
 
 /*
- * ta-a5jl: the pure model of a compact activity row (one transcript line per tool call or thinking
- * block): the verb, the kind glyph, the one-line argument and the state, read from the same
- * projection-tree block the full renderers read. Nothing here draws or holds state.
+ * ACTROW-a: the pure model of a compact activity row (one transcript line per tool call or thinking block), the port of
+ * the web's components/step-row-model.ts:16-381 (`classify`, `antigravityRow`, `stepRowView`). Nothing here draws or holds state.
  */
 
-/** The kind glyph of a row; mapped to a TetherIcons vector where it is drawn (this model stays pure). */
-internal enum class ActivityGlyph {
-    SquareTerminal, Eye, Pencil, FilePlus, FileDiff, Search, FolderOpen, Network, Bot, ListTodo, Server, Boxes, Wrench, Brain,
-}
+/** step-row-model.ts:16-18 `StepKind`. */
+internal enum class StepKind { Shell, Read, Edit, Write, Search, List, Fetch, WebSearch, Subagent, Mcp, Todos, ImageGen, Generic, Thinking }
 
-/** What one row says: [verb] (fixed vocabulary, at most 8 characters), [glyph], [arg] (one line, at most [ACTIVITY_ARG_MAX]) and [state]. */
-internal data class ActivityRowModel(
+/** step-row-model.ts:24-26 `StepIcon` (lucide names); mapped to a TetherIcons vector where it is drawn (ActivityRows.kt). */
+internal enum class StepGlyph { Terminal, FileText, Image, FilePen, FilePlus, TextSearch, FolderSearch, Globe, Bot, Plug, ListChecks, Wrench, Brain, Activity }
+
+/** step-row-model.ts:29 `StepStateIcon` for a step (a task's octagon is TaskRowModel's). */
+internal enum class StepStateGlyph { Loader, Check, AlertTriangle, Ban, CircleStop }
+
+/** step-row-model.ts:31-44 `StepRowContext`. */
+internal data class StepRowContext(
+    /** session.cwd: an absolute path inside it is shown relative to it. */
+    val cwd: String? = null,
+    val richCodex: Boolean = false,
+    val richOpencode: Boolean = false,
+    /** The block's turn is still open (a thinking block is only "running" while it is). */
+    val turnOpen: Boolean = false,
+    /** A permission denial is anchored to this block. */
+    val denied: Boolean = false,
+    val showThinking: Boolean = false,
+)
+
+/** step-row-model.ts:46-60 `StepRowView`: what one row (and the sheet header) says. [head] + [tail] is the argument. */
+internal data class StepRowView(
+    val kind: StepKind,
+    val glyph: StepGlyph,
     val verb: String,
-    val glyph: ActivityGlyph,
-    val arg: String,
+    val head: String,
+    val tail: String,
+    val prose: Boolean,
+    val meta: String,
     val state: ToolState,
-    /** "12s" while a tool runs and reports its elapsed time, else empty. */
-    val elapsed: String = "",
+    /** done / running / error / denied / interrupted (denied is an error whose denial is anchored to the block). */
+    val stateWord: String,
+    val stateGlyph: StepStateGlyph,
+    /** "14s" while running and known, else "". */
+    val elapsed: String,
+    /** The full argument (cap 1000): only the copy fallback reads it (the web's hover title). */
+    val title: String,
+    /** The tool name as the engine reported it (the sheet's meta line). */
+    val name: String,
 ) {
-    /** The status words beside the state glyph (`toolStatusText`): empty for a done row. */
-    val words: String
-        get() = when (state) {
-            ToolState.Running -> if (elapsed.isNotEmpty()) "running · $elapsed" else "running"
-            ToolState.Interrupted -> "interrupted"
-            ToolState.Error -> "error"
-            ToolState.Done -> ""
-        }
+    val denied: Boolean get() = stateWord == "denied"
 
-    /** The row's one accessible name: "<verb> <arg>, <state>" ("Thinking, done"; "Shell git status, running, 12s"). */
+    /** step-row.tsx:55: the state word and the elapsed time. */
+    val words: String get() = if (elapsed.isNotEmpty()) "$stateWord · $elapsed" else stateWord
+
+    /** The row's one accessible name: "<verb> <head><tail>[ <meta>], <words>" ("Ran git status, done"). */
     val label: String
         get() {
             // The argument is the agent's / a file's own text: spoken as the code rule shows it (a hidden control is a token).
-            val head = if (arg.isEmpty()) verb else "$verb ${SafeText.code(arg)}"
-            val stateWords = when (state) {
-                ToolState.Running -> if (elapsed.isNotEmpty()) "running, $elapsed" else "running"
-                ToolState.Interrupted -> "interrupted"
-                ToolState.Error -> "error"
-                ToolState.Done -> "done"
+            val arg = SafeText.code(head + tail)
+            val parts = buildString {
+                append(verb)
+                if (arg.isNotEmpty()) append(' ').append(arg)
+                if (meta.isNotEmpty()) append(' ').append(meta)
             }
-            return "$head, $stateWords"
+            return "$parts, $words"
         }
 }
 
-/** The longest argument a row carries (`toolInputSummary`'s cap). */
-internal const val ACTIVITY_ARG_MAX = 200
+private const val STEP_DOM_CAP = 240
+private const val STEP_TITLE_CAP = 1000
 
-/** How much of a source field is looked at before its whitespace is folded (a huge command costs a bounded scan). */
-private const val ARG_SCAN_MAX = 1000
-
-private val WHITESPACE_RUN = Regex("\\s+")
-
-/** Whitespace runs become one space, the ends are trimmed; the scan is bounded. */
-internal fun activityArgText(value: String?): String {
-    if (value.isNullOrEmpty()) return ""
-    return WHITESPACE_RUN.replace(value.take(ARG_SCAN_MAX), " ").trim()
-}
-
-private fun JsObj.field(key: String): String? = (this[key] as? JsStr)?.value
 private fun record(value: JsValue?): JsObj = value as? JsObj ?: JsObj.EMPTY
+private fun str(value: JsValue?): String = (value as? JsStr)?.value ?: ""
+private fun num(value: JsValue?): Double? = (value as? JsNum)?.value?.takeIf { it.isFinite() }
+private fun numText(value: Double): String = JsNumberFormat.toJsString(value)
 
-/** The first non-empty (after folding) of [keys] in [input]. */
-private fun first(input: JsObj, vararg keys: String): String {
-    for (key in keys) {
-        val folded = activityArgText(input.field(key))
-        if (folded.isNotEmpty()) return folded
-    }
-    return ""
+/** step-row-model.ts:83-87 `relativePath`: relative to cwd when inside it (a sibling prefix is not inside). */
+internal fun relativePath(path: String, cwd: String?): String {
+    val base = cwd?.trimEnd('/').orEmpty()
+    return if (base.isNotEmpty() && path.startsWith("$base/")) path.substring(base.length + 1) else path
 }
 
-/** The compact input of a tool the table does not know: `key: value` pairs (each folded to one line) two spaces apart. */
-private fun compactInput(input: JsValue?): String {
-    if (input == null) return ""
-    val record = input as? JsObj ?: return activityArgText(jsonStringifyPretty(input, ARG_SCAN_MAX))
-    val pairs = ArrayList<String>()
-    var scanned = 0
-    for (key in record.keys) {
-        if (scanned >= ARG_SCAN_MAX) break
-        val v = record[key] ?: continue
-        val shown = when (v) {
-            is JsStr -> v.value.take(ARG_SCAN_MAX)
-            is JsNum -> jsonStringifyPretty(v, 64)
-            else -> jsonStringifyPretty(v, ARG_SCAN_MAX)
+private class Arg(val text: String, val path: Boolean = false, val prose: Boolean = false, val title: String? = null)
+
+private fun pathArg(value: String, cwd: String?): Arg {
+    val raw = value.trim()
+    return if (raw.isNotEmpty()) Arg(relativePath(raw, cwd), path = true, title = raw) else Arg("")
+}
+
+private fun lineArg(value: String, prose: Boolean = false): Arg {
+    val raw = value.trim()
+    return if (raw.isNotEmpty()) Arg(oneLine(raw), prose = prose, title = raw) else Arg("")
+}
+
+private class BuiltArg(val head: String, val tail: String, val prose: Boolean, val title: String)
+
+/** step-row-model.ts:101-112 `buildArg`: DOM_CAP 240; a path splits at the last "/". */
+private fun buildArg(arg: Arg): BuiltArg {
+    val text = arg.text
+    val title = (arg.title ?: text).take(STEP_TITLE_CAP)
+    if (text.isEmpty()) return BuiltArg("", "", false, "")
+    if (arg.path) {
+        val slash = text.lastIndexOf('/')
+        val tail = text.substring(slash + 1).take(STEP_DOM_CAP)
+        val head = text.substring(0, slash + 1).take(maxOf(0, STEP_DOM_CAP - tail.length))
+        return BuiltArg(head, tail, false, title)
+    }
+    return BuiltArg(text.take(STEP_DOM_CAP), "", arg.prose, title)
+}
+
+/** step-row-model.ts:114-116 `firstPath`. */
+private fun firstPath(input: JsObj): String =
+    str(input["file_path"]).ifEmpty { str(input["filePath"]) }.ifEmpty { str(input["path"]) }.ifEmpty { str(input["notebook_path"]) }
+
+private fun stat(adds: Int, dels: Int) = "+$adds \u2212$dels"
+
+private val EDIT_KEYS = listOf("old_string" to "new_string", "oldString" to "newString", "oldText" to "newText")
+
+/** step-row-model.ts:136-150 `editPairs`. */
+private fun editPairs(input: JsObj): List<Pair<String, String>> {
+    val pairs = ArrayList<Pair<String, String>>()
+    fun pick(source: JsObj) {
+        for ((o, n) in EDIT_KEYS) {
+            val ov = source[o]
+            val nv = source[n]
+            if (ov is JsStr && nv is JsStr) {
+                pairs += ov.value to nv.value
+                return
+            }
         }
-        val pair = activityArgText("$key: $shown")
-        scanned += pair.length
-        pairs += pair
     }
-    return pairs.joinToString("  ")
+    pick(input)
+    (input["edits"] as? JsArr)?.forEach { pick(record(it)) }
+    return pairs
 }
 
-private fun joinArgs(vararg parts: String): String = parts.filter { it.isNotEmpty() }.joinToString("  ")
+/** step-row-model.ts:152-164 `editStat`. An edit over [EDIT_DIFF_MAX_CHARS] shows no stat (the diff split is bounded: R4-M2). */
+private fun editStat(input: JsObj): String {
+    val pairs = editPairs(input)
+    if (pairs.isEmpty()) return ""
+    if (pairs.sumOf { it.first.length + it.second.length + 1 } > EDIT_DIFF_MAX_CHARS) return ""
+    var adds = 0
+    var dels = 0
+    for ((o, n) in pairs) for (row in lineDiff(o, n)) {
+        if (row.t == EditDiffRow.ADD) adds++ else if (row.t == EditDiffRow.DEL) dels++
+    }
+    return stat(adds, dels)
+}
 
-private fun capped(arg: String): String = if (arg.length > ACTIVITY_ARG_MAX) arg.substring(0, ACTIVITY_ARG_MAX) else arg
+/** step-row-model.ts:166-178 `unifiedStat`. */
+private fun unifiedStat(diffs: List<String>): String {
+    var adds = 0
+    var dels = 0
+    var any = false
+    for (diff in diffs) for (line in diff.split("\n")) {
+        if (line.startsWith("+++") || line.startsWith("---")) continue
+        if (line.startsWith("+")) { adds++; any = true } else if (line.startsWith("-")) { dels++; any = true }
+    }
+    return if (any) stat(adds, dels) else ""
+}
 
-/** The row verb of the generic kind (a tool with no kind of its own, mcp__ names included). */
-internal const val ActivityGenericVerb = "Tool"
+/** step-row-model.ts:181-184 `writeMeta`: "+<lines>" for a write's content, "" when the content is not a string. */
+private fun writeMeta(content: JsValue?): String {
+    val text = (content as? JsStr)?.value ?: return ""
+    return "+" + if (text.isEmpty()) 0 else text.removeSuffix("\n").split("\n").size
+}
 
-/** The row for a tool block: its verb, glyph, argument (the same fields as `toolInputSummary`) and state. */
-internal fun activityRowModel(block: JsObj): ActivityRowModel {
-    val name = block.toolName().orEmpty()
+private fun plural(count: Int, one: String, many: String) = "$count ${if (count == 1) one else many}"
+
+/** step-row-model.ts:190-196 `subagentSteps`: the thread's entries; a thinking entry counts only when shown and non-empty. */
+private fun subagentSteps(block: JsObj, showThinking: Boolean): Int {
+    val thread = block["subagent"] as? JsObj ?: return 0
+    val order = thread["order"] as? JsArr ?: return 0
+    val entries = record(thread["entries"])
+    return order.count { key ->
+        val entry = (key as? JsStr)?.value?.let { entries[it] } as? JsObj ?: return@count false
+        str(entry["kind"]) != "thinking" || (showThinking && str(entry["text"]).isNotEmpty())
+    }
+}
+
+/** step-row-model.ts:198-204 `COLLAB_VERBS` (done, running). */
+private val COLLAB_VERBS = mapOf(
+    "spawnAgent" to ("Started agent" to "Starting agent"),
+    "sendInput" to ("Messaged agent" to "Messaging agent"),
+    "wait" to ("Waited for agents" to "Waiting for agents"),
+    "closeAgent" to ("Closed agent" to "Closing agent"),
+    "resumeAgent" to ("Resumed agent" to "Resuming agent"),
+)
+
+private class Classified(val kind: StepKind, val glyph: StepGlyph, val done: String, val running: String, val arg: Arg, val meta: String)
+
+private fun mk(kind: StepKind, glyph: StepGlyph, done: String, running: String, arg: Arg, meta: String = "") = Classified(kind, glyph, done, running, arg, meta)
+
+/** step-row-model.ts:212-319 `classify`. */
+private fun classify(block: JsObj, ctx: StepRowContext): Classified {
+    val name = str(block["name"])
     val input = record(block["input"])
-    val state = toolStateOf(block)
-    val elapsed = if (state == ToolState.Running) Elapsed.elapsedLabel(block["elapsedSeconds"]) else ""
-    fun row(verb: String, glyph: ActivityGlyph, arg: String) = ActivityRowModel(verb, glyph, capped(arg), state, elapsed)
-    return when {
-        name == "Bash" || name == "command_execution" || name == "shell" || name == "bash" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "command"))
-        name == "BashOutput" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "bash_id"))
-        name == "KillShell" -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "shell_id"))
-        name == "Read" -> row("Read", ActivityGlyph.Eye, first(input, "file_path"))
-        name == "Edit" || name == "MultiEdit" -> row("Edit", ActivityGlyph.Pencil, first(input, "file_path"))
-        name == "NotebookEdit" -> row("Edit", ActivityGlyph.Pencil, first(input, "notebook_path", "file_path"))
-        name == "Write" -> row("Write", ActivityGlyph.FilePlus, first(input, "file_path"))
-        name == "file_change" -> {
-            val changes = fileChangeView(block).changes
-            val head = activityArgText(changes.firstOrNull()?.path)
-            row("Edit", ActivityGlyph.FileDiff, if (changes.size > 1) "$head +${changes.size - 1}" else head)
+    val cwd = ctx.cwd
+    when (name) {
+        "Bash", "command_execution", "shell", "bash" -> return mk(StepKind.Shell, StepGlyph.Terminal, "Ran", "Running", lineArg(str(input["command"])))
+        "Read", "read", "NotebookRead" -> {
+            val offset = num(input["offset"])
+            val limit = num(input["limit"])
+            val meta = when {
+                offset != null && limit != null -> "L${numText(offset)}\u2013${numText(offset + limit - 1)}"
+                offset != null -> "from L${numText(offset)}"
+                else -> ""
+            }
+            return mk(StepKind.Read, StepGlyph.FileText, "Read", "Reading", pathArg(firstPath(input), cwd), meta)
         }
-        name == "Grep" -> row("Search", ActivityGlyph.Search, joinArgs(first(input, "pattern"), first(input, "path")))
-        name == "Glob" -> row("Find", ActivityGlyph.FolderOpen, first(input, "pattern"))
-        name == "WebSearch" -> row("Search", ActivityGlyph.Search, first(input, "query"))
-        name == "WebFetch" -> row("Fetch", ActivityGlyph.Network, first(input, "url"))
-        name == "subagent_activity" -> {
-            val view = subagentView(block)
-            row("Agent", ActivityGlyph.Bot, activityArgText(view.path))
+        "image_view" -> return mk(StepKind.Read, StepGlyph.Image, "Viewed", "Viewing", pathArg(firstPath(input), cwd))
+        "Edit", "MultiEdit", "NotebookEdit", "edit", "patch", "apply_patch" ->
+            return mk(StepKind.Edit, StepGlyph.FilePen, "Edited", "Editing", pathArg(firstPath(input), cwd), editStat(input))
+        "Write", "write" -> return mk(StepKind.Write, StepGlyph.FilePlus, "Wrote", "Writing", pathArg(firstPath(input), cwd), writeMeta(input["content"]))
+        "Grep", "grep" -> {
+            val where = str(input["path"]).ifEmpty { str(input["glob"]) }
+            return mk(
+                StepKind.Search, StepGlyph.TextSearch, "Searched", "Searching",
+                Arg(oneLine(str(input["pattern"])), title = str(input["pattern"]).trim()),
+                if (where.isNotEmpty()) "in ${relativePath(where, cwd)}" else "",
+            )
         }
-        name == "Task" || name == "Agent" || name == "TaskCreate" || name == "task" ->
-            row("Agent", ActivityGlyph.Bot, first(input, "description", "prompt"))
-        // OpenCode 2.0 (and 1.x `bash`) lowercase names: the web's step-row table (`classify`), path from the web's `firstPath` keys.
-        name == "read" -> row("Read", ActivityGlyph.Eye, first(input, "file_path", "filePath", "path"))
-        name == "edit" || name == "patch" -> row("Edit", ActivityGlyph.Pencil, first(input, "file_path", "filePath", "path"))
-        name == "write" -> row("Write", ActivityGlyph.FilePlus, first(input, "file_path", "filePath", "path"))
-        name == "grep" -> row("Search", ActivityGlyph.Search, joinArgs(first(input, "pattern"), first(input, "path")))
-        name == "glob" -> row("Find", ActivityGlyph.FolderOpen, first(input, "pattern"))
-        name == "websearch" -> row("Search", ActivityGlyph.Search, first(input, "query"))
-        name == "webfetch" -> row("Fetch", ActivityGlyph.Network, first(input, "url"))
-        name == "subagent" -> row("Agent", ActivityGlyph.Bot, first(input, "description", "prompt"))
-        // Antigravity (agy) names its tools itself, with capitalised args; each row is gated on the name AND agy's own
-        // arg key (the web's `antigravityRow`), so no other engine's row changes.
-        name == "run_command" && input["CommandLine"] is JsStr -> row("Shell", ActivityGlyph.SquareTerminal, first(input, "CommandLine"))
-        name == "read_file" && input["Path"] is JsStr -> row("Read", ActivityGlyph.Eye, first(input, "Path"))
-        name == "write_file" && input["Path"] is JsStr -> row("Write", ActivityGlyph.FilePlus, first(input, "Path"))
-        name == "invoke_subagent" && (input["Prompt"] is JsStr || input["Role"] is JsStr) ->
-            row("Agent", ActivityGlyph.Bot, first(input, "Prompt"))
-        name == "TodoWrite" || name == "ExitPlanMode" -> row("Plan", ActivityGlyph.ListTodo, "")
-        name.startsWith("mcp:") -> {
+        "Glob", "glob", "LS", "ls", "list", "find" -> {
+            val pattern = str(input["pattern"])
+            val path = str(input["path"])
+            if (pattern.isNotEmpty()) {
+                return mk(StepKind.List, StepGlyph.FolderSearch, "Listed", "Listing", Arg(oneLine(pattern), title = pattern.trim()), if (path.isNotEmpty()) "in ${relativePath(path, cwd)}" else "")
+            }
+            return mk(StepKind.List, StepGlyph.FolderSearch, "Listed", "Listing", pathArg(path, cwd))
+        }
+        "WebFetch", "webfetch" -> {
+            val url = str(input["url"]).trim().replace(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://"), "").replace(Regex("^www\\.", RegexOption.IGNORE_CASE), "")
+            return mk(StepKind.Fetch, StepGlyph.Globe, "Fetched", "Fetching", if (url.isNotEmpty()) Arg(url, title = str(input["url"]).trim()) else Arg(""))
+        }
+        "WebSearch", "websearch", "web_search" -> return mk(StepKind.WebSearch, StepGlyph.Globe, "Searched web", "Searching web", lineArg(str(input["query"])))
+        "TodoWrite", "todowrite" -> {
+            val todos = input["todos"] as? JsArr
+            val text = if (todos != null) "${todos.count { str(record(it)["status"]) == "completed" }} of ${todos.size} done" else ""
+            return mk(StepKind.Todos, StepGlyph.ListChecks, "Updated todos", "Updating todos", Arg(text))
+        }
+        "image_generation" -> {
+            val saved = str(input["savedPath"]).trim()
+            return mk(StepKind.ImageGen, StepGlyph.Image, "Generated image", "Generating image", if (saved.isNotEmpty()) Arg(saved.substring(saved.lastIndexOf('/') + 1), title = saved) else Arg(""))
+        }
+        "Agent", "Task" -> {
+            val arg = lineArg(str(input["description"]).ifEmpty { str(input["prompt"]) }, prose = true)
+            val steps = subagentSteps(block, ctx.showThinking)
+            return mk(StepKind.Subagent, StepGlyph.Bot, "Delegated", "Delegating", arg, if (steps > 0) plural(steps, "step", "steps") else "")
+        }
+    }
+
+    antigravityRow(block, name, input, ctx)?.let { return it }
+    if (ctx.richOpencode && (name == "task" || name == "subagent")) {
+        val view = taskView(block)
+        val steps = subagentSteps(block, ctx.showThinking)
+        return mk(
+            StepKind.Subagent, StepGlyph.Bot, "Delegated", "Delegating", lineArg(view.description ?: view.prompt ?: "", prose = true),
+            if (steps > 0) plural(steps, "step", "steps") else view.subagentType ?: "",
+        )
+    }
+    if (name.startsWith("mcp__")) {
+        val rest = name.substring(5)
+        val cut = rest.indexOf("__")
+        val server = if (cut == -1) rest else rest.substring(0, cut)
+        val tool = if (cut == -1) "" else rest.substring(cut + 2)
+        return mk(StepKind.Mcp, StepGlyph.Plug, "Called", "Calling", Arg(if (tool.isNotEmpty()) "$server \u00b7 $tool" else server))
+    }
+    if (ctx.richCodex) {
+        if (name == "file_change") {
+            val view = fileChangeView(block)
+            val parts = ArrayList<String>()
+            unifiedStat(view.changes.map { it.diff }).takeIf { it.isNotEmpty() }?.let { parts += it }
+            if (view.changes.size > 1) parts += "${view.changes.size} files"
+            return mk(StepKind.Edit, StepGlyph.FilePen, "Changed", "Changing", pathArg(view.changes.firstOrNull()?.path ?: "", cwd), parts.joinToString(" \u00b7 "))
+        }
+        if (name.startsWith("mcp:")) {
             val view = mcpView(block)
-            row("MCP", ActivityGlyph.Server, "${activityArgText(view.server)} · ${activityArgText(view.tool)}")
+            return mk(StepKind.Mcp, StepGlyph.Plug, "Called", "Calling", Arg("${view.server} \u00b7 ${view.tool}"))
         }
-        name.startsWith("collaboration:") -> row("Agents", ActivityGlyph.Boxes, activityArgText(collaborationView(block).action))
-        else -> row(ActivityGenericVerb, ActivityGlyph.Wrench, joinArgs(activityArgText(name), compactInput(block["input"])))
+        if (name.startsWith("collaboration:")) {
+            val view = collaborationView(block)
+            val verbs = COLLAB_VERBS[view.action]
+            val count = view.receivers.size.takeIf { it > 0 } ?: view.agentsTotal
+            val arg = when {
+                !view.prompt.isNullOrEmpty() -> lineArg(view.prompt, prose = true)
+                count > 0 -> Arg(plural(count, "agent", "agents"), prose = true)
+                else -> Arg("")
+            }
+            return mk(
+                StepKind.Subagent, StepGlyph.Bot,
+                verbs?.first ?: "Coordinated ${view.action}", verbs?.second ?: "Coordinating ${view.action}", arg, view.model ?: "",
+            )
+        }
+        // A Codex poll of a still-running command (empty-stdin terminalInteraction): tool `wait`, input {command, target}.
+        if (name == "wait" && input["command"] is JsStr && input["target"] is JsStr) {
+            return mk(StepKind.Shell, StepGlyph.Terminal, "Waited on", "Waiting on", lineArg(str(input["command"]).ifEmpty { str(input["target"]) }))
+        }
+        if (name == "subagent_activity") {
+            return mk(StepKind.Subagent, StepGlyph.Bot, "Subagent", "Subagent", Arg(subagentView(block).kind, prose = true))
+        }
+    }
+    // K13: the name, then the first string-valued input field in key order.
+    var first = ""
+    for (key in JsCodec.jsPropertyOrder(input.keys)) {
+        val line = (input[key] as? JsStr)?.value?.let { oneLine(it) }.orEmpty()
+        if (line.isNotEmpty()) { first = line; break }
+    }
+    return mk(StepKind.Generic, StepGlyph.Wrench, "Used", "Using", Arg(if (first.isNotEmpty()) "$name \u00b7 $first" else name))
+}
+
+private const val AGY_TETHER_PREFIX = "mcp_tether_"
+
+/** step-row-model.ts:328-350: Antigravity names its tools itself; each row is gated on the name AND agy's own arg key. */
+private fun antigravityRow(block: JsObj, name: String, input: JsObj, ctx: StepRowContext): Classified? {
+    if (name.startsWith(AGY_TETHER_PREFIX) && name.length > AGY_TETHER_PREFIX.length) {
+        return mk(StepKind.Mcp, StepGlyph.Plug, "Called", "Calling", Arg("tether \u00b7 ${name.substring(AGY_TETHER_PREFIX.length)}"))
+    }
+    return when (name) {
+        "run_command" -> if (input["CommandLine"] is JsStr) mk(StepKind.Shell, StepGlyph.Terminal, "Ran", "Running", lineArg(str(input["CommandLine"]))) else null
+        "read_file" -> if (input["Path"] is JsStr) mk(StepKind.Read, StepGlyph.FileText, "Read", "Reading", pathArg(str(input["Path"]), ctx.cwd)) else null
+        "write_file" -> if (input["Path"] is JsStr) mk(StepKind.Write, StepGlyph.FilePlus, "Wrote", "Writing", pathArg(str(input["Path"]), ctx.cwd), writeMeta(input["Content"])) else null
+        "invoke_subagent" -> {
+            if (input["Prompt"] !is JsStr && input["Role"] !is JsStr) return null
+            val steps = subagentSteps(block, ctx.showThinking)
+            mk(StepKind.Subagent, StepGlyph.Bot, "Delegated", "Delegating", lineArg(str(input["Prompt"]), prose = true), if (steps > 0) plural(steps, "step", "steps") else str(input["Role"]).trim())
+        }
+        else -> null
     }
 }
 
-/** The row for a thinking block: "Thinking", Running while the block streams, else Done. */
-internal fun thinkingRowModel(block: TurnBlock): ActivityRowModel =
-    ActivityRowModel("Thinking", ActivityGlyph.Brain, "", if (block.done == false) ToolState.Running else ToolState.Done)
+/** step-row-model.ts:353-381 `stepRowView` for a tool block (the tree object). */
+internal fun stepRowView(block: JsObj, ctx: StepRowContext = StepRowContext()): StepRowView {
+    val name = str(block["name"])
+    val c = classify(block, ctx)
+    val running = !block.isDone()
+    val interrupted = !running && block.isInterrupted()
+    val errored = !running && !interrupted && block.isErrorBlock()
+    val state = when {
+        running -> ToolState.Running
+        interrupted -> ToolState.Interrupted
+        errored -> ToolState.Error
+        else -> ToolState.Done
+    }
+    val denied = errored && ctx.denied
+    val arg = buildArg(c.arg)
+    return StepRowView(
+        kind = c.kind, glyph = c.glyph, verb = if (running) c.running else c.done,
+        head = arg.head, tail = arg.tail, prose = arg.prose, meta = c.meta,
+        state = state,
+        stateWord = if (denied) "denied" else when (state) {
+            ToolState.Running -> "running"
+            ToolState.Interrupted -> "interrupted"
+            ToolState.Error -> "error"
+            ToolState.Done -> "done"
+        },
+        stateGlyph = when {
+            running -> StepStateGlyph.Loader
+            interrupted -> StepStateGlyph.CircleStop
+            denied -> StepStateGlyph.Ban
+            errored -> StepStateGlyph.AlertTriangle
+            else -> StepStateGlyph.Check
+        },
+        elapsed = if (running) Elapsed.elapsedLabel(block["elapsedSeconds"]) else "",
+        title = arg.title, name = name,
+    )
+}
+
+/** step-row-model.ts:355-363: a thinking block's row ("Thinking" while its turn is open and it streams, else "Thought"). */
+internal fun thinkingStepView(block: TurnBlock, ctx: StepRowContext = StepRowContext()): StepRowView {
+    val running = block.done != true && ctx.turnOpen
+    val text = block.text.orEmpty()
+    val arg = buildArg(Arg(thinkingLine(text), prose = true, title = text.trim()))
+    return StepRowView(
+        kind = StepKind.Thinking, glyph = StepGlyph.Brain, verb = if (running) "Thinking" else "Thought",
+        head = arg.head, tail = arg.tail, prose = true, meta = "",
+        state = if (running) ToolState.Running else ToolState.Done,
+        stateWord = if (running) "running" else "done",
+        stateGlyph = if (running) StepStateGlyph.Loader else StepStateGlyph.Check,
+        elapsed = "", title = arg.title, name = "thinking",
+    )
+}
+
+/**
+ * V2 (step-row.tsx:130-141 `stepRowMediaItems`): the media a tool produced stays inline under its row: its own output's, then
+ * each tool entry of its sub-agent thread's. Any state (no done gate); a non-tool block has none.
+ */
+internal fun stepRowMediaItems(block: JsObj): List<ToolMediaItem> {
+    if (!block.isToolBlock()) return emptyList()
+    val items = ArrayList(extractToolMedia(block["output"]))
+    val thread = block["subagent"] as? JsObj ?: return items
+    val order = thread["order"] as? JsArr ?: return items
+    val entries = record(thread["entries"])
+    for (key in order) {
+        val entry = (key as? JsStr)?.value?.let { entries[it] } as? JsObj ?: continue
+        if (str(entry["kind"]) == "tool") items += extractToolMedia(entry["output"])
+    }
+    return items
+}
 
 /** What an open sheet shows: a tool block's tree object or a thinking block. */
 internal sealed interface ActivityTarget {
-    class Tool(val raw: JsObj) : ActivityTarget
-    class Thinking(val block: TurnBlock) : ActivityTarget
+    /** [denied]: a permission denial is anchored to this block (the header reads "denied"; step-sheet.tsx:182, chat-view.tsx:5908). */
+    class Tool(val raw: JsObj, val denied: Boolean = false) : ActivityTarget
+
+    /** [turnOpen]: its turn is not done (a thinking block is only "running" while it is). */
+    class Thinking(val block: TurnBlock, val turnOpen: Boolean = false) : ActivityTarget
 
     /** L5b: a finished background task (key `task:<taskId>`), read live from the tree; [state] is the card tree its label is read from. */
     class Task(val task: JsObj, val state: JsObj) : ActivityTarget
@@ -201,10 +446,13 @@ internal fun activityTarget(projection: SessionProjection, tree: JsObj?, key: St
     val turn = projection.turnsById[turnId] ?: return null
     val typed = turn.blocksById[blockId]
     val treeBlock = ((tree?.get("turnsById") as? JsObj)?.get(turnId) as? JsObj)?.let { it["blocksById"] as? JsObj }?.get(blockId) as? JsObj
-    val kind = typed?.kind ?: treeBlock?.field("kind") ?: return null
+    val kind = typed?.kind ?: (treeBlock?.get("kind") as? JsStr)?.value ?: return null
     return when (kind) {
-        Vocab.BLOCK_TOOL -> ActivityTarget.Tool(treeBlock ?: typed?.asTree() ?: return null)
-        Vocab.BLOCK_THINKING -> if (showThinking) ActivityTarget.Thinking(typed ?: return null) else null
+        Vocab.BLOCK_TOOL -> {
+            val denied = placeDenials(cardTree(projection, tree)).byTurn[turnId]?.byBlock?.get(blockId).isNullOrEmpty().not()
+            ActivityTarget.Tool(treeBlock ?: typed?.asTree() ?: return null, denied)
+        }
+        Vocab.BLOCK_THINKING -> if (showThinking) ActivityTarget.Thinking(typed ?: return null, turn.status != Vocab.TURN_DONE) else null
         else -> null
     }
 }

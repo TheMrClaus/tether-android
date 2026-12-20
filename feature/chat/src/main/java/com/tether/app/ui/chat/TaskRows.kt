@@ -264,7 +264,7 @@ private enum class CopyPhase { Idle, Copied, Failed }
 
 /** `.step-sheet-action` + CopyButton (step-sheet.tsx:142-167): Copy, then Check for 1.5 s; "Copy failed" for 2 s. */
 @Composable
-internal fun TaskCopyKey(action: TaskCopyAction, onResult: (String) -> Unit) {
+internal fun TaskCopyKey(action: StepCopyAction, onResult: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val context = LocalContext.current

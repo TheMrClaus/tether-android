@@ -47,7 +47,7 @@ class ActivitySheetLiveTest {
         }
         rule.waitForIdle()
         // A running call holds its group open: its row is there to tap.
-        rule.openRow("Shell npm test, running")
+        rule.openRow("Running npm test, running")
         assertEquals(1, dialogs())
         rule.onNode(inSheet("ok 1 - backs off"), useUnmergedTree = true).assertExists()
         rule.onNode(hasContentDescription("running") and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
@@ -58,7 +58,7 @@ class ActivitySheetLiveTest {
         rule.onNode(inSheet("ok 2 - gives up"), useUnmergedTree = true).assertExists()
         rule.onNode(hasContentDescription("completed") and hasAnyAncestor(isDialog()), useUnmergedTree = true).assertExists()
         // The run ended, so its group closed and the row left the list; the sheet stayed.
-        rule.onAllNodes(rowLabel("Shell npm test")).assertCountEquals(0)
+        rule.onAllNodes(rowLabel("Ran npm test")).assertCountEquals(0)
         assertEquals(1, dialogs())
 
         // The block leaves the projection: the sheet closes.

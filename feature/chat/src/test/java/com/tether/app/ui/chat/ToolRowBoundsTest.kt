@@ -135,8 +135,8 @@ class ToolRowBoundsTest {
             put("parentToolUseId", "task"); put("items", com.tether.app.protocol.TetherJson.parseToJsonElement(items))
         }
         rule.showTranscript(ChatFixtures.fold(*events.toTypedArray()))
-        rule.onNode(rowLabel("Agent Walk the tree, running")).assertExists()
-        rule.openRow("Agent Walk the tree, running")
+        rule.onNode(rowLabel("Delegating Walk the tree")).assertExists()
+        rule.openRow("Delegating Walk the tree")
         val inSheet = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())
         rule.onAllNodes(hasText("+550 earlier steps") and inSheet).fetchSemanticsNodes().single()
         val drawn = rule.onAllNodes(hasText("step ", substring = true) and inSheet).fetchSemanticsNodes().size

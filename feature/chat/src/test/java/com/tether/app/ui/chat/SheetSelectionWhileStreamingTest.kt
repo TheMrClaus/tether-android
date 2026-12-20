@@ -73,7 +73,7 @@ class SheetSelectionWhileStreamingTest {
             }
         }
         rule.waitForIdle()
-        rule.openRow("Shell npm test, running")
+        rule.openRow("Running npm test, running")
         val output = rule.onNode(hasText("ok 1 - backs off", substring = true) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
         output.performTouchInput { longClick(center) }
         rule.waitUntil(20_000) { menu.shown != null }

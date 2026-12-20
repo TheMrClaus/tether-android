@@ -48,7 +48,7 @@ class TaskSheetTest {
         h.openTask("Background shell Start the dev server")
         assertEquals(1, h.dialogs())
         rule.onNode(h.inSheet(hasTestTag("sheet-verb") and hasText("Background shell")), useUnmergedTree = true).assertExists()
-        rule.onNode(h.inSheet(hasTestTag("sheet-arg") and hasText("Start the dev server")), useUnmergedTree = true).assertExists()
+        rule.onNode(h.inSheet(hasTestTag("sheet-arg-head") and hasText("Start the dev server")), useUnmergedTree = true).assertExists()
         rule.onNode(h.inSheet(hasTestTag("task-sheet-status") and hasText("completed · 4m 12s")), useUnmergedTree = true).assertExists()
     }
 

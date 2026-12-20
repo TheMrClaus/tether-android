@@ -83,7 +83,7 @@ class ActivitySelectionTest {
             }
         }
         rule.waitForIdle()
-        rule.openRow("Shell git -C")
+        rule.openRow("Ran git -C")
         val output = rule.onNode(hasText("ta-a5jl: compact rows", substring = true) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
         output.assertExists()
         output.performTouchInput { longClick(center) }
