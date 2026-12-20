@@ -17,6 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import com.tether.app.ui.theme.liquidGlassSurface
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -112,15 +120,19 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(scene: Of
     }
     val hs = rememberScrollState()
     val vs = rememberScrollState()
-    val rects = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
+    val coords = remember { HashMap<String, androidx.compose.ui.layout.LayoutCoordinates>() }
+    val gridCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    var gridOrigin = remember { arrayOf(Offset.Zero) }
+    // office-view.tsx:740: the card's top-left in the viewport's content (the grid plus its 8 padding), in css px = dp, then panScroll.
     val pan = { key: String ->
-        val card = rects[key]
-        if (card != null) {
-            val to = panScroll(card.left.toDouble(), card.top.toDouble(), hs.maxValue.toDouble(), vs.maxValue.toDouble())
-            scope.launch { hs.scrollTo(to.left.roundToInt()); vs.scrollTo(to.top.roundToInt()) }
+        val card = coords[key]
+        val grid = gridCoords[0]
+        if (card != null && grid != null && card.isAttached && grid.isAttached) {
+            val off = grid.localPositionOf(card, Offset.Zero)
+            val d = density.density.toDouble()
+            val to = panScroll(off.x / d + 8, off.y / d + 8, hs.maxValue / d, vs.maxValue / d)
+            scope.launch { hs.scrollTo((to.left * d).roundToInt()); vs.scrollTo((to.top * d).roundToInt()) }
         }
     }
     OfficeStrip(scene, pan)
@@ -131,7 +143,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(scene: Of
             val grid = fitGrid(scene.rooms.size, scene.scale, width, scene.fixedView, width)
             Column(Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 62.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(
-                    Modifier.semantics { contentDescription = scene.roomsLabel }.onGloballyPositioned { gridOrigin[0] = it.boundsInRoot().topLeft },
+                    Modifier.semantics { contentDescription = scene.roomsLabel }.onGloballyPositioned { gridCoords[0] = it },
                     verticalArrangement = Arrangement.spacedBy(gapOf(scene.scale).dp),
                 ) {
                     for (row in scene.rooms.chunked(grid.columns.coerceAtLeast(1))) {
@@ -139,10 +151,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(scene: Of
                             for (room in row) {
                                 OfficeRoomCard(
                                     room, art, onOpenHarness,
-                                    Modifier.onGloballyPositioned { c ->
-                                        val b = c.boundsInRoot()
-                                        rects[room.key] = androidx.compose.ui.geometry.Rect(b.left - gridOrigin[0].x + with(density) { 8.dp.toPx() }, b.top - gridOrigin[0].y + with(density) { 8.dp.toPx() }, b.right, b.bottom)
-                                    },
+                                    Modifier.onGloballyPositioned { coords[room.key] = it },
                                 )
                             }
                         }
@@ -161,11 +170,10 @@ private fun OfficeChips(scene: OfficeScene, onOpenWorkspaces: (String) -> Unit) 
     val type = LocalTetherTypography.current
     val chipStyle = officeText(type.ui, 0.8125f, 400, 1.25f / 0.8125f)
     val chip: @Composable (OfficeChipItem, Modifier) -> Unit = { c, m ->
-        Text(
-            tightGt(c.text), color = t.ink, style = chipStyle,
-            modifier = m.cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line)).padding(horizontal = 12.dp, vertical = 5.dp)
-                .semantics { contentDescription = c.text; testTag = "office-chip-${c.id}" },
-        )
+        // The box takes the line's height (stretch); the text stays at its top (padding 0.3125rem 0.75rem).
+        Box(m.semantics { contentDescription = c.text; testTag = "office-chip-${c.id}" }.cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line))) {
+            Text(tightGt(c.text), color = t.ink, style = chipStyle, modifier = Modifier.testTag("office-chip-text-${c.id}").padding(horizontal = 12.dp, vertical = 5.dp))
+        }
     }
     val items = scene.chips.map { OfficeChipItem(it.id, it.text) }
     if (scene.workspaceView) {
@@ -175,8 +183,7 @@ private fun OfficeChips(scene: OfficeScene, onOpenWorkspaces: (String) -> Unit) 
         }
         return
     }
-    FlowRow(Modifier.fillMaxWidth().testTag(OfficeTags.Chips), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The row stretches every item to its line's tallest: next to the 44 px Workspaces entry a chip is 44 high, its text at the top (css:557-561, 772-786).
+    StretchFlow(Modifier.fillMaxWidth().testTag(OfficeTags.Chips), 8.dp) {
         for (c in items) chip(c, Modifier)
         val entry = scene.workspaceEntry
         if (entry != null) {
@@ -197,6 +204,41 @@ private fun OfficeChips(scene: OfficeScene, onOpenWorkspaces: (String) -> Unit) 
                     drawPath(p, ink, style = Stroke(1.25f * u, join = StrokeJoin.Round))
                 }
                 Text(entry.label, color = ink, maxLines = 1, style = chipStyle)
+            }
+        }
+    }
+}
+
+/** A wrapping row (gap `gap`) whose items stretch to their line's tallest, like a flex-wrap row with the default align-items (css:226-233). */
+@Composable
+internal fun StretchFlow(modifier: Modifier, gap: Dp, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val g = gap.roundToPx()
+        val avail = constraints.maxWidth
+        val sizes = measurables.map { m ->
+            val w = m.maxIntrinsicWidth(Int.MAX_VALUE).coerceAtMost(avail)
+            w to m.maxIntrinsicHeight(w)
+        }
+        val lines = ArrayList<MutableList<Int>>()
+        var used = 0
+        for (i in measurables.indices) {
+            val w = sizes[i].first
+            if (lines.isEmpty() || used + g + w > avail) { lines.add(mutableListOf(i)); used = w } else { lines.last().add(i); used += g + w }
+        }
+        val placeables = arrayOfNulls<androidx.compose.ui.layout.Placeable>(measurables.size)
+        var y = 0
+        val ys = IntArray(lines.size)
+        for ((li, line) in lines.withIndex()) {
+            val h = line.maxOf { sizes[it].second }
+            ys[li] = y
+            for (i in line) placeables[i] = measurables[i].measure(Constraints.fixed(sizes[i].first, h))
+            y += h + g
+        }
+        val total = if (lines.isEmpty()) 0 else y - g
+        layout(avail, total) {
+            for ((li, line) in lines.withIndex()) {
+                var x = 0
+                for (i in line) { placeables[i]!!.place(x, ys[li]); x += placeables[i]!!.width + g }
             }
         }
     }
@@ -232,38 +274,49 @@ private fun OfficeStrip(scene: OfficeScene, pan: (String) -> Unit) {
 private fun OfficeRoomCard(room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (String, String) -> Unit, modifier: Modifier) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusMd)
-    Column(
-        modifier.width((room.canvasW * room.scale + 2).dp).fillMaxHeight().cssSurface(shape, t.graphite, CssBorder(1.dp, t.line)).clip(shape)
-            .padding(1.dp).testTag(OfficeTags.room(room.key)),
-    ) {
-        OfficePlate(room, art, onOpenHarness)
-        OfficeStage(room, art)
-        val foot = room.foot
-        if (foot != null) {
-            val type = LocalTetherTypography.current
-            Row(Modifier.fillMaxWidth().drawBehind { drawLine(t.line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 9.6.dp, end = 9.6.dp, top = 4.8.dp, bottom = 5.6.dp)) {
-                Text(
-                    tightGt(foot.visible), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = officeText(type.ui, 0.72f, 650, 1.2f),
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(t.slate).padding(horizontal = 6.4.dp, vertical = 1.6.dp)
-                        .semantics { contentDescription = foot.full }.testTag(OfficeTags.Foot),
-                )
+    var plateH by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val entry = room.entry
+    // The tag is on the outer box so its bounds are the whole card (canvas x scale + 2, the border included, css:716).
+    Box(modifier.width((room.canvasW * room.scale + 2).dp).fillMaxHeight().testTag(OfficeTags.room(room.key)).liquidGlassSurface(shape).clip(shape).padding(1.dp)) {
+        Column(Modifier.fillMaxSize()) {
+            OfficePlate(room, art, Modifier.onSizeChanged { plateH = it.height })
+            OfficeStage(room, art)
+            val foot = room.foot
+            if (foot != null) {
+                val type = LocalTetherTypography.current
+                Row(Modifier.fillMaxWidth().drawBehind { drawLine(t.line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 9.6.dp, end = 9.6.dp, top = 4.8.dp, bottom = 5.6.dp)) {
+                    Text(
+                        tightGt(foot.visible), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = officeText(type.ui, 0.72f, 650, 1.2f),
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(t.slate).padding(horizontal = 6.4.dp, vertical = 1.6.dp)
+                            .semantics { contentDescription = foot.full }.testTag(OfficeTags.Foot),
+                    )
+                }
             }
+        }
+        if (entry != null && plateH > 0) {
+            // `[data-entry]::after` (css:638-646): the tap area is max(44, plate + 12) high from the plate's top, so it grows over the stage top.
+            val tapH = with(density) { maxOf(44.dp, plateH.toDp() + 12.dp) }
+            Box(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key))
+                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
+                    .clearAndSetSemantics { contentDescription = entry.name; role = Role.Button; testTag = OfficeTags.plateTap(room.key) },
+            )
         }
     }
 }
 
 @Composable
-private fun OfficePlate(room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (String, String) -> Unit) {
+private fun OfficePlate(room: OfficeRoomUi, art: OfficeArt, modifier: Modifier) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val entry = room.entry
     val link = entry != null
     val oneX = room.scale == 1
     val rule = Modifier.drawBehind { drawLine(t.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-    val base = Modifier.fillMaxWidth().heightIn(min = if (link) 44.dp else 32.dp).then(rule).testTag(OfficeTags.plate(room.key))
+    val base = modifier.fillMaxWidth().heightIn(min = if (link) 44.dp else 32.dp).then(rule).testTag(OfficeTags.plate(room.key))
     val semantics = when {
-        entry != null -> Modifier.clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
-            .clearAndSetSemantics { contentDescription = entry.name; role = Role.Button }
+        entry != null -> Modifier.clearAndSetSemantics { }
         room.workspacePlate -> Modifier.clearAndSetSemantics { contentDescription = "${room.label} (workspace): ${room.nameplate}" }
         else -> Modifier
     }
@@ -272,7 +325,7 @@ private fun OfficePlate(room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (Stri
             append(room.plateName)
             if (room.where.isNotEmpty()) withStyle(SpanStyle(color = t.muted, fontWeight = FontWeight(620))) { append(room.where) }
         }
-        Text(text, color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis, style = officeText(type.ui, 0.875f, 650), modifier = m)
+        Text(text, color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis, style = officeText(type.ui, 0.875f, 650), modifier = m.testTag(OfficeTags.plateName(room.key)))
     }
     val head: @Composable (Modifier) -> Unit = { m ->
         Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -303,10 +356,9 @@ private fun OfficePlate(room: OfficeRoomUi, art: OfficeArt, onOpenHarness: (Stri
 private fun PlateMark(art: OfficeArt, harness: String) {
     val mark = harnessMark(harness)
     val image = remember(art, mark) { art.image("icons", null) }
-    Canvas(Modifier.size(10.dp).padding(end = 0.dp).offset(x = 0.dp).semantics { contentDescription = "" }.testTag("office-mark-${mark.name}")) {
+    Canvas(Modifier.layout { m, _ -> val s = 10.dp.roundToPx(); val p = m.measure(Constraints.fixed(s, s)); layout(s - 2.dp.roundToPx(), s) { p.place(0, 0) } }.semantics { contentDescription = "" }.testTag("office-mark-${mark.name}")) {
         drawImage(image, IntOffset(mark.cell * 16 + 3, 3), IntSize(10, 10), IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None)
     }
-    Spacer(Modifier.width(0.dp))
 }
 
 @Composable

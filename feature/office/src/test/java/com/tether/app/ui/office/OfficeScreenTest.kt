@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.test.click
+import androidx.compose.ui.semantics.getOrNull
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.ui.theme.LocalReducedMotion
@@ -62,15 +66,14 @@ class OfficeScreenTest {
     }
 
     // Plant: the cards are not told apart per scale -> a room card is not canvas*scale+2 wide (R15/R16).
-    @Test fun theRoomCardsAreTheCanvasTimesTheScalePlusTwoWide() {
-        for (zoom in 2..2) {
-            show(loading = false, search = "view=office&zoom=$zoom")
-            val density = dens
-            val w = bounds(OfficeTags.room("harness:claude")).width / dens
-            org.junit.Assert.assertEquals("zoom $zoom", (8 * 16 * zoom + 2).toFloat(), w, 3f)
-        }
+    private fun cardWidthAt(zoom: Int) {
+        show(loading = false, search = "view=office&zoom=$zoom")
+        val w = bounds(OfficeTags.room("harness:claude")).width / dens
+        org.junit.Assert.assertEquals("zoom $zoom", (8 * 16 * zoom + 2).toFloat(), w, 0.7f)
     }
-
+    @Test fun theRoomCardIsTheCanvasTimesTheScalePlusTwoWideAtOneX() = cardWidthAt(1)
+    @Test fun theRoomCardIsTheCanvasTimesTheScalePlusTwoWideAtTwoX() = cardWidthAt(2)
+    @Test fun theRoomCardIsTheCanvasTimesTheScalePlusTwoWideAtThreeX() = cardWidthAt(3)
     // Plant: no onOpenHarness call -> red (B-3).
     @Test fun aPlateTapOpensTheHarnessOfficeFromThatRoom() {
         var got: Pair<String, String>? = null
@@ -91,14 +94,60 @@ class OfficeScreenTest {
     }
 
     // Plant: the strip tap does not pan -> red (B-5).
-    @org.junit.Ignore("strip tap does not pan in the Robolectric run yet; see the receipt Open items")
     @Test fun aStripTapPansTheViewportToThatRoom() {
+        // At 3x the five rooms sit side by side (fitGrid), so the pan is sideways: the tapped room ends 8 dp inside the viewport's left edge (office-view.ts:740).
         show(loading = false, search = "view=office&zoom=3")
-        fun top() = rule.onNodeWithTag(OfficeTags.Viewport).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
-        assertEquals(0f, top(), 0.5f)
+        val vp = bounds(OfficeTags.Viewport)
+        org.junit.Assert.assertTrue("starts off the room", bounds(OfficeTags.room("harness:codex")).left - vp.left > 100 * dens)
         rule.onNodeWithTag(OfficeTags.stripItem("harness:codex")).performClick()
         rule.waitForIdle()
-        org.junit.Assert.assertTrue(top() > 100f)
+        assertEquals(8f, (bounds(OfficeTags.room("harness:codex")).left - vp.left) / dens, 1f)
+    }
+
+    // Plant: the chips do not stretch to the line's tallest -> the chip is 30 high -> red (judge #5, css:226-233, 772-786).
+    @Test fun aChipOnTheWorkspacesEntrysLineIsAsTallAsItWithItsTextAtTheTop() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val last = OfficeFixture.scene(ctx).chips.last().id
+        show(loading = false)
+        val chip = bounds("office-chip-$last"); val entry = bounds(OfficeTags.WorkspacesEntry)
+        assertEquals("same line", entry.top, chip.top, 1f)
+        assertEquals(44f, chip.height / dens, 0.7f)
+        val text = rule.onNodeWithTag("office-chip-text-$last", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("text at the top", chip.top, text.top, 1f)
+        org.junit.Assert.assertTrue("text is not stretched", text.height < chip.height - 8 * dens)
+    }
+
+    // Plant: the entry gets the chip fill -> its centre-left pixel differs from the page -> red (judge #5, css:772-786).
+    @Test fun theWorkspacesEntryHasNoFill() {
+        show(loading = false)
+        val e = bounds(OfficeTags.WorkspacesEntry)
+        val img = rule.onNodeWithTag(OfficeTags.WorkspacesEntry).captureToImage()
+        val root = rule.onRoot().captureToImage()
+        val buf = IntArray(img.width * img.height); img.readPixels(buf)
+        val rbuf = IntArray(root.width * root.height); root.readPixels(rbuf)
+        val inside = buf[(img.height / 2) * img.width + (4 * dens).toInt()]
+        val page = rbuf[(e.top - 3 * dens).toInt() * root.width + (e.left + 4 * dens).toInt()]
+        assertEquals("entry fill = page", page, inside)
+    }
+
+    // Plant: the tap area is only the plate -> a tap 6 dp under it does nothing -> red; the area ends 12 dp under the plate (css:638-646).
+    @Test fun theTapAreaOfAPlateGrowsTwelveDpOverTheStageTop() {
+        var got = 0
+        show(loading = false, onOpenHarness = { _, _ -> got++ })
+        val card = bounds(OfficeTags.room("harness:claude")); val plate = bounds(OfficeTags.plate("harness:claude"))
+        val x = (card.width / 2)
+        rule.onNodeWithTag(OfficeTags.room("harness:claude")).performTouchInput { click(androidx.compose.ui.geometry.Offset(x, plate.bottom - card.top + 6 * dens)) }
+        assertEquals(1, got)
+        rule.onNodeWithTag(OfficeTags.room("harness:claude")).performTouchInput { click(androidx.compose.ui.geometry.Offset(x, plate.bottom - card.top + 20 * dens)) }
+        assertEquals(1, got)
+    }
+
+    // Plant: no -2 dp margin on the mark -> the name sits 18 dp from it -> red (css:74-82).
+    @Test fun theMarkSitsSixDpFromTheName() {
+        show(loading = false)
+        fun first(prefix: String) = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("tag $prefix") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith(prefix) == true }, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        val mark = first("office-mark-"); val name = first("office-plate-name-")
+        assertEquals(16f, (name.left - mark.left) / dens, 0.7f)
     }
 
     // Plant: drop the 1x wrap -> the state sits beside the name -> red (V1hF14).

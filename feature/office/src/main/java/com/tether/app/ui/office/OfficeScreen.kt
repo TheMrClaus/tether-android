@@ -53,6 +53,8 @@ object OfficeTags {
     fun stripItem(key: String) = "office-strip-$key"
     fun room(key: String) = "office-room-$key"
     fun plate(key: String) = "office-plate-$key"
+    fun plateTap(key: String) = "office-plate-tap-$key"
+    fun plateName(key: String) = "office-plate-name-$key"
     fun pill(key: String, charId: String) = "office-pill-$key-$charId"
 }
 
