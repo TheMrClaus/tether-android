@@ -50,7 +50,10 @@ class FileEditorFindScreenTest {
 
     private fun editor(text: String = "alpha one\nbeta two\nalpha three\n", files: FakeFiles = FakeFiles()): FileEditorState {
         files.editOpens[path] = EditOpen.Ok(EditRead(path, path, false, text.length.toLong(), "1", "a".repeat(64), "lf", false, text.endsWith("\n"), 420, text))
-        return FileEditorState(files, path, "app.yaml", text.length.toLong(), CoroutineScope(Dispatchers.Unconfined)).also { it.open() }
+        // ta-hc2c: the production scope (the browser's is Main.immediate): a big file's document is cut on Default, and the
+        // state it then writes (document, phase, revision) must come back on the main thread. On Unconfined the writes ran
+        // on the Default thread, and a test thread that saw `phase == Ready` could idle before Compose heard of the rest.
+        return FileEditorState(files, path, "app.yaml", text.length.toLong(), CoroutineScope(Dispatchers.Main.immediate)).also { it.open() }
     }
 
     private fun show(state: FileEditorState, showKeys: Boolean? = null, thumb: Int? = null) {

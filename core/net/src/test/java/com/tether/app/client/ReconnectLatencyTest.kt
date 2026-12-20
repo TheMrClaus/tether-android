@@ -642,20 +642,26 @@ class ReconnectLatencyTest {
 
     @Test
     fun aNetworkChangeDuringTheProbeCancelsItAndItsLateVerdictDoesNothing() {
-        val lateMs = 2_000L
+        // ta-763j: the verdict is late by real time (MockWebServer's header delay), so every check is anchored to the
+        // moment the server took the probe, never to a statement of this test: a host that stalls the test thread for
+        // seconds (handshake, assertions) must not move a deadline. The delay is long enough that "cancelled before it
+        // would have answered" has room for a stalled host, and the wait for the verdict ends at its time, not after a fixed sleep.
+        val lateMs = 4_000L
         // The first probe answers late, and says the credential is no good.
         serveByPath(MockResponse().setBody("""{"authenticated":false}""").setHeadersDelay(lateMs, TimeUnit.MILLISECONDS))
         h.newClient()
         h.client.start()
         assertEquals("/api/auth/session", h.server.takeRequest(10, TimeUnit.SECONDS)?.path)
-        val changedAt = System.nanoTime()
+        val probeTakenAt = System.nanoTime()
         h.client.onDefaultNetworkChanged()
+        // The abandoned probe is cancelled, not left to run out on the previous network: gone well before its verdict is due.
+        val cancelDeadline = probeTakenAt + TimeUnit.MILLISECONDS.toNanos(lateMs * 2 / 3)
+        while (probesRunning() > 0 && System.nanoTime() < cancelDeadline) Thread.sleep(5)
+        assertEquals("the abandoned probe was cancelled before its verdict was due", 0, probesRunning())
         h.handshake(h.nextSocket())
-        // The abandoned probe is cancelled, not left to run out on the previous network.
-        while (probesRunning() > 0 && System.nanoTime() - changedAt < TimeUnit.MILLISECONDS.toNanos(lateMs / 2)) Thread.sleep(5)
-        assertEquals("the abandoned probe was cancelled", 0, probesRunning())
         // Past the moment its verdict would have come: nothing acted on it.
-        Thread.sleep(lateMs + 500)
+        val verdictDueAt = probeTakenAt + TimeUnit.MILLISECONDS.toNanos(lateMs + 500)
+        while (System.nanoTime() < verdictDueAt) Thread.sleep(5)
         assertEquals(ConnectionState.Connected, h.client.connection.value)
         assertTrue("the credential is kept", h.client.configured.value)
         assertEquals(null, h.client.signedOutReason.value)

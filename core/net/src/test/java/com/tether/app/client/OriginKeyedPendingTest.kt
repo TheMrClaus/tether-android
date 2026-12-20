@@ -375,10 +375,13 @@ class OriginKeyedPendingTest {
         val seeded = PendingInput.addRecord(PendingInput.emptyStore(), "k-lost", PendingInput.KIND_SEND, "s-a", "lost words", now.get(), listOf(picture)).store
         disk.slots[a.origin()] = PendingInput.toPersistable(seeded, emptyList(), AttachmentSpool(spoolDir))
         assertTrue(java.io.File(spoolDir, "k-lost/0.bin").delete())
-        // The first slot read (start's) is held, so the store is still unloaded when the sign-in switches.
+        // Every read of A's slot is held until the gate opens, so the store is still unloaded when the sign-in switches.
+        // ta-cjlj: not just "the first read": the first read to arrive is start's bind OR the spool sweep's (which holds
+        // the persist lock), whichever thread runs first; holding only that one left the other free to load A's slot
+        // before the switch, and the record was then given up as photo-lost instead of set aside whole.
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val held = java.util.concurrent.atomic.AtomicBoolean(false)
-        disk.beforeRead = { if (held.compareAndSet(false, true)) gate.await() }
+        disk.beforeRead = { origin -> if (origin == a.origin()) { held.set(true); gate.await() } }
         val c = process(disk, spool = spoolDir)
         c.start()
         awaitCondition("start's read is held") { held.get() }

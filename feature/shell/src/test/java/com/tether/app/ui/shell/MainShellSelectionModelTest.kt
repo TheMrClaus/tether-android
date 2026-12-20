@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.IntSize
-import androidx.test.core.app.ApplicationProvider
 import com.tether.app.client.TetherClient
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.HistorySession
@@ -51,7 +50,9 @@ class MainShellSelectionModelTest {
         override val containerSize: IntSize get() = IntSize(1200, 1000)
     }
 
-    private val prefs = UiPrefs(ApplicationProvider.getApplicationContext())
+    // ta-iqke: in memory, so the remembered chat reaches the shell without the process-wide DataStore's I/O thread (the
+    // 5 s waits below were real time on that hop: under load the pick or the resume came later than the wait).
+    private val prefs = UiPrefs.on(com.tether.app.testsupport.InMemoryPreferencesStore())
 
     /** The preview client with discovered history and a record of `resume`. */
     private class Client(val base: ShellConsentClient = ShellConsentClient()) : TetherClient by base {

@@ -6,7 +6,6 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.IntSize
-import androidx.test.core.app.ApplicationProvider
 import com.tether.app.protocol.fold.reduce
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.LegacyProjectionAdapter
@@ -90,7 +89,9 @@ abstract class StreamingRecompositionBase(private val widthPx: Int, private val 
         client.show(session(), tree)
         val vm = TetherViewModel(client)
         vm.selectSession("s1")
-        val prefs = UiPrefs(ApplicationProvider.getApplicationContext())
+        // ta-ckvp: in memory, no process-wide DataStore: its first read lands on an I/O thread at a time the host decides, and a
+        // recomposition arriving after settleQuietly was counted as the deltas' (the shell "recomposed" on a loaded host).
+        val prefs = UiPrefs.on(com.tether.app.testsupport.InMemoryPreferencesStore())
         rule.setContent {
             TetherTheme {
                 CompositionLocalProvider(
