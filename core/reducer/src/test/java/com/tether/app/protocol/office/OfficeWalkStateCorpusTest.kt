@@ -181,6 +181,22 @@ class OfficeWalkStateCorpusTest {
         else -> error("no port for ${v.fn}")
     }
 
+    /**
+     * Hand case, expected value from the web itself (lib/office-view.ts officeWalkHits run over the first recorded hits vector's arguments at 1799999910000, a
+     * mid-walk instant where `roomAt` without `still` puts a character on another tile): the hit tiles are the STILL room's.
+     */
+    @Test fun walkHitsMidWalkAreTheStillSeats() {
+        val base = WebVectors.all.first { it.fn == "view.officeWalkHits" }
+        val v = WebVectors.Vector(base.fn, base.test, base.args.toMutableList().also { it[2] = JsonPrimitive(1799999910000.0) }, base.res)
+        val got = WebVectors.norm(run(v))
+        val want = WebVectors.json.parseToJsonElement(
+            """[{"charId":"L","sessionId":"L","name":"t · Lead · claude · running · Account: Claude","lines":["t","Lead","claude","running","Account: Claude"],"x":26,"y":80,"w":44,"h":48},""" +
+                """{"charId":"L:a","sessionId":"L","name":"a · Subagent · claude · running · Account: Claude","lines":["a","Subagent","claude","running","Account: Claude"],"x":0,"y":80,"w":44,"h":48},""" +
+                """{"charId":"L:b","sessionId":"L","name":"b · Subagent · claude · running · Account: Claude","lines":["b","Subagent","claude","running","Account: Claude"],"x":58,"y":80,"w":44,"h":48}]""",
+        )
+        assertEquals(WebVectors.norm(want), got)
+    }
+
     @Test fun walkState() { assertEquals(71, WebVectors.replay("view.officeWalkState", ::run)) }
     @Test fun walkHits() { assertEquals(7, WebVectors.replay("view.officeWalkHits", ::run)) }
     @Test fun engineRoom() { assertEquals(6, WebVectors.replay("view.officeEngineRoom", ::run)) }
