@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -62,7 +61,6 @@ internal fun NewSinceRow(modifier: Modifier = Modifier) {
             .clearAndSetSemantics {
                 testTag = NEW_SINCE_TAG
                 contentDescription = NewSinceDivider.LABEL
-                role = Role.Image
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TetherDimens.spaceSm),

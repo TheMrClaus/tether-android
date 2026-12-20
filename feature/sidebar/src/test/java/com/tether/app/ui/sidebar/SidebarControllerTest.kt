@@ -71,6 +71,14 @@ class SidebarControllerTest {
         assertEquals(1, client.frames.size)
     }
 
+    @Test fun aWaitingActiveSessionIsNeverMarkedSeenEither() {
+        // handover-unread.ts:98-100: "waiting" blocks the settle mark like "active".
+        controller.onActiveSettled(F.live("a", "asks", status = "waiting", ago = 0, historyId = "h"))
+        assertTrue(client.frames.isEmpty())
+        controller.onActiveSettled(F.live("a", "idle", status = "exited", ago = 0, historyId = "h"))
+        assertEquals(1, client.frames.size)
+    }
+
     @Test fun aSeenBroadcastRaisesTheLocalStampAndNeverLowersIt() {
         prefs = prefs.copy(lastSeenSessions = mapOf("h1" to 500L, "h2" to 900L))
         controller.applyRemoteSeen(mapOf("h1" to 700L, "h2" to 100L, "h3" to 50L))
@@ -228,6 +236,38 @@ class SidebarControllerTest {
         assertEquals(listOf(F.DOCS), selected)
         assertEquals(listOf("discover", "mark-seen"), client.types())
         assertEquals(frame("""{"type":"mark-seen","historyId":"hist-1","seenAt":${F.NOW}}"""), client.frames.last())
+    }
+
+    @Test fun leavingARunningSessionDoesNotMarkItSoItsFinishedTurnStaysNew() {
+        // dashboard.tsx:1524: select skips the mark while the session is active or waiting; a ready one is still marked.
+        for (status in listOf("active", "waiting")) {
+            client.frames.clear()
+            val running = F.live("run", "busy", cwd = F.DOCS, status = status, ago = 1, historyId = "hist-run")
+            controller.actions(
+                workspaces = listOf(F.DOCS), current = F.DOCS, pinned = listOf(F.DOCS), sessions = listOf(running), sessionOrders = emptyMap(),
+                onClose = {}, onSelect = {}, onResume = { true }, onQuery = {}, onHarness = {}, onNewSession = {}, onNewSessionIn = null,
+                onBrowseWorkspace = {}, onOpenSettings = {},
+            ).onSelectSession("run")
+            assertTrue("$status: ${client.types()}", client.types().none { it == "mark-seen" })
+            assertEquals(null, prefs.lastSeenSessions["hist-run"])
+        }
+        val log = mutableListOf<String>()
+        actions(closed = log).onSelectSession("h1")
+        assertTrue("a ready session is still marked", "mark-seen" in client.types())
+    }
+
+    @Test fun resumingAHistoryWhoseLiveSessionIsMidTurnDoesNotMarkIt() {
+        // dashboard.tsx:810.
+        for (status in listOf("active", "waiting")) {
+            client.frames.clear()
+            val running = F.live("run", "busy", cwd = F.APP, status = status, ago = 1, historyId = "hist-9")
+            controller.actions(
+                workspaces = listOf(F.APP), current = F.APP, pinned = listOf(F.APP), sessions = listOf(running), sessionOrders = emptyMap(),
+                onClose = {}, onSelect = {}, onResume = { h -> client.resume(h) }, onQuery = {}, onHarness = {}, onNewSession = {}, onNewSessionIn = null,
+                onBrowseWorkspace = {}, onOpenSettings = {},
+            ).onReopenHistory(F.history("hist-9", "old", cwd = F.APP, ago = 60))
+            assertEquals(status, listOf("resume"), client.types())
+        }
     }
 
     @Test fun reopeningAHistoryResumesItMarksItSeenAndClosesTheDrawer() {
