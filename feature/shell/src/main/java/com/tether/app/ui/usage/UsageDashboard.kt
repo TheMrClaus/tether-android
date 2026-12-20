@@ -146,9 +146,9 @@ internal class VizPalette(val series: List<Color>, val seq: List<Color>, val gri
 
         private fun rgb(hex: Int) = Color(0xFF000000 or hex.toLong())
 
-        /** `--seq-1..5` (usage-dashboard.module.css:30-36): `color-mix(in srgb, var(--accent) 20/40/60/80%, var(--bg-panel))`, then the accent itself. */
+        /** `--seq-1..5` (usage-dashboard.module.css:30-36): `color-mix(in srgb, var(--accent) 20/40/60/80%, var(--bg-panel))`, then the accent itself (a plain sRGB mix; Compose's own lerp mixes in Oklab). */
         internal fun ramp(accent: Color, panel: Color): List<Color> =
-            listOf(0.2f, 0.4f, 0.6f, 0.8f).map { androidx.compose.ui.graphics.lerp(panel, accent, it) } + accent
+            listOf(0.2f, 0.4f, 0.6f, 0.8f).map { f -> Color(panel.red + (accent.red - panel.red) * f, panel.green + (accent.green - panel.green) * f, panel.blue + (accent.blue - panel.blue) * f) } + accent
     }
 
     /** `var(--sN)`, 1-based. */

@@ -280,7 +280,7 @@ fun TetherTopbar(
         if (state.link == LinkReadout.Connected && !(session == null && (wide || phoneSlot == null))) {
             Box(
                 Modifier
-                    .size(1.dp)
+                    .size(0.dp)
                     .semantics {
                         contentDescription = state.link.word
                         liveRegion = LiveRegionMode.Polite

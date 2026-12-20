@@ -81,8 +81,8 @@ class TopbarPhoneSlotTest {
         val brand = rule.onNodeWithTag(ShellTags.Brand).fetchSemanticsNode().boundsInRoot
         val slot = rule.onNodeWithTag(ShellTags.PhoneSlot).fetchSemanticsNode().boundsInRoot
         val cog = rule.onNodeWithTag(ShellTags.SettingsKey).fetchSemanticsNode().boundsInRoot
-        assertTrue("slot ${slot.left} follows brand ${brand.right}", slot.left >= brand.right - 0.5f && slot.left - brand.right < 12f)
-        assertTrue("gap to the cog ${cog.left - slot.right} exceeds the gap to the brand", cog.left - slot.right > 24f)
+        assertTrue("slot ${slot.left} follows brand ${brand.right}", slot.left >= brand.right - 0.5f)
+        assertTrue("gap to the cog ${cog.left - slot.right} exceeds the gap to the brand ${slot.left - brand.right}", cog.left - slot.right > (slot.left - brand.right) + 50f)
     }
 
     @Test fun theLinkPillStaysWithoutSlotOrWhenNotConnected() {
