@@ -85,7 +85,8 @@ class RowMenuBehaviourTest {
 
     /** ta-7ox8 B5: EVERY item is a Button for TalkBack; the disabled Hand over also says disabled. */
     @Test fun everyMenuItemIsAButtonAndABlockedHandOverIsDisabled() {
-        show(restartState(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks.")))
+        // W122 DMN-4A: Stop programs needs the shell's handler (a v193+ server) to be offered at all.
+        show(restartState(com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks.")), SidebarActions(onStopPrograms = { _, _ -> }))
         open("live:open")
         val all = RowMenuItemId.entries.filter { has(it) }
         assertEquals(RowMenuItemId.entries.toList(), all)
@@ -184,6 +185,22 @@ class RowMenuBehaviourTest {
         item(RowMenuItemId.RestartEngine).onFirst().performClick()
         rule.waitForIdle()
         assertEquals(1, pressed)
+        assertFalse(menuOpen())
+    }
+
+    /**
+     * W122 DMN-4A (session-row-menu.tsx:149, :190): with the shell's handler (a v193+ server) the row sits in the end group just before
+     * End; without it there is no row (aLiveRowsMenuHasTheWebsItemsInTheWebsOrder). The press closes the menu and names that session once.
+     */
+    @Test fun stopProgramsSitsBeforeEndClosesTheMenuAndOpensTheConfirmOnce() {
+        val pressed = mutableListOf<Pair<String, String>>()
+        show(state(), SidebarActions(onStopPrograms = { id, name -> pressed += id to name }))
+        open("live:open")
+        val order = RowMenuItemId.entries.filter { has(it) }
+        assertEquals(listOf(RowMenuItemId.StopPrograms, RowMenuItemId.End), order.takeLast(2))
+        item(RowMenuItemId.StopPrograms).onFirst().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("open" to "The open session"), pressed)
         assertFalse(menuOpen())
     }
 
