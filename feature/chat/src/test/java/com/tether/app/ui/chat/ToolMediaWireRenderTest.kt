@@ -119,7 +119,7 @@ class ToolMediaWireRenderTest {
         show {
             MockResponse().setResponseCode(302).setHeader("Location", "https://login.example.test/").setHeader("Content-Type", "text/html").setBody("<html>login</html>")
         }
-        rule.waitUntil(20_000) { rule.onAllNodes(hasText(MediaCopy.BLOCKED), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(20_000) { rule.onAllNodes(hasText(MediaCopy.BLOCKED_DETAIL), useUnmergedTree = true).fetchSemanticsNodes().size >= 2 }
         // V2: two rows draw a tile (the screenshot tool's own picture and the Task's sub-agent entry picture), each blocked the same way.
         assertEquals(2, rule.onAllNodes(hasText(MediaCopy.BLOCKED_DETAIL), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue(rule.onAllNodes(hasText(MediaCopy.IMAGE_UNAVAILABLE), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
