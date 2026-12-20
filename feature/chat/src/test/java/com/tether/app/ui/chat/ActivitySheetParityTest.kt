@@ -45,6 +45,8 @@ class ActivitySheetParityTest {
     private fun words(node: SemanticsNode, out: MutableList<String>) {
         // L5b: the sheet's own step header (verb, argument, state line) is not the card's body.
         if (node.config.getOrNull(SemanticsProperties.TestTag) == "sheet-header") return
+        // ACTROW-b S1: the copy keys (and their status region) are the sheet's own, not the card's words.
+        if (node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("step-copy") == true) return
         node.config.getOrNull(SemanticsProperties.Text)?.let { out += it.joinToString("") { t -> t.text } }
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.let { out += it }
         node.children.forEach { words(it, out) }

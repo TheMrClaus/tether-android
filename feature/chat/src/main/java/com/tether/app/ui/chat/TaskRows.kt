@@ -104,10 +104,10 @@ internal fun taskStateInk(status: String): Color {
     }
 }
 
-private val TaskGlyph = 14.dp
-private val TaskGap = 8.dp
-private val TaskRowStart = 33.dp // 2.0625rem, a literal
-private val TaskRowFloor = 48.dp
+private val TaskGlyph = StepGlyphSize
+private val TaskGap = StepGap
+private val TaskRowStart = StepRowStart
+private val TaskRowFloor = StepRowFloor
 
 /**
  * One finished task: [kind glyph 14] 8 [verb] 8 [arg + meta] 8 [state glyph 12 + word]. One button the width of its lane,
@@ -264,7 +264,7 @@ private enum class CopyPhase { Idle, Copied, Failed }
 
 /** `.step-sheet-action` + CopyButton (step-sheet.tsx:142-167): Copy, then Check for 1.5 s; "Copy failed" for 2 s. */
 @Composable
-internal fun TaskCopyKey(action: StepCopyAction, onResult: (String) -> Unit) {
+internal fun TaskCopyKey(action: StepCopyAction, tagPrefix: String = "task-copy", onResult: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val context = LocalContext.current
@@ -283,7 +283,7 @@ internal fun TaskCopyKey(action: StepCopyAction, onResult: (String) -> Unit) {
     val label = if (phase == CopyPhase.Failed) "Copy failed" else action.label
     Row(
         Modifier
-            .testTag("task-copy-${action.noun}")
+            .testTag("$tagPrefix-${action.noun}")
             .clickable(interaction, indication = null, role = Role.Button) {
                 val ok = copier.copy(action.text)
                 phase = if (ok) CopyPhase.Copied else CopyPhase.Failed
@@ -306,7 +306,7 @@ internal fun TaskCopyKey(action: StepCopyAction, onResult: (String) -> Unit) {
             if (phase == CopyPhase.Copied) TetherIcons.Check else TetherIcons.Copy,
             contentDescription = null,
             tint = t.muted,
-            modifier = Modifier.size(14.dp).testTag(if (phase == CopyPhase.Copied) "task-copy-check" else "task-copy-glyph"),
+            modifier = Modifier.size(14.dp).testTag(if (phase == CopyPhase.Copied) "$tagPrefix-check" else "$tagPrefix-glyph"),
         )
         Text(label, style = TextStyle(fontFamily = type.ui, fontSize = 12.sp, fontWeight = FontWeight(600), lineHeight = 1.em), color = t.muted, maxLines = 1, softWrap = false)
     }

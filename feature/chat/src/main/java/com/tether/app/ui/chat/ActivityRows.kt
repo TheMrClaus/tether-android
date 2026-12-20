@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,12 +122,11 @@ internal fun ActivityToolRow(raw: JsObj, key: String, nested: Boolean, denied: B
         val media = remember(raw) { stepRowMediaItems(raw) }
         if (media.isNotEmpty()) {
             // ta-0jtb: the picture sits bare under its row, as the reference's does: no 1 px rule and none of the card's
-            // chrome. The gap above and below is css.spaceSm (the chrome's own vertical padding) and the tile starts at
-            // the verb's left edge (the chrome used to add spaceMd to it). The tile budget (MediaLimits.MAX_TILES) is the recorded
+            // chrome. The tile starts at the verb's left edge. The tile budget (MediaLimits.MAX_TILES) is the recorded
             // device-memory deviation: the web draws every item.
-            val gap = LocalTetherTokens.current.css.spaceSm
+            // V1 (studio.css:545 `.step-row-media` padding 4 0 8 55): the same 55 dp inset grouped or not, no end inset.
             val limit = remember(media.size) { tileBudget(listOf(media.size)).last() }
-            Box(Modifier.fillMaxWidth().padding(start = ActivityVerbInset + if (nested) ActivityNestInset else 0.dp, end = 12.dp, top = gap, bottom = gap)) {
+            Box(Modifier.fillMaxWidth().padding(start = ActivityVerbInset, end = 0.dp, top = 4.dp, bottom = 8.dp)) {
                 ToolMediaRow(media, limit = limit, bare = true)
             }
         }
@@ -160,7 +160,7 @@ private fun LiveThinkingWindow(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(start = ActivityVerbInset, end = 12.dp, bottom = 6.dp)
+            .padding(start = ActivityVerbInset, end = 12.dp, bottom = 6.dp) // V1: 0 12 6 55
             .heightIn(max = maxHeight)
             .clipToBounds()
             .testTag(THINKING_LIVE_TAG),
@@ -170,12 +170,18 @@ private fun LiveThinkingWindow(text: String) {
     }
 }
 
-private val ActivityGap = 8.dp
-private val ActivityGlyphSize = 13.dp
-private val ActivityNestInset = 21.dp
+/** A1 (studio.css:524-526): the one set of step-row constants, shared with the task row. */
+internal val StepRowStart = 33.dp // 2.0625rem, a literal; every row, grouped or not
+internal val StepGap = 8.dp
+internal val StepGlyphSize = 14.dp
+internal val StepRowsGap = 2.dp
+internal val StepRowFloor = 48.dp // the run's touch floor in place of the web's coarse 44px
 
-/** Where the verb starts: the row's 12 dp inset, the 13 dp glyph and the 8 dp gap. */
-internal val ActivityVerbInset = 12.dp + ActivityGlyphSize + ActivityGap
+private val ActivityGap = StepGap
+private val ActivityGlyphSize = StepGlyphSize
+
+/** Where the verb (and the media / live window under it) starts: 33 + 14 + 8 = 55 dp (studio.css:545, globals.css:6167). */
+internal val ActivityVerbInset = StepRowStart + StepGlyphSize + StepGap
 private val ActivityArgMin = 48.dp
 
 /**
@@ -198,8 +204,11 @@ internal fun ActivityRow(view: StepRowView, key: String, nested: Boolean, modifi
     // A closed sheet hands focus back to the row that opened it.
     val returns = opener?.returnKey == key
     LaunchedEffect(returns) { if (returns) runCatching { focus.requestFocus() } }
-    val shape = RoundedCornerShape(t.radiusMd)
-    val verbStyle = TextStyle(fontFamily = type.ui, fontSize = 13.12.sp, fontWeight = FontWeight(600), lineHeight = 1.45.em)
+    // A7 (studio.css:543-544): the row whose sheet is open is violet-wash with ink verb and argument.
+    val expanded = opener?.openKeyOf?.invoke() == key
+    val words = if (expanded) t.ink else t.muted
+    val shape = RoundedCornerShape(t.radiusSm)
+    val verbStyle = TextStyle(fontFamily = type.ui, fontSize = 13.sp, fontWeight = FontWeight(600), lineHeight = 1.25.em)
     val label = view.label
     // studio.css:536-539: done faint, running --running, error (and denied) --danger, interrupted muted.
     val stateInk = when (view.state) {
@@ -211,10 +220,10 @@ internal fun ActivityRow(view: StepRowView, key: String, nested: Boolean, modifi
     Box(modifier.fillMaxWidth()) {
         Layout(
             content = {
-                Icon(view.glyph.icon(), contentDescription = null, tint = t.muted, modifier = Modifier.layoutId("glyph").size(ActivityGlyphSize).testTag("activity-row-glyph"))
-                Text(view.verb, style = verbStyle, color = t.muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.layoutId("verb").testTag("activity-row-verb"))
+                Icon(view.glyph.icon(), contentDescription = null, tint = t.faint, modifier = Modifier.layoutId("glyph").size(ActivityGlyphSize).testTag("activity-row-glyph"))
+                Text(view.verb, style = verbStyle, color = words, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.layoutId("verb").testTag("activity-row-verb"))
                 if (view.head.isNotEmpty() || view.tail.isNotEmpty() || view.meta.isNotEmpty()) {
-                    StepArgCell(view, Modifier.layoutId("arg"))
+                    StepArgCell(view, words, Modifier.layoutId("arg"))
                 }
                 Row(Modifier.layoutId("state").testTag("activity-row-cluster"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.8.dp)) {
                     StepStateGlyphView(view, stateInk)
@@ -234,14 +243,18 @@ internal fun ActivityRow(view: StepRowView, key: String, nested: Boolean, modifi
                 .testTag("activity-row")
                 .focusRequester(focus)
                 .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Show details") { opener?.onOpen?.invoke(key) }
-                .clearAndSetSemantics { contentDescription = label }
-                .heightIn(min = 44.dp)
+                .clearAndSetSemantics { contentDescription = label; stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .heightIn(min = StepRowFloor)
                 .cssSurface(
                     shape,
-                    if (pressed) t.tintSm else Color.Transparent,
-                    shadows = if (focused) listOf(CssShadow(true, 0.dp, 0.dp, 0.dp, 1.dp, t.violetStrong)) else emptyList(),
+                    when {
+                        pressed -> t.tintSm
+                        expanded -> t.violetWash
+                        else -> Color.Transparent
+                    },
+                    shadows = if (focused) listOf(CssShadow(true, 0.dp, 0.dp, 0.dp, 2.dp, t.violet)) else emptyList(),
                 )
-                .padding(start = 12.dp + if (nested) ActivityNestInset else 0.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = StepRowStart, end = 12.dp),
             measurePolicy = activityRowPolicy,
         )
     }
@@ -253,7 +266,7 @@ internal fun ActivityRow(view: StepRowView, key: String, nested: Boolean, modifi
  * which takes what is left and ellipsizes first.
  */
 @Composable
-private fun StepArgCell(view: StepRowView, modifier: Modifier) {
+private fun StepArgCell(view: StepRowView, words: Color, modifier: Modifier) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val style = if (view.prose) {
@@ -264,9 +277,9 @@ private fun StepArgCell(view: StepRowView, modifier: Modifier) {
     @Composable fun shown(text: String) = if (view.prose) proseText(text) else codeText(text)
     Layout(
         content = {
-            Text(shown(view.head), style = style, color = t.muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.layoutId("head").testTag("activity-row-head"))
+            Text(shown(view.head), style = style, color = words, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.layoutId("head").testTag("activity-row-head"))
             if (view.tail.isNotEmpty()) {
-                Text(shown(view.tail), style = style, color = t.muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.layoutId("tail").testTag("activity-row-tail"))
+                Text(shown(view.tail), style = style, color = words, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.layoutId("tail").testTag("activity-row-tail"))
             }
             if (view.meta.isNotEmpty()) {
                 Text(view.meta, style = style, color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.layoutId("meta").testTag("activity-row-meta"))

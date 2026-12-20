@@ -38,15 +38,22 @@ enum class ActivityShot(val dir: String) {
     SheetEdit("activity-sheet-edit"),
     SheetRunning("activity-sheet-running"),
     SheetGeneric("activity-sheet-generic"),
+    CodexRows("activity-rows-codex"),
+    SheetPathTitle("activity-sheet-path-title"),
 }
 
 private const val ActivityCaptureAtMs = 600L
 
 /** The rows board's fixture and the sheet boards': [shot] -> the transcript behind, the block the sheet is for (null = no sheet). */
-private class ActivityBoard(val fixture: ChatFixtures.Folded, val sheetKey: String?, val richCodex: Boolean = false)
+private class ActivityBoard(val fixture: ChatFixtures.Folded, val sheetKey: String?, val richCodex: Boolean = false, val openKey: String? = sheetKey)
 
 private fun boardFor(shot: ActivityShot): ActivityBoard = when (shot) {
-    ActivityShot.Rows -> ActivityBoard(ActivityFixtures.rows, null)
+    // A7: one row (the Read) is drawn open, as the row whose sheet is open: violet wash, ink words.
+    ActivityShot.Rows -> ActivityBoard(ActivityFixtures.rows, null, openKey = keyOf(ActivityFixtures.rows, "a2"))
+    // A Codex turn's step rows shown OPEN (Changed, mcp:, collaboration:, subagent_activity, a failed command).
+    ActivityShot.CodexRows -> ActivityBoard(ToolFixtures.codexTools, null, richCodex = true)
+    // S2 + cwd: the sheet title's argument is the path relative to the session's cwd.
+    ActivityShot.SheetPathTitle -> ActivityBoard(ActivityFixtures.editRelative, keyOf(ActivityFixtures.editRelative, "e1"))
     ActivityShot.Kinds -> ActivityBoard(ActivityFixtures.kinds, null)
     ActivityShot.SheetShell -> ActivityBoard(ActivityFixtures.finishedShell, keyOf(ActivityFixtures.finishedShell, "c1"))
     ActivityShot.SheetThinking -> ActivityBoard(ChatFixtures.thinking, "t1/t1:th0")
@@ -104,7 +111,7 @@ fun ComposeContentTestRule.snapActivity(
     setContent {
         CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
             ChatHost(skin, wellHeight, wellWidth) {
-                ActivityBoardContent(board.fixture, board.sheetKey, board.richCodex, showThinking = true, docked = docked)
+                ActivityBoardContent(board.fixture, board.sheetKey, board.richCodex, showThinking = true, docked = docked, openKey = board.openKey)
             }
         }
     }
@@ -132,7 +139,7 @@ class ActivityPhoneScreenshotTest(private val shot: ActivityShot, private val sk
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> =
             listOf(ActivityShot.Rows, ActivityShot.Kinds, ActivityShot.SheetShell, ActivityShot.SheetThinking, ActivityShot.SheetEdit).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } } +
-                listOf(arrayOf<Any>(ActivityShot.SheetRunning, TetherSkin.StudioDark)) +
+                listOf(arrayOf<Any>(ActivityShot.SheetRunning, TetherSkin.StudioDark), arrayOf<Any>(ActivityShot.CodexRows, TetherSkin.StudioDark), arrayOf<Any>(ActivityShot.SheetPathTitle, TetherSkin.StudioDark)) +
                 listOf(ActivityShot.SheetGeneric).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }
