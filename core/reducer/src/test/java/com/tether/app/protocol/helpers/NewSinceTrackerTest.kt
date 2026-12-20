@@ -79,6 +79,23 @@ class NewSinceTrackerTest {
         assertEquals(a, t.since)
     }
 
+    @Test fun aRowAlreadyFlaggedOpenBeforeTheOpenIsSeenKeepsItsEarlierPillState() {
+        // The pending target flags the row open one emission before the selected session carries its history id.
+        val t = NewSinceTracker()
+        t.update(input(open = null, entries = mapOf("a" to entry("a", true, 150, 300))))
+        t.update(input(open = null, entries = mapOf("a" to entry("a", false, 999, 300, open = true))))
+        t.update(input(open = "a", entries = mapOf("a" to entry("a", false, 999, 300, open = true))))
+        assertEquals(a, t.markFor("a"))
+    }
+
+    @Test fun anotherConversationOnScreenWhileThisOneIsTheOpenOneDropsTheMark() {
+        val t = NewSinceTracker()
+        t.update(input(open = null, entries = mapOf("a" to entry("a", true, 150, 300))))
+        t.update(input(open = "a", entries = mapOf("a" to entry("a", false, 999, 300, open = true))))
+        t.update(input(open = "a", active = "z", opening = null, entries = mapOf("a" to entry("a", false, 999, 300, open = true))))
+        assertNull(t.since)
+    }
+
     @Test fun aColdOpenResolvesWhenItsRowArrives() {
         val t = NewSinceTracker()
         val live = LiveLike(false, "ready", 300, 320)

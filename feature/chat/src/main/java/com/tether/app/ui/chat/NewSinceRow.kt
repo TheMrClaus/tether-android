@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -59,8 +59,8 @@ internal fun NewSinceRow(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .padding(vertical = TetherDimens.spaceXs)
-            .testTag(NEW_SINCE_TAG)
             .clearAndSetSemantics {
+                testTag = NEW_SINCE_TAG
                 contentDescription = NewSinceDivider.LABEL
                 role = Role.Image
             },
