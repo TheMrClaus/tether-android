@@ -219,6 +219,11 @@ class KeyStyleTest {
             val allow = resolveKey(t, KeyClasses.ApprovalAllow, KeyState.Rest)
             assertEquals("${skin.id} allow face", hex(c[0]), allow.face)
             assertEquals("${skin.id} allow ink", hex(c[1]), allow.ink)
+            // decision-gate.css:26 border 1px solid transparent; the base rule has no :active override, so pressed keeps the same face/ink/border.
+            assertEquals("${skin.id} allow border", Color.Transparent, allow.border)
+            val allowDown = resolveKey(t, KeyClasses.ApprovalAllow, KeyState.Pressed)
+            assertEquals("${skin.id} allow pressed face", hex(c[0]), allowDown.face)
+            assertEquals("${skin.id} allow pressed ink", hex(c[1]), allowDown.ink)
             for ((name, set) in listOf("deny" to KeyClasses.ApprovalDeny, "choice-deny" to choiceDeny)) {
                 for (state in listOf(KeyState.Rest, KeyState.Pressed)) {
                     val k = resolveKey(t, set, state)

@@ -99,7 +99,7 @@ internal object RowMenuLook {
     val MaxWidth = 288.dp
     val WindowMargin = 8.dp
     val AnchorGap = 4.dp
-    val ItemMinHeight = 44.dp // --sb-item 2.75rem on the phone (studio.css:1568); ta-p67v
+    val ItemMinHeight = 48.dp // the run's 48dp touch floor over the web's --sb-item 2.75rem/44 (studio.css:1568; actrow-spec.md:12); padding/type/radius stay the web's; ta-p67v
 }
 
 /**

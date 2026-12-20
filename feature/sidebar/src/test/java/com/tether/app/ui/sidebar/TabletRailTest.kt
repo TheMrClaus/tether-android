@@ -139,17 +139,17 @@ class TabletRailTest {
         assertEveryControlIs48("open chain")
     }
 
-    @Test fun theKebabAndItsMenuItemsOnTheTabletAre48dp() {
+    @Test fun theKebabAndItsMenuItemsOnTheTabletKeepThe48dpTouchFloor() {
         show()
         rule.onNodeWithTag(SidebarTags.kebab("live:a1")).performClick()
         rule.waitForIdle()
         val floor = with(rule.density) { 48.dp.toPx() }
-        // ta-p67v: the web's row-menu item is --sb-item 2.75rem (44dp) on a coarse pointer (studio.css:1568); only the kebab stays 48.
-        val itemFloor = with(rule.density) { 44.dp.toPx() }
+        // ta-p67v: the web's item is --sb-item 2.75rem (44, studio.css:1568); this run keeps the 48dp touch floor (actrow-spec.md:12) with the web's padding/type/radius.
+        val itemFloor = with(rule.density) { 48.dp.toPx() }
         val items = com.tether.app.protocol.helpers.SidebarRowModel.RowMenuItemId.entries
             .flatMap { rule.onAllNodesWithTag(SidebarTags.menuItem(it), useUnmergedTree = true).fetchSemanticsNodes() }
         assertTrue("the menu has items", items.size >= 3)
-        assertTrue("menu items under 44dp: " + items.map { it.size }, items.none { it.size.height + 0.5f < itemFloor })
+        assertTrue("menu items under 48dp: " + items.map { it.size }, items.none { it.size.height + 0.5f < itemFloor })
         assertTrue("the kebab is 48", rule.onNodeWithTag(SidebarTags.kebab("live:a1")).fetchSemanticsNode().size.let { it.width + 0.5f >= floor && it.height + 0.5f >= floor })
     }
 
