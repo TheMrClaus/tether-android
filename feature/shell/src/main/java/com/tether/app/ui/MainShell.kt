@@ -111,6 +111,7 @@ import com.tether.app.ui.chat.TranscriptScrollStore
 import com.tether.app.ui.chat.CardStateStore
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.tether.app.protocol.office.officeSupported
 import com.tether.app.ui.shell.DashboardView
 import com.tether.app.ui.shell.DashboardViews
 import com.tether.app.ui.shell.ExpandedShell
@@ -173,6 +174,8 @@ internal fun resolvedWorkspaceLabel(
 
 /** How long a copy control reads "Copied" (dashboard.tsx:1202, 1221, 1233). */
 private const val CopiedFeedbackMs = 1_500L
+// L8b: how long a remembered Office waits for the server protocol before it falls through (judge #4).
+private const val OFFICE_PROTOCOL_WAIT_MS = 5_000L
 
 /** T13.2 r3: an open End session confirmation: the session, and the server origin it was opened for. */
 private data class EndTarget(val session: AgentSession, val drawnFor: String?)
@@ -271,9 +274,12 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         // ta-coik.43 (dashboard.tsx 90fbb9f :1357-1365, `pushView("sessions", target)`): a Sessions
         // entry starts out naming the target; the effect below keeps it on the chat shown.
         val target = vm.pendingSessionId.value ?: vm.activeId.value
-        viewHistorySaved = ViewHistory.decode(viewHistorySaved).navigate(next, target).encode()
+        val history = ViewHistory.decode(viewHistorySaved)
+        // L8b (office-view.ts:577-594): the bar's Office opens the whole office (a no-op when it already shows it).
+        viewHistorySaved = (if (next == DashboardView.Office) history.openOfficeFromBar() else history.navigate(next, target)).encode()
     }
     val overviewOpen = view == DashboardView.Overview
+    val officeOpen = view == DashboardView.Office
     // T9.3: Scheduled (dashboard.tsx:223 `scheduledActionsOpen`), in the workspace area beside the rail.
     val scheduledOpen = view == DashboardView.Scheduled
     // T15.2: the selected session is on screen only in Sessions (dashboard.tsx:725 `activeSession`);
@@ -503,7 +509,13 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         // ta-coik.47: the server's own remembered view (the web's localStorage is per origin).
         val boot = prefs.viewBoot(com.tether.app.client.serverOrigin(vm.client.serverUrl.value))
         if (ViewHistory.decode(viewHistorySaved).current != null) return@LaunchedEffect
+        // L8b (judge #4): a remembered Office waits (briefly) for the server's protocol; an older server (or none known) falls through like an unknown key.
+        val protocol = if (boot.storedView == DashboardView.Office.key) {
+            kotlinx.coroutines.withTimeoutOrNull(OFFICE_PROTOCOL_WAIT_MS) { vm.client.serverProtocolVersion.first { it != null } }
+        } else null
+        if (ViewHistory.decode(viewHistorySaved).current != null) return@LaunchedEffect
         val (resolved, _) = DashboardViews.resolve(
+            serverProtocol = protocol,
             sessionLink = vm.pendingSessionId.value != null || vm.activeId.value != null || vm.openingHistoryId.value != null || vm.bootLinkPending.value,
             storedView = boot.storedView,
             hasExistingPreferences = boot.hasExistingPreferences,
@@ -524,6 +536,10 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // dashboard.tsx `writeStoredView`: remember the last top-level view for the next launch.
     val viewOrigin = com.tether.app.client.serverOrigin(vm.client.serverUrl.collectAsStateWithLifecycle().value)
     LaunchedEffect(view, viewOrigin) { view?.let { prefs.setLastView(viewOrigin, it.key) } }
+    // L8b (judge #4): a reconnect to a server below protocol 174 leaves the Office the way an unknown view is left (Overview).
+    LaunchedEffect(view, serverProtocol) {
+        if (view == DashboardView.Office && serverProtocol != null && !officeSupported(serverProtocol)) viewHistorySaved = ViewHistory(DashboardView.Overview).encode()
+    }
     // T15.2 / ta-4711 (dashboard.tsx:1411-1461 reviewRequest): the hand-off lands in the session; once a snapshot on this
     // connection has confirmed it, EVERY update of its projection re-checks the request (the web re-runs on each one):
     // no longer pending says so, pending is handed to the session's transcript, which brings the card to the centre and
@@ -622,7 +638,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     if (next == DashboardView.Sessions) vm.onNavigateToSessions(visibleSessions, rememberedChat.value)
                     navigateTo(next)
                 },
-                views = setOf(DashboardView.Overview, DashboardView.Sessions, DashboardView.Scheduled),
+                views = setOfNotNull(DashboardView.Overview, DashboardView.Sessions, DashboardView.Scheduled, DashboardView.Office.takeIf { officeSupported(serverProtocol) }),
                 // dashboard.tsx:199 openLog: acknowledge the warnings, open, fetch fresh stats.
                 onOpenLog = {
                     vm.openLog()
@@ -825,6 +841,11 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                             navigateTo(DashboardView.Sessions)
                             shell.onSessionSelected()
                         }
+                    }
+                } else if (officeOpen) {
+                    com.tether.app.ui.office.officeContent(vm.client, viewHistory.office ?: ViewHistory.OFFICE_WHOLE) { search ->
+                        userNavigated = true
+                        viewHistorySaved = ViewHistory.decode(viewHistorySaved).officePush(search).encode()
                     }
                 } else if (!overviewOpen) {
                     null

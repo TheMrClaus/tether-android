@@ -1,0 +1,112 @@
+package com.tether.app.ui.office
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.tether.app.ui.components.CssBorder
+import com.tether.app.ui.components.cssSurface
+import com.tether.app.ui.theme.CssLineHeight
+import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalTetherTypography
+
+object OfficeTags {
+    const val Root = "office-root"
+    const val Title = "office-title"
+    const val Loading = "office-loading"
+    const val BackPill = "office-back"
+}
+
+private fun officeText(family: FontFamily, rem: Float, weight: Int, lineHeight: Float? = null) = TextStyle(
+    fontFamily = family,
+    fontSize = (rem * 16f).sp,
+    fontWeight = FontWeight(weight),
+    lineHeight = lineHeight?.em ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+    lineHeightStyle = CssLineHeight,
+)
+
+/**
+ * The Office page (office.module.css:4-29, 120-134; office-view.tsx:835-854). This step draws the page, its title row (the whole office "Office", the
+ * harness office's back pill + label, the workspace view's back pill + "Workspaces") and the loading note; the rooms are the next step.
+ * [harness] is the route's harness id (its label comes with the provider list in the next step).
+ */
+@Composable
+fun OfficeScreen(
+    harness: String?,
+    workspaceView: Boolean,
+    loading: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    // `.page`: column, gap 0.75rem, padding 1.75rem 0.75rem 1.5rem, --mineral.
+    Column(
+        modifier.fillMaxSize().background(t.mineral).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 24.dp).testTag(OfficeTags.Root),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val title = if (workspaceView) "Workspaces" else harness ?: "Office"
+        if (harness == null && !workspaceView) {
+            OfficeTitle(title)
+        } else {
+            // `.summaryRow` (gap 1rem): the back pill and the h1.
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                val interaction = remember { MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .heightIn(min = 44.dp)
+                        .cssSurface(RoundedCornerShape(999.dp), androidx.compose.ui.graphics.Color.Transparent, CssBorder(1.dp, t.line))
+                        .clickable(interaction, indication = null, role = Role.Button, onClick = onBack)
+                        .clearAndSetSemantics { contentDescription = "Back to the whole office"; role = Role.Button; testTag = OfficeTags.BackPill }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Text("‹ Office", color = t.ink, maxLines = 1, style = officeText(type.ui, 0.875f, 400)) }
+                OfficeTitle(title)
+            }
+        }
+        if (loading) {
+            Text(
+                "Loading the office…",
+                color = t.muted,
+                style = officeText(type.ui, 0.875f, 400),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(OfficeTags.Loading),
+            )
+        }
+    }
+}
+
+/** `.title`: 2.25rem / 780 / 1.1, --white (office.module.css:23-29). */
+@Composable
+private fun OfficeTitle(text: String) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Text(text, color = t.white, maxLines = 1, style = officeText(type.ui, 2.25f, 780, 1.1f), modifier = Modifier.semantics { heading() }.testTag(OfficeTags.Title))
+}

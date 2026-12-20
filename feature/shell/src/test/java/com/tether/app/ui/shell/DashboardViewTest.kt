@@ -68,7 +68,7 @@ class DashboardViewTest {
     }
 
     @Test fun usageIsADestinationButNotAView() {
-        assertEquals(listOf("Overview", "Sessions", "Scheduled", "Usage"), TopBarDestination.entries.map { it.label })
+        assertEquals(listOf("Overview", "Sessions", "Scheduled", "Usage", "Office"), TopBarDestination.entries.map { it.label })
         assertNull(TopBarDestination.Usage.view)
         for (view in DashboardView.entries) assertEquals(view, TopBarDestination.of(view).view)
     }
