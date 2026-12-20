@@ -264,7 +264,7 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
     val dark = live.themeMode.isDark(isSystemInDarkTheme())
     val t = LocalTetherTokens.current
     val caption = buildAnnotatedString {
-        append("Light or dark, or matched to this device. Applied as you pick it, and remembered in this browser. Now showing ")
+        append("Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing ")
         withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(if (dark) "Dark" else "Light") }
         append(".")
     }

@@ -319,6 +319,7 @@ private fun ClaudeAccountsSection(
             overviewOnly -> {
                 // settings-dialog.tsx:1992-1994 `<p class="settings-row settings-field-note">` under studio.css:777-779: a hairline above,
                 // 78px min height, 17px padding, and `.settings-body section > p`'s 13px / 1.65 muted text with its 20px bottom margin.
+                Spacer(Modifier.height(7.dp)) // studio.css:779 `.settings-body section > p` margin-top 7px, above the hairline
                 RowRule()
                 Text(
                     if (view.cards.isEmpty()) "No provider accounts connected." else "Choose an account from the Accounts list to manage its access and usage together.",
