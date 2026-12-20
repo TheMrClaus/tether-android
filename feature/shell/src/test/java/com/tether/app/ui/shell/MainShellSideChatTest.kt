@@ -58,13 +58,16 @@ class MainShellSideChatTest {
         // The live region is in the main chat's wrapper from the start and says nothing.
         assertEquals(listOf(""), rule.onNodeWithTag(SIDE_CHAT_ANNOUNCE_TAG).fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
 
+        // The opening sheet runs an endless spinner: drive the clock by hand from here (idle would never come).
+        rule.mainClock.autoAdvance = false
         vm.sideChat.ask("s1", ReplyChip(turnId = "t1", blockId = "b1", text = "quoted"))
         vm.sideChat.onReply(SideChatReply("side-req", "s1", "side1", null))
-        rule.waitForIdle()
+        // The opening sheet animates (a spinner) until its answer is folded: wait on the node, not on idle.
+        rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithTag(SIDE_CHAT_SHEET_TAG).assertExists()
 
         rule.onNodeWithTag(SIDE_CHAT_KEEP_TAG).performClick()
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf("side1"), client.sideChatKept.toList())
         rule.onAllNodesWithTag(SIDE_CHAT_SHEET_TAG).assertCountEquals(0)
         val said = rule.onNodeWithTag(SIDE_CHAT_ANNOUNCE_TAG).fetchSemanticsNode().config[SemanticsProperties.ContentDescription]

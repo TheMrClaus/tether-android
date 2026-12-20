@@ -48,7 +48,7 @@ class TabletRestartRowTest {
 
     @Test fun aBlockedRowShowsItsLineStaysAndDoesNothing() {
         show(RestartEngineUi.MenuRow(false, "Checking whether this session can restart..."))
-        rule.onNodeWithTag(ShellTags.RestartReason).assertExists()
+        rule.onNodeWithTag(ShellTags.RestartReason, useUnmergedTree = true).assertExists()
         rule.onNodeWithTag(ShellTags.RestartRow).assertIsNotEnabled().performClick()
         rule.waitForIdle()
         assertTrue("restart" !in events)

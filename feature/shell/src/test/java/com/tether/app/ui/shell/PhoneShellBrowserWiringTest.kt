@@ -59,7 +59,7 @@ class PhoneShellBrowserWiringTest {
         assertEquals(listOf("pane-open"), chat())
 
         // The press closed the menu; the next open shows the row pressed, and a second press closes the pane.
-        state.menuOpen = true
+        state.toggleMenu()
         rule.waitForIdle()
         assertEquals(ToggleableState.On, row()[SemanticsProperties.ToggleableState])
         rule.onNodeWithTag(rowTag, useUnmergedTree = true).performClick()
