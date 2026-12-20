@@ -143,7 +143,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
             }
         }
     }
-    val focusers = remember { HashMap<String, androidx.compose.ui.focus.FocusRequester>() }
+    val roomKeys = scene.rooms.map { it.key }
+    val focusers = remember(roomKeys) { roomKeys.associateWith { androidx.compose.ui.focus.FocusRequester() } }
     val hs = rememberScrollState()
     val vs = rememberScrollState()
     val coords = remember { HashMap<String, androidx.compose.ui.layout.LayoutCoordinates>() }
@@ -245,7 +246,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
                         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gapOf(scene.scale).dp)) {
                             for (room in row) {
                                 OfficeRoomCard(
-                                    room, art, onOpenHarness, focusers.getOrPut(room.key) { androidx.compose.ui.focus.FocusRequester() },
+                                    room, art, onOpenHarness, focusers.getValue(room.key),
                                     Modifier.onGloballyPositioned { coords[room.key] = it; applyPending(room.key) },
                                     selected = open?.takeIf { it.first == room.key }?.second, liveNow = liveNow,
                                     visibleArea = visibleArea, onClosePopover = { setOpen(null) },
