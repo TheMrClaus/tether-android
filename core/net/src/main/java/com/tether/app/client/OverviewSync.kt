@@ -52,8 +52,10 @@ internal class OverviewSync {
     }
 
     /** use-tether.ts:802-807 — a new socket starts unsubscribed: replace from a fresh snapshot first. */
-    fun onReady(send: (ClientMessage) -> Boolean) {
+    fun onReady(send: (ClientMessage) -> Boolean, officeSupported: Boolean = true) {
         val subscription = wish ?: return
+        // L8b R2: the Office feed (activeWithinMs) is never sent to a server below protocol 174; its stale wish is dropped.
+        if (subscription.filters?.activeWithinMs != null && !officeSupported) { wish = null; return }
         if (send(frameFor(subscription))) commit(OverviewClient.requested(state.value))
     }
 

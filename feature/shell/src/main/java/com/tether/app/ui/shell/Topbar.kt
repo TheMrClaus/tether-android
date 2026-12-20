@@ -152,6 +152,9 @@ data class TopbarActions(
     /** The version row opens the update window (`update.openFrom`). */
     val onOpenUpdate: (() -> Unit)? = null,
 ) {
+    /** The bar's items in order: Office only when this host shows it (a server at protocol 174 or later). */
+    internal val barItems: List<BarItem> get() = BarItem.entries.filter { it != BarItem.Office || DashboardView.Office in views }
+
     internal fun hostOf(destination: TopBarDestination): (() -> Unit)? {
         val view = destination.view ?: return onOpenUsageAnalytics
         val navigate = onNavigate ?: return null
@@ -207,6 +210,8 @@ enum class BarItem(val destination: TopBarDestination?) {
     Usage(TopBarDestination.Usage),
     Files(null),
     Accounts(null),
+    /** judge #2 (L8): Office after Accounts, as topbar.tsx:386-402 `navLinks(false, "office")`; last, so the fold takes it first. Present only when [TopbarActions.views] holds the Office. */
+    Office(TopBarDestination.Office),
 }
 
 /**
@@ -315,6 +320,7 @@ fun TetherTopbar(
                 FoldingNav(
                     gap = if (tight) 0.dp else 8.dp,
                     fold = fold,
+                    items = actions.barItems,
                     modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().semantics { paneTitle = "Primary" },
                 ) { item, probe ->
                     val destination = item.destination
@@ -412,7 +418,7 @@ fun TopbarMenu(
     val type = LocalTetherTypography.current
     val wide = state.wide
     val inMenu: (BarItem) -> Boolean = { !wide || it in fold.folded }
-    val menuDestinations = BarItem.entries.filter { it.destination != null && inMenu(it) }.mapNotNull { it.destination }
+    val menuDestinations = actions.barItems.filter { it.destination != null && inMenu(it) }.mapNotNull { it.destination }
     BoxWithConstraints(modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -971,6 +977,7 @@ private data class Quad(val label: String, val host: (() -> Unit)?, val reason: 
 private fun FoldingNav(
     gap: Dp,
     fold: TopbarFold,
+    items: List<BarItem>,
     modifier: Modifier = Modifier,
     item: @Composable (BarItem, probe: Boolean) -> Unit,
 ) {
@@ -978,7 +985,7 @@ private fun FoldingNav(
         val gapPx = gap.roundToPx()
         val height = constraints.maxHeight
         val probe = androidx.compose.ui.unit.Constraints(minHeight = height, maxHeight = height)
-        val widths = BarItem.entries.map { entry ->
+        val widths = items.map { entry ->
             subcompose("probe-${entry.name}") { item(entry, true) }.sumOf { it.measure(probe).width }
         }
         var used = 0
@@ -989,9 +996,9 @@ private fun FoldingNav(
             used = next
             fits++
         }
-        val folded = BarItem.entries.drop(fits).toSet()
+        val folded = items.drop(fits).toSet()
         if (fold.folded != folded) fold.folded = folded
-        val placeables = BarItem.entries.take(fits).mapIndexed { index, entry ->
+        val placeables = items.take(fits).mapIndexed { index, entry ->
             subcompose("item-${entry.name}") { item(entry, false) }
                 .map { it.measure(androidx.compose.ui.unit.Constraints.fixed(widths[index], height)) }
         }
