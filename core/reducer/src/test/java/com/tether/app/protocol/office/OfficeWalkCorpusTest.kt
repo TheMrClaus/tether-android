@@ -62,14 +62,15 @@ class OfficeWalkCorpusTest {
         val chars = out.characters.map { w ->
             val input = sourceChars[w.index].jsonObject
             val base = input.filterKeys { it !in setOf("path", "facing", "icon", "parent", "status", "readySince", "startedAt", "endedAt") }
-            // These come from the PORT's output (w.src); the input only says whether the web record carries the key.
+            // Presence AND value come from the PORT's output (w.src), never from the input (ta-cxdd): a key the port adds where the web has none fails
+            // (WebVectors.norm drops only nulls). `status` defaults to "" in the model, so it is emitted only when the port carries one.
             val carried = listOf(
-                "parent" to w.src.parent?.let { JsonPrimitive(it) },
-                "status" to JsonPrimitive(w.src.status),
-                "readySince" to w.src.readySince?.let { JsonPrimitive(it) },
-                "startedAt" to w.src.startedAt?.let { JsonPrimitive(it) },
-                "endedAt" to w.src.endedAt?.let { JsonPrimitive(it) },
-            ).filter { (k, _) -> k in input }.map { (k, v) -> k to (v ?: JsonNull) }
+                "parent" to (w.src.parent?.let { JsonPrimitive(it) } ?: JsonNull),
+                "status" to (w.src.status.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) } ?: JsonNull),
+                "readySince" to (w.src.readySince?.let { JsonPrimitive(it) } ?: JsonNull),
+                "startedAt" to (w.src.startedAt?.let { JsonPrimitive(it) } ?: JsonNull),
+                "endedAt" to (w.src.endedAt?.let { JsonPrimitive(it) } ?: JsonNull),
+            )
             JsonObject(
                 base + mapOf("id" to JsonPrimitive(w.src.id), "role" to JsonPrimitive(w.src.role), "tile" to enc(Tile.serializer(), w.tile), "offset" to JsonArray(listOf(JsonPrimitive(w.offset.first), JsonPrimitive(w.offset.second))), "alpha" to JsonPrimitive(w.alpha), "pose" to JsonPrimitive(w.pose)) + carried +
                     listOfNotNull(w.facing?.let { "facing" to JsonPrimitive(it) }, w.icon?.let { "icon" to JsonPrimitive(it) }, w.path?.let { "path" to tiles(it) }),
