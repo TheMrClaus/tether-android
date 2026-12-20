@@ -213,7 +213,8 @@ class OfficeSceneModel {
                 val o = engineOpts(view.colours, inp.dim, still = false, leadCue = leadCue).copy(dimAlpha = dimAlpha(entry.dimSince, t, false))
                 val f = buildRoomFrame(officeEngineRoom(r.engine, w, inp.dark), sprites, engineSeconds(t), o)
                 LiveRoomFrame(f.ops, LabelRoom(
-                    (w.layout.cols * px).toDouble(), (w.layout.rows * px).toDouble(),
+                    // canvasForLayout(room, entry.room.layout) (office-view.tsx:548-550): the entry room's layout, not the walked one.
+                    (entry.room.layout.cols * px).toDouble(), (entry.room.layout.rows * px).toDouble(),
                     w.characters.map { LabelCharacter(it.src.id, it.src.role, it.src.parent, it.pose, it.tile, listOf(it.offset.first.toDouble(), it.offset.second.toDouble())) }, f.ops,
                 ))
             }

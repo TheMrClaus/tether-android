@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -60,6 +62,8 @@ class OfficeMotionTest {
 
     private var scene by mutableStateOf<OfficeScene?>(null)
     private var shownStill = true
+    private var keyboardMode = false
+    private var focusManager: androidx.compose.ui.focus.FocusManager? = null
 
     /** [follow]: a zoom step swaps the scene for the one at that zoom (what the host does through the route). */
     private fun show(
@@ -72,6 +76,9 @@ class OfficeMotionTest {
             TetherTheme(TetherSkin.Studio.mode) {
                 CompositionLocalProvider(LocalReducedMotion provides still) {
                     val sc = scene
+                    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+                    val im = androidx.compose.ui.platform.LocalInputModeManager.current
+                    androidx.compose.runtime.SideEffect { focusManager = fm; if (keyboardMode) im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
                     OfficeScreen(
                         sc?.harnessLabel, sc?.workspaceView ?: false, sc, art, false, { probe.backs++ },
                         onZoom = { z ->
@@ -321,6 +328,60 @@ class OfficeMotionTest {
         assertEquals(1, popoverCount())
         repeat(3) { rule.onNodeWithTag(OfficeTags.Viewport).performTouchInput { swipeLeft() }; settle() }
         assertEquals(0, popoverCount())
+    }
+
+    // ---- L8c R3 ----
+
+    // Plant: re-add `.focusable()` AND drop the focusProperties{canFocus=false} on the clickable (two focus nodes in one plate) -> the next Tab stays in the plate -> red.
+    // Web: one <a data-entry> = one tab stop (office-view.tsx:741-756).
+    @Test fun aPlateEntryIsOneKeyboardTabStop() {
+        keyboardMode = true
+        show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
+        settle()
+        rule.onNodeWithTag(OfficeTags.plateTap("harness:codex")).assertIsFocused()
+        rule.runOnIdle { focusManager!!.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(OfficeTags.plateTap("harness:codex")).assertIsNotFocused()
+    }
+
+    // Plant: no ring/label when focused -> red (office.module.css:97-117 .plateLink:focus-visible, .entryLabel).
+    @Test fun aFocusedPlateEntryShowsTheVioletRingAndTheEntryLabel() {
+        show(search = "view=office&zoom=3&from=harness:codex", cards = tall)
+        settle()
+        rule.onNodeWithTag(OfficeTags.PlateRing).assertExists()
+        rule.onNodeWithTag(OfficeTags.EntryLabel).assertExists()
+        val label = rule.onNodeWithTag(OfficeTags.EntryLabel).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        assertTrue("the entry label: $label", label != null && label.endsWith(" office \u203a"))
+        golden("office-plate-focus")
+    }
+
+    @Test fun anUnfocusedPlateShowsNoRing() {
+        show(search = "view=office&zoom=3", cards = tall)
+        settle()
+        rule.onAllNodes(androidx.compose.ui.test.hasTestTag(OfficeTags.PlateRing)).assertCountEquals(0)
+    }
+
+    // Plant: OfficeLiveLayer places the pills from the still room -> the walking-in subagent's pill does not move -> red (office-view.tsx:516-578 frame loop).
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun aWalkingInSubagentsPillFollowsTheLiveFrame() {
+        rule.mainClock.autoAdvance = false
+        val fresh = com.tether.app.protocol.office.OfficeCardSubagent("s9", "spawned", "Agent s9", "running", "working", "claude", OfficeFixture.NOW - 300.0)
+        val cards = listOf(OfficeFixture.lead("c1", subs = listOf(fresh)))
+        scene = OfficeSceneModel().build(OfficeFixture.input(cards, search = "view=office&zoom=2", still = false), art.sprites.set)
+        rule.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalReducedMotion provides false) {
+                    val sc = scene
+                    OfficeScreen(sc?.harnessLabel, sc?.workspaceView ?: false, sc, art, false, {}, still = false)
+                }
+            }
+        }
+        fun pos() = rule.onNodeWithTag(OfficeTags.pill("harness:claude", "c1:s9"), useUnmergedTree = true).fetchSemanticsNode().layoutInfo.coordinates.positionOnScreen()
+        rule.mainClock.advanceTimeBy(50)
+        val a = pos()
+        rule.mainClock.advanceTimeBy(1500)
+        val b = pos()
+        assertNotEquals("the pill moved with the character", a, b)
     }
 
     // ---- R31 Esc ----

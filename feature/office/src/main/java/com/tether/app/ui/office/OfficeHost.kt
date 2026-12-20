@@ -96,6 +96,8 @@ fun OfficeHost(
 
     val data = state.data?.takeIf { OfficeFeed.isOfficeSet(it.pageSize) }
     val clock = remember { arrayOfNulls<OfficeClock>(1) }
+    // The drop timer's rebuild time floor (office-view.tsx:366 `t: Math.max(drop, serverNow)`): the rebuild is never before the drop it fires for.
+    val dropFloor = remember { doubleArrayOf(0.0) }
     val model = remember { OfficeSceneModel() }
     val collator = remember { platformOfficeCollator() }
     val art = (load as? OfficeArtLoad.Ready)?.art
@@ -111,13 +113,13 @@ fun OfficeHost(
             OfficeSceneInput(
                 cards = data.cards.map { it.toOfficeCard() }, totalCards = data.totalCards, search = search, dark = dark, dim = dim, collator = collator, pinned = pinned,
                 catalog = catalog.filter { it.available == true }.map { OfficeCatalogEntry(it.provider, it.label ?: labelOf(it.provider), it.profileId, it.order) },
-                providers = usable, nowMs = officeServerNow(received, clock[0]), still = still,
+                providers = usable, nowMs = officeRebuildNow(officeServerNow(received, clock[0]), dropFloor[0]), still = still,
             ),
             art.sprites.set,
         )
     }
     // The one drop timer (office-view.tsx:362-368): when a finished lead's walk-out ends, one rebuild at that time; none under still.
-    OfficeDropTimer(scene?.nextDropAt, still, { officeServerNow(System.currentTimeMillis().toDouble(), clock[0]) }) { tick++ }
+    OfficeDropTimer(scene?.nextDropAt, still, { officeServerNow(System.currentTimeMillis().toDouble(), clock[0]) }) { dropFloor[0] = scene?.nextDropAt ?: 0.0; tick++ }
     val q = remember(search) { UrlQuery(search) }
     OfficeScreen(
         harnessLabel = scene?.harnessLabel,
@@ -136,6 +138,9 @@ fun OfficeHost(
 
 /** The Office is still under reduced motion and while the app is not started (the web's `document.hidden`); the host's one wiring of [officeStill]. */
 internal fun officeHostStill(reducedMotion: Boolean, started: Boolean): Boolean = officeStill(reducedMotion, !started)
+
+/** The drop rebuild's time (office-view.tsx:366): never before the drop it fires for, so the walk always sees the lead gone. */
+internal fun officeRebuildNow(serverNow: Double, dropFloor: Double): Double = maxOf(serverNow, dropFloor)
 
 /** The wait until the drop time (office-view.tsx:362-368), or null: none under still, none without a drop time; never negative. */
 internal fun officeDropDelayMs(drop: Double?, still: Boolean, serverNow: Double): Long? = if (drop == null || still) null else maxOf(0.0, drop - serverNow).toLong()

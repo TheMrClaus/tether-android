@@ -54,6 +54,8 @@ import com.tether.app.ui.theme.LocalTetherTypography
 
 object OfficeTags {
     const val Root = "office-root"
+    const val PlateRing = "office-plate-ring"
+    const val EntryLabel = "office-entry-label"
     const val Title = "office-title"
     const val Loading = "office-loading"
     const val BackPill = "office-back"
@@ -109,6 +111,8 @@ fun OfficeScreen(
     val type = LocalTetherTypography.current
     // The selected hit (office-view.tsx:266 `open`), kept here so Esc (tsx:594-606, officeEscape) reaches it.
     var open by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // The root keeps the focus so Esc works after a touch (the web's document keydown, tsx:594-606, has no Compose equivalent: with no focused node a key event has no
+    // receiver, probed: removing this loses Esc after a hit tap). Known extra tab stop, see the L8c R3 receipt.
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // `.page`: column, gap 0.75rem, padding 1.75rem 0.75rem 1.5rem, --mineral.

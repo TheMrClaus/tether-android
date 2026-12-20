@@ -2,6 +2,10 @@ package com.tether.app.ui.office
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,7 +42,6 @@ import com.tether.app.protocol.office.officeZoomStep
 import com.tether.app.protocol.office.zoomAnchor
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.positionInWindow
@@ -404,11 +407,27 @@ private fun OfficeRoomCard(
         if (entry != null && plateH > 0) {
             // `[data-entry]::after` (css:638-646): the tap area is max(44, plate + 12) high from the plate's top, so it grows over the stage top.
             val tapH = with(density) { maxOf(44.dp, plateH.toDp() + 12.dp) }
+            // ONE tab stop like the web's single <a data-entry>: the focusable is the stop (it takes focus in touch mode too, like the browser's focus());
+            // the clickable below it is not a second one (canFocus = false) and still answers Enter.
+            val src = remember { MutableInteractionSource() }
+            val focused by src.collectIsFocusedAsState()
             Box(
-                Modifier.align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key)).focusRequester(focusRequester).focusable()
-                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(tapH).testTag(OfficeTags.plateTap(room.key)).focusRequester(focusRequester).focusable(interactionSource = src)
+                    .focusProperties { canFocus = false }
+                    .clickable(src, indication = null, role = Role.Button) { onOpenHarness(entry.href, room.key) }
                     .clearAndSetSemantics { contentDescription = entry.name; role = Role.Button; testTag = OfficeTags.plateTap(room.key) },
             )
+            if (focused) {
+                // `.plateLink:focus-visible` (office.module.css:97-100): inset 2px violet ring on the plate; `.entryLabel` (css:102-117) under it at left 0.625rem.
+                val plateDp = with(density) { plateH.toDp() }
+                Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(plateDp).border(2.dp, t.violet).testTag(OfficeTags.PlateRing))
+                val type = LocalTetherTypography.current
+                Text(
+                    entry.label, color = t.white, maxLines = 1, style = officeText(type.ui, 0.75f, 400, 1.4f),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = 10.dp, y = plateDp).clip(shape).background(t.graphite)
+                        .padding(horizontal = 8.dp, vertical = 2.dp).testTag(OfficeTags.EntryLabel),
+                )
+            }
         }
     }
 }

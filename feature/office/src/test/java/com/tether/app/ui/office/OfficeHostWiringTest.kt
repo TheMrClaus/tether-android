@@ -20,6 +20,13 @@ class OfficeHostWiringTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     // Plant: started is not negated (officeStill(reduced, started)) -> a started app is still -> red.
+    // Plant: officeRebuildNow returns serverNow -> a rebuild a fraction of a ms before the drop keeps the lead -> red (office-view.tsx:366 Math.max(drop, serverNow)).
+    @Test fun theDropRebuildIsNeverBeforeTheDrop() {
+        assertEquals(5000.0, officeRebuildNow(4999.6, 5000.0), 0.0)
+        assertEquals(5200.0, officeRebuildNow(5200.0, 5000.0), 0.0)
+        assertEquals(1000.0, officeRebuildNow(1000.0, 0.0), 0.0)
+    }
+
     @Test fun theOfficeIsStillUnderReducedMotionOrWhileTheAppIsNotStarted() {
         assertFalse(officeHostStill(reducedMotion = false, started = true))
         assertTrue(officeHostStill(reducedMotion = true, started = true))
