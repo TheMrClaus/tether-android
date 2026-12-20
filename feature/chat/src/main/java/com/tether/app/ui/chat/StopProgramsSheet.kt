@@ -143,6 +143,8 @@ private fun ColumnScope.Body(view: View, name: String, restartAvailable: Boolean
         shown != null -> Well(StopProgramsUi.listLabel(shown.total), modifier = Modifier.graphicsLayer { alpha = if (shown.dimmed) 0.6f else 1f }) {
             shown.programs.forEachIndexed { index, program -> ProgramRow(program, now, reason = null, first = index == 0) }
             if (shown.total > shown.programs.size) {
+                // The web's `.stop-programs-more` rule above the row (globals.css:11472, border-top 1px var(--line); --line = t.line).
+                RowRule(first = false)
                 Text(
                     StopProgramsUi.moreRow(shown.total - shown.programs.size),
                     color = t.css.inkMuted,

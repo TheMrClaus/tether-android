@@ -63,10 +63,12 @@ class PendingSteerCopyGutterTest {
         // The tagged node is Copy's 44dp touch box itself (it overflows the 16dp glyph's layout box by 14dp a side, MessageFooter.kt).
         // Within one pixel: at 420dpi 44dp is 115.5px and lays out as 116px (44.19dp).
         assertEquals(MessageCopyTouch.value, (copy.right - copy.left).value, 1f / 2.625f)
-        val touchRight = copy.right
-        assertTrue("Copy's touch box ends at $touchRight, the rail starts at ${rail.left}", touchRight <= rail.left)
+        val gap = rail.left - copy.right
+        println("COPY-GUTTER gap: touch right ${copy.right}, rail left ${rail.left}, gap $gap")
+        // At least 1dp clear of the rail (the web note's bar: the block's 1px border is the clearance, studio.css COPY-GUTTER) ...
+        assertTrue("Copy's touch box ends at ${copy.right}, the rail starts at ${rail.left}: gap $gap, under 1dp", gap >= 1.dp)
         // ... and ends right at it (within the block's 1dp border and rounding), not anywhere left of it.
-        assertTrue("Copy's touch box ends ${rail.left - touchRight} before the rail", rail.left - touchRight < 3.dp)
+        assertTrue("Copy's touch box ends $gap before the rail", gap < 3.dp)
     }
 
     @Test

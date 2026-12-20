@@ -2,10 +2,12 @@ package com.tether.app.ui.chat
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.tether.app.protocol.StopProgram
@@ -14,6 +16,8 @@ import com.tether.app.protocol.helpers.StopProgramsUi
 import com.tether.app.protocol.helpers.StopProgramsUi.Turn
 import com.tether.app.protocol.helpers.StopProgramsUi.View
 import com.tether.app.ui.theme.TetherSkin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,13 +27,13 @@ import org.robolectric.annotation.Config
 /**
  * W122 DMN-4A: every state of the stop-programs confirm on a phone (the docked sheet), both Studio skins, mirroring the web captures
  * (receipts/w122-dmn-4-captures 02-17): list with a running turn, list, turn started, stopping, done, empty, checking, long list
- * ("…and N more"), no reply, partial, error, refused (owner), custom-launch empty, busy, stop failed. The row-hidden "unavailable" capture
- * has no sheet here (the row is not offered below v193).
+ * ("…and N more"), no reply, partial, error, refused (owner), refused (the server can't list programs: the web's 14-unavailable),
+ * custom-launch empty, busy, stop failed.
  */
 enum class StopProgramsShot(val id: String) {
     ListTurn("list-turn"), List("list"), TurnStarted("turn-started"), Stopping("stopping"), Done("done"), Empty("empty"),
     Checking("checking"), LongList("long-list"), NoReply("no-reply"), Partial("partial"), Error("error"), Refused("refused-owner"),
-    EmptyCustomLaunch("empty-custom-launch"), Busy("busy"), StopFailed("stop-failed"),
+    RefusedUnavailable("refused-unavailable"), EmptyCustomLaunch("empty-custom-launch"), Busy("busy"), StopFailed("stop-failed"),
 }
 
 object StopProgramsFixtures {
@@ -60,6 +64,7 @@ object StopProgramsFixtures {
         StopProgramsShot.Partial -> View.Partial(stopped = 2, total = 3, stillRunning = listOf(programs[1].copy(failReason = "timeout")), newSince = 0)
         StopProgramsShot.Error -> View.Error(StopProgramsUi.ERROR_BODY)
         StopProgramsShot.Refused -> View.Refused(StopProgramsUi.REFUSED_OWNER)
+        StopProgramsShot.RefusedUnavailable -> View.Refused(StopProgramsUi.UNAVAILABLE)
         StopProgramsShot.EmptyCustomLaunch -> View.Empty(engineWarm = false, customLaunch = true)
         StopProgramsShot.Busy -> View.Busy
         StopProgramsShot.StopFailed -> View.StopFailed(StopProgramsUi.STOP_FAILED_BODY)
@@ -87,11 +92,18 @@ private fun AndroidComposeTestRule<*, ComponentActivity>.snapStopPrograms(shot: 
     mainClock.advanceTimeBy(16); waitForIdle()
     mainClock.advanceTimeBy(700); waitForIdle()
     if (shot == StopProgramsShot.LongList) {
-        // The well is capped at 40% of the window: scroll it to its last row, "…and 100 more" (the web's 09-long-list shows it).
+        // The well is capped at 40% of the window: scroll it to its very end, where a user's fling rests, so the last row ("…and 100
+        // more") shows with its own padding and the well's below it. The web's r3-09 capture is the unscrolled well and does not show
+        // that row; the bar for the bottom is its CSS (globals.css:11446-11472, the DD long-list note in receipts/w122-and122.md).
         // The node fetch must run with the clock advancing: with autoAdvance off it never went idle (an OOM in ShadowTrace, R5).
         mainClock.autoAdvance = true
-        onNodeWithTag(StopProgramsTags.More).assertTextEquals(StopProgramsUi.moreRow(100)).performScrollTo()
-        mainClock.advanceTimeBy(300); waitForIdle()
+        onNodeWithTag(StopProgramsTags.More).assertTextEquals(StopProgramsUi.moreRow(100))
+        val list = onNodeWithTag(StopProgramsTags.List)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        waitForIdle()
+        val range = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("the well scrolls", range.maxValue() > 0f)
+        assertEquals("the well rests at its end", range.maxValue(), range.value(), 0f)
     }
     captureScreenRoboImage("src/test/screenshots/stop-programs-${shot.id}/${skin.id}-phone.png", roborazziOptions = exact)
 }
