@@ -26,6 +26,17 @@ class SignInAuditJsonTest {
         assertNull(v.clientIp)
     }
 
+    /** use-sign-in-security.ts:215 readPausedUntil: a positive finite number, else null (an older server sends nothing). */
+    @Test fun passwordPausedUntilIsAPositiveNumberElseNull() {
+        fun until(body: String) = DeviceSecurityJson.lockouts(obj(body))!!.passwordPausedUntil
+        assertEquals(1_800_000_000_000L, until("""{"lockouts":[],"passwordPausedUntil":1800000000000}"""))
+        assertNull(until("""{"lockouts":[]}"""))
+        assertNull(until("""{"lockouts":[],"passwordPausedUntil":null}"""))
+        assertNull(until("""{"lockouts":[],"passwordPausedUntil":0}"""))
+        assertNull(until("""{"lockouts":[],"passwordPausedUntil":-5}"""))
+        assertNull(until("""{"lockouts":[],"passwordPausedUntil":"1800000000000"}"""))
+    }
+
     @Test fun enabledIsAnythingButFalseAndTheStatusNeedsItsTwoStrings() {
         assertFalse(DeviceSecurityJson.lockouts(obj("""{"enabled":false,"lockouts":[]}"""))!!.enabled)
         assertTrue(DeviceSecurityJson.lockouts(obj("""{"lockouts":[]}"""))!!.enabled)

@@ -261,7 +261,7 @@ fun SettingsScreen(
     // T10.5: passkey registration runs on this activity's Credential Manager prompt.
     val activity = context.findActivity()
     val passkeys = remember(activity) { com.tether.app.client.CredentialManagerPasskeys { activity } }
-    val devicesController = rememberDevicesController(client.deviceSecurity, origin, clipboard = pairingClipboard, authenticator = passkeys)
+    val devicesController = rememberDevicesController(client.deviceSecurity, origin, clipboard = pairingClipboard, authenticator = passkeys, offers = prefs)
     val devicesBinding = DevicesBinding(devicesController)
     // ta-coik.21: the GitHub connection lives in an activity-scoped ViewModel bound to the signed-in
     // server and credential (r2) (the web's section stays mounted with the page); its device page opens

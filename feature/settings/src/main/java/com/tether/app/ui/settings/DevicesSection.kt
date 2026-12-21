@@ -84,6 +84,8 @@ object DevicesTags {
     const val Blocked = "devices-blocked"
     const val Activity = "devices-activity"
     const val LimitsLine = "blocked-limits-line"
+    const val PasswordPaused = "password-paused-notice"
+    const val OfferToggle = "passkeys-offer"
     const val LockoutsChecking = "blocked-checking"
     const val LockoutsEmpty = "blocked-empty"
     const val LockoutsError = "blocked-error"
@@ -242,6 +244,18 @@ private fun PasskeysSection(controller: DevicesController?, binding: DevicesBind
                 enabled = DevicesRules.passwordToggleable(view) && !busy,
                 modifier = Modifier.testTag(DevicesTags.PasswordToggle),
             )
+            // sign-in-security.tsx:290-303 (PK-1): only where passkeys work and the server is known (the web's `rpId`).
+            if (view.passkeysUsable && c.origin != null) {
+                SettingsToggleRow(
+                    title = DevicesCopy.OFFER_TITLE,
+                    caption = DevicesCopy.OFFER_NOTE,
+                    tip = null,
+                    checked = c.offerAllowed,
+                    onToggle = { c.toggleOffer() },
+                    narrow = narrow,
+                    modifier = Modifier.testTag(DevicesTags.OfferToggle),
+                )
+            }
         }
     }
 }
@@ -452,6 +466,10 @@ private fun BlockedAddressesSection(controller: DevicesController?, narrow: Bool
         StatusLine(DevicesTags.LimitsLine, label = DevicesCopy.SIGN_IN_LIMITS, text = if (c.lockoutsLoaded) com.tether.app.client.ClientIpCopy.signInLimitsFromStatus(c.clientIp) else DevicesCopy.CHECKING_LIMITS)
         if (c.clientIp?.warning == com.tether.app.client.ClientIpStatus.WARNING_NO_VISITOR_ADDRESS) {
             ClientIpWarning(c.clientIp?.mode, Modifier.padding(bottom = 16.dp))
+        }
+        // W122 PA-F2 (sign-in-security.tsx:410-419): `.settings-warning` role=status, above the other lines.
+        c.passwordPausedUntil?.let { until ->
+            LineView(DevicesLine(DevicesCopy.passwordPaused(SignInActivityCopy.absoluteTime(until)), error = true), DevicesTags.PasswordPaused, polite = true)
         }
         c.lockoutsError?.let { LineView(DevicesLine(it, error = true), DevicesTags.LockoutsError) }
         c.clearError?.let { LineView(DevicesLine(it, error = true), DevicesTags.ClearError) }
@@ -837,7 +855,7 @@ private fun SignedOutLine() = MutedLine(DevicesCopy.SIGNED_OUT, DevicesTags.line
 
 /** `.settings-warning` (`role="alert"`) or `.settings-devices-status` (`role="status"`): words and glyph, never colour alone. */
 @Composable
-private fun LineView(line: DevicesLine, tag: String) {
+private fun LineView(line: DevicesLine, tag: String, polite: Boolean = false) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f)
@@ -846,7 +864,7 @@ private fun LineView(line: DevicesLine, tag: String) {
             Modifier
                 .testTag(tag)
                 .fillMaxWidth()
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive }
+                .semantics(mergeDescendants = true) { liveRegion = if (polite) LiveRegionMode.Polite else LiveRegionMode.Assertive }
                 .padding(bottom = 16.dp)
                 .background(t.attentionBg, RoundedCornerShape(8.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp),
