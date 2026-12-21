@@ -83,6 +83,12 @@ class BrowserChannel(
         val state: State = State(),
         val error: String? = null,
         val profileError: String? = null,
+        /**
+         * use-browser.ts :143/:216-217 + browser-pane-input.ts nextBrowserReady: the browser is open from its first
+         * `state` frame, not open after `closed` or a "no such browser session" error, and not after the socket goes.
+         * Fit's re-fit waits for it (browser-pane.tsx :150/:164).
+         */
+        val ready: Boolean = false,
     )
 
     /** One decoded screencast frame (`data:image/jpeg;base64,…`, use-browser.ts :115). */
@@ -155,7 +161,7 @@ class BrowserChannel(
                 }
                 if (stale) outcome.socket.close()
             }
-            is BrowserSocketOpen.Refused -> uiState.update { it.copy(connected = false, error = outcome.message) }
+            is BrowserSocketOpen.Refused -> uiState.update { it.copy(connected = false, ready = false, error = outcome.message) }
         }
     }
 
@@ -167,7 +173,7 @@ class BrowserChannel(
             socket.also { socket = null }
         }
         s?.close()
-        uiState.update { it.copy(connected = false) }
+        uiState.update { it.copy(connected = false, ready = false) }
     }
 
     fun open(url: String? = null) = send(buildJsonObject { put("t", "open"); put("url", if (url != null) JsonPrimitive(url) else JsonNull) })
@@ -234,7 +240,7 @@ class BrowserChannel(
                 this@BrowserChannel.socket = socket
                 open = true
             }
-            uiState.update { it.copy(connected = true, error = null) }
+            uiState.update { it.copy(connected = true, ready = false, error = null) }
             agentState.value = BrowserAgentUi.INITIAL
             // use-browser.ts :186-188: the profile query goes first, then `open`.
             socket.send(buildJsonObject { put("t", "profile") }.toString())
@@ -244,6 +250,8 @@ class BrowserChannel(
         override fun onMessage(text: String) {
             if (!current()) return
             val message = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
+            val nextReady = nextReady(message.string("t"), message.string("message"))
+            if (nextReady != null) uiState.update { it.copy(ready = nextReady) }
             when (message.string("t")) {
                 "frame" -> decodeFrame(message.string("data") ?: "")?.let { bytes ->
                     val id = synchronized(lock) { ++frameSeq }
@@ -329,12 +337,12 @@ class BrowserChannel(
 
         override fun onFailure() {
             closed()
-            if (current()) uiState.update { it.copy(connected = false, error = CONNECTION_ERROR) }
+            if (current()) uiState.update { it.copy(connected = false, ready = false, error = CONNECTION_ERROR) }
         }
 
         override fun onClosed() {
             closed()
-            uiState.update { it.copy(connected = false) }
+            uiState.update { it.copy(connected = false, ready = false) }
         }
 
         private fun closed() {
@@ -346,6 +354,17 @@ class BrowserChannel(
     }
 
     companion object {
+        /** The manager's answer for a session whose browser is not open (browser-notice.ts BROWSER_NOT_OPEN_MESSAGE). */
+        const val BROWSER_NOT_OPEN_MESSAGE = "no such browser session"
+
+        /** browser-pane-input.ts nextBrowserReady: true from `state`, false from `closed` or the not-open error, else null (unchanged). */
+        internal fun nextReady(t: String?, message: String?): Boolean? = when {
+            t == "state" -> true
+            t == "closed" -> false
+            t == "error" && message == BROWSER_NOT_OPEN_MESSAGE -> false
+            else -> null
+        }
+
         /** use-browser.ts :66-72. */
         val DEFAULT_VIEWPORT = Viewport(1024, 768, mobile = false, deviceScaleFactor = 1.0)
 

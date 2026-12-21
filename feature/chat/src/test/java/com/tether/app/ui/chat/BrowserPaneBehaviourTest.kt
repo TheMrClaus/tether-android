@@ -86,8 +86,10 @@ class BrowserPaneBehaviourTest {
     private val opener = PaneOpener()
     private var closes = 0
 
-    private fun show(channel: BrowserChannel = BrowserChannel(opener, "s1")): BrowserChannel {
+    /** [ready] = the browser's first `state` frame has arrived (use-browser.ts :216): Fit's re-fit waits for it. */
+    private fun show(channel: BrowserChannel = BrowserChannel(opener, "s1"), ready: Boolean = true): BrowserChannel {
         channel.connect()
+        if (ready) opener.sockets.last().listener.onMessage("""{"t":"state"}""")
         rule.setContent {
             ChatHost(TetherSkin.StudioDark, wellHeight = WellHeightPhone) {
                 BrowserPane(channel, onClose = { closes++ }, modifier = Modifier.fillMaxSize())
@@ -225,10 +227,11 @@ class BrowserPaneBehaviourTest {
     private var paneWidth by mutableStateOf(412.dp)
 
     /** The pane in a box whose width the test changes (the page area's size), on the 412dp phone window. */
-    private fun showResizable(): BrowserChannel {
+    private fun showResizable(ready: Boolean = true): BrowserChannel {
         paneWidth = 412.dp
         val channel = BrowserChannel(opener, "s1")
         channel.connect()
+        if (ready) opener.sockets.last().listener.onMessage("""{"t":"state"}""")
         rule.setContent {
             ChatHost(TetherSkin.StudioDark, wellHeight = WellHeightPhone) {
                 BrowserPane(channel, onClose = {}, modifier = Modifier.width(paneWidth).fillMaxHeight())
@@ -291,6 +294,35 @@ class BrowserPaneBehaviourTest {
         resizeTo(300.dp)
         assertEquals(listOf("""{"t":"viewport","width":284,"height":213,"mobile":false,"deviceScaleFactor":1,"auto":true}"""), viewportFrames())
         assertEquals("still on", true, fitSelected())
+    }
+
+    /** ta-7tn1, browser-pane.tsx :150/:164 + use-browser.ts :216: connected but not ready (no `state` frame yet) never re-fits; the state frame readies it. */
+    @Test
+    fun fitWaitsForTheBrowserToBeReady_connectedAloneNeverRefits() {
+        val channel = showResizable(ready = false)
+        assertEquals(true, channel.ui.value.connected)
+        assertEquals(false, channel.ui.value.ready)
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(600)
+        resizeTo(300.dp)
+        assertEquals("connected && !ready: no re-fit", emptyList<String>(), viewportFrames())
+        server("""{"t":"state","url":"https://a.test/"}""")
+        resizeTo(412.dp)
+        assertEquals("ready: the area change re-fits", 1, viewportFrames().size)
+    }
+
+    /** use-browser.ts :195-205: the socket going away makes the pane not ready, so the re-fit gate closes again. */
+    @Test
+    fun aClosedSocketTakesTheRefitGateAway() {
+        showResizable()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { socket.listener.onClosed() }
+        rule.waitForIdle()
+        socket.sent.clear()
+        resizeTo(300.dp)
+        assertEquals(emptyList<String>(), viewportFrames())
     }
 
     @Test
