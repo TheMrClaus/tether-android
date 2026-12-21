@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -103,10 +104,15 @@ private fun noticeUi(notice: BrowserChannel.UrlNotice) = BrowserChannel.Ui(
 
 @Composable
 private fun Pane(shot: BrowserShot) {
+    // Like the server: a viewport request is answered with one page state at the requested size (the Fit result).
+    val uiState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(uiFor(shot)) }
+    val answer = { w: Int, h: Int, mobile: Boolean ->
+        uiState.value = uiState.value.copy(state = uiState.value.state.copy(viewport = BrowserChannel.Viewport(w, h, mobile, 1.0)))
+    }
     BrowserPaneContent(
-        ui = uiFor(shot),
+        ui = uiState.value,
         frame = if (shot.hasPage) fakeFrame() else null,
-        actions = BrowserPaneActions({}, { _, _, _ -> }, {}, {}, {}),
+        actions = BrowserPaneActions({}, answer, {}, {}, {}, autoViewport = { w, h -> answer(w, h, false) }),
         defaultUrl = if (shot != BrowserShot.Dead && shot != BrowserShot.Empty) "localhost:3000" else null,
         modifier = Modifier.fillMaxSize(),
     )
@@ -158,5 +164,34 @@ class BrowserPaneTabletScreenshotTest(private val shot: BrowserShot, private val
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> = BrowserShot.entries.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+    }
+}
+
+/** ta-4woi: Fit pressed on the live pane (browser-pane.tsx :427-428 `segmentActive` on Fit; no preset selected): the toolbar's selected-Fit state. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w390dp-h915dp-420dpi")
+class BrowserPaneFitSelectedScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun fitSelected() {
+        rule.setContent {
+            TetherTheme(choiceFor(skin)) {
+                androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.theme.LocalReducedMotion provides true) {
+                    Box(Modifier.size(390.dp, 780.dp).background(chatWellColor(com.tether.app.ui.theme.LocalTetherTokens.current)).testTag(ShotTag)) { Pane(BrowserShot.Live) }
+                }
+            }
+        }
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(ShotTag).captureRoboImage(
+            "src/test/screenshots/browser-fit-selected/${skin.id}-phone.png",
+            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
+        )
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
     }
 }
