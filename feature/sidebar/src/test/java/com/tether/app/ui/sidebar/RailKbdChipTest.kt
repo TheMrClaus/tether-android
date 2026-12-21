@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
@@ -136,6 +137,34 @@ class RailKbdChipTest {
             hovered += px.first()
         }
         assertEquals("the same fill wherever the pointer is", 1, hovered.size)
+    }
+
+    /**
+     * studio.css:1574 (`:root:root .session-sidebar :focus-visible`): keyboard focus on the star or + draws a 2px violet ring at -2px (the band keys
+     * draw no Material layer, so the ring is theirs); a pointer-mode focus draws nothing. Sampled 1 px inside the star's left edge at mid-height.
+     */
+    @Test fun keyboardFocusOnTheStarDrawsTheVioletRingAndPointerFocusDoesNot() {
+        var input: androidx.compose.ui.input.InputModeManager? = null
+        rule.setContent {
+            input = androidx.compose.ui.platform.LocalInputModeManager.current
+            SidebarUnderTest(TetherSkin.Studio, sidebarState(SidebarShot.Groups), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Groups), SidebarActions(onCollapse = {}), railWidth = 272.dp)
+        }
+        val star = rule.onNodeWithContentDescription("Unpin parity-app")
+        val b = star.fetchSemanticsNode().boundsInRoot
+        val origin = band().fetchSemanticsNode().boundsInRoot
+        val x = (b.left - origin.left).toInt() + 1
+        val y = (b.center.y - origin.top).toInt()
+        val rest = rgb(bandPx(x, y))
+        rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Touch) }
+        star.requestFocus()
+        rule.waitForIdle()
+        assertEquals("no ring for a pointer-mode focus", rest, rgb(bandPx(x, y)))
+        rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        star.requestFocus()
+        rule.waitForIdle()
+        val ring = rgb(bandPx(x, y))
+        assertFalse("keyboard focus draws the ring", ring == rest)
+        assertTrue("the ring is violet (blue dominates), got ${ring.toString(16)}", (ring and 0xFF) > ((ring shr 16) and 0xFF) + 60)
     }
 
     /** keys R3 / N-R2-1: the cap follows the count by the 0.5rem gap (studio.css:1645, :1651), not at the toggle's far end. */

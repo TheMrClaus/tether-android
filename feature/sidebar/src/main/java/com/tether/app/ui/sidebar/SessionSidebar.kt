@@ -1312,6 +1312,7 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
             state = if (block.pinned) "Pinned" else "Not pinned",
             compact = true,
             bandHover = true,
+            whitenOnHover = !block.pinned,
         ) { actions.onTogglePinnedProject(block.workspace) }
         HeaderAction(TetherIcons.Plus, 20.dp, "New session in ${SafeText.line(block.name)}", t.violet, compact = true, bandHover = true) { actions.onNewSessionIn(block.workspace) }
     }
@@ -1346,10 +1347,14 @@ private fun HeaderAction(
     compact: Boolean = false,
     /** The rail's keys (ta-d5h9): no hover layer of their own (the header band carries the hover; `.workspace-block-action:hover` only whitens the glyph, studio.css:1664); press and focus keep theirs. */
     bandHover: Boolean = false,
+    /** The pinned star keeps its violet on hover (`.workspace-block-pin.is-pinned` wins over `:hover`, studio.css:1664-1665). */
+    whitenOnHover: Boolean = true,
     onClick: () -> Unit,
 ) {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
+    // `:root:root .session-sidebar :focus-visible` (studio.css:1574): a 2px violet ring at -2px, keyboard focus only; the band keys draw it themselves (indication = null).
+    val focused = source.collectIsFocusedAsState().value && androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
     val pressed by source.collectIsPressedAsState()
     val t = LocalTetherTokens.current
     val layer = t.css.inkStrong.copy(alpha = 0.10f)
@@ -1362,10 +1367,11 @@ private fun HeaderAction(
                 contentDescription = description
                 state?.let { stateDescription = it }
             }
+            .then(if (bandHover) Modifier.focusRing(focused, RoundedCornerShape(6.dp), t.violet, offset = (-2).dp) else Modifier)
             .then(if (bandHover) Modifier.drawBehind { if (pressed) drawRoundRect(layer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) } else Modifier)
             .clickable(interactionSource = source, indication = if (bandHover) null else androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { SmallIcon(icon, if (bandHover && hovered) t.white else tint, size) }
+    ) { SmallIcon(icon, if (bandHover && hovered && whitenOnHover) t.white else tint, size) }
 }
 
 /**
