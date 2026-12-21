@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -55,6 +57,28 @@ class UiPrefsPersistenceTest {
 
     private suspend fun <T> withDrafts(block: suspend (DraftStore) -> T): T =
         withStore(draftsFile) { block(DataStoreDraftStore(it)) }
+
+    /**
+     * s3j7-2: the offer state's read-modify-write is ONE DataStore transaction, so parallel changes to one server's
+     * state never lose each other (a read then a separate write would: the parity lead's DevicesModel note).
+     */
+    @Test
+    fun aPasskeyOfferUpdateIsOneTransactionAndParallelUpdatesLoseNothing() = runBlocking {
+        withPrefs { prefs ->
+            prefs.setPasskeyOffer(B, PasskeyOfferState(dontAsk = true))
+            coroutineScope {
+                repeat(64) { launch(Dispatchers.Default) { prefs.updatePasskeyOffer(A) { it.copy(snoozedUntil = it.snoozedUntil + 1) } } }
+            }
+            assertEquals(PasskeyOfferState(snoozedUntil = 64L), prefs.passkeyOffer(A))
+            assertEquals(PasskeyOfferState(dontAsk = true), prefs.passkeyOffer(B))
+            prefs.setPasskeyOffer(A, PasskeyOfferState(hasPasskey = true, dontAsk = true, snoozedUntil = 7L, quiet = true))
+            prefs.updatePasskeyOffer(A) { it.withPasskeyCount(0) }
+        }
+        withPrefs { prefs ->
+            assertEquals(PasskeyOfferState(dontAsk = true, snoozedUntil = 7L, quiet = true), prefs.passkeyOffer(A))
+            assertEquals(PasskeyOfferState(dontAsk = true), prefs.passkeyOffer(B))
+        }
+    }
 
     @Test
     fun thePasskeyOfferStateIsKeptPerServerAndSurvivesARestart() = runBlocking {

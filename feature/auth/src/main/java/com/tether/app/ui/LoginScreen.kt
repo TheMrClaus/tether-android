@@ -106,6 +106,7 @@ import com.tether.app.ui.theme.JetBrainsMono
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.Manrope
 import com.tether.app.ui.theme.TetherWeights
+import com.tether.app.ui.prefs.PasskeyOfferStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -265,6 +266,12 @@ fun LoginScreen(
     initialBaseUrl: String? = null,
     /** T10.6: false right after the wizard was left, so the address probe does not open it again at once. */
     autoOpenSetup: Boolean = true,
+    /**
+     * s3j7-2 (C14 = A): the passkey offer's per-server state. A probe that says the account has no passkey left
+     * clears this phone's "has a passkey" mark for the server (use-login-flow.ts `notePasskeyCount`), so the next
+     * password sign-in offers once again. Null: no offer state to keep (tests).
+     */
+    passkeyOffers: PasskeyOfferStore? = null,
 ) {
     val context = LocalContext.current
     val authenticator = passkeys ?: remember(context) {
@@ -315,6 +322,13 @@ fun LoginScreen(
         }
     }
 
+    /** s3j7-2: the server's own count; 0 clears the typed server's "has a passkey" mark, in one store transaction. */
+    suspend fun notePasskeyCount(url: String, probe: SignInRequirements?) {
+        val store = passkeyOffers ?: return
+        val origin = typedServerOrigin(url) ?: return
+        if (probe != null) store.updatePasskeyOffer(origin) { it.withPasskeyCount(probe.passkeyCount) }
+    }
+
     /** The reading no longer describes the address (it was edited). */
     fun forgetRequirements() {
         requirements = null
@@ -333,6 +347,7 @@ fun LoginScreen(
         delay(PROBE_DEBOUNCE_MS)
         val probe = client.signInRequirements(url)
         adoptProbe(url, probe)
+        notePasskeyCount(url, probe)
         // T10.6: a first-run server has no sign-in reading (its /api answers 503); its /healthz says why.
         if (probe == null && autoOpenSetup && client.setupRequired(url)) onSetupRequiredNow(url.trim())
     }
@@ -567,6 +582,7 @@ fun LoginScreen(
                     if (probe != null) break
                 }
                 adoptProbe(url, probe)
+                notePasskeyCount(url, probe)
                 // Still unknown: the username line is now shown as optional and
                 // the attempt goes out with whatever it holds; a refusal says
                 // the username may be the missing part.

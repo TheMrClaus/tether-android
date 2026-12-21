@@ -279,6 +279,24 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) : 
         }
     }
 
+    /**
+     * s3j7-2: the read, [change] and the write in ONE DataStore transaction ([save]), so a parallel write to the
+     * offer's state (another origin's, or Settings' offer switch) is never lost. Unchanged: nothing is written.
+     */
+    override suspend fun updatePasskeyOffer(origin: String, change: (PasskeyOfferState) -> PasskeyOfferState) {
+        try {
+            save { prefs ->
+                val all = PasskeyOfferState.allFromJson(prefs[Keys.passkeyOfferByOriginJson])
+                val now = all[origin] ?: PasskeyOfferState()
+                val next = change(now)
+                if (next != now) prefs[Keys.passkeyOfferByOriginJson] = PasskeyOfferState.allToJson(all + (origin to next))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     companion object {
         /** T15.4: preferences on a store of the caller's own (a shell test's, so its boot view's inputs are its own). */
         fun on(store: DataStore<Preferences>): UiPrefs = UiPrefs(store)
