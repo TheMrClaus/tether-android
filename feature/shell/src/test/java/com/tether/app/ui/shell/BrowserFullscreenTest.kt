@@ -98,6 +98,46 @@ class BrowserFullscreenTest {
         assertEquals(1, harness.closes)
     }
 
+    private fun assertReopensNotMaximized() {
+        rule.runOnIdle { harness.open = true }
+        rule.waitForIdle()
+        assertEquals("one pane after reopening", 1, count(BrowserPaneTags.Pane))
+        assertEquals("a pane closed while maximized does not reopen maximized", 0, count(ShellTags.BrowserFullscreen))
+        rule.onNodeWithTag(BrowserPaneTags.Fullscreen).assertContentDescriptionEquals("Full screen")
+    }
+
+    @Test
+    fun closeKeyWhileMaximizedResetsFullScreenForTheNextOpen() {
+        show()
+        fullscreen()
+        rule.onNodeWithTag(BrowserPaneTags.Close).performClick()
+        rule.waitForIdle()
+        assertReopensNotMaximized()
+    }
+
+    @Test
+    fun closedFromOutsideWhileMaximizedDockedResetsFullScreen() {
+        show()
+        fullscreen()
+        rule.runOnIdle { harness.open = false }
+        rule.waitForIdle()
+        assertEquals(0, count(ShellTags.BrowserFullscreen))
+        assertEquals(0, count(BrowserPaneTags.Pane))
+        assertReopensNotMaximized()
+    }
+
+    @Test
+    @Config(qualifiers = "w1279dp-h800dp-mdpi")
+    fun closedFromOutsideWhileMaximizedOverlayResetsFullScreen() {
+        show()
+        fullscreen()
+        rule.runOnIdle { harness.open = false }
+        rule.waitForIdle()
+        assertEquals(0, count(ShellTags.BrowserFullscreen))
+        assertEquals(0, count(BrowserPaneTags.Pane))
+        assertReopensNotMaximized()
+    }
+
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun aPhoneKeepsItsSheetAndTheShellDrawsNoRootSlot() {

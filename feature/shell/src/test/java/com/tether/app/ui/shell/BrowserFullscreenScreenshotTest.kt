@@ -19,10 +19,13 @@ import org.robolectric.annotation.Config
 class BrowserFullscreenScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun snap(size: String) {
+    private fun snap(size: String, phoneShell: Boolean = false) {
         rule.mainClock.autoAdvance = false
         val harness = DockHarness().also { it.open = true }
-        rule.setContent { ExpandedShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), ExpandedFixtures.idle, slots = dockSlots(harness)) }
+        rule.setContent {
+            if (phoneShell) ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), ShellFixtures.idle, slots = dockSlots(harness))
+            else ExpandedShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), ExpandedFixtures.idle, slots = dockSlots(harness))
+        }
         rule.mainClock.advanceTimeBy(600L)
         rule.waitForIdle()
         rule.onNodeWithTag(BrowserPaneTags.Fullscreen).performClick()
@@ -37,4 +40,7 @@ class BrowserFullscreenScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-mdpi") fun docked1280() = snap("1280")
 
     @Test @Config(qualifiers = "w1024dp-h768dp-mdpi") fun overlay1024() = snap("1024")
+
+    /** B1: 600dp is the phone shell (below the expanded breakpoint) with the overlay pane; Full screen still fills the window. */
+    @Test @Config(qualifiers = "w600dp-h900dp-mdpi") fun phoneShell600() = snap("600", phoneShell = true)
 }
