@@ -67,3 +67,37 @@ fun Modifier.globalHotkeys(sessionsView: Boolean, standAside: () -> Boolean, onH
         val hotkey = GlobalHotkeys.resolve(event, sessionsView) ?: return@onKeyEvent false
         onHotkey(hotkey)
     }
+
+/**
+ * `document.querySelector("dialog[open]")` and the Usage route (dashboard.tsx:1406): true while any overlay is up. A Compose
+ * Dialog or sheet is its own window, so [windowFocused] goes false for those; the shell's in-tree overlays are the other flags.
+ */
+fun hotkeysStandAside(
+    windowFocused: Boolean,
+    usageOpen: Boolean,
+    settingsOpen: Boolean,
+    draftOpen: Boolean,
+    globalSearchOpen: Boolean,
+    deviceLogOpen: Boolean,
+    workspacePickerOpen: Boolean,
+    updateWindowOpen: Boolean,
+    fileBrowserOpen: Boolean,
+    renameOpen: Boolean,
+    endConfirmOpen: Boolean,
+    handoverConfirmOpen: Boolean,
+): Boolean = !windowFocused || usageOpen || settingsOpen || draftOpen || globalSearchOpen || deviceLogOpen || workspacePickerOpen ||
+    updateWindowOpen || fileBrowserOpen || renameOpen || endConfirmOpen || handoverConfirmOpen
+
+/** What each hotkey does (dashboard.tsx:1411-1442); true when it acted (the web's `preventDefault`). */
+fun runHotkey(
+    hotkey: Hotkey,
+    openDraft: () -> Unit,
+    toggleSidebar: () -> Unit,
+    step: (forward: Boolean) -> Boolean,
+    workspace: (digit: Int) -> Boolean,
+): Boolean = when (hotkey) {
+    Hotkey.NewSession -> { openDraft(); true }
+    Hotkey.ToggleSidebar -> { toggleSidebar(); true }
+    is Hotkey.Step -> step(hotkey.forward)
+    is Hotkey.Workspace -> workspace(hotkey.digit)
+}

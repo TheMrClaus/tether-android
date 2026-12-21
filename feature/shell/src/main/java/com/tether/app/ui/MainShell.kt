@@ -115,8 +115,9 @@ import com.tether.app.protocol.office.officeSupported
 import com.tether.app.ui.shell.DashboardView
 import com.tether.app.ui.shell.DashboardViews
 import com.tether.app.ui.shell.ExpandedShell
-import com.tether.app.ui.shell.Hotkey
 import com.tether.app.ui.shell.globalHotkeys
+import com.tether.app.ui.shell.hotkeysStandAside
+import com.tether.app.ui.shell.runHotkey
 import com.tether.app.ui.shell.LinkReadout
 import com.tether.app.ui.shell.TopBarDestination
 import com.tether.app.ui.shell.ViewHistory
@@ -632,16 +633,21 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
             .globalHotkeys(
                 sessionsView = view == DashboardView.Sessions,
                 standAside = {
-                    !windowFocused || usageOpen || settingsOpen || draftOpen || globalSearchOpen || showLog || workspacePickerOpen ||
-                        updateWindowOpen || fileBrowser.isOpen || renaming != null || confirmEnd != null || confirmHandover != null
+                    hotkeysStandAside(
+                        windowFocused = windowFocused, usageOpen = usageOpen, settingsOpen = settingsOpen, draftOpen = draftOpen,
+                        globalSearchOpen = globalSearchOpen, deviceLogOpen = showLog, workspacePickerOpen = workspacePickerOpen,
+                        updateWindowOpen = updateWindowOpen, fileBrowserOpen = fileBrowser.isOpen, renameOpen = renaming != null,
+                        endConfirmOpen = confirmEnd != null, handoverConfirmOpen = confirmHandover != null,
+                    )
                 },
                 onHotkey = { hotkey ->
-                    when (hotkey) {
-                        Hotkey.NewSession -> { vm.openDraft(); true }
-                        Hotkey.ToggleSidebar -> { persisted.onChange { it.copy(sidebarCollapsed = !it.sidebarCollapsed) }; true }
-                        is Hotkey.Step -> sidebarKeys.step(hotkey.forward)
-                        is Hotkey.Workspace -> sidebarKeys.workspace(hotkey.digit)
-                    }
+                    runHotkey(
+                        hotkey,
+                        openDraft = vm::openDraft,
+                        toggleSidebar = { persisted.onChange { it.copy(sidebarCollapsed = !it.sidebarCollapsed) } },
+                        step = sidebarKeys.step,
+                        workspace = sidebarKeys.workspace,
+                    )
                 },
             ),
     ) {

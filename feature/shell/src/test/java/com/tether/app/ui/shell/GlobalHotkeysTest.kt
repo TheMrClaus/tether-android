@@ -136,4 +136,47 @@ class GlobalHotkeysTest {
         press("plain", Key.N)
         assertEquals(listOf<Hotkey>(Hotkey.NewSession), fired)
     }
+
+    private fun aside(
+        windowFocused: Boolean = true, usageOpen: Boolean = false, settingsOpen: Boolean = false, draftOpen: Boolean = false,
+        globalSearchOpen: Boolean = false, deviceLogOpen: Boolean = false, workspacePickerOpen: Boolean = false, updateWindowOpen: Boolean = false,
+        fileBrowserOpen: Boolean = false, renameOpen: Boolean = false, endConfirmOpen: Boolean = false, handoverConfirmOpen: Boolean = false,
+    ) = hotkeysStandAside(windowFocused, usageOpen, settingsOpen, draftOpen, globalSearchOpen, deviceLogOpen, workspacePickerOpen, updateWindowOpen, fileBrowserOpen, renameOpen, endConfirmOpen, handoverConfirmOpen)
+
+    @Test fun noOverlayMeansNoStandAside() {
+        assertEquals(false, aside())
+    }
+
+    @Test fun everyOverlayOrALostWindowFocusStandsTheShortcutsAside() {
+        assertEquals(true, aside(windowFocused = false)) // a Compose Dialog / sheet is its own window
+        assertEquals(true, aside(usageOpen = true))
+        assertEquals(true, aside(settingsOpen = true))
+        assertEquals(true, aside(draftOpen = true))
+        assertEquals(true, aside(globalSearchOpen = true))
+        assertEquals(true, aside(deviceLogOpen = true))
+        assertEquals(true, aside(workspacePickerOpen = true))
+        assertEquals(true, aside(updateWindowOpen = true))
+        assertEquals(true, aside(fileBrowserOpen = true))
+        assertEquals(true, aside(renameOpen = true))
+        assertEquals(true, aside(endConfirmOpen = true))
+        assertEquals(true, aside(handoverConfirmOpen = true))
+    }
+
+    @Test fun eachHotkeyReachesItsActionAndConsumesOnlyWhenItActed() {
+        val log = mutableListOf<String>()
+        fun run(h: Hotkey, stepActs: Boolean = true, wsActs: Boolean = true) = runHotkey(
+            h,
+            openDraft = { log += "draft" },
+            toggleSidebar = { log += "fold" },
+            step = { log += "step:$it"; stepActs },
+            workspace = { log += "ws:$it"; wsActs },
+        )
+        assertEquals(true, run(Hotkey.NewSession))
+        assertEquals(true, run(Hotkey.ToggleSidebar))
+        assertEquals(true, run(Hotkey.Step(true)))
+        assertEquals(false, run(Hotkey.Step(false), stepActs = false)) // no live row: the key is left alone
+        assertEquals(true, run(Hotkey.Workspace(3)))
+        assertEquals(false, run(Hotkey.Workspace(9), wsActs = false)) // no 9th pinned workspace
+        assertEquals(listOf("draft", "fold", "step:true", "step:false", "ws:3", "ws:9"), log)
+    }
 }
