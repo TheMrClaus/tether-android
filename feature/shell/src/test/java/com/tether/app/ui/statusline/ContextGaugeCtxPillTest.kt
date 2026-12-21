@@ -89,4 +89,18 @@ class ContextGaugeCtxPillTest {
         assertNotEquals("open: the --accent-soft plate changes the face", restFace, openFace)
         assertTrue("tokens resolved", line != 0 || accentSoft != 0)
     }
+
+    /** studio.css:1930 `min-height: 2rem`: the key is drawn 32 dp tall, centred in the 44 dp band (not on the header hairline). */
+    @Test fun theKeyIsDrawn32DpTallCentredInTheBand() {
+        rule.setContent { TetherTheme { Pill(metrics) } }
+        val img = rule.onNodeWithTag("g").captureToImage()
+        val d = rule.density.density
+        val map = img.toPixelMap()
+        val backdrop = map[0, 0]   // outside the rounded corner
+        val rows = (0 until img.height).filter { y -> (0 until img.width).any { x -> map[x, y] != backdrop } }
+        assertEquals("the node is the 44 dp touch target", Math.round(44 * d), img.height)
+        val want = Math.round(32 * d)
+        assertTrue("drawn height ${rows.last() - rows.first() + 1} ~ $want", kotlin.math.abs((rows.last() - rows.first() + 1) - want) <= 1)
+        assertTrue("centred: top ${rows.first()}", kotlin.math.abs(rows.first() - (img.height - want) / 2) <= 1)
+    }
 }

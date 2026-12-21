@@ -6,7 +6,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -65,6 +68,9 @@ import com.tether.app.ui.theme.TetherTypography
  * flattens every header-rail control (studio.css 362-366, specificity (0,3,1) beats both), so
  * there the only visible open cue is the violet label. `:hover` is not modelled (touch).
  */
+/** The ctx key's drawn height: `min-height: 2rem` (studio.css:1930). */
+internal val CtxKeyHeight = 32.dp
+
 @Composable
 fun ContextGauge(
     metrics: TelemetryMetrics?,
@@ -133,37 +139,38 @@ fun ContextGauge(
         else -> Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
     }
 
-    Row(
-        modifier
-            .focusRing(focused, shape, t.violet)
-            .cssSurface(shape, face, border, shadows = shadows)
-            .then(
-                if (ctx && open) {
-                    // `box-shadow: inset 0 0 0 1px var(--accent-border)`: the pressed mark that is not colour alone.
-                    Modifier.drawWithContent {
-                        drawContent()
-                        val inset = 1.5.dp.toPx()
-                        drawRoundRect(
-                            ringColor,
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - 2 * inset, size.height - 2 * inset),
-                            cornerRadius = CornerRadius(maxOf(0f, ringRadius.toPx() - inset)),
-                            style = Stroke(1.dp.toPx()),
-                        )
-                    }
-                } else Modifier,
+    val semanticsMod = Modifier.semantics {
+        contentDescription = if (stale == null) reading.text else "${reading.text}, $stale"
+        if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
+    }
+    val ringMod = if (ctx && open) {
+        // `box-shadow: inset 0 0 0 1px var(--accent-border)`: the pressed mark that is not colour alone.
+        Modifier.drawWithContent {
+            drawContent()
+            val inset = 1.5.dp.toPx()
+            drawRoundRect(
+                ringColor,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - 2 * inset, size.height - 2 * inset),
+                cornerRadius = CornerRadius(maxOf(0f, ringRadius.toPx() - inset)),
+                style = Stroke(1.dp.toPx()),
             )
-            .then(interactive)
-            .semantics {
-                contentDescription = if (stale == null) reading.text else "${reading.text}, $stale"
-                if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
-            }
-            .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp)
-            // UA `button` padding (1px 6px): the web's reset sets font/colour only.
-            .padding(horizontal = if (pill) 11.2.dp else if (ctx) (if (showLabel) 10.dp else 0.dp) else 6.dp, vertical = if (ctx) 0.dp else 1.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (pill) 6.4.dp else t.css.spaceSm, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        }
+    } else Modifier
+    // UA `button` padding (1px 6px): the web's reset sets font/colour only.
+    val padMod = Modifier.padding(horizontal = if (pill) 11.2.dp else if (ctx) (if (showLabel) 10.dp else 0.dp) else 6.dp, vertical = if (ctx) 0.dp else 1.dp)
+    // The ctx key is `min-height: 2rem` (studio.css:1930) centred in the 44 dp band: the 44 dp touch target is the
+    // outer box, the surface, border and open ring are drawn on a 32 dp inner box (CtxKeyHeight).
+    val rowMod = if (ctx) {
+        Modifier.focusRing(focused, shape, t.violet).height(CtxKeyHeight).defaultMinSize(minWidth = TetherDimens.touchTargetDp)
+            .cssSurface(shape, face, border, shadows = shadows).then(ringMod).then(padMod)
+    } else {
+        Modifier.focusRing(focused, shape, t.violet).cssSurface(shape, face, border, shadows = shadows).then(ringMod)
+            .then(interactive).then(semanticsMod)
+            .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp).then(padMod)
+    }
+    val spacing = Arrangement.spacedBy(if (pill) 6.4.dp else t.css.spaceSm, Alignment.CenterHorizontally)
+    val content: @Composable RowScope.() -> Unit = {
         // context-gauge.tsx: no reading, no ring at all (an empty track reads as a dead gauge).
         if (!(pill || ctx) || reading.percent != null) GaugeDial(reading, t, Modifier.size(GaugeGlyphSize), stale = stale != null)
         if (pill) {
@@ -194,6 +201,15 @@ fun ContextGauge(
                 softWrap = false,
             )
         }
+    }
+    if (ctx) {
+        Box(
+            modifier.then(interactive).then(semanticsMod)
+                .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp),
+            contentAlignment = Alignment.Center,
+        ) { Row(rowMod, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically, content = content) }
+    } else {
+        Row(modifier.then(rowMod), horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 
