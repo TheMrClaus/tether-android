@@ -54,6 +54,9 @@ class PhoneShellBrowserWiringTest {
         assertEquals(ToggleableState.Off, row()[SemanticsProperties.ToggleableState])
         assertEquals("Open the in-console browser", row()[SemanticsProperties.ContentDescription].single())
 
+        // TalkBack reads the merged node once: the web's name only (the visible word is aria-hidden there), never "Browser" as well.
+        assertEquals(null, rule.onNodeWithTag(rowTag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text))
+
         rule.onNodeWithTag(rowTag, useUnmergedTree = true).performClick()
         rule.waitForIdle()
         assertEquals(listOf("pane-open"), chat())

@@ -55,6 +55,15 @@ class TabletRestartRowTest {
         assertTrue(state.linksOpen)
     }
 
+    /** globals.css:11140 `.workspace-handover-row + .workspace-handover-reason { padding-top: 4px }`; the line sits outside the button (hover/focus are the button's only). */
+    @Test fun theReasonLineSitsFourDpBelowTheButtonOutsideIt() {
+        show(RestartEngineUi.MenuRow(true, "No turn or background work running."))
+        val button = rule.onNodeWithTag(ShellTags.RestartButton, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val line = rule.onNodeWithTag(ShellTags.RestartReason, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(4f, line.top - button.bottom, 0.5f)
+        assertEquals(44f, button.height, 0.5f)
+    }
+
     @Test fun noMenuRowDrawsNoRow() {
         show(null)
         assertEquals(0, rule.onAllNodesWithTag(ShellTags.RestartRow).fetchSemanticsNodes().size)

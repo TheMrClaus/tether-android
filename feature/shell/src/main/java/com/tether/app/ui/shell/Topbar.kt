@@ -790,6 +790,8 @@ internal fun MenuItem(
     danger: Boolean = false,
     /** The glyph for a copied row: `--muted` still, the row decides. */
     iconTint: Color? = null,
+    /** The web's chip hides its visible word from the name (`aria-hidden` span + aria-label): the row's own description is then the whole name, never read twice. */
+    labelOutOfName: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -827,7 +829,7 @@ internal fun MenuItem(
         }
         if (icon != null) Icon(icon, contentDescription = null, tint = if (!enabled) t.faint else if (danger) t.danger else iconTint ?: t.muted, modifier = Modifier.size(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.6.dp)) {
-            Text(label, color = ink, maxLines = 1, style = cssText(type.ui, 0.84f, 600))
+            Text(label, color = ink, maxLines = 1, style = cssText(type.ui, 0.84f, 600), modifier = if (labelOutOfName) Modifier.clearAndSetSemantics { } else Modifier)
             val line = hint ?: reason.takeIf { !enabled }
             if (line != null) {
                 Text(line, color = t.faint, style = cssText(type.ui, 0.7f, 500))

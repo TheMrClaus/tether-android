@@ -772,7 +772,11 @@ fun SessionLinksPopover(
     }
 }
 
-/** ta-ajzc: the links menu's "Restart engine..." row (workspace-header.tsx:182-201); a disabled row does nothing and says why. */
+/**
+ * ta-ajzc: the links menu's "Restart engine..." row (workspace-header.tsx:182-201); a disabled row does nothing and says why.
+ * As the web, the hover/press fill and the focus ring sit on the button (icon + label) only, the reason line is outside it
+ * (aria-describedby; here the merged node still reads it), always laid out, 4px below the button (globals.css:11140).
+ */
 @Composable
 internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow, onOpen: () -> Unit) {
     val t = LocalTetherTokens.current
@@ -785,19 +789,21 @@ internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngine
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .focusRing(focused, shape, t.violet)
-            .cssSurface(shape, if (pressed && !inert) t.graphiteRaised else Color.Transparent)
-            .clickable(interaction, indication = null, role = Role.Button) { if (!inert) onOpen() }
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 if (inert) disabled()
             }
             .testTag(ShellTags.RestartRow),
-        verticalArrangement = Arrangement.Center,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = t.css.spaceSm),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .focusRing(focused, shape, t.violet)
+                .cssSurface(shape, if (pressed && !inert) t.graphiteRaised else Color.Transparent)
+                .clickable(interaction, indication = null, role = Role.Button) { if (!inert) onOpen() }
+                .padding(horizontal = t.css.spaceSm)
+                .testTag(ShellTags.RestartButton),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
@@ -809,16 +815,14 @@ internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngine
                 maxLines = 1,
             )
         }
-        if (state.line.isNotEmpty()) {
-            Text(
-                state.line,
-                color = t.muted,
-                style = cssText(type.ui, 0.75f, 400),
-                modifier = Modifier
-                    .padding(start = t.css.spaceSm + 16.dp + t.css.spaceSm, end = t.css.spaceSm, bottom = t.css.spaceXs)
-                    .testTag(ShellTags.RestartReason),
-            )
-        }
+        Text(
+            state.line,
+            color = t.muted,
+            style = cssText(type.ui, 0.75f, 400),
+            modifier = Modifier
+                .padding(start = t.css.spaceSm + 16.dp + t.css.spaceSm, top = 4.dp, end = t.css.spaceSm, bottom = t.css.spaceXs)
+                .testTag(ShellTags.RestartReason),
+        )
     }
 }
 

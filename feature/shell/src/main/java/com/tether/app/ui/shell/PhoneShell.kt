@@ -52,6 +52,7 @@ object ShellTags {
     const val HandoverReason = "handover-reason"
     const val RestartRow = "restart-row"
     const val RestartReason = "restart-reason"
+    const val RestartButton = "restart-button"
     const val HandoverEffect = "handover-effect"
     const val EndSessionKey = "shell-end-session"
     const val TelemetrySheet = "shell-telemetry-sheet"

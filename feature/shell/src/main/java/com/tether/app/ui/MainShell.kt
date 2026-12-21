@@ -445,7 +445,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     var handoverClosed by remember { mutableStateOf(0) }
     val serverProtocol by vm.client.serverProtocolVersion.collectAsStateWithLifecycle()
     val handoverV151 = com.tether.app.client.Handover.v151(serverProtocol)
-    // ta-ws0p (lib/dashboard-view.ts:46-58): a server without the Office never gets the Office composed (the web normalizes such a view away before it
+    // ta-ws0p (lib/dashboard-view.ts:23-26 normalizeView drops a view the list does not know): a server without the Office never gets the Office composed (the web normalizes such a view away before it
     // renders); the reconnect effect below replaces the entry, but its first frame must not ask the server for the Office feed. Unknown protocol: unchanged.
     val officeBlocked = serverProtocol != null && !officeSupported(serverProtocol)
     val handoverState by remember(vm, session?.id) {

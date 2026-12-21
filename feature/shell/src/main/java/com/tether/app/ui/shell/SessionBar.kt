@@ -187,6 +187,7 @@ internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit)
             reason = null,
             hint = row.hint,
             danger = row.danger,
+            labelOutOfName = row.description != null,
             modifier = Modifier
                 .semantics {
                     row.description?.let { contentDescription = it }
