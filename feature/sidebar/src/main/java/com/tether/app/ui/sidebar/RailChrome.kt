@@ -64,6 +64,7 @@ internal object RailGeometry {
 /** Test tags of the rail chrome (the primary row and its fields). */
 internal object RailTags {
     const val PrimaryRow = "rail-primary-row"
+    const val NewSessionKbd = "rail-new-session-kbd"
     const val ScheduledLabel = "rail-scheduled-label"
     const val Legend = "rail-legend"
     const val Toggles = "rail-toggles"
@@ -100,6 +101,7 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
     val type = LocalTetherTypography.current
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 14.dp).testTag(RailTags.PrimaryRow)) {
         val label = RailGeometry.scheduledLabel(maxWidth.value)
+        val railContent = maxWidth.value
         // Wraps (not the web's nowrap) so a 2.0x font never clips a key.
         FlowRow(
             Modifier.fillMaxWidth(),
@@ -107,7 +109,7 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            // `.new-session-button` (Omnio Platinum CTA pill): radius 999, 0 14 0 12, gap 8, Plus 16, 13/680; no kbd chip on a touch rail.
+            // `.new-session-button` (Omnio Platinum CTA pill): radius 999, 0 14 0 12, gap 8, Plus 16, 13/680; the N chip only when the rail is >= 22rem wide (see below).
             val keyShape = RoundedCornerShape(999.dp)
             Row(
                 Modifier
@@ -123,6 +125,20 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
             ) {
                 SmallIcon(TetherIcons.Plus, t.css.ctaPlatinumInk, 16.dp)
                 Text("New session", style = css(type.ui, 0.8125f, 680), color = t.css.ctaPlatinumInk, maxLines = 1, softWrap = false)
+                // studio.css:339 + :1581/:1590: `<kbd>N</kbd>`, only when the rail has room (container >= 20rem); the key is bound (ta-5a1w).
+                if (SidebarKbd.newSessionChipShown(railContent)) {
+                    val chip = RoundedCornerShape(4.dp)
+                    Text(
+                        "N",
+                        style = css(type.ui, 0.7f, 550),
+                        color = t.css.ctaPlatinumInk,
+                        modifier = Modifier
+                            .testTag(RailTags.NewSessionKbd)
+                            .clearAndSetSemantics { }
+                            .background(Color.White.copy(alpha = 0.15f), chip)
+                            .padding(horizontal = 0.35f.rem, vertical = 0.1f.rem),
+                    )
+                }
             }
             // `.scheduled-actions-nav` (studio.css:1267-1268): radius 8, 0 6, gap 8, CalendarClock 16, 13/600; is-active = graphite-raised + white.
             val navShape = RoundedCornerShape(8.dp)

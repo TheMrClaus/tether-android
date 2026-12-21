@@ -65,3 +65,20 @@ class SidebarRail320ScreenshotTest(private val skin: TetherSkin) {
         fun params(): List<Array<Any>> = listOf(TetherSkin.StudioDark, TetherSkin.Studio).map { arrayOf<Any>(it) }
     }
 }
+
+/** ta-5a1w: a rail widened to 22 rem (360 dp) draws the `<kbd>N</kbd>` chip on New session (studio.css:1590). */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1440dp-h900dp-mdpi")
+class SidebarRail360KbdScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun rail() = rule.snapContent(skin, "sidebar-rail-360-kbd", "tablet") {
+        SidebarUnderTest(skin, sidebarState(SidebarShot.Drawer), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Drawer), SidebarActions(onCollapse = {}), railWidth = 360.dp)
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = listOf(TetherSkin.StudioDark, TetherSkin.Studio).map { arrayOf<Any>(it) }
+    }
+}

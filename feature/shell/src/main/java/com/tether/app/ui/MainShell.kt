@@ -115,6 +115,8 @@ import com.tether.app.protocol.office.officeSupported
 import com.tether.app.ui.shell.DashboardView
 import com.tether.app.ui.shell.DashboardViews
 import com.tether.app.ui.shell.ExpandedShell
+import com.tether.app.ui.shell.Hotkey
+import com.tether.app.ui.shell.globalHotkeys
 import com.tether.app.ui.shell.LinkReadout
 import com.tether.app.ui.shell.TopBarDestination
 import com.tether.app.ui.shell.ViewHistory
@@ -603,10 +605,45 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val metrics = TelemetryMetrics.from(session?.metrics)
 
     // T5.3 dashboard.tsx:1186-1194: Ctrl/Cmd+Shift+F opens the global search from anywhere.
-    Box(
-        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-            isGlobalSearchShortcut(event).also { if (it) vm.openGlobalSearch() }
+    // dashboard.tsx:1403-1445: the single-key map (n, [, j/k, 1-9). Bubbling pass (`onKeyEvent` inside globalHotkeys), never
+    // the preview above: the composer's text field and the browser pane's live page take their key first, as the web's
+    // globalHotkeyIgnored. "A dialog is open" (querySelector("dialog[open]")): a Compose Dialog/sheet is its own window, so
+    // this window loses focus; the in-tree overlays are named by their flags (Dialogs.kt is not read).
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val globalSearchOpen by vm.globalSearchOpen.collectAsStateWithLifecycle()
+    val sidebarKeys = com.tether.app.ui.sidebar.rememberSidebarHotkeys(
+        vm = vm,
+        prefs = prefs,
+        preferences = workspacePreferences,
+        sessions = sessions,
+        workspaceRoot = workspaceRoot,
+        selectedId = selectedId,
+        onSelect = { id ->
+            userNavigated = true
+            vm.selectSession(id)
         },
+    )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                isGlobalSearchShortcut(event).also { if (it) vm.openGlobalSearch() }
+            }
+            .globalHotkeys(
+                sessionsView = view == DashboardView.Sessions,
+                standAside = {
+                    !windowFocused || usageOpen || settingsOpen || draftOpen || globalSearchOpen || showLog || workspacePickerOpen ||
+                        updateWindowOpen || fileBrowser.isOpen || renaming != null || confirmEnd != null || confirmHandover != null
+                },
+                onHotkey = { hotkey ->
+                    when (hotkey) {
+                        Hotkey.NewSession -> { vm.openDraft(); true }
+                        Hotkey.ToggleSidebar -> { persisted.onChange { it.copy(sidebarCollapsed = !it.sidebarCollapsed) }; true }
+                        is Hotkey.Step -> sidebarKeys.step(hotkey.forward)
+                        is Hotkey.Workspace -> sidebarKeys.workspace(hotkey.digit)
+                    }
+                },
+            ),
     ) {
         if (settingsOpen) {
             ShellSettings(vm, prefs, workspaceRoot, settingsRoute, accounts, codexReset, claudeReset, clientIpFocus, onReturn = {
