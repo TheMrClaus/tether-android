@@ -123,11 +123,12 @@ class ForkHoldsTest {
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test fun hardwareTabStopsOnForkAgainOnceAndEnterPressesThatStop() {
         var presses = 0
+        val focus = androidx.compose.ui.focus.FocusRequester()
         rule.setContent {
             ComposerHost(TetherSkin.Studio) {
                 androidx.compose.foundation.layout.Column {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(24.dp).testTag("before").focusable())
-                    ForkFailedHold("engine refused", { presses++ }, androidx.compose.ui.focus.FocusRequester())
+                    ForkFailedHold("engine refused", { presses++ }, focus)
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(24.dp).testTag("after").focusable())
                 }
             }
