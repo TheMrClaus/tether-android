@@ -25,7 +25,7 @@ web's frozen clock.
 | Collapsed rail | the column drops to 0, the bottom-left expand dock shows (3964-4003) | `PanelPrefs.sidebarCollapsed` + `ExpandDock` |
 | Telemetry | below 100rem the sheet floats beside the conversation (11894-11910); from 100rem the inspector column owns it and the gauge is tooltip-only (dashboard.tsx:74-82) | the floating `TelemetrySheet`; the inspector column and a non-toggling gauge |
 | Topbar | no menu key; brand on the rail's vertical; link readout; tool words from 80rem; "Lock" (3974-4031, 10892-10948, 11843-11847) | `ExpandedTetherTopbar` |
-| Header | dial, labelled gauge, links key, Pin with its word, End session with its legend (4019-4021, 4117-4121, 11882) | `WorkspaceHeader(expanded = true)` |
+| Header | dial, labelled gauge, Pin with its word, then the Session links key last (workspace-header.tsx:155-171; the web puts the gauge before the dial, a pre-existing difference) (4019-4021, 11882); End session is the links menu's last row at every width, never a key on the bar (workspace-header.tsx:249-261, globals.css:11142-11144) | `WorkspaceHeader(expanded = true)`; `EndSessionMenuRow` in `SessionLinksPopover` |
 
 ## Panel-width semantics (lib/panel-widths.mjs)
 

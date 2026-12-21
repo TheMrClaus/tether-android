@@ -314,6 +314,9 @@ class ExpandedShellBehaviourTest : ExpandedBehaviourBase() {
         rule.waitForIdle()
         rule.onNodeWithTag(ShellTags.LinksPopover).assertDoesNotExist()
         rule.onNodeWithText("Pin").performClick()
+        // ta-p6q7: End session is not a bar key; it is the menu's last row.
+        rule.onNodeWithText("End session").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Session links").performClick()
         rule.onNodeWithText("End session").performClick()
         assertEquals(listOf("pin", "end"), events)
     }

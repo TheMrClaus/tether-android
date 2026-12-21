@@ -120,10 +120,10 @@ typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
 
 /**
  * ta-7njx (W23, B1-B3) as amended by W8-AND0 and W9-H0 (design-director APPROVE; owner ruling 2026-11-29): how far the
- * expanded header's action cluster has yielded so that End session stays whole in the window and the status pill stays
+ * expanded header's action cluster has yielded so that the cluster stays whole in the window and the status pill stays
  * whole and uncovered. Reach keys on the one variable that makes the app's text wider than the web's (font scale above 1.0)
  * and is inert at 1.0. Identity applies at every font scale: the app's cluster at 1.0 is wider than the web's, which at 48rem and
- * up yields by its own container width and keeps End session in its links menu. Each state is one the web's CSS names.
+ * up yields by its own container width. End session is the links menu's last row at every width (workspace-header.tsx:249-261), never a key here. Each state is one the web's CSS names.
  *
  * Two constraints, in this order:
  *  1. Reach (B2, font scale above 1.0 only): [step] is the first of these whose cluster, dial included, fits [room]; the
@@ -131,12 +131,11 @@ typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
  *     * [STEP_FULL] (0): the web's desktop cluster.
  *     * [STEP_TELEMETRY_WORDLESS] (1): "Telemetry" stops printing its word (globals.css 1410-1413); the gauge stays the handle.
  *     * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
- *     * [STEP_END_WORDLESS] (3): End session stops printing its word (the brick key keeps its glyph and name).
  *  2. Identity (W8-AND0; every font scale since W9-H0): the cluster starts at least space-lg right of the identity floor
  *     (the pencil, the status pill and the badge, with the title at its minimum width: its first grapheme and "…", or the
  *     whole name if that is narrower; owner ruling 2026-11-29 18:45, W10a-A). If it does not, the dial leaves the bar first
  *     ([dialOnBar] false, the web's `.session-elapsed { display: none }`; it costs no reach). Then [step] continues up the same
- *     ladder until the dial-less cluster clears the floor, ending at [STEP_END_WORDLESS]. The pill never shrinks, truncates or
+ *     ladder until the dial-less cluster clears the floor, ending at [STEP_PIN_IN_MENU]. The pill never shrinks, truncates or
  *     wraps, and without a badge it always clears.
  *
  * The header measures the states in that order and keeps the first that meets both; the title takes what is left. The
@@ -158,7 +157,6 @@ class HeaderFit {
         const val STEP_FULL = 0
         const val STEP_TELEMETRY_WORDLESS = 1
         const val STEP_PIN_IN_MENU = 2
-        const val STEP_END_WORDLESS = 3
     }
 }
 
@@ -199,11 +197,11 @@ data class WorkspaceHeaderActions(
  *
  * Phone ([expanded] false): the context gauge ([gauge], T4.3), the "Session links" trigger and
  * End session. Below 48rem the elapsed dial is hidden (`.session-elapsed { display: none }`), the
- * pin key moves into the links popover and End session drops its word; the meta strip only lives
+ * pin key moves into the links popover; the meta strip only lives
  * in the popover ([SessionLinksPopover]).
  *
  * Expanded (≥ 48rem, T4.2): the rail gains the dial ([dial]), the gauge prints "Telemetry", the
- * pin key returns with its word and End session prints its legend (globals.css 4019-4021,
+ * pin key returns with its word (globals.css 4019-4021,
  * 4117-4121, 11882). The title is 1.05rem / 720 / -0.022em (11157 + 11859); the bar keeps
  * `space-sm space-lg` (11858 outranks 11156 by source order) and adds the nameplate's soft shade
  * into the bay (11142-11145; the phone override 11720 drops it). The ta-4l2e compact geometry
@@ -300,6 +298,8 @@ fun WorkspaceHeader(
                         showLabel = expanded && step < HeaderFit.STEP_TELEMETRY_WORDLESS,
                     ),
                 )
+                // workspace-header.tsx:168-171: gauge, dial, Pin, then the Session links key LAST.
+                if (expanded && step < HeaderFit.STEP_PIN_IN_MENU) PinKey(session.pinned, actions.onTogglePinned)
                 ChromeIconKey(
                     onClick = onToggleLinks,
                     icon = TetherIcons.Ellipsis,
@@ -310,28 +310,6 @@ fun WorkspaceHeader(
                     height = 44.dp,
                     iconSize = 18.dp,
                     modifier = (if (linksFocus != null) Modifier.focusRequester(linksFocus) else Modifier).testTag(ShellTags.LinksKey),
-                )
-                if (expanded && step < HeaderFit.STEP_PIN_IN_MENU) PinKey(session.pinned, actions.onTogglePinned)
-                // `.end-session`: the brick key, glyph only below 48rem; Studio's rail forces 2.75rem
-                // (studio.css 362). Disabled once the session has exited, like the web. From 48rem it
-                // prints "End session" at 0.66rem (4117-4121, 11196). ta-coik.22: only that, as on the web
-                // (workspace-header.tsx 90fbb9f :133): live on a saved or catching-up copy too.
-                val endable = session.status != "exited"
-                val endLabel = if (expanded && step < HeaderFit.STEP_END_WORDLESS) "End session" else null
-                TetherKey(
-                    onClick = { if (endable) actions.onEndSession() },
-                    classes = KeyClasses.EndSession,
-                    label = endLabel,
-                    icon = TetherIcons.CircleStop,
-                    iconSize = 14.dp,
-                    fontSize = if (endLabel != null) 10.56.sp else TextUnit.Unspecified,
-                    contentDescription = "End session",
-                    enabled = endable,
-                    minHeight = 28.dp,
-                    contentPadding = if (endLabel != null) 10.dp else 0.dp,
-                    contentArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    modifier = (if (endLabel == null) Modifier.width(36.dp) else Modifier)
-                        .testTag(ShellTags.EndSessionKey),
                 )
             }
         },
@@ -348,11 +326,11 @@ fun WorkspaceHeader(
  * (`.workspace-actions`, `flex: 0 0 auto`, intrinsic width) is later in the DOM and starts at
  * `max(contentLeft + gap, contentRight - clusterWidth)`. On the expanded header, at every font scale, the cluster never starts
  * left of the identity floor (pencil, pill, badge) plus the gap, so the pill is never under it. The dial leaves first, then
- * the [HeaderFit] ladder (W8-AND0, W9-H0). Above 1.0 the cluster also yields so that End session stays whole inside the
+ * the [HeaderFit] ladder (W8-AND0, W9-H0). Above 1.0 the cluster also yields so that the cluster stays whole inside the
  * window (ta-7njx B2); at 1.0 reach never yields, and once the floor clears the cluster also sits inside the right padding.
  * The phone header never yields: there the pill can still run under the cluster.
  * The identity floor includes the minimum title (the first grapheme + "…" as drawn, or the whole name if narrower; 0 for an
- * empty name): something else yields first. If even [HeaderFit.STEP_END_WORDLESS] cannot give it, the title takes what is left.
+ * empty name): something else yields first. If even [HeaderFit.STEP_PIN_IN_MENU] cannot give it, the title takes what is left.
  * The row spans the header's full width and applies [sidePadding] itself so that any overrun stays inside its bounds
  * (a touch there still reaches the cluster).
  */
@@ -414,14 +392,14 @@ private fun HeaderMainRow(
         var step = HeaderFit.STEP_FULL
         var dialOn = true
         var clusterP = measureCluster(step, dialOn)
-        while (reachYields && clusterP.width > room && step < HeaderFit.STEP_END_WORDLESS) {
+        while (reachYields && clusterP.width > room && step < HeaderFit.STEP_PIN_IN_MENU) {
             step++
             clusterP = measureCluster(step, dialOn)
         }
         if (identityYields && clusterLeft(clusterP.width) < floorX) {
             dialOn = false
             clusterP = measureCluster(step, dialOn)
-            while (clusterLeft(clusterP.width) < floorX && step < HeaderFit.STEP_END_WORDLESS) {
+            while (clusterLeft(clusterP.width) < floorX && step < HeaderFit.STEP_PIN_IN_MENU) {
                 step++
                 clusterP = measureCluster(step, dialOn)
             }
@@ -768,7 +746,50 @@ fun SessionLinksPopover(
                     },
                 )
             }
+            // P3B-1 (workspace-header.tsx:249-261): End session is the menu's LAST row at every width, not a key on the bar.
+            EndSessionMenuRow(
+                enabled = session.status != "exited",
+                onEnd = {
+                    onDismiss()
+                    actions.onEndSession()
+                },
+            )
         }
+    }
+}
+
+/**
+ * `.workspace-end-session` (globals.css:11142-11144, workspace-header.tsx:249-261): the links menu's last row. Full width,
+ * 2.75rem, margin-top space-sm, a 1px `--line` rule above, padding 0 space-sm, gap space-sm; the stop glyph (16) and
+ * "End session" at 0.82rem / 650 in `--danger`; pressed fills `--brick-wash`. Exited, the web's `disabled` button: muted
+ * and out of the focus order. The press dismisses the menu, then ends (the host's confirm-before-end path).
+ */
+@Composable
+internal fun EndSessionMenuRow(enabled: Boolean, onEnd: () -> Unit) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val shape = RoundedCornerShape(t.radiusSm)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val ink = if (enabled) t.danger else t.muted
+    Row(
+        Modifier
+            .padding(top = t.css.spaceSm)
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
+            .focusRing(focused, shape, t.violet)
+            .cssSurface(shape, if (pressed && enabled) t.brickWash else Color.Transparent)
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onEnd)
+            .semantics(mergeDescendants = true) { contentDescription = "End session" }
+            .padding(horizontal = t.css.spaceSm)
+            .testTag(ShellTags.EndSessionKey),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+    ) {
+        Icon(TetherIcons.CircleStop, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+        Text("End session", color = ink, style = cssText(type.ui, 0.82f, 650), maxLines = 1)
     }
 }
 
@@ -787,12 +808,13 @@ internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngine
     val focused by interaction.collectIsFocusedAsState()
     val inert = !state.enabled
     // One accessibility node for the row (workspace-header.tsx:184-197: one button, aria-disabled, aria-describedby -> the
-    // line): the clickable sits on the whole column (button role, disabled and no click action when blocked, name + the line
-    // read in one stop); the press fill and focus ring are drawn on the inner button box from the same interaction source.
+    // line): the clickable sits on the whole column (button role; blocked it stays clickable-enabled so it keeps its focus stop, reads disabled and the
+    // guard swallows the press, like aria-disabled: name + the line read in one stop); the press fill and focus ring are drawn on the inner button box from the same interaction source.
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(interaction, indication = null, enabled = !inert, role = Role.Button, onClick = onOpen)
+            .clickable(interaction, indication = null, role = Role.Button) { if (!inert) onOpen() }
+            .semantics { if (inert) disabled() }
             .testTag(ShellTags.RestartRow),
     ) {
         Row(

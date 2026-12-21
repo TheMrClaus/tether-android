@@ -58,7 +58,7 @@ import org.robolectric.annotation.Config
  * starts left of the identity floor at ANY text scale (at 1.0 the pill used to run under the dial).
  *
  * ta-7njx (W23, ruling B1-B3): above text scale 1.0 the cluster yields by reach (S1 Telemetry drops its word, S2 Pin moves into
- * the "Session links" menu, S3 End session drops its word) so that End session stays whole in the window; at 1.0 the reach
+ * the "Session links" menu; ta-p6q7: End session is that menu's last row, no key on the bar) so that the cluster stays whole in the window; at 1.0 the reach
  * ladder never moves, and the floor holds at every scale (W9-H0), 1.0 states hard-coded. The state at each (width, scale) is
  * HARD-CODED below ([stateAt]) from the W9-HA print (receipts/w9-ha-print.md, owner: "Accept as measured"), never read from the
  * header's own [HeaderFit], so a wrong yield cannot switch its own check off.
@@ -148,8 +148,16 @@ class WorkspaceHeaderRowTest(
 
     private fun dialOn(): Boolean = rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().size == 2
 
+    /** The harness header's cluster right edge: the "Session links" key, the cluster's last key as on the web (workspace-header.tsx:168-171). */
+    private fun clusterRight(): Float {
+        val top = refTop
+        return rule.onAllNodesWithTag(ShellTags.LinksKey).fetchSemanticsNodes().filter { it.boundsInRoot.top < top }.maxOf { it.boundsInRoot.right }
+    }
+
+    private fun refClusterRight(): Float = ref(ShellTags.LinksKey).right
+
     private fun expectedClusterLeft(): Float {
-        val clusterW = here(ShellTags.EndSessionKey).right - clusterLeft()
+        val clusterW = clusterRight() - clusterLeft()
         return maxOf(300f + 16f, (w - 28f) - clusterW)
     }
 
@@ -161,8 +169,7 @@ class WorkspaceHeaderRowTest(
     private fun stateAt(withBadge: Boolean = false): Pair<Int, Boolean> = when {
         // The badge ("DeepSeek peak") raises the identity floor: above 1.0 the header yields as far as it can (measured, every
         // cell); at 1.0 the print's state per cell.
-        withBadge && fontScale == 1.0f -> BADGE_STATES_1_0.getValue("$w/$status")
-        withBadge -> 3 to false
+        withBadge -> BADGE_STATES.getValue("$w/$fontScale/$status")
         else -> NO_BADGE_STATES.getValue("$w/$fontScale/$status")
     }
 
@@ -172,7 +179,6 @@ class WorkspaceHeaderRowTest(
         fun inHarness(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().count { it.boundsInRoot.top < top }
         val gauge = rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot
         return when {
-            here(ShellTags.EndSessionKey).width < 50f -> 3
             inHarness(ShellTags.PinKey) == 0 -> 2
             gauge.width < 60f -> 1
             else -> 0
@@ -191,16 +197,14 @@ class WorkspaceHeaderRowTest(
         val dialLeft = clusterLeft()
         assertEquals("cluster left = the web's max(316, contentR - clusterW)", expectedClusterLeft(), dialLeft, 0.5f)
         if (fontScale == 1.0f) {
-            // W9-H0: the dial is off in every one of these cells, so the cluster starts at the dial-less S0 left (print: 441/445/453/473).
-            // W10a-A: the cluster left at the pick (Telemetry wordless at 768/772/780 waiting): old 441/445/453 + the title's gain 43.
+            // ta-p6q7: End session left the bar, so the cluster is the End-less one; its left per cell is pinned to this geometry (dial on where it clears the floor).
             val compactClusterLeft = mapOf(
-                "768/waiting" to 486f, "772/waiting" to 490f, "780/waiting" to 498f, "800/waiting" to 475f,
-                "768/ready" to 443f, "772/ready" to 447f, "780/ready" to 455f, "800/ready" to 475f,
+                "768/waiting" to 549f, "772/waiting" to 553f, "780/waiting" to 561f, "800/waiting" to 480f, "768/ready" to 448f, "772/ready" to 452f, "780/ready" to 460f, "800/ready" to 480f,
             ).getValue("$w/$status")
-            assertEquals("dial-less cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
+            assertEquals("cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
         }
         // Dial off: the whole pencil is visible (stronger than the 9.5 dp strip), and its centre tap renames too.
-        val strip = if (dialOn()) dialLeft - key.left else key.width
+        val strip = if (dialOn()) minOf(dialLeft - key.left, key.width) else key.width
         assertTrue("visible strip $strip >= 9.5", strip >= 9.5f)
         val y = (key.top + key.bottom) / 2f
         rule.onRoot().performTouchInput { click(Offset(key.left + strip / 2f, y)) }
@@ -220,26 +224,25 @@ class WorkspaceHeaderRowTest(
         val yielded = buildList {
             if (!dialOnBar) add(ShellTags.Dial)
             if (step >= HeaderFit.STEP_PIN_IN_MENU) add(ShellTags.PinKey)
-            if (step >= HeaderFit.STEP_END_WORDLESS) add(ShellTags.EndSessionKey)
         }
         // Pin is off the bar from S2: the harness has none (index 0 would be the reference's), so it is asserted absent.
         if (step >= HeaderFit.STEP_PIN_IN_MENU) {
             assertEquals("no bar Pin in the harness header at step $step", 1, rule.onAllNodesWithTag(ShellTags.PinKey).fetchSemanticsNodes().size)
         }
         if (!dialOnBar) assertEquals("no dial in the harness header (dial off)", 0, rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().count { it.boundsInRoot.top < refTop })
-        for (tag in listOf(ShellTags.StatusPill, "badge", ShellTags.Dial, ShellTags.LinksKey, ShellTags.PinKey, ShellTags.EndSessionKey, ShellTags.RenameKey)) {
+        for (tag in listOf(ShellTags.StatusPill, "badge", ShellTags.Dial, ShellTags.LinksKey, ShellTags.PinKey, ShellTags.RenameKey)) {
             if (tag in yielded) continue
             // The 1280 reference also yields above 1.0 once the badge raises its floor (its own dial leaves at 2.0x).
             if (tag == ShellTags.Dial && rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size < 2) continue
             assertEquals("$tag width equals its width at 1280", ref(tag).width, here(tag).width, 0.5f)
         }
         if (step == 0 && dialOnBar) {
-            assertEquals("cluster width", ref(ShellTags.EndSessionKey).right - ref(ShellTags.Dial).left, here(ShellTags.EndSessionKey).right - here(ShellTags.Dial).left, 0.5f)
+            assertEquals("cluster width", refClusterRight() - ref(ShellTags.Dial).left, clusterRight() - here(ShellTags.Dial).left, 0.5f)
         }
-        val endRight = here(ShellTags.EndSessionKey).right
-        if (fontScale == 1.0f) assertTrue("End session ends inside the window", endRight <= w + 0.5f)
-        else assertTrue("End session ends inside [0, W - 8] above 1.0: $endRight", endRight <= w - 8f + 0.5f)
-        println("W21-RECORD end-session w=$w x$fontScale $status left=${here(ShellTags.EndSessionKey).left} right=${here(ShellTags.EndSessionKey).right} width=${here(ShellTags.EndSessionKey).width}")
+        val endRight = clusterRight()
+        if (fontScale == 1.0f) assertTrue("the cluster ends inside the window", endRight <= w + 0.5f)
+        else assertTrue("the cluster ends inside [0, W - 8] above 1.0: $endRight", endRight <= w - 8f + 0.5f)
+        println("W21-RECORD cluster w=$w x$fontScale $status right=$endRight")
     }
 
     @Test fun theTitleIsTheOnlyThingThatGivesWay() {
@@ -252,11 +255,10 @@ class WorkspaceHeaderRowTest(
         val natural = titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width
         // Exact: the title takes what the cluster leaves, up to its own width (0 at 768-800 at 1.0x).
         assertEquals("title width = max(0, clusterLeft - 16 - 300 - kids) capped at its natural width", minOf(natural, avail), mine.boundsInRoot.width, 0.5f)
-        // W9-H0: the title is back at 1.0x, exactly the printed width (W10a-A print: waiting 47/51/59/36, ready 66/70/35/55 at 768/772/780/800; every title >= its 30 dp minimum).
+        // W9-H0: the title is back at 1.0x, exactly the printed width (ta-p6q7: re-pinned to the End-less cluster; every title >= its 27 dp minimum).
         if (fontScale == 1.0f) {
             val printed = mapOf(
-                "768/waiting" to 48f, "772/waiting" to 52f, "780/waiting" to 60f, "800/waiting" to 37f,
-                "768/ready" to 27f, "772/ready" to 31f, "780/ready" to 39f, "800/ready" to 59f,
+                "768/waiting" to 111f, "772/waiting" to 115f, "780/waiting" to 122f, "800/waiting" to 42f, "768/ready" to 32f, "772/ready" to 36f, "780/ready" to 44f, "800/ready" to 64f,
             ).getValue("$w/$status")
             assertEquals("title width at 1.0x (the print)", printed, mine.boundsInRoot.width, 0.5f)
             assertTrue("title width >= its 27 dp minimum at 1.0x (Atkinson)", mine.boundsInRoot.width >= 27f - 0.5f)
@@ -316,43 +318,58 @@ class WorkspaceHeaderRowTest(
     companion object {
         // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured.
         private val NO_BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
-            // 1.0 (Atkinson Hyperlegible Next metrics).
-            "768/1.0/ready" to (0 to false),
-            "768/1.0/waiting" to (1 to false),
-            "772/1.0/ready" to (0 to false),
-            "772/1.0/waiting" to (1 to false),
-            "780/1.0/ready" to (0 to false),
-            "780/1.0/waiting" to (1 to false),
-            "800/1.0/ready" to (0 to false),
-            "800/1.0/waiting" to (0 to false),
-            "768/1.3/ready" to (1 to false),
-            "768/1.3/waiting" to (2 to false),
-            "768/2.0/ready" to (3 to false),
-            "768/2.0/waiting" to (3 to false),
-            "772/1.3/ready" to (1 to false),
-            "772/1.3/waiting" to (2 to false),
-            "772/2.0/ready" to (3 to false),
-            "772/2.0/waiting" to (3 to false),
-            "780/1.3/ready" to (1 to false),
-            "780/1.3/waiting" to (1 to false),
-            "780/2.0/ready" to (3 to false),
-            "780/2.0/waiting" to (3 to false),
-            "800/1.3/ready" to (1 to false),
-            "800/1.3/waiting" to (1 to false),
-            "800/2.0/ready" to (2 to false),
-            "800/2.0/waiting" to (3 to false),
+            "768/1.0/ready" to (0 to true),
+            "768/1.0/waiting" to (0 to false),
+            "772/1.0/ready" to (0 to true),
+            "772/1.0/waiting" to (0 to false),
+            "780/1.0/ready" to (0 to true),
+            "780/1.0/waiting" to (0 to false),
+            "800/1.0/ready" to (0 to true),
+            "800/1.0/waiting" to (0 to true),
+            "768/1.3/ready" to (0 to false),
+            "768/1.3/waiting" to (0 to false),
+            "772/1.3/ready" to (0 to false),
+            "772/1.3/waiting" to (0 to false),
+            "780/1.3/ready" to (0 to false),
+            "780/1.3/waiting" to (0 to false),
+            "800/1.3/ready" to (0 to false),
+            "800/1.3/waiting" to (0 to false),
+            "768/2.0/ready" to (1 to false),
+            "768/2.0/waiting" to (1 to false),
+            "772/2.0/ready" to (0 to false),
+            "772/2.0/waiting" to (1 to false),
+            "780/2.0/ready" to (0 to false),
+            "780/2.0/waiting" to (1 to false),
+            "800/2.0/ready" to (0 to false),
+            "800/2.0/waiting" to (1 to false),
         )
 
-        // 1.0 with the badge ("DeepSeek peak"), the 272 rail, from the print: (step, dialOnBar). The dial is off in every cell.
-        private val BADGE_STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
-            "768/waiting" to (3 to false),
-            "772/waiting" to (3 to false),
-            "780/waiting" to (3 to false),
-            "800/waiting" to (3 to false),
-            "768/ready" to (3 to false),
-            "772/ready" to (3 to false),
-            "780/ready" to (3 to false),
-            "800/ready" to (3 to false),
+        // With the badge ("DeepSeek peak"), the 272 rail: (step, dialOnBar) per "width/scale/status". The dial is off in every cell.
+        private val BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
+            "768/1.0/ready" to (1 to false),
+            "768/1.0/waiting" to (1 to false),
+            "772/1.0/ready" to (1 to false),
+            "772/1.0/waiting" to (1 to false),
+            "780/1.0/ready" to (1 to false),
+            "780/1.0/waiting" to (1 to false),
+            "800/1.0/ready" to (0 to false),
+            "800/1.0/waiting" to (1 to false),
+            "768/1.3/ready" to (2 to false),
+            "768/1.3/waiting" to (2 to false),
+            "772/1.3/ready" to (2 to false),
+            "772/1.3/waiting" to (2 to false),
+            "780/1.3/ready" to (2 to false),
+            "780/1.3/waiting" to (2 to false),
+            "800/1.3/ready" to (1 to false),
+            "800/1.3/waiting" to (2 to false),
+            "768/2.0/ready" to (2 to false),
+            "768/2.0/waiting" to (2 to false),
+            "772/2.0/ready" to (2 to false),
+            "772/2.0/waiting" to (2 to false),
+            "780/2.0/ready" to (2 to false),
+            "780/2.0/waiting" to (2 to false),
+            "800/2.0/ready" to (2 to false),
+            "800/2.0/waiting" to (2 to false),
         )
 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "w{0} x{1} {2}")
@@ -410,9 +427,8 @@ class WorkspaceHeaderCompactGeometryTest(
 ) {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun ordinaryHeaderBaseIs44DpWithACompactEndSessionFaceAndNoClippedIdentity() {
+    @Test fun ordinaryHeaderBaseIs44DpWithNoEndSessionKeyAndNoClippedIdentity() {
         var session by mutableStateOf(ExpandedFixtures.idle.copy(name = "Approval fixture", status = "waiting"))
-        var endSessionClicks = 0
         rule.setContent {
             TetherTheme(choiceFor(TetherSkin.StudioDark)) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -432,10 +448,7 @@ class WorkspaceHeaderCompactGeometryTest(
                                     onToggleLinks = {},
                                     actions = WorkspaceHeaderActions(
                                         onRename = {},
-                                        onEndSession = {
-                                            endSessionClicks += 1
-                                            session = session.copy(status = "exited")
-                                        },
+                                        onEndSession = {},
                                         onTogglePinned = {},
                                         onCopyPath = {},
                                         onCopyTetherId = {},
@@ -455,33 +468,11 @@ class WorkspaceHeaderCompactGeometryTest(
         val header = rule.onNodeWithTag("workspace-header-outer-geometry").fetchSemanticsNode().boundsInRoot
         val title = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().single().boundsInRoot
         val pill = rule.onAllNodesWithTag(ShellTags.StatusPill)[0].fetchSemanticsNode().boundsInRoot
-        val end = rule.onNodeWithTag(ShellTags.EndSessionKey)
-            .assertExists()
-            .assertContentDescriptionEquals("End session")
-        val endNode = end.fetchSemanticsNode()
-        val endFace = endNode.boundsInRoot
         assertEquals("$viewport dp @${fontScale}x header", 44f, header.height, 0.5f)
-        assertEquals("End session painted height", 28f, endFace.height, 0.5f)
-        if (expanded) {
-            assertTrue("labelled End session keeps intrinsic width: ${endFace.width}", endFace.width > 36f)
-        } else {
-            assertEquals("icon-only End session painted width", 36f, endFace.width, 0.5f)
-        }
-        assertTrue(
-            "End session touch remains at least 44dp: ${endNode.touchBoundsInRoot}",
-            endNode.touchBoundsInRoot.width >= 43.5f && endNode.touchBoundsInRoot.height >= 43.5f,
-        )
+        // ta-p6q7 (workspace-header.tsx:249-261): End session is the links menu's last row, never a key on the bar.
+        assertEquals("no End session key on the bar", 0, rule.onAllNodesWithTag(ShellTags.EndSessionKey).fetchSemanticsNodes().size)
         assertTrue("title stays vertically inside $header: $title", title.top >= header.top && title.bottom <= header.bottom)
         assertTrue("status stays vertically inside $header: $pill", pill.top >= header.top && pill.bottom <= header.bottom)
-
-        end.performClick()
-        rule.waitForIdle()
-        assertEquals("one End session click invokes the callback once", 1, endSessionClicks)
-        val exitedEnd = rule.onNodeWithTag(ShellTags.EndSessionKey)
-            .assertExists()
-            .assertContentDescriptionEquals("End session")
-            .assertIsNotEnabled()
-        assertEquals("exited End session painted height", 28f, exitedEnd.fetchSemanticsNode().boundsInRoot.height, 0.5f)
     }
 
     companion object {
