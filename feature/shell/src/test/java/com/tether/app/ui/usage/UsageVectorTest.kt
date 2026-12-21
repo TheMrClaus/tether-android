@@ -131,6 +131,16 @@ class UsageVectorTest {
         assertTrue("row step ${rows[1] - rows[0]} vs item $h", rows[1] - rows[0] <= h + 2.4f * 2.625f + 3f)
     }
 
+    /** ta-ftsi R3 (module.css:155-156): the composition strip is 10px tall and sits .35rem (5.6px) above its legend. */
+    @Test fun theCompositionStripIs10pxTallWith5p6pxToItsLegend() {
+        page()
+        val strip = rule.onNodeWithTag(UsageTags.Strip).fetchSemanticsNode().boundsInRoot
+        val legend = rule.onNodeWithTag(UsageTags.Legend).fetchSemanticsNode().boundsInRoot
+        val d = 2.625f
+        assertEquals("strip height", 10f * d, strip.height, 0.6f)
+        assertEquals("strip to legend gap", 5.6f * d, legend.top - strip.bottom, 0.6f)
+    }
+
     @Test fun theLeadersLineNamesHarnessModelAgentAndProviderOnThePhone() {
         page()
         rule.onNodeWithTag(UsageTags.Leaders).assertExists()

@@ -118,6 +118,7 @@ internal object UsageTags {
     const val Chart = "usage-chart"
     const val Heatmap = "usage-heatmap"
     const val Legend = "usage-legend"
+    const val Strip = "usage-composition-strip"
     fun heatRow(row: Int) = "usage-heat-row-$row"
     const val Table = "usage-top-sessions"
     const val Footnote = "usage-footnote"
@@ -1047,7 +1048,7 @@ private fun Legend(items: List<Pair<String, Color>>, values: List<String>? = nul
     }
 }
 
-/** `Composition`: one 12px stacked bar (only the non-zero parts), then the legend with each total. */
+/** `Composition`: one 10px stacked bar (module.css:156), 5.6px above the legend (:155) (only the non-zero parts), then the legend with each total. */
 @Composable
 private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Boolean) {
     val t = LocalTetherTokens.current
@@ -1059,11 +1060,12 @@ private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Bool
         Triple("Input", c.input, palette.s(4)),
     )
     val total = maxOf(1.0, parts.sumOf { it.second })
-    Column(verticalArrangement = Arrangement.spacedBy(11.2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.6.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(12.dp)
+                .height(10.dp)
+                .testTag(UsageTags.Strip)
                 .cssSurface(RoundedCornerShape(5.dp), t.slate)
                 .clearAndSetSemantics {
                     contentDescription = parts.joinToString(", ") { (k, v, _) -> "$k ${UsageFormat.compact(v)} (${String.format(java.util.Locale.US, "%.1f", v / total * 100)}%)" }
