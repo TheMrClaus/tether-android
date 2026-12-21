@@ -94,7 +94,7 @@ AskUserQuestion tool blocks are NOT rendered as tool cards (the question card re
 
 ### Outcome / notices
 - Outcome badge (when outcome != ok): row, AlertTriangle 13 + text 12.5sp, padding 4×8 radius 6 bg tint-xs. cancelled → "Turn interrupted" (muted); error → turn.error or "Turn ended with an error" (danger #e2685b); outcome_unknown → "Outcome unknown — the turn was interrupted before it finished (it may have partially applied)" (warning #e0a53a).
-- Continuation marker: RotateCw 12 + "continued (background task finished)" 11.5sp muted op .8. Same style for api_retry "… — retrying (attempt N of M)".
+- Continuation marker: RotateCw 12 + "continued after background work" 11.5sp muted op .8. Same style for api_retry "… — retrying (attempt N of M)".
 - Permission denial card: 1px danger-edge, radius 10, mineral-deep bg; head mono 12.8sp danger: Ban 14 + tool name ink + "DENIED" right; explanation 12.8sp; target code chip clamped 4 lines.
 
 ### Composer (graphite bg, 1px top line, padding 8/8/8+nav-inset mobile)

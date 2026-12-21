@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -91,6 +92,14 @@ class UsageVectorTest {
         advance()
         rule.onAllNodesWithTag(UsageTags.Table).assertCountEquals(1)
         rule.onAllNodesWithTag(UsageTags.Heatmap).assertCountEquals(0)
+    }
+
+    /** ta-ftsi (usage-dashboard.tsx:507-528): the composition strip is the series legend; the trend card has none of its own. */
+    @Test fun theTrendCardHasNoSeparateSeriesLegend() {
+        page()
+        listOf("Cache read", "Cache write", "Output", "Input").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        // the strip's own legend (label · total) is still there
+        rule.onAllNodesWithText("Cache read · ", substring = true).assertCountEquals(1)
     }
 
     @Test fun theLeadersLineNamesHarnessModelAgentAndProviderOnThePhone() {

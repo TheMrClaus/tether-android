@@ -342,18 +342,22 @@ fun UsageRangeSwitch(state: UsageDashboardState) {
     RangeGroup(state.range, UsageLayout(compact = true, medium = true), onSelect = state::selectRange)
 }
 
-/** `.range` (role="group" "Time range"): the three keys on `--slate`, the active one raised and pressed. */
+/**
+ * `.range` (role="group" "Time range"; usage-dashboard.module.css:88-91, phone :238-239): an outlined `--border-control` box on
+ * `--bg-raised` (8px corners, 2px gap), the keys 600 13px, the active one `--accent-soft` with `--accent-border` and `--accent` ink.
+ */
 @Composable
 internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (UsageRange) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
         Modifier
-            .cssSurface(RoundedCornerShape(9.dp), t.slate)
-            .padding(if (layout.compact) 1.dp else 3.dp)
+            .cssSurface(RoundedCornerShape(8.dp), t.css.bgRaised, CssBorder(1.dp, t.css.borderControl))
+            .padding(1.dp)
+            .padding(if (layout.compact) 1.dp else 2.dp)
             .semantics { paneTitle = "Time range" }
             .testTag(UsageTags.Range),
-        horizontalArrangement = Arrangement.spacedBy(if (layout.compact) 2.dp else 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         UsageRange.entries.forEach { r ->
             val active = r == current
@@ -363,8 +367,12 @@ internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (Usa
             Box(
                 Modifier
                     .widthIn(min = 44.dp)
-                    .heightIn(min = if (layout.compact) 44.dp else 38.dp)
-                    .cssSurface(RoundedCornerShape(6.dp), if (active) t.graphite else Color.Transparent)
+                    .heightIn(min = if (layout.compact) 44.dp else 36.dp)
+                    .cssSurface(
+                        RoundedCornerShape(6.dp),
+                        if (active) t.css.accentSoft else Color.Transparent,
+                        CssBorder(1.dp, if (active) t.css.accentBorder else Color.Transparent),
+                    )
                     .clickable(interaction, indication = null, role = Role.Button) { onSelect(r) }
                     .focusRing(focused, RoundedCornerShape(6.dp), t.violetStrong)
                     .testTag(UsageTags.range(r))
@@ -373,18 +381,18 @@ internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (Usa
                         selected = active
                         stateDescription = if (active) "Selected" else "Not selected"
                     }
-                    .padding(horizontal = if (layout.compact) 10.dp else 14.dp),
+                    .padding(horizontal = if (layout.compact) 10.6.dp else 12.2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     r.label,
                     color = when {
-                        active -> t.violetStrong
-                        pressed -> t.white
-                        else -> t.muted
+                        active -> t.css.accent
+                        pressed -> t.css.inkStrong
+                        else -> t.css.inkMuted
                     },
                     maxLines = 1,
-                    style = px(type.ui, 12f, if (active) 700 else 400),
+                    style = px(type.ui, 13f, 600),
                 )
             }
         }
@@ -1139,7 +1147,6 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
                 }
             }
         }
-        Legend(COMP_SERIES.mapIndexed { i, label -> label to palette.s(i + 1) })
     }
 }
 

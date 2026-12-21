@@ -102,10 +102,10 @@ internal fun SessionErrorRow(text: String, ts: Double? = null, zone: java.time.Z
 /** T6.7: the session error row's tag. */
 internal const val SESSION_ERROR_TAG = "chat-session-error"
 
-/** "continued (background task finished)" marker on continuation turns. */
+/** "continued after background work" marker (delivery-state.ts:60, chat-view.tsx:4279) on continuation turns. */
 @Composable
 fun ContinuationMarker(modifier: Modifier = Modifier) {
-    MarkerRow(text = "continued (background task finished)", modifier = modifier)
+    MarkerRow(text = "continued after background work", modifier = modifier)
 }
 
 /** API retry marker: "retrying (attempt N of M)". */
