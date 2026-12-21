@@ -20,7 +20,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -288,29 +298,30 @@ internal fun commandText(command: String): AnnotatedString {
 @Composable
 private fun Footer(view: View, identity: Any, onCommit: () -> Unit, onCheck: () -> Unit, onClose: () -> Unit) {
     val phone = currentLayoutClass() == TetherLayoutClass.Phone
+    val focus = rememberEntryFocus(view)
     val keys: List<@Composable (Modifier) -> Unit> = when (view) {
         View.Checking, is View.Listed, is View.Stopping -> listOf(
-            { m -> TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = StopProgramsUi.CANCEL, enabled = view !is View.Stopping, modifier = m.testTag(StopProgramsTags.key("cancel"))) },
-            { m -> CommitKey(view, identity, onCommit, m) },
+            { m -> TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = StopProgramsUi.CANCEL, enabled = view !is View.Stopping, showFocusRing = focus.ring, modifier = focus.on("cancel", m).testTag(StopProgramsTags.key("cancel"))) },
+            { m -> CommitKey(view, identity, onCommit, focus.on("commit", m), focus.ring) },
         )
-        is View.Empty, is View.Done -> listOf({ m -> Key("done", StopProgramsUi.DONE_KEY, primary = false, onClose, m) })
+        is View.Empty, is View.Done -> listOf({ m -> Key("done", StopProgramsUi.DONE_KEY, primary = false, onClose, focus.on("done", m), focus.ring) })
         is View.Partial -> listOf(
-            { m -> Key("recheck", StopProgramsUi.RECHECK_KEY, primary = false, onCheck, m) },
-            { m -> Key("done", StopProgramsUi.DONE_KEY, primary = true, onClose, m) },
+            { m -> Key("recheck", StopProgramsUi.RECHECK_KEY, primary = false, onCheck, focus.on("recheck", m), focus.ring) },
+            { m -> Key("done", StopProgramsUi.DONE_KEY, primary = true, onClose, focus.on("done", m), focus.ring) },
         )
         View.NoReply -> listOf(
-            { m -> Key("recheck", StopProgramsUi.RECHECK_KEY, primary = false, onCheck, m) },
-            { m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, m) },
+            { m -> Key("recheck", StopProgramsUi.RECHECK_KEY, primary = false, onCheck, focus.on("recheck", m), focus.ring) },
+            { m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, focus.on("close", m), focus.ring) },
         )
         View.Busy, is View.StopFailed -> listOf(
-            { m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, m) },
-            { m -> Key("recheck", StopProgramsUi.RECHECK_KEY, primary = true, onCheck, m) },
+            { m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, focus.on("close", m), focus.ring) },
+            { m -> Key("recheck", StopProgramsUi.RECHECK_KEY, primary = true, onCheck, focus.on("recheck", m), focus.ring) },
         )
         is View.Error -> listOf(
-            { m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, m) },
-            { m -> Key("retry", StopProgramsUi.RETRY_KEY, primary = true, onCheck, m) },
+            { m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, focus.on("close", m), focus.ring) },
+            { m -> Key("retry", StopProgramsUi.RETRY_KEY, primary = true, onCheck, focus.on("retry", m), focus.ring) },
         )
-        is View.Refused -> listOf({ m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, m) })
+        is View.Refused -> listOf({ m -> Key("close", StopProgramsUi.CLOSE, primary = false, onClose, focus.on("close", m), focus.ring) })
     }
     if (phone) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -324,8 +335,8 @@ private fun Footer(view: View, identity: Any, onCommit: () -> Unit, onCheck: () 
 }
 
 @Composable
-private fun Key(name: String, label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    TetherKey(onClick = onClick, classes = if (primary) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary, label = label, modifier = modifier.testTag(StopProgramsTags.key(name)))
+private fun Key(name: String, label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier, ring: Boolean) {
+    TetherKey(onClick = onClick, showFocusRing = ring, classes = if (primary) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary, label = label, modifier = modifier.testTag(StopProgramsTags.key(name)))
 }
 
 /**
@@ -333,25 +344,67 @@ private fun Key(name: String, label: String, primary: Boolean, onClick: () -> Un
  * inert. A press across a change of what it would stop (another list, another open) is dropped ([StaleTapGuard]).
  */
 @Composable
-private fun CommitKey(view: View, identity: Any, onCommit: () -> Unit, modifier: Modifier) {
+private fun CommitKey(view: View, identity: Any, onCommit: () -> Unit, modifier: Modifier, ring: Boolean) {
     val t = LocalTetherTokens.current
     val label = when (view) {
         is View.Listed -> StopProgramsUi.commitLabel(view.total, view.turn)
         is View.Stopping -> StopProgramsUi.COMMIT_LIVE
         else -> StopProgramsUi.COMMIT_IDLE
     }
-    val listIdentity = if (view is View.Listed) view.programs.map { it.id } to view.turn else null
-    StaleTapGuard(Triple(identity, listIdentity, view is View.Listed)) { guard ->
+    // The list that is stopped is the list that was shown: Listed -> Stopping keeps the node (and a focus ring on it); another list re-keys.
+    val listIdentity = when (view) {
+        is View.Listed -> view.programs.map { it.id } to view.turn
+        is View.Stopping -> view.programs.map { it.id } to view.turn
+        else -> null
+    }
+    StaleTapGuard(identity to listIdentity) { guard ->
         Box(contentAlignment = Alignment.Center) {
             TetherKey(
                 onClick = { if (view is View.Listed) onCommit() },
                 classes = KeyClasses.ButtonDanger,
                 label = label,
                 icon = if (view is View.Stopping) null else TetherIcons.OctagonX,
-                enabled = view is View.Listed,
+                softDisabled = view !is View.Listed, // aria-disabled, not disabled: focusable while checking and stopping (web :187-200)
+                showFocusRing = ring,
                 modifier = modifier.then(guard).testTag(StopProgramsTags.key("commit")),
             )
             if (view is View.Stopping) SpinnerRing(t.white, 14.dp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp))
         }
     }
+}
+
+/**
+ * Focus on entry per state (web stop-programs-dialog.tsx:101-113, the design table): a list whose turn started -> the stop key; a
+ * stopping view moves nothing; empty/done/partial -> Done; no reply/busy/stop-failed -> Check again; error -> Try again; refused -> Close;
+ * checking and a plain list -> Cancel. Runs on every new view, like the web's layout effect over `[view]`.
+ */
+internal fun stopProgramsEntryKey(view: View): String? = when (view) {
+    is View.Stopping -> null
+    is View.Listed -> if (view.turn == Turn.Started) "commit" else "cancel"
+    is View.Empty, is View.Done, is View.Partial -> "done"
+    View.NoReply, View.Busy, is View.StopFailed -> "recheck"
+    is View.Error -> "retry"
+    is View.Refused -> "close"
+    View.Checking -> "cancel"
+}
+
+private class EntryFocus(val requesters: Map<String, FocusRequester>, val ring: Boolean, private val onKey: () -> Unit) {
+    fun on(name: String, m: Modifier): Modifier = m.onPreviewKeyEvent { onKey(); false }.focusRequester(requesters.getValue(name))
+}
+
+@Composable
+private fun rememberEntryFocus(view: View): EntryFocus {
+    val requesters = remember { listOf("cancel", "commit", "done", "recheck", "close", "retry").associateWith { FocusRequester() } }
+    val input = LocalInputModeManager.current
+    // The ring follows `:focus-visible`: a keyboard open or a real key event shows it, a touch open does not (as the hand-over dialog).
+    var keyed by remember { mutableStateOf(input.inputMode == InputMode.Keyboard) }
+    LaunchedEffect(view) {
+        val key = stopProgramsEntryKey(view) ?: return@LaunchedEffect
+        withFrameNanos { } // the keys are placed and attached before focus is asked for
+        val prior = input.inputMode
+        input.requestInputMode(InputMode.Keyboard)
+        runCatching { requesters.getValue(key).requestFocus() }
+        if (prior != InputMode.Keyboard) input.requestInputMode(prior)
+    }
+    return EntryFocus(requesters, keyed) { keyed = true }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -107,6 +108,11 @@ fun TetherKey(
     showFocusRing: Boolean = true,
     /** AW.3.2: the Stop key while its panel is open: the Interrupt recipe (globals.css 7128) in every skin: `dangerEdge` border, `dangerWash` face, `danger` glyph. */
     dangerOutline: Boolean = false,
+    /**
+     * The web's `aria-disabled` button (not `disabled`): drawn and reported as disabled, no press state, [onClick] still runs (the caller
+     * must ignore it) but the key stays focusable, so a focus ring held on it survives (stop-programs-dialog.tsx:187-200).
+     */
+    softDisabled: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -115,7 +121,7 @@ fun TetherKey(
     val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val down = pressed && enabled
+    val down = pressed && enabled && !softDisabled
 
     // Press-down and release are the key's two moments (see TetherHaptics for the web map).
     var wasDown by remember { mutableStateOf(false) }
@@ -125,7 +131,7 @@ fun TetherKey(
     }
 
     val state = when {
-        !enabled -> KeyState.Disabled
+        !enabled || softDisabled -> KeyState.Disabled
         down -> KeyState.Pressed
         else -> KeyState.Rest
     }
@@ -156,6 +162,7 @@ fun TetherKey(
                 // The visible legend in its original words (label-in-name; Voice Access matches it).
                 label?.let { this.text = AnnotatedString(it) }
                 if (selected) this.selected = true
+                if (softDisabled) disabled()
             }
             .clickable(
                 interactionSource = interaction,
