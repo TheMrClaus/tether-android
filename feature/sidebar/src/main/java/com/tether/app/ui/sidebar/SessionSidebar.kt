@@ -200,6 +200,8 @@ data class SidebarUiSeed(
 
 object SidebarTags {
     const val WorkspaceBand = "sidebar-workspace-band"
+    /** The tablet rail's whole workspace header (the web's `.workspace-block-header`): the band and its one hover fill. */
+    fun railHeaderBand(workspace: String) = "sidebar-rail-header-band:$workspace"
     const val Root = "sidebar"
     const val List = "sidebar-list"
     const val NewSession = "sidebar-new-session"
@@ -1084,7 +1086,7 @@ private fun OlderRunsRow(
 /** `.workspace-block-header` (globals.css 3035-3137; studio.css 317-322). */
 @Composable
 private fun BlockHeader(block: BlockView, actions: SidebarActions, offline: Boolean, compact: Boolean, rail: Boolean) {
-    if (rail) PhoneBlockHeader(block, actions, offline, rail) else WebBlockHeader(block, actions, offline)
+    if (rail) PhoneBlockHeader(block, actions, offline) else WebBlockHeader(block, actions, offline)
 }
 
 /** `color-mix(in srgb, var(--ink-strong) [pct]%, var(--bg-rail))` (studio.css:1558-1560). */
@@ -1168,7 +1170,8 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
                     Text(codeLabel(it), style = css(type.ui, 0.66f, 400, lineHeight = 1.2f), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            BlockActivityDot(block, offline, withGap = false)
+            // ta-hkxo: `.project-dot` 0.375rem (studio.css:1661).
+            BlockActivityDot(block, offline, withGap = false, dot = 0.375f)
         }
         HeaderAction(
             if (block.pinned) FilledStar else TetherIcons.Star,
@@ -1183,12 +1186,12 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
 }
 
 /**
- * W39 (ta-v0h8): the phone's workspace header: a plain 48 dp row on the rail, no band. A 32 dp letter tile
- * centred on x = 24, the name 16/700 at x = 56, the activity dot, the chevron (points down open, right
- * collapsed); then the star and the + keys. The current workspace shows in the tile (violet letter + ring).
+ * The tablet rail's workspace header (BlockHeader only calls it with rail = true): the chevron, a 24 dp letter tile with the activity dot on its
+ * corner, the name and count, the digit cap; then the star and the + keys, all on the web's `--sb-band-fill` band with one `--sb-band-fill-hover`
+ * over the whole header on a fine pointer (ta-d5h9). The current workspace shows in the tile (violet letter + ring).
  */
 @Composable
-private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline: Boolean, rail: Boolean) {
+private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val reduced = LocalReducedMotion.current
@@ -1206,11 +1209,24 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
     val headerHovered by hoverSource.collectIsHoveredAsState()
     // `.workspace-block-toggle:focus-visible` = keyboard focus only (a tap focuses nothing visible); hover is the WHOLE header (`.workspace-block-header:hover`, studio.css:1658).
     val headerFocused = toggleSource.collectIsFocusedAsState().value && androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
-    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).hoverable(hoverSource), verticalAlignment = Alignment.CenterVertically) {
+    // ta-d5h9: `.workspace-block-header` (studio.css:1640-1643): `--sb-band-fill` at rest (ink-strong 6% over the rail), ONE full-width
+    // `--sb-band-fill-hover` (10%, radius-sm) while a fine pointer is over the header (the toggle, star or +); the toggle has no hover fill of its own.
+    val bandFill = inkOverRail(t, if (headerHovered) 0.10f else 0.06f)
+    val toggleLayer = t.css.inkStrong.copy(alpha = 0.10f)
+    val togglePressed by toggleSource.collectIsPressedAsState()
+    val bandShape = RoundedCornerShape(t.radiusSm)
+    val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { t.radiusSm.toPx() }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).hoverable(hoverSource)
+            .background(bandFill, bandShape).testTag(SidebarTags.railHeaderBand(block.workspace)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
             Modifier
                 .weight(1f)
                 .heightIn(min = PhoneDrawer.Floor)
+                // The toggle keeps its own press and keyboard-focus layer (no hover layer: the band carries the hover).
+                .drawBehind { if (togglePressed || headerFocused) drawRoundRect(toggleLayer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) }
                 .semantics(mergeDescendants = true) {
                     stateDescription = buildString {
                         append(if (block.collapsed) "Collapsed" else "Expanded")
@@ -1226,18 +1242,18 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         }
                     }
                 }
-                .clickable(interactionSource = toggleSource, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
+                .clickable(interactionSource = toggleSource, indication = null, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // W53b: the tablet rail orders the header as the web does (session-sidebar.tsx workspace-block-toggle: chevron, then
             // .workspace-badge, then the name; studio.css:1318): the chevron FIRST, no trailing chevron column, no 48 dp lead slot.
-            if (rail) SmallIcon(TetherIcons.ChevronDown, t.faint, 16.dp, Modifier.padding(start = 2.dp, end = 1.dp).rotate(rotation).testTag(SidebarTags.RailChevron))
+            SmallIcon(TetherIcons.ChevronDown, t.faint, 16.dp, Modifier.padding(start = 2.dp, end = 1.dp).rotate(rotation).testTag(SidebarTags.RailChevron))
             // .workspace-badge: 32 dp, centred on x = 24 of the 48 dp leading slot (the rows' tiles share the line); 24 dp on the rail (the web's badge is 22).
-            Box(if (rail) Modifier.clearAndSetSemantics { } else Modifier.width(PhoneLook.Lead).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+            Box(Modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
                 val badgeShape = RoundedCornerShape(t.radiusSm)
                 Box(
                     Modifier
-                        .size(if (rail) 24.dp else 32.dp)
+                        .size(24.dp)
                         .background(t.css.bgPanel, badgeShape)
                         .border(1.dp, if (block.isCurrent) t.violetStrong else t.css.border, badgeShape),
                     contentAlignment = Alignment.Center,
@@ -1249,14 +1265,14 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                     )
                 }
                 // W53b: on the rail the activity dot rides the tile's corner (out of the flow: the name keeps the width).
-                if (rail) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-1).dp)) { BlockActivityDot(block, offline, withGap = false) }
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-1).dp)) { BlockActivityDot(block, offline, withGap = false) }
             }
-            Spacer(Modifier.width(if (rail) 4.dp else 8.dp))
+            Spacer(Modifier.width(4.dp))
             // `.workspace-block-copy` is `flex: 0 1 auto` (studio.css:1651) and the kbd follows with a 0.5rem gap (:1645): the cap sits right after the count (the phone has no cap: its dot keeps the far end).
-            Column(Modifier.weight(1f, fill = !rail)) {
+            Column(Modifier.weight(1f, fill = false)) {
                 // ta-28i: a workspace's folder name and path are code (server text), LTR.
                 // S3a (D-L34-5/22): the workspace's open count follows the name, drawn on collapsed headers too; the name ellipsizes first.
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (rail) 3.dp else 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(codeLabel(block.name), style = css(type.ui, 1f, 700), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Text(
                         "${block.openCount}",
@@ -1273,10 +1289,9 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                     Text(codeLabel(it), style = css(type.ui, 0.75f, 400), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (!rail) BlockActivityDot(block, offline, withGap = true)
             // The keyboard digit hint (the pinned workspaces' 1-9, bound since ta-5a1w): `.workspace-block-toggle kbd` (studio.css:1656-1659) shows only on the rail,
             // on hover or focus; the phone drawer shows none (web capture 03b-drawer-sessions.png).
-            if (SidebarKbd.workspaceDigitShown(rail, block.index, block.pinned, headerHovered, headerFocused)) {
+            if (SidebarKbd.workspaceDigitShown(true, block.index, block.pinned, headerHovered, headerFocused)) {
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
@@ -1296,28 +1311,29 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
             if (block.pinned) t.violet else t.muted,
             state = if (block.pinned) "Pinned" else "Not pinned",
             compact = true,
+            bandHover = true,
         ) { actions.onTogglePinnedProject(block.workspace) }
-        HeaderAction(TetherIcons.Plus, 20.dp, "New session in ${SafeText.line(block.name)}", t.violet, compact = true) { actions.onNewSessionIn(block.workspace) }
+        HeaderAction(TetherIcons.Plus, 20.dp, "New session in ${SafeText.line(block.name)}", t.violet, compact = true, bandHover = true) { actions.onNewSessionIn(block.workspace) }
     }
 }
 
 /** The workspace's activity dot: waiting (violet, pinging), active (running) or, from a saved list, a faint one. */
 @Composable
-private fun BlockActivityDot(block: BlockView, offline: Boolean, withGap: Boolean) {
+private fun BlockActivityDot(block: BlockView, offline: Boolean, withGap: Boolean, dot: Float = 0.5f) {
     val t = LocalTetherTokens.current
     val reduced = LocalReducedMotion.current
     val a = block.activity ?: return
     if (withGap) Spacer(Modifier.width(8.dp))
     if (offline && (a.waiting > 0 || a.active > 0)) {
-        StatusDot(t.faint, size = 0.5f.rem, modifier = Modifier.testTag(SidebarTags.blockDot(block.workspace)))
+        StatusDot(t.faint, size = dot.rem, modifier = Modifier.testTag(SidebarTags.blockDot(block.workspace)))
     } else if (a.waiting > 0) {
         val wash = t.amberWash
         WaitingPingDot(
             t.amber,
-            dotSize = 0.5f.rem,
+            dotSize = dot.rem,
             modifier = if (reduced) Modifier.drawBehind { drawCircle(wash, radius = size.minDimension / 2 + 3.dp.toPx()) } else Modifier,
         )
-    } else if (a.active > 0) StatusDot(t.running, size = 0.5f.rem)
+    } else if (a.active > 0) StatusDot(t.running, size = dot.rem)
 }
 
 @Composable
@@ -1328,8 +1344,16 @@ private fun HeaderAction(
     tint: Color,
     state: String? = null,
     compact: Boolean = false,
+    /** The rail's keys (ta-d5h9): no hover layer of their own (the header band carries the hover; `.workspace-block-action:hover` only whitens the glyph, studio.css:1664); press and focus keep theirs. */
+    bandHover: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val pressed by source.collectIsPressedAsState()
+    val t = LocalTetherTokens.current
+    val layer = t.css.inkStrong.copy(alpha = 0.10f)
+    val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
     Box(
         Modifier
             .width(if (compact) PhoneDrawer.Floor else 2.25f.rem)
@@ -1338,9 +1362,10 @@ private fun HeaderAction(
                 contentDescription = description
                 state?.let { stateDescription = it }
             }
-            .clickable(role = Role.Button, onClick = onClick),
+            .then(if (bandHover) Modifier.drawBehind { if (pressed) drawRoundRect(layer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) } else Modifier)
+            .clickable(interactionSource = source, indication = if (bandHover) null else androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { SmallIcon(icon, tint, size) }
+    ) { SmallIcon(icon, if (bandHover && hovered) t.white else tint, size) }
 }
 
 /**

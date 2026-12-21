@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.tether.app.ui.components.TetherLayoutClass
@@ -94,29 +95,47 @@ class RailKbdChipTest {
 
     private fun toggle() = rule.onNode(hasClickAction() and hasAnyDescendant(hasTestTag(SidebarTags.workspaceCount(SidebarFixtures.APP))), useUnmergedTree = true)
 
-    /** The toggle's left 40 px (chevron + badge), clear of the cap: the toggle's own hover layer paints here. */
-    private fun toggleLeft(): List<Int> {
-        val bmp = toggle().captureToImage().asAndroidBitmap()
-        return (0 until 40).flatMap { x -> (0 until bmp.height).map { y -> bmp.getPixel(x, y) } }
-    }
+    private fun band() = rule.onNodeWithTag(SidebarTags.railHeaderBand(SidebarFixtures.APP), useUnmergedTree = true)
 
-    /** keys R3: hovering + or the star shows the cap but never lights the toggle (its own source); hovering the toggle does light it. */
-    @Test fun hoveringPlusOrTheStarDoesNotLightTheToggleButHoveringTheToggleDoes() {
+    /** The band's pixel at (x, y) in px from its top-left. */
+    private fun bandPx(x: Int, y: Int): Int = band().captureToImage().asAndroidBitmap().getPixel(x, y)
+
+    private fun rgb(c: Int) = c and 0xFFFFFF
+
+    /**
+     * ta-d5h9 (studio.css:1558, :1640-1643): the header is one band: `--sb-band-fill` at rest, ONE `--sb-band-fill-hover` over its whole width
+     * (toggle, star and +) while the pointer is anywhere on it; the toggle has no hover fill of its own. Sampled on the toggle's left edge, the
+     * star's top-left corner and the + key's top-left corner (clear of the glyphs): all three read the same fill, and it steps from rest to hover.
+     */
+    @Test fun hoveringAnywhereOnTheHeaderPaintsOneBandFillAcrossItsWholeWidth() {
         rail(272)
-        val tag = SidebarTags.workspaceDigit(SidebarFixtures.APP)
-        val rest = toggleLeft()
-        rule.onNodeWithContentDescription("New session in parity-app").performMouseInput { moveTo(center) }
-        rule.waitForIdle()
-        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
-        assertTrue("the + hover must not light the toggle", rest == toggleLeft())
-        rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(center) }
-        rule.waitForIdle()
-        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
-        assertTrue("the star hover must not light the toggle", rest == toggleLeft())
-        toggle().performMouseInput { moveTo(Offset(10f, 10f)) }
-        rule.waitForIdle()
-        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
-        assertFalse("hovering the toggle lights it (positive control)", rest == toggleLeft())
+        val node = band().fetchSemanticsNode()
+        val star = rule.onNodeWithContentDescription("Unpin parity-app").fetchSemanticsNode().boundsInRoot
+        val plus = rule.onNodeWithContentDescription("New session in parity-app").fetchSemanticsNode().boundsInRoot
+        val origin = node.boundsInRoot
+        val pts = listOf(
+            "toggle" to Pair(2, 3),
+            "star" to Pair((star.left - origin.left).toInt() + 2, 3),
+            "plus" to Pair((plus.left - origin.left).toInt() + 2, 3),
+        )
+        val rest = pts.map { (_, p) -> rgb(bandPx(p.first, p.second)) }
+        assertEquals("one resting band across the header", 1, rest.toSet().size)
+        val star1 = Offset(star.width / 2, star.height / 2)
+        val targets = listOf(
+            { rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(star1) } },
+            { rule.onNodeWithContentDescription("New session in parity-app").performMouseInput { moveTo(Offset(star.width / 2, star.height / 2)) } },
+            { toggle().performMouseInput { moveTo(Offset(10f, 10f)) } },
+        )
+        val hovered = HashSet<Int>()
+        for (go in targets) {
+            go()
+            rule.waitForIdle()
+            val px = pts.map { (_, p) -> rgb(bandPx(p.first, p.second)) }
+            assertEquals("one hover fill across toggle, star and + (got $px)", 1, px.toSet().size)
+            assertFalse("the hover fill steps off the resting band", px.first() == rest.first())
+            hovered += px.first()
+        }
+        assertEquals("the same fill wherever the pointer is", 1, hovered.size)
     }
 
     /** keys R3 / N-R2-1: the cap follows the count by the 0.5rem gap (studio.css:1645, :1651), not at the toggle's far end. */
