@@ -137,6 +137,7 @@ sealed interface DevicesConfirm {
 internal fun DevicesSecuritySections(binding: DevicesBinding, narrow: Boolean, active: Boolean = true) {
     val controller = binding.controller?.takeIf { it.origin != null }
     LaunchedEffect(controller) { controller?.open() }
+    LaunchedEffect(controller) { controller?.loadOffer() }
     var confirm by remember(controller) { mutableStateOf<DevicesConfirm?>(null) }
     PasskeysSection(controller, binding, narrow, onConfirm = { confirm = it })
     SessionsSection(controller, binding, narrow, onConfirm = { confirm = it })

@@ -382,13 +382,12 @@ class DevicesController(
         private set
     private var offerTouched = false
 
-    init {
-        val o = origin
-        val store = offers
-        if (o != null && store != null) scope.launch {
-            val allowed = !store.passkeyOffer(o).dontAsk
-            if (!offerTouched) offerAllowed = allowed
-        }
+    /** Reads this server's "Don't ask" once the panel is on screen (a seed's own value stands until then). */
+    suspend fun loadOffer() {
+        val o = origin ?: return
+        val store = offers ?: return
+        val allowed = !store.passkeyOffer(o).dontAsk
+        if (!offerTouched) offerAllowed = allowed
     }
 
     /** sign-in-security.tsx:126-131 toggleOffer: on -> Don't ask (dontAsk), off -> offer again (dontAsk cleared, snooze cleared; a hasPasskey mark stays). */
