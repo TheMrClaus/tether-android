@@ -1201,8 +1201,9 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
     // studio.css:1656-1659: the digit chip shows on hover (a fine pointer) or while the toggle holds focus; never on a phone (no hover there).
     val headerInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val headerHovered by headerInteraction.collectIsHoveredAsState()
-    val headerFocused by headerInteraction.collectIsFocusedAsState()
-    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor), verticalAlignment = Alignment.CenterVertically) {
+    // `.workspace-block-toggle:focus-visible` = keyboard focus only (a tap focuses nothing visible); hover is the WHOLE header (`.workspace-block-header:hover`, studio.css:1658).
+    val headerFocused = headerInteraction.collectIsFocusedAsState().value && androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
+    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).hoverable(headerInteraction), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
@@ -1222,7 +1223,6 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         }
                     }
                 }
-                .hoverable(headerInteraction)
                 .clickable(interactionSource = headerInteraction, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
             verticalAlignment = Alignment.CenterVertically,
         ) {

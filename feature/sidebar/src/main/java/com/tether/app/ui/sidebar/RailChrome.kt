@@ -135,7 +135,7 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
                         modifier = Modifier
                             .testTag(RailTags.NewSessionKbd)
                             .clearAndSetSemantics { }
-                            .background(Color.White.copy(alpha = 0.15f), chip)
+                            .background(if (t.skin.isDark) t.css.ctaPlatinumInk.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.15f), chip) // studio.css:339 `rgba(255,255,255,.15)` over the web's accent fill; here the pill is white in dark, so the cap steps by the ink instead
                             .padding(horizontal = 0.35f.rem, vertical = 0.1f.rem),
                     )
                 }

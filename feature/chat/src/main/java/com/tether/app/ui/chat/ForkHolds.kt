@@ -128,7 +128,7 @@ fun ForkFailedHold(reason: String?, onForkAgain: (() -> Unit)?, forkAgainFocus: 
                     // ONE focus target (ta-opy0): clickable is it. A bare focusable() beside it was a second Tab stop (the ring on the
                     // first, Enter only on the second). canFocus keeps a programmatic focus landing in touch mode too, as the web's button.focus().
                     .focusRequester(forkAgainFocus).focusProperties { canFocus = true }
-                    .clickable(role = Role.Button, onClick = onForkAgain)
+                    .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onForkAgain) // no hover/press fill: the web's .fork-again changes only its outline on focus (globals.css:11623)
                     .padding(horizontal = 14.dp)
                     .testTag(FORK_AGAIN_TAG),
                 contentAlignment = Alignment.Center,

@@ -1,6 +1,10 @@
 package com.tether.app.ui.sidebar
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performMouseInput
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import androidx.compose.ui.unit.dp
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.theme.TetherSkin
@@ -74,6 +78,32 @@ class SidebarRail360KbdScreenshotTest(private val skin: TetherSkin) {
 
     @Test fun rail() = rule.snapContent(skin, "sidebar-rail-360-kbd", "tablet") {
         SidebarUnderTest(skin, sidebarState(SidebarShot.Drawer), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Drawer), SidebarActions(onCollapse = {}), railWidth = 360.dp)
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = listOf(TetherSkin.StudioDark, TetherSkin.Studio).map { arrayOf<Any>(it) }
+    }
+}
+
+/** keys design B3: a pinned workspace's `<kbd>1</kbd>` cap (studio.css:1656-1659) while the pointer is over its header (here the star). */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1440dp-h900dp-mdpi")
+class SidebarRailDigitScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun rail() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { SidebarUnderTest(skin, sidebarState(SidebarShot.Groups), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Groups), SidebarActions(onCollapse = {}), railWidth = 360.dp) }
+        rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(center) }
+        rule.mainClock.advanceTimeBy(600L)
+        rule.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/sidebar-rail-kbd-digit/${skin.id}-tablet.png",
+            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
+        )
     }
 
     companion object {

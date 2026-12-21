@@ -4,8 +4,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.theme.TetherSkin
@@ -67,5 +69,21 @@ class RailKbdChipTest {
         rule.waitForIdle()
         rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
         assertEquals(1, rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    /** keys design B4: `.workspace-block-header:hover` (studio.css:1658) is the whole band, so the star and + show the cap too. */
+    @Test fun hoveringTheStarOrPlusOfTheHeaderAlsoShowsTheDigit() {
+        rail(272)
+        val tag = SidebarTags.workspaceDigit(SidebarFixtures.APP)
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+        rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
+        rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(Offset(-4000f, -4000f)) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+        rule.onNodeWithContentDescription("New session in parity-app").performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
     }
 }
