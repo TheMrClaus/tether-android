@@ -38,14 +38,24 @@ class DockOpener : BrowserSocketOpener {
 
     override fun open(sessionId: String, listener: BrowserSocketListener): BrowserSocketOpen {
         opens++
+        fun page(w: Int, h: Int, mobile: Boolean) = listener.onMessage(
+            """{"t":"state","url":"https://localhost:3000/","title":"Dev server","viewport":{"width":$w,"height":$h,"mobile":$mobile,"deviceScaleFactor":1},"pickMode":false,"loading":false}""",
+        )
         val socket = object : BrowserSocket {
-            override fun send(text: String) = true
+            /** Like the server: a viewport request is answered with one page state at the requested size (the Fit result). */
+            override fun send(text: String): Boolean {
+                if (Regex(""""t"\s*:\s*"viewport"""").containsMatchIn(text)) {
+                    fun num(k: String) = Regex(""""$k"\s*:\s*(\d+)""").find(text)?.groupValues?.get(1)?.toInt()
+                    val w = num("width")
+                    val h = num("height")
+                    if (w != null && h != null) page(w, h, Regex(""""mobile"\s*:\s*true""").containsMatchIn(text))
+                }
+                return true
+            }
             override fun close() {}
         }
         listener.onOpen(socket)
-        listener.onMessage(
-            """{"t":"state","url":"https://localhost:3000/","title":"Dev server","viewport":{"width":390,"height":844,"mobile":true,"deviceScaleFactor":1},"pickMode":false,"loading":false}""",
-        )
+        page(390, 844, true)
         return BrowserSocketOpen.Opened(socket)
     }
 }
