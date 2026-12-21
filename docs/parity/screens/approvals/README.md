@@ -69,7 +69,7 @@ Divergences from the web, on purpose:
   `approval-grants` goldens for the quotes. Round 7 adds: default-ignorable code points, the braille blank,
   every Pi/Pf quote and quote look-alike and the ellipsis are escaped too; each shown path (and each context
   value) is its own bidi island (LRI…PDI for paths, FSI…PDI for prose), so right-to-left letters cannot reorder the separators around it; a
-  path with a `.` or `..` segment is never cut and carries "(contains relative segments (..))"; and the reason,
+  path with a `.` or `..` segment is never cut and is shown as is, like the web (ta-coik.77 dropped the earlier app-only note); and the reason,
   working directory and network host lines go through the same escaping (the working directory quoted like a
   path). Round 7 re-recorded `approval-grants` (the isolation marks shift the label's line breaks) and
   `approval-choices` (the quoted working directory), 14 goldens.

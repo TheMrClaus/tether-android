@@ -144,9 +144,9 @@ class RailKbdChipTest {
      * draw no Material layer, so the ring is theirs); a pointer-mode focus draws nothing. Sampled 1 px inside the star's left edge at mid-height.
      */
     @Test fun keyboardFocusOnTheStarDrawsTheVioletRingAndPointerFocusDoesNot() {
-        var input: androidx.compose.ui.input.InputModeManager? = null
         rule.setContent {
             input = androidx.compose.ui.platform.LocalInputModeManager.current
+            view = androidx.compose.ui.platform.LocalView.current
             SidebarUnderTest(TetherSkin.Studio, sidebarState(SidebarShot.Groups), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Groups), SidebarActions(onCollapse = {}), railWidth = 272.dp)
         }
         val star = rule.onNodeWithContentDescription("Unpin parity-app")
@@ -155,16 +155,97 @@ class RailKbdChipTest {
         val x = (b.left - origin.left).toInt() + 1
         val y = (b.center.y - origin.top).toInt()
         val rest = rgb(bandPx(x, y))
-        rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Touch) }
-        star.requestFocus()
-        rule.waitForIdle()
-        assertEquals("no ring for a pointer-mode focus", rest, rgb(bandPx(x, y)))
         rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
         star.requestFocus()
         rule.waitForIdle()
         val ring = rgb(bandPx(x, y))
         assertFalse("keyboard focus draws the ring", ring == rest)
         assertTrue("the ring is violet (blue dominates), got ${ring.toString(16)}", (ring and 0xFF) > ((ring shr 16) and 0xFF) + 60)
+        // ta-aseu (N2): the star KEEPS focus while the input mode flips to Touch (a tap elsewhere); the ring goes with the mode, not with the focus.
+        switchToTouch()
+        assertEquals("no ring once the mode is pointer, focus held", rest, rgb(bandPx(x, y)))
+    }
+
+    /**
+     * What the OS does when the operator touches the screen while a key holds focus: the window leaves keyboard mode and tells the view tree
+     * (`ViewTreeObserver.dispatchOnTouchModeChanged`, hidden API, which Compose's input-mode manager listens to); the held focus stays.
+     * `requestInputMode(Touch)` cannot do it (Compose refuses it unless the window is already in touch mode).
+     */
+    private fun switchToTouch() {
+        rule.runOnUiThread {
+            val m = android.view.ViewTreeObserver::class.java.getDeclaredMethod("dispatchOnTouchModeChanged", Boolean::class.javaPrimitiveType)
+            m.isAccessible = true
+            m.invoke(view!!.viewTreeObserver, true)
+        }
+        rule.waitForIdle()
+        assertEquals(androidx.compose.ui.input.InputMode.Touch, input!!.inputMode)
+    }
+
+    private var view: android.view.View? = null
+
+    private fun railDark(state: com.tether.app.ui.sidebar.SidebarState) {
+        rule.setContent {
+            input = androidx.compose.ui.platform.LocalInputModeManager.current
+            view = androidx.compose.ui.platform.LocalView.current
+            SidebarUnderTest(TetherSkin.StudioDark, state, TetherLayoutClass.Expanded, SidebarUiSeed(), SidebarActions(onCollapse = {}), railWidth = 272.dp)
+        }
+    }
+
+    private var input: androidx.compose.ui.input.InputModeManager? = null
+
+    /** The most contrasting pixel against the image's corner = the glyph's core colour. */
+    private fun glyph(desc: String): Int {
+        val img = rule.onNodeWithContentDescription(desc).captureToImage().asAndroidBitmap()
+        val bg = img.getPixel(1, 1)
+        fun d(c: Int) = Math.abs(((c shr 16) and 0xFF) - ((bg shr 16) and 0xFF)) + Math.abs(((c shr 8) and 0xFF) - ((bg shr 8) and 0xFF)) + Math.abs((c and 0xFF) - (bg and 0xFF))
+        var best = bg
+        for (x in 0 until img.width) for (y in 0 until img.height) if (d(img.getPixel(x, y)) > d(best)) best = img.getPixel(x, y)
+        return best
+    }
+
+    private fun dist(a: Int, b: Int) = Math.abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) + Math.abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) + Math.abs((a and 0xFF) - (b and 0xFF))
+
+    /**
+     * ta-aseu: `.workspace-block-action:hover` whitens the glyph (studio.css:1664) on the UNPINNED star and the +; the pinned star keeps its violet
+     * (`.is-pinned` wins over :hover, :1664-1665). Measured on the glyph's core pixel at rest and under a mouse hover.
+     */
+    @Test fun hoverWhitensTheUnpinnedStarAndPlusButNotThePinnedStar() {
+        railDark(SidebarFixtures.state(SidebarFixtures.groupSessions, pinned = listOf(SidebarFixtures.DOCS), current = SidebarFixtures.APP))
+        val unpinned = "Keep parity-app in the sidebar"
+        val plus = "New session in parity-app"
+        val before = mapOf(unpinned to glyph(unpinned), plus to glyph(plus))
+        for ((desc, rest) in before) {
+            rule.onNodeWithContentDescription(desc).performMouseInput { moveTo(center) }
+            rule.waitForIdle()
+            assertTrue("$desc whitens on hover (rest ${rest.toString(16)}, hover ${glyph(desc).toString(16)})", dist(rest, glyph(desc)) > 60)
+            rule.onNodeWithContentDescription(desc).performMouseInput { moveTo(Offset(-4000f, -4000f)) }
+            rule.waitForIdle()
+        }
+        val pinned = "Unpin docs"
+        val pinnedRest = glyph(pinned)
+        rule.onNodeWithContentDescription(pinned).performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        assertTrue("the pinned star keeps its violet on hover", dist(pinnedRest, glyph(pinned)) < 40)
+    }
+
+    /** ta-dd0j: the toggle's keyboard focus is the 2px violet ring at -2px (studio.css:1647 at v0.2.39), not an ink fill; gone once the mode is pointer. */
+    @Test fun keyboardFocusOnTheToggleDrawsTheVioletRingNotAFillAndPointerModeClearsIt() {
+        railDark(sidebarState(SidebarShot.Groups))
+        val b = toggle().fetchSemanticsNode().boundsInRoot
+        val origin = band().fetchSemanticsNode().boundsInRoot
+        val left = (b.left - origin.left).toInt()
+        val midY = (b.center.y - origin.top).toInt()
+        val innerX = left + 40
+        val rest = rgb(bandPx(left + 1, midY))
+        val restInner = rgb(bandPx(innerX, 6))
+        rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        toggle().requestFocus()
+        rule.waitForIdle()
+        val ring = rgb(bandPx(left + 1, midY))
+        assertTrue("the ring is violet/accent, not the band fill (rest ${rest.toString(16)}, ring ${ring.toString(16)})", dist(rest, ring) > 90)
+        assertEquals("no ink fill inside the ring", restInner, rgb(bandPx(innerX, 6)))
+        switchToTouch()
+        assertEquals("ring gone in pointer mode", rest, rgb(bandPx(left + 1, midY)))
     }
 
     /** keys R3 / N-R2-1: the cap follows the count by the 0.5rem gap (studio.css:1645, :1651), not at the toggle's far end. */

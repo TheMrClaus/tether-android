@@ -1225,8 +1225,10 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
             Modifier
                 .weight(1f)
                 .heightIn(min = PhoneDrawer.Floor)
-                // The toggle keeps its own press and keyboard-focus layer (no hover layer: the band carries the hover).
-                .drawBehind { if (togglePressed || headerFocused) drawRoundRect(toggleLayer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) }
+                // ta-dd0j: keyboard focus = `:root:root .session-sidebar :focus-visible` (studio.css:1647 at v0.2.39): a 2px violet outline at -2px,
+                // following the toggle's `--radius-sm` (studio.css:1718); never an ink fill. The press layer is the app's touch feedback (the web has no :active style here).
+                .focusRing(headerFocused, bandShape, t.violet, offset = (-2).dp)
+                .drawBehind { if (togglePressed) drawRoundRect(toggleLayer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) }
                 .semantics(mergeDescendants = true) {
                     stateDescription = buildString {
                         append(if (block.collapsed) "Collapsed" else "Expanded")

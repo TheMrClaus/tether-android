@@ -1561,8 +1561,8 @@ class ApprovalCardBehaviourTest {
         show(permissionCard(listOf("/srv/a"), emptyList(), cwd = cwd))
         scrollTo("approval-card")
         val pieces = displayPathChunks(cwd)
-        assertTrue(pieces.last(), pieces.last().endsWith("/../..\u201d$PDI$RELATIVE_MARKER"))
-        // The whole directory is drawn, piece by piece (4,000+ characters: several pieces), the tail marked.
+        assertTrue(pieces.last(), pieces.last().endsWith("/../..\u201d$PDI"))
+        // The whole directory is drawn, piece by piece (4,000+ characters: several pieces), ending at the path as the web shows it (no app-only note).
         val drawn = rule.onAllNodesWithTag("approval-context-piece", useUnmergedTree = true).fetchSemanticsNodes()
             .map { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }.filterNot { it == '\u2060' || it == '\u200B' } }
         assertEquals(pieces.size, drawn.size)
