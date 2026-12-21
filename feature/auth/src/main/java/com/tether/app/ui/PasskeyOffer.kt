@@ -1,5 +1,6 @@
 package com.tether.app.ui
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -79,6 +82,7 @@ object PasskeyOfferTags {
     const val DontAsk = "passkey-offer-dont-ask"
     const val Close = "passkey-offer-close"
     const val Line = "passkey-offer-line"
+    const val Title = "passkey-offer-title"
 }
 
 /** What the offer shows: the question ([line] null), the ceremony running ([busy]), or how it ended ([line]). */
@@ -238,7 +242,17 @@ class PasskeyOfferHolder : ViewModel() {
 @Composable
 fun PasskeyOfferDialog(model: PasskeyOfferModel) {
     val panel = model.panel ?: return
-    TetherDialog(onDismiss = model::dismiss, title = PasskeyOfferCopy.TITLE) {
+    // s3j7-1 (the web's tth-s3j7): the question opens with focus on its title, never on "Add passkey", so the
+    // password's Enter (held or repeated on a hardware keyboard) cannot press it and open a passkey prompt the
+    // operator did not ask for. The keys are one Tab away.
+    val titleFocus = remember { FocusRequester() }
+    TetherDialog(
+        onDismiss = model::dismiss,
+        title = PasskeyOfferCopy.TITLE,
+        titleModifier = Modifier.testTag(PasskeyOfferTags.Title).focusRequester(titleFocus).focusable(),
+    ) {
+        val asking = panel.line == null
+        LaunchedEffect(asking) { if (asking) titleFocus.requestFocus() }
         PasskeyOfferBody(panel, onAdd = model::add, onNotNow = model::notNow, onDontAsk = model::dontAsk, onClose = model::dismiss)
     }
 }
