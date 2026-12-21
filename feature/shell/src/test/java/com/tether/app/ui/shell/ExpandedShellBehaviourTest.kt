@@ -111,7 +111,7 @@ class ExpandedShellBehaviourTest : ExpandedBehaviourBase() {
         rule.onNodeWithContentDescription("More tools").assertIsDisplayed()
         rule.onNodeWithContentDescription("Secure link").assertIsDisplayed()
         rule.onNodeWithTag(ShellTags.Dial).assertIsDisplayed()
-        rule.onNodeWithText("Telemetry").assertIsDisplayed()
+        rule.onNodeWithText("— ctx").assertIsDisplayed()
         rule.onNodeWithText("Pin").assertIsDisplayed()
     }
 

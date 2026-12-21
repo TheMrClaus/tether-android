@@ -6,7 +6,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -19,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -63,6 +68,9 @@ import com.tether.app.ui.theme.TetherTypography
  * flattens every header-rail control (studio.css 362-366, specificity (0,3,1) beats both), so
  * there the only visible open cue is the violet label. `:hover` is not modelled (touch).
  */
+/** The ctx key's drawn height: `min-height: 2rem` (studio.css:1930). */
+internal val CtxKeyHeight = 32.dp
+
 @Composable
 fun ContextGauge(
     metrics: TelemetryMetrics?,
@@ -86,6 +94,14 @@ fun ContextGauge(
      * 44dp, ring + the percent ("45%", or "—") in mono 0.8125rem / 600 `--accent` (no ring when nothing is reported).
      */
     pill: Boolean = false,
+    /**
+     * The tablet header's ctx pill (studio.css:1935-1941, workspace-header.tsx:77 + 161-167, context-gauge.tsx:55-82): a
+     * `--line-strong` hairline key, mono 0.72rem / 650 `--muted`, padding 0 0.625rem, printing "NN% ctx" (or the wordless
+     * "— ctx" with no ring when no context is reported). [showLabel] false is the width step that drops the word (the
+     * container query's `padding: 0` + clipped span, studio.css:1952-1961): the gauge stays the handle. Open
+     * (`aria-pressed`): `--accent-border` hairline, `--accent-soft` plate, `--accent` ink and an inset 1px `--accent-border` ring.
+     */
+    ctxPill: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -95,11 +111,27 @@ fun ContextGauge(
     val focused by interaction.collectIsFocusedAsState()
     val open = pressed == true
     val shape = RoundedCornerShape(if (pill) t.radiusMd else t.radiusKey)
+    val ctx = ctxPill && !pill
     val active = held && onClick != null
 
-    val face = if (pill) t.css.bgRaised else Color.Transparent
+    val face = when {
+        pill -> t.css.bgRaised
+        ctx && open -> t.css.accentSoft
+        else -> Color.Transparent
+    }
     val shadows = emptyList<CssShadow>()
-    val legend = if (pill) t.css.accent else if (open) t.violet else t.muted
+    val legend = when {
+        pill -> t.css.accent
+        ctx -> if (open) t.css.accent else t.muted
+        else -> if (open) t.violet else t.muted
+    }
+    val border = when {
+        pill -> com.tether.app.ui.components.CssBorder(1.dp, t.css.borderControl)
+        ctx -> com.tether.app.ui.components.CssBorder(1.dp, if (open) t.css.accentBorder else t.css.lineStrong)
+        else -> null
+    }
+    val ringColor = t.css.accentBorder
+    val ringRadius = t.radiusKey
 
     val interactive = when {
         onClick == null -> Modifier
@@ -107,23 +139,40 @@ fun ContextGauge(
         else -> Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
     }
 
-    Row(
-        modifier
-            .focusRing(focused, shape, t.violet)
-            .cssSurface(shape, face, if (pill) com.tether.app.ui.components.CssBorder(1.dp, t.css.borderControl) else null, shadows = shadows)
-            .then(interactive)
-            .semantics {
-                contentDescription = if (stale == null) reading.text else "${reading.text}, $stale"
-                if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
-            }
-            .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp)
-            // UA `button` padding (1px 6px): the web's reset sets font/colour only.
-            .padding(horizontal = if (pill) 11.2.dp else 6.dp, vertical = 1.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (pill) 6.4.dp else t.css.spaceSm, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val semanticsMod = Modifier.semantics {
+        contentDescription = if (stale == null) reading.text else "${reading.text}, $stale"
+        if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
+    }
+    val ringMod = if (ctx && open) {
+        // `box-shadow: inset 0 0 0 1px var(--accent-border)`: the pressed mark that is not colour alone.
+        Modifier.drawWithContent {
+            drawContent()
+            val inset = 1.5.dp.toPx()
+            drawRoundRect(
+                ringColor,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - 2 * inset, size.height - 2 * inset),
+                cornerRadius = CornerRadius(maxOf(0f, ringRadius.toPx() - inset)),
+                style = Stroke(1.dp.toPx()),
+            )
+        }
+    } else Modifier
+    // UA `button` padding (1px 6px): the web's reset sets font/colour only.
+    val padMod = Modifier.padding(horizontal = if (pill) 11.2.dp else if (ctx) (if (showLabel) 10.dp else 0.dp) else 6.dp, vertical = if (ctx) 0.dp else 1.dp)
+    // The ctx key is `min-height: 2rem` (studio.css:1930) centred in the 44 dp band: the 44 dp touch target is the
+    // outer box, the surface, border and open ring are drawn on a 32 dp inner box (CtxKeyHeight).
+    val rowMod = if (ctx) {
+        Modifier.focusRing(focused, shape, t.violet).height(CtxKeyHeight).defaultMinSize(minWidth = TetherDimens.touchTargetDp)
+            .cssSurface(shape, face, border, shadows = shadows).then(ringMod).then(padMod)
+    } else {
+        Modifier.focusRing(focused, shape, t.violet).cssSurface(shape, face, border, shadows = shadows).then(ringMod)
+            .then(interactive).then(semanticsMod)
+            .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp).then(padMod)
+    }
+    val spacing = Arrangement.spacedBy(if (pill) 6.4.dp else t.css.spaceSm, Alignment.CenterHorizontally)
+    val content: @Composable RowScope.() -> Unit = {
         // context-gauge.tsx: no reading, no ring at all (an empty track reads as a dead gauge).
-        if (!pill || reading.percent != null) GaugeDial(reading, t, Modifier.size(GaugeGlyphSize), stale = stale != null)
+        if (!(pill || ctx) || reading.percent != null) GaugeDial(reading, t, Modifier.size(GaugeGlyphSize), stale = stale != null)
         if (pill) {
             Text(
                 reading.percent?.let { "$it%" } ?: "—",
@@ -140,11 +189,11 @@ fun ContextGauge(
             )
         } else if (showLabel) {
             Text(
-                label,
+                if (ctx) "${reading.percent?.let { "$it%" } ?: "—"} ctx" else label,
                 style = TextStyle(
-                    fontFamily = type.ui,
-                    fontSize = (0.74f * TetherTypography.SP_PER_REM).sp,
-                    fontWeight = FontWeight(400),
+                    fontFamily = if (ctx) type.mono else type.ui,
+                    fontSize = ((if (ctx) 0.72f else 0.74f) * TetherTypography.SP_PER_REM).sp,
+                    fontWeight = FontWeight(if (ctx) 650 else 400),
                     lineHeightStyle = CssLineHeight,
                 ),
                 color = legend,
@@ -152,6 +201,15 @@ fun ContextGauge(
                 softWrap = false,
             )
         }
+    }
+    if (ctx) {
+        Box(
+            modifier.then(interactive).then(semanticsMod)
+                .defaultMinSize(minWidth = TetherDimens.touchTargetDp, minHeight = TetherDimens.touchTargetDp),
+            contentAlignment = Alignment.Center,
+        ) { Row(rowMod, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically, content = content) }
+    } else {
+        Row(modifier.then(rowMod), horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 

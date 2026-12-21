@@ -29,6 +29,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -141,10 +142,16 @@ class WorkspaceHeaderRowTest(
 
     private val gaugeMatcher = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not pressed")
 
-    /** The harness header's cluster left: the dial's when on the bar, otherwise the gauge's (the next child). */
+    /**
+     * The harness header's cluster left: the leftmost key of the cluster. The web's order is gauge, dial, Pin, links
+     * (workspace-header.tsx:160-171), so that is the gauge's left; the dial is no longer the cluster's first child.
+     */
     private fun clusterLeft(): Float =
-        if (dialOn()) here(ShellTags.Dial).left
-        else rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot.left
+        rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot.left
+
+    /** The reference header's cluster left (the same rule, the lower of the two headers). */
+    private fun refClusterLeft(): Float =
+        rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot.left
 
     private fun dialOn(): Boolean = rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().size == 2
 
@@ -180,7 +187,8 @@ class WorkspaceHeaderRowTest(
         val gauge = rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot
         return when {
             inHarness(ShellTags.PinKey) == 0 -> 2
-            gauge.width < 60f -> 1
+            // Step 0 prints the pill's "— ctx" (no reading in these fixtures); a width test would mistake the ring-less pill for wordless.
+            rule.onAllNodesWithText("— ctx").fetchSemanticsNodes().none { it.boundsInRoot.top < top } -> 1
             else -> 0
         }
     }
@@ -199,7 +207,7 @@ class WorkspaceHeaderRowTest(
         if (fontScale == 1.0f) {
             // ta-p6q7: End session left the bar, so the cluster is the End-less one; its left per cell is pinned to this geometry (dial on where it clears the floor).
             val compactClusterLeft = mapOf(
-                "768/waiting" to 549f, "772/waiting" to 553f, "780/waiting" to 561f, "800/waiting" to 480f, "768/ready" to 448f, "772/ready" to 452f, "780/ready" to 460f, "800/ready" to 480f,
+                "768/waiting" to 480f, "772/waiting" to 484f, "780/waiting" to 492f, "800/waiting" to 512f, "768/ready" to 480f, "772/ready" to 484f, "780/ready" to 492f, "800/ready" to 512f,
             ).getValue("$w/$status")
             assertEquals("cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
         }
@@ -237,12 +245,30 @@ class WorkspaceHeaderRowTest(
             assertEquals("$tag width equals its width at 1280", ref(tag).width, here(tag).width, 0.5f)
         }
         if (step == 0 && dialOnBar) {
-            assertEquals("cluster width", refClusterRight() - ref(ShellTags.Dial).left, clusterRight() - here(ShellTags.Dial).left, 0.5f)
+            assertEquals("cluster width", refClusterRight() - refClusterLeft(), clusterRight() - clusterLeft(), 0.5f)
         }
         val endRight = clusterRight()
         if (fontScale == 1.0f) assertTrue("the cluster ends inside the window", endRight <= w + 0.5f)
         else assertTrue("the cluster ends inside [0, W - 8] above 1.0: $endRight", endRight <= w - 8f + 0.5f)
         println("W21-RECORD cluster w=$w x$fontScale $status right=$endRight")
+    }
+
+    /** ta-cto2 (workspace-header.tsx:160-171): the cluster's order is gauge, dial, Pin, "Session links" last; a key that yielded is simply absent. */
+    @Test fun theClusterKeepsTheWebsOrder() {
+        show()
+        val top = refTop
+        fun mine(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().filter { it.boundsInRoot.top < top }.map { it.boundsInRoot }
+        val gauge = rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot
+        val keys = buildList {
+            add("gauge" to gauge)
+            mine(ShellTags.Dial).firstOrNull()?.let { add("dial" to it) }
+            mine(ShellTags.PinKey).firstOrNull()?.let { add("pin" to it) }
+            add("links" to mine(ShellTags.LinksKey).first())
+        }
+        for ((a, b) in keys.zipWithNext()) {
+            assertTrue("${a.first} (${a.second}) is left of ${b.first} (${b.second})", a.second.right <= b.second.left + 0.5f)
+        }
+        assertEquals("the dial is on the bar exactly as the hard-coded state says", stateAt().second, keys.any { it.first == "dial" })
     }
 
     @Test fun theTitleIsTheOnlyThingThatGivesWay() {
@@ -258,7 +284,7 @@ class WorkspaceHeaderRowTest(
         // W9-H0: the title is back at 1.0x, exactly the printed width (ta-p6q7: re-pinned to the End-less cluster; every title >= its 27 dp minimum).
         if (fontScale == 1.0f) {
             val printed = mapOf(
-                "768/waiting" to 111f, "772/waiting" to 115f, "780/waiting" to 122f, "800/waiting" to 42f, "768/ready" to 32f, "772/ready" to 36f, "780/ready" to 44f, "800/ready" to 64f,
+                "768/waiting" to 42f, "772/waiting" to 46f, "780/waiting" to 54f, "800/waiting" to 74f, "768/ready" to 64f, "772/ready" to 68f, "780/ready" to 76f, "800/ready" to 96f,
             ).getValue("$w/$status")
             assertEquals("title width at 1.0x (the print)", printed, mine.boundsInRoot.width, 0.5f)
             assertTrue("title width >= its 27 dp minimum at 1.0x (Atkinson)", mine.boundsInRoot.width >= 27f - 0.5f)
@@ -319,41 +345,41 @@ class WorkspaceHeaderRowTest(
         // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured.
         private val NO_BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
             "768/1.0/ready" to (0 to true),
-            "768/1.0/waiting" to (0 to false),
+            "768/1.0/waiting" to (0 to true),
             "772/1.0/ready" to (0 to true),
-            "772/1.0/waiting" to (0 to false),
+            "772/1.0/waiting" to (0 to true),
             "780/1.0/ready" to (0 to true),
-            "780/1.0/waiting" to (0 to false),
+            "780/1.0/waiting" to (0 to true),
             "800/1.0/ready" to (0 to true),
             "800/1.0/waiting" to (0 to true),
-            "768/1.3/ready" to (0 to false),
+            "768/1.3/ready" to (0 to true),
             "768/1.3/waiting" to (0 to false),
-            "772/1.3/ready" to (0 to false),
+            "772/1.3/ready" to (0 to true),
             "772/1.3/waiting" to (0 to false),
-            "780/1.3/ready" to (0 to false),
+            "780/1.3/ready" to (0 to true),
             "780/1.3/waiting" to (0 to false),
-            "800/1.3/ready" to (0 to false),
-            "800/1.3/waiting" to (0 to false),
-            "768/2.0/ready" to (1 to false),
-            "768/2.0/waiting" to (1 to false),
+            "800/1.3/ready" to (0 to true),
+            "800/1.3/waiting" to (0 to true),
+            "768/2.0/ready" to (0 to false),
+            "768/2.0/waiting" to (0 to false),
             "772/2.0/ready" to (0 to false),
-            "772/2.0/waiting" to (1 to false),
+            "772/2.0/waiting" to (0 to false),
             "780/2.0/ready" to (0 to false),
-            "780/2.0/waiting" to (1 to false),
+            "780/2.0/waiting" to (0 to false),
             "800/2.0/ready" to (0 to false),
-            "800/2.0/waiting" to (1 to false),
+            "800/2.0/waiting" to (0 to false),
         )
 
         // With the badge ("DeepSeek peak"), the 272 rail: (step, dialOnBar) per "width/scale/status". The dial is off in every cell.
         private val BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
-            "768/1.0/ready" to (1 to false),
+            "768/1.0/ready" to (0 to false),
             "768/1.0/waiting" to (1 to false),
-            "772/1.0/ready" to (1 to false),
+            "772/1.0/ready" to (0 to false),
             "772/1.0/waiting" to (1 to false),
-            "780/1.0/ready" to (1 to false),
-            "780/1.0/waiting" to (1 to false),
+            "780/1.0/ready" to (0 to false),
+            "780/1.0/waiting" to (0 to false),
             "800/1.0/ready" to (0 to false),
-            "800/1.0/waiting" to (1 to false),
+            "800/1.0/waiting" to (0 to false),
             "768/1.3/ready" to (2 to false),
             "768/1.3/waiting" to (2 to false),
             "772/1.3/ready" to (2 to false),

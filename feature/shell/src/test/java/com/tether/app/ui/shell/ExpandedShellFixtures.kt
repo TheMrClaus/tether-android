@@ -53,7 +53,7 @@ fun expandedSlots(): PhoneShellSlots = PhoneShellSlots(
         Box(Modifier.fillMaxSize().then(frame).testTag(ChatSlotTag)) { Box(Modifier.testTag(StageFrameTag)) }
     },
     inspector = { Box(Modifier.testTag(InspectorSlotTag)) },
-    gauge = { host -> ContextGauge(null, showLabel = host.showLabel, pressed = host.open, onClick = host.onToggle, env = ExpandedFixtures.env) },
+    gauge = { host -> ContextGauge(null, showLabel = host.showLabel, ctxPill = host.ctxPill, pressed = host.open, onClick = host.onToggle, env = ExpandedFixtures.env) },
     dial = { s -> SessionDial(s.startedAt, s.endedAt, active = s.status != "exited", clock = { ExpandedFixtures.Now }) },
 )
 

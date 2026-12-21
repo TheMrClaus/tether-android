@@ -846,6 +846,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         onClick = host.onToggle,
                         stale = staleReading,
                         pill = host.pill,
+                        ctxPill = host.ctxPill,
                         // dashboard.tsx:2355: the gauge's name when no context is reported.
                         title = if (host.pill) "Session details (context not reported)" else null,
                     )

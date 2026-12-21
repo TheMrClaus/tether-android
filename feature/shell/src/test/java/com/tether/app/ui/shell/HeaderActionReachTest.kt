@@ -164,16 +164,16 @@ private fun ComposeContentTestRule.mount(fontScale: Float, session: AgentSession
     waitForIdle()
 }
 
-/** The cluster's left edge: the dial's when it is on the bar, otherwise the gauge's (the next child). */
-private fun ComposeContentTestRule.clusterLeftReference(): Float = boundsOf(ShellTags.Dial, reference = true).left
+/** The reference cluster's left edge: its leftmost key, the gauge (the web's order is gauge, dial, Pin, links: workspace-header.tsx:160-171). */
+private fun ComposeContentTestRule.clusterLeftReference(): Float =
+    onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { inReference(it) }.boundsInRoot.left
 
 /** The cluster's right edge: the "Session links" key, the cluster's last key as on the web (workspace-header.tsx:168-171). */
 private fun ComposeContentTestRule.clusterRight(reference: Boolean = false): Float =
     nodes(ShellTags.LinksKey, reference).maxOf { it.boundsInRoot.right }
 
 private fun ComposeContentTestRule.clusterLeft(): Float =
-    if (count(ShellTags.Dial) > 0) boundsOf(ShellTags.Dial).left
-    else onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }.boundsInRoot.left
+    onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }.boundsInRoot.left
 
 /**
  * W8-AND: the pill is laid out whole (the width the reference host gives it: 1280 wide with the 272 rail, a host with no
@@ -195,7 +195,7 @@ private class Observed(val teleWord: Boolean, val pinOnBar: Boolean) {
 }
 
 private fun ComposeContentTestRule.observe() = Observed(
-    teleWord = hasWord("Telemetry"),
+    teleWord = hasWord(CTX_WORD),
     pinOnBar = count(ShellTags.PinKey) > 0,
 )
 
@@ -238,7 +238,7 @@ class HeaderActionReachTest(
         rule.tapCentre(gauge.boundsInRoot)
         // The pencil: its visible strip (the dial's plate covers the rest where they overlap); the whole key when the dial is off.
         val key = rule.boundsOf(ShellTags.RenameKey)
-        val strip = if (rule.count(ShellTags.Dial) == 0) key.width else minOf(rule.boundsOf(ShellTags.Dial).left - key.left, key.width)
+        val strip = minOf(rule.clusterLeft() - key.left, key.width)
         assertTrue("pencil strip $strip >= 9.5", strip >= 9.5f)
         rule.onRoot().performTouchInput { click(Offset(key.left + strip / 2f, (key.top + key.bottom) / 2f)) }
         rule.waitForIdle()
@@ -360,48 +360,48 @@ private const val MIN_TITLE_1_0 = 27f
 private fun minTitleDp(fontScale: Float): Float = when (fontScale) {
     1.0f -> MIN_TITLE_1_0
     1.3f -> 31f
-    2.0f -> 49f
+    2.0f -> 43f // ta-cto2: was 49 (an over-estimate; the measured "A…" is 43 at 2.0: the ctx pill leaves a cell with a 48 dp room, which the old pill never did)
     else -> error("no printed minimum title for font scale $fontScale")
 }
 
 // "width/rail/status" -> (step, dialOnBar), from the print (no badge).
 private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
-    "768/272.0f/waiting" to (0 to false), // title 111
-    "780/272.0f/waiting" to (0 to false), // title 122
-    "800/272.0f/waiting" to (0 to true), // title 42
-    "845/272.0f/waiting" to (0 to true), // title 87
-    "862/272.0f/waiting" to (0 to true), // title 104
+    "768/272.0f/waiting" to (0 to true), // title 42
+    "780/272.0f/waiting" to (0 to true), // title 54
+    "800/272.0f/waiting" to (0 to true), // title 74
+    "845/272.0f/waiting" to (0 to true), // title 119
+    "862/272.0f/waiting" to (0 to true), // title 122
     "900/272.0f/waiting" to (0 to true), // title 122
-    "768/307.2f/waiting" to (0 to false), // title 76
-    "780/307.2f/waiting" to (0 to false), // title 88
-    "800/307.2f/waiting" to (0 to false), // title 108
-    "845/307.2f/waiting" to (0 to true), // title 52
-    "862/307.2f/waiting" to (0 to true), // title 69
-    "900/307.2f/waiting" to (0 to true), // title 107
-    "768/320.0f/waiting" to (0 to false), // title 63
-    "780/320.0f/waiting" to (0 to false), // title 75
-    "800/320.0f/waiting" to (0 to false), // title 95
-    "845/320.0f/waiting" to (0 to true), // title 39
-    "862/320.0f/waiting" to (0 to true), // title 56
-    "900/320.0f/waiting" to (0 to true), // title 94
-    "768/272.0f/ready" to (0 to true), // title 32
-    "780/272.0f/ready" to (0 to true), // title 44
-    "800/272.0f/ready" to (0 to true), // title 64
-    "845/272.0f/ready" to (0 to true), // title 109
+    "768/307.2f/waiting" to (0 to false), // title 108
+    "780/307.2f/waiting" to (0 to false), // title 120
+    "800/307.2f/waiting" to (0 to true), // title 39
+    "845/307.2f/waiting" to (0 to true), // title 84
+    "862/307.2f/waiting" to (0 to true), // title 101
+    "900/307.2f/waiting" to (0 to true), // title 122
+    "768/320.0f/waiting" to (0 to false), // title 95
+    "780/320.0f/waiting" to (0 to false), // title 107
+    "800/320.0f/waiting" to (0 to true), // title 26
+    "845/320.0f/waiting" to (0 to true), // title 71
+    "862/320.0f/waiting" to (0 to true), // title 88
+    "900/320.0f/waiting" to (0 to true), // title 122
+    "768/272.0f/ready" to (0 to true), // title 64
+    "780/272.0f/ready" to (0 to true), // title 76
+    "800/272.0f/ready" to (0 to true), // title 96
+    "845/272.0f/ready" to (0 to true), // title 122
     "862/272.0f/ready" to (0 to true), // title 122
     "900/272.0f/ready" to (0 to true), // title 122
-    "768/307.2f/ready" to (0 to false), // title 98
-    "780/307.2f/ready" to (0 to false), // title 110
-    "800/307.2f/ready" to (0 to true), // title 29
-    "845/307.2f/ready" to (0 to true), // title 74
-    "862/307.2f/ready" to (0 to true), // title 91
+    "768/307.2f/ready" to (0 to true), // title 29
+    "780/307.2f/ready" to (0 to true), // title 41
+    "800/307.2f/ready" to (0 to true), // title 61
+    "845/307.2f/ready" to (0 to true), // title 106
+    "862/307.2f/ready" to (0 to true), // title 122
     "900/307.2f/ready" to (0 to true), // title 122
-    "768/320.0f/ready" to (0 to false), // title 85
-    "780/320.0f/ready" to (0 to false), // title 97
-    "800/320.0f/ready" to (0 to false), // title 117
-    "845/320.0f/ready" to (0 to true), // title 61
-    "862/320.0f/ready" to (0 to true), // title 78
-    "900/320.0f/ready" to (0 to true), // title 116
+    "768/320.0f/ready" to (0 to false), // title 117
+    "780/320.0f/ready" to (0 to true), // title 28
+    "800/320.0f/ready" to (0 to true), // title 48
+    "845/320.0f/ready" to (0 to true), // title 93
+    "862/320.0f/ready" to (0 to true), // title 110
+    "900/320.0f/ready" to (0 to true), // title 122
     // Not in the 36-cell rail set; the same print at the 272 rail (846 = the Ready dial's tie, 1280 = the reference width).
     "846/272.0f/waiting" to (0 to true), // title 88
     "846/272.0f/ready" to (0 to true), // title 110
@@ -501,9 +501,9 @@ private val BADGE_RAIL_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
     "768/307.2f/waiting" to (2 to false), "780/307.2f/waiting" to (2 to false), "800/307.2f/waiting" to (1 to false),
     "845/307.2f/waiting" to (0 to false), "862/307.2f/waiting" to (0 to false), "900/307.2f/waiting" to (0 to false),
     "768/320.0f/waiting" to (2 to false), "780/320.0f/waiting" to (2 to false), "800/320.0f/waiting" to (2 to false),
-    "845/320.0f/waiting" to (1 to false), "862/320.0f/waiting" to (0 to false), "900/320.0f/waiting" to (0 to false),
-    "768/307.2f/ready" to (2 to false), "780/307.2f/ready" to (1 to false), "800/307.2f/ready" to (1 to false),
-    "845/307.2f/ready" to (0 to false), "862/307.2f/ready" to (0 to false), "900/307.2f/ready" to (0 to false),
+    "845/320.0f/waiting" to (0 to false), "862/320.0f/waiting" to (0 to false), "900/320.0f/waiting" to (0 to false),
+    "768/307.2f/ready" to (2 to false), "780/307.2f/ready" to (1 to false), "800/307.2f/ready" to (0 to false),
+    "845/307.2f/ready" to (0 to false), "862/307.2f/ready" to (0 to false), "900/307.2f/ready" to (0 to true),
     "768/320.0f/ready" to (2 to false), "780/320.0f/ready" to (2 to false), "800/320.0f/ready" to (1 to false),
     "845/320.0f/ready" to (0 to false), "862/320.0f/ready" to (0 to false), "900/320.0f/ready" to (0 to false),
 )
@@ -550,7 +550,7 @@ class HeaderYieldRailTest {
         runCell(host, 2.0f) {
             assertEquals("no dial on the phone header", 0, count(ShellTags.Dial))
             assertEquals("no bar Pin on the phone header", 0, count(ShellTags.PinKey))
-            assertTrue("no Telemetry word", !hasWord("Telemetry"))
+            assertTrue("no ctx word", !hasWord(CTX_WORD))
             assertEquals("no End session key on the bar", 0, count(ShellTags.EndSessionKey))
             assertEquals("the phone header never yields", HeaderFit.STEP_FULL, host.fit.step)
             val links = boundsOf(ShellTags.LinksKey)
@@ -678,107 +678,110 @@ class HeaderMinTitleTest(
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0} w{1} rail{2} {3} badge={4} x{9}")
         fun params(): List<Array<Any>> = listOf(
             // Table A: every rail and badge cell whose state changed (+ the S3 cell that stays), name 'Approval fixture'.
-        c("Approval fixture", 768, 272.0f, "waiting", false, 0, false, 111, 27),
-        c("Approval fixture", 780, 272.0f, "waiting", false, 0, false, 122, 27),
-        c("Approval fixture", 768, 307.2f, "waiting", false, 0, false, 76, 27),
-        c("Approval fixture", 780, 307.2f, "waiting", false, 0, false, 88, 27),
-        c("Approval fixture", 800, 307.2f, "waiting", false, 0, false, 108, 27),
-        c("Approval fixture", 900, 307.2f, "waiting", false, 0, true, 107, 27),
-        c("Approval fixture", 780, 320.0f, "waiting", false, 0, false, 75, 27),
-        c("Approval fixture", 768, 272.0f, "ready", false, 0, true, 32, 27),
+        c("Approval fixture", 768, 272.0f, "waiting", false, 0, true, 42, 27),
+        c("Approval fixture", 780, 272.0f, "waiting", false, 0, true, 54, 27),
+        c("Approval fixture", 768, 307.2f, "waiting", false, 0, false, 108, 27),
+        c("Approval fixture", 780, 307.2f, "waiting", false, 0, false, 120, 27),
+        c("Approval fixture", 800, 307.2f, "waiting", false, 0, true, 39, 27),
+        c("Approval fixture", 900, 307.2f, "waiting", false, 0, true, 122, 27),
+        c("Approval fixture", 780, 320.0f, "waiting", false, 0, false, 107, 27),
+        c("Approval fixture", 768, 272.0f, "ready", false, 0, true, 64, 27),
         c("Approval fixture", 862, 272.0f, "ready", false, 0, true, 122, 27),
-        c("Approval fixture", 780, 307.2f, "ready", false, 0, false, 110, 27),
-        c("Approval fixture", 800, 307.2f, "ready", false, 0, true, 29, 27),
+        c("Approval fixture", 780, 307.2f, "ready", false, 0, true, 41, 27),
+        c("Approval fixture", 800, 307.2f, "ready", false, 0, true, 61, 27),
         c("Approval fixture", 900, 307.2f, "ready", false, 0, true, 122, 27),
-        c("Approval fixture", 768, 320.0f, "ready", false, 0, false, 85, 27),
-        c("Approval fixture", 800, 320.0f, "ready", false, 0, false, 117, 27),
-        c("Approval fixture", 900, 320.0f, "ready", false, 0, true, 116, 27),
-        c("Approval fixture", 772, 272.0f, "waiting", false, 0, false, 115, 27),
-        c("Approval fixture", 772, 272.0f, "ready", false, 0, true, 36, 27),
-        c("Approval fixture", 800, 272.0f, "waiting", true, 1, false, 62, 27),
-        c("Approval fixture", 862, 272.0f, "waiting", true, 0, false, 81, 27),
-        c("Approval fixture", 900, 272.0f, "waiting", true, 0, false, 119, 27),
-        c("Approval fixture", 845, 307.2f, "waiting", true, 0, false, 29, 27),
-        c("Approval fixture", 900, 307.2f, "waiting", true, 0, false, 84, 27),
+        c("Approval fixture", 768, 320.0f, "ready", false, 0, false, 117, 27),
+        c("Approval fixture", 800, 320.0f, "ready", false, 0, true, 48, 27),
+        c("Approval fixture", 900, 320.0f, "ready", false, 0, true, 122, 27),
+        c("Approval fixture", 772, 272.0f, "waiting", false, 0, true, 46, 27),
+        c("Approval fixture", 772, 272.0f, "ready", false, 0, true, 68, 27),
+        c("Approval fixture", 800, 272.0f, "waiting", true, 0, false, 51, 27),
+        c("Approval fixture", 862, 272.0f, "waiting", true, 0, false, 113, 27),
+        c("Approval fixture", 900, 272.0f, "waiting", true, 0, true, 50, 27),
+        c("Approval fixture", 845, 307.2f, "waiting", true, 0, false, 61, 27),
+        c("Approval fixture", 900, 307.2f, "waiting", true, 0, false, 116, 27),
         c("Approval fixture", 768, 320.0f, "waiting", true, 2, false, 34, 27),
-        c("Approval fixture", 845, 320.0f, "waiting", true, 1, false, 59, 27),
-        c("Approval fixture", 862, 320.0f, "waiting", true, 0, false, 33, 27),
-        c("Approval fixture", 900, 320.0f, "waiting", true, 0, false, 71, 27),
-        c("Approval fixture", 780, 272.0f, "ready", true, 1, false, 64, 27),
-        c("Approval fixture", 800, 272.0f, "ready", true, 0, false, 41, 27),
-        c("Approval fixture", 845, 272.0f, "ready", true, 0, false, 86, 27),
-        c("Approval fixture", 900, 272.0f, "ready", true, 0, true, 40, 27),
-        c("Approval fixture", 845, 320.0f, "ready", true, 0, false, 38, 27),
-        c("Approval fixture", 900, 320.0f, "ready", true, 0, false, 93, 27),
+        c("Approval fixture", 845, 320.0f, "waiting", true, 0, false, 48, 27),
+        c("Approval fixture", 862, 320.0f, "waiting", true, 0, false, 65, 27),
+        c("Approval fixture", 900, 320.0f, "waiting", true, 0, false, 103, 27),
+        c("Approval fixture", 780, 272.0f, "ready", true, 0, false, 53, 27),
+        c("Approval fixture", 800, 272.0f, "ready", true, 0, false, 73, 27),
+        c("Approval fixture", 845, 272.0f, "ready", true, 0, false, 118, 27),
+        c("Approval fixture", 900, 272.0f, "ready", true, 0, true, 72, 27),
+        c("Approval fixture", 845, 320.0f, "ready", true, 0, false, 70, 27),
+        c("Approval fixture", 900, 320.0f, "ready", true, 0, false, 122, 27),
             // Table B: one-grapheme 'A', short 'il' (whole name 11 < "i…" 23), empty, RTL, ZWJ emoji, 'Summarize the README'.
-        c("A", 768, 272.0f, "waiting", false, 0, false, 13, 13),
-        c("A", 768, 272.0f, "waiting", true, 1, false, 13, 13),
+        c("A", 768, 272.0f, "waiting", false, 0, true, 13, 13),
+        c("A", 768, 272.0f, "waiting", true, 0, false, 13, 13),
         c("A", 780, 272.0f, "waiting", false, 0, true, 13, 13),
-        c("A", 780, 272.0f, "waiting", true, 1, false, 13, 13),
-        c("A", 768, 320.0f, "ready", false, 0, false, 13, 13),
+        c("A", 780, 272.0f, "waiting", true, 0, false, 13, 13),
+        c("A", 768, 320.0f, "ready", false, 0, true, 13, 13),
         c("A", 768, 320.0f, "ready", true, 2, false, 13, 13),
-        c("A", 800, 307.2f, "waiting", false, 0, false, 13, 13),
-        c("A", 800, 307.2f, "waiting", true, 1, false, 13, 13),
+        c("A", 800, 307.2f, "waiting", false, 0, true, 13, 13),
+        c("A", 800, 307.2f, "waiting", true, 0, false, 13, 13),
         c("A", 900, 320.0f, "ready", false, 0, true, 13, 13),
-        c("A", 900, 320.0f, "ready", true, 0, false, 13, 13),
-        c("il", 768, 272.0f, "waiting", false, 0, false, 11, 11),
-        c("il", 768, 272.0f, "waiting", true, 1, false, 11, 11),
+        c("A", 900, 320.0f, "ready", true, 0, true, 13, 13),
+        c("il", 768, 272.0f, "waiting", false, 0, true, 11, 11),
+        c("il", 768, 272.0f, "waiting", true, 0, false, 11, 11),
         c("il", 780, 272.0f, "waiting", false, 0, true, 11, 11),
-        c("il", 780, 272.0f, "waiting", true, 1, false, 11, 11),
-        c("il", 768, 320.0f, "ready", false, 0, false, 11, 11),
+        c("il", 780, 272.0f, "waiting", true, 0, false, 11, 11),
+        c("il", 768, 320.0f, "ready", false, 0, true, 11, 11),
         c("il", 768, 320.0f, "ready", true, 2, false, 11, 11),
-        c("il", 800, 307.2f, "waiting", false, 0, false, 11, 11),
-        c("il", 800, 307.2f, "waiting", true, 1, false, 11, 11),
+        c("il", 800, 307.2f, "waiting", false, 0, true, 11, 11),
+        c("il", 800, 307.2f, "waiting", true, 0, false, 11, 11),
         c("il", 900, 320.0f, "ready", false, 0, true, 11, 11),
-        c("il", 900, 320.0f, "ready", true, 0, false, 11, 11),
+        c("il", 900, 320.0f, "ready", true, 0, true, 11, 11),
         c("", 768, 272.0f, "waiting", false, 0, true, 0, 0),
-        c("", 768, 272.0f, "waiting", true, 1, false, 0, 0),
+        c("", 768, 272.0f, "waiting", true, 0, false, 0, 0),
         c("", 780, 272.0f, "waiting", false, 0, true, 0, 0),
-        c("", 780, 272.0f, "waiting", true, 1, false, 0, 0),
-        c("", 768, 320.0f, "ready", false, 0, false, 0, 0),
+        c("", 780, 272.0f, "waiting", true, 0, false, 0, 0),
+        c("", 768, 320.0f, "ready", false, 0, true, 0, 0),
         c("", 768, 320.0f, "ready", true, 1, false, 0, 0),
         c("", 800, 307.2f, "waiting", false, 0, true, 0, 0),
-        c("", 800, 307.2f, "waiting", true, 1, false, 0, 0),
+        c("", 800, 307.2f, "waiting", true, 0, false, 0, 0),
         c("", 900, 320.0f, "ready", false, 0, true, 0, 0),
-        c("", 900, 320.0f, "ready", true, 0, false, 0, 0),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 0, false, 82, 32),
+        c("", 900, 320.0f, "ready", true, 0, true, 0, 0),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 0, true, 42, 32),
         c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", true, 1, false, 30, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 0, false, 82, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 1, false, 42, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 0, true, 54, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 0, false, 31, 32),
         c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", false, 0, false, 82, 32),
         c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", true, 2, false, 56, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 0, false, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 0, true, 39, 32),
         c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", true, 2, false, 79, 32),
         c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", false, 0, true, 82, 32),
         c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", true, 0, false, 82, 30),
-        c("Summarize the README", 768, 272.0f, "waiting", false, 0, false, 111, 27),
+        c("Summarize the README", 768, 272.0f, "waiting", false, 0, true, 42, 27),
         c("Summarize the README", 768, 272.0f, "waiting", true, 1, false, 30, 27),
-        c("Summarize the README", 780, 272.0f, "waiting", false, 0, false, 123, 27),
-        c("Summarize the README", 780, 272.0f, "waiting", true, 1, false, 42, 27),
-        c("Summarize the README", 768, 320.0f, "ready", false, 0, false, 85, 27),
+        c("Summarize the README", 780, 272.0f, "waiting", false, 0, true, 54, 27),
+        c("Summarize the README", 780, 272.0f, "waiting", true, 0, false, 31, 27),
+        c("Summarize the README", 768, 320.0f, "ready", false, 0, false, 117, 27),
         c("Summarize the README", 768, 320.0f, "ready", true, 2, false, 56, 27),
-        c("Summarize the README", 800, 307.2f, "waiting", false, 0, false, 108, 27),
+        c("Summarize the README", 800, 307.2f, "waiting", false, 0, true, 39, 27),
         c("Summarize the README", 800, 307.2f, "waiting", true, 1, false, 27, 27),
-        c("Summarize the README", 900, 320.0f, "ready", false, 0, true, 116, 27),
-        c("Summarize the README", 900, 320.0f, "ready", true, 0, false, 93, 27),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 0, false, 111, 39),
+        c("Summarize the README", 900, 320.0f, "ready", false, 0, true, 148, 27),
+        c("Summarize the README", 900, 320.0f, "ready", true, 0, true, 24, 27),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 0, true, 42, 39),
         c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", true, 2, false, 82, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 0, false, 114, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 0, true, 54, 39),
         c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", true, 1, false, 42, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 0, false, 85, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 0, false, 114, 39),
         c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", true, 2, false, 56, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 0, false, 108, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 0, true, 39, 39),
         c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", true, 2, false, 79, 39),
         c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", false, 0, true, 114, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 0, false, 93, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 0, false, 114, 39),
             // Table C: the golden fixtures (ExpandedFixtures.idle, ready): shell-expanded-idle w768 (496), browser-docked 1280 (488) and 1440 (600); studio-w768-font-1.3x ("Approval fixture", waiting).
-            c("Summarize the README", 768, 272f, "ready", false, 0, true, 32, 27),
+            c("Summarize the README", 768, 272f, "ready", false, 0, true, 64, 27),
             // browser-docked 1280 (488): with the End key off the bar the dialled cluster clears the identity floor, so the title sits at the floor, 24 dp, and the
             // cell now runs the full drawn-title checks (the "S…" drawn whole inside the box). 24 is this cell's measured floor; the 27 of the wider cells is not derived here (receipt, Open items).
-            c("Summarize the README", 488, 0f, "ready", false, 0, true, 24, 24),
-            c("Summarize the README", 600, 0f, "ready", false, 0, true, 136, 27),
-            c("Approval fixture", 768, 272f, "waiting", false, 0, false, 82, 31, 1.3f),
+            c("Summarize the README", 488, 0f, "ready", false, 0, true, 56, 24),
+            c("Summarize the README", 600, 0f, "ready", false, 0, true, 168, 27),
+            c("Approval fixture", 768, 272f, "waiting", false, 0, false, 125, 31, 1.3f),
         )
     }
 }
 
+
+/** The word the ctx pill prints at step 0: these fixtures report no context, so the web's wordless "— ctx" (context-gauge.tsx:55). */
+private const val CTX_WORD = "— ctx"

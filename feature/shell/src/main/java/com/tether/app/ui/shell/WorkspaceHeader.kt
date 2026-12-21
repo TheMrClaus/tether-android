@@ -111,9 +111,9 @@ import com.tether.app.ui.util.statusCopy
  * What the header asks of its context gauge. Below 100rem the gauge is the telemetry panel's
  * handle: [open] is its pressed state (`aria-pressed`) and [onToggle] opens / collapses the panel.
  * Where the inspector column owns the readings (≥ 100rem) both are null: the gauge is a quiet,
- * tooltip-only indicator (dashboard.tsx:74-82). [showLabel] prints "Telemetry" from 48rem.
+ * tooltip-only indicator (dashboard.tsx:74-82). [showLabel] prints "NN% ctx" from 48rem ([ctxPill]: the expanded header's hairline pill, studio.css:1935).
  */
-data class GaugeHost(val open: Boolean?, val onToggle: (() -> Unit)?, val showLabel: Boolean, val pill: Boolean = false)
+data class GaugeHost(val open: Boolean?, val onToggle: (() -> Unit)?, val showLabel: Boolean, val pill: Boolean = false, val ctxPill: Boolean = false)
 
 /** The context-gauge slot in the header's action cluster (T4.3's `ContextGauge`). */
 typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
@@ -129,7 +129,7 @@ typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
  *  1. Reach (B2, font scale above 1.0 only): [step] is the first of these whose cluster, dial included, fits [room]; the
  *     order gives up the least reach first.
  *     * [STEP_FULL] (0): the web's desktop cluster.
- *     * [STEP_TELEMETRY_WORDLESS] (1): "Telemetry" stops printing its word (globals.css 1410-1413); the gauge stays the handle.
+ *     * [STEP_TELEMETRY_WORDLESS] (1): the ctx pill stops printing "NN% ctx" (studio.css:1952-1961, the container rule); the gauge stays the handle.
  *     * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
  *  2. Identity (W8-AND0; every font scale since W9-H0): the cluster starts at least space-lg right of the identity floor
  *     (the pencil, the status pill and the badge, with the title at its minimum width: its first grapheme and "…", or the
@@ -200,7 +200,7 @@ data class WorkspaceHeaderActions(
  * pin key moves into the links popover; the meta strip only lives
  * in the popover ([SessionLinksPopover]).
  *
- * Expanded (≥ 48rem, T4.2): the rail gains the dial ([dial]), the gauge prints "Telemetry", the
+ * Expanded (≥ 48rem, T4.2): the rail gains the dial ([dial]), the gauge is the "NN% ctx" pill (and sits before the dial, workspace-header.tsx:160-168), the
  * pin key returns with its word (globals.css 4019-4021,
  * 4117-4121, 11882). The title is 1.05rem / 720 / -0.022em (11157 + 11859); the bar keeps
  * `space-sm space-lg` (11858 outranks 11156 by source order) and adds the nameplate's soft shade
@@ -289,16 +289,17 @@ fun WorkspaceHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
-                if (expanded && dial != null && dialOnBar) Box(Modifier.testTag(ShellTags.Dial)) { dial(session) }
                 val handle = !expanded || gaugeIsHandle
                 gauge(
                     GaugeHost(
                         open = if (handle) telemetryOpen else null,
                         onToggle = if (handle) onToggleTelemetry else null,
                         showLabel = expanded && step < HeaderFit.STEP_TELEMETRY_WORDLESS,
+                        ctxPill = expanded,
                     ),
                 )
                 // workspace-header.tsx:168-171: gauge, dial, Pin, then the Session links key LAST.
+                if (expanded && dial != null && dialOnBar) Box(Modifier.testTag(ShellTags.Dial)) { dial(session) }
                 if (expanded && step < HeaderFit.STEP_PIN_IN_MENU) PinKey(session.pinned, actions.onTogglePinned)
                 ChromeIconKey(
                     onClick = onToggleLinks,
