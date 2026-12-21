@@ -371,7 +371,11 @@ fun TetherTopbar(
                 // topbar.tsx:410 + topbar.module.css 551-559: the phone bar shows the link pill only while the link is NOT up when it carries
                 // the session bar or a page's slot (`data-link-ok`); a healthy link is then a visually hidden status.
                 if ((session == null && (wide || phoneSlot == null)) || state.link != LinkReadout.Connected) {
-                    ConnectionReadout(state.link, showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN)
+                    ConnectionReadout(
+                        state.link,
+                        showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN,
+                        announces = !(session != null || (!wide && phoneSlot != null)),
+                    )
                 }
                 // D1-06 (topbar.tsx:421-423, topbar.module.css 160-177, 544): the one filled control on the bar.
                 if (session == null) actions.onNewSession?.let { NewSessionKey(wide = wide, onClick = it) } // topbar.tsx:421 `onNewSession && !sessionBar`
@@ -739,7 +743,7 @@ internal fun TopbarIconKey(
  * are the app's own constants: no server text reaches the bar.
  */
 @Composable
-internal fun ConnectionReadout(link: LinkReadout, showWord: Boolean) {
+internal fun ConnectionReadout(link: LinkReadout, showWord: Boolean, announces: Boolean = true) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val ink = if (link == LinkReadout.Connected) t.css.running else t.muted
@@ -759,11 +763,15 @@ internal fun ConnectionReadout(link: LinkReadout, showWord: Boolean) {
             .heightIn(min = 44.dp)
             .widthIn(min = if (showWord) 0.dp else 36.dp)
             .padding(horizontal = 4.dp)
-            .semantics {
-                contentDescription = link.word
-                liveRegion = LiveRegionMode.Polite
-            }
-            .testTag(ShellTags.ConnectionReadout),
+            // R3 (topbar.tsx:408-416): the web has ONE status element. When the bar carries the persistent 1dp status node (below), that node is
+            // the one live region and this pill is its visual half only: no second text, no second announcement.
+            .testTag(ShellTags.ConnectionReadout)
+            .then(
+                if (announces) Modifier.semantics {
+                    contentDescription = link.word
+                    liveRegion = LiveRegionMode.Polite
+                } else Modifier.clearAndSetSemantics { },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.2.dp, Alignment.CenterHorizontally),
     ) {

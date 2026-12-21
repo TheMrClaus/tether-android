@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,8 @@ class TopbarStatusPlatformA11yTest {
         delegate.javaClass.methods.firstOrNull { it.name.startsWith("setSendRecurringAccessibilityEventsIntervalMillis") }?.invoke(delegate, 0L)
         val sink: (AccessibilityEvent) -> Boolean = { e -> events += AccessibilityEvent.obtain(e); true }
         delegate.javaClass.methods.first { it.name.startsWith("setOnSendAccessibilityEvent") }.invoke(delegate, sink)
+        // The delegate diffs against the semantics it last saw: one round trip primes it, so the first real change below is a plain diff.
+        link = LinkReadout.Connecting; settle(); link = LinkReadout.Connected; settle(); events.clear()
     }
 
     private fun platformInfo(): AccessibilityNodeInfo {
@@ -84,26 +87,37 @@ class TopbarStatusPlatformA11yTest {
         assertTrue("empty bounds $bounds", !bounds.isEmpty)
     }
 
-    @Test fun aLinkDropAndRecoveryAnnounceThroughThePoliteStatus() {
+    /** Every Compose node the provider reports (an id it answers null for is not in the platform tree) whose description is [word]. */
+    private fun platformNodesSaying(word: String): Int {
+        val ids = rule.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes().map { it.id }
+        val provider = view.accessibilityNodeProvider
+        return ids.count { provider.createAccessibilityNodeInfo(it)?.contentDescription?.toString() == word }
+    }
+
+    /** Content-changed events whose source is a polite live region of the platform tree: what TalkBack turns into a spoken announcement. */
+    private fun liveRegionEvents() = events.count { e ->
+        e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            view.accessibilityNodeProvider.createAccessibilityNodeInfo(virtualId(e.sourceNodeId()))?.liveRegion == View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    private fun change(to: LinkReadout, expectEvents: Int, why: String) {
+        events.clear(); link = to; settle()
+        assertEquals("$why: one live-region event", expectEvents, liveRegionEvents())
+        LinkReadout.entries.forEach { w -> assertEquals("$why: nodes saying ${w.word}", if (w == to) 1 else 0, platformNodesSaying(w.word)) }
+    }
+
+    /** R3 (topbar.tsx:408-416): ONE status element in every link state, one announcement per change, none while steady. */
+    @Test fun oneStatusNodeAndOneAnnouncementPerChange() {
         show(); settle()
-        // The platform's announcement trigger for a polite live region: a content-changed event whose source node is the live region.
-        fun announced(word: String) = events.filter { e ->
-            e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-                view.accessibilityNodeProvider.createAccessibilityNodeInfo(virtualId(e.sourceNodeId()))?.let {
-                    it.liveRegion == View.ACCESSIBILITY_LIVE_REGION_POLITE && it.contentDescription?.toString() == word
-                } == true
-        }
-
-        events.clear(); link = LinkReadout.Reconnecting; settle()
-        assertEquals("a drop announces the status", 1, announced(LinkReadout.Reconnecting.word).size)
-        assertEquals(LinkReadout.Reconnecting.word, platformInfo().contentDescription?.toString())
-
-        events.clear(); link = LinkReadout.Connected; settle()
-        assertEquals("a recovery announces the status", 1, announced("Secure link").size)
-        assertEquals("Secure link", platformInfo().contentDescription?.toString())
-
+        LinkReadout.entries.forEach { w -> assertEquals("steady Connected: nodes saying ${w.word}", if (w == LinkReadout.Connected) 1 else 0, platformNodesSaying(w.word)) }
+        change(LinkReadout.Reconnecting, 1, "drop")
+        change(LinkReadout.Connecting, 1, "Reconnecting to Connecting")
+        change(LinkReadout.Reconnecting, 1, "Connecting to Reconnecting")
         events.clear(); settle()
-        assertTrue("a steady link emits nothing", events.isEmpty())
+        assertEquals("steady down: no live-region event", 0, liveRegionEvents())
+        change(LinkReadout.Connected, 1, "recovery")
+        events.clear(); settle()
+        assertEquals("steady up: no live-region event", 0, liveRegionEvents())
     }
 
     private fun AccessibilityEvent.sourceNodeId(): Long =
