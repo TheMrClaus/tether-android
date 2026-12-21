@@ -6,7 +6,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -67,7 +66,6 @@ class TopbarPhoneSlotTest {
         show(wide = false, slot = true)
         rule.onNodeWithTag(ShellTags.ConnectionStatusHidden)
             .assertContentDescriptionEquals("Secure link")
-            .assertIsNotDisplayed()
     }
 
     @Test fun noHiddenStatusWhileThePillIsShown() {

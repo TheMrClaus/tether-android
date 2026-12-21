@@ -276,11 +276,14 @@ fun TetherTopbar(
             .testTag(ShellTags.Topbar),
         contentAlignment = Alignment.Center,
     ) {
-        // topbar.tsx:410 + topbar.module.css:551-559 (ta-la6c): a healthy link the pill yields to stays a visually hidden status.
-        if (state.link == LinkReadout.Connected && !(session == null && (wide || phoneSlot == null))) {
+        // topbar.tsx:408-416 + topbar.module.css:551-559 (ta-la6c, R2): the web's ONE persistent `role="status"`, visually clipped to 1px
+        // (not 0: a 0dp node never reaches the platform accessibility tree) while the pill yields to the session bar / page slot. It is always
+        // composed in that layout so a drop or recovery is a content-description change of an existing node (TalkBack announces it, polite),
+        // and it never changes otherwise.
+        if (!(session == null && (wide || phoneSlot == null))) {
             Box(
                 Modifier
-                    .size(0.dp)
+                    .size(1.dp)
                     .semantics {
                         contentDescription = state.link.word
                         liveRegion = LiveRegionMode.Polite
