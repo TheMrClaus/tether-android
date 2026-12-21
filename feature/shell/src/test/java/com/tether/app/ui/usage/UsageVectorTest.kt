@@ -11,6 +11,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,6 +25,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -91,6 +95,50 @@ class UsageVectorTest {
         advance()
         rule.onAllNodesWithTag(UsageTags.Table).assertCountEquals(1)
         rule.onAllNodesWithTag(UsageTags.Heatmap).assertCountEquals(0)
+    }
+
+    /** ta-ftsi (usage-dashboard.tsx:507-528): the composition strip is the series legend; the trend card has none of its own. */
+    @Test fun theTrendCardHasNoSeparateSeriesLegend() {
+        page()
+        listOf("Cache read", "Cache write", "Output", "Input").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        // the strip's own legend (label · total) is still there
+        rule.onAllNodesWithText("Cache read · ", substring = true).assertCountEquals(1)
+    }
+
+    /** ta-ftsi R2 B1 (usage-dashboard.module.css:255-258): on the phone all 24 hour columns and the 0/6/12/18 labels fit the panel, no sideways scroll. */
+    @Test fun theHeatmapShowsAll24HourColumnsWithoutScrollingOnThePhone() {
+        page()
+        rule.onNodeWithTag(UsageTags.tab(UsageTab.Heatmap)).performClick()
+        advance()
+        val grid = rule.onNodeWithTag(UsageTags.Heatmap).fetchSemanticsNode()
+        assertTrue("no sideways scroll", SemanticsActions.ScrollBy !in grid.config)
+        // each row (label + 24 equal columns) is laid out inside the panel's width; it was 480dp wide behind a scroll.
+        repeat(7) { row ->
+            val r = rule.onNodeWithTag(UsageTags.heatRow(row)).fetchSemanticsNode()
+            assertTrue("row $row ${r.size.width} within ${grid.size.width}", r.size.width <= grid.size.width)
+        }
+    }
+
+    /** ta-ftsi R2 B2 (module.css:158-161, :242): the spending-split legend is spread edge to edge with 2.4px row gaps, not left-packed with 12px gaps. */
+    @Test fun theCompositionLegendIsSpreadWithTightRows() {
+        page()
+        val legend = rule.onNodeWithTag(UsageTags.Legend).fetchSemanticsNode().boundsInRoot
+        val items = listOf("Cache read · ", "Cache write · ", "Output · ", "Input · ").map { rule.onAllNodesWithText(it, substring = true).onFirst().fetchSemanticsNode().boundsInRoot }
+        assertEquals("right edge of the legend is used", legend.right, items.maxOf { it.right }, 12f)
+        val rows = items.map { it.top }.distinct().sorted()
+        assertTrue("legend wraps to two rows here", rows.size == 2)
+        val h = items[0].height
+        assertTrue("row step ${rows[1] - rows[0]} vs item $h", rows[1] - rows[0] <= h + 2.4f * 2.625f + 3f)
+    }
+
+    /** ta-ftsi R3 (module.css:155-156): the composition strip is 10px tall and sits .35rem (5.6px) above its legend. */
+    @Test fun theCompositionStripIs10pxTallWith5p6pxToItsLegend() {
+        page()
+        val strip = rule.onNodeWithTag(UsageTags.Strip).fetchSemanticsNode().boundsInRoot
+        val legend = rule.onNodeWithTag(UsageTags.Legend).fetchSemanticsNode().boundsInRoot
+        val d = 2.625f
+        assertEquals("strip height", 10f * d, strip.height, 0.6f)
+        assertEquals("strip to legend gap", 5.6f * d, legend.top - strip.bottom, 0.6f)
     }
 
     @Test fun theLeadersLineNamesHarnessModelAgentAndProviderOnThePhone() {

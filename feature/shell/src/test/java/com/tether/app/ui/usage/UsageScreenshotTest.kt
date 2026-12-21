@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,7 @@ import org.robolectric.annotation.Config
  * - `inspector-limits-use-reset` (the telemetry Limits band's banked resets with "Use reset").
  */
 enum class UsageShot(val id: String) {
-    Page("usage-page"), Loading("usage-page-loading"), Error("usage-page-error"), Empty("usage-page-empty"),
+    Page("usage-page"), Heatmap("usage-page-heatmap"), Loading("usage-page-loading"), Error("usage-page-error"), Empty("usage-page-empty"),
     Accounts("usage-accounts"), RuntimeDeskLimits("runtime-desk-limits"), RuntimeDeskLimitsBar("runtime-desk-limits-bar"), CodexReset("usage-codex-reset"), ClaudeReset("usage-claude-reset"),
 }
 
@@ -70,11 +71,11 @@ fun ComposeContentTestRule.snapUsage(shot: UsageShot, skin: TetherSkin, size: Sc
         TetherTheme(choiceFor(skin)) {
             CompositionLocalProvider(LocalReducedMotion provides true, LocalUsageEnv provides UsageFixtures.env, LocalResetDialogsInline provides true) {
                 when (shot) {
-                    UsageShot.Page, UsageShot.Loading, UsageShot.Error, UsageShot.Empty -> {
+                    UsageShot.Page, UsageShot.Heatmap, UsageShot.Loading, UsageShot.Error, UsageShot.Empty -> {
                         val state = remember {
                             UsageDashboardState().apply {
                                 when (shot) {
-                                    UsageShot.Page -> onResult(range, UsageCall.Ok(UsageFixtures.analytics(), ORIGIN))
+                                    UsageShot.Page, UsageShot.Heatmap -> onResult(range, UsageCall.Ok(UsageFixtures.analytics(), ORIGIN))
                                     UsageShot.Error -> onResult(range, UsageCall.Failed(UsageFailure.Http(503, null)))
                                     UsageShot.Empty -> onResult(range, UsageCall.Ok(UsageFixtures.analytics(UsageFixtures.EMPTY_JSON), ORIGIN))
                                     else -> Unit
@@ -127,6 +128,10 @@ fun ComposeContentTestRule.snapUsage(shot: UsageShot, skin: TetherSkin, size: Sc
     accounts?.open()
     settle(100)
     when (shot) {
+        UsageShot.Heatmap -> {
+            onNodeWithTag(UsageTags.tab(UsageTab.Heatmap)).performClick()
+            settle(100)
+        }
         UsageShot.CodexReset -> onNodeWithTag(AccountsTags.UseCredit).performSemanticsAction(SemanticsActions.OnClick)
         UsageShot.ClaudeReset -> onNodeWithTag(AccountsTags.useGrant("g_1")).performSemanticsAction(SemanticsActions.OnClick)
         else -> Unit
@@ -150,7 +155,7 @@ class UsagePhoneScreenshotTest(private val shot: UsageShot, private val skin: Te
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = shots(UsageShot.entries)
+        fun params(): List<Array<Any>> = shots(UsageShot.entries.filter { it != UsageShot.Heatmap })
     }
 }
 
@@ -164,7 +169,7 @@ class UsageTabletScreenshotTest(private val shot: UsageShot, private val skin: T
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = shots(UsageShot.entries.filter { it != UsageShot.RuntimeDeskLimitsBar })
+        fun params(): List<Array<Any>> = shots(UsageShot.entries.filter { it != UsageShot.RuntimeDeskLimitsBar && it != UsageShot.Heatmap })
     }
 }
 
@@ -175,6 +180,21 @@ class UsagePageFullPhoneScreenshotTest(private val skin: TetherSkin) {
     @get:Rule val rule = createComposeRule()
 
     @Test fun usage() = rule.snapUsage(UsageShot.Page, skin, ScreenSize.Phone, name = "usage-page-full")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
+/** ta-ftsi: the Heatmap tab at phone width (drawn tall: the tab sits below the trend card). */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h5000dp-420dpi")
+class UsageHeatmapPhoneScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapUsage(UsageShot.Heatmap, skin, ScreenSize.Phone)
 
     companion object {
         @JvmStatic

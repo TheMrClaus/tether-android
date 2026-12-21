@@ -318,7 +318,7 @@ fun TetherTopbar(
                 // topbar.tsx:383 + topbar.module.css:539-541: the slot sits right after the brand (the actions' own margin takes
                 // the space after it); it keeps its size, the brand yields first. ta-bah1.
                 if (!wide && session == null && phoneSlot != null) {
-                    Box(Modifier.padding(start = 4.dp).testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot() }
+                    Box(Modifier.padding(start = 2.8.dp).testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot() }
                 }
             }
             if (wide) {
