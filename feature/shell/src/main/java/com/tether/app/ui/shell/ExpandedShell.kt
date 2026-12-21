@@ -116,7 +116,7 @@ fun ExpandedShell(
 
     val browserDock = remember { BrowserDock() }
     // browser-pane.module.css :57-66: the pane's Full screen covers the whole window, over the top bar.
-    val browserFullscreen = remember { BrowserFullscreen() }
+    val browserFullscreen = LocalBrowserFullscreen.current ?: remember { BrowserFullscreen() }
     BoxWithConstraints(modifier.fillMaxSize().testTag(ShellTags.Shell)) {
         val viewport = maxWidth.value.roundToInt()
         // From 80rem the open browser pane is the shell's last column (globals.css `.is-browser-open`); below it the chat draws the overlay.

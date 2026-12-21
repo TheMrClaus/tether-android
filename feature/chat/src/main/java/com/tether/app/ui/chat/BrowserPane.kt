@@ -298,11 +298,13 @@ fun BrowserPaneHost(
             if (openState?.close === close) openState.close = null
         }
     }
+    // ta-ncrz: with a shell-level session the channel outlives this host (a shell switch), and is released when the pane closes.
+    val paneSession = LocalBrowserPaneSession.current
     key(sessionId) {
-        val channel = remember(opener) { BrowserChannel(opener, sessionId) }
+        val channel = remember(opener) { paneSession?.channelFor(opener, sessionId) ?: BrowserChannel(opener, sessionId) }
         DisposableEffect(channel) {
             channel.connect()
-            onDispose { channel.dispose() }
+            onDispose { if (paneSession == null) channel.dispose() }
         }
         val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         if (windowWidth < BrowserPhoneMax && !docked) {
@@ -338,7 +340,7 @@ fun BrowserPaneHost(
                 DisposableEffect(fullscreen, movable) {
                     onDispose {
                         if (fullscreen.pane === movable) fullscreen.pane = null
-                        fullscreen.maximized = false
+                        if (paneSession == null) fullscreen.maximized = false
                     }
                 }
             }

@@ -991,6 +991,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         // dashboard.tsx:1446: the rail belongs to Sessions (and Scheduled); the Overview is full width.
         val showRail = (view == DashboardView.Sessions || view == DashboardView.Scheduled) && !usageOpen
         CompositionLocalProvider(com.tether.app.ui.shell.LocalShellFreshness provides shellFreshness, com.tether.app.ui.chat.LocalBrowserOpenState provides browserOpenState) {
+        // ta-ncrz: the pane's flag, Full screen and channel sit above the shell switch, so crossing the expanded breakpoint keeps them.
+        com.tether.app.ui.chat.ProvideBrowserPaneSession(session?.id) {
         if (layout == TetherLayoutClass.Expanded) {
             ExpandedShell(
                 state = shell,
@@ -1039,6 +1041,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     )
                 },
             )
+        }
         }
         }
 

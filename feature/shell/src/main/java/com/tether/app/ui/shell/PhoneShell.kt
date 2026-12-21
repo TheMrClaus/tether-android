@@ -224,9 +224,9 @@ fun PhoneShell(
     val glassPalette = LocalLiquidGlassPalette.current
     val lensRegistry = rememberLiquidGlassLensRegistry()
     // Owner 12-19: the browser pane's flag lives here so the session `⋯` menu's Browser row and the chat share it.
-    val browserControl = androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserPaneControl() }
+    val browserControl = com.tether.app.ui.chat.LocalBrowserPaneControl.current ?: androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserPaneControl() }
     // browser-pane.module.css :57-66: from 33rem the pane is an overlay (no Dialog) and its Full screen fills the whole window, over the bar.
-    val browserFullscreen = androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserFullscreen() }
+    val browserFullscreen = com.tether.app.ui.chat.LocalBrowserFullscreen.current ?: androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserFullscreen() }
 
     Box(modifier.fillMaxSize().background(glassPalette.ground).testTag(ShellTags.Shell)) {
         // ta-1jj7 (owner-directed design): the open drawer is an opaque full-window panel, so the topbar and
