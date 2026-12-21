@@ -148,13 +148,13 @@ class WorkspaceHeaderRowTest(
 
     private fun dialOn(): Boolean = rule.onAllNodesWithTag(ShellTags.Dial).fetchSemanticsNodes().size == 2
 
-    /** The harness header's cluster right edge: the last key on the bar (Pin while it is there, else the "Session links" key). */
+    /** The harness header's cluster right edge: the "Session links" key, the cluster's last key as on the web (workspace-header.tsx:168-171). */
     private fun clusterRight(): Float {
         val top = refTop
-        return listOf(ShellTags.PinKey, ShellTags.LinksKey).flatMap { tag -> rule.onAllNodesWithTag(tag).fetchSemanticsNodes().filter { it.boundsInRoot.top < top } }.maxOf { it.boundsInRoot.right }
+        return rule.onAllNodesWithTag(ShellTags.LinksKey).fetchSemanticsNodes().filter { it.boundsInRoot.top < top }.maxOf { it.boundsInRoot.right }
     }
 
-    private fun refClusterRight(): Float = ref(ShellTags.PinKey).right
+    private fun refClusterRight(): Float = ref(ShellTags.LinksKey).right
 
     private fun expectedClusterLeft(): Float {
         val clusterW = clusterRight() - clusterLeft()

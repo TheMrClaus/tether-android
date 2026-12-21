@@ -2,16 +2,12 @@ package com.tether.app.ui.shell
 
 import android.view.View
 import androidx.compose.ui.platform.LocalView
-import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocusable
@@ -20,11 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import com.tether.app.protocol.helpers.RestartEngineUi
 import com.tether.app.ui.theme.TetherSkin
@@ -48,6 +40,7 @@ class TabletRestartRowTest {
     @get:Rule val rule = createComposeRule()
 
     private val events = mutableListOf<String>()
+    private val menuOpenAt = mutableMapOf<String, Boolean>()
     private lateinit var state: PhoneShellState
     private var composeHost: View? = null
 
@@ -55,7 +48,7 @@ class TabletRestartRowTest {
         state = PhoneShellState(linksOpen = true)
         rule.setContent {
             composeHost = LocalView.current
-            ExpandedShellUnderTest(TetherSkin.Studio, state, ExpandedFixtures.idle, restart = restart, onEvent = { events += it }, onMenuOpen = { events += "menu-open" })
+            ExpandedShellUnderTest(TetherSkin.Studio, state, ExpandedFixtures.idle, restart = restart, onEvent = { events += it; menuOpenAt[it] = state.linksOpen }, onMenuOpen = { events += "menu-open" })
         }
         rule.waitForIdle()
     }
@@ -66,6 +59,14 @@ class TabletRestartRowTest {
         rule.waitForIdle()
         assertTrue("the host opens the confirm panel: $events", "restart" in events)
         assertTrue("the menu closes first", !state.linksOpen)
+    }
+
+    /** The press dismisses the menu, THEN hands over to the confirm panel (workspace-header.tsx:182-201). */
+    @Test fun anEnabledRowClosesTheMenuBeforeItOpensThePanel() {
+        show(RestartEngineUi.MenuRow(true, ""))
+        rule.onNodeWithTag(ShellTags.RestartRow).performClick()
+        rule.waitForIdle()
+        assertEquals("the menu was already closed when Restart reached the host", false, menuOpenAt["restart"])
     }
 
     @Test fun aBlockedRowShowsItsLineStaysAndDoesNothing() {

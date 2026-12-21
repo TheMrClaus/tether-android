@@ -298,6 +298,8 @@ fun WorkspaceHeader(
                         showLabel = expanded && step < HeaderFit.STEP_TELEMETRY_WORDLESS,
                     ),
                 )
+                // workspace-header.tsx:168-171: gauge, dial, Pin, then the Session links key LAST.
+                if (expanded && step < HeaderFit.STEP_PIN_IN_MENU) PinKey(session.pinned, actions.onTogglePinned)
                 ChromeIconKey(
                     onClick = onToggleLinks,
                     icon = TetherIcons.Ellipsis,
@@ -309,7 +311,6 @@ fun WorkspaceHeader(
                     iconSize = 18.dp,
                     modifier = (if (linksFocus != null) Modifier.focusRequester(linksFocus) else Modifier).testTag(ShellTags.LinksKey),
                 )
-                if (expanded && step < HeaderFit.STEP_PIN_IN_MENU) PinKey(session.pinned, actions.onTogglePinned)
             }
         },
     )

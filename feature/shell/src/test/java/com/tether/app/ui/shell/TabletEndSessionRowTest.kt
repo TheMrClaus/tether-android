@@ -28,6 +28,8 @@ import org.robolectric.annotation.Config
 class TabletEndSessionRowTest {
     @get:Rule val rule = createComposeRule()
     private val events = mutableListOf<String>()
+    /** Whether the links menu was still open at the instant each event reached the host (the order check). */
+    private val menuOpenAt = mutableMapOf<String, Boolean>()
     private lateinit var state: PhoneShellState
 
     private fun show(open: Boolean, session: AgentSession = ExpandedFixtures.idle, restart: Boolean = false, handover: Boolean = false) {
@@ -37,7 +39,7 @@ class TabletEndSessionRowTest {
                 TetherSkin.Studio, state, session,
                 restart = if (restart) RestartEngineUi.MenuRow(true, "No turn or background work running.") else null,
                 handover = if (handover) Handover.MenuState.Enabled else null,
-                onEvent = { events += it },
+                onEvent = { events += it; menuOpenAt[it] = state.linksOpen },
             )
         }
         rule.waitForIdle()
@@ -69,6 +71,14 @@ class TabletEndSessionRowTest {
         rule.waitForIdle()
         assertEquals(listOf("end"), events.filter { it == "end" })
         assertTrue("the menu is dismissed", !state.linksOpen)
+    }
+
+    /** The press dismisses the menu, THEN ends (workspace-header.tsx:249-261 closes the popover before the confirm path opens). */
+    @Test fun aPressClosesTheMenuBeforeItEnds() {
+        show(open = true)
+        rule.onNodeWithTag(ShellTags.EndSessionKey).performClick()
+        rule.waitForIdle()
+        assertEquals("the menu was already closed when End reached the host", false, menuOpenAt["end"])
     }
 
     @Test fun anExitedSessionsRowIsDisabledAndDoesNothing() {

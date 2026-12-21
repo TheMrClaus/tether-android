@@ -167,9 +167,9 @@ private fun ComposeContentTestRule.mount(fontScale: Float, session: AgentSession
 /** The cluster's left edge: the dial's when it is on the bar, otherwise the gauge's (the next child). */
 private fun ComposeContentTestRule.clusterLeftReference(): Float = boundsOf(ShellTags.Dial, reference = true).left
 
-/** The cluster's right edge: the last key on the bar (Pin while it is there, else the "Session links" key). */
+/** The cluster's right edge: the "Session links" key, the cluster's last key as on the web (workspace-header.tsx:168-171). */
 private fun ComposeContentTestRule.clusterRight(reference: Boolean = false): Float =
-    listOf(ShellTags.PinKey, ShellTags.LinksKey).flatMap { nodes(it, reference) }.maxOf { it.boundsInRoot.right }
+    nodes(ShellTags.LinksKey, reference).maxOf { it.boundsInRoot.right }
 
 private fun ComposeContentTestRule.clusterLeft(): Float =
     if (count(ShellTags.Dial) > 0) boundsOf(ShellTags.Dial).left
@@ -773,7 +773,9 @@ class HeaderMinTitleTest(
         c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 0, false, 93, 39),
             // Table C: the golden fixtures (ExpandedFixtures.idle, ready): shell-expanded-idle w768 (496), browser-docked 1280 (488) and 1440 (600); studio-w768-font-1.3x ("Approval fixture", waiting).
             c("Summarize the README", 768, 272f, "ready", false, 0, true, 32, 27),
-            c("Summarize the README", 488, 0f, "ready", false, 0, true, 24, 27),
+            // browser-docked 1280 (488): with the End key off the bar the dialled cluster clears the identity floor, so the title sits at the floor, 24 dp, and the
+            // cell now runs the full drawn-title checks (the "S…" drawn whole inside the box). 24 is this cell's measured floor; the 27 of the wider cells is not derived here (receipt, Open items).
+            c("Summarize the README", 488, 0f, "ready", false, 0, true, 24, 24),
             c("Summarize the README", 600, 0f, "ready", false, 0, true, 136, 27),
             c("Approval fixture", 768, 272f, "waiting", false, 0, false, 82, 31, 1.3f),
         )
