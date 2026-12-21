@@ -180,17 +180,14 @@ internal const val LRI = '\u2066'
 internal const val FSI = '\u2068'
 internal const val PDI = '\u2069'
 
-/** Round 7: the marker a path with a `.` or `..` segment carries. */
-internal const val RELATIVE_MARKER = " (contains relative segments (..))"
-
 /**
  * A server path as the card SHOWS it (never as it is granted: the grant carries the raw path).
  * - Escaped BY CATEGORY (L-C, round 7): every code point that could hide, reorder, fake a space, fake
  *   the quotes or fake the elision mark is written out as a visible `\uXXXX` (`\u{XXXXX}` above
  *   the BMP), see [needsEscape]; so is the backslash itself, so an escape cannot be faked. A
  *   combining mark is escaped from the third in a row, and every enclosing mark: see [escapeTokens].
- * - Never cut, like the web's `<code>{path}</code>`: every code point of the path is shown; a path with a
- *   `.` or `..` segment also says so: [RELATIVE_MARKER]. Nothing limits it here: the reducer already holds
+ * - Never cut, like the web's `<code>{path}</code>` (chat-view.tsx:1292/:1303 at v0.2.39): every code point of the path is shown, a path with a
+ *   `.` or `..` segment as it is (no app-only note, ta-coik.77). Nothing limits it here: the reducer already holds
  *   a path to 4096 code points and a list to 64 paths (the web enforces the same), and every row is shown.
  * - Quoted with curly quotes (always escaped inside), and isolated LRI…PDI, so a path cannot pose as
  *   part of the sentence ("/x; no network access", `/fake”; network access; read “/y`) nor let RTL
@@ -205,12 +202,10 @@ internal const val GRANT_CHUNK_CHARS = 1_200
  * [displayPath] in pieces, so a row of 36,000 escaped characters (4096 tag characters) is laid out a
  * piece at a time, only as it scrolls into view. Every piece is cut at an escape boundary and is its own
  * balanced LRI…PDI island (a right-to-left letter at the start of a piece cannot flip it); the pieces
- * hold exactly the text of [displayPath] (quotes, escapes, "…") and a relative path's [RELATIVE_MARKER]
- * ends the last one. With [chunk] = Int.MAX_VALUE the one piece is [displayPath] itself.
+ * hold exactly the text of [displayPath] (quotes, escapes, "…"). With [chunk] = Int.MAX_VALUE the one piece is [displayPath] itself.
  */
 internal fun displayPathChunks(path: String, chunk: Int = GRANT_CHUNK_CHARS): List<String> {
     val cps = path.codePoints().toArray()
-    val relative = hasRelativeSegment(path)
     val body = ArrayList<String>(cps.size + 2)
     body += "“"
     body += escapeTokens(cps, 0, cps.size)
@@ -225,7 +220,7 @@ internal fun displayPathChunks(path: String, chunk: Int = GRANT_CHUNK_CHARS): Li
         sb.append(t)
     }
     pieces += sb.toString()
-    return pieces.mapIndexed { i, piece -> "$LRI$piece$PDI" + if (relative && i == pieces.lastIndex) RELATIVE_MARKER else "" }
+    return pieces.map { piece -> "$LRI$piece$PDI" }
 }
 
 /**
@@ -283,20 +278,6 @@ private fun headOf(tokens: Array<String>, budget: Int): String {
     }
     return out.toString()
 }
-
-/**
- * A `.` or `..` segment, with `/` or `\` as the separator. Windows reads more as the same thing: a
- * segment of dots (and trailing spaces) such as `...` or `.. `, whose trailing dots and spaces the
- * file system drops, and a drive-relative `C:..` / `C:.`.
- */
-internal fun hasRelativeSegment(path: String): Boolean = path.split('/', '\\').any(::isRelativeSegment)
-
-private fun isRelativeSegment(segment: String): Boolean {
-    val body = if (segment.length >= 2 && segment[1] == ':' && segment[0].let { it in 'a'..'z' || it in 'A'..'Z' }) segment.substring(2) else segment
-    val trimmed = body.trimEnd(' ')
-    return trimmed.isNotEmpty() && trimmed.all { it == '.' }
-}
-
 
 private const val HEX = "0123456789ABCDEF"
 

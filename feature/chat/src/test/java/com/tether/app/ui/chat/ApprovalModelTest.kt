@@ -288,16 +288,16 @@ class ApprovalModelTest {
     /** A shown PATH is an LRI island. */
     private fun isoPath(s: String) = "$LRI$s$PDI"
 
-    @Test fun aPathWithRelativeSegmentsIsShownWholeAndMarked() {
+    @Test fun aPathWithRelativeSegmentsIsShownWholeAndAsIs() {
         // Round 7: elided, this would read as a deep directory under /work/proj/src.
         val path = "/work/proj/src/" + "d/".repeat(23) + "../".repeat(26) + "home/op/.ssh/authorized_keys"
         val shown = displayPath(path)
         assertTrue(shown, !shown.contains("…"))
         assertTrue(shown, shown.contains("../".repeat(26) + "home/op/.ssh/authorized_keys"))
-        assertTrue(shown, shown.endsWith(RELATIVE_MARKER))
-        assertTrue(displayPath("./x").endsWith(RELATIVE_MARKER))
-        assertTrue(displayPath("a\\..\\b").endsWith(RELATIVE_MARKER))
-        assertTrue(!displayPath("/a/..b/c.d/.e").endsWith(RELATIVE_MARKER)) // not a . or .. segment
+        // ta-coik.77: the web shows `<code>{path}</code>` as is (chat-view.tsx:1292/:1303 at v0.2.39): no app-only note after the path.
+        assertEquals(isoPath("“$path”"), shown)
+        assertEquals(isoPath("“./x”"), displayPath("./x"))
+        assertTrue(!displayPath("/a/../b").contains("relative segments"))
     }
 
     @Test fun roundSevenEscapeClasses() {
@@ -324,7 +324,7 @@ class ApprovalModelTest {
         val cwd = "/w/" + "d".repeat(4_000) + "/../.."
         val shown = displayPath(cwd)
         // A relative path is never cut: the whole directory and its tail are shown.
-        assertEquals(isoPath("“$cwd”") + RELATIVE_MARKER, shown)
+        assertEquals(isoPath("“$cwd”"), shown)
     }
 
     @Test fun contextTextIsEscapedFirstThenCutWithARealEllipsis() {
@@ -402,21 +402,20 @@ class ApprovalModelTest {
             assertEquals(listOf(whole), displayPathChunks(path, Int.MAX_VALUE))
             val pieces = displayPathChunks(path)
             // Strip each piece's own island marks and the relative marker: the concatenation is the whole.
-            val body = pieces.joinToString("") { it.removePrefix("$LRI").removeSuffix(RELATIVE_MARKER).removeSuffix("$PDI") }
-            assertEquals(whole.removePrefix("$LRI").removeSuffix(RELATIVE_MARKER).removeSuffix("$PDI"), body)
+            val body = pieces.joinToString("") { it.removePrefix("$LRI").removeSuffix("$PDI") }
+            assertEquals(whole.removePrefix("$LRI").removeSuffix("$PDI"), body)
             // Each piece is its own balanced island, cut at an escape boundary, within the bound.
             for (p in pieces) {
-                assertTrue(p.startsWith("$LRI") && (p.endsWith("$PDI") || p.endsWith("$PDI$RELATIVE_MARKER")))
-                assertTrue(p.length <= GRANT_CHUNK_CHARS + 2 + RELATIVE_MARKER.length + 12)
+                assertTrue(p.startsWith("$LRI") && p.endsWith("$PDI"))
+                assertTrue(p.length <= GRANT_CHUNK_CHARS + 2 + 12)
             }
-            if (hasRelativeSegment(path)) assertTrue(pieces.last().endsWith(RELATIVE_MARKER))
         }
         assertEquals(1, displayPathChunks("/srv/data/file-1").size)
         assertTrue(displayPathChunks("/" + tag.repeat(4_000)).size > 25) // plain: whole too, ~36k characters
         assertTrue(displayPathChunks("/p/../" + tag.repeat(4_000)).size > 25) // relative: whole, ~36k characters
         // No escape is split across pieces: strip the islands, quotes, marker and the head, only whole escapes are left.
         for (p in displayPathChunks("/p/../" + tag.repeat(4_000))) {
-            val left = p.removePrefix("$LRI").removeSuffix(RELATIVE_MARKER).removeSuffix("$PDI").replace("“", "").replace("”", "").replace("/p/../", "")
+            val left = p.removePrefix("$LRI").removeSuffix("$PDI").replace("“", "").replace("”", "").replace("/p/../", "")
             assertTrue(p, left.replace("\\u{E0041}", "").isEmpty())
         }
     }
@@ -429,7 +428,7 @@ class ApprovalModelTest {
 
     @Test fun aRelativePathIsNeverCutHoweverLong() {
         val path = "../" + "a".repeat(4_000) + "/../etc"
-        assertEquals(isoPath("“$path”") + RELATIVE_MARKER, displayPath(path))
+        assertEquals(isoPath("“$path”"), displayPath(path))
     }
 
     @Test fun everyChoiceIsOfferedWhateverThePaths() {
@@ -507,12 +506,12 @@ class ApprovalModelTest {
         assertEquals('\u2066', LRI)
     }
 
-    @Test fun windowsRelativeFormsCountAsRelative() {
+    @Test fun windowsRelativeFormsAreShownAsIsToo() {
         for (p in listOf("C:..", "C:..\\x", "d:.\\x", "/a/.../b", "/a/.. /b", "..\\x", "/a/c:../b")) {
-            assertTrue(p, hasRelativeSegment(p))
-            assertTrue(p, displayPath(p).endsWith(RELATIVE_MARKER))
+            val shown = displayPath(p)
+            assertTrue(p, shown.startsWith("$LRI“") && shown.endsWith("”$PDI"))
+            assertTrue(p, !shown.contains("relative segments"))
         }
-        for (p in listOf("/a/..b/c.d", "C:\\x", "C:/dir", "/a/b..c", "/a/.hidden", "/a/b.", "/a/ ..x")) assertTrue(p, !hasRelativeSegment(p))
     }
 
     @Test fun displayLineEscapesThenCutsWithNoIsolate() {

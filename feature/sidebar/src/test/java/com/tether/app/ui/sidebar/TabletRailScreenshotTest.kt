@@ -135,6 +135,22 @@ class SidebarRailFocusScreenshotTest(private val skin: TetherSkin) {
         )
     }
 
+    /** ta-dd0j: keyboard focus on the header toggle = the 2px violet ring at -2px (studio.css:1647 at v0.2.39, radius per :1718). */
+    @Test fun toggle() {
+        var input: androidx.compose.ui.input.InputModeManager? = null
+        rule.setContent {
+            input = androidx.compose.ui.platform.LocalInputModeManager.current
+            SidebarUnderTest(skin, sidebarState(SidebarShot.Groups), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Groups), SidebarActions(onCollapse = {}), railWidth = 360.dp)
+        }
+        rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        rule.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasTestTag(SidebarTags.workspaceCount(SidebarFixtures.APP))), useUnmergedTree = true).requestFocus()
+        rule.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/sidebar-rail-focus-toggle/${skin.id}-tablet.png",
+            roborazziOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f).let { RoborazziOptions(compareOptions = it) },
+        )
+    }
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
