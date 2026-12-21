@@ -348,7 +348,9 @@ object SidebarOrder {
 
     /**
      * Handover chains UNION name-sequence groups over ONE block's rows. A lone ungrouped row is not a group. Unit order inside a
-     * group: heads with `handedOffTo` set last, then n desc, then head recency desc, then key ascending (UTF-16 code units).
+     * group (web GH #347, owner ruling "Newest leads"): heads with `handedOffTo` set last, then head recency desc (`lastMessageAt ?: updatedAt`),
+     * then n desc, then key ascending (UTF-16 code units). The most recently active unit leads, so a live session is never folded behind an
+     * older or ended one that merely shares its name base; a handover chain keeps its own internal order (a unit's head is its chain head).
      */
     fun sidebarGroups(entries: List<JsValue>, nameOf: (JsValue) -> String? = ::nameField): List<SidebarGroup> {
         val chains = handoverChains(entries)
@@ -384,8 +386,8 @@ object SidebarOrder {
                 val bOut = if (truthy(b.head["live"]["handedOffTo"])) 1.0 else 0.0
                 sortSign(
                     orNumber(aOut - bOut) {
-                        orNumber((b.parsed?.n ?: 0).toDouble() - (a.parsed?.n ?: 0).toDouble()) {
-                            orNumber(headRecency(b.head) - headRecency(a.head)) {
+                        orNumber(headRecency(b.head) - headRecency(a.head)) {
+                            orNumber((b.parsed?.n ?: 0).toDouble() - (a.parsed?.n ?: 0).toDouble()) {
                                 a.head.let { rowKey(it)!! }.compareTo(rowKey(b.head)!!).toDouble()
                             }
                         }

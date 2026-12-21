@@ -57,3 +57,9 @@ re-exported from a clean clone of that sha (`scripts/export-parity-corpus.mjs --
 stays at `19c56e25`. `events.ts` sha256 `2dd72bbe969d4ee6c0b0b98469d31e612fc3e980bb3839801a01f827796e0f1f`. New reducer cases `queued-message-deferred-then-delivered`
 and `queued-message-deferred-not-run` (75 files); every other reducer and helper file is byte-identical to the `83ac0ea5` export. The `reduceEvent` label set is 79
 (adds `queued_message_deferred`). `core/reducer/src/test/resources/r1-fold/*` regenerated from the same tree: byte-identical.
+
+ta-2g74 (web GH #347 "Newest leads"): `helpers/sidebar-order.json` alone re-vendored from tether `c06d0904` (v193; a clean clone's `scripts/export-parity-corpus.mjs --out`,
+then `sync-corpus.sh <clone> - - -`, and every file but this one put back, the #292 precedent). It adds four cases (`sidebarGroups` x2 `newestLeadsRecencyOverN` and
+`newestLeadsIssue347`, plus that second set's `placeGroupMembers` and `foldHandoverChains` projections); no existing case output changed, every reducer file and
+`reference/events.ts` are byte-identical at `c06d0904`. Its `corpus-manifest.json` entry (bytes, cases, sha256) and `totalBytes` are updated; the manifest's
+`tetherSha`/`protocolVersion` (134f24ae / 192) and the rest of the corpus stay, so `REDUCER_VERSION` and local checkpoints are untouched (the fold did not change).

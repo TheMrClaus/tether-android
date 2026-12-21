@@ -220,6 +220,27 @@ class SidebarGroupsTest {
         assertEquals(listOf("B", "a", "b"), keys(listOf(c[0].head) + c[0].older)) // "B" < "a" in UTF-16 code units
     }
 
+    // GH #347 newest leads (web tests/sidebar-groups.test.mjs:77-95)
+    @Test fun newestLeadsRecencyOutranksNAndNOnlyBreaksARecencyTie() {
+        val g = SidebarOrder.sidebarGroups(listOf(row("a", "m 1", updatedAt = 1.0), row("b", "m 3", updatedAt = 2.0), row("c", "m 2", lastMessageAt = 9.0)))
+        assertEquals(listOf(Shape("c", listOf("b", "a"), true, "c")), shape(g))
+        val tie = SidebarOrder.sidebarGroups(listOf(row("a", "m 1", updatedAt = 5.0), row("b", "m 3", updatedAt = 5.0), row("c", "m 2", updatedAt = 5.0)))
+        assertEquals(listOf(Shape("b", listOf("c", "a"), true, "b")), shape(tie))
+    }
+
+    @Test fun newestLeadsALiveSessionReusingAHandedOffNameIsNeverFoldedBehindTheOlderChain() {
+        val raw = listOf(
+            row("bn0", "Tether backlog 157", lastMessageAt = 300.0),
+            row("dEB", "Tether backlog 158", "M4d", lastMessageAt = 200.0),
+            row("M4d", "Tether backlog 157", lastMessageAt = 100.0, handedOffTo = "LdEB"),
+        )
+        val g = SidebarOrder.sidebarGroups(raw)
+        assertEquals(1, g.size)
+        assertEquals("bn0", keys(listOf(g[0].head)).single())
+        assertEquals(listOf("dEB", "M4d"), keys(g[0].older)) // the real chain keeps its internal order
+        assertEquals(listOf("bn0"), render(raw).rows)
+    }
+
     // ---- membership ----
     @Test fun headNameOnlyKeysTheUnit() {
         val g = shape(SidebarOrder.sidebarGroups(listOf(row("o", "bar 1"), row("h", "foo 5", "o"), row("f", "foo 2"), row("b", "bar 2"))))
@@ -352,10 +373,13 @@ class SidebarGroupsTest {
         val folded = SidebarOrder.foldHandoverChains(rows, groups.map { it.asChain() })
         val multi = groups.filter { it.multiUnit }.map { keys(listOf(it.head)).single() }.toSet()
         assertEquals(1 * day, SidebarOrder.bandRecencyOf(head, multi, folded.olderByHeadKey)!!, 0.0) // head-only, NOT 90 * day
-        val a = row("a", "m 9", updatedAt = 1 * day)
-        val b = row("b", "m 2", updatedAt = 90 * day)
+        // GH #347 newest leads: a newer handed-off unit sorts last, so head = a (older than its member); the band is still the max over members.
+        val a = row("a", "m 1", updatedAt = 1 * day)
+        val b = row("b", "m 2", updatedAt = 90 * day, handedOffTo = "Lz")
         val g2 = SidebarOrder.sidebarGroups(listOf(a, b))
         val f2 = SidebarOrder.foldHandoverChains(listOf(a, b), g2.map { it.asChain() })
+        assertEquals("a", keys(listOf(g2[0].head)).single())
+        assertEquals(true, g2[0].multiUnit)
         assertEquals(90 * day, SidebarOrder.bandRecencyOf(a, g2.filter { it.multiUnit }.map { keys(listOf(it.head)).single() }.toSet(), f2.olderByHeadKey)!!, 0.0)
     }
 
