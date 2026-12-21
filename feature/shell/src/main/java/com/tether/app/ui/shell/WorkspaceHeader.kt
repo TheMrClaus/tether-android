@@ -786,13 +786,13 @@ internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngine
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val inert = !state.enabled
+    // One accessibility node for the row (workspace-header.tsx:184-197: one button, aria-disabled, aria-describedby -> the
+    // line): the clickable sits on the whole column (button role, disabled and no click action when blocked, name + the line
+    // read in one stop); the press fill and focus ring are drawn on the inner button box from the same interaction source.
     Column(
         Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                if (inert) disabled()
-            }
+            .clickable(interaction, indication = null, enabled = !inert, role = Role.Button, onClick = onOpen)
             .testTag(ShellTags.RestartRow),
     ) {
         Row(
@@ -801,7 +801,6 @@ internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngine
                 .heightIn(min = 44.dp)
                 .focusRing(focused, shape, t.violet)
                 .cssSurface(shape, if (pressed && !inert) t.graphiteRaised else Color.Transparent)
-                .clickable(interaction, indication = null, role = Role.Button) { if (!inert) onOpen() }
                 .padding(horizontal = t.css.spaceSm)
                 .testTag(ShellTags.RestartButton),
             verticalAlignment = Alignment.CenterVertically,

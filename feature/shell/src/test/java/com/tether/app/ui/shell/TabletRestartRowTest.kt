@@ -1,6 +1,16 @@
 package com.tether.app.ui.shell
 
+import android.view.View
+import androidx.compose.ui.platform.LocalView
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -29,10 +39,12 @@ class TabletRestartRowTest {
 
     private val events = mutableListOf<String>()
     private lateinit var state: PhoneShellState
+    private var composeHost: View? = null
 
     private fun show(restart: RestartEngineUi.MenuRow?) {
         state = PhoneShellState(linksOpen = true)
         rule.setContent {
+            composeHost = LocalView.current
             ExpandedShellUnderTest(TetherSkin.Studio, state, ExpandedFixtures.idle, restart = restart, onEvent = { events += it }, onMenuOpen = { events += "menu-open" })
         }
         rule.waitForIdle()
@@ -72,5 +84,40 @@ class TabletRestartRowTest {
     @Test fun openingTheMenuRunsTheDryRunCheckOnce() {
         show(RestartEngineUi.MenuRow(true, ""))
         assertEquals(1, events.count { it == "menu-open" })
+    }
+
+    // R3 (workspace-header.tsx:184-197): ONE node for the row, in the semantics trees and in the PLATFORM accessibility tree.
+    private fun rowNodes(useUnmerged: Boolean) = rule.onAllNodes(hasTestTag(ShellTags.RestartRow) or hasAnyAncestor(hasTestTag(ShellTags.RestartRow)), useUnmergedTree = useUnmerged).fetchSemanticsNodes()
+
+    private fun rowStops(useUnmerged: Boolean) = rowNodes(useUnmerged).filter { it.config.getOrNull(SemanticsProperties.Role) != null }
+
+    /** The platform AccessibilityNodeInfo of every merged-tree node the row exposes (the provider is what TalkBack walks). */
+    private fun platformRow(): List<AccessibilityNodeInfo> {
+        val provider = composeHost!!.accessibilityNodeProvider
+        return rowNodes(false).map { provider.createAccessibilityNodeInfo(it.id)!! }
+    }
+
+    @Test fun theRowIsOneAccessibilityNodeThatReadsBothTexts() {
+        val line = "Checking whether this session can restart..."
+        show(RestartEngineUi.MenuRow(false, line))
+        assertEquals("one button-role node in the merged tree", 1, rowStops(false).size)
+        assertEquals("one button-role node in the unmerged tree", 1, rowStops(true).size)
+        val row = platformRow()
+        assertEquals("one platform node for the row: ${row.map { it.text }}", 1, row.size)
+        assertTrue("blocked is disabled", !row.single().isEnabled)
+        assertTrue("blocked has no click action", row.single().actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK })
+        val cfg = rule.onNodeWithTag(ShellTags.RestartRow).fetchSemanticsNode().config
+        assertEquals(Role.Button, cfg.getOrNull(SemanticsProperties.Role))
+        val read = cfg.getOrNull(SemanticsProperties.Text)!!.map { it.text }
+        assertEquals("one merged node reads the label and the reason", listOf(RestartEngineUi.RESTART_ROW_LABEL, line), read)
+        assertTrue(cfg.getOrNull(SemanticsProperties.Disabled) != null)
+    }
+
+    @Test fun anEnabledRowIsOneNodeWithAClickAction() {
+        show(RestartEngineUi.MenuRow(true, "No turn or background work running."))
+        assertEquals(1, rowStops(true).size)
+        val row = platformRow().single()
+        assertTrue(row.isEnabled)
+        assertTrue(row.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK })
     }
 }
