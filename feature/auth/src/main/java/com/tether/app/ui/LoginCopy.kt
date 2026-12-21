@@ -77,6 +77,13 @@ fun serverText(text: String?, fallback: String): String = LabelText.error(text).
 /** The web's notice when the operator closes the passkey prompt (not an error: back to ready). */
 const val PASSKEY_DISMISSED_NOTICE = "Passkey prompt dismissed."
 
+/** s3j7-2: the typed address's server origin as the client normalises it (no scheme = https), the passkey offer's key; null while it does not parse. */
+fun typedServerOrigin(rawUrl: String): String? {
+    val trimmed = rawUrl.trim().trimEnd('/')
+    if (trimmed.isEmpty()) return null
+    return com.tether.app.client.serverOrigin(if ("://" in trimmed) trimmed else "https://$trimmed")
+}
+
 /** Host shown in the readouts ("console · host"), or "" while the URL does not parse. */
 fun hostnameOf(rawUrl: String): String {
     val trimmed = rawUrl.trim().trimEnd('/')

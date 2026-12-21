@@ -274,6 +274,7 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                         onSetupRequired = { url -> setupUrl = url },
                         initialBaseUrl = signInUrl,
                         autoOpenSetup = autoOpenSetup,
+                        passkeyOffers = prefs,
                     )
                 } else if (surface == RootSurface.Loading) {
                     // Neutral to look at (the design lane owns anything more), named and busy to a reader.

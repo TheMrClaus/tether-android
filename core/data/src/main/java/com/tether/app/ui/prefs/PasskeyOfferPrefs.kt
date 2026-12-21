@@ -17,6 +17,10 @@ import kotlinx.serialization.json.longOrNull
  * - [snoozedUntil]: "Not now" (or a closed prompt) until this time, epoch milliseconds.
  * - [quiet]: Credential Manager failed once for this server (on a self-hosted host Google cannot
  *   reach, its assetlinks check fails every time), so the offer is not made again.
+ *
+ * s3j7-2 (C14 = A, the web's `notePasskeyCount`): the [hasPasskey] mark clears when the sign-in screen
+ * learns the account has no passkey left, so the next password sign-in offers once again. Only that mark
+ * clears: [dontAsk], a running snooze and [quiet] stay.
  */
 data class PasskeyOfferState(
     val hasPasskey: Boolean = false,
@@ -30,6 +34,9 @@ data class PasskeyOfferState(
         if (snoozedUntil > 0L) put("snoozedUntil", JsonPrimitive(snoozedUntil))
         if (quiet) put("quiet", JsonPrimitive(true))
     }
+
+    /** s3j7-2: the state after the server said the account holds [passkeyCount] passkeys: 0 clears [hasPasskey] only, any other count changes nothing. */
+    fun withPasskeyCount(passkeyCount: Int): PasskeyOfferState = if (passkeyCount == 0 && hasPasskey) copy(hasPasskey = false) else this
 
     internal companion object {
         /** `{ origin: state }`, fail-soft: unreadable JSON is no record, an unreadable field its default. */
@@ -53,4 +60,14 @@ interface PasskeyOfferStore {
     suspend fun passkeyOffer(origin: String): PasskeyOfferState
 
     suspend fun setPasskeyOffer(origin: String, state: PasskeyOfferState)
+
+    /**
+     * s3j7-2: [origin]'s state through [change], written only when it changed. A store that can do the read and
+     * the write in one transaction overrides this ([UiPrefs] does), so a parallel write is never lost.
+     */
+    suspend fun updatePasskeyOffer(origin: String, change: (PasskeyOfferState) -> PasskeyOfferState) {
+        val now = passkeyOffer(origin)
+        val next = change(now)
+        if (next != now) setPasskeyOffer(origin, next)
+    }
 }

@@ -1,5 +1,6 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.ServerMessage.StopSessionProgramsResult
 import com.tether.app.protocol.StopProgram
 import com.tether.app.protocol.StopProgramId
@@ -65,6 +66,35 @@ class StopProgramsUiTest {
         assertEquals(2, partial.total)
         assertEquals("The system would not let Tether stop it.", StopProgramsUi.failReasonLine("refused"))
         assertEquals("Couldn’t stop it.", StopProgramsUi.failReasonLine("new"))
+    }
+
+    /**
+     * W123 DMN-W (N5): a server that lists a custom-launch (wrapper) session's programs answers the plain reply with
+     * NO `customLaunch` key, and the confirm lists them like any session's. A v0.2.39 server (and an override it
+     * cannot list yet) still answers `customLaunch: true` with no programs: that keeps the custom-launch line.
+     */
+    @Test fun aNewServersWrapperReplyListsItsProgramsAndAnOldServersCustomLaunchReplyKeepsItsLine() {
+        val wrapper = """{"type":"stop_session_programs_result","sessionId":"jc1","requestId":"r1","dryRun":true,"turnActive":false,"engineWarm":true,"total":2,""" +
+            """"programs":[{"pid":48213,"startTime":"123456","startedAt":1700000000000,"command":"npm run dev"},{"pid":48214,"startTime":"123457","command":"vite"}],"truncated":false}"""
+        val fresh = StopProgramsUi.fromDry(ServerMessage.parse(wrapper) as StopSessionProgramsResult) as View.Listed
+        assertEquals(listOf(48213L, 48214L), fresh.programs.map { it.pid })
+        assertEquals(2, fresh.total)
+        assertEquals(StopProgramsUi.TITLE, StopProgramsUi.title(fresh))
+        assertEquals(StopProgramsUi.lead("jean-claude"), StopProgramsUi.lead(fresh, "jean-claude", restartAvailable = true))
+        assertEquals(StopProgramsUi.Commit(false, listOf(StopProgramId(48213, "123456"), StopProgramId(48214, "123457"))), StopProgramsUi.commitOf(fresh))
+
+        val old = """{"type":"stop_session_programs_result","sessionId":"jc1","requestId":"r1","dryRun":true,"turnActive":false,"engineWarm":true,"total":0,""" +
+            """"programs":[],"truncated":false,"customLaunch":true}"""
+        val legacy = StopProgramsUi.fromDry(ServerMessage.parse(old) as StopSessionProgramsResult)
+        assertEquals(View.Empty(engineWarm = true, customLaunch = true), legacy)
+        assertEquals(StopProgramsUi.TITLE_CUSTOM_LAUNCH, StopProgramsUi.title(legacy))
+        assertEquals(StopProgramsUi.CUSTOM_LAUNCH_BODY, StopProgramsUi.lead(legacy, "jean-claude", restartAvailable = true))
+        assertNull("nothing to commit on the custom-launch line", StopProgramsUi.commitOf(legacy))
+
+        // The same reply shape with nothing running, from a new server: the plain empty state, not the custom-launch line.
+        val none = StopProgramsUi.fromDry(ServerMessage.parse(old.replace(",\"customLaunch\":true", "")) as StopSessionProgramsResult)
+        assertEquals(StopProgramsUi.TITLE_EMPTY, StopProgramsUi.title(none))
+        assertEquals("${StopProgramsUi.EMPTY_BODY} ${StopProgramsUi.EMPTY_RESTART_HINT}", StopProgramsUi.lead(none, "jean-claude", restartAvailable = true))
     }
 
     @Test fun theRowNeedsALiveSessionAndAV193Server() {

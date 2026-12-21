@@ -96,6 +96,8 @@ fun TetherDialogSurface(
     width: Dp = DEFAULT_DIALOG_WIDTH,
     /** W34: lays the footer keys out itself (the Hand over dialog stacks them on a phone); null = the right-aligned row. */
     footerContent: (@Composable ColumnScope.() -> Unit)? = null,
+    /** s3j7-1: extra modifiers on the title line (the passkey offer focuses it on open, as the web focuses its heading). */
+    titleModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -132,6 +134,7 @@ fun TetherDialogSurface(
                         style = type.body.copy(fontSize = 22.sp, fontWeight = FontWeight(700), letterSpacing = (-0.025).em, lineHeight = 1.3.em),
                         modifier = Modifier
                             .semantics { heading() }
+                            .then(titleModifier)
                             .padding(bottom = 12.dp),
                     )
                 }
@@ -189,6 +192,8 @@ fun TetherDialog(
      * close it (the credential dialog: a stray tap must not drop typed secrets); Back still dismisses.
      */
     dismissOnScrimTap: Boolean = true,
+    /** s3j7-1: passed to [TetherDialogSurface]'s title line. */
+    titleModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -201,6 +206,7 @@ fun TetherDialog(
                 footer = footer,
                 width = width,
                 footerContent = footerContent,
+                titleModifier = titleModifier,
                 content = content,
                 modifier = Modifier
                     // ta-5tb: a pointer-only tap swallower, not `clickable` (which merged the whole dialog into one button).

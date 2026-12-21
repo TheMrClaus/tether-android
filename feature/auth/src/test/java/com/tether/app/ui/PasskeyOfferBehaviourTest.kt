@@ -1,10 +1,17 @@
 package com.tether.app.ui
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.test.platform.app.InstrumentationRegistry
 import com.tether.app.client.DeviceSecuritySource
 import com.tether.app.client.InMemorySettings
 import com.tether.app.client.Passkey
@@ -227,6 +234,41 @@ class PasskeyOfferBehaviourTest {
         // This phone holds one now: the next password sign-in is not asked again.
         signInAgain(client, SignInMethod.Password)
         assertFalse(offerShown())
+    }
+
+    /**
+     * s3j7-1 (the web's tth-s3j7): the offer opens with focus on its title, never on "Add passkey", so the password's
+     * Enter (held or repeated on a hardware keyboard) presses nothing: no passkey prompt opens and the question stays.
+     * Run out of touch mode, as with a hardware keyboard: in touch mode a key cannot hold focus at all, so a focus
+     * request on "Add passkey" would pass unseen.
+     */
+    @Test
+    fun theOfferOpensOnItsTitleSoTheSignInsEnterPressesNothing() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.setInTouchMode(false)
+        try {
+            offerOpensOnItsTitle()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    private fun offerOpensOnItsTitle() {
+        val console = Console()
+        val passkeys = ScriptedPasskeys(done)
+        val client = host(console, passkeys, MemoryStore())
+        client.method.value = SignInMethod.Password
+        rule.waitUntil(5_000) { offerShown() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(PasskeyOfferTags.Title).assertIsFocused()
+        for (key in listOf(PasskeyOfferTags.Add, PasskeyOfferTags.NotNow, PasskeyOfferTags.DontAsk)) {
+            rule.onNodeWithTag(key).assertIsNotFocused()
+        }
+        rule.onNodeWithTag(PasskeyOfferTags.Title).performKeyInput { repeat(3) { pressKey(Key.Enter) } }
+        rule.waitForIdle()
+        assertEquals("Enter on the offer opens no passkey prompt", 0, passkeys.registers.get())
+        assertTrue("the question is still asked", offerShown())
+        rule.onNodeWithTag(PasskeyOfferTags.Add).assertIsEnabled()
     }
 
     @Test
