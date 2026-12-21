@@ -3,7 +3,6 @@ package com.tether.app.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -124,9 +124,11 @@ fun ForkFailedHold(reason: String?, onForkAgain: (() -> Unit)?, forkAgainFocus: 
                 Modifier.heightIn(min = 44.dp)
                     .focusRing(focused, shape, t.accent) // globals.css:11623 `.fork-again:focus-visible`: 2px accent, 2px offset
                     .background(t.accent, shape).border(1.dp, t.accent, shape)
-                    .onFocusChanged { focused = it.isFocused }
-                    .focusRequester(forkAgainFocus).focusable() // a programmatic focus lands in touch mode too, as the web's button.focus()
-                    .clickable(role = Role.Button, onClick = onForkAgain)
+                    .onFocusChanged { focused = it.hasFocus }
+                    // ONE focus target (ta-opy0): clickable is it. A bare focusable() beside it was a second Tab stop (the ring on the
+                    // first, Enter only on the second). canFocus keeps a programmatic focus landing in touch mode too, as the web's button.focus().
+                    .focusRequester(forkAgainFocus).focusProperties { canFocus = true }
+                    .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onForkAgain) // no hover/press fill: the web's .fork-again changes only its outline on focus (globals.css:11623)
                     .padding(horizontal = 14.dp)
                     .testTag(FORK_AGAIN_TAG),
                 contentAlignment = Alignment.Center,

@@ -28,6 +28,16 @@ class ForkHoldsScreenshotTest(private val skin: TetherSkin) {
         rule.onNodeWithTag(ComposerTag).captureRoboImage("src/test/screenshots/fork-failed-bar/${skin.id}-phone.png", roborazziOptions = exactHolds)
     }
 
+    /** ta-opy0: Fork again holding focus (the 2 dp accent ring, 2 dp offset, globals.css:11623). */
+    @Test fun failedBarFocused() {
+        val focus = FocusRequester()
+        rule.setContent { ComposerHost(skin) { ForkFailedHold("engine refused", {}, focus) } }
+        rule.waitForIdle()
+        rule.runOnIdle { focus.requestFocus() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ComposerTag).captureRoboImage("src/test/screenshots/fork-failed-bar-focused/${skin.id}-phone.png", roborazziOptions = exactHolds)
+    }
+
     @Test fun forkingHold() {
         rule.mainClock.autoAdvance = false
         rule.setContent { ComposerHost(skin) { Column { ForkingHold() } } }

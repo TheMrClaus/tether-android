@@ -17,6 +17,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performTextInput
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.theme.TetherSkin
@@ -111,6 +117,33 @@ class ForkHoldsTest {
         val text = rule.onNodeWithContentDescription("Message the agent").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
         assertEquals("hi", text)
         rule.onNodeWithTag(FORK_AGAIN_TAG).assertIsFocused()
+    }
+
+    /** ta-opy0: a hardware Tab lands on Fork again ONCE (ring and Enter on the same stop), then leaves for the next control. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun hardwareTabStopsOnForkAgainOnceAndEnterPressesThatStop() {
+        var presses = 0
+        val focus = androidx.compose.ui.focus.FocusRequester()
+        rule.setContent {
+            ComposerHost(TetherSkin.Studio) {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(24.dp).testTag("before").focusable())
+                    ForkFailedHold("engine refused", { presses++ }, focus)
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(24.dp).testTag("after").focusable())
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("before").requestFocus()
+        rule.onNodeWithTag("before").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Tab) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(FORK_AGAIN_TAG).assertIsFocused()
+        rule.onNodeWithTag(FORK_AGAIN_TAG).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        rule.waitForIdle()
+        assertEquals(1, presses)
+        rule.onNodeWithTag(FORK_AGAIN_TAG).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Tab) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("after").assertIsFocused()
     }
 
     @Test fun forkAgainIsDrawnWithAnAccentRingWhenItHoldsFocus() {

@@ -158,6 +158,15 @@ class SidebarController(
         if (root.isNotEmpty() && root != current) makeCurrent(root, workspaces)
     }
 
+    /**
+     * dashboard.tsx:791-797 `switchProject` (the digit keys): unfold the block, then make it current when it is not.
+     * [workspaces] is the sidebar's list as the web's `selectWorkspace` keeps it watched.
+     */
+    fun switchProject(cwd: String, workspaces: List<String>, current: String?) {
+        if (cwd in readPreferences().collapsedWorkspaces) updatePreferences { it.copy(collapsedWorkspaces = it.collapsedWorkspaces - cwd) }
+        if (cwd != current) makeCurrent(cwd, workspaces)
+    }
+
     /** dashboard.tsx:1119-1131 — "Add workspace": current AND kept, unfolded, written owner-level. */
     fun chooseWorkspace(cwd: String, pinned: List<String>, current: String?) {
         val next = SidebarWorkspaces.pinWorkspace(JsArr.of(pinned.map { JsStr(it) }), JsStr(cwd))

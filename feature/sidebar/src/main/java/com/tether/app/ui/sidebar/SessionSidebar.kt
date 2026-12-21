@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.FlowRow
@@ -221,6 +222,7 @@ object SidebarTags {
     fun menuItem(id: com.tether.app.protocol.helpers.SidebarRowModel.RowMenuItemId) = "sidebar-menu-item:${id.name}"
     fun badge(key: String) = "sidebar-badge:$key"
     fun workspaceCount(workspace: String) = "sidebar-workspace-count:$workspace"
+    fun workspaceDigit(workspace: String) = "sidebar-workspace-digit:$workspace"
     fun archive(key: String) = "sidebar-archive:$key"
     fun block(workspace: String) = "sidebar-block:$workspace"
     fun older(workspace: String) = "sidebar-older:$workspace"
@@ -267,9 +269,6 @@ object PhoneDrawer {
 object PhoneLook {
     /** The row's provider tile is a neutral single-ink tile. false: the brand tile ([ProviderTile]). Off: the owner put the coloured logos back (W40-R1, ta-3sq0). */
     const val MonochromeProviderTile = false
-
-    /** The workspace header's keyboard digit hint is hidden (hint only: no shortcut is bound to it). */
-    const val HideKbdDigits = true
 
     /** A row is at least this tall, with [RowVPad] above and below its two text lines (director amendment 2). */
     val RowMinHeight = 56.dp
@@ -1199,7 +1198,15 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
         if (reduced) snap() else tween(t.css.durationFast, easing = t.css.easeOut.toEasing()),
         label = "workspaceChevron",
     )
-    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor), verticalAlignment = Alignment.CenterVertically) {
+    // studio.css:1656-1659: the digit chip shows on hover (a fine pointer) or while the toggle holds focus; never on a phone (no hover there).
+    // Two sources (keys R3): the header's hover drives the cap only; the toggle's own source drives its hover/press layer and the keyboard focus,
+    // so hovering the star or + never lights the toggle (studio.css:1640-1658: the toggle itself has no hover fill of its own).
+    val hoverSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val toggleSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val headerHovered by hoverSource.collectIsHoveredAsState()
+    // `.workspace-block-toggle:focus-visible` = keyboard focus only (a tap focuses nothing visible); hover is the WHOLE header (`.workspace-block-header:hover`, studio.css:1658).
+    val headerFocused = toggleSource.collectIsFocusedAsState().value && androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
+    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).hoverable(hoverSource), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
@@ -1219,7 +1226,7 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         }
                     }
                 }
-                .clickable(role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
+                .clickable(interactionSource = toggleSource, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // W53b: the tablet rail orders the header as the web does (session-sidebar.tsx workspace-block-toggle: chevron, then
@@ -1245,7 +1252,8 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                 if (rail) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-1).dp)) { BlockActivityDot(block, offline, withGap = false) }
             }
             Spacer(Modifier.width(if (rail) 4.dp else 8.dp))
-            Column(Modifier.weight(1f)) {
+            // `.workspace-block-copy` is `flex: 0 1 auto` (studio.css:1651) and the kbd follows with a 0.5rem gap (:1645): the cap sits right after the count (the phone has no cap: its dot keeps the far end).
+            Column(Modifier.weight(1f, fill = !rail)) {
                 // ta-28i: a workspace's folder name and path are code (server text), LTR.
                 // S3a (D-L34-5/22): the workspace's open count follows the name, drawn on collapsed headers too; the name ellipsizes first.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (rail) 3.dp else 6.dp)) {
@@ -1266,17 +1274,18 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                 }
             }
             if (!rail) BlockActivityDot(block, offline, withGap = true)
-            // The keyboard digit hint (the pinned workspaces' 1-9) is not drawn on a touch phone; nothing is bound to it.
-            if (!PhoneLook.HideKbdDigits && block.index < 9 && block.pinned) {
+            // The keyboard digit hint (the pinned workspaces' 1-9, bound since ta-5a1w): `.workspace-block-toggle kbd` (studio.css:1656-1659) shows only on the rail,
+            // on hover or focus; the phone drawer shows none (web capture 03b-drawer-sessions.png).
+            if (SidebarKbd.workspaceDigitShown(rail, block.index, block.pinned, headerHovered, headerFocused)) {
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
+                        .testTag(SidebarTags.workspaceDigit(block.workspace))
                         .clearAndSetSemantics { }
-                        .widthIn(min = 1.15f.rem)
-                        .border(1.dp, t.line, RoundedCornerShape(0.25f.rem))
-                        .padding(horizontal = 0.3f.rem, vertical = 0.05f.rem),
+                        .border(1.dp, t.lineStrong, RoundedCornerShape(0.25f.rem))
+                        .padding(horizontal = 0.3f.rem),
                     contentAlignment = Alignment.Center,
-                ) { Text("${block.index + 1}", style = css(type.mono, 0.6f, 400), color = t.faint) }
+                ) { Text("${block.index + 1}", style = css(type.mono, 0.625f, 600, lineHeight = 1.6f), color = t.faint) }
             }
             // Vector m02: the phone header draws no chevron (the whole header still folds the block; its state is in its description).
         }
