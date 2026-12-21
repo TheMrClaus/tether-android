@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.ThemeMode
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +58,16 @@ class TopbarPhoneSlotTest {
     @Test fun theHealthyLinkPillYieldsToTheSlotOnThePhone() {
         show(wide = false, slot = true)
         rule.onAllNodesWithTag(ShellTags.ConnectionReadout).assertCountEquals(0)
+    }
+
+    /** ta-bah1 (topbar.tsx:383): the slot sits right after the brand, with the open space after it, not against the Settings cog. */
+    @Test fun theSlotSitsRightAfterTheBrand() {
+        show(wide = false, slot = true)
+        val brand = rule.onNodeWithTag(ShellTags.Brand).fetchSemanticsNode().boundsInRoot
+        val slot = rule.onNodeWithTag(ShellTags.PhoneSlot).fetchSemanticsNode().boundsInRoot
+        val cog = rule.onNodeWithTag(ShellTags.SettingsKey).fetchSemanticsNode().boundsInRoot
+        assertTrue("slot ${slot.left} follows brand ${brand.right}", slot.left >= brand.right - 0.5f)
+        assertTrue("gap to the cog ${cog.left - slot.right} exceeds the gap to the brand ${slot.left - brand.right}", cog.left - slot.right > (slot.left - brand.right) + 50f)
     }
 
     @Test fun theLinkPillStaysWithoutSlotOrWhenNotConnected() {

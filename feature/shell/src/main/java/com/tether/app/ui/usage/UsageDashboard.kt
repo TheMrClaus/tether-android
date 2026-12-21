@@ -133,18 +133,22 @@ internal class VizPalette(val series: List<Color>, val seq: List<Color>, val gri
             VizPalette(
                 // `--s1: var(--accent)` (usage-dashboard.module.css:21, :66): the primary series is the skin's accent.
                 listOf(t.accent) + listOf(0xd95926, 0x199e70, 0xc98500, 0xd55181, 0x008300, 0x9085e9, 0xe66767).map(::rgb),
-                listOf(Color.White.copy(alpha = 0.04f)) + listOf(0x184f95, 0x256abf, 0x2a78d6, 0x5598e7, 0x86b6ef).map(::rgb),
+                listOf(Color.White.copy(alpha = 0.05f)) + ramp(t.accent, t.css.bgPanel),
                 t.line,
             )
         } else {
             VizPalette(
                 listOf(t.accent) + listOf(0xeb6834, 0x1baf7a, 0xeda100, 0xe87ba4, 0x008300, 0x4a3aa7, 0xe34948).map(::rgb),
-                listOf(Color.Black.copy(alpha = 0.04f)) + listOf(0x86b6ef, 0x5598e7, 0x3987e5, 0x256abf, 0x184f95).map(::rgb),
+                listOf(Color.Black.copy(alpha = 0.05f)) + ramp(t.accent, t.css.bgPanel),
                 Color.Black.copy(alpha = 0.08f),
             )
         }
 
         private fun rgb(hex: Int) = Color(0xFF000000 or hex.toLong())
+
+        /** `--seq-1..5` (usage-dashboard.module.css:30-36): `color-mix(in srgb, var(--accent) 20/40/60/80%, var(--bg-panel))`, then the accent itself (a plain sRGB mix; Compose's own lerp mixes in Oklab). */
+        internal fun ramp(accent: Color, panel: Color): List<Color> =
+            listOf(0.2f, 0.4f, 0.6f, 0.8f).map { f -> Color(panel.red + (accent.red - panel.red) * f, panel.green + (accent.green - panel.green) * f, panel.blue + (accent.blue - panel.blue) * f) } + accent
     }
 
     /** `var(--sN)`, 1-based. */
@@ -593,13 +597,13 @@ private fun ColumnScope.PhoneReadings(data: UsageAnalytics, layout: UsageLayout,
         layout,
         listOf(
             TileSpec(TetherIcons.Coins, "Total tokens", fmt(tt.tokens), sub = { SplitSub(data) }),
-            TileSpec(TetherIcons.Percent, "Cache efficiency", "${UsageFormat.js(tt.cacheEfficiencyPct)}%", subText = "cache reads ÷ input", compactLabel = "Cache eff."),
+            TileSpec(TetherIcons.Percent, "Cache efficiency", "${UsageFormat.js(tt.cacheEfficiencyPct)}%", subText = "cache reads ÷ all input", compactLabel = "Cache eff."),
             TileSpec(TetherIcons.Coins, "Est. cost", UsageFormat.money(tt.costUSD), subText = "known models only", badge = if (tt.costPartial) "partial" else null),
             TileSpec(TetherIcons.Layers, "Avg / session", fmt(tt.avgTokensPerSession), subText = "${fmt(tt.subagentTokens)} via subagents"),
         ),
         footer = { PhoneLeaders(data) },
     )
-    Card("Tokens per day", "${data.byDay.size} days · stacked", layout) {
+    Card("Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) {
         AreaChart(data.byDay, palette)
         Composition(data, palette)
     }

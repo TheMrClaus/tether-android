@@ -132,6 +132,13 @@ abstract class UsageBehaviourBase {
         assertTrue(source.of("analytics").size > before)
     }
 
+    /** ta-8zot (usage-dashboard.tsx:200, :359-360): the Cache tile reads "÷ all input"; the trend card says "stacked by component". */
+    @Test fun theTilesAndTrendCardCarryTheWebCopy() {
+        setUp { UsagePage(FakeUsageSource(), ORIGIN, onOpenConsole = {}) }
+        assertTrue(rule.onAllNodesWithText("cache reads ÷ all input").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("days · stacked by component", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
     @Test fun theBarsRangeKeysSelectTheSharedRange() {
         val state = UsageDashboardState()
         setUp { UsageRangeSwitch(state) }
