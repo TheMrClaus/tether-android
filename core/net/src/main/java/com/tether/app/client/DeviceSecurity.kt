@@ -202,7 +202,13 @@ fun SecurityResult.SignedOut.withHandle(handle: SignInHandle?): SecurityResult.S
 data class BlockedAddress(val ip: String, val endsAt: Long, val offences: Int)
 
 /** GET /api/auth/lockouts: [enabled] is `body.enabled !== false`; [clientIp] the status the Sign-in limits line reads, or null. */
-data class LockoutsView(val enabled: Boolean, val lockouts: List<BlockedAddress>, val clientIp: ClientIpStatus?)
+data class LockoutsView(
+    val enabled: Boolean,
+    val lockouts: List<BlockedAddress>,
+    val clientIp: ClientIpStatus?,
+    /** W122 PA-F2 (use-sign-in-security.ts:215 readPausedUntil): new-device password sign-in is paused until this time (ms); null = not paused, or an older server that sends nothing. */
+    val passwordPausedUntil: Long? = null,
+)
 
 /** One sign-in audit row (uss.ts:231-251 `readActivity`). */
 data class SignInActivityEvent(
@@ -578,7 +584,7 @@ object DeviceSecurityJson {
             val ip = string(r["ip"], MAX_IP)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             BlockedAddress(ip, time(r["endsAt"]), maxOf(1, number(r["offences"])?.takeIf { it > 0 && it < 1e9 }?.toInt() ?: 1))
         }.take(MAX_LOCKOUTS).toList()
-        return LockoutsView(enabled = bool(o["enabled"]) != false, lockouts = rows, clientIp = ClientIpStatus.decode(o["clientIp"]))
+        return LockoutsView(enabled = bool(o["enabled"]) != false, lockouts = rows, clientIp = ClientIpStatus.decode(o["clientIp"]), passwordPausedUntil = time(o["passwordPausedUntil"]).takeIf { it > 0L })
     }
 
     /** uss.ts:231-251: a row needs a string `event` and a finite `ts`; the rest default as the web does. */

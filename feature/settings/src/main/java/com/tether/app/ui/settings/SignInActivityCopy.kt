@@ -27,6 +27,7 @@ object SignInActivityCopy {
         "device_revoked" to "Device removed",
         "lockout_started" to "Address blocked",
         "lockout_cleared" to "Address unblocked",
+        "password_paused" to "New-device password sign-in paused",
     )
 
     private val REASONS = mapOf(
@@ -37,6 +38,8 @@ object SignInActivityCopy {
         "bad_origin" to "Wrong origin",
         "untrusted_proxy_peer" to "Untrusted proxy",
         "locked_out" to "Address blocked",
+        "password_paused" to "Password sign-in paused",
+        "daily_limit" to "Daily limit reached",
         "global-budget" to "Too many wrong codes",
     )
 

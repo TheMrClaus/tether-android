@@ -87,6 +87,13 @@ object DevicesFixtures {
     private fun ev(minAgo: Long, event: String, result: String = "success", method: String = "password", ip: String = "198.51.100.7", extra: (SignInActivityEvent) -> SignInActivityEvent = { it }) =
         extra(SignInActivityEvent(ts = NOW - minAgo * 60_000L, event = event, result = result, method = method, ip = ip))
 
+    /** W122 PA-F2: a refusal with the paused reason, and the audit row the daily ceiling writes. */
+    val ACTIVITY_PAUSED: List<SignInActivityEvent> = listOf(
+        ev(3, "password_paused", "refused", "password", "many") { it.copy(reason = "daily_limit") },
+        ev(4, "signin_refused", "refused", "password", "203.0.113.42") { it.copy(reason = "password_paused") },
+        ev(40, "signin"),
+    )
+
     val ACTIVITY: List<SignInActivityEvent> = listOf(
         ev(2, "signin"),
         ev(9, "signin_refused", "refused", "password", "203.0.113.42") { it.copy(reason = "bad_credentials", count = 4, lastTs = NOW - 9 * 60_000L, ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36") },

@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import com.tether.app.ui.prefs.PasskeyOfferStore
 import kotlinx.coroutines.launch
 
 /*
@@ -54,6 +55,11 @@ object DevicesCopy {
     const val LOCKOUTS_EMPTY = "No addresses are blocked."
     const val LOCKOUTS_OFF = "In-app blocking is off (TETHER_LOGIN_LOCKOUT=0)."
     const val CLEAR = "Clear"
+    /** sign-in-security.tsx:410-419 (W122 PA-F2), one space where the JSX wraps. */
+    fun passwordPaused(until: String) = "Password sign-in from new devices is paused until $until after too many failed attempts. Passkeys, and browsers and devices you have signed in on before, still work."
+    /** sign-in-security.tsx:298-299 (PK-1): the switch under Password sign-in. */
+    const val OFFER_TITLE = "Offer a passkey after a password sign-in"
+    const val OFFER_NOTE = "On this browser. Turn on to be asked again after \u201CDon\u2019t ask\u201D."
     const val CLEARING = "Clearing…"
     const val REQUEST_FAILED = "The request failed."
     fun clearLabel(ip: String) = "Clear the block on $ip"
@@ -291,6 +297,9 @@ data class DevicesSeed(
     val lockouts: List<BlockedAddress>? = null,
     val lockoutsEnabled: Boolean = true,
     val clientIp: ClientIpStatus? = null,
+    val passwordPausedUntil: Long? = null,
+    /** PK-1: the "Offer a passkey after a password sign-in" switch (the goldens' Off). */
+    val offerAllowed: Boolean = true,
     val lockoutsError: String? = null,
     val clearing: String? = null,
     val clearError: String? = null,
@@ -320,6 +329,8 @@ class DevicesController(
     private val clipboard: PairingClipboard = PairingClipboard.None,
     /** T10.5: Credential Manager on a device, a fake in tests; [PasskeyAuthenticator.None] offers nothing. */
     val authenticator: PasskeyAuthenticator = PasskeyAuthenticator.None,
+    /** PK-1 / PK-4: where this phone keeps "offer a passkey after a password sign-in" (per server origin); null = no switch state to read or write. */
+    private val offers: PasskeyOfferStore? = null,
 ) {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -363,6 +374,34 @@ class DevicesController(
         private set
     var clientIp: ClientIpStatus? by mutableStateOf(seed?.clientIp)
         private set
+    /** W122 PA-F2: new-device password sign-in is paused until this time (ms), else null. */
+    var passwordPausedUntil: Long? by mutableStateOf(seed?.passwordPausedUntil)
+        private set
+    /** PK-1 (sign-in-security.tsx:121): the offer is allowed unless "Don't ask again" was pressed for this server; on until read. */
+    var offerAllowed: Boolean by mutableStateOf(seed?.offerAllowed != false)
+        private set
+    private var offerTouched = false
+
+    /** Reads this server's "Don't ask" once the panel is on screen (a seed's own value stands until then). */
+    suspend fun loadOffer() {
+        val o = origin ?: return
+        val store = offers ?: return
+        val allowed = !store.passkeyOffer(o).dontAsk
+        if (!offerTouched) offerAllowed = allowed
+    }
+
+    /** sign-in-security.tsx:126-131 toggleOffer: on -> Don't ask (dontAsk), off -> offer again (dontAsk cleared, snooze cleared; a hasPasskey mark stays). */
+    fun toggleOffer() {
+        val o = origin ?: return
+        val store = offers ?: return
+        val allow = !offerAllowed
+        offerTouched = true
+        offerAllowed = allow
+        scope.launch {
+            val now = store.passkeyOffer(o)
+            store.setPasskeyOffer(o, if (allow) now.copy(dontAsk = false, snoozedUntil = 0L) else now.copy(dontAsk = true))
+        }
+    }
     var lockoutsError: String? by mutableStateOf(seed?.lockoutsError)
         private set
     var clearing: String? by mutableStateOf(seed?.clearing)
@@ -469,6 +508,7 @@ class DevicesController(
                     lockoutsLoaded = true
                     lockoutsError = null
                     clientIp = lr.value.clientIp
+                    passwordPausedUntil = lr.value.passwordPausedUntil
                 } else {
                     lockoutsError = DevicesCopy.LOCKOUTS_FAILED
                 }
@@ -767,9 +807,10 @@ fun rememberDevicesController(
     seed: DevicesSeed? = null,
     clipboard: PairingClipboard = PairingClipboard.None,
     authenticator: PasskeyAuthenticator = PasskeyAuthenticator.None,
+    offers: PasskeyOfferStore? = null,
 ): DevicesController {
     val scope = rememberCoroutineScope()
-    val controller = remember(source, origin, authenticator) { DevicesController(source, origin, scope, seed?.takeIf { origin != null }, clipboard, authenticator) }
+    val controller = remember(source, origin, authenticator, offers) { DevicesController(source, origin, scope, seed?.takeIf { origin != null }, clipboard, authenticator, offers) }
     DisposableEffect(controller) { onDispose { controller.dispose() } }
     return controller
 }

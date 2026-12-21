@@ -255,4 +255,11 @@ class DevicesAuditModelTest {
         assertEquals("1 offence", DevicesCopy.offences(1))
         assertEquals("3 offences", DevicesCopy.offences(3))
     }
+
+    /** sign-in-security.tsx:60,71-72 (W122 PA-F2): the paused event and its reasons read as the web's. */
+    @Test fun thePausedEventAndItsReasonsHaveTheWebsLabels() {
+        assertEquals("New-device password sign-in paused", SignInActivityCopy.eventLabel("password_paused"))
+        assertEquals("Password sign-in paused", SignInActivityCopy.reasonLabel("password_paused"))
+        assertEquals("Daily limit reached", SignInActivityCopy.reasonLabel("daily_limit"))
+    }
 }

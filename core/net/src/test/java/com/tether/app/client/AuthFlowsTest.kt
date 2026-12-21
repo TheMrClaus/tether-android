@@ -230,6 +230,21 @@ class AuthFlowsTest {
         )
     }
 
+    /** W122 PA-F2: the paused answer's own sentence is the one carried to the screen (the web shows `data.error`, use-login-flow.ts:306). */
+    @Test
+    fun loginPasswordPausedCarriesTheServersSentenceVerbatim() {
+        newClient()
+        h.server.enqueue(health())
+        h.server.enqueue(
+            MockResponse().setResponseCode(429).addHeader("Retry-After", "7200")
+                .setBody("""{"code":"password_paused","error":"Password sign-in from new devices is paused for today after too many failed attempts."}"""),
+        )
+        assertEquals(
+            LoginResult.RateLimited("Password sign-in from new devices is paused for today after too many failed attempts."),
+            runBlocking { h.client.login(base, "pw") },
+        )
+    }
+
     @Test
     fun loginPasswordDisabledIsItsOwnSurface() {
         newClient()

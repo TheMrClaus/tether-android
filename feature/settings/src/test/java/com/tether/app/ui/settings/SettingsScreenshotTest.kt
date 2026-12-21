@@ -106,6 +106,9 @@ enum class SettingsShot(
     DevicesBlockedEmpty("settings-devices-blocked-empty", SettingsTab.Devices, devices = DevicesShot.BlockedEmpty, own = true),
     DevicesBlockedWarning("settings-devices-blocked-warning", SettingsTab.Devices, devices = DevicesShot.BlockedWarning, own = true),
     DevicesBlockedWarningOpen("settings-devices-blocked-warning-open", SettingsTab.Devices, devices = DevicesShot.BlockedWarningOpen, own = true, pressFix = true),
+    DevicesOfferOff("settings-devices-offer-off", SettingsTab.Devices, devices = DevicesShot.OfferOff, own = true),
+    DevicesBlockedPaused("settings-devices-blocked-paused", SettingsTab.Devices, devices = DevicesShot.BlockedPaused, own = true),
+    DevicesActivityPaused("settings-devices-activity-paused", SettingsTab.Devices, devices = DevicesShot.ActivityPaused, own = true),
     DevicesActivity("settings-devices-activity", SettingsTab.Devices, devices = DevicesShot.Activity, own = true),
     DevicesActivityError("settings-devices-activity-error", SettingsTab.Devices, devices = DevicesShot.ActivityError, own = true),
     SignInScreen("settings-signin-screen", SettingsTab.Appearance, own = true, scrollToTag = SettingsPanelTags.loginVariant("default")),
@@ -265,6 +268,9 @@ enum class DevicesShot(val scrollTo: String?) {
     BlockedWarning(DevicesTags.Blocked),
     BlockedWarningOpen(DevicesTags.Blocked),
     Activity(DevicesTags.Activity),
+    OfferOff(DevicesTags.PasswordToggle),
+    BlockedPaused(DevicesTags.Blocked),
+    ActivityPaused(DevicesTags.Activity),
     ActivityError(DevicesTags.Blocked),
     ;
 
@@ -293,6 +299,9 @@ enum class DevicesShot(val scrollTo: String?) {
             clientIp = com.tether.app.client.ClientIpStatus("nginx", "Sign-in limits: shared by all visitors", false, null, com.tether.app.client.ClientIpStatus.WARNING_NO_VISITOR_ADDRESS),
         )
         Activity -> DevicesFixtures.seed().copy(activity = DevicesFixtures.ACTIVITY)
+        OfferOff -> DevicesFixtures.seed().copy(offerAllowed = false)
+        BlockedPaused -> DevicesFixtures.seed().copy(passwordPausedUntil = DevicesFixtures.NOW + 5 * 3_600_000L, lockouts = listOf(DevicesFixtures.BLOCKED))
+        ActivityPaused -> DevicesFixtures.seed().copy(activity = DevicesFixtures.ACTIVITY_PAUSED)
         ActivityError -> DevicesFixtures.seed().copy(
             lockouts = emptyList(),
             lockoutsError = DevicesCopy.LOCKOUTS_FAILED,
