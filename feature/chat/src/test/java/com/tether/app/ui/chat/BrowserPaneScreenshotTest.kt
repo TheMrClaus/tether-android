@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -158,5 +159,34 @@ class BrowserPaneTabletScreenshotTest(private val shot: BrowserShot, private val
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> = BrowserShot.entries.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+    }
+}
+
+/** ta-4woi: Fit pressed on the live pane (browser-pane.tsx :427-428 `segmentActive` on Fit; no preset selected): the toolbar's selected-Fit state. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class BrowserPaneFitSelectedScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun fitSelected() {
+        rule.setContent {
+            TetherTheme(choiceFor(skin)) {
+                androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.theme.LocalReducedMotion provides true) {
+                    Box(Modifier.size(412.dp, 780.dp).background(chatWellColor(com.tether.app.ui.theme.LocalTetherTokens.current)).testTag(ShotTag)) { Pane(BrowserShot.Live) }
+                }
+            }
+        }
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(ShotTag).captureRoboImage(
+            "src/test/screenshots/browser-fit-selected/${skin.id}-phone.png",
+            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
+        )
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
     }
 }

@@ -2,7 +2,10 @@ package com.tether.app.ui.chat
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -216,6 +220,124 @@ class BrowserPaneBehaviourTest {
         rule.waitForIdle()
         // 412dp wide: the wrap's 8dp padding each side leaves a 396dp stage; 1024×768 → 297 tall.
         assertEquals(listOf("""{"t":"viewport","width":396,"height":297,"mobile":false,"deviceScaleFactor":1}"""), socket.sent)
+    }
+
+    private var paneWidth by mutableStateOf(412.dp)
+
+    /** The pane in a box whose width the test changes (the page area's size), on the 412dp phone window. */
+    private fun showResizable(): BrowserChannel {
+        paneWidth = 412.dp
+        val channel = BrowserChannel(opener, "s1")
+        channel.connect()
+        rule.setContent {
+            ChatHost(TetherSkin.StudioDark, wellHeight = WellHeightPhone) {
+                BrowserPane(channel, onClose = {}, modifier = Modifier.width(paneWidth).fillMaxHeight())
+            }
+        }
+        rule.waitForIdle()
+        opener.sockets.last().sent.clear()
+        return channel
+    }
+
+    private fun resizeTo(width: androidx.compose.ui.unit.Dp) {
+        rule.runOnIdle { paneWidth = width }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+    }
+
+    private fun fitSelected() = rule.onNodeWithTag(BrowserPaneTags.Fit).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected)
+
+    private fun viewportFrames() = socket.sent.filter { it.contains("\"t\":\"viewport\"") }
+
+    /** ta-4woi, browser-pane.tsx :189 :311 :324 :427-428: Fit is a selected toggle, and a preset or a custom size turns it off. */
+    @Test
+    fun fitIsASelectedToggle_aPresetOrACustomSizeTurnsItOff() {
+        show()
+        assertEquals("Fit starts off", false, fitSelected())
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).assertIsSelected()
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":396,"height":297,"mobile":false,"deviceScaleFactor":1}}""")
+        assertEquals("the echo of what Fit asked for keeps it on", true, fitSelected())
+        rule.onNodeWithTag(BrowserPaneTags.preset("Mobile")).performClick()
+        assertEquals(false, fitSelected())
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        assertEquals(true, fitSelected())
+        rule.onNodeWithTag(BrowserPaneTags.CustomWidth).performTextInput("800")
+        rule.onNodeWithTag(BrowserPaneTags.CustomHeight).performTextInput("600")
+        rule.onNodeWithTag(BrowserPaneTags.SetCustom).performClick()
+        assertEquals("a custom size turns Fit off", false, fitSelected())
+    }
+
+    @Test
+    fun withFitOnNoPresetIsSelectedEvenWhenTheSizeMatchesOne() {
+        show()
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":390,"height":844,"mobile":true,"deviceScaleFactor":1}}""")
+        rule.onNodeWithTag(BrowserPaneTags.preset("Mobile")).assertIsSelected()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.onNodeWithTag(BrowserPaneTags.preset("Mobile")).assertIsNotSelected()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).assertIsSelected()
+    }
+
+    /** tsx :148-164: while Fit is on, a change of the page area's size re-fits the page, sent as automatic. */
+    @Test
+    fun fitOnRefitsWhenThePageAreaChangesSize_asAutomatic() {
+        showResizable()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("""{"t":"viewport","width":396,"height":297,"mobile":false,"deviceScaleFactor":1}"""), viewportFrames())
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":396,"height":297,"mobile":false,"deviceScaleFactor":1}}""")
+        socket.sent.clear()
+        resizeTo(300.dp)
+        assertEquals(listOf("""{"t":"viewport","width":284,"height":213,"mobile":false,"deviceScaleFactor":1,"auto":true}"""), viewportFrames())
+        assertEquals("still on", true, fitSelected())
+    }
+
+    @Test
+    fun fitOffNeverRefitsOnAResize() {
+        showResizable()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":396,"height":297,"mobile":false,"deviceScaleFactor":1}}""")
+        rule.onNodeWithTag(BrowserPaneTags.preset("Tablet")).performClick()
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":768,"height":1024,"mobile":false,"deviceScaleFactor":1}}""")
+        socket.sent.clear()
+        resizeTo(300.dp)
+        assertEquals("turning Fit off keeps the current size", emptyList<String>(), viewportFrames())
+    }
+
+    @Test
+    fun aViewportTheAgentSetTurnsFitOff_soItHolds() {
+        showResizable()
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":396,"height":297,"mobile":false,"deviceScaleFactor":1}}""")
+        assertEquals(true, fitSelected())
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":800,"height":600,"mobile":false,"deviceScaleFactor":1}}""")
+        assertEquals(false, fitSelected())
+        socket.sent.clear()
+        resizeTo(300.dp)
+        assertEquals(emptyList<String>(), viewportFrames())
+    }
+
+    /** tsx :187-189: entering Full screen turns Fit on; the first re-fit after the press is the operator's (not automatic), later ones are. */
+    @Test
+    fun fullScreenTurnsFitOn_itsFirstRefitIsThePressAndLaterOnesAreAutomatic() {
+        showResizable()
+        rule.onNodeWithTag(BrowserPaneTags.Fullscreen).performClick()
+        rule.waitForIdle()
+        assertEquals(true, fitSelected())
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
+        val first = viewportFrames()
+        assertEquals(first.toString(), 1, first.size)
+        assertFalse("the press is not automatic", first.single().contains("auto"))
+        val sent = first.single()
+        val w = Regex("\"width\":(\\d+),\"height\":(\\d+)").find(sent)!!.groupValues
+        server("""{"t":"state","url":"https://a.test/","viewport":{"width":${w[1]},"height":${w[2]},"mobile":false,"deviceScaleFactor":1}}""")
+        socket.sent.clear()
+        resizeTo(300.dp)
+        val later = viewportFrames()
+        assertEquals(later.toString(), 1, later.size)
+        assertTrue(later.single().contains("\"auto\":true"))
     }
 
     @Test

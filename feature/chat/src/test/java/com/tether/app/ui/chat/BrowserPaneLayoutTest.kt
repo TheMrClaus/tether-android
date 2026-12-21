@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.BrowserChannel
@@ -111,21 +112,21 @@ class BrowserPaneLayoutTest {
     }
 
     @Test
-    fun thePresetsAndFitAreOneSegmentedControl_onlyTheActivePresetIsSelected_FitNever() {
+    fun thePresetsAndFitAreOneSegmentedControl_onlyTheActivePresetIsSelected_FitOnlyWhileFitIsOn() {
         pane.show(412.dp, 780.dp, panel = false)
         val children = rule.onNodeWithTag(BrowserPaneTags.Segmented).onChildren().fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.TestTag) }
         assertEquals("the four segments, in order, in one control", Segments, children)
         fun selection() = Segments.map { rule.onNodeWithTag(it).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) }
 
-        // 1024×768 matches no preset: every preset says not selected; Fit carries no selection at all.
-        assertEquals(listOf(false, false, false, null), selection())
+        // 1024×768 matches no preset: every preset says not selected; Fit is off (a toggle, tsx :428).
+        assertEquals(listOf(false, false, false, false), selection())
         pane.set(BrowserChannel.Ui(connected = true, state = viewportState(390, 844, mobile = true)))
-        assertEquals(listOf(true, false, false, null), selection())
+        assertEquals(listOf(true, false, false, false), selection())
         pane.set(BrowserChannel.Ui(connected = true, state = viewportState(1440, 900, mobile = false)))
-        assertEquals(listOf(false, false, true, null), selection())
-        // What Fit sends (the stage's own size) is never shown as a selected Fit.
-        pane.set(BrowserChannel.Ui(connected = true, state = viewportState(396, 297, mobile = false)))
-        assertEquals(listOf(false, false, false, null), selection())
+        assertEquals(listOf(false, false, true, false), selection())
+        // Fit pressed: Fit is the selected one and no preset is, even when the size matches one (tsx :412).
+        rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
+        assertEquals(listOf(false, false, false, true), selection())
     }
 
     @Test

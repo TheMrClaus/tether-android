@@ -174,13 +174,15 @@ class BrowserChannel(
 
     fun navigate(url: String) = send(buildJsonObject { put("t", "navigate"); put("url", url) })
 
-    fun setViewport(width: Int, height: Int, mobile: Boolean, deviceScaleFactor: Int = 1) = send(
+    fun setViewport(width: Int, height: Int, mobile: Boolean, deviceScaleFactor: Int = 1, auto: Boolean = false) = send(
         buildJsonObject {
             put("t", "viewport")
             put("width", width)
             put("height", height)
             put("mobile", mobile)
             put("deviceScaleFactor", deviceScaleFactor)
+            // use-browser.ts :340-343: Fit's own re-size after the page area changed; the server does not count it as the operator.
+            if (auto) put("auto", true)
         },
     )
 

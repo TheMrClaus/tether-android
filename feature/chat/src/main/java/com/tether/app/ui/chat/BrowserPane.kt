@@ -446,6 +446,7 @@ fun BrowserPane(
             BrowserPaneActions(
                 navigate = { channel.navigate(it) },
                 setViewport = { w, h, mobile -> channel.setViewport(w, h, mobile) },
+                autoViewport = { w, h -> channel.setViewport(w, h, false, auto = true) },
                 input = { channel.sendInput(it) },
                 setPickMode = { channel.setPickMode(it) },
                 hover = { x, y -> channel.hover(x, y) },
@@ -473,6 +474,8 @@ internal class BrowserPaneActions(
     val input: (BrowserInput) -> Unit,
     val setPickMode: (Boolean) -> Unit,
     val close: () -> Unit,
+    /** use-browser.ts :340-343 `setViewport(vp, { auto: true })`: Fit's own re-size, not the operator taking over from the agent. */
+    val autoViewport: (width: Int, height: Int) -> Unit = { _, _ -> },
     val hover: (x: Int, y: Int) -> Unit = { _, _ -> },
     val pick: (x: Int, y: Int, screenshot: Boolean) -> Unit = { _, _, _ -> },
     /** use-browser.ts :314: a `tab` input naming the tab. */
@@ -639,13 +642,23 @@ internal fun BrowserPaneContent(
     var localMaximized by remember { mutableStateOf(false) }
     val maximized = hoistedMaximized ?: localMaximized
     val setMaximized: (Boolean) -> Unit = { if (onMaximizedChange != null) onMaximizedChange(it) else localMaximized = it }
-    var refitPending by remember { mutableStateOf(false) }
+    // browser-pane.tsx :91 `fitMode`: Fit is a selected toggle (aria-pressed). Off at first; Full screen turns it on (:189), a preset or
+    // a custom size turns it off (:311, :324), a viewport this pane did not ask for turns it off (:167).
+    var fitMode by remember { mutableStateOf(false) }
+    val fitRequest = remember { FitRequestRef() }
+    val lastArea = remember { FitAreaRef() }
+    var toggleAt by remember { mutableStateOf<Long?>(null) }
     FullScreenBars(maximized)
     var customW by remember { mutableStateOf("") }
     var customH by remember { mutableStateOf("") }
     // The stage's width (`clientWidth - 16`, at least 240), measured by the page area; Fit reads it.
     var stageWidthDp by remember { mutableStateOf(480) }
-    val stageHeightDp = if (vw > 0) (stageWidthDp * (vh.toFloat() / vw)).roundToInt() else 0
+    var roomHeightDp by remember { mutableStateOf(0) }
+    val fitTarget = fitViewportSize(stageWidthDp, roomHeightDp, vw, vh)
+    val vpMobile = state.viewport.mobile
+    LaunchedEffect(vw, vh, vpMobile) {
+        if (!fitKeepsViewport(fitRequest.value, FitSize(vw, vh), vpMobile)) fitMode = false
+    }
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
 
     BoxWithConstraints(
@@ -677,7 +690,12 @@ internal fun BrowserPaneContent(
                     PaneIconButton(
                         if (maximized) TetherIcons.Minimize2 else TetherIcons.Maximize2,
                         if (maximized) "Exit full screen" else "Full screen",
-                        { setMaximized(!maximized); refitPending = true },
+                        {
+                            // tsx :187-189, :211-213: the press arms the toggle re-fit; entering turns Fit on.
+                            toggleAt = System.currentTimeMillis()
+                            if (!maximized) fitMode = true
+                            setMaximized(!maximized)
+                        },
                         Modifier.testTag(BrowserPaneTags.Fullscreen),
                         pressed = maximized,
                     )
@@ -690,8 +708,13 @@ internal fun BrowserPaneContent(
                         activeWidth = vw,
                         activeHeight = vh,
                         equal = !wide,
-                        onPreset = { p -> actions.setViewport(p.width, p.height, p.mobile) },
-                        onFit = { actions.setViewport(stageWidthDp, stageHeightDp, false) },
+                        fitMode = fitMode,
+                        onPreset = { p -> fitMode = false; actions.setViewport(p.width, p.height, p.mobile) },
+                        onFit = {
+                            fitMode = true
+                            fitRequest.value = FitSize(fitTarget.width, fitTarget.height).withMobile(false)
+                            actions.setViewport(fitTarget.width, fitTarget.height, false)
+                        },
                         modifier = m,
                     )
                 }
@@ -705,7 +728,7 @@ internal fun BrowserPaneContent(
                         onSet = {
                             val w = jsParseInt(customW)
                             val h = jsParseInt(customH)
-                            if (w != null && h != null) actions.setViewport(w, h, false)
+                            if (w != null && h != null) { fitMode = false; actions.setViewport(w, h, false) }
                         },
                         modifier = m,
                     )
@@ -750,15 +773,26 @@ internal fun BrowserPaneContent(
                 } else {
                     val fitWidth = maxOf(240, (maxWidth.value - 16f).roundToInt())
                     SideEffect { stageWidthDp = fitWidth }
-                    // tsx :187-215 armToggleRefit: after Full screen / Exit, the stage is fitted once its new size is known.
-                    LaunchedEffect(refitPending, fitWidth, maxHeight) {
-                        if (!refitPending) return@LaunchedEffect
-                        delay(300)
-                        refitPending = false
-                        actions.setViewport(stageWidthDp, stageHeightDp, false)
+                    // tsx :115-130 + :133-164: the page area's measured room (a phone scrolls: no room below 48rem unless Full screen).
+                    val roomNow = if ((maximized || windowWidth >= BrowserPaneMetrics.FitHeightWindowMin) && maxHeight != Dp.Infinity) (maxHeight.value - 16f).toInt() else 0
+                    SideEffect { roomHeightDp = roomNow }
+                    // tsx :148-164: Fit on re-fits the page after every change of the AREA's size (a window resize, Full screen in or out), never on a
+                    // viewport change alone; the first one after a Full screen toggle is the operator's press, every other one is automatic.
+                    LaunchedEffect(fitMode, ui.connected, fitWidth, roomNow) {
+                        val area = FitArea(fitWidth, roomNow)
+                        val now = System.currentTimeMillis()
+                        val plan = fitRefitPlan(fitMode, ui.connected, area, lastArea.value, FitSize(vw, vh), toggleAt, now)
+                        if (!plan.keepToggle) toggleAt = null
+                        val target = plan.target
+                        if (target == null) { lastArea.value = area; return@LaunchedEffect }
+                        delay(150)
+                        lastArea.value = area
+                        fitRequest.value = FitSize(target.width, target.height).withMobile(false)
+                        if (!plan.auto) toggleAt = null
+                        if (plan.auto) actions.autoViewport(target.width, target.height) else actions.setViewport(target.width, target.height, false)
                     }
                     // tsx :102-112: from a 48rem window a tall frame is scaled to the area's height; a phone scrolls.
-                    val room = if (windowWidth >= BrowserPaneMetrics.FitHeightWindowMin && maxHeight != Dp.Infinity) (maxHeight.value - 16f).toInt() else 0
+                    val room = roomNow
                     val stageW = if (room > 0 && vh > 0) minOf(fitWidth, maxOf(120, floor(room * (vw.toDouble() / vh)).toInt())) else fitWidth
                     val stageH = (if (vw > 0) (stageW * (vh.toFloat() / vw)).roundToInt() else 0).coerceAtLeast(0)
                     Box(
@@ -949,7 +983,8 @@ private fun AddressField(value: String, onValueChange: (String) -> Unit, onSubmi
  * `.segmented` / `.segment` / `.segmentActive` (:330-365): the viewport presets and Fit as one
  * control. On touch the track has no inset, so every segment is a full target (:351-359). The
  * active preset is raised on the panel face with cobalt text and is `selected`; the others say
- * not selected (`aria-pressed`); Fit is an action and never carries a selection. [equal]: the
+ * not selected (`aria-pressed`); Fit is the same kind of toggle: selected while Fit mode is on
+ * (then no preset is, tsx :412). [equal]: the
  * narrow pane's four equal segments (:512-516).
  */
 @Composable
@@ -957,6 +992,7 @@ private fun ViewportSegments(
     activeWidth: Int,
     activeHeight: Int,
     equal: Boolean,
+    fitMode: Boolean,
     onPreset: (BrowserPreset) -> Unit,
     onFit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -969,13 +1005,13 @@ private fun ViewportSegments(
     ) {
         val each = if (equal) Modifier.weight(1f) else Modifier
         BROWSER_PRESETS.forEach { p ->
-            Segment(p.name, active = activeWidth == p.width && activeHeight == p.height, onClick = { onPreset(p) }, modifier = each.testTag(BrowserPaneTags.preset(p.name)))
+            Segment(p.name, active = !fitMode && activeWidth == p.width && activeHeight == p.height, onClick = { onPreset(p) }, modifier = each.testTag(BrowserPaneTags.preset(p.name)))
         }
-        Segment("Fit", active = null, onClick = onFit, modifier = each.testTag(BrowserPaneTags.Fit))
+        Segment("Fit", active = fitMode, onClick = onFit, modifier = each.testTag(BrowserPaneTags.Fit))
     }
 }
 
-/** One segment; [active] null = an action (Fit): no selection state at all. */
+/** One segment; [active] is its selection (a preset, or Fit while Fit mode is on: browser-pane.tsx :427-428 `aria-pressed={fitMode}`). */
 @Composable
 private fun Segment(label: String, active: Boolean?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
@@ -1807,3 +1843,44 @@ internal object BrowserKeys {
         else -> codes[keyCode] ?: ""
     }
 }
+
+/** A page viewport size, CSS px. */
+internal data class FitSize(val width: Int, val height: Int, val mobile: Boolean = false) {
+    fun withMobile(m: Boolean) = copy(mobile = m)
+}
+
+/** The page area as Fit reads it: the stage's width and the room height (0 when the page area scrolls). */
+internal data class FitArea(val width: Int, val roomHeight: Int)
+
+internal class FitRequestRef { var value: FitSize? = null }
+internal class FitAreaRef { var value: FitArea? = null }
+
+private const val VIEWPORT_MIN = 200
+private const val VIEWPORT_MAX = 3840
+
+/** lib/browser-pane-input.ts :81-86 fitViewportSize. */
+internal fun fitViewportSize(areaWidth: Int, roomHeight: Int, currentWidth: Int, currentHeight: Int): FitSize {
+    val width = areaWidth.coerceIn(240, VIEWPORT_MAX)
+    val height = (if (roomHeight > 0) roomHeight else if (currentWidth > 0) (width * (currentHeight.toDouble() / currentWidth)).roundToInt() else width).coerceIn(VIEWPORT_MIN, VIEWPORT_MAX)
+    return FitSize(width, height)
+}
+
+/** :104-105 TOGGLE_REFIT_MS: how long after a Full screen toggle its re-fit still counts as the operator's press. */
+internal const val TOGGLE_REFIT_MS = 2000L
+
+internal class FitPlan(val target: FitSize?, val auto: Boolean, val keepToggle: Boolean)
+
+/** :97-127 fitRefitTarget + fitRefitPlan: one run of Fit's re-fit effect. */
+internal fun fitRefitPlan(fitMode: Boolean, ready: Boolean, area: FitArea, last: FitArea?, current: FitSize, toggleAt: Long?, now: Long): FitPlan {
+    val live = toggleAt != null && now - toggleAt <= TOGGLE_REFIT_MS
+    val areaChanged = last == null || last != area
+    if (areaChanged && fitMode && ready) {
+        val t = fitViewportSize(area.width, area.roomHeight, current.width, current.height)
+        if (t.width != current.width || t.height != current.height) return FitPlan(t, auto = !live, keepToggle = live)
+    }
+    return FitPlan(null, auto = true, keepToggle = live && !areaChanged)
+}
+
+/** :129-132 fitKeepsViewport: Fit stays on only while the reported viewport is the one the pane asked for. */
+internal fun fitKeepsViewport(requested: FitSize?, viewport: FitSize, mobile: Boolean): Boolean =
+    requested != null && requested.width == viewport.width && requested.height == viewport.height && requested.mobile == mobile
