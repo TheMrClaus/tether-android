@@ -125,4 +125,13 @@ class SidebarRowModelTest {
         assertEquals(false, rowMenuGroups(facts.copy(restartAvailable = false)).flatten().contains(RowMenuItemId.RestartEngine))
         assertEquals(false, rowMenuGroups(facts.copy(hasLive = false)).flatten().contains(RowMenuItemId.RestartEngine))
     }
+
+    /** W122 DMN-4 (lib/sidebar-row-model.ts:110-113): [StopPrograms, End] last; an ended or archived session keeps it alone. */
+    @Test fun stopProgramsSitsBeforeEndAndStaysForAnEndedSession() {
+        val facts = RowMenuFacts(hasLive = true, endable = true, cwd = "/w", resumeCommand = null, handoverAvailable = false, stopProgramsAvailable = true)
+        assertEquals(listOf(RowMenuItemId.StopPrograms, RowMenuItemId.End), rowMenuGroups(facts).last())
+        assertEquals(listOf(RowMenuItemId.StopPrograms), rowMenuGroups(facts.copy(endable = false)).last())
+        assertEquals(listOf(RowMenuItemId.End), rowMenuGroups(facts.copy(stopProgramsAvailable = false)).last())
+        assertEquals(false, rowMenuGroups(facts.copy(hasLive = false, endable = false)).flatten().contains(RowMenuItemId.StopPrograms))
+    }
 }

@@ -2071,6 +2071,14 @@
   },
   {
    "kind": "client-msg",
+   "artifact": "stop-session-programs",
+   "behavior": "ClientMessage (lib/protocol.ts v193, W122 DMN-4); validated by protocol-validate.mjs",
+   "android": "DONE",
+   "task": "AND-122",
+   "evidence": "ClientMessage.kt StopSessionPrograms; sent by RealTetherClient.stopSessionPrograms"
+  },
+  {
+   "kind": "client-msg",
    "artifact": "queue-steer",
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
    "android": "DONE",
@@ -2580,6 +2588,14 @@
    "android": "DONE",
    "task": "L5",
    "evidence": "core/protocol/src/main/java/com/tether/app/protocol/ServerMessage.kt:1125; core/net/src/main/java/com/tether/app/client/RealTetherClient.kt:6030; L5"
+  },
+  {
+   "kind": "server-msg",
+   "artifact": "stop_session_programs_result",
+   "behavior": "ServerMessage (lib/protocol.ts v193, W122 DMN-4); tolerant decode + UI",
+   "android": "DONE",
+   "task": "AND-122",
+   "evidence": "ServerMessage.kt StopSessionProgramsResult; settled by RealTetherClient, drawn by StopProgramsSheet"
   },
   {
    "kind": "server-msg",

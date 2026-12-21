@@ -54,6 +54,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -253,7 +254,7 @@ fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: Strin
 
 /** #273: [attribution] is the handover label over the text ("HANDOVER FROM <name>" / "HANDOVER INSTRUCTION · FROM TETHER"). */
 @Composable
-internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?, copyText: String? = null) {
+internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLabel: String = "", find: FindMarks? = null, attribution: UserAttribution?, copyText: String? = null, railClearance: Dp = 0.dp) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val base = bubbleLook(t, type, user = true, phone = currentLayoutClass() == TetherLayoutClass.Phone)
@@ -281,8 +282,18 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
         }
         val attachments = block.attachments
         if (!attachments.isNullOrEmpty()) BubbleAttachments(attachments, look)
-        if (block.steered == true) SteeredStamp(look.ink)
-        if (timeLabel.isNotEmpty()) MessageFooter(timeLabel, look.ink, copyText = copyText)
+        if (block.steered == true) SteeredStamp(look.ink, pendingSteerNote(block.blockId) ?: STEERED_STAMP)
+        // R2 (chat-view.tsx MessageFooter hasTime=false): the waiting steer has no time, and its footer is Copy alone.
+        // W122 COPY-GUTTER (studio.css e777c7dd): the right-docked timeline rail overlays the block's last pixels, and a footer with no
+        // time puts Copy at that end edge, under the rail. While the rail shows ([railClearance] = how far its column reaches past the
+        // transcript's end padding), that footer ends where the rail's column starts: the clearance less the block's end padding, plus
+        // Copy's touch overhang (its 44dp box around the 16dp glyph); the block's 1dp border is the clearance. A timed footer keeps its place.
+        val footerInset = if (timeLabel.isEmpty() && railClearance > 0.dp) {
+            railClearance - look.padding.calculateRightPadding(LayoutDirection.Ltr) + (MessageCopyTouch - MessageCopyVisual) / 2
+        } else {
+            0.dp
+        }
+        if (timeLabel.isNotEmpty() || (pendingSteerNote(block.blockId) != null && !copyText.isNullOrBlank())) MessageFooter(timeLabel, look.ink, copyText = copyText, endInset = footerInset)
     }
 }
 
@@ -336,8 +347,49 @@ private fun Modifier.overflowTouchHeight(min: androidx.compose.ui.unit.Dp): Modi
 internal const val STEERED_STAMP = "Sent during the turn"
 internal const val STEERED_STAMP_TAG = "steered-stamp"
 
+/**
+ * v192 (W122 OCB-C; lib/delivery-state.ts:30-41 at 134f24ae): a steer OpenCode holds behind a parked approval or question and has not
+ * run yet is drawn as the steered user bubble with a waiting note instead of [STEERED_STAMP]. The block id's prefix picks the copy:
+ * [PENDING_STEER_NOTE] while the open turn has a pending approval or question, else [PENDING_STEER_NEXT_NOTE] (after a Stop).
+ */
+internal const val PENDING_STEER_BLOCK_PREFIX = "pending-steer:"
+internal const val PENDING_STEER_TAG = "pending-steer"
+internal const val PENDING_STEER_NOTE = "Waiting — OpenCode runs this after you answer the request above."
+internal const val PENDING_STEER_NEXT_NOTE = "Waiting — OpenCode sends this with your next message."
+internal const val PENDING_STEER_NEXT_BLOCK_PREFIX = "pending-steer-next:"
+
+/** lib/delivery-state.ts:38 pendingSteerNote: the waiting note of a pending-steer block id, null for any other block. */
+internal fun pendingSteerNote(blockId: String): String? = when {
+    blockId.startsWith(PENDING_STEER_BLOCK_PREFIX) -> PENDING_STEER_NOTE
+    blockId.startsWith(PENDING_STEER_NEXT_BLOCK_PREFIX) -> PENDING_STEER_NEXT_NOTE
+    else -> null
+}
+
+/**
+ * chat-view.tsx:4738-4745 (134f24ae): the projection's `pendingSteers` as steered user blocks, oldest first, for the transcript's
+ * foot (after the local send bubbles). The copy is the ruled one while the open turn holds a pending approval or question.
+ */
+internal fun pendingSteerBlocks(projection: com.tether.app.protocol.model.SessionProjection): List<TurnBlock> {
+    if (projection.pendingSteers.isEmpty()) return emptyList()
+    val openTurn = projection.activeTurnId?.let { projection.turnsById[it] }
+    val requestOpen = openTurn != null && openTurn.pendingApprovals.size + openTurn.pendingQuestions.size > 0
+    val prefix = if (requestOpen) PENDING_STEER_BLOCK_PREFIX else PENDING_STEER_NEXT_BLOCK_PREFIX
+    return projection.pendingSteers.map { entry ->
+        TurnBlock(
+            blockId = prefix + entry.queueId,
+            kind = com.tether.app.protocol.model.Vocab.BLOCK_USER_MESSAGE,
+            text = entry.text,
+            attachments = entry.attachments,
+            from = entry.from,
+            steered = true,
+            queueId = entry.queueId,
+            context = entry.context,
+        )
+    }
+}
+
 @Composable
-private fun SteeredStamp(ink: Color) {
+private fun SteeredStamp(ink: Color, note: String = STEERED_STAMP) {
     val type = LocalTetherTypography.current
     Spacer(Modifier.height(4.8.dp))
     Row(
@@ -346,7 +398,7 @@ private fun SteeredStamp(ink: Color) {
         modifier = Modifier.alpha(0.75f).semantics(mergeDescendants = true) {}.testTag(STEERED_STAMP_TAG),
     ) {
         Icon(TetherIcons.CornerDownRight, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
-        Text(STEERED_STAMP, style = type.chatBody.copy(fontSize = 10.88.sp, fontWeight = FontWeight(600), lineHeight = 1.25.em), color = ink)
+        Text(note, style = type.chatBody.copy(fontSize = 10.88.sp, fontWeight = FontWeight(600), lineHeight = 1.25.em), color = ink)
     }
 }
 

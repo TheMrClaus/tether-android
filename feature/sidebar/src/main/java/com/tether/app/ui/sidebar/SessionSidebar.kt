@@ -168,6 +168,8 @@ data class SidebarActions(
     /** R6: the Restart engine row's one dry run per menu opening, and its press (the shell closes the drawer and opens the panel). */
     val onRestartMenuOpen: () -> Unit = {},
     val onRestartEngine: () -> Unit = {},
+    /** W122 DMN-4A: "Stop programs this session started…" (session id, its name); null = no row (a server below v193). */
+    val onStopPrograms: ((String, String) -> Unit)? = null,
 )
 
 /** Transient UI state a screenshot or test can start from (the web's component state). */

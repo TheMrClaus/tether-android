@@ -135,8 +135,9 @@ internal fun MessageFooter(label: String, ink: Color, copyText: String?, reply: 
             MessageActionKey(TetherIcons.Reply, MESSAGE_REPLY_DESCRIPTION, MESSAGE_REPLY_TAG, active = reply.active, onClick = reply.onReply)
             Spacer(Modifier.width(if (copy) MessageKeyGap else 12.dp))
         }
-        if (copy) { MessageCopyButton(copyText!!); Spacer(Modifier.width(12.dp)) }
-        time()
+        // W122 AND-122 R2 (message-copy.tsx MessageFooter hasTime=false): an empty [label] is a footer without a time (Copy alone).
+        if (copy) { MessageCopyButton(copyText!!); if (label.isNotEmpty()) Spacer(Modifier.width(12.dp)) }
+        if (label.isNotEmpty()) time()
     }
 }
 

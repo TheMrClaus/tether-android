@@ -518,6 +518,27 @@ sealed interface ClientMessage {
     }
 
     /**
+     * v193 `stop-session-programs` (W122 DMN-4, owner-grade): [dryRun] lists, a commit stops exactly the [expect] identities (`force` only
+     * when the confirm showed a turn line). Each flag is written only when true; [expect] only when given. Answered by
+     * `stop_session_programs_result` echoing [requestId].
+     */
+    data class StopSessionPrograms(
+        val sessionId: String,
+        val requestId: String? = null,
+        val dryRun: Boolean = false,
+        val force: Boolean = false,
+        val expect: List<StopProgramId>? = null,
+    ) : ClientMessage {
+        override fun toJsonObject() = frame("stop-session-programs") {
+            put("sessionId", sessionId)
+            if (requestId != null) put("requestId", requestId)
+            if (dryRun) put("dryRun", true)
+            if (force) put("force", true)
+            if (expect != null) put("expect", JsonArray(expect.map { JsonObject(mapOf("pid" to JsonPrimitive(it.pid), "startTime" to JsonPrimitive(it.startTime))) }))
+        }
+    }
+
+    /**
      * v171 `browser-profiles` (owner-grade): [action] is "list" | "create" | "rename" | "delete"; [requestId] pairs the
      * `browser_profiles` reply. Only the keys an action uses are written (lib/browser-profiles-ui.ts `profilesFrame`).
      */
@@ -1485,6 +1506,12 @@ private object ClientDecoders {
         "queue-steer" to { r -> ClientMessage.QueueSteer(r.str("sessionId"), r.str("queueId")) },
         "stop-background" to { r -> ClientMessage.StopBackground(r.str("sessionId"), BackgroundStopTarget.fromJson(r.obj("target")) ?: throw MalformedFrame("bad target")) },
         "restart-engine" to { r -> ClientMessage.RestartEngine(r.str("sessionId"), r.o.boolTrue("force"), r.o.boolTrue("dryRun")) },
+        "stop-session-programs" to { r ->
+            ClientMessage.StopSessionPrograms(
+                r.str("sessionId"), r.o.str("requestId"), r.o.boolTrue("dryRun"), r.o.boolTrue("force"),
+                r.o.objList("expect")?.map { StopProgramId(it.long("pid") ?: throw MalformedFrame("bad pid"), it.str("startTime") ?: throw MalformedFrame("bad startTime")) },
+            )
+        },
         "session-fork" to { r -> ClientMessage.SessionFork(r.str("sessionId"), r.str("throughTurnId"), r.str("requestId")) },
         "session-fork-again" to { r -> ClientMessage.SessionForkAgain(r.str("sessionId")) },
         "side-chat-open" to { r -> ClientMessage.SideChatOpen(r.str("sessionId"), r.str("requestId")) },

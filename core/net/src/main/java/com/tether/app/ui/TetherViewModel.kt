@@ -618,6 +618,9 @@ class TetherViewModel(
         viewModelScope.launch { client.restartEngineReplies.collect { controller.onReplies(it) } }
     }
 
+    /** W122 DMN-4A: the one "Stop programs this session started…" confirm (dashboard.tsx stopProgramsTarget), opened from any row. */
+    val stopPrograms = StopProgramsController(client, viewModelScope)
+
     /** A "Restart engine…" row: [enabled] = not pending and the dry view is not blocked; [line] is its second line. */
     data class RestartMenu(val enabled: Boolean, val line: String, val dry: com.tether.app.protocol.helpers.RestartEngineUi.DryView?, val pending: Boolean)
 
