@@ -298,6 +298,8 @@ data class DevicesSeed(
     val lockoutsEnabled: Boolean = true,
     val clientIp: ClientIpStatus? = null,
     val passwordPausedUntil: Long? = null,
+    /** PK-1: the "Offer a passkey after a password sign-in" switch (the goldens' Off). */
+    val offerAllowed: Boolean = true,
     val lockoutsError: String? = null,
     val clearing: String? = null,
     val clearError: String? = null,
@@ -376,7 +378,7 @@ class DevicesController(
     var passwordPausedUntil: Long? by mutableStateOf(seed?.passwordPausedUntil)
         private set
     /** PK-1 (sign-in-security.tsx:121): the offer is allowed unless "Don't ask again" was pressed for this server; on until read. */
-    var offerAllowed: Boolean by mutableStateOf(true)
+    var offerAllowed: Boolean by mutableStateOf(seed?.offerAllowed != false)
         private set
     private var offerTouched = false
 

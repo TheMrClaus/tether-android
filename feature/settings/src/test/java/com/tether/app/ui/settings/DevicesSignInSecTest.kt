@@ -79,8 +79,13 @@ class DevicesSignInSecTest {
     @Test fun anEarlierDontAskReadsOffAndTheWordsAreTheWebs() {
         runBlocking { store.prefs.setPasskeyOffer(ORIGIN, PasskeyOfferState(dontAsk = true)) }
         show(DevicesFixtures.seed())
-        offer() // lets the controller's own store read finish before the wait
-        compose.waitUntil(5_000) { toggle(DevicesTags.OfferToggle) == ToggleableState.Off }
+        // The controller reads the store on its own coroutine: give the real IO thread real time, then let the UI settle.
+        repeat(100) {
+            if (toggle(DevicesTags.OfferToggle) == ToggleableState.Off) return@repeat
+            Thread.sleep(50)
+            compose.waitForIdle()
+        }
+        assertEquals(ToggleableState.Off, toggle(DevicesTags.OfferToggle))
         assertEquals("Offer a passkey after a password sign-in", DevicesCopy.OFFER_TITLE)
         assertEquals("On this browser. Turn on to be asked again after “Don’t ask”.", DevicesCopy.OFFER_NOTE)
     }
