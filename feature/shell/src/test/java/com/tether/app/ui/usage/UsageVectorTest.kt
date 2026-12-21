@@ -33,7 +33,10 @@ import com.tether.app.client.UsageCall
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.ThemeMode
 import com.tether.app.ui.usage.UsageFixtures.ORIGIN
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -139,6 +142,16 @@ class UsageVectorTest {
         val d = 2.625f
         assertEquals("strip height", 10f * d, strip.height, 0.6f)
         assertEquals("strip to legend gap", 5.6f * d, legend.top - strip.bottom, 0.6f)
+    }
+
+    /** ta-u3ke (module.css:156 `.stack` radius 5px + overflow hidden): the strip's end segments are clipped round, so the outer corner pixel is not segment ink. */
+    @Test fun theCompositionStripEndsAreRound() {
+        page()
+        val img = rule.onNodeWithTag(UsageTags.Strip).captureToImage()
+        val mid = img.height / 2
+        val ink = img.toPixelMap()[2, mid]
+        val corner = img.toPixelMap()[0, 0]
+        assertTrue("corner $corner must not be the segment ink $ink (square ends)", corner != ink)
     }
 
     @Test fun theLeadersLineNamesHarnessModelAgentAndProviderOnThePhone() {
