@@ -118,6 +118,20 @@ class DeviceSecurityHttpTest {
         repeat(6) { take() }
     }
 
+    /** ta-s3h2 (b): `rpId` is kept as a non-empty string, else null (sign-in-security.tsx:290 reads it as truthy). */
+    @Test fun theRpIdIsKeptOnlyAsANonEmptyString() = runBlocking<Unit> {
+        suspend fun rpId(field: String): String? {
+            server.enqueue(ok("""{"passkeys":[],"passwordLoginEnabled":true,"policySource":"stored","passkeysUsable":true$field}"""))
+            return (source.passkeys(origin) as SecurityResult.Ok).value.rpId
+        }
+        assertEquals("console.example.test", rpId(",\"rpId\":\"console.example.test\""))
+        assertNull(rpId(",\"rpId\":\"\""))
+        assertNull(rpId(""))
+        assertNull(rpId(",\"rpId\":42"))
+        assertNull(rpId(",\"rpId\":null"))
+        repeat(5) { take() }
+    }
+
     // ---- the pairing code is a secret ---------------------------------------------------------
 
     @Test fun thePairingCodeIsNeverPrinted() = runBlocking<Unit> {

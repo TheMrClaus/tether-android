@@ -136,7 +136,10 @@ object DevicesCopy {
     const val PASSWORD_NEEDS_PASSKEY = "Add a passkey before turning off the password"
     const val PASSWORD_ON = "Sign in with a password, in addition to any passkeys"
     const val REMOVE_PASSKEY_TITLE = "Remove this passkey?"
-    fun removePasskeyBody(label: String) = "$label will no longer be able to sign in to Tether."
+    /** sign-in-security.tsx:315 (v0.2.39), verbatim. */
+    fun removePasskeyBody(label: String) =
+        "$label will no longer be able to sign in to Tether, and the browsers and phones that signed in with it are signed out. " +
+            "Sign-ins made before this update are not signed out when you remove a passkey."
     const val REMOVE_PASSKEY_CONFIRM = "Remove passkey"
     const val SESSIONS_TITLE = "Signed-in sessions"
     const val SESSIONS_CAPTION = "Every browser or device currently signed in to this console."

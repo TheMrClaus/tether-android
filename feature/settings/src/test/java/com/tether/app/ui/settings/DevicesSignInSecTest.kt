@@ -96,6 +96,22 @@ class DevicesSignInSecTest {
         assertFalse(exists(DevicesTags.OfferToggle))
     }
 
+    /** ta-s3h2 (b), sign-in-security.tsx:290: usable passkeys but no rpId from the server hides the switch. */
+    @Test fun theOfferSwitchIsHiddenWhereTheServerNamesNoRpId() {
+        show(DevicesFixtures.seed().copy(passkeys = DevicesFixtures.PASSKEYS.copy(rpId = null)))
+        assertTrue(exists(DevicesTags.PasswordToggle))
+        assertFalse(exists(DevicesTags.OfferToggle))
+    }
+
+    @Test fun removePasskeyBodyIsTheWebsWholeSentence() {
+        // sign-in-security.tsx:315 (v0.2.39), verbatim.
+        assertEquals(
+            "Laptop will no longer be able to sign in to Tether, and the browsers and phones that signed in with it are signed out. " +
+                "Sign-ins made before this update are not signed out when you remove a passkey.",
+            DevicesCopy.removePasskeyBody("Laptop"),
+        )
+    }
+
     @Test fun thePausedNoticeShowsTheWebsWordsWithTheLocalEndTime() {
         val until = DevicesFixtures.NOW + 3_600_000L
         show(DevicesFixtures.seed().copy(passwordPausedUntil = until))

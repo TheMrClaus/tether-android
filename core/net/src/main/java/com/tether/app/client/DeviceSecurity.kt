@@ -121,7 +121,11 @@ enum class PasskeyPolicySource { Env, Stored }
 
 data class PasswordPolicy(val passwordLoginEnabled: Boolean, val source: PasskeyPolicySource)
 
-data class PasskeysView(val passkeys: List<Passkey>, val policy: PasswordPolicy, val passkeysUsable: Boolean)
+/**
+ * `GET /api/auth/passkeys`. [rpId] is the server's relying-party id, a non-empty string or null (the web's
+ * `state.rpId`, sign-in-security.tsx:290: the offer switch is shown only where passkeys work AND the server names one).
+ */
+data class PasskeysView(val passkeys: List<Passkey>, val policy: PasswordPolicy, val passkeysUsable: Boolean, val rpId: String? = null)
 
 /** `SignInSessionMethod`; anything else reads as [Password], as on the web. */
 enum class SessionMethod { Password, Passkey, Service, AppPasskey }
@@ -532,6 +536,7 @@ object DeviceSecurityJson {
             passkeys = rows(list, ::passkey),
             policy = policyOf(o),
             passkeysUsable = bool(o["passkeysUsable"]) == true,
+            rpId = string(o["rpId"], MAX_TEXT)?.takeIf { it.isNotEmpty() },
         )
     }
 

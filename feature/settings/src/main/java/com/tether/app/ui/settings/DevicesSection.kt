@@ -246,7 +246,7 @@ private fun PasskeysSection(controller: DevicesController?, binding: DevicesBind
                 modifier = Modifier.testTag(DevicesTags.PasswordToggle),
             )
             // sign-in-security.tsx:290-303 (PK-1): only where passkeys work and the server is known (the web's `rpId`).
-            if (view.passkeysUsable && c.origin != null) {
+            if (view.passkeysUsable && view.rpId != null && c.origin != null) {
                 SettingsToggleRow(
                     title = DevicesCopy.OFFER_TITLE,
                     caption = DevicesCopy.OFFER_NOTE,
