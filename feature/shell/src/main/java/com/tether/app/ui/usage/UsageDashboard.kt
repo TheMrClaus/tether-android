@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,6 +117,8 @@ internal object UsageTags {
     const val Leaders = "usage-leaders"
     const val Chart = "usage-chart"
     const val Heatmap = "usage-heatmap"
+    const val Legend = "usage-legend"
+    fun heatRow(row: Int) = "usage-heat-row-$row"
     const val Table = "usage-top-sessions"
     const val Footnote = "usage-footnote"
     const val Subtitle = "usage-subtitle"
@@ -567,14 +570,14 @@ private fun ColumnScope.DesktopReadings(data: UsageAnalytics, layout: UsageLayou
         )
     }
 
-    Card("Token composition", "what the tokens were", layout) { Composition(data, palette) }
+    Card("Token composition", "what the tokens were", layout) { Composition(data, palette, layout.compact) }
 
     Card(
         "Activity by hour (UTC)",
         null,
         layout,
         aside = { HeatLegend(palette) },
-    ) { Heatmap(data.heat, palette) }
+    ) { Heatmap(data.heat, palette, layout.compact) }
 
     CardGrid(layout) {
         listOf<@Composable () -> Unit>(
@@ -613,7 +616,7 @@ private fun ColumnScope.PhoneReadings(data: UsageAnalytics, layout: UsageLayout,
     )
     Card("Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) {
         AreaChart(data.byDay, palette)
-        Composition(data, palette)
+        Composition(data, palette, layout.compact)
     }
     TabbedBreakdown(data, layout, palette)
 }
@@ -719,7 +722,7 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
                     Cell("Effort mix", "assistant turns") { BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int) }
                 }
                 UsageTab.Heatmap -> {
-                    Cell("Activity by hour (UTC)", null, aside = { HeatLegend(palette) }) { Heatmap(data.heat, palette) }
+                    Cell("Activity by hour (UTC)", null, aside = { HeatLegend(palette) }) { Heatmap(data.heat, palette, layout.compact) }
                 }
                 UsageTab.Sessions -> {
                     Cell("Top sessions", "by tokens") { TopSessionsTable(data, layout) }
@@ -1015,21 +1018,25 @@ private fun BarList(
     }
 }
 
-/** `.legend`: wrapped swatches with their words. */
+/** `.legend` (usage-dashboard.module.css:158-161, phone :242): wrapped swatches with their words, 0.15rem / 1rem gaps, spread on the phone. */
 @Composable
-private fun Legend(items: List<Pair<String, Color>>, values: List<String>? = null) {
+private fun Legend(items: List<Pair<String, Color>>, values: List<String>? = null, compact: Boolean = false) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth().testTag(UsageTags.Legend),
+        horizontalArrangement = if (compact) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.4.dp),
+    ) {
         items.forEachIndexed { i, (label, color) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.6.dp)) {
                 Box(Modifier.size(8.dp).cssSurface(RoundedCornerShape(2.dp), color))
                 Text(
                     buildAnnotatedString {
                         append(label)
                         values?.getOrNull(i)?.let { v ->
                             append(" · ")
-                            withStyle(SpanStyle(color = t.ink, fontWeight = FontWeight.Bold)) { append(v) }
+                            withStyle(SpanStyle(color = t.ink, fontWeight = FontWeight(650))) { append(v) }
                         }
                     },
                     color = t.muted,
@@ -1042,7 +1049,7 @@ private fun Legend(items: List<Pair<String, Color>>, values: List<String>? = nul
 
 /** `Composition`: one 12px stacked bar (only the non-zero parts), then the legend with each total. */
 @Composable
-private fun Composition(data: UsageAnalytics, palette: VizPalette) {
+private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Boolean) {
     val t = LocalTetherTokens.current
     val c = data.tokenComposition
     val parts = listOf(
@@ -1069,7 +1076,7 @@ private fun Composition(data: UsageAnalytics, palette: VizPalette) {
             val rest = 1f - parts.filter { it.second > 0 }.sumOf { it.second / total }.toFloat()
             if (rest > 0.0001f) Spacer(Modifier.weight(rest))
         }
-        Legend(parts.map { it.first to it.third }, parts.map { UsageFormat.compact(it.second) })
+        Legend(parts.map { it.first to it.third }, parts.map { UsageFormat.compact(it.second) }, compact = compact)
     }
 }
 
@@ -1166,7 +1173,7 @@ private fun HeatLegend(palette: VizPalette) {
 
 /** `Heatmap`: 7 rows × 24 hours (UTC), six buckets of the busiest hour; scrolls sideways under 480. */
 @Composable
-private fun Heatmap(heat: List<Double>, palette: VizPalette) {
+private fun Heatmap(heat: List<Double>, palette: VizPalette, compact: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val max = maxOf(1.0, heat.maxOrNull() ?: 0.0)
@@ -1181,26 +1188,42 @@ private fun Heatmap(heat: List<Double>, palette: VizPalette) {
             else -> palette.seq[5]
         }
     }
+    // `.heatGrid` (module.css:164-172): 2rem label column + 24 columns, 3px gaps; the phone drops the 30rem minimum and the scroll
+    // (:255-258: all 24 columns fit, 2px column gap, a label as wide as its own text), cells 1.1rem tall (:219).
+    val gap = if (compact) 2.dp else 3.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxOf(maxWidth, 480.dp)
+        val width = if (compact) maxWidth else maxOf(maxWidth, 480.dp)
         Box(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .let { if (compact) it else it.horizontalScroll(rememberScrollState()) }
                 .semantics { contentDescription = "Hourly token activity, Sunday through Saturday, UTC" }
                 .testTag(UsageTags.Heatmap),
         ) {
-            Column(Modifier.width(width).padding(bottom = 8.dp)) {
+            Column(Modifier.width(width).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 DOW.forEachIndexed { row, day ->
-                    Row(Modifier.padding(bottom = 4.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.testTag(UsageTags.heatRow(row)).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                         Text(day, color = t.muted, style = px(type.ui, 11f, 400), modifier = Modifier.width(32.dp))
-                        repeat(24) { h -> Box(Modifier.weight(1f).height(24.dp).cssSurface(RoundedCornerShape(3.dp), bucket(heat.getOrElse(row * 24 + h) { 0.0 }))) }
+                        repeat(24) { h ->
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(if (compact) 17.6.dp else 24.dp)
+                                    .cssSurface(RoundedCornerShape(3.dp), bucket(heat.getOrElse(row * 24 + h) { 0.0 })),
+                            )
+                        }
                     }
                 }
-                Row(Modifier.padding(top = 7.2.dp - 4.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(gap)) {
                     Spacer(Modifier.width(32.dp))
                     repeat(24) { h ->
-                        Text(if (h % 6 == 0) "$h" else "", color = t.muted, textAlign = TextAlign.Center, style = px(type.mono, 10f, 400), modifier = Modifier.weight(1f))
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopStart) {
+                            if (h % 6 == 0) Text(
+                                "$h", color = t.muted, softWrap = false, style = px(type.mono, 10f, 400),
+                                modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+                            )
+                            else Spacer(Modifier.height(1.dp))
+                        }
                     }
                 }
             }
