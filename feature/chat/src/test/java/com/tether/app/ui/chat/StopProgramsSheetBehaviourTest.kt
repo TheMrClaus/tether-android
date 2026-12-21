@@ -187,7 +187,8 @@ class StopProgramsSheetBehaviourTest {
     @Test fun theStopKeyHoldsFocusThroughListToStoppingAndReportsDisabled() {
         entry(StopProgramsShot.TurnStarted, "commit")
         key("commit").assertIsEnabled()
-        view = StopProgramsFixtures.view(StopProgramsShot.Stopping)
+        val listed = view as View.Listed
+        view = View.Stopping(listed.programs, listed.moreIds, listed.total, listed.engineWarm, listed.turn)
         rule.waitForIdle()
         key("commit").assertIsFocused().assertIsNotEnabled()
         commits.let { assertEquals(0, it) }

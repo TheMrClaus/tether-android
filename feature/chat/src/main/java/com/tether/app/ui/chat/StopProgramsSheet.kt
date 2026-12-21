@@ -351,8 +351,13 @@ private fun CommitKey(view: View, identity: Any, onCommit: () -> Unit, modifier:
         is View.Stopping -> StopProgramsUi.COMMIT_LIVE
         else -> StopProgramsUi.COMMIT_IDLE
     }
-    val listIdentity = if (view is View.Listed) view.programs.map { it.id } to view.turn else null
-    StaleTapGuard(Triple(identity, listIdentity, view is View.Listed)) { guard ->
+    // The list that is stopped is the list that was shown: Listed -> Stopping keeps the node (and a focus ring on it); another list re-keys.
+    val listIdentity = when (view) {
+        is View.Listed -> view.programs.map { it.id } to view.turn
+        is View.Stopping -> view.programs.map { it.id } to view.turn
+        else -> null
+    }
+    StaleTapGuard(identity to listIdentity) { guard ->
         Box(contentAlignment = Alignment.Center) {
             TetherKey(
                 onClick = { if (view is View.Listed) onCommit() },
