@@ -2,6 +2,11 @@ package com.tether.app.ui.sidebar
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -85,5 +90,43 @@ class RailKbdChipTest {
         rule.onNodeWithContentDescription("New session in parity-app").performMouseInput { moveTo(center) }
         rule.waitForIdle()
         rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    private fun toggle() = rule.onNode(hasClickAction() and hasAnyDescendant(hasTestTag(SidebarTags.workspaceCount(SidebarFixtures.APP))), useUnmergedTree = true)
+
+    /** The toggle's left 40 px (chevron + badge), clear of the cap: the toggle's own hover layer paints here. */
+    private fun toggleLeft(): List<Int> {
+        val bmp = toggle().captureToImage().asAndroidBitmap()
+        return (0 until 40).flatMap { x -> (0 until bmp.height).map { y -> bmp.getPixel(x, y) } }
+    }
+
+    /** keys R3: hovering + or the star shows the cap but never lights the toggle (its own source); hovering the toggle does light it. */
+    @Test fun hoveringPlusOrTheStarDoesNotLightTheToggleButHoveringTheToggleDoes() {
+        rail(272)
+        val tag = SidebarTags.workspaceDigit(SidebarFixtures.APP)
+        val rest = toggleLeft()
+        rule.onNodeWithContentDescription("New session in parity-app").performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
+        assertTrue("the + hover must not light the toggle", rest == toggleLeft())
+        rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
+        assertTrue("the star hover must not light the toggle", rest == toggleLeft())
+        toggle().performMouseInput { moveTo(Offset(10f, 10f)) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
+        assertFalse("hovering the toggle lights it (positive control)", rest == toggleLeft())
+    }
+
+    /** keys R3 / N-R2-1: the cap follows the count by the 0.5rem gap (studio.css:1645, :1651), not at the toggle's far end. */
+    @Test fun theDigitCapSitsRightAfterTheCount() {
+        rail(360)
+        rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        val count = rule.onNodeWithTag(SidebarTags.workspaceCount(SidebarFixtures.APP), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val cap = rule.onNodeWithTag(SidebarTags.workspaceDigit(SidebarFixtures.APP), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val gap = cap.left - count.right
+        assertTrue("cap gap after the count was $gap px", gap in 4f..12f)
     }
 }

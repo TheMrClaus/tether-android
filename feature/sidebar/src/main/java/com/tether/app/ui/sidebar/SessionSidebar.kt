@@ -1199,11 +1199,14 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
         label = "workspaceChevron",
     )
     // studio.css:1656-1659: the digit chip shows on hover (a fine pointer) or while the toggle holds focus; never on a phone (no hover there).
-    val headerInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val headerHovered by headerInteraction.collectIsHoveredAsState()
+    // Two sources (keys R3): the header's hover drives the cap only; the toggle's own source drives its hover/press layer and the keyboard focus,
+    // so hovering the star or + never lights the toggle (studio.css:1640-1658: the toggle itself has no hover fill of its own).
+    val hoverSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val toggleSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val headerHovered by hoverSource.collectIsHoveredAsState()
     // `.workspace-block-toggle:focus-visible` = keyboard focus only (a tap focuses nothing visible); hover is the WHOLE header (`.workspace-block-header:hover`, studio.css:1658).
-    val headerFocused = headerInteraction.collectIsFocusedAsState().value && androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
-    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).hoverable(headerInteraction), verticalAlignment = Alignment.CenterVertically) {
+    val headerFocused = toggleSource.collectIsFocusedAsState().value && androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
+    Row(Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).hoverable(hoverSource), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
@@ -1223,7 +1226,7 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         }
                     }
                 }
-                .clickable(interactionSource = headerInteraction, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
+                .clickable(interactionSource = toggleSource, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // W53b: the tablet rail orders the header as the web does (session-sidebar.tsx workspace-block-toggle: chevron, then
@@ -1249,7 +1252,8 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                 if (rail) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-1).dp)) { BlockActivityDot(block, offline, withGap = false) }
             }
             Spacer(Modifier.width(if (rail) 4.dp else 8.dp))
-            Column(Modifier.weight(1f)) {
+            // `.workspace-block-copy` is `flex: 0 1 auto` (studio.css:1651) and the kbd follows with a 0.5rem gap (:1645): the cap sits right after the count (the phone has no cap: its dot keeps the far end).
+            Column(Modifier.weight(1f, fill = !rail)) {
                 // ta-28i: a workspace's folder name and path are code (server text), LTR.
                 // S3a (D-L34-5/22): the workspace's open count follows the name, drawn on collapsed headers too; the name ellipsizes first.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (rail) 3.dp else 6.dp)) {
