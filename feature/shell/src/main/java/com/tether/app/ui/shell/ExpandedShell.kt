@@ -42,7 +42,9 @@ import androidx.compose.ui.zIndex
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.chat.BrowserDock
 import com.tether.app.ui.chat.BrowserPaneHost
+import com.tether.app.ui.chat.BrowserFullscreen
 import com.tether.app.ui.chat.LocalBrowserDock
+import com.tether.app.ui.chat.LocalBrowserFullscreen
 import androidx.compose.runtime.CompositionLocalProvider
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.KeyState
@@ -113,6 +115,8 @@ fun ExpandedShell(
     PutKeyboardAwayWhile(state.menuOpen)
 
     val browserDock = remember { BrowserDock() }
+    // browser-pane.module.css :57-66: the pane's Full screen covers the whole window, over the top bar.
+    val browserFullscreen = remember { BrowserFullscreen() }
     BoxWithConstraints(modifier.fillMaxSize().testTag(ShellTags.Shell)) {
         val viewport = maxWidth.value.roundToInt()
         // From 80rem the open browser pane is the shell's last column (globals.css `.is-browser-open`); below it the chat draws the overlay.
@@ -154,7 +158,7 @@ fun ExpandedShell(
             fileBrowserDisabled = session == null,
         )
 
-        CompositionLocalProvider(LocalBrowserDock provides if (dockable) browserDock else null) {
+        CompositionLocalProvider(LocalBrowserDock provides if (dockable) browserDock else null, LocalBrowserFullscreen provides browserFullscreen) {
         Column(Modifier.fillMaxSize().background(t.graphite)) {
             TetherTopbar(actions = topbar, state = topbarState, onToggleMenu = state::toggleMenu, fold = fold)
             // T13.2: the link banner, under the topbar (never a modal).
@@ -246,6 +250,8 @@ fun ExpandedShell(
         }
 
         if (state.menuOpen) TopbarMenu(actions = topbar, state = topbarState, onDismiss = state::closeMenu, fold = fold)
+        val fullPane = browserFullscreen.pane
+        if (browserFullscreen.maximized && fullPane != null) Box(Modifier.fillMaxSize().zIndex(10f).testTag(ShellTags.BrowserFullscreen)) { fullPane(Modifier.fillMaxSize()) }
     }
 }
 

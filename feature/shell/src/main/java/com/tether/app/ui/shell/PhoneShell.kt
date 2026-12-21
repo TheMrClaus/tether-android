@@ -69,6 +69,7 @@ object ShellTags {
     const val Workspace = "shell-workspace"
     const val InspectorColumn = "shell-inspector-column"
     const val BrowserDock = "shell-browser-dock"
+    const val BrowserFullscreen = "shell-browser-fullscreen"
     const val RailHandle = "shell-rail-handle"
     const val InspectorHandle = "shell-inspector-handle"
     const val ExpandDock = "shell-expand-dock"

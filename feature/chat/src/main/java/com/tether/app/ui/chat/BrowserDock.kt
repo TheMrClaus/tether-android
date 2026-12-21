@@ -57,3 +57,20 @@ class BrowserOpenState {
 }
 
 val LocalBrowserOpenState = staticCompositionLocalOf<BrowserOpenState?> { null }
+
+/**
+ * browser-pane.module.css :57-66 `.panelMaximized`: Full screen on a wide window covers the whole window (position fixed, inset 0,
+ * over the top bar and the workspace). The shell that owns the window provides one through [LocalBrowserFullscreen] and draws
+ * [pane] last over everything while [maximized]; the pane's one movable, state-keeping block moves there from its column or overlay. No provider
+ * (phones) = the pane stays where it is and Full screen only hides the system bars, unchanged.
+ */
+@Stable
+class BrowserFullscreen {
+    /** The open pane's content, one movable block, registered by its host. */
+    var pane by mutableStateOf<(@androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit)?>(null)
+
+    /** The pane's Full screen. */
+    var maximized by mutableStateOf(false)
+}
+
+val LocalBrowserFullscreen = staticCompositionLocalOf<BrowserFullscreen?> { null }

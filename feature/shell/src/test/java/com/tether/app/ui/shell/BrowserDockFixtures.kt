@@ -33,7 +33,11 @@ import com.tether.app.ui.theme.LocalTetherTokens
 
 /** A `/ws-browser` that opens at once and reports one page, so the pane reads as it does live. */
 class DockOpener : BrowserSocketOpener {
+    /** How many times a page channel was opened: a pane that moved without losing its state opens once. */
+    var opens = 0
+
     override fun open(sessionId: String, listener: BrowserSocketListener): BrowserSocketOpen {
+        opens++
         val socket = object : BrowserSocket {
             override fun send(text: String) = true
             override fun close() {}
@@ -54,6 +58,7 @@ class DockHarness {
     var open by mutableStateOf(false)
     var list: LazyListState? = null
     var closes = 0
+    val opener = DockOpener()
 }
 
 /**
@@ -78,10 +83,10 @@ fun dockSlots(h: DockHarness): PhoneShellSlots = PhoneShellSlots(
             )
             if (h.open) {
                 if (dock != null) {
-                    SideEffect { dock.request = BrowserDockRequest(DockOpener(), "s1", { h.open = false; h.closes++ }, { _, _ -> }, null) }
+                    SideEffect { dock.request = BrowserDockRequest(h.opener, "s1", { h.open = false; h.closes++ }, { _, _ -> }, null) }
                     androidx.compose.runtime.DisposableEffect(dock) { onDispose { dock.request = null } }
                 } else {
-                    BrowserPaneHost(DockOpener(), "s1", { h.open = false; h.closes++ }, Modifier.align(Alignment.TopEnd))
+                    BrowserPaneHost(h.opener, "s1", { h.open = false; h.closes++ }, Modifier.align(Alignment.TopEnd))
                 }
             }
         }
