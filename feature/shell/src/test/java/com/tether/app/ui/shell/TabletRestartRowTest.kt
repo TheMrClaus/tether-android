@@ -8,6 +8,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocusable
@@ -16,6 +20,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import com.tether.app.protocol.helpers.RestartEngineUi
 import com.tether.app.ui.theme.TetherSkin
 import org.junit.Assert.assertEquals
@@ -105,7 +115,7 @@ class TabletRestartRowTest {
         val row = platformRow()
         assertEquals("one platform node for the row: ${row.map { it.text }}", 1, row.size)
         assertTrue("blocked is disabled", !row.single().isEnabled)
-        assertTrue("blocked has no click action", row.single().actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK })
+        // ta-vm9k: blocked is disabled but NOT out of the focus order (aria-disabled); the press is guarded, not removed.
         val cfg = rule.onNodeWithTag(ShellTags.RestartRow).fetchSemanticsNode().config
         assertEquals(Role.Button, cfg.getOrNull(SemanticsProperties.Role))
         val read = cfg.getOrNull(SemanticsProperties.Text)!!.map { it.text }
@@ -119,5 +129,18 @@ class TabletRestartRowTest {
         val row = platformRow().single()
         assertTrue(row.isEnabled)
         assertTrue(row.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK })
+    }
+
+    // ta-vm9k (workspace-header.tsx:187 aria-disabled): a blocked row keeps its keyboard focus stop (disabled, not removed from the order).
+    @Test fun aBlockedRowIsFocusableAndItsPlatformNodeIsDisabledWithAGuardedClick() {
+        show(RestartEngineUi.MenuRow(false, "Checking whether this session can restart..."))
+        rule.onNodeWithTag(ShellTags.RestartRow).assert(isFocusable())
+        val node = platformRow().single()
+        assertTrue("platform node is disabled", !node.isEnabled)
+        assertTrue("platform node is focusable", node.isFocusable)
+        rule.onNodeWithTag(ShellTags.RestartRow).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        assertTrue("OnClick on the blocked row fires no restart: $events", "restart" !in events)
+        assertTrue(state.linksOpen)
     }
 }

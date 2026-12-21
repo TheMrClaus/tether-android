@@ -51,7 +51,7 @@ import org.robolectric.annotation.Config
 /**
  * ta-7njx (W23, L4 ruling Rev 2 + B1-B3): at a text scale above 1.0 the expanded header keeps every web action reachable
  * and End session whole in the window, by the ruled ladder (S1 Telemetry drops its word, S2 Pin moves into the "Session
- * links" menu, S3 End session drops its word); at 1.0 REACH never yields (W9-H0: the identity floor does, see HeaderFontScale1RailTest). The shell's way: a 272 rail
+ * links" menu; ta-p6q7: End session is that menu's last row, so the ladder ends at S2); at 1.0 REACH never yields (W9-H0: the identity floor does, see HeaderFontScale1RailTest). The shell's way: a 272 rail
  * then the header (Studio's 28 dp side padding), the menu a [SessionLinksPopover] under the same [HeaderFit]. dp = px.
  */
 private class ReachHost(
@@ -167,6 +167,10 @@ private fun ComposeContentTestRule.mount(fontScale: Float, session: AgentSession
 /** The cluster's left edge: the dial's when it is on the bar, otherwise the gauge's (the next child). */
 private fun ComposeContentTestRule.clusterLeftReference(): Float = boundsOf(ShellTags.Dial, reference = true).left
 
+/** The cluster's right edge: the last key on the bar (Pin while it is there, else the "Session links" key). */
+private fun ComposeContentTestRule.clusterRight(reference: Boolean = false): Float =
+    listOf(ShellTags.PinKey, ShellTags.LinksKey).flatMap { nodes(it, reference) }.maxOf { it.boundsInRoot.right }
+
 private fun ComposeContentTestRule.clusterLeft(): Float =
     if (count(ShellTags.Dial) > 0) boundsOf(ShellTags.Dial).left
     else onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }.boundsInRoot.left
@@ -186,14 +190,13 @@ private fun ComposeContentTestRule.assertPillWholeAndClear(cell: String, expectD
 }
 
 /** What the header kept on the bar, read from the semantics tree (never from [HeaderFit]). */
-private class Observed(val teleWord: Boolean, val pinOnBar: Boolean, val endWord: Boolean) {
-    override fun toString() = "tele=$teleWord pin=$pinOnBar end=$endWord"
+private class Observed(val teleWord: Boolean, val pinOnBar: Boolean) {
+    override fun toString() = "tele=$teleWord pin=$pinOnBar"
 }
 
 private fun ComposeContentTestRule.observe() = Observed(
     teleWord = hasWord("Telemetry"),
     pinOnBar = count(ShellTags.PinKey) > 0,
-    endWord = hasWord("End session"),
 )
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -212,21 +215,23 @@ class HeaderActionReachTest(
 
     private fun show() = rule.mount(fontScale, session, host, reference)
 
-    @Test fun endSessionIsWholeInTheWindowAndTappable() {
+    @Test fun theClusterIsWholeInTheWindowAndEndSessionIsTheMenusLastRow() {
         show()
-        val end = rule.boundsOf(ShellTags.EndSessionKey)
+        val right = rule.clusterRight()
         val limit = if (fontScale > 1.0f) w - 8f else w.toFloat()
-        assertTrue("End session whole in [0, $limit]: $end", end.left >= -0.5f && end.right <= limit + 0.5f)
+        assertTrue("the cluster is whole in [0, $limit]: $right", right <= limit + 0.5f)
+        assertEquals("ta-p6q7: no End session key on the bar", 0, rule.count(ShellTags.EndSessionKey))
+        rule.tapCentre(rule.boundsOf(ShellTags.LinksKey))
+        assertEquals("the menu carries the one End session row", 1, rule.count(ShellTags.EndSessionKey))
         val touch = rule.nodes(ShellTags.EndSessionKey).first().touchBoundsInRoot
-        assertTrue("touch target >= 48 x 48: ${touch.width} x ${touch.height}", touch.width >= 47.5f && touch.height >= 47.5f)
-        rule.tapCentre(end)
-        assertEquals("a tap on End session's centre ends the session once", listOf("end"), host.events.toList())
+        assertTrue("touch target >= 44 high: ${touch.height}", touch.height >= 43.5f)
+        rule.tapCentre(rule.boundsOf(ShellTags.EndSessionKey))
+        assertEquals("a tap on the row's centre ends the session once", listOf("links", "end"), host.events.toList())
     }
 
     @Test fun everyWebHeaderActionIsReachable() {
         show()
         // The names stay at every step.
-        assertEquals("End session", rule.nodes(ShellTags.EndSessionKey).first().contentDescription())
         assertEquals("Session links", rule.nodes(ShellTags.LinksKey).first().contentDescription())
         // Telemetry: the gauge is the handle, with or without its word.
         val gauge = rule.onAllNodes(gaugeMatcher).fetchSemanticsNodes().first { !inReference(it) }
@@ -257,8 +262,7 @@ class HeaderActionReachTest(
     @Test fun yieldsInTheWebsOrderAndOnlyWhenNeeded() {
         show()
         val o = rule.observe()
-        // Monotonic: End wordless implies Pin in the menu implies Telemetry wordless.
-        if (!o.endWord) assertTrue("End wordless implies Pin off the bar ($o)", !o.pinOnBar)
+        // Monotonic: Pin in the menu implies Telemetry wordless.
         if (!o.pinOnBar) assertTrue("Pin off the bar implies Telemetry wordless ($o)", !o.teleWord)
         if (fontScale <= 1.0f) {
             // W9-H0: reach stays inert at 1.0, the identity half runs (hard-coded per cell from the W9-HA print, 272 rail).
@@ -267,15 +271,14 @@ class HeaderActionReachTest(
             assertEquals("$cell: step (words: $o)", want, when {
                 o.teleWord -> 0
                 o.pinOnBar -> 1
-                o.endWord -> 2
-                else -> 3
+                else -> 2
             })
             assertEquals("$cell: dial on the bar", wantDial, rule.count(ShellTags.Dial) > 0)
             if (wantDial) {
                 assertEquals("$cell: a dialled header is step 0", 0, want)
             } else {
                 // The dial left because the DIALLED step-0 cluster (the reference's own, 1280) would not clear the floor.
-                val dialled = rule.boundsOf(ShellTags.EndSessionKey, reference = true).right - rule.clusterLeftReference()
+                val dialled = rule.clusterRight(reference = true) - rule.clusterLeftReference()
                 val pillW = rule.boundsOf(ShellTags.StatusPill).width
                 val floorPillRight = 300f + MIN_TITLE_1_0 + 6f + rule.boundsOf(ShellTags.RenameKey).width + 12f + pillW
                 assertTrue("$cell: the dialled cluster ($dialled) would not clear the floor", (w - 28f) - dialled < floorPillRight + 16f - 0.5f || want > 0)
@@ -286,14 +289,13 @@ class HeaderActionReachTest(
         val room = (w - 272f - 8f) - (28f + 16f)
         val dialOn = rule.count(ShellTags.Dial) > 0
         val clusterLeft = rule.clusterLeft()
-        val width = rule.boundsOf(ShellTags.EndSessionKey).right - clusterLeft
+        val width = rule.clusterRight() - clusterLeft
         val step = when {
             o.teleWord -> 0
             o.pinOnBar -> 1
-            o.endWord -> 2
-            else -> 3
+            else -> 2
         }
-        if (step < 3) assertTrue("the kept step $step fits the room: $width <= $room", width <= room + 0.5f)
+        if (step < 2) assertTrue("the kept step $step fits the room: $width <= $room", width <= room + 0.5f)
         val pill = rule.boundsOf(ShellTags.StatusPill)
         val clusterRight = w - 28f
         // The identity floor (spec A2 s1, W10a-A): the title at its MINIMUM width (printed, minTitleDp) + pencil + pill + 16. The observed pill.right already
@@ -307,14 +309,12 @@ class HeaderActionReachTest(
         fun clears(cw: Float) = clusterRight - cw >= floorPillRight + 16f - 0.5f
         assertTrue("the reference (1280) keeps the dial: a forced-off dial must fail here, not on a missing node", rule.nodes(ShellTags.Dial, reference = true).isNotEmpty())
         val dialW = rule.boundsOf(ShellTags.Dial, reference = true).width + 8f
-        val endRef = rule.boundsOf(ShellTags.EndSessionKey, reference = true).width
         val pinW = rule.boundsOf(ShellTags.PinKey, reference = true).width + 8f
         // Width of the DIAL-LESS cluster one step earlier, from the reference header's own widths.
         val lessBefore = when (step) {
             0 -> null
-            1 -> rule.boundsOf(ShellTags.EndSessionKey, reference = true).right - rule.clusterLeftReference()
-            2 -> width + pinW
-            else -> width + (endRef - rule.boundsOf(ShellTags.EndSessionKey).width)
+            1 -> rule.clusterRight(reference = true) - rule.clusterLeftReference()
+            else -> width + pinW
         }
         if (dialOn) {
             rule.assertPillWholeAndClear("w$w x$fontScale $status (dial on)", expectDialOff = false)
@@ -322,8 +322,7 @@ class HeaderActionReachTest(
             val before = when (step) {
                 0 -> null
                 1 -> lessBefore
-                2 -> width + pinW
-                else -> width + (endRef - rule.boundsOf(ShellTags.EndSessionKey).width)
+                else -> width + pinW
             }
             if (before != null) assertTrue("the step before ($before) did not fit the room $room", before > room - 0.5f)
         } else {
@@ -367,52 +366,52 @@ private fun minTitleDp(fontScale: Float): Float = when (fontScale) {
 
 // "width/rail/status" -> (step, dialOnBar), from the print (no badge).
 private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
-    "768/272.0f/waiting" to (1 to false), // title 47
-    "780/272.0f/waiting" to (1 to false), // title 59
-    "800/272.0f/waiting" to (0 to false), // title 36
-    "845/272.0f/waiting" to (0 to false), // title 81
-    "862/272.0f/waiting" to (0 to false), // title 98
-    "900/272.0f/waiting" to (0 to true), // title 35
-    "768/307.2f/waiting" to (2 to false), // title 64
-    "780/307.2f/waiting" to (2 to false), // title 76
-    "800/307.2f/waiting" to (1 to false), // title 44
-    "845/307.2f/waiting" to (0 to false), // title 46
-    "862/307.2f/waiting" to (0 to false), // title 63
-    "900/307.2f/waiting" to (0 to false), // title 101
-    "768/320.0f/waiting" to (2 to false), // title 51
-    "780/320.0f/waiting" to (2 to false), // title 63
-    "800/320.0f/waiting" to (1 to false), // title 31
-    "845/320.0f/waiting" to (0 to false), // title 33
-    "862/320.0f/waiting" to (0 to false), // title 50
-    "900/320.0f/waiting" to (0 to false), // title 88
-    "768/272.0f/ready" to (0 to false), // title 27 (Atkinson)
-    "780/272.0f/ready" to (0 to false), // title 35
-    "800/272.0f/ready" to (0 to false), // title 55
-    "845/272.0f/ready" to (0 to false), // title 100
-    "862/272.0f/ready" to (0 to false), // title 117
-    "900/272.0f/ready" to (0 to true), // title 54
-    "768/307.2f/ready" to (1 to false), // title 31
-    "780/307.2f/ready" to (1 to false), // title 43
-    "800/307.2f/ready" to (1 to false), // title 63
-    "845/307.2f/ready" to (0 to false), // title 65
-    "862/307.2f/ready" to (0 to false), // title 82
-    "900/307.2f/ready" to (0 to false), // title 120
-    "768/320.0f/ready" to (2 to false), // title 70
-    "780/320.0f/ready" to (1 to false), // title 30
-    "800/320.0f/ready" to (1 to false), // title 50
-    "845/320.0f/ready" to (0 to false), // title 52
-    "862/320.0f/ready" to (0 to false), // title 69
-    "900/320.0f/ready" to (0 to false), // title 107
+    "768/272.0f/waiting" to (0 to false), // title 111
+    "780/272.0f/waiting" to (0 to false), // title 122
+    "800/272.0f/waiting" to (0 to true), // title 42
+    "845/272.0f/waiting" to (0 to true), // title 87
+    "862/272.0f/waiting" to (0 to true), // title 104
+    "900/272.0f/waiting" to (0 to true), // title 122
+    "768/307.2f/waiting" to (0 to false), // title 76
+    "780/307.2f/waiting" to (0 to false), // title 88
+    "800/307.2f/waiting" to (0 to false), // title 108
+    "845/307.2f/waiting" to (0 to true), // title 52
+    "862/307.2f/waiting" to (0 to true), // title 69
+    "900/307.2f/waiting" to (0 to true), // title 107
+    "768/320.0f/waiting" to (0 to false), // title 63
+    "780/320.0f/waiting" to (0 to false), // title 75
+    "800/320.0f/waiting" to (0 to false), // title 95
+    "845/320.0f/waiting" to (0 to true), // title 39
+    "862/320.0f/waiting" to (0 to true), // title 56
+    "900/320.0f/waiting" to (0 to true), // title 94
+    "768/272.0f/ready" to (0 to true), // title 32
+    "780/272.0f/ready" to (0 to true), // title 44
+    "800/272.0f/ready" to (0 to true), // title 64
+    "845/272.0f/ready" to (0 to true), // title 109
+    "862/272.0f/ready" to (0 to true), // title 122
+    "900/272.0f/ready" to (0 to true), // title 122
+    "768/307.2f/ready" to (0 to false), // title 98
+    "780/307.2f/ready" to (0 to false), // title 110
+    "800/307.2f/ready" to (0 to true), // title 29
+    "845/307.2f/ready" to (0 to true), // title 74
+    "862/307.2f/ready" to (0 to true), // title 91
+    "900/307.2f/ready" to (0 to true), // title 122
+    "768/320.0f/ready" to (0 to false), // title 85
+    "780/320.0f/ready" to (0 to false), // title 97
+    "800/320.0f/ready" to (0 to false), // title 117
+    "845/320.0f/ready" to (0 to true), // title 61
+    "862/320.0f/ready" to (0 to true), // title 78
+    "900/320.0f/ready" to (0 to true), // title 116
     // Not in the 36-cell rail set; the same print at the 272 rail (846 = the Ready dial's tie, 1280 = the reference width).
-    "846/272.0f/waiting" to (0 to false),
-    "846/272.0f/ready" to (0 to false), // W10a-A: was (0, on) at a 0 dp tie; the minimum title (30) takes the dial off
-    "1280/272.0f/waiting" to (0 to true),
-    "1280/272.0f/ready" to (0 to true),
+    "846/272.0f/waiting" to (0 to true), // title 88
+    "846/272.0f/ready" to (0 to true), // title 110
+    "1280/272.0f/waiting" to (0 to true), // title 122
+    "1280/272.0f/ready" to (0 to true), // title 122
 )
 
 /**
  * B1 as amended by W9-H0 (owner "Clock, then minimum", then "Accept as measured", 2026-11-29): at font scale 1.0 REACH stays
- * inert (End session is never moved or unworded to fit the window), but the IDENTITY floor now holds at every scale: the dial
+ * inert (the cluster is never moved or unworded to fit the window), but the IDENTITY floor now holds at every scale: the dial
  * leaves first, then the S1-S3 ladder only as far as the floor needs, so the status pill is whole and at least space-lg clear
  * of the cluster. The state per cell is HARD-CODED from the W9-HA print (receipts/w9-ha-print.md, base 8f193e6c), never read
  * from the header's own [HeaderFit]: 6 widths x 3 rails x {waiting 'Needs you', ready} = 36 cells, no badge. The reference host
@@ -441,10 +440,8 @@ class HeaderFontScale1RailTest(private val w: Int, private val rail: Float, priv
         assertEquals("$cell: the dial node is absent iff the dial is off", dialOn, rule.count(ShellTags.Dial) > 0)
         assertEquals("$cell: 'Telemetry' word on iff step 0 ($o)", step < 1, o.teleWord)
         assertEquals("$cell: bar Pin on iff step < 2 ($o)", step < 2, o.pinOnBar)
-        assertEquals("$cell: 'End session' word on iff step < 3 ($o)", step < 3, o.endWord)
+        assertEquals("$cell: no End session key on the bar", 0, rule.count(ShellTags.EndSessionKey))
         rule.assertPillWholeAndClear(cell, expectDialOff = !dialOn)
-        rule.tapCentre(rule.boundsOf(ShellTags.EndSessionKey))
-        assertEquals("$cell: End session's centre is owned by the button", listOf("end"), host.events.toList())
     }
 
     companion object {
@@ -481,7 +478,7 @@ class HeaderFontScale1BadgeRailTest(private val w: Int, private val rail: Float,
         assertEquals("$cell: the dial node is absent iff the dial is off", dialOn, rule.count(ShellTags.Dial) > 0)
         assertEquals("$cell: 'Telemetry' word on iff step 0 ($o)", step < 1, o.teleWord)
         assertEquals("$cell: bar Pin on iff step < 2 ($o)", step < 2, o.pinOnBar)
-        assertEquals("$cell: 'End session' word on iff step < 3 ($o)", step < 3, o.endWord)
+        assertEquals("$cell: no End session key on the bar", 0, rule.count(ShellTags.EndSessionKey))
         rule.assertPillWholeAndClear(cell, expectDialOff = !dialOn)
         // The print's pick margin at w768 rail 320 waiting is -11 dp: the badge overlaps the cluster there, by the accepted measurement.
         if (!(w == 768 && rail == 320f && status == "waiting")) {
@@ -501,14 +498,14 @@ class HeaderFontScale1BadgeRailTest(private val w: Int, private val rail: Float,
 
 // "width/rail/status" -> (step, dialOnBar), from the print's badge rows (every pick has the dial off).
 private val BADGE_RAIL_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
-    "768/307.2f/waiting" to (3 to false), "780/307.2f/waiting" to (3 to false), "800/307.2f/waiting" to (3 to false),
-    "845/307.2f/waiting" to (3 to false), "862/307.2f/waiting" to (2 to false), "900/307.2f/waiting" to (2 to false),
-    "768/320.0f/waiting" to (3 to false), "780/320.0f/waiting" to (3 to false), "800/320.0f/waiting" to (3 to false),
-    "845/320.0f/waiting" to (3 to false), "862/320.0f/waiting" to (3 to false), "900/320.0f/waiting" to (2 to false),
-    "768/307.2f/ready" to (3 to false), "780/307.2f/ready" to (3 to false), "800/307.2f/ready" to (3 to false),
-    "845/307.2f/ready" to (2 to false), "862/307.2f/ready" to (2 to false), "900/307.2f/ready" to (1 to false),
-    "768/320.0f/ready" to (3 to false), "780/320.0f/ready" to (3 to false), "800/320.0f/ready" to (3 to false),
-    "845/320.0f/ready" to (2 to false), "862/320.0f/ready" to (2 to false), "900/320.0f/ready" to (1 to false),
+    "768/307.2f/waiting" to (2 to false), "780/307.2f/waiting" to (2 to false), "800/307.2f/waiting" to (1 to false),
+    "845/307.2f/waiting" to (0 to false), "862/307.2f/waiting" to (0 to false), "900/307.2f/waiting" to (0 to false),
+    "768/320.0f/waiting" to (2 to false), "780/320.0f/waiting" to (2 to false), "800/320.0f/waiting" to (2 to false),
+    "845/320.0f/waiting" to (1 to false), "862/320.0f/waiting" to (0 to false), "900/320.0f/waiting" to (0 to false),
+    "768/307.2f/ready" to (2 to false), "780/307.2f/ready" to (1 to false), "800/307.2f/ready" to (1 to false),
+    "845/307.2f/ready" to (0 to false), "862/307.2f/ready" to (0 to false), "900/307.2f/ready" to (0 to false),
+    "768/320.0f/ready" to (2 to false), "780/320.0f/ready" to (2 to false), "800/320.0f/ready" to (1 to false),
+    "845/320.0f/ready" to (0 to false), "862/320.0f/ready" to (0 to false), "900/320.0f/ready" to (0 to false),
 )
 
 /** The rail and phone cases. */
@@ -520,21 +517,22 @@ class HeaderYieldRailTest {
 
     private val session: AgentSession = ExpandedFixtures.idle.copy(name = "Approval fixture", status = "waiting")
 
-    @Test fun aMaxWidthRailStillLeavesEndSessionWhole() {
+    @Test fun aMaxWidthRailStillLeavesTheClusterWhole() {
         // 768 at 2.0 with the stored rail width 480, clamped to min(30rem, 40vw) = 307.2: the header is 460.8 wide.
         val w = 768
         val host = ReachHost(session, w, 307.2f)
         runCell(host, 2.0f, unconstrainedReference()) {
             val o = observe()
-            assertTrue("S3: End session wordless, Pin in the menu, Telemetry wordless ($o)", !o.endWord && !o.pinOnBar && !o.teleWord)
-            assertPillWholeAndClear("w768 rail307 x2.0 (S3, dial off)", expectDialOff = true)
-            val end = boundsOf(ShellTags.EndSessionKey)
-            assertTrue("End session whole in [0, W - 8]: $end", end.left >= 0f && end.right <= w - 8f + 0.5f)
-            val touch = nodes(ShellTags.EndSessionKey).first().touchBoundsInRoot
-            assertTrue("touch target >= 48 x 48: ${touch.width} x ${touch.height}", touch.width >= 47.5f && touch.height >= 47.5f)
-            assertEquals("End session", nodes(ShellTags.EndSessionKey).first().contentDescription())
-            tapCentre(end)
-            assertEquals(listOf("end"), host.events.toList())
+            assertTrue("S1: Telemetry wordless, Pin still on the bar ($o)", o.pinOnBar && !o.teleWord)
+            assertPillWholeAndClear("w768 rail307 x2.0 (S1, dial off)", expectDialOff = true)
+            assertEquals("no End session key on the bar", 0, count(ShellTags.EndSessionKey))
+            val links = boundsOf(ShellTags.LinksKey)
+            assertTrue("the cluster whole in [0, W - 8]: $links", links.left >= 0f && links.right <= w - 8f + 0.5f)
+            val touch = nodes(ShellTags.LinksKey).first().touchBoundsInRoot
+            assertTrue("touch target >= 44 x 44: ${touch.width} x ${touch.height}", touch.width >= 43.5f && touch.height >= 43.5f)
+            tapCentre(links)
+            assertEquals("the menu opens with its End session row last", listOf("links"), host.events.toList())
+            assertEquals(1, count(ShellTags.EndSessionKey))
         }
     }
 
@@ -553,10 +551,10 @@ class HeaderYieldRailTest {
             assertEquals("no dial on the phone header", 0, count(ShellTags.Dial))
             assertEquals("no bar Pin on the phone header", 0, count(ShellTags.PinKey))
             assertTrue("no Telemetry word", !hasWord("Telemetry"))
-            assertTrue("no End session word", !hasWord("End session"))
+            assertEquals("no End session key on the bar", 0, count(ShellTags.EndSessionKey))
             assertEquals("the phone header never yields", HeaderFit.STEP_FULL, host.fit.step)
-            val end = boundsOf(ShellTags.EndSessionKey)
-            assertTrue("End session inside the window: $end", end.left >= 0f && end.right <= 412f + 0.5f)
+            val links = boundsOf(ShellTags.LinksKey)
+            assertTrue("the cluster inside the window: $links", links.left >= 0f && links.right <= 412f + 0.5f)
         }
     }
 
@@ -594,7 +592,7 @@ class HeaderPhoneCompactReachTest(private val fontScale: Float) {
         assertTrue("title does not overlap actions: $title vs $clusterLeft", title.right <= clusterLeft + 0.5f)
         assertTrue("status does not overlap actions: $pill vs $clusterLeft", pill.right <= clusterLeft + 0.5f)
 
-        val targets = listOf(gauge, rule.nodes(ShellTags.RenameKey).first(), rule.nodes(ShellTags.LinksKey).first(), rule.nodes(ShellTags.EndSessionKey).first())
+        val targets = listOf(gauge, rule.nodes(ShellTags.RenameKey).first(), rule.nodes(ShellTags.LinksKey).first())
         targets.forEach { node ->
             val touch = node.touchBoundsInRoot
             assertTrue("target >= 44dp: ${touch.width} x ${touch.height}", touch.width >= 43.5f && touch.height >= 43.5f)
@@ -602,11 +600,10 @@ class HeaderPhoneCompactReachTest(private val fontScale: Float) {
 
         rule.tapCentre(gauge.boundsInRoot)
         rule.tapCentre(rule.boundsOf(ShellTags.RenameKey))
-        rule.tapCentre(rule.boundsOf(ShellTags.EndSessionKey))
         rule.tapCentre(rule.boundsOf(ShellTags.LinksKey))
         val pin = rule.onAllNodesWithContentDescription("Pin session").fetchSemanticsNodes().first { !inReference(it) }
         rule.tapCentre(pin.boundsInRoot)
-        assertEquals(listOf("telemetry", "rename", "end", "links", "pin"), host.events)
+        assertEquals(listOf("telemetry", "rename", "links", "pin"), host.events)
     }
 
     companion object {
@@ -647,7 +644,7 @@ class HeaderMinTitleTest(
         val host = ReachHost(session, w, rail, withBadge = badge)
         rule.mount(fontScale, session, host)
         val o = rule.observe()
-        assertEquals("$cell: step (words: $o)", step, when { o.teleWord -> 0; o.pinOnBar -> 1; o.endWord -> 2; else -> 3 })
+        assertEquals("$cell: step (words: $o)", step, when { o.teleWord -> 0; o.pinOnBar -> 1; else -> 2 })
         assertEquals("$cell: dial on the bar", dialOn, rule.count(ShellTags.Dial) > 0)
         val heading = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().single()
         val box = heading.boundsInRoot.width
@@ -681,104 +678,105 @@ class HeaderMinTitleTest(
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0} w{1} rail{2} {3} badge={4} x{9}")
         fun params(): List<Array<Any>> = listOf(
             // Table A: every rail and badge cell whose state changed (+ the S3 cell that stays), name 'Approval fixture'.
-        c("Approval fixture", 768, 272.0f, "waiting", false, 1, false, 48, 27),
-        c("Approval fixture", 780, 272.0f, "waiting", false, 1, false, 60, 27),
-        c("Approval fixture", 768, 307.2f, "waiting", false, 2, false, 65, 27),
-        c("Approval fixture", 780, 307.2f, "waiting", false, 2, false, 77, 27),
-        c("Approval fixture", 800, 307.2f, "waiting", false, 1, false, 45, 27),
-        c("Approval fixture", 900, 307.2f, "waiting", false, 0, false, 102, 27),
-        c("Approval fixture", 780, 320.0f, "waiting", false, 2, false, 64, 27),
-        c("Approval fixture", 768, 272.0f, "ready", false, 0, false, 27, 27),
-        c("Approval fixture", 862, 272.0f, "ready", false, 0, false, 121, 27),
-        c("Approval fixture", 780, 307.2f, "ready", false, 1, false, 47, 27),
-        c("Approval fixture", 800, 307.2f, "ready", false, 1, false, 67, 27),
-        c("Approval fixture", 900, 307.2f, "ready", false, 0, false, 122, 27),
-        c("Approval fixture", 768, 320.0f, "ready", false, 2, false, 74, 27),
-        c("Approval fixture", 800, 320.0f, "ready", false, 1, false, 54, 27),
-        c("Approval fixture", 900, 320.0f, "ready", false, 0, false, 111, 27),
-        c("Approval fixture", 772, 272.0f, "waiting", false, 1, false, 52, 27),
-        c("Approval fixture", 772, 272.0f, "ready", false, 0, false, 31, 27),
-        c("Approval fixture", 800, 272.0f, "waiting", true, 3, false, 70, 27),
-        c("Approval fixture", 862, 272.0f, "waiting", true, 2, false, 70, 27),
-        c("Approval fixture", 900, 272.0f, "waiting", true, 1, false, 56, 27),
-        c("Approval fixture", 845, 307.2f, "waiting", true, 3, false, 80, 27),
-        c("Approval fixture", 900, 307.2f, "waiting", true, 2, false, 73, 27),
-        c("Approval fixture", 768, 320.0f, "waiting", true, 3, false, -11, 27),
-        c("Approval fixture", 845, 320.0f, "waiting", true, 3, false, 67, 27),
-        c("Approval fixture", 862, 320.0f, "waiting", true, 3, false, 84, 27),
-        c("Approval fixture", 900, 320.0f, "waiting", true, 2, false, 60, 27),
-        c("Approval fixture", 780, 272.0f, "ready", true, 3, false, 72, 27),
-        c("Approval fixture", 800, 272.0f, "ready", true, 2, false, 30, 27),
-        c("Approval fixture", 845, 272.0f, "ready", true, 2, false, 75, 27),
-        c("Approval fixture", 900, 272.0f, "ready", true, 0, false, 35, 27),
-        c("Approval fixture", 845, 320.0f, "ready", true, 2, false, 27, 27),
-        c("Approval fixture", 900, 320.0f, "ready", true, 1, false, 30, 27),
+        c("Approval fixture", 768, 272.0f, "waiting", false, 0, false, 111, 27),
+        c("Approval fixture", 780, 272.0f, "waiting", false, 0, false, 122, 27),
+        c("Approval fixture", 768, 307.2f, "waiting", false, 0, false, 76, 27),
+        c("Approval fixture", 780, 307.2f, "waiting", false, 0, false, 88, 27),
+        c("Approval fixture", 800, 307.2f, "waiting", false, 0, false, 108, 27),
+        c("Approval fixture", 900, 307.2f, "waiting", false, 0, true, 107, 27),
+        c("Approval fixture", 780, 320.0f, "waiting", false, 0, false, 75, 27),
+        c("Approval fixture", 768, 272.0f, "ready", false, 0, true, 32, 27),
+        c("Approval fixture", 862, 272.0f, "ready", false, 0, true, 122, 27),
+        c("Approval fixture", 780, 307.2f, "ready", false, 0, false, 110, 27),
+        c("Approval fixture", 800, 307.2f, "ready", false, 0, true, 29, 27),
+        c("Approval fixture", 900, 307.2f, "ready", false, 0, true, 122, 27),
+        c("Approval fixture", 768, 320.0f, "ready", false, 0, false, 85, 27),
+        c("Approval fixture", 800, 320.0f, "ready", false, 0, false, 117, 27),
+        c("Approval fixture", 900, 320.0f, "ready", false, 0, true, 116, 27),
+        c("Approval fixture", 772, 272.0f, "waiting", false, 0, false, 115, 27),
+        c("Approval fixture", 772, 272.0f, "ready", false, 0, true, 36, 27),
+        c("Approval fixture", 800, 272.0f, "waiting", true, 1, false, 62, 27),
+        c("Approval fixture", 862, 272.0f, "waiting", true, 0, false, 81, 27),
+        c("Approval fixture", 900, 272.0f, "waiting", true, 0, false, 119, 27),
+        c("Approval fixture", 845, 307.2f, "waiting", true, 0, false, 29, 27),
+        c("Approval fixture", 900, 307.2f, "waiting", true, 0, false, 84, 27),
+        c("Approval fixture", 768, 320.0f, "waiting", true, 2, false, 34, 27),
+        c("Approval fixture", 845, 320.0f, "waiting", true, 1, false, 59, 27),
+        c("Approval fixture", 862, 320.0f, "waiting", true, 0, false, 33, 27),
+        c("Approval fixture", 900, 320.0f, "waiting", true, 0, false, 71, 27),
+        c("Approval fixture", 780, 272.0f, "ready", true, 1, false, 64, 27),
+        c("Approval fixture", 800, 272.0f, "ready", true, 0, false, 41, 27),
+        c("Approval fixture", 845, 272.0f, "ready", true, 0, false, 86, 27),
+        c("Approval fixture", 900, 272.0f, "ready", true, 0, true, 40, 27),
+        c("Approval fixture", 845, 320.0f, "ready", true, 0, false, 38, 27),
+        c("Approval fixture", 900, 320.0f, "ready", true, 0, false, 93, 27),
             // Table B: one-grapheme 'A', short 'il' (whole name 11 < "i…" 23), empty, RTL, ZWJ emoji, 'Summarize the README'.
-        c("A", 768, 272.0f, "waiting", false, 1, false, 47, 13),
-        c("A", 768, 272.0f, "waiting", true, 3, false, 37, 13),
-        c("A", 780, 272.0f, "waiting", false, 0, false, 16, 13),
-        c("A", 780, 272.0f, "waiting", true, 3, false, 49, 13),
-        c("A", 768, 320.0f, "ready", false, 1, false, 18, 13),
-        c("A", 768, 320.0f, "ready", true, 3, false, 12, 13),
-        c("A", 800, 307.2f, "waiting", false, 1, false, 44, 13),
-        c("A", 800, 307.2f, "waiting", true, 3, false, 34, 13),
-        c("A", 900, 320.0f, "ready", false, 0, false, 107, 13),
-        c("A", 900, 320.0f, "ready", true, 1, false, 24, 13),
-        c("il", 768, 272.0f, "waiting", false, 1, false, 47, 11),
-        c("il", 768, 272.0f, "waiting", true, 3, false, 37, 11),
-        c("il", 780, 272.0f, "waiting", false, 0, false, 16, 11),
-        c("il", 780, 272.0f, "waiting", true, 3, false, 49, 11),
-        c("il", 768, 320.0f, "ready", false, 1, false, 18, 11),
-        c("il", 768, 320.0f, "ready", true, 3, false, 11, 11),
-        c("il", 800, 307.2f, "waiting", false, 1, false, 44, 11),
-        c("il", 800, 307.2f, "waiting", true, 3, false, 34, 11),
-        c("il", 900, 320.0f, "ready", false, 0, false, 107, 11),
-        c("il", 900, 320.0f, "ready", true, 1, false, 24, 11),
-        c("", 768, 272.0f, "waiting", false, 0, false, 4, 0),
-        c("", 768, 272.0f, "waiting", true, 3, false, 37, 0),
-        c("", 780, 272.0f, "waiting", false, 0, false, 16, 0),
-        c("", 780, 272.0f, "waiting", true, 3, false, 49, 0),
-        c("", 768, 320.0f, "ready", false, 1, false, 18, 0),
-        c("", 768, 320.0f, "ready", true, 3, false, 8, 0),
-        c("", 800, 307.2f, "waiting", false, 0, false, 1, 0),
-        c("", 800, 307.2f, "waiting", true, 3, false, 34, 0),
-        c("", 900, 320.0f, "ready", false, 0, true, 6, 0),
-        c("", 900, 320.0f, "ready", true, 1, false, 24, 0),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 1, false, 48, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", true, 3, false, 38, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 1, false, 60, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 3, false, 50, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", false, 2, false, 74, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", true, 3, false, 12, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 1, false, 45, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", true, 3, false, 35, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", false, 0, false, 82, 32),
-        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", true, 1, false, 30, 30),
-        c("Summarize the README", 768, 272.0f, "waiting", false, 1, false, 48, 27),
-        c("Summarize the README", 768, 272.0f, "waiting", true, 3, false, 38, 27),
-        c("Summarize the README", 780, 272.0f, "waiting", false, 1, false, 60, 27),
-        c("Summarize the README", 780, 272.0f, "waiting", true, 3, false, 50, 27),
-        c("Summarize the README", 768, 320.0f, "ready", false, 2, false, 74, 27),
-        c("Summarize the README", 768, 320.0f, "ready", true, 3, false, 12, 27),
-        c("Summarize the README", 800, 307.2f, "waiting", false, 1, false, 45, 27),
-        c("Summarize the README", 800, 307.2f, "waiting", true, 3, false, 35, 27),
-        c("Summarize the README", 900, 320.0f, "ready", false, 0, false, 111, 27),
-        c("Summarize the README", 900, 320.0f, "ready", true, 1, false, 30, 27),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 1, false, 48, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", true, 3, false, 38, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 1, false, 60, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", true, 3, false, 50, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 2, false, 74, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", true, 3, false, 12, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 1, false, 45, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", true, 3, false, 35, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", false, 0, false, 111, 39),
-        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 2, false, 82, 39),
+        c("A", 768, 272.0f, "waiting", false, 0, false, 13, 13),
+        c("A", 768, 272.0f, "waiting", true, 1, false, 13, 13),
+        c("A", 780, 272.0f, "waiting", false, 0, true, 13, 13),
+        c("A", 780, 272.0f, "waiting", true, 1, false, 13, 13),
+        c("A", 768, 320.0f, "ready", false, 0, false, 13, 13),
+        c("A", 768, 320.0f, "ready", true, 2, false, 13, 13),
+        c("A", 800, 307.2f, "waiting", false, 0, false, 13, 13),
+        c("A", 800, 307.2f, "waiting", true, 1, false, 13, 13),
+        c("A", 900, 320.0f, "ready", false, 0, true, 13, 13),
+        c("A", 900, 320.0f, "ready", true, 0, false, 13, 13),
+        c("il", 768, 272.0f, "waiting", false, 0, false, 11, 11),
+        c("il", 768, 272.0f, "waiting", true, 1, false, 11, 11),
+        c("il", 780, 272.0f, "waiting", false, 0, true, 11, 11),
+        c("il", 780, 272.0f, "waiting", true, 1, false, 11, 11),
+        c("il", 768, 320.0f, "ready", false, 0, false, 11, 11),
+        c("il", 768, 320.0f, "ready", true, 2, false, 11, 11),
+        c("il", 800, 307.2f, "waiting", false, 0, false, 11, 11),
+        c("il", 800, 307.2f, "waiting", true, 1, false, 11, 11),
+        c("il", 900, 320.0f, "ready", false, 0, true, 11, 11),
+        c("il", 900, 320.0f, "ready", true, 0, false, 11, 11),
+        c("", 768, 272.0f, "waiting", false, 0, true, 0, 0),
+        c("", 768, 272.0f, "waiting", true, 1, false, 0, 0),
+        c("", 780, 272.0f, "waiting", false, 0, true, 0, 0),
+        c("", 780, 272.0f, "waiting", true, 1, false, 0, 0),
+        c("", 768, 320.0f, "ready", false, 0, false, 0, 0),
+        c("", 768, 320.0f, "ready", true, 1, false, 0, 0),
+        c("", 800, 307.2f, "waiting", false, 0, true, 0, 0),
+        c("", 800, 307.2f, "waiting", true, 1, false, 0, 0),
+        c("", 900, 320.0f, "ready", false, 0, true, 0, 0),
+        c("", 900, 320.0f, "ready", true, 0, false, 0, 0),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", false, 0, false, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 272.0f, "waiting", true, 1, false, 30, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", false, 0, false, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 780, 272.0f, "waiting", true, 1, false, 42, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", false, 0, false, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 768, 320.0f, "ready", true, 2, false, 56, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", false, 0, false, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 800, 307.2f, "waiting", true, 2, false, 79, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", false, 0, true, 82, 32),
+        c("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD", 900, 320.0f, "ready", true, 0, false, 82, 30),
+        c("Summarize the README", 768, 272.0f, "waiting", false, 0, false, 111, 27),
+        c("Summarize the README", 768, 272.0f, "waiting", true, 1, false, 30, 27),
+        c("Summarize the README", 780, 272.0f, "waiting", false, 0, false, 123, 27),
+        c("Summarize the README", 780, 272.0f, "waiting", true, 1, false, 42, 27),
+        c("Summarize the README", 768, 320.0f, "ready", false, 0, false, 85, 27),
+        c("Summarize the README", 768, 320.0f, "ready", true, 2, false, 56, 27),
+        c("Summarize the README", 800, 307.2f, "waiting", false, 0, false, 108, 27),
+        c("Summarize the README", 800, 307.2f, "waiting", true, 1, false, 27, 27),
+        c("Summarize the README", 900, 320.0f, "ready", false, 0, true, 116, 27),
+        c("Summarize the README", 900, 320.0f, "ready", true, 0, false, 93, 27),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", false, 0, false, 111, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 272.0f, "waiting", true, 2, false, 82, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", false, 0, false, 114, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 780, 272.0f, "waiting", true, 1, false, 42, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", false, 0, false, 85, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 768, 320.0f, "ready", true, 2, false, 56, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", false, 0, false, 108, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 800, 307.2f, "waiting", true, 2, false, 79, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", false, 0, true, 114, 39),
+        c("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 family", 900, 320.0f, "ready", true, 0, false, 93, 39),
             // Table C: the golden fixtures (ExpandedFixtures.idle, ready): shell-expanded-idle w768 (496), browser-docked 1280 (488) and 1440 (600); studio-w768-font-1.3x ("Approval fixture", waiting).
-            c("Summarize the README", 768, 272f, "ready", false, 0, false, 27, 27),
-            c("Summarize the README", 488, 0f, "ready", false, 1, false, 62, 27),
-            c("Summarize the README", 600, 0f, "ready", false, 0, true, 30, 27),
-            c("Approval fixture", 768, 272f, "waiting", false, 2, false, 73, 31, 1.3f),
+            c("Summarize the README", 768, 272f, "ready", false, 0, true, 32, 27),
+            c("Summarize the README", 488, 0f, "ready", false, 0, true, 24, 27),
+            c("Summarize the README", 600, 0f, "ready", false, 0, true, 136, 27),
+            c("Approval fixture", 768, 272f, "waiting", false, 0, false, 82, 31, 1.3f),
         )
     }
 }
+
