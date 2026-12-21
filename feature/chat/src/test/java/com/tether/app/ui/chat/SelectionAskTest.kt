@@ -157,15 +157,24 @@ class SelectionAskTest {
         assertEquals("", asked.single().blockId)
     }
 
-    @Test fun theChipSitsTwentyEightDpUnderTheSelectedTextNotUnderTheHandles() {
+    private fun assertChipTwentyEightDpUnderText() {
         show(idleChat())
         selectAndWaitForChip("Alpha bravo")
         val text = rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val chip = rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val dp = rule.activity.resources.displayMetrics.density
         val gap = (chip.top - text.bottom) / dp
-        assertTrue("chip top is ${gap}dp under the text, expected 28 (selection-menu.tsx:148)", gap in 26f..30f)
+        assertTrue("chip top is ${gap}dp under the text at density $dp, expected 28 (selection-menu.tsx:148)", gap in 26f..30f)
     }
+
+    @Test fun theChipSitsTwentyEightDpUnderTheSelectedTextNotUnderTheHandles() = assertChipTwentyEightDpUnderText()
+
+    /** ta-rk9b: Compose's handle extent is a fixed 100 px, so the 28 dp holds at a low and a high density too. */
+    @Test @Config(qualifiers = "w412dp-h915dp-mdpi", shadows = [NoMagnifier::class])
+    fun theChipOffsetHoldsAtOneDensity() = assertChipTwentyEightDpUnderText()
+
+    @Test @Config(qualifiers = "w412dp-h915dp-560dpi", shadows = [NoMagnifier::class])
+    fun theChipOffsetHoldsAtThreeAndAHalfDensity() = assertChipTwentyEightDpUnderText()
 
     @Test fun chipWaitsThreeHundredMilliseconds() {
         show(idleChat())

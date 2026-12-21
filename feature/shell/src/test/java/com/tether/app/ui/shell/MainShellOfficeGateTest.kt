@@ -99,4 +99,26 @@ class MainShellOfficeGateTest : NavigationBase(1200, 1000) {
         rule.runOnIdle { client.serverProtocolVersion.value = null }
         rule.waitUntil(5_000) { !officeNav() }
     }
+
+    // ta-ws0p (l8b-ui verify F5). Plant: MainShell composes the Office for `officeOpen` alone (the `&& !officeBlocked` removed) -> Back onto
+    // the older Office entry at 173 asks the server for the Office feed once before the fallback replaces the entry -> red.
+    @Test fun backOntoAnOlderOfficeEntryAt173SendsNoOfficeSubscription() {
+        remember("overview")
+        client.serverProtocolVersion.value = 174
+        launch()
+        onOverview()
+        rule.onNodeWithTag(ShellTags.nav(TopBarDestination.Office)).performClick()
+        rule.waitUntil(5_000) { shows(TopBarDestination.Office) }
+        rule.waitUntil(5_000) { officeAsked() }
+        rule.onNodeWithTag(ShellTags.nav(TopBarDestination.Scheduled)).performClick()
+        rule.waitUntil(5_000) { shows(TopBarDestination.Scheduled) }
+        rule.runOnIdle { client.serverProtocolVersion.value = 173 }
+        rule.waitForIdle()
+        val before = client.subscriptions.count { it.filters?.activeWithinMs != null }
+        back()
+        rule.waitUntil(10_000) { shows(TopBarDestination.Sessions) }
+        rule.waitForIdle()
+        assertTrue("the fallback ran", shows(TopBarDestination.Sessions))
+        assertTrue("Back onto the Office entry asked for the Office feed once", client.subscriptions.count { it.filters?.activeWithinMs != null } == before)
+    }
 }

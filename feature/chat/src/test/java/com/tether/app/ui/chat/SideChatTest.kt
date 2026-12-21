@@ -198,11 +198,14 @@ class SideChatBehaviourTest {
 
     // ---- F1: Keep announces and Keep/Close focus the main composer (dashboard.tsx:1078-1094, :2883) -------------------------
 
-    @Test fun keepSaysKeptAsASessionInAPoliteLiveRegionOnlyOnceKeepHappened() {
+    @Test fun keepSaysKeptAsASessionInAPoliteLiveRegionThatExistedBeforeTheFirstKeep() {
         val kept = androidx.compose.runtime.mutableIntStateOf(0)
         rule.setContent { ChatHost(TetherSkin.Studio, wellHeight = 200.dp) { Box(Modifier.fillMaxSize()) { MainSideChatSignals(0, kept.intValue) {} } } }
         rule.waitForIdle()
-        rule.onAllNodesWithTag(SIDE_CHAT_ANNOUNCE_TAG).assertCountEquals(0)
+        // ta-rk9b: the region exists up front and says nothing, so the FIRST Keep changes the text of a node already in the tree.
+        val before = rule.onNodeWithTag(SIDE_CHAT_ANNOUNCE_TAG).fetchSemanticsNode().config
+        assertEquals(listOf(""), before[SemanticsProperties.ContentDescription])
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, before.getOrNull(SemanticsProperties.LiveRegion))
         kept.intValue = 1
         rule.waitForIdle()
         val config = rule.onNodeWithTag(SIDE_CHAT_ANNOUNCE_TAG).fetchSemanticsNode().config

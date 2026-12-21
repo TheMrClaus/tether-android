@@ -363,6 +363,32 @@ class OverviewFeedTest {
         assertEquals(1, sent.size)
     }
 
+    // ta-ws0p: RealTetherClient hands OverviewSync the protocol's verdict (officeSupported(serverProtocolVersion)) on every ready.
+    private val officeSub = OverviewSubscription(filters = OverviewFilters(activeWithinMs = 43_200_000L))
+
+    @Test fun anOfficeWishIsNotSentByTheRealClientWhenTheReadyNamesProtocol173() {
+        h.newClient()
+        assertFalse(h.client.subscribeOverview(officeSub))
+        h.enqueueConnect()
+        h.client.start()
+        val ws = h.nextSocket()
+        ws.send(readyFrame(protocolVersion = 173))
+        h.expectFrame("hello")
+        h.await(h.client.serverProtocolVersion) { it == 173 }
+        assertEquals("no Office subscribe to a server below 174", emptyList<JsonObject>(), h.framesUntilBarrier())
+    }
+
+    @Test fun anOfficeWishIsSentByTheRealClientWhenTheReadyNamesProtocol174() {
+        h.newClient()
+        assertFalse(h.client.subscribeOverview(officeSub))
+        h.enqueueConnect()
+        h.client.start()
+        val ws = h.nextSocket()
+        ws.send(readyFrame(protocolVersion = 174))
+        h.expectFrame("hello")
+        assertEquals(OverviewSync.frameFor(officeSub).encode(), h.expectFrame("overview-subscribe").toString())
+    }
+
     @Test fun anUnsentResubscribeLeavesTheStateOutOfStepButNotRequested() {
         val sync = OverviewSync()
         sync.subscribe(sub) { true }

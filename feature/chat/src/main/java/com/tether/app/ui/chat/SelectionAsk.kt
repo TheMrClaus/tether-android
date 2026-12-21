@@ -157,8 +157,12 @@ internal class AskToolbarProvider(
 
 private const val SHOW_AFTER_TOUCH_MS = 300L
 
-/** How far below the last selected line [TextContextMenuData.contentBounds] reaches (the selection handles; measured, 100px at 2.625 density). */
-internal val SELECTION_HANDLE_EXTENT = 38.dp
+/**
+ * How far below the last selected line [TextContextMenuData.contentBounds] reaches (the selection handles). Compose foundation's
+ * SelectionManager adds `HandleHeight(25.dp).value * 4` to the bottom as raw PIXELS (no density), so the extent is a fixed 100 px
+ * at every density (ta-rk9b; the earlier 38.dp equalled it only at 2.625).
+ */
+internal const val SELECTION_HANDLE_EXTENT_PX = 100
 
 /**
  * The chip, drawn over the transcript's box: 300 ms after the callout shows, below the selection (selection-menu.tsx:155-167), hidden
@@ -194,7 +198,7 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
     val density = androidx.compose.ui.platform.LocalDensity.current
     val gap = with(density) { 28.dp.roundToPx() }
     val clear = with(density) { 56.dp.roundToPx() }
-    val handles = with(density) { SELECTION_HANDLE_EXTENT.roundToPx() }
+    val handles = SELECTION_HANDLE_EXTENT_PX
     val edge = with(density) { 8.dp.roundToPx() }
     val rise = with(density) { 2.dp.toPx() }
     Box(

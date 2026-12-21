@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,10 @@ class SessionMenuRow(
     val enabled: Boolean = true,
     val keepOpen: Boolean = false,
     val danger: Boolean = false,
+    /** The accessible name when the web's differs from the visible label (subagent-swimlane.tsx:33 `aria-label`); null: the label. */
+    val description: String? = null,
+    /** The web's `aria-pressed` (subagent-swimlane.tsx:32): null for a plain action. */
+    val toggled: Boolean? = null,
     val onPress: () -> Unit,
 )
 
@@ -67,6 +72,8 @@ fun sessionMenuRows(
     copiedResumeCommand: Boolean,
     /** Owner 12-19: the in-console browser pane's toggle, a row here instead of a key on the band (null: no row). */
     onToggleBrowser: (() -> Unit)? = null,
+    /** The pane's state, the chip's `aria-pressed`. */
+    browserOpen: Boolean = false,
 ): List<SessionMenuRow> = buildList {
     add(SessionMenuRow("rename", "Rename session", TetherIcons.Pencil, onPress = actions.onRename))
     add(SessionMenuRow("pin", if (session.pinned) "Unpin session" else "Pin session", TetherIcons.Pin, onPress = actions.onTogglePinned))
@@ -75,7 +82,8 @@ fun sessionMenuRows(
         add(SessionMenuRow("copy-resume", if (copiedResumeCommand) "Copied resume command" else "Copy resume command", if (copiedResumeCommand) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyResumeCommand))
     }
     add(SessionMenuRow("copy-id", if (copiedTetherId) "Copied Tether id" else "Copy Tether id", if (copiedTetherId) TetherIcons.Check else TetherIcons.Hash, keepOpen = true, onPress = actions.onCopyTetherId))
-    onToggleBrowser?.let { toggle -> add(SessionMenuRow("browser", "Browser", TetherIcons.AppWindow, onPress = toggle)) }
+    onToggleBrowser?.let { toggle -> // Copy as the web's chip (subagent-swimlane.tsx:26-38): the visible word "Browser", the name "Open the in-console browser", pressed while open; no open-state wording.
+        add(SessionMenuRow("browser", "Browser", TetherIcons.AppWindow, description = "Open the in-console browser", toggled = browserOpen, onPress = toggle)) }
     actions.restart?.let { restart ->
         add(SessionMenuRow("restart", com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ROW_LABEL, TetherIcons.RotateCcw, hint = restart.line, enabled = restart.enabled, onPress = actions.onRestartEngine))
     }
@@ -179,7 +187,13 @@ internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit)
             reason = null,
             hint = row.hint,
             danger = row.danger,
-            modifier = Modifier.testTag(sessionRowTag(row.key)),
+            labelOutOfName = row.description != null,
+            modifier = Modifier
+                .semantics {
+                    row.description?.let { contentDescription = it }
+                    row.toggled?.let { toggleableState = if (it) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }
+                }
+                .testTag(sessionRowTag(row.key)),
         )
     }
     MenuSeparator()

@@ -56,6 +56,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -619,6 +620,8 @@ fun SessionLinksPopover(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val density = LocalDensity.current
+    // dashboard.tsx:2403: the Restart row's dry run is checked once per opening of this menu (the phone's `⋯` does the same).
+    LaunchedEffect(Unit) { actions.onMenuOpen() }
     // The web's viewport is the window without the system bars.
     val bars = WindowInsets.systemBars
     val barsTop = with(density) { bars.getTop(this).toDp() }
@@ -732,6 +735,21 @@ fun SessionLinksPopover(
                     Text(if (pinned) "Unpin session" else "Pin session", color = ink, style = cssText(type.ui, 0.74f, 400))
                 }
             }
+            // ta-ajzc (workspace-header.tsx:182-201, globals.css:11114 .workspace-restart): Restart engine..., after Pin and
+            // before Hand over; blocked it stays focusable, muted, with the line under it (the web's aria-disabled row).
+            val restart = actions.restart
+            if (restart != null) {
+                Spacer(Modifier.height(t.css.spaceSm))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+                Spacer(Modifier.height(t.css.spaceSm))
+                RestartMenuRow(
+                    restart,
+                    onOpen = {
+                        onDismiss()
+                        actions.onRestartEngine()
+                    },
+                )
+            }
             // #273: the rare one-way action is the menu's last row, after a divider.
             val handover = actions.handover
             if (handover != null && handover !is com.tether.app.client.Handover.MenuState.Hidden) {
@@ -751,6 +769,59 @@ fun SessionLinksPopover(
                 )
             }
         }
+    }
+}
+
+/**
+ * ta-ajzc: the links menu's "Restart engine..." row (workspace-header.tsx:182-201); a disabled row does nothing and says why.
+ * As the web, the hover/press fill and the focus ring sit on the button (icon + label) only, the reason line is outside it
+ * (aria-describedby; here the merged node still reads it), always laid out, 4px below the button (globals.css:11140).
+ */
+@Composable
+internal fun RestartMenuRow(state: com.tether.app.protocol.helpers.RestartEngineUi.MenuRow, onOpen: () -> Unit) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val shape = RoundedCornerShape(t.radiusSm)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val inert = !state.enabled
+    // One accessibility node for the row (workspace-header.tsx:184-197: one button, aria-disabled, aria-describedby -> the
+    // line): the clickable sits on the whole column (button role, disabled and no click action when blocked, name + the line
+    // read in one stop); the press fill and focus ring are drawn on the inner button box from the same interaction source.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(interaction, indication = null, enabled = !inert, role = Role.Button, onClick = onOpen)
+            .testTag(ShellTags.RestartRow),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .focusRing(focused, shape, t.violet)
+                .cssSurface(shape, if (pressed && !inert) t.graphiteRaised else Color.Transparent)
+                .padding(horizontal = t.css.spaceSm)
+                .testTag(ShellTags.RestartButton),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+        ) {
+            Icon(TetherIcons.RotateCcw, contentDescription = null, tint = if (inert) t.faint else t.ink, modifier = Modifier.size(16.dp))
+            Text(
+                com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ROW_LABEL,
+                color = if (inert) t.muted else t.ink,
+                style = cssText(type.ui, 0.82f, 650),
+                maxLines = 1,
+            )
+        }
+        Text(
+            state.line,
+            color = t.muted,
+            style = cssText(type.ui, 0.75f, 400),
+            modifier = Modifier
+                .padding(start = t.css.spaceSm + 16.dp + t.css.spaceSm, top = 4.dp, end = t.css.spaceSm, bottom = t.css.spaceXs)
+                .testTag(ShellTags.RestartReason),
+        )
     }
 }
 
