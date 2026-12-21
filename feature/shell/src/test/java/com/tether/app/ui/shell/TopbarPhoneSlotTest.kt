@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -59,18 +58,6 @@ class TopbarPhoneSlotTest {
     @Test fun theHealthyLinkPillYieldsToTheSlotOnThePhone() {
         show(wide = false, slot = true)
         rule.onAllNodesWithTag(ShellTags.ConnectionReadout).assertCountEquals(0)
-    }
-
-    /** ta-la6c (topbar.tsx:410 + css:551-559): the hidden healthy link stays a status node with the web's text; a problem shows the pill instead. */
-    @Test fun theHiddenHealthyLinkStaysAStatusWithTheWebsText() {
-        show(wide = false, slot = true)
-        rule.onNodeWithTag(ShellTags.ConnectionStatusHidden)
-            .assertContentDescriptionEquals("Secure link")
-    }
-
-    @Test fun noHiddenStatusWhileThePillIsShown() {
-        show(wide = false, slot = false)
-        rule.onAllNodesWithTag(ShellTags.ConnectionStatusHidden).assertCountEquals(0)
     }
 
     /** ta-bah1 (topbar.tsx:383): the slot sits right after the brand, with the open space after it, not against the Settings cog. */

@@ -73,7 +73,6 @@ object ShellTags {
     const val InspectorHandle = "shell-inspector-handle"
     const val ExpandDock = "shell-expand-dock"
     const val ConnectionReadout = "shell-connection"
-    const val ConnectionStatusHidden = "shell-connection-hidden"
     const val Dial = "shell-dial"
     const val NewSession = "shell-new-session"
     const val SessionBar = "shell-session-bar"
