@@ -23,9 +23,9 @@ class HelperCorpusIntegrityTest {
 
     @Test
     fun manifestPinsProtocolAndTetherSha() {
-        // ta-2g74: re-vendored at c06d0904 (v193, web GH #347); only helpers/sidebar-order.json changed (+4 cases) since 134f24ae (v192).
-        assertEquals(193.0, manifest["protocolVersion"].num)
-        assertEquals("c06d09048fa3ad817f66dedb12ae5461bde9a5fc", manifest["tetherSha"].str)
+        // AND-122 OCB-A: re-vendored at 134f24ae (v192); ta-2g74 moved helpers/sidebar-order.json alone (web c06d0904, GH #347), the manifest stays at 134f24ae.
+        assertEquals(192.0, manifest["protocolVersion"].num)
+        assertEquals("134f24aee0de9e52757ecc4c2924dd19a757d206", manifest["tetherSha"].str)
         val environment = (manifest["helpers"] as JsObj)["environment"] as JsObj
         assertEquals("UTC", environment["timeZone"].str)
         assertEquals(1790078400000.0, environment["referenceNowMs"].num)
