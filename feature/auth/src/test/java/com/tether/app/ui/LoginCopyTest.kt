@@ -58,6 +58,15 @@ class LoginCopyTest {
         assertEquals("", hostnameOf("  "))
     }
 
+    /** ta-s3h2 (a): the paused-lane 429 sentence (web PASSWORD_PAUSED_TEXT shape, auth-lanes.ts:341) reaches the screen verbatim. */
+    @Test
+    fun rateLimitedShowsTheServersPausedSentenceVerbatim() {
+        val sentence = "Password sign-in from new devices is paused for today after too many failed attempts. " +
+            "Use a passkey, or a browser or device you have signed in on before."
+        assertEquals(sentence, loginErrorCopy(LoginResult.RateLimited(sentence)))
+        assertEquals(sentence, loginErrorCopy(LoginResult.RateLimited(sentence), usernameHint = true))
+    }
+
     @Test
     fun errorCopyUsesTheServerMessageAndPointsAtPairingWhenPasswordIsOff() {
         assertNull(loginErrorCopy(LoginResult.Success))

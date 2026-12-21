@@ -32,6 +32,7 @@ object DeviceSecurityFixtures {
         ),
         policy = PasswordPolicy(true, PasskeyPolicySource.Stored),
         passkeysUsable = true,
+        rpId = "console.example.test",
     )
 
     const val SESSIONS_JSON = """{"sessions":[

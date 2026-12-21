@@ -41,6 +41,9 @@ object DevicesFixtures {
 
     const val NOW = 1_759_400_000_000L
 
+    /** The server's relying-party id the passkeys answer carries (the web's `rpId`); the offer switch needs it. */
+    const val RP_ID = "console.example.test"
+
     val PHONE = PairedDevice("a1b2c3d4e5f60718", "Pixel 8", NOW - 3 * 86_400_000L, NOW - 5 * 60_000L)
     val TABLET = PairedDevice("0f1e2d3c4b5a6978", "Galaxy Tab", NOW - 20 * 86_400_000L, NOW - 26 * 3_600_000L)
     val DEVICES = listOf(PHONE, TABLET)
@@ -48,8 +51,8 @@ object DevicesFixtures {
 
     val LAPTOP_KEY = Passkey("cred-AbC_123", "Laptop", NOW - 40 * 86_400_000L, NOW - 2 * 3_600_000L, backedUp = true)
     val YUBIKEY = Passkey("cred-XyZ_789", "YubiKey", NOW - 90 * 86_400_000L, 0L, backedUp = false)
-    val PASSKEYS = PasskeysView(listOf(LAPTOP_KEY, YUBIKEY), PasswordPolicy(true, PasskeyPolicySource.Stored), passkeysUsable = true)
-    val NO_PASSKEYS = PasskeysView(emptyList(), PasswordPolicy(true, PasskeyPolicySource.Stored), passkeysUsable = true)
+    val PASSKEYS = PasskeysView(listOf(LAPTOP_KEY, YUBIKEY), PasswordPolicy(true, PasskeyPolicySource.Stored), passkeysUsable = true, rpId = RP_ID)
+    val NO_PASSKEYS = PasskeysView(emptyList(), PasswordPolicy(true, PasskeyPolicySource.Stored), passkeysUsable = true, rpId = RP_ID)
 
     val BROWSER = SecuritySession("5e55a1d0000000000000000000000001", SessionMethod.Password, NOW - 86_400_000L, NOW - 10 * 60_000L, "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", current = false)
     val APP = SecuritySession("5e55a1d0000000000000000000000002", SessionMethod.AppPasskey, NOW - 3 * 3_600_000L, NOW - 60_000L, "okhttp/5.4.0", current = true)
