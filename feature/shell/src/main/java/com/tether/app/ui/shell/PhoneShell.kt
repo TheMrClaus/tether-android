@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,6 +70,7 @@ object ShellTags {
     const val Workspace = "shell-workspace"
     const val InspectorColumn = "shell-inspector-column"
     const val BrowserDock = "shell-browser-dock"
+    const val BrowserFullscreen = "shell-browser-fullscreen"
     const val RailHandle = "shell-rail-handle"
     const val InspectorHandle = "shell-inspector-handle"
     const val ExpandDock = "shell-expand-dock"
@@ -223,6 +225,8 @@ fun PhoneShell(
     val lensRegistry = rememberLiquidGlassLensRegistry()
     // Owner 12-19: the browser pane's flag lives here so the session `⋯` menu's Browser row and the chat share it.
     val browserControl = androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserPaneControl() }
+    // browser-pane.module.css :57-66: from 33rem the pane is an overlay (no Dialog) and its Full screen fills the whole window, over the bar.
+    val browserFullscreen = androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserFullscreen() }
 
     Box(modifier.fillMaxSize().background(glassPalette.ground).testTag(ShellTags.Shell)) {
         // ta-1jj7 (owner-directed design): the open drawer is an opaque full-window panel, so the topbar and
@@ -270,7 +274,7 @@ fun PhoneShell(
                                 // Collapsed: the stage stays composed but leaves the semantics tree.
                                 .then(if (collapsed) Modifier.clearAndSetSemantics { } else Modifier)
                                 .testTag(ShellTags.Stage),
-                        ) { androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.chat.LocalBrowserPaneControl provides browserControl) { slots.chat() } }
+                        ) { androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.chat.LocalBrowserPaneControl provides browserControl, com.tether.app.ui.chat.LocalBrowserFullscreen provides browserFullscreen) { slots.chat() } }
                         if (collapsed) {
                             TelemetrySheet(
                                 onClose = state::closeTelemetry,
@@ -314,6 +318,8 @@ fun PhoneShell(
             }
             TopbarMenu(actions = barActions, state = topbarState, onDismiss = state::closeMenu, session = sessionMenu)
         }
+        val fullPane = browserFullscreen.pane
+        if (browserFullscreen.maximized && fullPane != null) Box(Modifier.fillMaxSize().zIndex(10f).testTag(ShellTags.BrowserFullscreen)) { fullPane(Modifier.fillMaxSize()) }
     }
 }
 

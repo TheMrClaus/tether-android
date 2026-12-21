@@ -71,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -304,9 +305,7 @@ fun BrowserPaneHost(
             onDispose { channel.dispose() }
         }
         val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        if (docked) {
-            BrowserDockedPanel(modifier) { BrowserPane(channel, onClose, Modifier.fillMaxSize(), onPicked = onPicked, browserProfiles = browserProfiles) }
-        } else if (windowWidth < BrowserPhoneMax) {
+        if (windowWidth < BrowserPhoneMax && !docked) {
             Dialog(
                 onDismissRequest = onClose,
                 properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -314,7 +313,41 @@ fun BrowserPaneHost(
                 BrowserPane(channel, onClose, Modifier.fillMaxSize(), onPicked = onPicked, browserProfiles = browserProfiles)
             }
         } else {
-            BrowserSidePanel(modifier) { BrowserPane(channel, onClose, Modifier.fillMaxSize(), onPicked = onPicked, browserProfiles = browserProfiles) }
+            // browser-pane.tsx :186-203, module.css :57-66: Full screen covers the whole window. The pane's content is one
+            // movable block, so it moves between its column/overlay and the shell's root slot with its page state intact.
+            var localMaximized by remember { mutableStateOf(false) }
+            val fullscreen = LocalBrowserFullscreen.current
+            val latestClose by rememberUpdatedState(onClose)
+            val latestPicked by rememberUpdatedState(onPicked)
+            val latestProfiles by rememberUpdatedState(browserProfiles)
+            val movable = remember(channel) {
+                movableContentOf { m: Modifier ->
+                    BrowserPane(
+                        channel, { latestClose() }, m,
+                        onPicked = { p, u -> latestPicked(p, u) },
+                        browserProfiles = if (latestProfiles != null) ({ r -> latestProfiles!!.invoke(r) }) else null,
+                        maximized = if (fullscreen != null) fullscreen.maximized else localMaximized,
+                        onMaximizedChange = { if (fullscreen != null) fullscreen.maximized = it else localMaximized = it },
+                    )
+                }
+            }
+            if (fullscreen != null) {
+                // The shell's root slot and the in-place site both read `fullscreen.maximized`, so one state write moves the block
+                // between them inside a single recomposition (the page state survives the move).
+                if (fullscreen.pane !== movable) fullscreen.pane = movable
+                DisposableEffect(fullscreen, movable) {
+                    onDispose {
+                        if (fullscreen.pane === movable) fullscreen.pane = null
+                        fullscreen.maximized = false
+                    }
+                }
+            }
+            val inPlace: @Composable () -> Unit = { if (fullscreen == null || !fullscreen.maximized) movable(Modifier.fillMaxSize()) }
+            if (docked) {
+                BrowserDockedPanel(modifier, inPlace)
+            } else {
+                BrowserSidePanel(modifier, inPlace)
+            }
         }
     }
 }
@@ -365,6 +398,9 @@ fun BrowserPane(
     defaultUrl: String? = null,
     onPicked: (BrowserPick, String) -> Unit = { _, _ -> },
     browserProfiles: (suspend (BrowserProfilesRequest) -> BrowserProfilesReply)? = null,
+    /** Full screen, hoisted by the host so the pane can move to the window root; null keeps it local to the pane. */
+    maximized: Boolean? = null,
+    onMaximizedChange: ((Boolean) -> Unit)? = null,
 ) {
     val ui by channel.ui.collectAsStateWithLifecycle()
     val agent by channel.agent.collectAsStateWithLifecycle()
@@ -426,6 +462,8 @@ fun BrowserPane(
             )
         },
         modifier = modifier,
+        hoistedMaximized = maximized,
+        onMaximizedChange = onMaximizedChange,
     )
 }
 
@@ -573,6 +611,8 @@ internal fun BrowserPaneContent(
      * and the session's current profile.
      */
     profileList: List<BrowserProfileInfo>? = null,
+    hoistedMaximized: Boolean? = null,
+    onMaximizedChange: ((Boolean) -> Unit)? = null,
 ) {
     val t = LocalTetherTokens.current
     val state = ui.state
@@ -596,7 +636,9 @@ internal fun BrowserPaneContent(
     val vh = state.viewport.height
     var urlDraft by remember { mutableStateOf(defaultUrl ?: "") }
     // browser-pane.tsx :90 `maximized`: Full screen (system bars away, the stage refitted) / Exit full screen.
-    var maximized by remember { mutableStateOf(false) }
+    var localMaximized by remember { mutableStateOf(false) }
+    val maximized = hoistedMaximized ?: localMaximized
+    val setMaximized: (Boolean) -> Unit = { if (onMaximizedChange != null) onMaximizedChange(it) else localMaximized = it }
     var refitPending by remember { mutableStateOf(false) }
     FullScreenBars(maximized)
     var customW by remember { mutableStateOf("") }
@@ -635,11 +677,11 @@ internal fun BrowserPaneContent(
                     PaneIconButton(
                         if (maximized) TetherIcons.Minimize2 else TetherIcons.Maximize2,
                         if (maximized) "Exit full screen" else "Full screen",
-                        { maximized = !maximized; refitPending = true },
+                        { setMaximized(!maximized); refitPending = true },
                         Modifier.testTag(BrowserPaneTags.Fullscreen),
                         pressed = maximized,
                     )
-                    PaneIconButton(TetherIcons.X, "Close browser", { maximized = false; actions.close() }, Modifier.testTag(BrowserPaneTags.Close))
+                    PaneIconButton(TetherIcons.X, "Close browser", { setMaximized(false); actions.close() }, Modifier.testTag(BrowserPaneTags.Close))
                 }
 
                 // .tools (:318-328 wide, :501-533 narrow): viewport, size, Select elements, screenshot, profile.
