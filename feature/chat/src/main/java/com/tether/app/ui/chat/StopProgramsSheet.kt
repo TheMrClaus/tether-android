@@ -359,7 +359,7 @@ private fun CommitKey(view: View, identity: Any, onCommit: () -> Unit, modifier:
                 classes = KeyClasses.ButtonDanger,
                 label = label,
                 icon = if (view is View.Stopping) null else TetherIcons.OctagonX,
-                enabled = view is View.Listed,
+                softDisabled = view !is View.Listed, // aria-disabled, not disabled: focusable while checking and stopping (web :187-200)
                 showFocusRing = ring,
                 modifier = modifier.then(guard).testTag(StopProgramsTags.key("commit")),
             )

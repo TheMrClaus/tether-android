@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
@@ -39,11 +40,14 @@ class StopProgramsSheetBehaviourTest {
     private var checks = 0
     private var closes = 0
     private var view by mutableStateOf<View>(View.Checking)
+    private var input: androidx.compose.ui.input.InputModeManager? = null
 
     private fun show(initial: View) {
         view = initial
         rule.setContent {
             ComposerHost(TetherSkin.Studio) {
+                val im = androidx.compose.ui.platform.LocalInputModeManager.current
+                androidx.compose.runtime.SideEffect { input = im }
                 StopProgramsSheet(
                     view = view, name = StopProgramsFixtures.NAME, restartAvailable = true, identity = "s1" to 1, now = StopProgramsFixtures.NOW,
                     onCommit = { commits++ }, onCheck = { checks++ }, onClose = { closes++ },
@@ -174,6 +178,30 @@ class StopProgramsSheetBehaviourTest {
     // platform drops focus on its own; what the sheet owns is that it asks for none.
     @Test fun focusOnEntryStoppingAsksForNoKey() {
         assertEquals(null, stopProgramsEntryKey(StopProgramsFixtures.view(StopProgramsShot.Stopping)))
+    }
+
+    // Web :105 focuses the stop key only for turn === "started"; a running turn is the plain list, so Cancel.
+    @Test fun focusOnEntryListWithARunningTurnTakesCancelNotTheStopKey() = entry(StopProgramsShot.ListTurn, "cancel")
+
+    // The stop key is aria-disabled on the web (:187-200), not disabled: it reports disabled yet holds focus.
+    @Test fun theStopKeyHoldsFocusThroughListToStoppingAndReportsDisabled() {
+        entry(StopProgramsShot.TurnStarted, "commit")
+        key("commit").assertIsEnabled()
+        view = StopProgramsFixtures.view(StopProgramsShot.Stopping)
+        rule.waitForIdle()
+        key("commit").assertIsFocused().assertIsNotEnabled()
+        commits.let { assertEquals(0, it) }
+        key("commit").performClick()
+        rule.waitForIdle()
+        assertEquals(0, commits)
+    }
+
+    @Test fun theStopKeyCanBeTabbedToWhileCheckingAndReportsDisabled() {
+        show(View.Checking)
+        rule.runOnUiThread { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        key("commit").requestFocus()
+        rule.waitForIdle()
+        key("commit").assertIsFocused().assertIsNotEnabled()
     }
 
     @Test fun focusFollowsTheStateOnTheNextViewToo() {
