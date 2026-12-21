@@ -3,6 +3,7 @@ package com.tether.app.ui.sidebar
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.requestFocus
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import androidx.compose.ui.unit.dp
@@ -103,6 +104,34 @@ class SidebarRailDigitScreenshotTest(private val skin: TetherSkin) {
         captureScreenRoboImage(
             "src/test/screenshots/sidebar-rail-kbd-digit/${skin.id}-tablet.png",
             roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
+        )
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = listOf(TetherSkin.StudioDark, TetherSkin.Studio).map { arrayOf<Any>(it) }
+    }
+}
+
+/** ta-d5h9 R2 (studio.css:1574): keyboard focus on the rail's pinned star draws the 2px violet ring at -2px. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1440dp-h900dp-mdpi")
+class SidebarRailFocusScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun rail() {
+        var input: androidx.compose.ui.input.InputModeManager? = null
+        rule.setContent {
+            input = androidx.compose.ui.platform.LocalInputModeManager.current
+            SidebarUnderTest(skin, sidebarState(SidebarShot.Groups), TetherLayoutClass.Expanded, sidebarSeed(SidebarShot.Groups), SidebarActions(onCollapse = {}), railWidth = 360.dp)
+        }
+        rule.runOnIdle { input!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        rule.onNodeWithContentDescription("Unpin parity-app").requestFocus()
+        rule.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/sidebar-rail-focus-star/${skin.id}-tablet.png",
+            roborazziOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f).let { RoborazziOptions(compareOptions = it) },
         )
     }
 
