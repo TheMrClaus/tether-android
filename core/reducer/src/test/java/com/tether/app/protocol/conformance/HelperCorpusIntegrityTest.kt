@@ -23,9 +23,9 @@ class HelperCorpusIntegrityTest {
 
     @Test
     fun manifestPinsProtocolAndTetherSha() {
-        // AND-122 OCB-A: re-vendored at 134f24ae (v192); the helper tables are byte-identical to the 83ac0ea5 export.
-        assertEquals(192.0, manifest["protocolVersion"].num)
-        assertEquals("134f24aee0de9e52757ecc4c2924dd19a757d206", manifest["tetherSha"].str)
+        // ta-2g74: re-vendored at c06d0904 (v193, web GH #347); only helpers/sidebar-order.json changed (+4 cases) since 134f24ae (v192).
+        assertEquals(193.0, manifest["protocolVersion"].num)
+        assertEquals("c06d09048fa3ad817f66dedb12ae5461bde9a5fc", manifest["tetherSha"].str)
         val environment = (manifest["helpers"] as JsObj)["environment"] as JsObj
         assertEquals("UTC", environment["timeZone"].str)
         assertEquals(1790078400000.0, environment["referenceNowMs"].num)
@@ -47,7 +47,7 @@ class HelperCorpusIntegrityTest {
             }
         }
         assertTrue(mismatches.joinToString("\n"), mismatches.isEmpty())
-        assertEquals(928, HelperTable.names().sumOf { HelperTable.load(it).cases.size })
+        assertEquals(932, HelperTable.names().sumOf { HelperTable.load(it).cases.size })
     }
 
     @Test
@@ -57,11 +57,11 @@ class HelperCorpusIntegrityTest {
         assertEquals("adapters no case exercises", emptySet<String>(), HelperAdapters.keys - recorded)
     }
 
-    /** ta-d3tj.10 (R1): the 130 sidebar-order cases (10 + the 120 of the retired side file) all run through the shared adapters. */
+    /** ta-d3tj.10 (R1): the 134 sidebar-order cases (10 + the 120 of the retired side file + 4 GH #347 newest-leads) all run through the shared adapters. */
     @Test
-    fun theSidebarOrderTableHolds130CasesAndEveryFnHasAnAdapter() {
+    fun theSidebarOrderTableHolds134CasesAndEveryFnHasAnAdapter() {
         val table = HelperTable.load("sidebar-order")
-        assertEquals(130, table.cases.size)
+        assertEquals(134, table.cases.size)
         assertEquals(14, table.cases.map { it.fn }.toSet().size)
         assertEquals(emptySet<String>(), table.cases.map { "sidebar-order.${it.fn}" }.toSet() - HelperAdapters.keys)
     }

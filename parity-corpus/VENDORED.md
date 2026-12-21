@@ -6,7 +6,7 @@ was generated from (TRACKER.md's PARITY_BASE line says which base each layer is 
 
 | Corpus | Source branch @ sha | Manifest tetherSha |
 |---|---|---|
-| reducer+helpers | `(detached)` @ `134f24ae` | `134f24aee0de9e52757ecc4c2924dd19a757d206` |
+| reducer+helpers | `(detached)` @ `c06d0904` | `c06d09048fa3ad817f66dedb12ae5461bde9a5fc` |
 | wire | `(detached)` @ `19c56e25` | `19c56e25eab4fdf75fb34bdf3e6962b9fc0ab074` |
 | tokens | `(detached)` @ `887c222` | `887c222` |
 | screens (PNGs gitignored) | `android-parity/ta-lx3` @ `97af028` | `97af028a88a99588af5db8f350e2a43aacf53935` |
@@ -57,3 +57,9 @@ re-exported from a clean clone of that sha (`scripts/export-parity-corpus.mjs --
 stays at `19c56e25`. `events.ts` sha256 `2dd72bbe969d4ee6c0b0b98469d31e612fc3e980bb3839801a01f827796e0f1f`. New reducer cases `queued-message-deferred-then-delivered`
 and `queued-message-deferred-not-run` (75 files); every other reducer and helper file is byte-identical to the `83ac0ea5` export. The `reduceEvent` label set is 79
 (adds `queued_message_deferred`). `core/reducer/src/test/resources/r1-fold/*` regenerated from the same tree: byte-identical.
+
+ta-2g74 (re-vendor at tether `c06d0904`, v193, web GH #347 "Newest leads"): reducer+helpers and `corpus-manifest.json` re-exported from a clean clone of that sha
+(`scripts/export-parity-corpus.mjs --out <clone>/parity-corpus`, then `sync-corpus.sh <clone> - - -`); the wire corpus stays at `19c56e25`. Only
+`helpers/sidebar-order.json` changed (two new `sidebarGroups` cases `newestLeadsRecencyOverN`, `newestLeadsIssue347` plus its `placeGroupMembers` and `foldHandoverChains` projections, 4 cases in all; no existing
+case output changed); every reducer file is byte-identical and `reference/events.ts` is unchanged (sha256 `2dd72bbe...`). The manifest `protocolVersion` reads 193
+(web added stop-session-programs, a wire change outside this lane).
