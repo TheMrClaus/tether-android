@@ -1067,6 +1067,8 @@ private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Bool
                 .height(10.dp)
                 .testTag(UsageTags.Strip)
                 .cssSurface(RoundedCornerShape(5.dp), t.slate)
+                // usage-dashboard.module.css:156 `.stack` border-radius 5px + overflow hidden: the end segments clip round.
+                .clip(RoundedCornerShape(5.dp))
                 .clearAndSetSemantics {
                     contentDescription = parts.joinToString(", ") { (k, v, _) -> "$k ${UsageFormat.compact(v)} (${String.format(java.util.Locale.US, "%.1f", v / total * 100)}%)" }
                 },
