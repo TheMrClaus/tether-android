@@ -251,8 +251,7 @@ class SelectionAskPlatformToolbarTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val asked = mutableListOf<ReplyChip>()
 
-    private fun show(ask: SelectionAsk? = SelectionAsk(null) { asked += it }) {
-        val chat = idleChat()
+    private fun show(ask: SelectionAsk? = SelectionAsk(null) { asked += it }, chat: ChatFixtures.Folded = idleChat()) {
         rule.setContent {
             ChatHost(TetherSkin.StudioDark) {
                 val actions = MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
@@ -344,6 +343,12 @@ class SelectionAskPlatformToolbarTest {
         assertEquals("Alpha", asked.single().text)
         chips().assertCountEquals(0)
         rule.waitUntil(10_000) { mode() == null }
+    }
+
+    @Test fun aRunningTurnStillShowsCopyNextToTheWaitingChip() {
+        show(SelectionAsk(FORK_WAIT_TEXT) { asked += it }, runningChat())
+        selectAndWaitForChip("Alpha bravo")
+        assertEquals("Copy first: ${titles()}", "Copy", titles().first())
     }
 
     @Test fun notOfferedShowsCopyAndNoChip() {
