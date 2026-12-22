@@ -87,12 +87,25 @@ val LocalBrowserFullscreen = staticCompositionLocalOf<BrowserFullscreen?> { null
  * screen. The host asks [channelFor]; the channel is [release]d only when the pane really closes or the session changes, never when
  * a shell's composition goes away. No provider (a bare pane, the shell previews) = each host owns its own channel as before.
  */
+/** ta-i9c3: what the pane itself holds (the typed address, Fit and the size it asked for), kept beside its channel. */
+@Stable
+class BrowserPaneDraft(url: String = "") {
+    var url by mutableStateOf(url)
+    var fitMode by mutableStateOf(false)
+    internal val fitRequest = FitRequestRef()
+    /** The viewport the pane last judged Fit against, so a rebuilt pane does not judge the same one again. */
+    internal var seenViewport: Triple<Int, Int, Boolean>? = null
+}
+
 @Stable
 class BrowserPaneSession {
     val control = BrowserPaneControl()
     val fullscreen = BrowserFullscreen()
     private var held: BrowserChannel? = null
     private var heldOpener: BrowserSocketOpener? = null
+    /** The held channel's pane state; [release] starts a fresh one. */
+    var draft = BrowserPaneDraft()
+        private set
     internal var heldSessionId: String? = null
         private set
 
@@ -109,6 +122,7 @@ class BrowserPaneSession {
         held = null
         heldOpener = null
         heldSessionId = null
+        draft = BrowserPaneDraft()
         fullscreen.maximized = false
     }
 }
