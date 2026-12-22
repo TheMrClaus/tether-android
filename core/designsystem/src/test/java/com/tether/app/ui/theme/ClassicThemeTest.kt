@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.tether.app.ui.components.dialogScrim
+import com.tether.app.ui.components.sheetScrim
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
@@ -138,11 +139,13 @@ class ClassicThemeTest {
         assertEquals(Color(0xFF7DD3FC), dark.switchOn)
     }
 
-    /** `--scrim`: contact at .42 light, .68 dark. */
+    /** The dialog family keeps studio.css:804's literal in both skins; every other sheet takes `--scrim` (contact at .42 light, .68 dark). */
     @Test
-    fun classicScrimIsTheWebs() {
-        assertEquals(Color(0x0F, 0x17, 0x2A, 107).toArgb(), dialogScrim(light).toArgb())
-        assertEquals(Color(0x0A, 0x0C, 0x10, 173).toArgb(), dialogScrim(dark).toArgb())
+    fun classicScrimsAreTheWebs() {
+        for (t in listOf(light, dark)) assertEquals(Color(16, 25, 44).copy(alpha = 0.34f), dialogScrim(t))
+        assertEquals(Color(0x0F, 0x17, 0x2A, 107).toArgb(), sheetScrim(light).toArgb())
+        assertEquals(Color(0x0A, 0x0C, 0x10, 173).toArgb(), sheetScrim(dark).toArgb())
+        assertEquals(dialogScrim(tokensFor(TetherSkin.Studio)), sheetScrim(tokensFor(TetherSkin.Studio)))
     }
 
     @Test

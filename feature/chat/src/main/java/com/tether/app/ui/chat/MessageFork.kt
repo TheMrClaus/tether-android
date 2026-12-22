@@ -62,7 +62,7 @@ import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.components.cssSurface
-import com.tether.app.ui.components.dialogScrim
+import com.tether.app.ui.components.sheetScrim
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -150,7 +150,7 @@ internal fun ForkConfirmSheet(error: String?, onConfirm: () -> Unit, onDismiss: 
         Box(
             Modifier
                 .fillMaxSize()
-                .background(dialogScrim(t))
+                .background(sheetScrim(t))
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.BottomCenter,
         ) {
