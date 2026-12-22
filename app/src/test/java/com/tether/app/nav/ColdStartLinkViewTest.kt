@@ -88,6 +88,7 @@ class ColdStartLinkViewTest {
         }
         onSessionsOnly()
         assertEquals(LISTED, vm.selectedSessionId.value)
+        assertEquals("ta-nrgn: the boot link is the cold link", LISTED, vm.coldLinkSessionId)
         assertFalse("nothing is behind the linked session: Back leaves the app", rule.activity.onBackPressedDispatcher.hasEnabledCallbacks())
     }
 

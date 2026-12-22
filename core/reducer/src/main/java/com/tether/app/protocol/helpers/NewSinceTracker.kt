@@ -33,6 +33,10 @@ class NewSinceTracker {
         val ownReplies: Map<String, OwnSeenReply>,
         /** The selected live session as the pill reads it, for a cold open (no row yet); null when none is selected. */
         val selectedLive: LiveLike?,
+        /** `selectedSession?.id`. */
+        val selectedSessionId: String?,
+        /** The session the app was launched at by a link (the web's `?session=`, dashboard.tsx:526); null without one. */
+        val coldLinkSessionId: String?,
     )
 
     var since: Mark? = null
@@ -49,7 +53,8 @@ class NewSinceTracker {
         if (NewSinceDivider.opened(lastOpened, open) && open != null) {
             lastOpened = open
             val row = snapshots[open]
-            cold = if (coldArmed && row == null && input.selectedLive != null) NewSinceDivider.coldOpen(open, input.localMarks, input.selectedLive) else null
+            val linked = input.coldLinkSessionId != null && input.selectedSessionId == input.coldLinkSessionId
+            cold = if (coldArmed && linked && row == null && input.selectedLive != null) NewSinceDivider.coldOpen(open, input.localMarks, input.selectedLive) else null
             coldArmed = false
             since = NewSinceDivider.markAtOpen(row)
         }

@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalFocusManager
+import com.tether.app.nav.ParsedLink
+import com.tether.app.nav.Destination
 import com.tether.app.nav.DeepLinkIntents
 import com.tether.app.nav.NavContext
 import com.tether.app.nav.NavEffect
@@ -104,7 +106,9 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
         val atBoot = launchIntent === bootIntent && DeepLinkIntents.mayOpenSession(launchIntent)
         if (atBoot) vm.setBootLinkPending(true)
         client.storedSettingsLoaded.first { it }
-        applyNav(navigator.offer(DeepLinkIntents.parse(launchIntent, client.serverUrl.value), navContextOf(client)))
+        val link = DeepLinkIntents.parse(launchIntent, client.serverUrl.value)
+        if (atBoot) ((link as? ParsedLink.Open)?.destination as? Destination.Session)?.let { vm.noteColdLink(it.id) }
+        applyNav(navigator.offer(link, navContextOf(client)))
         if (atBoot) vm.setBootLinkPending(navigator.pendingSessionId != null)
     }
     LaunchedEffect(client, navigator) {

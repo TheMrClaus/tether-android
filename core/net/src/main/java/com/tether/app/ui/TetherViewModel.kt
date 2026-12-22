@@ -969,6 +969,17 @@ class TetherViewModel(
     }
 
     /**
+     * ta-nrgn (dashboard.tsx:526 `coldLinkSessionIdRef`): the session the launching link names. Only the
+     * boot link sets it, never a later link or the remembered chat.
+     */
+    var coldLinkSessionId: String? = null
+        private set
+
+    fun noteColdLink(sessionId: String) {
+        coldLinkSessionId = sessionId
+    }
+
+    /**
      * ta-coik.42 (dashboard.tsx 90fbb9f :1125-1139, the notification click's `tether:open`): a link's
      * target becomes [pendingSessionId] and nothing else changes. The chat on screen ([activeId]) stays
      * until the target is listed, then the target is shown; the opening row and the new-session sheet
