@@ -176,6 +176,11 @@ class CopyNotices {
         current = CopyNotice(SafeText.copyNotice(hidden), ++serial)
     }
 
+    /** A plain one-line notice (the transcript's notice area): why a toolbar item did nothing. */
+    fun showText(message: String) {
+        current = CopyNotice(message, ++serial)
+    }
+
     /** Every copy, clean or not, first clears the notice: an earlier copy's notice never outlives it. */
     fun clear() {
         current = null

@@ -1,27 +1,15 @@
 package com.tether.app.ui.chat
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import com.github.takahirom.roborazzi.RoborazziOptions
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.client.ChipKind
 import com.tether.app.client.ReplyChip
 import com.tether.app.protocol.model.AgentSession
@@ -38,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -56,90 +43,95 @@ private fun runningChat() = ChatFixtures.fold(
     ev("user_message_accepted", "t2", ts = ChatFixtures.T_IDLE + 60_000) { put("text", "More?") },
 )
 
-@OptIn(ExperimentalFoundationApi::class)
-private class AskMenuSpy : TextContextMenuProvider {
-    @Volatile var shown: TextContextMenuDataProvider? = null
-
-    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
-        shown = dataProvider
-        try {
-            kotlinx.coroutines.awaitCancellation()
-        } finally {
-            if (shown === dataProvider) shown = null
-        }
-    }
-}
-
-/** L4b R8: the "Ask in side chat" chip under a text selection (selection-menu.tsx, globals.css:11627-11640). */
+/**
+ * Owner 12-22: ONE pill, the real OS selection toolbar (no spy provider: the platform path Compose installs when nothing is provided).
+ * Robolectric's floating action mode is read from the decor view; its menu is what the toolbar shows.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
 class SelectionAskTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-    private val spy = AskMenuSpy()
     private val asked = mutableListOf<ReplyChip>()
 
     private fun show(chat: ChatFixtures.Folded, ask: SelectionAsk? = SelectionAsk(null) { asked += it }, viaVm: com.tether.app.ui.TetherViewModel? = null) {
         rule.setContent {
-            CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides spy) {
-                ChatHost(TetherSkin.StudioDark) {
-                    val actions = if (viaVm != null) {
-                        forkChatFor(viaVm, askSession, chat.projection, askProviders, listOf(askSession), 190, null).actions
-                    } else {
-                        MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
-                    }
-                    CompositionLocalProvider(LocalMessageActions provides actions) {
-                        ChatTranscript(
-                            projection = chat.projection, tree = chat.tree, showThinking = true, onFetchTurns = { _, _ -> },
-                            zone = ChatFixtures.zone, listState = LazyListState(), showTimeline = false,
-                        )
-                    }
+            ChatHost(TetherSkin.StudioDark) {
+                val actions = if (viaVm != null) {
+                    forkChatFor(viaVm, askSession, chat.projection, askProviders, listOf(askSession), 190, null).actions
+                } else {
+                    MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
+                }
+                CompositionLocalProvider(LocalMessageActions provides actions) {
+                    ChatTranscript(
+                        projection = chat.projection, tree = chat.tree, showThinking = true, onFetchTurns = { _, _ -> },
+                        zone = ChatFixtures.zone, listState = LazyListState(), showTimeline = false,
+                    )
                 }
             }
         }
         rule.waitForIdle()
     }
 
-    /** Long-press the node showing [text]: the system callout opens (the spy) and 350 ms pass. */
+    private fun mode(): android.view.ActionMode? {
+        val decor = rule.activity.window.decorView
+        val f = decor.javaClass.getDeclaredField("mFloatingActionMode").apply { isAccessible = true }
+        return f.get(decor) as android.view.ActionMode?
+    }
+
+    private fun menu(): List<android.view.MenuItem> {
+        val m = mode() ?: return emptyList()
+        return m.menu.let { menu -> (0 until menu.size()).map { menu.getItem(it) } }
+    }
+
+    /** Long-press the node showing [text]: the platform toolbar opens with its items. */
     private fun select(text: String) {
         rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performTouchInput { longClick(centerLeft + Offset(24f, 0f)) }
-        rule.waitUntil(20_000) { spy.shown != null }
-        rule.mainClock.advanceTimeBy(350)
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(250) // the chip's own 300 ms, its fade, and the frame that draws it
+        rule.waitUntil(20_000) { menu().isNotEmpty() }
         rule.waitForIdle()
     }
 
-    /** [select] for the tests that expect the chip: on a loaded host the chip's 300 ms and its frame can land after the fixed advance. */
-    private fun selectAndWaitForChip(text: String) {
-        select(text)
-        rule.waitUntil(10_000) { chips().fetchSemanticsNodes().isNotEmpty() }
+    private fun titles() = menu().map { it.title.toString() }
+
+    private fun press(title: String) {
+        val item = menu().first { it.title.toString() == title }
+        rule.runOnUiThread { mode()!!.menu.performIdentifierAction(item.itemId, 0) }
+        rule.waitForIdle()
     }
 
-    private fun chips() = rule.onAllNodesWithTag("selection-ask-chip", useUnmergedTree = true)
+    private fun clipboardText(): String {
+        val cm = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        return cm.primaryClip!!.getItemAt(0).text.toString()
+    }
 
-    @Test fun agentSelectionShowsChipAndPressAsksWithIds() {
+    @Test fun oneWordPillStartsWithCopyThenAskAndCopyPutsExactlyThatWord() {
         show(idleChat())
-        selectAndWaitForChip("Alpha bravo")
-        chips().assertCountEquals(1)
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
-        rule.waitForIdle()
+        select("Alpha bravo")
+        val t = titles()
+        assertEquals("Copy first", "Copy", t.first())
+        assertTrue("Ask in the same toolbar: $t", "Ask in side chat" in t)
+        assertTrue("Ask before any process-text item: $t", t.indexOf("Ask in side chat") <= 3)
+        press("Copy")
+        assertTrue("the clipboard holds the selected word: ${clipboardText()}", clipboardText() in listOf("Alpha", "bravo", "bravo."))
+    }
+
+    @Test fun askPressAsksWithIdsAndEndsTheToolbar() {
+        show(idleChat())
+        select("Alpha bravo")
+        press("Ask in side chat")
         assertEquals(1, asked.size)
         val chip = asked.single()
         assertEquals(ChipKind.Selection, chip.kind)
         assertEquals("t1", chip.turnId)
         assertEquals("t1:m0", chip.blockId)
         assertTrue("the asked words are a word of the message: ${chip.text}", chip.text in listOf("Alpha", "bravo", "bravo."))
-        // the press clears the selection: the callout ends and the chip is gone.
-        chips().assertCountEquals(0)
     }
 
-    @Test fun theChipPressReachesTheSideChatModelOfTheSessionOnScreen() {
+    @Test fun theAskPressReachesTheSideChatModelOfTheSessionOnScreen() {
         val vm = com.tether.app.ui.TetherViewModel(ChatTestClient())
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         show(idleChat(), viaVm = vm)
-        selectAndWaitForChip("Alpha bravo")
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
-        rule.waitForIdle()
+        select("Alpha bravo")
+        press("Ask in side chat")
         val ui = vm.sideChat.state.value
         assertNotNull("the press opened a side chat", ui)
         assertEquals("s1", ui!!.sourceId)
@@ -149,66 +141,46 @@ class SelectionAskTest {
 
     @Test fun userMessageSelectionCarriesNoIds() {
         show(idleChat())
-        selectAndWaitForChip("Say something")
-        chips().assertCountEquals(1)
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
-        rule.waitForIdle()
+        select("Say something")
+        press("Ask in side chat")
         assertEquals("", asked.single().turnId)
         assertEquals("", asked.single().blockId)
     }
 
-    private fun assertChipTwentyEightDpUnderText() {
-        show(idleChat())
-        selectAndWaitForChip("Alpha bravo")
-        val text = rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val chip = rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val dp = rule.activity.resources.displayMetrics.density
-        val gap = (chip.top - text.bottom) / dp
-        assertTrue("chip top is ${gap}dp under the text at density $dp, expected 28 (selection-menu.tsx:148)", gap in 26f..30f)
-    }
-
-    @Test fun theChipSitsTwentyEightDpUnderTheSelectedTextNotUnderTheHandles() = assertChipTwentyEightDpUnderText()
-
-    /** ta-rk9b: Compose's handle extent is a fixed 100 px, so the 28 dp holds at a low and a high density too. */
-    @Test @Config(qualifiers = "w412dp-h915dp-mdpi", shadows = [NoMagnifier::class])
-    fun theChipOffsetHoldsAtOneDensity() = assertChipTwentyEightDpUnderText()
-
-    @Test @Config(qualifiers = "w412dp-h915dp-560dpi", shadows = [NoMagnifier::class])
-    fun theChipOffsetHoldsAtThreeAndAHalfDensity() = assertChipTwentyEightDpUnderText()
-
-    @Test fun chipWaitsThreeHundredMilliseconds() {
-        show(idleChat())
-        rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).performTouchInput { longClick(centerLeft + Offset(24f, 0f)) }
-        rule.waitUntil(20_000) { spy.shown != null }
-        rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(100)
-        chips().assertCountEquals(0)
-        rule.mainClock.advanceTimeBy(300)
-        chips().assertCountEquals(1)
-    }
-
-    @Test fun codeBlockSelectionOffersNothing() {
+    @Test fun codeFenceSelectionOffersCopyWithoutAskAndCopiesTheCode() {
         show(idleChat())
         select("val secretValue")
-        chips().assertCountEquals(0)
+        val t = titles()
+        assertEquals("Copy", t.first())
+        assertTrue("no Ask on code: $t", "Ask in side chat" !in t)
+        press("Copy")
+        assertTrue("the clipboard holds code: ${clipboardText()}", clipboardText().isNotBlank() && clipboardText() in "val secretValue = 42")
     }
 
-    @Test fun notOfferedMeansNoChip() {
+    @Test fun notOfferedMeansCopyOnly() {
         show(idleChat(), ask = null)
-        rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).performTouchInput { longClick(centerLeft + Offset(24f, 0f)) }
-        rule.waitUntil(20_000) { spy.shown != null }
-        rule.mainClock.advanceTimeBy(500)
-        chips().assertCountEquals(0)
+        select("Alpha bravo")
+        val t = titles()
+        assertEquals("Copy", t.first())
+        assertTrue("no Ask: $t", "Ask in side chat" !in t)
     }
 
-    @Test fun waitingChipIsDisabledWithTheWaitText() {
+    @Test fun waitingKeepsTheItemAndAPressSaysWhyAndKeepsTheSelection() {
         show(runningChat(), ask = SelectionAsk(FORK_WAIT_TEXT) { asked += it })
-        selectAndWaitForChip("Alpha bravo")
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
-        rule.waitForIdle()
-        assertTrue("a waiting chip presses nothing", asked.isEmpty())
-        rule.onNodeWithContentDescription("Ask in side chat: $FORK_WAIT_TEXT", useUnmergedTree = true).assertExists()
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).assertIsNotEnabled()
+        select("Alpha bravo")
+        assertTrue("Ask stays in the toolbar while waiting: ${titles()}", "Ask in side chat" in titles())
+        press("Ask in side chat")
+        assertTrue("a waiting press asks nothing", asked.isEmpty())
+        rule.onNodeWithText(FORK_WAIT_TEXT, useUnmergedTree = true).assertExists()
+        assertTrue("the selection and its toolbar stay: ${titles()}", titles().isNotEmpty())
+    }
+
+    @Test @Config(qualifiers = "w840dp-h1280dp-240dpi", shadows = [NoMagnifier::class])
+    fun tabletWidthOffersTheSameItems() {
+        show(idleChat())
+        select("Alpha bravo")
+        assertEquals("Copy", titles().first())
+        assertTrue("Ask in side chat" in titles())
     }
 
     // ---- the pure rules ----
@@ -238,49 +210,5 @@ class SelectionAskTest {
         // a running turn on a pre-feature chat: the chip waits.
         assertEquals(FORK_WAIT_TEXT, askOffer(askSession, running, askProviders, 190, false, noop)?.waitText)
         assertEquals("Available when this turn ends", FORK_WAIT_TEXT)
-    }
-}
-
-private val exactAsk = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
-
-/** L4b R8 goldens: the chip under the selected agent text, and its waiting form, phone width, one per skin. */
-@RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
-class SelectionAskScreenshotTest(private val skin: TetherSkin) {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-    private val spy = AskMenuSpy()
-
-    private fun capture(chat: ChatFixtures.Folded, ask: SelectionAsk, name: String) {
-        rule.setContent {
-            CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides spy) {
-                ChatHost(skin) {
-                    val actions = MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
-                    CompositionLocalProvider(LocalMessageActions provides actions) {
-                        ChatTranscript(
-                            projection = chat.projection, tree = chat.tree, showThinking = true, onFetchTurns = { _, _ -> },
-                            zone = ChatFixtures.zone, listState = LazyListState(), showTimeline = false,
-                        )
-                    }
-                }
-            }
-        }
-        rule.waitForIdle()
-        rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).performTouchInput { longClick(centerLeft + Offset(24f, 0f)) }
-        rule.waitUntil(20_000) { spy.shown != null }
-        rule.mainClock.advanceTimeBy(600)
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(250)
-        rule.waitForIdle()
-        rule.onNodeWithTag(WellTag).captureRoboImage("src/test/screenshots/$name/${skin.id}-phone.png", roborazziOptions = exactAsk)
-    }
-
-    @Test fun chip() = capture(idleChat(), SelectionAsk(null) {}, "selection-ask-chip")
-
-    @Test fun waiting() = capture(runningChat(), SelectionAsk(FORK_WAIT_TEXT) {}, "selection-ask-wait")
-
-    companion object {
-        @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
     }
 }

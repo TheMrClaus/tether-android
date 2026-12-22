@@ -546,9 +546,8 @@ private fun ChatTranscriptBody(
     val copyNotices = remember { CopyNotices() }
     // R8: "Ask in side chat" under a text selection, while the chat offers it (MessageActions.ask).
     val selectionAsk = LocalMessageActions.current?.ask
-    val askLayer = remember { SelectionAskLayer() }
     Box(modifier.fillMaxSize().then(if (wellBackground) Modifier.background(chatWellColor(t)) else Modifier)) {
-        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalStepRowContext provides stepRowContext, LocalTranscriptViewport provides proposalViewport, LocalMessageJump provides messageJump, LocalSelectionAskLayer provides if (selectionAsk != null) askLayer else null) {
+        CompositionLocalProvider(LocalFindActiveMark provides if (activeKey != null) reportMark else null, LocalCopyNotices provides copyNotices, LocalActivityOpener provides activityOpener, LocalStepRowContext provides stepRowContext, LocalTranscriptViewport provides proposalViewport, LocalMessageJump provides messageJump, LocalSelectionAsk provides selectionAsk) {
         ProvideApprovalState {
         ProvideReviewFocus(review) {
         LazyColumn(
@@ -657,8 +656,6 @@ private fun ChatTranscriptBody(
             )
         }
 
-        if (selectionAsk != null) SelectionAskChipLayer(askLayer, selectionAsk, { listState.firstVisibleItemIndex * 1_000_003 + listState.firstVisibleItemScrollOffset })
-
         // ta-coik.64: information only: how many hidden controls the copied (exact) text holds.
         CopyNoticeHost(copyNotices, Modifier.align(Alignment.BottomCenter).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceLg))
 
@@ -762,10 +759,10 @@ internal fun SelectableRow(askTarget: AskTarget? = null, content: @Composable ()
     val base = androidx.compose.ui.platform.LocalClipboard.current
     val notices = LocalCopyNotices.current
     val clipboard = remember(base, notices) { SafeCopyClipboard(base, notices) }
-    val askLayer = LocalSelectionAskLayer.current
-    if (askLayer != null && askTarget != null) {
-        // R8: a message's words wrap the OS callout so the transcript can draw "Ask in side chat" under the selection.
-        AskSelectableRow(askLayer, askTarget, clipboard, content)
+    val ask = LocalSelectionAsk.current
+    if (ask != null && askTarget != null) {
+        // R8: a message's words carry the extra "Ask in side chat" item in the OS selection toolbar.
+        AskSelectableRow(ask, askTarget, clipboard, content)
     } else {
         CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
             SelectionContainer { content() }
