@@ -107,6 +107,7 @@ import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.Manrope
 import com.tether.app.ui.theme.TetherWeights
 import com.tether.app.ui.prefs.PasskeyOfferStore
+import com.tether.app.ui.theme.VisualStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -1148,6 +1149,7 @@ private fun StudioSubmit(label: String, ui: LoginUi, modifier: Modifier = Modifi
         enabled = !ui.busy,
         contentArrangement = Arrangement.SpaceBetween,
         contentPadding = 16.dp,
+        cornerRadius = classicSignInRadius(),
         trailing = { Icon(TetherIcons.ArrowRight, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp)) },
     )
 }
@@ -1279,6 +1281,7 @@ private fun StudioPasskey(ui: LoginUi) {
     TetherKey(
         onClick = ui.onPasskey,
         modifier = Modifier.fillMaxWidth().testTag(LoginTags.Passkey),
+        cornerRadius = classicSignInRadius(),
         classes = KeyClasses.ButtonPrimary,
         label = when {
             ui.phase == LoginPhase.VerifyingPasskey -> "Waiting for your passkey…"
@@ -1426,3 +1429,7 @@ private fun RetroMenuItem(label: String, selected: Boolean, enabled: Boolean, on
         enabled = enabled,
     )
 }
+
+/** Classic `.submitButton, .promptButton { border-radius: 9px }` (v0.2.40 studio-login.module.css:178-183); null = the key's own radius. */
+@Composable
+private fun classicSignInRadius(): Dp? = if (LocalTetherTokens.current.style == VisualStyle.Classic) 9.dp else null

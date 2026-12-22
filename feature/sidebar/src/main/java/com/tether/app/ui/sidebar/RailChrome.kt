@@ -35,11 +35,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tether.app.ui.components.ClassicKeyRadius
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.VisualStyle
 
 /**
  * W53 (ta-hkk7.8): the tablet rail's chrome, the web's SB rail chrome at `19c56e25` on a coarse pointer
@@ -110,12 +112,16 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             // `.new-session-button` (Omnio Platinum CTA pill): radius 999, 0 14 0 12, gap 8, Plus 16, 13/680; the N chip only when the rail is >= 22rem wide (see below).
-            val keyShape = RoundedCornerShape(999.dp)
+            // Classic (v0.2.40 studio.css:1651): the accent key at 0.625rem.
+            val classic = t.style == VisualStyle.Classic
+            val keyShape = RoundedCornerShape(if (classic) ClassicKeyRadius else 999.dp)
+            val keyFace = if (classic) t.accent else t.css.ctaPlatinumBg
+            val keyInk = if (classic) t.accentInk else t.css.ctaPlatinumInk
             Row(
                 Modifier
                     .heightIn(min = PhoneDrawer.Floor)
                     .clip(keyShape)
-                    .background(t.css.ctaPlatinumBg, keyShape)
+                    .background(keyFace, keyShape)
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable(role = Role.Button, onClick = onNewSession)
                     .padding(start = 12.dp, end = 14.dp)
@@ -123,19 +129,19 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SmallIcon(TetherIcons.Plus, t.css.ctaPlatinumInk, 16.dp)
-                Text("New session", style = css(type.ui, 0.8125f, 680), color = t.css.ctaPlatinumInk, maxLines = 1, softWrap = false)
+                SmallIcon(TetherIcons.Plus, keyInk, 16.dp)
+                Text("New session", style = css(type.ui, 0.8125f, 680), color = keyInk, maxLines = 1, softWrap = false)
                 // studio.css:339 + :1581/:1590: `<kbd>N</kbd>`, only when the rail has room (container >= 20rem); the key is bound (ta-5a1w).
                 if (SidebarKbd.newSessionChipShown(railContent)) {
                     val chip = RoundedCornerShape(4.dp)
                     Text(
                         "N",
                         style = css(type.ui, 0.7f, 550),
-                        color = t.css.ctaPlatinumInk,
+                        color = keyInk,
                         modifier = Modifier
                             .testTag(RailTags.NewSessionKbd)
                             .clearAndSetSemantics { }
-                            .background(if (t.skin.isDark) t.css.ctaPlatinumInk.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.15f), chip) // studio.css:339 `rgba(255,255,255,.15)` over the web's accent fill; here the pill is white in dark, so the cap steps by the ink instead
+                            .background(if (t.skin.isDark && !classic) t.css.ctaPlatinumInk.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.15f), chip) // studio.css:339 `rgba(255,255,255,.15)` over the web's accent fill; here the pill is white in dark, so the cap steps by the ink instead
                             .padding(horizontal = 0.35f.rem, vertical = 0.1f.rem),
                     )
                 }

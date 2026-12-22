@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import com.tether.app.ui.components.ClassicKeyRadius
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.KeyState
@@ -70,6 +71,7 @@ import com.tether.app.ui.prefs.SidebarSort
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.protocol.helpers.SessionSidebar as Web
+import com.tether.app.ui.theme.VisualStyle
 
 /**
  * Vector m02 (P8C): the phone drawer's chrome, from the top: the labelled "+ New session" and "Scheduled" keys and Close,
@@ -127,7 +129,11 @@ internal fun PhoneHeader(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             // `.new-session-button` (Omnio Platinum CTA pill): radius 999, 0 0.875rem 0 0.75rem, gap 0.5rem, 0.8125rem/680. One node.
-            val keyShape = RoundedCornerShape(999.dp)
+            // Classic (v0.2.40 studio.css:1651): the accent key at 0.625rem.
+            val classic = t.style == VisualStyle.Classic
+            val keyShape = RoundedCornerShape(if (classic) ClassicKeyRadius else 999.dp)
+            val keyFace = if (classic) t.accent else t.css.ctaPlatinumBg
+            val keyInk = if (classic) t.accentInk else t.css.ctaPlatinumInk
             Box(
                 Modifier
                     .heightIn(min = PhoneDrawer.Floor)
@@ -143,13 +149,13 @@ internal fun PhoneHeader(
                 Row(
                     Modifier
                         .height(KeyFace)
-                        .background(t.css.ctaPlatinumBg, keyShape)
+                        .background(keyFace, keyShape)
                         .padding(start = 12.dp, end = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SmallIcon(TetherIcons.Plus, t.css.ctaPlatinumInk, 16.dp)
-                    Text("New session", style = css(type.ui, 0.8125f, 680), color = t.css.ctaPlatinumInk, maxLines = 1, softWrap = false)
+                    SmallIcon(TetherIcons.Plus, keyInk, 16.dp)
+                    Text("New session", style = css(type.ui, 0.8125f, 680), color = keyInk, maxLines = 1, softWrap = false)
                 }
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

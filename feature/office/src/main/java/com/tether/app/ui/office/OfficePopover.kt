@@ -53,7 +53,6 @@ import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
-import com.tether.app.ui.theme.liquidGlassSurface
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import com.tether.app.protocol.office.Rect4
@@ -111,7 +110,7 @@ internal fun OfficePhonePopover(lines: List<String>, background: OfficeBackgroun
             Modifier.widthIn(max = 256.dp).width(IntrinsicSize.Max)
                 .semantics { paneTitle = lines[0] }.testTag(OfficeTags.Popover)
                 .background(t.graphite, shape)
-                .liquidGlassSurface(shape, overlay = true)
+                .officeSurface(shape, overlay = true)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {

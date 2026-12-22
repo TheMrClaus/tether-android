@@ -100,6 +100,7 @@ import com.tether.app.ui.components.tetherWell
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.liquidGlassSurface
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.Manrope
@@ -302,13 +303,27 @@ internal fun ComposerWell(
     content: @Composable () -> Unit,
 ) {
     val t = LocalTetherTokens.current
+    val classic = t.style == VisualStyle.Classic
     val surface = if (command) {
         val ring = if (inputFocused) listOf(com.tether.app.ui.theme.CssShadow(false, 0.dp, 0.dp, 0.dp, 3.dp, t.dangerEdge)) else emptyList()
         Modifier.cssSurface(
-            RoundedCornerShape(16.dp),
+            RoundedCornerShape(if (classic) t.css.rMd else 16.dp),
             t.dangerWash,
             CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.danger else t.dangerEdge),
             ring, // `--well` (transparent in Studio) was retired at tether 887c222
+        )
+    } else if (classic) {
+        // v0.2.40 studio.css:572-573: a flat graphite card, `--r-md`.
+        val shadow = if (inputFocused) {
+            softShadow(5.dp, 22.dp, Color(20, 35, 65).copy(alpha = 0.2f), spread = (-9).dp)
+        } else {
+            softShadow(4.dp, 18.dp, Color(20, 35, 65).copy(alpha = 0.14f), spread = (-8).dp)
+        }
+        Modifier.cssSurface(
+            RoundedCornerShape(t.css.rMd),
+            t.graphite,
+            CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.violet else t.lineStrong),
+            listOf(shadow),
         )
     } else {
         Modifier.liquidGlassSurface(

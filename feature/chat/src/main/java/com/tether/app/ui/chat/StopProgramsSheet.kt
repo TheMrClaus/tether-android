@@ -67,6 +67,7 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.VisualStyle
 
 /** Hooks for the confirm's behaviour tests and goldens. */
 object StopProgramsTags {
@@ -118,7 +119,7 @@ fun StopProgramsSheet(
 ) {
     val stopping = view is View.Stopping
     val dismiss = { if (!stopping) onClose() }
-    TetherSheet(onDismiss = dismiss, title = StopProgramsUi.title(view), cardWidth = 560.dp) {
+    TetherSheet(onDismiss = dismiss, title = StopProgramsUi.title(view), cardWidth = 560.dp, dialogFamily = true) {
         Column(Modifier.fillMaxWidth().testTag(StopProgramsTags.Sheet)) {
             Body(view, name, restartAvailable, now)
             Spacer(Modifier.height(20.dp))
@@ -212,7 +213,8 @@ private fun TurnRow(text: String) {
 private fun Well(label: String, skeleton: Boolean = false, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTetherTokens.current
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
-    val shape = RoundedCornerShape(t.radiusMd)
+    // `.stop-programs-list` (v0.2.40 globals.css:11450): `--r-md`, 8px in classic.
+    val shape = RoundedCornerShape(if (t.style == VisualStyle.Classic) t.css.rMd else t.radiusMd)
     Column(
         modifier
             .padding(top = 12.dp)

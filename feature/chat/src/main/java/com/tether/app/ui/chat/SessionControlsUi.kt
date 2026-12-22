@@ -92,6 +92,7 @@ import com.tether.app.ui.icons.ProviderTile
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.util.providerGlyph
 import androidx.compose.runtime.saveable.rememberSaveable
 
@@ -857,7 +858,7 @@ internal fun SessionSettingsTrigger(
     val type = LocalTetherTypography.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = if (pill) RoundedCornerShape(percent = 50) else RoundedCornerShape(10.dp)
+    val shape = if (pill) RoundedCornerShape(percent = 50) else RoundedCornerShape(if (t.style == VisualStyle.Classic) t.radiusKey else 10.dp) // classic: globals.css:11200 `--radius-key`
     val warn = autoOn || unknownMode
     val name = if (hasOtherSettings) {
         "Session settings: $label${if (autoOn) ", Auto approve on" else ""}${if (unknownMode) ", unknown mode" else ""}"
