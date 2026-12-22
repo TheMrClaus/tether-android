@@ -18,6 +18,7 @@ import com.tether.app.ui.prefs.PreferenceKeys
 import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.TetherTheme
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -101,8 +102,10 @@ fun SettingsUnderTest(
     push: com.tether.app.push.PushRegistration = FakePushRegistration(),
     /** The Tether server update the section reads (null: none, the section draws nothing). */
     serverUpdate: com.tether.app.client.ServerUpdateController? = null,
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
 ) {
-    TetherTheme(mode) {
+    TetherTheme(mode, style) {
         CompositionLocalProvider(LocalReducedMotion provides true, LocalPushRegistration provides push, LocalServerUpdate provides serverUpdate) {
             SettingsFrame(
                 prefs = prefs,

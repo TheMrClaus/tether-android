@@ -25,6 +25,7 @@ import com.tether.app.ui.prefs.launchPreferenceWrite
 import com.tether.app.ui.text.codeLabel
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 
 /** Tags of the panels' controls. */
 object SettingsPanelTags {
@@ -33,6 +34,7 @@ object SettingsPanelTags {
     fun toggle(toggle: GeneralToggle) = "settings-toggle-${toggle.name}"
     fun themeMode(mode: ThemeMode) = "settings-theme-${mode.id}"
     fun loginVariant(id: String) = "settings-login-$id"
+    const val LiquidGlass = "settings-liquid-glass"
 }
 
 /**
@@ -286,6 +288,19 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
                     modifier = m.testTag(SettingsPanelTags.themeMode(mode)),
                 )
             }
+            // v0.2.40 settings-dialog.tsx:2643-2656: live like the mode cards, never drafted.
+            val glass = live.visualStyle == VisualStyle.LiquidGlass
+            SettingsToggleRow(
+                title = "Liquid Glass",
+                caption = "Frosted glass surfaces and floating pill chrome. Turn off for the classic flat theme.",
+                tip = null,
+                checked = glass,
+                onToggle = {
+                    scope.launchPreferenceWrite { prefs.setVisualStyle(origin, if (glass) VisualStyle.Classic else VisualStyle.LiquidGlass) }
+                },
+                narrow = narrow,
+                modifier = Modifier.testTag(SettingsPanelTags.LiquidGlass),
+            )
         }
         SettingsSection(
             "Sign-in screen",
