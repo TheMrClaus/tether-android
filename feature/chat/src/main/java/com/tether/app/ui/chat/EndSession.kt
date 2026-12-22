@@ -1,5 +1,16 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +37,7 @@ import com.tether.app.ui.icons.TetherIcons
 
 /** T6.7: the End session confirmation's End session key. */
 const val END_SESSION_CONFIRM_TAG = "end-session-confirm"
+const val END_SESSION_CANCEL_TAG = "end-session-cancel"
 
 /**
  * dashboard.tsx:1902-1911 `.confirm-dialog`: "End session?", then "<name> — its running process
@@ -73,11 +85,29 @@ fun EndSessionDialog(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val cancelFocus = remember { FocusRequester() }
     TetherDialog(
         onDismiss = onCancel,
         title = "End session?",
         footer = {
-            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel")
+            // ta-pijh: Cancel takes focus on open (the web's showModal, dashboard.tsx:3070-3077), as in HandOverDialog.
+            val input = LocalInputModeManager.current
+            LaunchedEffect(Unit) {
+                withFrameNanos { } // the key is placed and attached before focus is asked for
+                val prior = input.inputMode
+                input.requestInputMode(InputMode.Keyboard)
+                runCatching { cancelFocus.requestFocus() }
+                if (prior != InputMode.Keyboard) input.requestInputMode(prior)
+            }
+            // The ring shows after a key, not after a pointer open.
+            var keyed by remember { mutableStateOf(input.inputMode == InputMode.Keyboard) }
+            TetherKey(
+                onClick = onCancel,
+                classes = KeyClasses.ButtonSecondary,
+                label = "Cancel",
+                showFocusRing = keyed,
+                modifier = Modifier.onPreviewKeyEvent { keyed = true; false }.focusRequester(cancelFocus).testTag(END_SESSION_CANCEL_TAG),
+            )
             StaleTapGuard(identity) { guard ->
                 TetherKey(
                     onClick = { if (endable) onConfirm() },
