@@ -52,7 +52,8 @@ import com.tether.app.ui.theme.TetherTypography
  * opening at the bottom; the faint track is the whole window, the filled arc (the needle) is
  * `contextPercent`, in `--violet`, `--warning` from 75%, `--danger` from 90%. The reading always
  * travels as text: the button's TalkBack label is `contextReading().detail`
- * ("Context 45% full · 123K of 1M tokens"), else [title], else "Session telemetry".
+ * ("Context 45% full · 123K of 1M tokens"), else [title], else "Session telemetry". The two pill forms
+ * put their printed label first, `<label> · <text>`, when it has a letter or a digit (context-gauge.tsx:42-44).
  *
  * Where the web places it (workspace-header.tsx:122-128): in `.workspace-actions`, right after the
  * dial, before the `…` Session-links key. It is the **telemetry drawer's handle** on narrow
@@ -139,8 +140,16 @@ fun ContextGauge(
         else -> Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
     }
 
+    // The printed label of the two pill forms (dashboard.tsx:2422, workspace-header.tsx:77). The older form has no production caller.
+    val printed = when {
+        pill -> reading.percent?.let { "$it%" } ?: "—"
+        ctx -> "${reading.percent?.let { "$it%" } ?: "—"} ctx"
+        else -> null
+    }
+    // context-gauge.tsx:42-44: a label with words stays in the name, printed or not (the wordless step clips it only); a bare dash does not.
+    val name = if (printed != null && printed.any { it.isLetterOrDigit() }) "$printed · ${reading.text}" else reading.text
     val semanticsMod = Modifier.semantics {
-        contentDescription = if (stale == null) reading.text else "${reading.text}, $stale"
+        contentDescription = if (stale == null) name else "$name, $stale"
         if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
     }
     val ringMod = if (ctx && open) {
@@ -175,7 +184,7 @@ fun ContextGauge(
         if (!(pill || ctx) || reading.percent != null) GaugeDial(reading, t, Modifier.size(GaugeGlyphSize), stale = stale != null)
         if (pill) {
             Text(
-                reading.percent?.let { "$it%" } ?: "—",
+                printed.orEmpty(),
                 style = TextStyle(
                     fontFamily = type.mono,
                     fontSize = (0.8125f * TetherTypography.SP_PER_REM).sp,
@@ -189,7 +198,7 @@ fun ContextGauge(
             )
         } else if (showLabel) {
             Text(
-                if (ctx) "${reading.percent?.let { "$it%" } ?: "—"} ctx" else label,
+                printed ?: label,
                 style = TextStyle(
                     fontFamily = if (ctx) type.mono else type.ui,
                     fontSize = ((if (ctx) 0.72f else 0.74f) * TetherTypography.SP_PER_REM).sp,

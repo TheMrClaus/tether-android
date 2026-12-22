@@ -47,6 +47,7 @@ import org.robolectric.annotation.Config
 internal class PaneSocket : BrowserSocket {
     val sent = mutableListOf<String>()
     var closed = false
+    var closeCount = 0
     lateinit var listener: BrowserSocketListener
 
     override fun send(text: String): Boolean {
@@ -56,6 +57,7 @@ internal class PaneSocket : BrowserSocket {
 
     override fun close() {
         closed = true
+        closeCount++
     }
 }
 
