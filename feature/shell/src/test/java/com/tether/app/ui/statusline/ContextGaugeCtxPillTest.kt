@@ -100,6 +100,11 @@ class ContextGaugeCtxPillTest {
         rule.onNodeWithTag("g").assertContentDescriptionEquals(readingName)
     }
 
+    @Test fun aZeroPercentReadingStillLeadsTheName() {
+        rule.setContent { TetherTheme { Pill(TelemetryMetrics(contextPercent = 0.0, contextTokens = 0.0, contextWindow = 200_000.0)) } }
+        rule.onNodeWithTag("g").assertContentDescriptionEquals("0% ctx · Context 0% full · 0 of 200K tokens")
+    }
+
     @Test fun theNameWithoutAReadingKeepsTheDashLabel() {
         rule.setContent { TetherTheme { Pill(null) } }
         rule.onNodeWithTag("g").assertContentDescriptionEquals(noReadingName)

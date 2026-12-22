@@ -78,7 +78,8 @@ query, so a 768-839dp window gets the phone layout.
 
 Accessibility covered by tests: names for every control ("Open sessions", "Console tools", "Browse
 workspace files", "Account usage", "Usage analytics", "Health & event log" with an "N warnings"
-state, "Lock", "Rename session", "Session telemetry" with a toggle state, "Session links", "End
+state, "Lock", "Rename session", the tablet telemetry key ("NN% ctx · …" with a reading,
+"— ctx · Session telemetry" without) with a toggle state, "Session links", "End
 session", "Close sessions", "Close"); the status pill's printed word; provider availability read
 as "available" or "unavailable", never by the dot colour alone. 1.3× font-scale goldens:
 `shell-{idle,empty,details}-font-1.3x` (Machine and Studio). The links popover is capped at
