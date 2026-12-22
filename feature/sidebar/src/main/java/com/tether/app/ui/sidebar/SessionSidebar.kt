@@ -217,6 +217,8 @@ object SidebarTags {
     /** ta-pch3: the rail header's in-flow activity dot, whatever its state. */
     fun railDot(workspace: String) = "sidebar-rail-dot:$workspace"
     fun railBadge(workspace: String) = "sidebar-rail-badge:$workspace"
+    fun railStarGlyph(workspace: String) = "sidebar-rail-star-glyph:$workspace"
+    fun railPlusGlyph(workspace: String) = "sidebar-rail-plus-glyph:$workspace"
     const val RailChevron = "sidebar-rail-chevron"
     fun handle(key: String) = "sidebar-handle:$key"
     fun end(key: String) = "sidebar-end:$key"
@@ -1317,17 +1319,19 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
             }
             // Vector m02: the phone header draws no chevron (the whole header still folds the block; its state is in its description).
         }
+        // ta-yxik: 15 px glyphs, faint at rest; hover whitens, the pinned star stays violet (session-sidebar.tsx:1526/:1535, studio.css:1736-1739 v0.2.39).
         HeaderAction(
             if (block.pinned) FilledStar else TetherIcons.Star,
-            18.dp,
+            15.dp,
             if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
-            if (block.pinned) t.violet else t.muted,
+            if (block.pinned) t.violet else t.faint,
             state = if (block.pinned) "Pinned" else "Not pinned",
             compact = true,
             bandHover = true,
             whitenOnHover = !block.pinned,
+            glyphTag = SidebarTags.railStarGlyph(block.workspace),
         ) { actions.onTogglePinnedProject(block.workspace) }
-        HeaderAction(TetherIcons.Plus, 20.dp, "New session in ${SafeText.line(block.name)}", t.violet, compact = true, bandHover = true) { actions.onNewSessionIn(block.workspace) }
+        HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true, bandHover = true, glyphTag = SidebarTags.railPlusGlyph(block.workspace)) { actions.onNewSessionIn(block.workspace) }
     }
 }
 
@@ -1364,6 +1368,7 @@ private fun HeaderAction(
     bandHover: Boolean = false,
     /** The pinned star keeps its violet on hover (`.workspace-block-pin.is-pinned` wins over `:hover`, studio.css:1664-1665). */
     whitenOnHover: Boolean = true,
+    glyphTag: String? = null,
     onClick: () -> Unit,
 ) {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1386,7 +1391,7 @@ private fun HeaderAction(
             .then(if (bandHover) Modifier.drawBehind { if (pressed) drawRoundRect(layer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) } else Modifier)
             .clickable(interactionSource = source, indication = if (bandHover) null else androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { SmallIcon(icon, if (bandHover && hovered && whitenOnHover) t.white else tint, size) }
+    ) { SmallIcon(icon, if (bandHover && hovered && whitenOnHover) t.white else tint, size, if (glyphTag != null) Modifier.testTag(glyphTag) else Modifier) }
 }
 
 /**

@@ -1,6 +1,9 @@
 package com.tether.app.ui.sidebar
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
@@ -101,6 +104,27 @@ class TabletRailHeaderTest {
         assertEquals((0.66f * 16f).sp, pathStyle.fontSize)
         assertEquals(1.2.em, pathStyle.lineHeight)
         assertEquals("name and count share a baseline", name.positionInRoot.y + layoutOf(name).firstBaseline, count.positionInRoot.y + layoutOf(count).firstBaseline, 0.5f)
+    }
+
+    /** ta-yxik: the rail's star and + draw 15 px faint glyphs in 48 dp keys (session-sidebar.tsx:1526/:1535, studio.css:1736). */
+    @Test fun theStarAndPlusAreFifteenAndFaint() {
+        setUp()
+        val t = TetherSkin.StudioDark.tokens
+        fun rgb(c: androidx.compose.ui.graphics.Color) = c.toArgb() and 0xFFFFFF
+        fun dist(a: Int, b: Int) = listOf(16, 8, 0).sumOf { kotlin.math.abs(((a shr it) and 0xFF) - ((b shr it) and 0xFF)) }
+        for ((tag, key) in listOf(SidebarTags.railStarGlyph(ATLAS) to "Keep atlas-web in the sidebar", SidebarTags.railPlusGlyph(ATLAS) to "New session in atlas-web")) {
+            val glyph = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            assertEquals("$key: a 15 px glyph", 15f, glyph.size.width.toFloat(), 0.5f)
+            val node = rule.onNodeWithContentDescription(key)
+            assertEquals("$key: a 48 dp key", 48f, node.fetchSemanticsNode().size.width.toFloat(), 0.5f)
+            // The most contrasting pixel against the key's corner = the glyph's core colour.
+            val img = node.captureToImage().asAndroidBitmap()
+            val bg = img.getPixel(1, 1) and 0xFFFFFF
+            var core = bg
+            for (x in 0 until img.width) for (y in 0 until img.height) (img.getPixel(x, y) and 0xFFFFFF).let { if (dist(it, bg) > dist(core, bg)) core = it }
+            // The rail's `--faint` is the skin's ink-muted (StudioSidebarScope), its violet the accent.
+            assertTrue("$key: faint, not violet (core ${core.toString(16)})", dist(core, rgb(t.inkMuted)) < dist(core, rgb(t.accent)))
+        }
     }
 
     @Test fun theActivityDotIsInFlowAfterTheCountBeforeTheKeys() {
