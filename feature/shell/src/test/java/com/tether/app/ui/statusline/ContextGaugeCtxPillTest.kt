@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
@@ -89,6 +90,52 @@ class ContextGaugeCtxPillTest {
         assertNotEquals("open: the --accent-soft plate changes the face", restFace, openFace)
         assertTrue("tokens resolved", line != 0 || accentSoft != 0)
     }
+
+    // ta-m1pa: context-gauge.tsx:42-44, one name per case.
+    private val readingName = "82% ctx · Context 82% full · 164K of 200K tokens"
+    private val noReadingName = "— ctx · Session telemetry"
+
+    @Test fun theNamePutsTheLabelBeforeTheReading() {
+        rule.setContent { TetherTheme { Pill(metrics) } }
+        rule.onNodeWithTag("g").assertContentDescriptionEquals(readingName)
+    }
+
+    @Test fun theNameWithoutAReadingKeepsTheDashLabel() {
+        rule.setContent { TetherTheme { Pill(null) } }
+        rule.onNodeWithTag("g").assertContentDescriptionEquals(noReadingName)
+    }
+
+    @Test fun theWordlessStepKeepsBothNames() {
+        rule.setContent {
+            TetherTheme { androidx.compose.foundation.layout.Column { Pill(metrics, showLabel = false, tag = "a"); Pill(null, showLabel = false, tag = "b") } }
+        }
+        rule.onNodeWithTag("a").assertContentDescriptionEquals(readingName)
+        rule.onNodeWithTag("b").assertContentDescriptionEquals(noReadingName)
+    }
+
+    @Test fun thePhonePillNamesThePercentBeforeTheReading() {
+        rule.setContent { TetherTheme { PhonePill(TelemetryMetrics(contextPercent = 45.0, contextTokens = 123_000.0, contextWindow = 1_000_000.0)) } }
+        rule.onNodeWithTag("g").assertContentDescriptionEquals("45% · Context 45% full · 123K of 1M tokens")
+    }
+
+    @Test fun thePhonePillWithoutAReadingSaysTheTitleAlone() {
+        rule.setContent { TetherTheme { PhonePill(null) } }
+        rule.onNodeWithTag("g").assertContentDescriptionEquals("Session details (context not reported)")
+    }
+
+    @Test fun theStaleQualifierStaysLast() {
+        rule.setContent {
+            TetherTheme {
+                ContextGauge(metrics, onClick = {}, ctxPill = true, env = BoardEnv, stale = "Saved copy · updated 12 min ago", modifier = Modifier.testTag("g"))
+            }
+        }
+        rule.onNodeWithTag("g").assertContentDescriptionEquals("$readingName, Saved copy · updated 12 min ago")
+    }
+
+    /** The phone session bar's pill with MainShell's title. */
+    @Composable
+    private fun PhonePill(m: TelemetryMetrics?) =
+        ContextGauge(m, pressed = false, onClick = {}, pill = true, title = "Session details (context not reported)", env = BoardEnv, modifier = Modifier.testTag("g"))
 
     /** studio.css:1930 `min-height: 2rem`: the key is drawn 32 dp tall, centred in the 44 dp band (not on the header hairline). */
     @Test fun theKeyIsDrawn32DpTallCentredInTheBand() {

@@ -268,7 +268,7 @@ class ExpandedShellBehaviourTest : ExpandedBehaviourBase() {
     @Test fun gaugeFloatsTheSheetBesideTheConversation() {
         val state = PhoneShellState()
         show(state)
-        rule.onNodeWithContentDescription("Session telemetry").performClick()
+        rule.onNodeWithContentDescription("— ctx · Session telemetry").performClick()
         assertTrue(state.telemetryOpen)
         rule.onNodeWithTag(ShellTags.TelemetrySheet).assertIsDisplayed()
         rule.onNodeWithTag(InspectorSlotTag).assertExists()
@@ -276,7 +276,7 @@ class ExpandedShellBehaviourTest : ExpandedBehaviourBase() {
         rule.onNodeWithTag(ChatSlotTag).assertIsDisplayed()
         rule.onNodeWithTag(ShellTags.TelemetryClose).performClick()
         assertFalse(state.telemetryOpen)
-        rule.onNodeWithContentDescription("Session telemetry").performClick()
+        rule.onNodeWithContentDescription("— ctx · Session telemetry").performClick()
         back()
         assertFalse(state.telemetryOpen)
     }
@@ -378,7 +378,7 @@ class ExpandedShellColumnBehaviourTest : ExpandedBehaviourBase() {
         assertEquals(288f, widthDp(ShellTags.InspectorColumn), 0.5f)
         assertEquals(320f, widthDp(ShellTags.Sidebar), 0.5f) // W53: 20rem from a 90rem window (studio.css:1257 at 19c56e25)
         // Tooltip-only: no toggle state and no action (dashboard.tsx:80).
-        val gauge = rule.onNodeWithContentDescription("Session telemetry").fetchSemanticsNode()
+        val gauge = rule.onNodeWithContentDescription("— ctx · Session telemetry").fetchSemanticsNode()
         assertEquals(null, gauge.config.getOrNull(SemanticsProperties.ToggleableState))
         assertEquals(null, gauge.config.getOrNull(SemanticsActions.OnClick))
         rule.onNodeWithTag(ShellTags.TelemetrySheet).assertDoesNotExist()
@@ -473,9 +473,9 @@ class ExpandedShellBelowColumnBehaviourTest : ExpandedBehaviourBase() {
         rule.onNodeWithTag(ShellTags.InspectorColumn).assertDoesNotExist()
         rule.onNodeWithTag(ShellTags.InspectorHandle).assertDoesNotExist()
         assertEquals(320f, widthDp(ShellTags.Sidebar), 0.5f) // W53: 20rem from a 90rem window (studio.css:1257 at 19c56e25)
-        val gauge = rule.onNodeWithContentDescription("Session telemetry").fetchSemanticsNode()
+        val gauge = rule.onNodeWithContentDescription("— ctx · Session telemetry").fetchSemanticsNode()
         assertEquals(androidx.compose.ui.state.ToggleableState.Off, gauge.config[SemanticsProperties.ToggleableState])
-        rule.onNodeWithContentDescription("Session telemetry").performClick()
+        rule.onNodeWithContentDescription("— ctx · Session telemetry").performClick()
         assertTrue(state.telemetryOpen)
         rule.onNodeWithTag(ShellTags.TelemetrySheet).assertIsDisplayed()
         rule.onNodeWithTag(ChatSlotTag).assertIsDisplayed()
@@ -494,7 +494,7 @@ class ExpandedShellAtColumnBehaviourTest : ExpandedBehaviourBase() {
         rule.onNodeWithTag(ShellTags.InspectorHandle).assertExists()
         assertEquals(320f, widthDp(ShellTags.Sidebar), 0.5f) // W53: 20rem from a 90rem window (studio.css:1257 at 19c56e25)
         assertEquals(288f, widthDp(ShellTags.InspectorColumn), 0.5f)
-        val gauge = rule.onNodeWithContentDescription("Session telemetry").fetchSemanticsNode()
+        val gauge = rule.onNodeWithContentDescription("— ctx · Session telemetry").fetchSemanticsNode()
         assertEquals(null, gauge.config.getOrNull(SemanticsActions.OnClick))
         rule.onNodeWithTag(ShellTags.TelemetrySheet).assertDoesNotExist()
     }
