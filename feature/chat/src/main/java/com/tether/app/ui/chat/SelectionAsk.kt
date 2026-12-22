@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -139,7 +140,7 @@ internal val LocalSelectionAskLayer = staticCompositionLocalOf<SelectionAskLayer
 /** The original callout, shown as before; the layer learns of it while it is up and when it ends. */
 @OptIn(ExperimentalFoundationApi::class)
 internal class AskToolbarProvider(
-    private val base: TextContextMenuProvider?,
+    private val base: TextContextMenuProvider,
     private val layer: SelectionAskLayer,
     private val selection: SelectionState,
     private val target: AskTarget,
@@ -148,7 +149,7 @@ internal class AskToolbarProvider(
         val mine = ActiveAsk(dataProvider, selection, target)
         layer.active = mine
         try {
-            if (base != null) base.showTextContextMenu(dataProvider) else kotlinx.coroutines.awaitCancellation()
+            base.showTextContextMenu(dataProvider)
         } finally {
             if (layer.active === mine) layer.active = null
         }
@@ -259,17 +260,31 @@ internal fun SelectionAskChip(waitText: String?, onPress: () -> Unit) {
     }
 }
 
-/** [SelectableRow] for an eligible message row: its own [SelectionState], the callout wrapped (the system callout shows as ever). */
+/**
+ * [SelectableRow] for an eligible message row: its own [SelectionState], the callout wrapped (the system callout shows as ever).
+ *
+ * The wrapper needs the platform toolbar provider as its base, and foundation only installs that one INSIDE a SelectionContainer (and
+ * only when none is provided yet). So an outer container, which holds no text of its own (the inner one is the registrar of the
+ * words), is there to install it; it is kept out of the focus order. No base (foundation's internals changed): the plain selection,
+ * so the OS toolbar still shows and only the chip is missing.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AskSelectableRow(layer: SelectionAskLayer, target: AskTarget, clipboard: androidx.compose.ui.platform.Clipboard, content: @Composable () -> Unit) {
     val selection = remember { SelectionState() }
-    val base = androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider.current
-    val provider = remember(base, layer, selection, target.turnId, target.blockId) { AskToolbarProvider(base, layer, selection, target) }
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalClipboard provides clipboard,
-        androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider provides provider,
-    ) {
-        androidx.compose.foundation.text.selection.SelectionContainer(selection) { content() }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
+        androidx.compose.foundation.text.selection.SelectionContainer(Modifier.focusProperties { canFocus = false }) {
+            val base = androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider.current
+            if (base == null) {
+                androidx.compose.foundation.text.selection.SelectionContainer(selection) { content() }
+            } else {
+                val provider = remember(base, layer, selection, target.turnId, target.blockId) { AskToolbarProvider(base, layer, selection, target) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider provides provider,
+                ) {
+                    androidx.compose.foundation.text.selection.SelectionContainer(selection) { content() }
+                }
+            }
+        }
     }
 }

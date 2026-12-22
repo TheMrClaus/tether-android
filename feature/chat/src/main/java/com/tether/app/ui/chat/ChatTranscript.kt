@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -752,6 +753,11 @@ private fun ChatRow(
     }
 }
 
+/** A key equal only to itself, with a constant hash: a new one rebuilds the nodes without moving rememberSaveable's keys below it. */
+private class FreshRow {
+    override fun hashCode(): Int = 0
+}
+
 /**
  * T6.7: one row's words in their own selection (a selection never runs across rows), copied through
  * [SafeCopyClipboard] (ta-coik.64: the exact source, the drawn tokens decoded). The row's keys still
@@ -763,12 +769,17 @@ internal fun SelectableRow(askTarget: AskTarget? = null, content: @Composable ()
     val notices = LocalCopyNotices.current
     val clipboard = remember(base, notices) { SafeCopyClipboard(base, notices) }
     val askLayer = LocalSelectionAskLayer.current
-    if (askLayer != null && askTarget != null) {
-        // R8: a message's words wrap the OS callout so the transcript can draw "Ask in side chat" under the selection.
-        AskSelectableRow(askLayer, askTarget, clipboard, content)
-    } else {
-        CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
-            SelectionContainer { content() }
+    // A list row the LazyColumn reuses must get new selection nodes: foundation's toolbar handler node (1.12.1) keeps the menu it
+    // last built across reuse, so a reused one can offer "Select all" only. This remember is fresh in a reused row, and so is the key.
+    val fresh = remember { FreshRow() }
+    key(fresh) {
+        if (askLayer != null && askTarget != null) {
+            // R8: a message's words wrap the OS callout so the transcript can draw "Ask in side chat" under the selection.
+            AskSelectableRow(askLayer, askTarget, clipboard, content)
+        } else {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
+                SelectionContainer { content() }
+            }
         }
     }
 }

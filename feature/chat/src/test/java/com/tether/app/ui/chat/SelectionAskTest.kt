@@ -241,6 +241,138 @@ class SelectionAskTest {
     }
 }
 
+/**
+ * The real OS selection toolbar: NO spy provider, so the row gets what it gets in the app (the spy of [SelectionAskTest] stands in for
+ * the platform's provider and hid a missing Copy). Robolectric's floating action mode is read from the decor view.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
+class SelectionAskPlatformToolbarTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val asked = mutableListOf<ReplyChip>()
+
+    private fun show(ask: SelectionAsk? = SelectionAsk(null) { asked += it }, chat: ChatFixtures.Folded = idleChat()) {
+        rule.setContent {
+            ChatHost(TetherSkin.StudioDark) {
+                val actions = MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {}).withAsk(ask)
+                CompositionLocalProvider(LocalMessageActions provides actions) {
+                    ChatTranscript(
+                        projection = chat.projection, tree = chat.tree, showThinking = true, onFetchTurns = { _, _ -> },
+                        zone = ChatFixtures.zone, listState = LazyListState(), showTimeline = false,
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun mode(): android.view.ActionMode? {
+        val decor = rule.activity.window.decorView
+        val f = decor.javaClass.getDeclaredField("mFloatingActionMode").apply { isAccessible = true }
+        return f.get(decor) as android.view.ActionMode?
+    }
+
+    private fun menu(): List<android.view.MenuItem> {
+        val m = mode()?.menu ?: return emptyList()
+        return (0 until m.size()).map { m.getItem(it) }
+    }
+
+    private fun titles() = menu().map { it.title.toString() }
+
+    private fun chips() = rule.onAllNodesWithTag("selection-ask-chip", useUnmergedTree = true)
+
+    /** Long-press the node showing [text]: the platform toolbar opens; then the chip's 300 ms and its fade pass. */
+    private fun select(text: String) {
+        rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performTouchInput { longClick(centerLeft + Offset(24f, 0f)) }
+        rule.waitUntil(20_000) { menu().isNotEmpty() }
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
+    }
+
+    private fun selectAndWaitForChip(text: String) {
+        select(text)
+        rule.waitUntil(10_000) { chips().fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun pressCopy() {
+        val item = menu().first { it.title.toString() == "Copy" }
+        rule.runOnUiThread { mode()!!.menu.performIdentifierAction(item.itemId, 0) }
+        rule.waitForIdle()
+    }
+
+    private fun clipboardText(): String {
+        val cm = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        return cm.primaryClip!!.getItemAt(0).text.toString()
+    }
+
+    private fun assertToolbarAndChip() {
+        show()
+        selectAndWaitForChip("Alpha bravo")
+        assertEquals("Copy first: ${titles()}", "Copy", titles().first())
+        assertTrue("Select all too: ${titles()}", "Select all" in titles())
+        assertEquals("no item twice: ${titles()}", titles().distinct(), titles())
+        chips().assertCountEquals(1)
+    }
+
+    @Test fun aWordShowsTheOsToolbarWithCopyFirstAndTheChip() = assertToolbarAndChip()
+
+    @Test @Config(qualifiers = "w840dp-h1280dp-240dpi", shadows = [NoMagnifier::class])
+    fun tabletWidthShowsBothToo() = assertToolbarAndChip()
+
+    @Test fun copyPutsExactlyTheSelectedWordOnTheClipboard() {
+        show()
+        selectAndWaitForChip("Alpha bravo")
+        pressCopy()
+        assertEquals("Alpha", clipboardText())
+    }
+
+    @Test fun aCodeFenceShowsCopyAndNoChip() {
+        show()
+        select("val secretValue")
+        assertEquals("Copy", titles().first())
+        chips().assertCountEquals(0)
+        pressCopy()
+        assertTrue("the clipboard holds a piece of the code: ${clipboardText()}", clipboardText().isNotBlank() && clipboardText() in "val secretValue = 42")
+    }
+
+    @Test fun aPressOnTheChipAsksAndEndsTheSelectionAndTheToolbar() {
+        show()
+        selectAndWaitForChip("Alpha bravo")
+        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        assertEquals("Alpha", asked.single().text)
+        chips().assertCountEquals(0)
+        rule.waitUntil(10_000) { mode() == null }
+    }
+
+    @Test fun aRunningTurnStillShowsCopyNextToTheWaitingChip() {
+        show(SelectionAsk(FORK_WAIT_TEXT) { asked += it }, runningChat())
+        selectAndWaitForChip("Alpha bravo")
+        assertEquals("Copy first: ${titles()}", "Copy", titles().first())
+    }
+
+    /** The row draws a bidi control as ⟨U+202E⟩; Copy on the Ask row puts the source characters back (SafeCopyClipboard). */
+    @Test fun copyOnAnAskRowPutsTheSourceCharactersNotTheDrawnTokens() {
+        val source = "Fix the \u202Eparser\u202C bug now"
+        show(chat = ChatFixtures.fold(*ChatFixtures.turn("t1", source, CODE_REPLY, ChatFixtures.T_IDLE)))
+        select("Fix the")
+        val all = menu().first { it.title.toString() == "Select all" }
+        rule.runOnUiThread { mode()!!.menu.performIdentifierAction(all.itemId, 0) }
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitUntil(20_000) { "Copy" in titles() }
+        pressCopy()
+        // "Select all" takes the row's head too, so the message's line is looked for inside the copied text.
+        assertTrue("the source characters, not the drawn tokens: ${clipboardText()}", source in clipboardText() && "U+202" !in clipboardText())
+    }
+
+    @Test fun notOfferedShowsCopyAndNoChip() {
+        show(ask = null)
+        select("Alpha bravo")
+        assertEquals("Copy", titles().first())
+        chips().assertCountEquals(0)
+    }
+}
+
 private val exactAsk = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
 
 /** L4b R8 goldens: the chip under the selected agent text, and its waiting form, phone width, one per skin. */
