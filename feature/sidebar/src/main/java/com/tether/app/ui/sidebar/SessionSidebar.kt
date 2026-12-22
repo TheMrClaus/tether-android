@@ -214,6 +214,8 @@ object SidebarTags {
     fun row(key: String) = "sidebar-row:$key"
     fun freshness(key: String) = "sidebar-freshness:$key"
     fun blockDot(workspace: String) = "sidebar-block-dot:$workspace"
+    /** ta-pch3: the rail header's in-flow activity dot, whatever its state. */
+    fun railDot(workspace: String) = "sidebar-rail-dot:$workspace"
     const val RailChevron = "sidebar-rail-chevron"
     fun handle(key: String) = "sidebar-handle:$key"
     fun end(key: String) = "sidebar-end:$key"
@@ -1266,8 +1268,6 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         color = if (block.isCurrent) t.violet else t.css.inkStrong,
                     )
                 }
-                // W53b: on the rail the activity dot rides the tile's corner (out of the flow: the name keeps the width).
-                Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-1).dp)) { BlockActivityDot(block, offline, withGap = false) }
             }
             Spacer(Modifier.width(4.dp))
             // `.workspace-block-copy` is `flex: 0 1 auto` (studio.css:1651) and the kbd follows with a 0.5rem gap (:1645): the cap sits right after the count (the phone has no cap: its dot keeps the far end).
@@ -1291,6 +1291,9 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                     Text(codeLabel(it), style = css(type.ui, 0.75f, 400), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            // ta-pch3: `.project-dot` is 0.375rem and IN FLOW after the count, before the kbd cap, one 0.5rem toggle gap each side (session-sidebar.tsx:1511-1516, studio.css:1733 v0.2.39);
+            // it is no longer the tile's corner badge, so the name shares its width with the dot as on the web.
+            BlockActivityDot(block, offline, withGap = true, dot = 0.375f, tag = SidebarTags.railDot(block.workspace))
             // The keyboard digit hint (the pinned workspaces' 1-9, bound since ta-5a1w): `.workspace-block-toggle kbd` (studio.css:1656-1659) shows only on the rail,
             // on hover or focus; the phone drawer shows none (web capture 03b-drawer-sessions.png).
             if (SidebarKbd.workspaceDigitShown(true, block.index, block.pinned, headerHovered, headerFocused)) {
@@ -1320,23 +1323,25 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
     }
 }
 
-/** The workspace's activity dot: waiting (violet, pinging), active (running) or, from a saved list, a faint one. */
+/** The workspace's activity dot: waiting (amber, pinging), active (running) or, from a saved list, a faint one. Idle draws nothing, and no gap (the web's dot and its toggle gap exist only while waiting or active, session-sidebar.tsx:1511-1516). */
 @Composable
-private fun BlockActivityDot(block: BlockView, offline: Boolean, withGap: Boolean, dot: Float = 0.5f) {
+private fun BlockActivityDot(block: BlockView, offline: Boolean, withGap: Boolean, dot: Float = 0.5f, tag: String? = null) {
+    val tagged = if (tag != null) Modifier.testTag(tag) else Modifier
     val t = LocalTetherTokens.current
     val reduced = LocalReducedMotion.current
     val a = block.activity ?: return
+    if (a.waiting <= 0 && a.active <= 0) return
     if (withGap) Spacer(Modifier.width(8.dp))
     if (offline && (a.waiting > 0 || a.active > 0)) {
-        StatusDot(t.faint, size = dot.rem, modifier = Modifier.testTag(SidebarTags.blockDot(block.workspace)))
+        StatusDot(t.faint, size = dot.rem, modifier = Modifier.testTag(tag ?: SidebarTags.blockDot(block.workspace)))
     } else if (a.waiting > 0) {
         val wash = t.amberWash
         WaitingPingDot(
             t.amber,
             dotSize = dot.rem,
-            modifier = if (reduced) Modifier.drawBehind { drawCircle(wash, radius = size.minDimension / 2 + 3.dp.toPx()) } else Modifier,
+            modifier = (if (reduced) Modifier.drawBehind { drawCircle(wash, radius = size.minDimension / 2 + 3.dp.toPx()) } else Modifier).then(tagged),
         )
-    } else if (a.active > 0) StatusDot(t.running, size = dot.rem)
+    } else if (a.active > 0) StatusDot(t.running, size = dot.rem, modifier = tagged)
 }
 
 @Composable

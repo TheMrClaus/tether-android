@@ -248,14 +248,18 @@ class RailKbdChipTest {
         assertEquals("ring gone in pointer mode", rest, rgb(bandPx(left + 1, midY)))
     }
 
-    /** keys R3 / N-R2-1: the cap follows the count by the 0.5rem gap (studio.css:1645, :1651), not at the toggle's far end. */
+    /**
+     * keys R3 / N-R2-1: the cap follows the count by the 0.5rem gap (studio.css:1645, :1651), not at the toggle's far end. ta-pch3: when the workspace
+     * has an activity dot it sits between them in flow (session-sidebar.tsx:1511-1516), so the cap follows the DOT by that gap.
+     */
     @Test fun theDigitCapSitsRightAfterTheCount() {
         rail(360)
         rule.onNodeWithContentDescription("Unpin parity-app").performMouseInput { moveTo(center) }
         rule.waitForIdle()
         val count = rule.onNodeWithTag(SidebarTags.workspaceCount(SidebarFixtures.APP), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val cap = rule.onNodeWithTag(SidebarTags.workspaceDigit(SidebarFixtures.APP), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val gap = cap.left - count.right
-        assertTrue("cap gap after the count was $gap px", gap in 4f..12f)
+        val dot = rule.onAllNodesWithTag(SidebarTags.railDot(SidebarFixtures.APP), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        val gap = cap.left - (dot?.right ?: count.right)
+        assertTrue("cap gap after the ${if (dot != null) "dot" else "count"} was $gap px", gap in 4f..12f)
     }
 }

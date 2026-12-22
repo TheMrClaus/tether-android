@@ -3,7 +3,10 @@ package com.tether.app.ui.sidebar
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -33,25 +36,75 @@ private fun atlasState(): SidebarState {
 }
 
 /**
- * W53b (ta-hkk7.8): at the default 272 rail the workspace header keeps its NAME. The web orders the header chevron, badge, name
- * (studio.css:1318 `.workspace-badge` after the toggle's chevron), so the tablet's chevron leads and no trailing chevron column
- * eats the width; the activity dot rides the tile's corner.
+ * ta-pch3 (supersedes the W53b / ta-hkk7.8 pin "the nine-letter name is in full at 272"). MEASURED, web v0.2.39 at 1280x800 with a COARSE pointer
+ * (`matchMedia('(pointer: coarse)').matches === true`), rail 17rem = 272, "atlas-web 12" + a waiting dot: the name is ELLIPSIZED
+ * (`strong.scrollWidth > clientWidth`, box 55.61 of 60 px natural; fine pointer: whole, 60 px), because the 0.375rem `.project-dot` sits IN FLOW
+ * after the count with a 0.5rem toggle gap each side (session-sidebar.tsx:1511-1515, studio.css:1718/:1733), against 2.75rem star and + keys
+ * (:1637-1642). So the name is not owed in full: the name yields first (`.workspace-block-copy strong` ellipsizes, :1726), the count and the dot
+ * keep their width. The corner dot of W53b (a tile-corner badge out of the flow) is the app-only shape; the dot is in flow, 0.375rem.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
 class TabletRailHeaderTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun theNineLetterNameIsInFullAtTheDefaultRail() {
+    private fun setUp() {
         rule.setContent { SidebarUnderTest(TetherSkin.StudioDark, atlasState(), TetherLayoutClass.Expanded, SidebarUiSeed(), SidebarActions(), railWidth = 272.dp) }
         rule.waitForIdle()
-        val node = rule.onNodeWithText("atlas-web", useUnmergedTree = true).fetchSemanticsNode()
+    }
+
+    @Test fun theActivityDotIsInFlowAfterTheCountBeforeTheKeys() {
+        setUp()
+        val count = rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        val dot = rule.onNodeWithTag(SidebarTags.railDot(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        val star = rule.onNodeWithContentDescription("Keep atlas-web in the sidebar", useUnmergedTree = true).fetchSemanticsNode()
+        val countEnd = count.positionInRoot.x + count.size.width
+        // `.project-dot` 0.375rem (studio.css:1733) one 0.5rem toggle gap after the count (:1718).
+        assertEquals("a 0.375rem dot", 6f, dot.size.width.toFloat(), 0.5f)
+        assertEquals("a round 0.375rem dot", dot.size.width, dot.size.height)
+        assertEquals("0.5rem after the count", countEnd + 8f, dot.positionInRoot.x, 0.5f)
+        assertTrue("the dot ends before the star", dot.positionInRoot.x + dot.size.width <= star.positionInRoot.x)
+        // `align-items: center` on the toggle (:1718): the dot is centred on the header band, whatever the copy column holds.
+        val band = rule.onNodeWithTag(SidebarTags.railHeaderBand(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        val bandMid = band.positionInRoot.y + band.size.height / 2f
+        val dotMid = dot.positionInRoot.y + dot.size.height / 2f
+        assertEquals("the dot is centred on the header band", bandMid, dotMid, 1f)
+    }
+
+    /** The web draws no dot and no toggle gap unless the workspace is waiting or active (session-sidebar.tsx:1511-1516): an idle-only one keeps the 0.5rem count-to-cap gap. */
+    @Test fun anIdleOnlyWorkspaceDrawsNoDotAndNoEmptyGap() {
+        val idle = (1..12).map { SidebarFixtures.live("i$it", "Session $it", cwd = ATLAS, ago = 100L + it) }
+        rule.setContent { SidebarUnderTest(TetherSkin.StudioDark, SidebarFixtures.state(idle, pinned = listOf(ATLAS), current = ATLAS), TetherLayoutClass.Expanded, SidebarUiSeed(), SidebarActions(), railWidth = 272.dp) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(SidebarTags.railDot(ATLAS), useUnmergedTree = true).assertCountEquals(0)
+        val count = rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        val cap = rule.onNodeWithTag(SidebarTags.workspaceDigit(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals("the cap sits 0.5rem after the count, no empty dot slot", count.positionInRoot.x + count.size.width + 8f, cap.positionInRoot.x, 0.5f)
+    }
+
+    @Test fun theDotIsNotOnTheTileCorner() {
+        setUp()
+        val name = rule.onNodeWithText("atlas-web", useUnmergedTree = true).fetchSemanticsNode()
+        val dot = rule.onNodeWithTag(SidebarTags.railDot(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        // The old corner dot sat at the tile's top-end, BEFORE the name; the web's follows the name and the count.
+        assertTrue("the dot follows the name (dot x ${dot.positionInRoot.x}, name end ${name.positionInRoot.x + name.size.width})", dot.positionInRoot.x >= name.positionInRoot.x + name.size.width)
+    }
+
+    @Test fun theNameYieldsToTheCountAndTheDotAtTheDefaultRail() {
+        setUp()
+        val name = rule.onNodeWithText("atlas-web", useUnmergedTree = true).fetchSemanticsNode()
+        val count = rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
-        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
+        name.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
         val layout = results.single()
-        val intrinsic = layout.multiParagraph.maxIntrinsicWidth
-        assertFalse("the name must not be ellipsized (width ${node.size.width}, intrinsic $intrinsic)", layout.hasVisualOverflow)
-        assertTrue("name width ${node.size.width} < intrinsic $intrinsic", node.size.width >= intrinsic - 0.5f)
+        // The web's name is ellipsized at 272 coarse (55.61 of 60 px): the name is the part that gives, and it never pushes the count out.
+        assertTrue("the name ellipsizes at the full 272 line (width ${name.size.width}, intrinsic ${layout.multiParagraph.maxIntrinsicWidth})", layout.hasVisualOverflow)
+        assertTrue("the name ends before the count", name.positionInRoot.x + name.size.width <= count.positionInRoot.x)
+        val countLayout = mutableListOf<TextLayoutResult>()
+        count.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(countLayout)
+        assertTrue("the count keeps its natural width (${count.size.width} of ${countLayout.single().multiParagraph.maxIntrinsicWidth})", count.size.width >= countLayout.single().multiParagraph.maxIntrinsicWidth - 0.5f)
     }
 
     @Test fun theChevronLeadsTheBadgeAndNoTrailingChevronColumnRemains() {
