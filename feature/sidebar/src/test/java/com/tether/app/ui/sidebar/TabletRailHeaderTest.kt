@@ -10,6 +10,9 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.theme.TetherSkin
@@ -51,6 +54,53 @@ class TabletRailHeaderTest {
     private fun setUp() {
         rule.setContent { SidebarUnderTest(TetherSkin.StudioDark, atlasState(), TetherLayoutClass.Expanded, SidebarUiSeed(), SidebarActions(), railWidth = 272.dp) }
         rule.waitForIdle()
+    }
+
+    private fun layoutOf(node: androidx.compose.ui.semantics.SemanticsNode): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
+        return results.single()
+    }
+
+    /** ta-j45t: the toggle's boxes (studio.css:1718/:1722/:1725, session-sidebar.tsx:1502 at v0.2.39). */
+    @Test fun theToggleKeepsTheWebsPaddingGapsAndBadgeBox() {
+        setUp()
+        fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+        val start = node(SidebarTags.railHeaderBand(ATLAS)).positionInRoot.x
+        val chevron = node(SidebarTags.RailChevron)
+        val badge = node(SidebarTags.railBadge(ATLAS))
+        val name = rule.onNodeWithText("atlas-web", useUnmergedTree = true).fetchSemanticsNode()
+        val count = node(SidebarTags.workspaceCount(ATLAS))
+        assertEquals("a 14 px chevron", 14f, chevron.size.width.toFloat(), 0.5f)
+        assertEquals("0.375rem toggle padding", start + 6f, chevron.positionInRoot.x, 0.5f)
+        assertEquals("a 1.375rem badge", 22f, badge.size.width.toFloat(), 0.5f)
+        assertEquals("a square badge", badge.size.width, badge.size.height)
+        assertEquals("0.5rem chevron to badge", chevron.positionInRoot.x + chevron.size.width + 8f, badge.positionInRoot.x, 0.5f)
+        assertEquals("the name starts 58 from the toggle start", start + 58f, name.positionInRoot.x, 0.5f)
+        assertEquals("0.4rem name to count", name.positionInRoot.x + name.size.width + 6.4f, count.positionInRoot.x, 0.5f)
+        // The web's 55.6 less the 8 the 48 dp keys take.
+        assertEquals("the name's box at 272", 47.6f, name.size.width.toFloat(), 1.5f)
+    }
+
+    /** ta-j45t: the type of the name, count and path line (studio.css:1726-1728). */
+    @Test fun theNameCountAndPathCarryTheWebsType() {
+        setUp()
+        val name = rule.onNodeWithText("atlas-web", useUnmergedTree = true).fetchSemanticsNode()
+        val count = rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        val path = rule.onNodeWithText(ATLAS, useUnmergedTree = true).fetchSemanticsNode()
+        val nameStyle = layoutOf(name).layoutInput.style
+        val countStyle = layoutOf(count).layoutInput.style
+        val pathStyle = layoutOf(path).layoutInput.style
+        assertEquals(13.sp, nameStyle.fontSize)
+        assertEquals(FontWeight(650), nameStyle.fontWeight)
+        assertEquals(1.25.em, nameStyle.lineHeight)
+        assertEquals(12.sp, countStyle.fontSize)
+        assertEquals(FontWeight(500), countStyle.fontWeight)
+        assertEquals("the count is in the UI face", nameStyle.fontFamily, countStyle.fontFamily)
+        assertEquals("tabular figures", "tnum", countStyle.fontFeatureSettings)
+        assertEquals((0.66f * 16f).sp, pathStyle.fontSize)
+        assertEquals(1.2.em, pathStyle.lineHeight)
+        assertEquals("name and count share a baseline", name.positionInRoot.y + layoutOf(name).firstBaseline, count.positionInRoot.y + layoutOf(count).firstBaseline, 0.5f)
     }
 
     @Test fun theActivityDotIsInFlowAfterTheCountBeforeTheKeys() {

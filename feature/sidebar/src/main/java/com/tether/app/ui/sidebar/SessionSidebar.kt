@@ -216,6 +216,7 @@ object SidebarTags {
     fun blockDot(workspace: String) = "sidebar-block-dot:$workspace"
     /** ta-pch3: the rail header's in-flow activity dot, whatever its state. */
     fun railDot(workspace: String) = "sidebar-rail-dot:$workspace"
+    fun railBadge(workspace: String) = "sidebar-rail-badge:$workspace"
     const val RailChevron = "sidebar-rail-chevron"
     fun handle(key: String) = "sidebar-handle:$key"
     fun end(key: String) = "sidebar-end:$key"
@@ -1188,8 +1189,8 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
 }
 
 /**
- * The tablet rail's workspace header (BlockHeader only calls it with rail = true): the chevron, a 24 dp letter tile with the activity dot on its
- * corner, the name and count, the digit cap; then the star and the + keys, all on the web's `--sb-band-fill` band with one `--sb-band-fill-hover`
+ * The tablet rail's workspace header (BlockHeader only calls it with rail = true): the chevron, the 22 dp letter tile, the name and count,
+ * the activity dot, the digit cap; then the star and the + keys, all on the web's `--sb-band-fill` band with one `--sb-band-fill-hover`
  * over the whole header on a fine pointer (ta-d5h9). The current workspace shows in the tile (violet letter + ring).
  */
 @Composable
@@ -1246,49 +1247,56 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         }
                     }
                 }
-                .clickable(interactionSource = toggleSource, indication = null, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) },
+                .clickable(interactionSource = toggleSource, indication = null, role = Role.Button) { actions.onToggleWorkspaceCollapsed(block.workspace) }
+                // ta-j45t: `.workspace-block-toggle` padding 0 0.375rem (studio.css:1718).
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // W53b: the tablet rail orders the header as the web does (session-sidebar.tsx workspace-block-toggle: chevron, then
             // .workspace-badge, then the name; studio.css:1318): the chevron FIRST, no trailing chevron column, no 48 dp lead slot.
-            SmallIcon(TetherIcons.ChevronDown, t.faint, 16.dp, Modifier.padding(start = 2.dp, end = 1.dp).rotate(rotation).testTag(SidebarTags.RailChevron))
-            // .workspace-badge: 32 dp, centred on x = 24 of the 48 dp leading slot (the rows' tiles share the line); 24 dp on the rail (the web's badge is 22).
-            Box(Modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-                val badgeShape = RoundedCornerShape(t.radiusSm)
-                Box(
-                    Modifier
-                        .size(24.dp)
-                        .background(t.css.bgPanel, badgeShape)
-                        .border(1.dp, if (block.isCurrent) t.violetStrong else t.css.border, badgeShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        Web.workspaceInitial(block.workspace),
-                        style = css(type.ui, 0.875f, 700, lineHeight = 1f),
-                        color = if (block.isCurrent) t.violet else t.css.inkStrong,
-                    )
-                }
+            SmallIcon(TetherIcons.ChevronDown, t.faint, 14.dp, Modifier.rotate(rotation).testTag(SidebarTags.RailChevron))
+            // The toggle's 0.5rem gap (studio.css:1718), chevron to badge and badge to name.
+            Spacer(Modifier.width(8.dp))
+            // ta-j45t: `.workspace-badge` (studio.css:1722-1723 v0.2.39): 1.375rem, radius 0.375rem, `--sb-avatar-fill`, no border; current: violet letter + inset 1px ring.
+            val badgeShape = RoundedCornerShape(6.dp)
+            Box(
+                Modifier
+                    .testTag(SidebarTags.railBadge(block.workspace))
+                    .clearAndSetSemantics { }
+                    .size(22.dp)
+                    .cssSurface(
+                        badgeShape, inkOverRail(t, 0.14f), null,
+                        if (block.isCurrent) listOf(com.tether.app.ui.theme.CssShadow(inset = true, offsetX = 0.dp, offsetY = 0.dp, blur = 0.dp, spread = 1.dp, color = t.violetStrong)) else emptyList(),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    Web.workspaceInitial(block.workspace),
+                    style = css(type.ui, 0.6875f, 700, lineHeight = 1f),
+                    color = if (block.isCurrent) t.violet else t.ink,
+                )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(8.dp))
             // `.workspace-block-copy` is `flex: 0 1 auto` (studio.css:1651) and the kbd follows with a 0.5rem gap (:1645): the cap sits right after the count (the phone has no cap: its dot keeps the far end).
             Column(Modifier.weight(1f, fill = false)) {
                 // ta-28i: a workspace's folder name and path are code (server text), LTR.
                 // S3a (D-L34-5/22): the workspace's open count follows the name, drawn on collapsed headers too; the name ellipsizes first.
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(codeLabel(block.name), style = css(type.ui, 1f, 700), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                // `.workspace-block-line`: baseline aligned, 0.4rem gap (studio.css:1725).
+                Row(horizontalArrangement = Arrangement.spacedBy(0.4f.rem)) {
+                    Text(codeLabel(block.name), style = css(type.ui, 0.8125f, 650, lineHeight = 1.25f), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline())
                     Text(
                         "${block.openCount}",
-                        // Vector m02: the count is Fira Code.
-                        style = css(type.mono, 0.8125f, 500),
+                        // `.workspace-count` (studio.css:1728): the UI face, tabular.
+                        style = css(type.ui, 0.75f, 500).copy(fontFeatureSettings = "tnum"),
                         color = t.faint,
                         maxLines = 1,
                         softWrap = false,
                         // The web's visually hidden " sessions", agreeing with its count (web d07c853f: "1 session").
-                        modifier = Modifier.semantics { contentDescription = "${block.openCount} session${if (block.openCount == 1) "" else "s"}" }.testTag(SidebarTags.workspaceCount(block.workspace)),
+                        modifier = Modifier.alignByBaseline().semantics { contentDescription = "${block.openCount} session${if (block.openCount == 1) "" else "s"}" }.testTag(SidebarTags.workspaceCount(block.workspace)),
                     )
                 }
                 block.path?.let {
-                    Text(codeLabel(it), style = css(type.ui, 0.75f, 400), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(codeLabel(it), style = css(type.ui, 0.66f, 400, lineHeight = 1.2f), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             // ta-pch3: `.project-dot` is 0.375rem and IN FLOW after the count, before the kbd cap, one 0.5rem toggle gap each side (session-sidebar.tsx:1511-1516, studio.css:1733 v0.2.39);
