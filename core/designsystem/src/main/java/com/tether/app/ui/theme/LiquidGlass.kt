@@ -427,6 +427,7 @@ fun Modifier.registerLiquidGlassLens(
         return this
     }
     return composed {
+        if (LocalVisualStyle.current == VisualStyle.Classic) return@composed this
         val registry = LocalLiquidGlassLensRegistry.current ?: return@composed this
         val density = LocalDensity.current
         val view = LocalView.current
@@ -477,6 +478,7 @@ fun Modifier.liquidGlassBackdropHost(
         return this
     }
     return composed {
+        if (LocalVisualStyle.current == VisualStyle.Classic) return@composed this
         val density = LocalDensity.current
         val view = LocalView.current
         val winLoc = remember { IntArray(2) }
@@ -553,6 +555,8 @@ fun Modifier.liquidGlassSurface(
     /** false: the fill only, no rim outline and no inner glint (the phone's straight top bar). */
     rim: Boolean = true,
 ): Modifier = composed {
+    // Classic ("Liquid Glass" off) draws no glass at all: a call site that wants a surface there draws it itself.
+    if (LocalVisualStyle.current == VisualStyle.Classic) return@composed this
     val palette = LocalLiquidGlassPalette.current
     val light = LocalLiquidLight.current
     val topColor = when {

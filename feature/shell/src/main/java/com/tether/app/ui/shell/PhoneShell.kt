@@ -26,6 +26,8 @@ import com.tether.app.ui.components.layoutClassFor
 import com.tether.app.ui.components.windowWidthDp
 import com.tether.app.ui.theme.LocalLiquidGlassPalette
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalVisualStyle
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.ProvideLiquidGlassLensRegistry
 import com.tether.app.ui.theme.liquidGlassBackdropHost
 import com.tether.app.ui.theme.rememberLiquidGlassLensRegistry
@@ -222,19 +224,21 @@ fun PhoneShell(
     })
 
     val glassPalette = LocalLiquidGlassPalette.current
+    // LG:62-66 / GL:46: the classic canvas is flat --bg-canvas, without the ambient ground.
+    val ground = if (LocalVisualStyle.current == VisualStyle.Classic) LocalTetherTokens.current.mineral else glassPalette.ground
     val lensRegistry = rememberLiquidGlassLensRegistry()
     // Owner 12-19: the browser pane's flag lives here so the session `⋯` menu's Browser row and the chat share it.
     val browserControl = com.tether.app.ui.chat.LocalBrowserPaneControl.current ?: androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserPaneControl() }
     // browser-pane.module.css :57-66: from 33rem the pane is an overlay (no Dialog) and its Full screen fills the whole window, over the bar.
     val browserFullscreen = com.tether.app.ui.chat.LocalBrowserFullscreen.current ?: androidx.compose.runtime.remember { com.tether.app.ui.chat.BrowserFullscreen() }
 
-    Box(modifier.fillMaxSize().background(glassPalette.ground).testTag(ShellTags.Shell)) {
+    Box(modifier.fillMaxSize().background(ground).testTag(ShellTags.Shell)) {
         // ta-1jj7 (owner-directed design): the open drawer is an opaque full-window panel, so the topbar and
         // the chat behind it leave the accessibility tree while it is open (TalkBack never reaches them).
         Column(
             Modifier
                 .fillMaxSize()
-                .background(glassPalette.ground)
+                .background(ground)
                 .then(if (showRail && state.drawerOpen) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
             // D1-01 (dashboard.tsx:2354, topbar.tsx:186): with a session open the phone has ONE 54px bar (title over the status

@@ -90,7 +90,7 @@ import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.ui.GlobalSearchForm
 import com.tether.app.ui.components.CssBorder
-import com.tether.app.ui.components.StudioDialog
+import com.tether.app.ui.components.dialogScrim
 import com.tether.app.ui.components.TetherSelectMenu
 import com.tether.app.ui.components.TetherSelectOption
 import com.tether.app.ui.components.cssSurface
@@ -243,7 +243,7 @@ fun GlobalSearchFrame(
     autoFocus: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
-    val scrim = StudioDialog.scrim
+    val scrim = dialogScrim(t)
     val trimmed = jsTrim(form.text)
     BoxWithConstraints(
         Modifier

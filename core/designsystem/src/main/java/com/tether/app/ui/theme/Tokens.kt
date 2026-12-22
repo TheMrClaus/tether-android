@@ -45,13 +45,15 @@ object TetherDimens {
 @Immutable
 class TetherTokens internal constructor(
     val skin: TetherSkin,
+    /** Liquid Glass or classic: which of the skin's two generated sets [css] starts from. */
+    val style: VisualStyle,
     /**
      * Every generated token of this skin — or, inside a CSS scope that redeclares custom
      * properties ([scoped], T5.1), the skin's tokens with that scope's values.
      */
     val css: SkinTokens,
 ) {
-    constructor(skin: TetherSkin) : this(skin, skin.tokens)
+    constructor(skin: TetherSkin, style: VisualStyle = VisualStyle.Default) : this(skin, style, skin.tokens(style))
 
     // Surfaces
     val mineral: Color = css.mineral
@@ -144,16 +146,33 @@ class TetherTokens internal constructor(
     // Depth (the Machine-era --lit-* / --wear-* bevels were retired at tether 887c222)
     val pressShade: Color = css.pressShade
 
-    private val hash: Int = 31 * skin.hashCode() + css.hashCode()
+    /** The status and navigation bars (the web's theme-color): classic's own panel colour (CLASSIC_THEME_COLORS = its `--graphite`). */
+    val barColor: Color = if (style == VisualStyle.Classic) css.graphite else skin.systemBarColor
+
+    /** A switch that is on: liquid-glass.css's own colour, or classic's `--violet-strong` (studio.css `.settings-switch`). */
+    val switchOn: Color = if (style == VisualStyle.Classic) css.violetStrong else css.toggleOnBg
+
+    private val hash: Int = 31 * (31 * skin.hashCode() + style.hashCode()) + css.hashCode()
 
     override fun equals(other: Any?): Boolean =
-        this === other || (other is TetherTokens && other.skin == skin && other.hash == hash && other.css == css)
+        this === other || (other is TetherTokens && other.skin == skin && other.style == style && other.hash == hash && other.css == css)
     override fun hashCode(): Int = hash
-    override fun toString(): String = if (css == skin.tokens) "TetherTokens(${skin.id})" else "TetherTokens(${skin.id}, scoped)"
+    override fun toString(): String {
+        val id = if (style == VisualStyle.Classic) "${skin.id}, ${style.id}" else skin.id
+        return if (css == skin.tokens(style)) "TetherTokens($id)" else "TetherTokens($id, scoped)"
+    }
 }
 
-private val tokensBySkin: Map<TetherSkin, TetherTokens> = TetherSkin.entries.associateWith(::TetherTokens)
+/** This skin's generated set in [style]: the classic sets are the web with "Liquid Glass" off. */
+fun TetherSkin.tokens(style: VisualStyle): SkinTokens = when (style) {
+    VisualStyle.LiquidGlass -> tokens
+    VisualStyle.Classic -> if (isDark) GeneratedTokens.StudioDarkClassic else GeneratedTokens.StudioClassic
+}
 
-fun tokensFor(skin: TetherSkin): TetherTokens = tokensBySkin.getValue(skin)
+private val tokensByLook: Map<Pair<TetherSkin, VisualStyle>, TetherTokens> =
+    TetherSkin.entries.flatMap { skin -> VisualStyle.entries.map { skin to it } }
+        .associateWith { (skin, style) -> TetherTokens(skin, style) }
+
+fun tokensFor(skin: TetherSkin, style: VisualStyle = VisualStyle.Default): TetherTokens = tokensByLook.getValue(skin to style)
 
 val LocalTetherTokens = staticCompositionLocalOf { tokensFor(TetherSkin.Studio) }

@@ -29,7 +29,7 @@ class TokenScope(
     /** [base] with this scope's redeclared properties. */
     fun applyTo(base: TetherTokens): TetherTokens {
         val css = redeclare(base.css)
-        return if (css == base.css) base else TetherTokens(base.skin, css)
+        return if (css == base.css) base else TetherTokens(base.skin, base.style, css)
     }
 
     override fun toString(): String = "TokenScope($selector)"

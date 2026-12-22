@@ -2,6 +2,7 @@ package com.tether.app.ui.theme
 
 import android.app.Activity
 import android.content.ContentResolver
+import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -22,6 +23,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+
+/** The operator's visual style (Settings → Appearance "Liquid Glass"), provided by [TetherTheme]. */
+val LocalVisualStyle = staticCompositionLocalOf { VisualStyle.Default }
 
 /**
  * True when the OS animator duration scale is zero (animations disabled).
@@ -107,17 +113,19 @@ internal fun materialTypography(t: TetherTypography): Typography = Typography(
 @Composable
 fun TetherTheme(
     mode: ThemeMode = ThemeMode.Default,
+    style: VisualStyle = VisualStyle.Default,
     content: @Composable () -> Unit,
 ) {
     // `system` mode follows the device's dark setting, like the web's prefers-color-scheme.
     val skin = mode.resolve(isSystemInDarkTheme())
-    val tokens = tokensFor(skin)
+    val tokens = tokensFor(skin, style)
     val view = LocalView.current
     val context = LocalContext.current
 
     val barOverride = remember { mutableStateOf<Color?>(null) }
     val navOverride = remember { mutableStateOf<Color?>(null) }
     if (!view.isInEditMode) SystemBarAppearance(skin, barOverride, navOverride)
+    if (!view.isInEditMode && style == VisualStyle.Classic) ClassicWindowBackground(tokens.mineral)
 
     val reduced = if (view.isInEditMode) false else remember { reducedMotion(context.contentResolver) }
 
@@ -125,9 +133,11 @@ fun TetherTheme(
     val glassPalette = if (skin.isDark) LiquidGlassPalettes.Dark else LiquidGlassPalettes.Light
     val glassType = LiquidGlassTypography()
 
-    ProvideLiquidLight(enableTiltSensor = !reduced && !view.isInEditMode) {
+    // Classic mounts no optics (the web's liquid-glass-optics.tsx), so it listens to no sensor either.
+    ProvideLiquidLight(enableTiltSensor = !reduced && !view.isInEditMode && style == VisualStyle.LiquidGlass) {
         CompositionLocalProvider(
             LocalTetherTokens provides tokens,
+            LocalVisualStyle provides style,
             LocalTetherTypography provides tetherType,
             LocalLiquidGlassPalette provides glassPalette,
             LocalLiquidGlassTypography provides glassType,
@@ -139,9 +149,24 @@ fun TetherTheme(
                 colorScheme = interopScheme(tokens),
                 typography = materialTypography(tetherType),
             ) {
-                if (view.isInEditMode) content() else SystemBarBackdrop(skin.systemBarColor, barOverride, navOverride, content)
+                if (view.isInEditMode) content() else SystemBarBackdrop(tokens.barColor, barOverride, navOverride, content)
             }
         }
+    }
+}
+
+/**
+ * The window behind the content in the classic canvas colour. Liquid Glass keeps the theme XML's
+ * window background (values/colors.xml), which is what comes back when the switch turns on again.
+ */
+@Composable
+private fun ClassicWindowBackground(canvas: Color) {
+    val view = LocalView.current
+    DisposableEffect(view, canvas) {
+        val window = (view.context as? Activity)?.window
+        val before = window?.decorView?.background
+        window?.setBackgroundDrawable(ColorDrawable(canvas.toArgb()))
+        onDispose { window?.setBackgroundDrawable(before) }
     }
 }
 

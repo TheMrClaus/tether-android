@@ -421,7 +421,7 @@ internal fun SettingsSwitchTrack(checked: Boolean) {
     Box(
         Modifier
             .size(40.dp, 24.dp)
-            .background(if (checked) t.css.toggleOnBg else t.lineStrong, CircleShape),
+            .background(if (checked) t.switchOn else t.lineStrong, CircleShape),
     ) {
         Box(
             Modifier

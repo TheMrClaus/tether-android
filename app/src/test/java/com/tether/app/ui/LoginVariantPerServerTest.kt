@@ -77,3 +77,25 @@ class ThemePerServerTest {
         rule.waitUntil(5_000) { luminance() > 0.6f }
     }
 }
+
+/** ta-hcps: "Liquid Glass" off is the configured server's own too, and reaches the theme through UiRoot. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-420dpi")
+class VisualStylePerServerTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val client = NavTestClient(configured = false, connection = ConnectionState.Disconnected, serverUrl = "https://a.example")
+
+    /** The classic theme's window background (its flat canvas, #eef1f5); Liquid Glass leaves the theme XML's. */
+    private fun classicWindow() =
+        (rule.activity.window.decorView.background as? android.graphics.drawable.ColorDrawable)?.color == 0xFFEEF1F5.toInt()
+
+    @Test fun theStyleIsTheServersOwn() {
+        val prefs = UiPrefs(ApplicationProvider.getApplicationContext<Context>())
+        runPrefsWrite { prefs.setVisualStyle(serverOrigin("https://a.example"), com.tether.app.ui.theme.VisualStyle.Classic) }
+        rule.setContent { UiRoot(client = client) }
+        rule.waitUntil(5_000) { classicWindow() }
+        rule.runOnIdle { client.serverUrlFlow.value = "https://b.example" }
+        rule.waitUntil(5_000) { !classicWindow() }
+    }
+}

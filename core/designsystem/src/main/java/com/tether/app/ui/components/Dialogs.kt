@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalReducedMotion
@@ -73,8 +74,8 @@ object StudioDialog {
 /** Studio's dialog width, `min(440px, 100vw - 32px)`. */
 val DEFAULT_DIALOG_WIDTH: Dp = 440.dp
 
-/** The skin's modal backdrop (`--scrim`; Studio's literal). */
-fun dialogScrim(t: TetherTokens): Color = StudioDialog.scrim
+/** The modal backdrop: classic's `--scrim` (studio.css `.confirm-overlay` with Liquid Glass off), else Studio's literal. */
+fun dialogScrim(t: TetherTokens): Color = if (t.style == VisualStyle.Classic) t.scrim else StudioDialog.scrim
 
 /**
  * The molded case every dialog is (`.confirm-dialog`, globals.css 3584-3632 + material layer
