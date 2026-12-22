@@ -17,6 +17,12 @@ import com.tether.app.nav.NavTestClient.Companion.LISTED
 import com.tether.app.push.PushDeepLink
 import com.tether.app.ui.ClientLocator
 import com.tether.app.ui.TetherViewModel
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +78,36 @@ class MainActivityInstanceTest {
 
     private fun idle() = repeat(5) { shadowOf(Looper.getMainLooper()).idle() }
 
+    /**
+     * The link's chat attaches when the shell mounts it, and the shell mounts only after it has read the
+     * stored preferences on Dispatchers.IO, which idling the main looper does not wait for. So wait for the
+     * attach itself, with a bound.
+     */
+    private fun assertAttachedOnce() {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        idle()
+        while (LISTED !in client.attached && System.nanoTime() < deadline) {
+            Thread.sleep(10)
+            idle()
+        }
+        assertEquals(1, client.attached.count { it == LISTED })
+    }
+
+    /** Takes every Dispatchers.IO thread until the returned latch opens: every preference read is then late. */
+    private fun holdIo(): CountDownLatch {
+        val threads = maxOf(64, Runtime.getRuntime().availableProcessors())
+        val started = CountDownLatch(threads)
+        val release = CountDownLatch(1)
+        repeat(threads) {
+            CoroutineScope(Dispatchers.IO).launch {
+                started.countDown()
+                release.await(30, TimeUnit.SECONDS)
+            }
+        }
+        assertTrue("Dispatchers.IO is held", started.await(10, TimeUnit.SECONDS))
+        return release
+    }
+
     private fun view(uri: String) = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setClass(app, MainActivity::class.java)
     private fun launcher() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(app, MainActivity::class.java)
 
@@ -117,7 +153,7 @@ class MainActivityInstanceTest {
         main.newIntent(forwarded)
         idle()
         assertEquals(LISTED, main.vm.selectedSessionId.value)
-        assertEquals(1, client.attached.count { it == LISTED })
+        assertAttachedOnce()
         assertEquals("one client for the process", 1, obtained)
     }
 
@@ -141,8 +177,28 @@ class MainActivityInstanceTest {
         // NEW_TASK starts Tether's own task; its root routes the link.
         val main = root(forwarded)
         assertEquals(LISTED, main.vm.selectedSessionId.value)
-        assertEquals(1, client.attached.count { it == LISTED })
+        assertAttachedOnce()
         assertEquals(1, obtained)
+    }
+
+    @Test
+    fun aLinkStillAttachesOnceWhenThePreferenceReadIsLate() {
+        val copy = duplicate(view("tether://session/$LISTED"), isTaskRoot = false)
+        val forwarded = shadowOf(copy.get()).nextStartedActivity
+        val io = holdIo()
+        try {
+            val main = root(forwarded)
+            // The link is routed without the preferences; only the chat's mount waits for them.
+            assertEquals(LISTED, main.vm.selectedSessionId.value)
+            assertEquals(0, client.attached.count { it == LISTED })
+            thread {
+                Thread.sleep(500)
+                io.countDown()
+            }
+            assertAttachedOnce()
+        } finally {
+            io.countDown()
+        }
     }
 
     @Test
@@ -154,7 +210,7 @@ class MainActivityInstanceTest {
         assertNull("handed off in-process, not re-launched", shadowOf(second.get()).nextStartedActivity)
         idle()
         assertEquals(LISTED, main.vm.selectedSessionId.value)
-        assertEquals(1, client.attached.count { it == LISTED })
+        assertAttachedOnce()
         assertEquals(1, obtained)
     }
 
@@ -206,7 +262,7 @@ class MainActivityInstanceTest {
         assertFalse(main.get().isFinishing)
         assertFalse(main.builtNoUi())
         assertEquals(1, obtained)
-        assertEquals(1, client.attached.count { it == LISTED })
+        assertAttachedOnce()
     }
 
     @Test
