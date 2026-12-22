@@ -45,7 +45,8 @@ import org.robolectric.annotation.Config
 class PasskeyOfferComesBackTest {
     @get:Rule val rule = createComposeRule()
 
-    @Volatile private var passkeyCount = 0
+    /** Null: the reply carries no `passkeyCount` at all. */
+    @Volatile private var passkeyCount: Int? = 0
     private val probes = AtomicInteger()
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
@@ -54,7 +55,7 @@ class PasskeyOfferComesBackTest {
                 "/api/auth/session" -> {
                     probes.incrementAndGet()
                     MockResponse().setBody(
-                        """{"authenticated":false,"usernameRequired":false,"passkeyCount":$passkeyCount,"passwordLoginEnabled":true,"passkeysUsable":true}""",
+                        """{"authenticated":false,"usernameRequired":false,${passkeyCount?.let { "\"passkeyCount\":$it," }.orEmpty()}"passwordLoginEnabled":true,"passkeysUsable":true}""",
                     )
                 }
                 else -> MockResponse().setResponseCode(404)
@@ -124,6 +125,15 @@ class PasskeyOfferComesBackTest {
         assertEquals(0, store.writes.get())
     }
 
+    @Test fun aReplyWithoutTheCountLeavesTheMarkAlone() {
+        val store = MemoryStore()
+        store.states[origin] = PasskeyOfferState(hasPasskey = true)
+        passkeyCount = null
+        probe(store)
+        assertEquals(PasskeyOfferState(hasPasskey = true), store.states[origin])
+        assertEquals(0, store.writes.get())
+    }
+
     @Test fun noPasskeyAndNothingRecordedWritesNothing() {
         val empty = MemoryStore()
         passkeyCount = 0
@@ -136,6 +146,8 @@ class PasskeyOfferComesBackTest {
         assertEquals(marked.copy(hasPasskey = false), marked.withPasskeyCount(0))
         assertEquals(marked, marked.withPasskeyCount(1))
         assertEquals(marked, marked.withPasskeyCount(-1))
+        // ta-s8r3: the server did not say: unknown, never 0.
+        assertEquals(marked, marked.withPasskeyCount(null))
         assertEquals(PasskeyOfferState(), PasskeyOfferState().withPasskeyCount(0))
     }
 }

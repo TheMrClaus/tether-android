@@ -2829,7 +2829,7 @@ class RealTetherClient(
                         usernameRequired = flag("usernameRequired") == "true",
                         // Absent = older server = password on (web: `!== false`).
                         passwordLoginEnabled = flag("passwordLoginEnabled") != "false",
-                        passkeyCount = flag("passkeyCount")?.toIntOrNull() ?: 0,
+                        passkeyCount = flag("passkeyCount")?.toIntOrNull(),
                         passkeysUsable = flag("passkeysUsable") == "true",
                     )
                 }

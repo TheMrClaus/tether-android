@@ -1610,7 +1610,8 @@ enum class SignedOutReason {
 data class SignInRequirements(
     val usernameRequired: Boolean,
     val passwordLoginEnabled: Boolean,
-    val passkeyCount: Int,
+    /** Null when the server did not say (ta-s8r3): unknown, never 0 (the web's `notePasskeyCount` ignores a missing number). */
+    val passkeyCount: Int?,
     val passkeysUsable: Boolean,
 )
 

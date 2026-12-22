@@ -667,7 +667,7 @@ class AuthFlowsTest {
         // Older server: the fields are absent -> password on, no username.
         h.server.enqueue(MockResponse().setBody("""{"authenticated":false}"""))
         assertEquals(
-            SignInRequirements(usernameRequired = false, passwordLoginEnabled = true, passkeyCount = 0, passkeysUsable = false),
+            SignInRequirements(usernameRequired = false, passwordLoginEnabled = true, passkeyCount = null, passkeysUsable = false),
             runBlocking { h.client.signInRequirements(base) },
         )
         h.server.enqueue(MockResponse().setResponseCode(500))
