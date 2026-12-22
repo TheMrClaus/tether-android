@@ -102,7 +102,7 @@
 | `components/repository-panel.tsx` | Repository panel: branch, changes, change request | DONE | T8.3 | feature/shell/ui/inspector/GitPanelUi.kt:135 |
 | `components/runtime-desk-scaffold.tsx` | Settings runtime-desk scaffold (section layout) | DONE | — | feature/settings/ui/settings/RuntimeDeskScaffold.kt:80 |
 | `components/scheduled-actions-view.tsx` | Scheduled actions list/create/control (v87) | DONE | T9.3 | feature/scheduled/ui/scheduled/ScheduledActionsView.kt:188 |
-| `components/selection-menu.tsx` | Selection menu on transcript text: Quote, Ask in side chat (v183) | DONE | L4 | feature/chat/src/main/java/com/tether/app/ui/chat/SelectionAsk.kt (touch Ask in side chat; INTENDED DIFFERENCE from the web chip, owner 12-22: one pill, the OS selection toolbar with Copy, Select all and an "Ask in side chat" item, no separate chip under the selection); L4b |
+| `components/selection-menu.tsx` | Selection menu on transcript text: Quote, Ask in side chat (v183) | DONE | L4 | feature/chat/src/main/java/com/tether/app/ui/chat/SelectionAsk.kt:67 (touch Ask in side chat); L4b |
 | `components/server-secret-row.tsx` | Write-only server secret row (set/clear, never shown) | DONE | — | feature/settings/ui/settings/ServerSecretsUi.kt:87 |
 | `components/session-dial.tsx` | Session dial control (quick session state + actions) | DONE | T4.3 | feature/shell/ui/statusline/SessionDial.kt:57 |
 | `components/session-row-menu.tsx` | Session row menu: pin, rename, archive, Restart engine | DONE | L5 | feature/sidebar/src/main/java/com/tether/app/ui/sidebar/RowMenu.kt:148 (Restart engine row); L5 CONFIRMED |
