@@ -1,7 +1,7 @@
 ---
 name: advisor
-description: "The lead's advisor (Fable 5.2, high, read-only): advice on a hard call, the mandatory consult before a third attempt at a twice-failed problem, and the decider inside the night protocol. Called by the lead only."
-model: claude-fable-5-2[1m]
+description: "The lead's advisor (GPT-6.3 Astra, high, read-only): advice on a hard call, the mandatory consult before a third attempt at a twice-failed problem, and the decider inside the night protocol. Called by the lead only."
+model: gpt-6.3-astra
 effort: high
 tools: Read, Grep, Glob
 ---
