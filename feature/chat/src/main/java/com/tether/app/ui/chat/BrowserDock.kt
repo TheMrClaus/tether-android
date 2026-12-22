@@ -1,10 +1,16 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.tether.app.client.BrowserChannel
 import com.tether.app.client.BrowserSocketOpener
 import com.tether.app.client.BrowserProfilesReply
 import com.tether.app.client.BrowserProfilesRequest
@@ -74,3 +80,54 @@ class BrowserFullscreen {
 }
 
 val LocalBrowserFullscreen = staticCompositionLocalOf<BrowserFullscreen?> { null }
+
+/**
+ * ta-ncrz, use-browser.ts :176-217 (one mount): the open pane's flag, its Full screen and its channel live above the shell switch
+ * (MainShell), so crossing the expanded breakpoint (a tablet's rotation) swaps the shell without closing the socket or leaving Full
+ * screen. The host asks [channelFor]; the channel is [release]d only when the pane really closes or the session changes, never when
+ * a shell's composition goes away. No provider (a bare pane, the shell previews) = each host owns its own channel as before.
+ */
+@Stable
+class BrowserPaneSession {
+    val control = BrowserPaneControl()
+    val fullscreen = BrowserFullscreen()
+    private var held: BrowserChannel? = null
+    private var heldOpener: BrowserSocketOpener? = null
+    internal var heldSessionId: String? = null
+        private set
+
+    /** The one channel for ([opener], [sessionId]); another session or opener replaces (and disposes) the old one. */
+    fun channelFor(opener: BrowserSocketOpener, sessionId: String): BrowserChannel {
+        held?.let { if (heldOpener === opener && heldSessionId == sessionId) return it }
+        release()
+        return BrowserChannel(opener, sessionId).also { held = it; heldOpener = opener; heldSessionId = sessionId }
+    }
+
+    /** The pane closed (or left its session): dispose the channel and end Full screen. */
+    fun release() {
+        held?.dispose()
+        held = null
+        heldOpener = null
+        heldSessionId = null
+        fullscreen.maximized = false
+    }
+}
+
+val LocalBrowserPaneSession = staticCompositionLocalOf<BrowserPaneSession?> { null }
+
+/** Provides one [BrowserPaneSession] (and its flag and Full screen locals) above the shell switch; [selectedSessionId] is the session the chat shows. */
+@Composable
+fun ProvideBrowserPaneSession(selectedSessionId: String?, content: @Composable () -> Unit) {
+    val session = remember { BrowserPaneSession() }
+    LaunchedEffect(session.control.open, selectedSessionId) {
+        val held = session.heldSessionId
+        if (!session.control.open || (held != null && held != selectedSessionId)) session.release()
+    }
+    DisposableEffect(session) { onDispose { session.release() } }
+    CompositionLocalProvider(
+        LocalBrowserPaneSession provides session,
+        LocalBrowserPaneControl provides session.control,
+        LocalBrowserFullscreen provides session.fullscreen,
+        content = content,
+    )
+}

@@ -36,6 +36,9 @@ class DockOpener : BrowserSocketOpener {
     /** How many times a page channel was opened: a pane that moved without losing its state opens once. */
     var opens = 0
 
+    /** How many page channels were closed (a disposed channel closes its socket once). */
+    var closed = 0
+
     override fun open(sessionId: String, listener: BrowserSocketListener): BrowserSocketOpen {
         opens++
         fun page(w: Int, h: Int, mobile: Boolean) = listener.onMessage(
@@ -52,7 +55,7 @@ class DockOpener : BrowserSocketOpener {
                 }
                 return true
             }
-            override fun close() {}
+            override fun close() { closed++ }
         }
         listener.onOpen(socket)
         page(390, 844, true)
@@ -75,12 +78,19 @@ class DockHarness {
  * The expanded slots with a chat stand-in that does what the chat screen does with its pane: ask the
  * shell's dock for the column when there is one, draw the overlay itself when there is not.
  */
-fun dockSlots(h: DockHarness): PhoneShellSlots = PhoneShellSlots(
+fun dockSlots(
+    h: DockHarness,
+    /** ta-ncrz: the pane control the chat reads at its own site (default null: the harness's own flag; the crossing test reads what the shell provides there). */
+    control: @Composable () -> com.tether.app.ui.chat.BrowserPaneControl? = { null },
+): PhoneShellSlots = PhoneShellSlots(
     drawer = { Box(Modifier.fillMaxSize().testTag(DrawerSlotTag)) },
     chat = {
         val t = LocalTetherTokens.current
         val dock = LocalBrowserDock.current
         val listState = remember { LazyListState() }
+        val ctl = control()
+        val open = ctl?.open ?: h.open
+        val setOpen: (Boolean) -> Unit = { v -> if (ctl != null) ctl.open = v else h.open = v }
         SideEffect { h.list = listState }
         Box(Modifier.fillMaxSize().background(t.graphite).testTag(ChatSlotTag)) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(DockChatList)) {
@@ -91,12 +101,12 @@ fun dockSlots(h: DockHarness): PhoneShellSlots = PhoneShellSlots(
                 onValueChange = {},
                 modifier = Modifier.align(Alignment.BottomStart).height(40.dp).fillMaxWidth().testTag(DockChatField),
             )
-            if (h.open) {
+            if (open) {
                 if (dock != null) {
-                    SideEffect { dock.request = BrowserDockRequest(h.opener, "s1", { h.open = false; h.closes++ }, { _, _ -> }, null) }
+                    SideEffect { dock.request = BrowserDockRequest(h.opener, "s1", { setOpen(false); h.closes++ }, { _, _ -> }, null) }
                     androidx.compose.runtime.DisposableEffect(dock) { onDispose { dock.request = null } }
                 } else {
-                    BrowserPaneHost(h.opener, "s1", { h.open = false; h.closes++ }, Modifier.align(Alignment.TopEnd))
+                    BrowserPaneHost(h.opener, "s1", { setOpen(false); h.closes++ }, Modifier.align(Alignment.TopEnd))
                 }
             }
         }

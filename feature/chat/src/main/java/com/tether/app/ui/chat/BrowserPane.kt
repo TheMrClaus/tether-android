@@ -298,11 +298,13 @@ fun BrowserPaneHost(
             if (openState?.close === close) openState.close = null
         }
     }
+    // ta-ncrz: with a shell-level session the channel outlives this host (a shell switch), and is released when the pane closes.
+    val paneSession = LocalBrowserPaneSession.current
     key(sessionId) {
-        val channel = remember(opener) { BrowserChannel(opener, sessionId) }
+        val channel = remember(opener) { paneSession?.channelFor(opener, sessionId) ?: BrowserChannel(opener, sessionId) }
         DisposableEffect(channel) {
             channel.connect()
-            onDispose { channel.dispose() }
+            onDispose { if (paneSession == null) channel.dispose() }
         }
         val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         if (windowWidth < BrowserPhoneMax && !docked) {
@@ -338,7 +340,7 @@ fun BrowserPaneHost(
                 DisposableEffect(fullscreen, movable) {
                     onDispose {
                         if (fullscreen.pane === movable) fullscreen.pane = null
-                        fullscreen.maximized = false
+                        if (paneSession == null) fullscreen.maximized = false
                     }
                 }
             }
@@ -776,12 +778,12 @@ internal fun BrowserPaneContent(
                     // tsx :115-130 + :133-164: the page area's measured room (a phone scrolls: no room below 48rem unless Full screen).
                     val roomNow = if ((maximized || windowWidth >= BrowserPaneMetrics.FitHeightWindowMin) && maxHeight != Dp.Infinity) (maxHeight.value - 16f).toInt() else 0
                     SideEffect { roomHeightDp = roomNow }
-                    // tsx :148-164: Fit on re-fits the page after every change of the AREA's size (a window resize, Full screen in or out), never on a
+                    // tsx :148-164 (waits for `ready`, use-browser.ts :216, not for the socket): Fit on re-fits the page after every change of the AREA's size (a window resize, Full screen in or out), never on a
                     // viewport change alone; the first one after a Full screen toggle is the operator's press, every other one is automatic.
-                    LaunchedEffect(fitMode, ui.connected, fitWidth, roomNow) {
+                    LaunchedEffect(fitMode, ui.ready, fitWidth, roomNow) {
                         val area = FitArea(fitWidth, roomNow)
                         val now = System.currentTimeMillis()
-                        val plan = fitRefitPlan(fitMode, ui.connected, area, lastArea.value, FitSize(vw, vh), toggleAt, now)
+                        val plan = fitRefitPlan(fitMode, ui.ready, area, lastArea.value, FitSize(vw, vh), toggleAt, now)
                         if (!plan.keepToggle) toggleAt = null
                         val target = plan.target
                         if (target == null) { lastArea.value = area; return@LaunchedEffect }
