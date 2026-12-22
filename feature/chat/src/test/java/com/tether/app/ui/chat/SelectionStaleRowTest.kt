@@ -58,8 +58,10 @@ class SelectionStaleRowTest(private val ask: Boolean) {
                 CompositionLocalProvider(LocalSelectionAskLayer provides if (ask && offered) layer else null) {
                     LazyColumn(Modifier.fillMaxSize().testTag(LIST), state = state) {
                         items(rows, key = { it }, contentType = { "row" }) { i ->
-                            SelectableRow(AskTarget("t$i", "t$i:m0")) {
-                                Text(if (i == LONG) longReply() else "row$i alpha bravo charlie", Modifier.fillMaxWidth().padding(vertical = 24.dp))
+                            Box(Modifier.padding(vertical = 24.dp)) {
+                                SelectableRow(AskTarget("t$i", "t$i:m0")) {
+                                    Text(if (i == LONG) longReply() else "row$i alpha bravo charlie", Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }
@@ -101,7 +103,7 @@ class SelectionStaleRowTest(private val ask: Boolean) {
     private fun selectAndAssertCopy(index: Int) {
         scrollTo(index)
         val text = if (index == LONG) "Paragraph 1:" else "row$index alpha"
-        rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performTouchInput { longClick(topLeft + Offset(24f, height.coerceAtMost(100) / 2f + 24f)) }
+        rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performTouchInput { longClick(topLeft + Offset(24f, 20f)) }
         runCatching { rule.waitUntil(20_000) { mode() != null && titles().isNotEmpty() } }
             .onFailure { throw AssertionError("no toolbar at row $index: ${where()}", it) }
         settle()
@@ -115,10 +117,10 @@ class SelectionStaleRowTest(private val ask: Boolean) {
         settle()
     }
 
-    /** A tap on the selected row's blank padding: the container's own clear. */
+    /** A tap at the end of the row's first line: the container's own clear. */
     private fun tapClear(index: Int) {
         val text = if (index == LONG) "Paragraph 1:" else "row$index alpha"
-        rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performTouchInput { down(topRight + Offset(-8f, 4f)); up() }
+        rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performTouchInput { down(topRight + Offset(-8f, 20f)); up() }
         settle()
     }
 
