@@ -161,14 +161,14 @@ class RailKbdChipTest {
         val ring = rgb(bandPx(x, y))
         assertFalse("keyboard focus draws the ring", ring == rest)
         assertTrue("the ring is violet (blue dominates), got ${ring.toString(16)}", (ring and 0xFF) > ((ring shr 16) and 0xFF) + 60)
-        // ta-aseu (N2): the star KEEPS focus while the input mode flips to Touch (a tap elsewhere); the ring goes with the mode, not with the focus.
+        // ta-aseu (N2): the input mode flips to Touch (a tap elsewhere) and the star loses focus; no ring is left.
         switchToTouch()
-        assertEquals("no ring once the mode is pointer, focus held", rest, rgb(bandPx(x, y)))
+        assertEquals("no ring once the mode is pointer", rest, rgb(bandPx(x, y)))
     }
 
     /**
      * What the OS does when the operator touches the screen while a key holds focus: the window leaves keyboard mode and tells the view tree
-     * (`ViewTreeObserver.dispatchOnTouchModeChanged`, hidden API, which Compose's input-mode manager listens to); the held focus stays.
+     * (`ViewTreeObserver.dispatchOnTouchModeChanged`, hidden API, which Compose's input-mode manager listens to); the key loses focus.
      * `requestInputMode(Touch)` cannot do it (Compose refuses it unless the window is already in touch mode).
      */
     private fun switchToTouch() {
