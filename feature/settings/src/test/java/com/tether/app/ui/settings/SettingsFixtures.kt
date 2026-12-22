@@ -64,6 +64,7 @@ fun storedRecord(store: DataStore<Preferences>, origin: String? = null): Map<Str
     mapOf(
         PreferenceKeys.THEME_MODE to r.themeMode.id,
         PreferenceKeys.LOGIN_VARIANT to r.loginVariant.id,
+        PreferenceKeys.VISUAL_STYLE to r.visualStyle.id,
         PreferenceKeys.DEFAULT_WORKSPACE to r.defaultWorkspace,
         PreferenceKeys.SHOW_ENDED_SESSIONS to r.showEndedSessions,
         PreferenceKeys.CONFIRM_BEFORE_END to r.confirmBeforeEnd,

@@ -538,7 +538,7 @@ class UiPrefsPersistenceTest {
 
     /** ta-coik.52: the device-wide keys of the preferences now kept per server. */
     private val deviceWideKeys = setOf(
-        PreferenceKeys.THEME_MODE, PreferenceKeys.LOGIN_VARIANT, PreferenceKeys.DEFAULT_WORKSPACE, PreferenceKeys.SHOW_ENDED_SESSIONS,
+        PreferenceKeys.THEME_MODE, PreferenceKeys.VISUAL_STYLE, PreferenceKeys.LOGIN_VARIANT, PreferenceKeys.DEFAULT_WORKSPACE, PreferenceKeys.SHOW_ENDED_SESSIONS,
         PreferenceKeys.CONFIRM_BEFORE_END, PreferenceKeys.SHOW_THINKING, PreferenceKeys.SIDEBAR_COLLAPSED, PreferenceKeys.SIDEBAR_WIDTH,
         PreferenceKeys.INSPECTOR_WIDTH, PreferenceKeys.PINNED_PROJECTS, PreferenceKeys.SIDEBAR_ACTIVE_ONLY, PreferenceKeys.SIDEBAR_UNREAD_ONLY,
         PreferenceKeys.SIDEBAR_HIDE_AGENT_RUNS, PreferenceKeys.SIDEBAR_SORT, PreferenceKeys.PINNED_MODELS,

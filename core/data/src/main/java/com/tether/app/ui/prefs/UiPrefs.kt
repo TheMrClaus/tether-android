@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.tether.app.client.serverOrigin
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 import java.util.WeakHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +98,7 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) : 
         val theme = stringPreferencesKey(PreferenceKeys.LEGACY_THEME)
         val themeFamily = stringPreferencesKey(PreferenceKeys.THEME_FAMILY)
         val themeMode = stringPreferencesKey(PreferenceKeys.THEME_MODE)
+        val visualStyle = stringPreferencesKey(PreferenceKeys.VISUAL_STYLE)
         val showThinking = booleanPreferencesKey(PreferenceKeys.SHOW_THINKING)
         val showEnded = booleanPreferencesKey(PreferenceKeys.SHOW_ENDED_SESSIONS)
         val pinnedProjects = stringPreferencesKey(PreferenceKeys.PINNED_PROJECTS)
@@ -130,7 +132,7 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) : 
          * written only while a device-wide value waits to be migrated.
          */
         val deviceWide: List<Preferences.Key<*>> = listOf(
-            themeMode, loginVariant, defaultWorkspace, showEnded, confirmBeforeEnd, showThinking, sidebarCollapsed,
+            themeMode, visualStyle, loginVariant, defaultWorkspace, showEnded, confirmBeforeEnd, showThinking, sidebarCollapsed,
             sidebarWidth, inspectorWidth, pinnedProjects, sidebarActiveOnly, sidebarUnreadOnly, sidebarHideAgentRuns,
             sidebarSort, pinnedModels,
         )
@@ -195,6 +197,11 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) : 
     fun themeMode(serverUrl: Flow<String?>): Flow<ThemeMode> = field(serverUrl) { it.themeMode }
 
     suspend fun setThemeMode(origin: String?, mode: ThemeMode) = updatePreferencesFor(origin) { it.copy(themeMode = mode) }
+
+    /** Liquid Glass or the classic flat theme (web `visualStyle`) for the server at [serverUrl]. */
+    fun visualStyle(serverUrl: Flow<String?>): Flow<VisualStyle> = field(serverUrl) { it.visualStyle }
+
+    suspend fun setVisualStyle(origin: String?, style: VisualStyle) = updatePreferencesFor(origin) { it.copy(visualStyle = style) }
 
     fun showThinking(serverUrl: Flow<String?>): Flow<Boolean> = field(serverUrl) { it.showThinking }
 
@@ -340,6 +347,7 @@ class UiPrefs internal constructor(private val store: DataStore<Preferences>) : 
                 return writeServerRecords(prefs, next)
             }
             prefs[Keys.themeMode] = next.themeMode.id
+            prefs[Keys.visualStyle] = next.visualStyle.id
             prefs[Keys.loginVariant] = next.loginVariant.id
             prefs[Keys.defaultWorkspace] = next.defaultWorkspace
             prefs[Keys.showEnded] = next.showEndedSessions

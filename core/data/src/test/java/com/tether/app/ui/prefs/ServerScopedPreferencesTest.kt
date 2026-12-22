@@ -1,6 +1,7 @@
 package com.tether.app.ui.prefs
 
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -141,6 +142,7 @@ class ServerScopedPreferencesTest {
     /** One non-default value in every [ServerPreferences] field. */
     private val edited = ServerPreferences(
         themeMode = ThemeMode.Dark,
+        visualStyle = VisualStyle.Classic,
         loginVariant = LoginVariant.Retro,
         defaultWorkspace = "/srv/work",
         showEndedSessions = false,
@@ -160,6 +162,7 @@ class ServerScopedPreferencesTest {
     /** Each field on its own: written through A's view, A has it, B and the stored model do not. */
     private val oneFieldEach: List<(TetherPreferences) -> TetherPreferences> = listOf(
         { it.copy(themeMode = edited.themeMode) },
+        { it.copy(visualStyle = edited.visualStyle) },
         { it.copy(loginVariant = edited.loginVariant) },
         { it.copy(defaultWorkspace = edited.defaultWorkspace) },
         { it.copy(showEndedSessions = edited.showEndedSessions) },
