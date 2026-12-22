@@ -233,6 +233,19 @@ class ToolMediaVideoBehaviourTest {
         waitFor("a second player") { players.size == 2 }
     }
 
+    /** ta-coik.74: while the viewer's clip loads, a tap on its box stays open; a tap on the stage around it closes. */
+    @Test fun aTapOnTheLoadingVideoDoesNotCloseTheViewerButTheStageAroundItDoes() {
+        show(ClipServer(park = true))
+        rule.onNodeWithContentDescription("View video full size").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("viewer-video-loading").performTouchInput { click(center) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Video viewer").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Video viewer").performTouchInput { click(androidx.compose.ui.geometry.Offset(4f, height - 4f)) }
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithContentDescription("Video viewer").fetchSemanticsNodes().size)
+    }
+
     // --- the phone <-> expanded shell switch rebuilds every row (no activity recreation) ----------------
 
     @Test fun theOpenViewerSurvivesTheTranscriptNotComposingItsRowAtAllAfterTheShellSwitch() {
