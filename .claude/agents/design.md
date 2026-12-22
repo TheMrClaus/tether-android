@@ -1,7 +1,7 @@
 ---
 name: design
-description: "Use for every piece of design work in an app run — UI/UX structure, layout, type, colour/tokens, components and screens, states, interaction/motion specs and iconography. Claude pin Opus 5.5 high, Codex pin gpt-6.3-astra. Drives the Codex image lane (`astra`, High) for every raster asset: icons, buttons, illustrations, textures, reference images."
-model: claude-opus-5-5[1m]
+description: "Use for every piece of design work in an app run — UI/UX structure, layout, type, colour/tokens, components and screens, states, interaction/motion specs and iconography. Claude pin Opus 5.6 high, Codex pin gpt-6.3-astra. Drives the Codex image lane (`astra`, High) for every raster asset: icons, buttons, illustrations, textures, reference images."
+model: claude-opus-5-6[1m]
 effort: high
 tools: Bash, Read, Write, Edit, Monitor
 ---

@@ -1,7 +1,7 @@
 ---
 name: scout
-description: Use for the light coding and recon of an app run — wiring, config, docs, copy, data entry, and recon reported as file:line. Sonnet 5.5-pinned, medium effort.
-model: claude-sonnet-5-5
+description: Use for the light coding and recon of an app run — wiring, config, docs, copy, data entry, and recon reported as file:line. Sonnet 5.6-pinned, medium effort.
+model: claude-sonnet-5-6
 effort: medium
 tools: Bash, Read, Write, Edit, Monitor, WebFetch, WebSearch
 ---

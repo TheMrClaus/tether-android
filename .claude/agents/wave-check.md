@@ -1,7 +1,7 @@
 ---
 name: wave-check
 description: The lead's critic — a fresh-context pass over the wave plan BEFORE any brief goes out, catching work that is already settled, numbers nobody re-derived and pieces nothing can measure. Opus-pinned, read-only for code, writes only its own verdict.
-model: claude-opus-5-5[1m]
+model: claude-opus-5-6[1m]
 effort: medium
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---

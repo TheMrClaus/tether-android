@@ -1,7 +1,7 @@
 ---
 name: builder
-description: Use for the complex coding of an app run — app/API logic, data model and migrations, auth, integrations, build and tooling. Sonnet 5.5-pinned, medium.
-model: claude-sonnet-5-5
+description: Use for the complex coding of an app run — app/API logic, data model and migrations, auth, integrations, build and tooling. Sonnet 5.6-pinned, medium.
+model: claude-sonnet-5-6
 effort: medium
 tools: Bash, Read, Write, Edit, Monitor
 ---

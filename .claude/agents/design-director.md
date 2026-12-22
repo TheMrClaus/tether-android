@@ -1,7 +1,7 @@
 ---
 name: design-director
-description: The run's design judge — rules APPROVE or REJECT against one reference; a REJECT names every BLOCKING finding (bar line, evidence, smallest change), ranked. Opus 5.5-pinned, read-only, never executes.
-model: claude-opus-5-5[1m]
+description: The run's design judge — rules APPROVE or REJECT against one reference; a REJECT names every BLOCKING finding (bar line, evidence, smallest change), ranked. Opus 5.6-pinned, read-only, never executes.
+model: claude-opus-5-6[1m]
 effort: high
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
