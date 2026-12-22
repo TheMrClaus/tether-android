@@ -23,7 +23,7 @@ import com.tether.app.ui.text.MSG_TEXT_TAG
 import com.tether.app.ui.text.SafeText
 
 // R8 (selection-menu.tsx:17-271, chat-view.tsx:4751-4756): "Ask in side chat" for a text selection. Owner 12-22: ONE pill, the OS selection
-// toolbar (Copy, Select all, Ask); the web's separate chip under the selection is intentionally not ported (docs/parity/GAPS.md).
+// toolbar (Copy, Select all, Ask); the web's separate chip under the selection is intentionally not ported (docs/parity/MATRIX.md).
 // Kept out of ChatScreen's body (its flow analysis is at the compiler's limit): the wiring is a field of MessageActions ([SelectionAsk]).
 
 /** chat-view.tsx:4755 / fork-actions.ts FORK_WAIT_TEXT: Ask while the running turn must end first. */
