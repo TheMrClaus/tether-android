@@ -351,6 +351,20 @@ class SelectionAskPlatformToolbarTest {
         assertEquals("Copy first: ${titles()}", "Copy", titles().first())
     }
 
+    /** The row draws a bidi control as ⟨U+202E⟩; Copy on the Ask row puts the source characters back (SafeCopyClipboard). */
+    @Test fun copyOnAnAskRowPutsTheSourceCharactersNotTheDrawnTokens() {
+        val source = "Fix the \u202Eparser\u202C bug now"
+        show(chat = ChatFixtures.fold(*ChatFixtures.turn("t1", source, CODE_REPLY, ChatFixtures.T_IDLE)))
+        select("Fix the")
+        val all = menu().first { it.title.toString() == "Select all" }
+        rule.runOnUiThread { mode()!!.menu.performIdentifierAction(all.itemId, 0) }
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitUntil(20_000) { "Copy" in titles() }
+        pressCopy()
+        // "Select all" takes the row's head too, so the message's line is looked for inside the copied text.
+        assertTrue("the source characters, not the drawn tokens: ${clipboardText()}", source in clipboardText() && "U+202" !in clipboardText())
+    }
+
     @Test fun notOfferedShowsCopyAndNoChip() {
         show(ask = null)
         select("Alpha bravo")
