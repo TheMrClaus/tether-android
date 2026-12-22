@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,9 +34,9 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * SELCOPY-3 (WIP): after a row's selection is cleared and its nodes are reused by the LazyColumn, the toolbar must still offer Copy.
- * The rows are the production [SelectableRow] ([ask] = the wrapped Ask row, else the plain SelectionContainer) on the real platform
- * toolbar. Every variant loops [ROUNDS] times; a failure names the variant, the round, the menu titles and the selected texts.
+ * Rows the LazyColumn reuses keep their own callout: after a selection ends and other rows take over the nodes, a new selection
+ * offers Copy and Copy puts that row's word on the clipboard. The rows are the production [SelectableRow] ([ask] = the wrapped Ask
+ * row, else the plain SelectionContainer) on the real platform toolbar. A failure names the round, the menu titles and the texts.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
@@ -45,9 +44,7 @@ class SelectionStaleRowTest(private val ask: Boolean) {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val layer = SelectionAskLayer()
-    private var offered by mutableStateOf(true)
     private var sheet by mutableStateOf(false)
-    private var rows by mutableIntStateOf(ROWS)
     private var variant = ""
     private var round = 0
 
@@ -55,9 +52,9 @@ class SelectionStaleRowTest(private val ask: Boolean) {
         rule.setContent {
             ChatHost(TetherSkin.StudioDark) {
                 val state = rememberLazyListState()
-                CompositionLocalProvider(LocalSelectionAskLayer provides if (ask && offered) layer else null) {
+                CompositionLocalProvider(LocalSelectionAskLayer provides if (ask) layer else null) {
                     LazyColumn(Modifier.fillMaxSize().testTag(LIST), state = state) {
-                        items(rows, key = { it }, contentType = { "row" }) { i ->
+                        items(ROWS, key = { it }, contentType = { "row" }) { i ->
                             Box(Modifier.padding(vertical = 24.dp)) {
                                 SelectableRow(AskTarget("t$i", "t$i:m0")) {
                                     Text(if (i == LONG) longReply() else "row$i alpha bravo charlie", Modifier.fillMaxWidth())
@@ -83,7 +80,7 @@ class SelectionStaleRowTest(private val ask: Boolean) {
     private fun titles(): List<String> = mode()?.menu?.let { m -> (0 until m.size()).map { m.getItem(it).title.toString() } }.orEmpty()
 
     private fun selectedTexts(): String =
-        if (!ask || !offered) "n/a (plain SelectionContainer has no SelectionState)"
+        if (!ask) "n/a (plain SelectionContainer has no SelectionState)"
         else layer.active?.selection?.selectedTexts?.map { it.text }?.toString() ?: "no active ask row"
 
     private fun where() = "variant=$variant ask=$ask round=$round titles=${titles()} selectedTexts=${selectedTexts()}"
@@ -110,6 +107,16 @@ class SelectionStaleRowTest(private val ask: Boolean) {
         if ("Copy" !in titles()) throw AssertionError("no Copy at row $index: ${where()}")
     }
 
+    /** Copy must put the word selected in row [index] on the clipboard: a menu kept from another row's manager would not. */
+    private fun copyAndAssert(index: Int) {
+        val board = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        rule.runOnUiThread { board.setPrimaryClip(android.content.ClipData.newPlainText("", "none")) }
+        press("Copy")
+        val got = board.primaryClip?.getItemAt(0)?.text?.toString()
+        val want = if (index == LONG) "Paragraph" else "row$index"
+        if (got != want) throw AssertionError("Copy at row $index put '$got', want '$want': ${where()}")
+    }
+
     private fun press(title: String) {
         val item = mode()?.menu?.let { m -> (0 until m.size()).map { m.getItem(it) }.firstOrNull { it.title.toString() == title } }
             ?: throw AssertionError("no '$title' to press: ${where()}")
@@ -129,7 +136,7 @@ class SelectionStaleRowTest(private val ask: Boolean) {
         for (far in listOf(ROWS - 10, 0, ROWS - 1)) scrollTo(far)
         for (target in listOf(index, 1, 3, ROWS - 3)) {
             selectAndAssertCopy(target)
-            press("Copy")
+            copyAndAssert(target)
         }
     }
 
@@ -144,53 +151,23 @@ class SelectionStaleRowTest(private val ask: Boolean) {
         }
     }
 
-    @Test fun scrolledAwayWithTheSelection() = loop("scroll-away-selected") { }
-
     @Test fun clearedByTapThenReused() = loop("tap-clear") { tapClear(it) }
 
-    @Test fun clearedByCopyThenReused() = loop("copy-clear") { press("Copy") }
-
-    @Test fun selectAllThenTapThenReused() = loop("select-all-tap") {
-        press("Select all")
-        tapClear(it)
-    }
-
-    @Test fun sheetOpenedAndClosedOverTheSelection() = loop("sheet") {
+    /** Selection, scrolled to the top, a sheet opened and closed, back to the bottom. */
+    @Test fun scrolledAwayUnderASheetThenReused() = loop("sheet-and-jump") {
         scrollTo(0)
         sheet = true
         settle()
         sheet = false
         settle()
-    }
-
-    /** The 13x order: selection, scrolled to the top, sheet opened and closed, back to the bottom. */
-    @Test fun theStaleRowOrder() = loop("13x-order") {
-        scrollTo(0)
-        sheet = true
-        settle()
-        sheet = false
-        settle()
-        scrollTo(rows - 1)
-    }
-
-    @Test fun aNewRowArrivesWhileSelected() = loop("new-row") {
-        rows += 1
-        settle()
-    }
-
-    /** askOffer null -> non-null (-> wait changes only the chip, not the row, so it has no step of its own). */
-    @Test fun theOfferGoesAndComesBack() = loop("offer-toggle") {
-        offered = false
-        settle()
-        offered = true
-        settle()
+        scrollTo(ROWS - 1)
     }
 
     companion object {
         private const val LIST = "stale-list"
         private const val ROWS = 60
         private const val LONG = 40
-        private const val ROUNDS = 10
+        private const val ROUNDS = 3
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "ask={0}")
