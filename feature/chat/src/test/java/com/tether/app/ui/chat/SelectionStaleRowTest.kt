@@ -14,10 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +39,9 @@ import org.robolectric.annotation.Config
  * Rows the LazyColumn reuses keep their own callout: after a selection ends and other rows take over the nodes, a new selection
  * offers Copy and Copy puts that row's word on the clipboard. The rows are the production [SelectableRow] ([ask] = the wrapped Ask
  * row, else the plain SelectionContainer) on the real platform toolbar. A failure names the round, the menu titles and the texts.
+ *
+ * The v2 compose rule is what makes this bite: its dispatcher queues, as on a device, so the ended toolbar still sees the cleared
+ * selection and foundation's toolbar node caches "Select all" only; the v1 (unconfined) rule ends it at once and hides the fault.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
@@ -161,6 +166,26 @@ class SelectionStaleRowTest(private val ask: Boolean) {
         sheet = false
         settle()
         scrollTo(ROWS - 1)
+    }
+
+    /** The fresh key per reused row must not move what a row saves (a tool card's open state): it survives scrolling away. */
+    @Test fun whatARowSavesSurvivesScrollingAway() {
+        rule.setContent {
+            ChatHost(TetherSkin.StudioDark) {
+                LazyColumn(Modifier.fillMaxSize().testTag(LIST), state = rememberLazyListState()) {
+                    items(ROWS, key = { it }, contentType = { "row" }) { i ->
+                        SelectableRow(if (ask) AskTarget("t$i", "t$i:m0") else null) {
+                            var opened by rememberSaveable { mutableStateOf(false) }
+                            Text("row$i opened=$opened", Modifier.fillMaxWidth().padding(vertical = 24.dp).clickable { opened = true })
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("row2 opened=false").performClick()
+        scrollTo(ROWS - 1)
+        scrollTo(2)
+        rule.onNodeWithText("row2 opened=true").assertExists()
     }
 
     companion object {
