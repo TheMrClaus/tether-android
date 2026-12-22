@@ -205,7 +205,33 @@ class ToolMediaVideoBehaviourTest {
 
     @Test fun aFailedClipUsesItsOneLine() = failedClipSays(ToolMediaResult.Failed(500), MediaCopy.VIDEO_UNAVAILABLE)
 
-    @Test fun aTooLargeClipUsesItsOneLine() = failedClipSays(ToolMediaResult.TooLarge, MediaCopy.VIDEO_TOO_LARGE)
+    /** ta-coik.73: the web has no "too large" state: a source answering TooLarge, or running out of memory, is the plain failure. */
+    @Test fun aTooLargeClipIsUnavailableLikeAnyFailureAndATapTriesAgain() {
+        for (oom in listOf(false, true)) {
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            val source = object : com.tether.app.client.ToolMediaSource {
+                override suspend fun fetch(url: String, maxBytes: Long, sink: java.io.OutputStream): ToolMediaResult {
+                    calls.incrementAndGet()
+                    if (oom) throw OutOfMemoryError("heap")
+                    return ToolMediaResult.TooLarge
+                }
+            }
+            val registry = ToolClipRegistry(
+                source, rule.activity.cacheDir, { ClipFixtures.ORIGIN }, CoroutineScope(Dispatchers.Unconfined),
+                makePlayer = { reader, failed -> StubVideoPlayer(reader, failed).also { players += it } },
+            )
+            val clip = registry.clip(item.src)!!
+            clip.inline.play()
+            waitFor("settled") { clip.currentDownload?.outcome() != null }
+            assertEquals("oom=$oom", MediaVideo.TooLarge, clip.currentDownload?.outcome())
+            registry.releaseAll()
+        }
+        players.clear()
+        failedClipSays(ToolMediaResult.TooLarge, MediaCopy.VIDEO_UNAVAILABLE)
+        rule.onNodeWithText(MediaCopy.VIDEO_UNAVAILABLE).performClick()
+        rule.waitForIdle()
+        waitFor("a second player") { players.size == 2 }
+    }
 
     // --- the phone <-> expanded shell switch rebuilds every row (no activity recreation) ----------------
 

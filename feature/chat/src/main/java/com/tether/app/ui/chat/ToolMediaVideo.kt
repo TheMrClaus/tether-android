@@ -206,7 +206,6 @@ internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
 @Composable
 internal fun VideoUnavailable(kind: MediaVideo, clickable: Modifier, plain: Boolean) = when (kind) {
     MediaVideo.Blocked -> MediaUnavailable(MediaCopy.BLOCKED, clickable, detail = MediaCopy.BLOCKED_DETAIL, icon = TetherIcons.FileVideo2, plain = plain)
-    MediaVideo.TooLarge -> MediaUnavailable(MediaCopy.VIDEO_TOO_LARGE, clickable, icon = TetherIcons.FileVideo2, plain = plain)
     else -> MediaUnavailable(MediaCopy.VIDEO_UNAVAILABLE, clickable, icon = TetherIcons.FileVideo2, plain = plain)
 }
 

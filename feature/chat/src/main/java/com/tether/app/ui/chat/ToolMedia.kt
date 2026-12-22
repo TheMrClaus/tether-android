@@ -125,7 +125,6 @@ internal object MediaCopy {
     const val BLOCKED_DETAIL = "A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/tool-media/ for paired devices."
     const val IMAGE_TOO_LARGE = "Image too large to show"
     const val IMAGE_UNAVAILABLE = "Image unavailable"
-    const val VIDEO_TOO_LARGE = "Video too large to play"
     const val VIDEO_UNAVAILABLE = "Video unavailable"
 }
 
