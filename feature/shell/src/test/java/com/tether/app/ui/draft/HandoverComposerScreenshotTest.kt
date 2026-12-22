@@ -72,7 +72,7 @@ private val SOURCE = AgentSession(
 )
 
 /** The seeded composer for [shot]: what the sheet would show. */
-class HandoverComposerSeed(shot: HandoverComposerShot) {
+class HandoverComposerSeed(private val shot: HandoverComposerShot) {
     private val job = Job()
     val client = DraftTestClient(failOnSend = false).apply {
         serverProtocolVersion.value = 151
