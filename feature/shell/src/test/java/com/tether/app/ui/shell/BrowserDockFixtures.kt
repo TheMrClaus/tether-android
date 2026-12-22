@@ -80,16 +80,17 @@ class DockHarness {
  */
 fun dockSlots(
     h: DockHarness,
-    /** ta-ncrz: the flag the chat reads (default the harness's own; the crossing test reads the shell-level pane control). */
-    isOpen: @Composable () -> Boolean = { h.open },
-    setOpen: (Boolean) -> Unit = { h.open = it },
+    /** ta-ncrz: the pane control the chat reads at its own site (default null: the harness's own flag; the crossing test reads what the shell provides there). */
+    control: @Composable () -> com.tether.app.ui.chat.BrowserPaneControl? = { null },
 ): PhoneShellSlots = PhoneShellSlots(
     drawer = { Box(Modifier.fillMaxSize().testTag(DrawerSlotTag)) },
     chat = {
         val t = LocalTetherTokens.current
         val dock = LocalBrowserDock.current
         val listState = remember { LazyListState() }
-        val open = isOpen()
+        val ctl = control()
+        val open = ctl?.open ?: h.open
+        val setOpen: (Boolean) -> Unit = { v -> if (ctl != null) ctl.open = v else h.open = v }
         SideEffect { h.list = listState }
         Box(Modifier.fillMaxSize().background(t.graphite).testTag(ChatSlotTag)) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(DockChatList)) {

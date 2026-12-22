@@ -89,7 +89,7 @@ class BrowserPaneBehaviourTest {
     /** [ready] = the browser's first `state` frame has arrived (use-browser.ts :216): Fit's re-fit waits for it. */
     private fun show(channel: BrowserChannel = BrowserChannel(opener, "s1"), ready: Boolean = true): BrowserChannel {
         channel.connect()
-        if (ready) opener.sockets.last().listener.onMessage("""{"t":"state"}""")
+        if (ready && opener.sockets.isNotEmpty()) opener.sockets.last().listener.onMessage("""{"t":"state"}""")
         rule.setContent {
             ChatHost(TetherSkin.StudioDark, wellHeight = WellHeightPhone) {
                 BrowserPane(channel, onClose = { closes++ }, modifier = Modifier.fillMaxSize())
@@ -305,9 +305,11 @@ class BrowserPaneBehaviourTest {
         rule.onNodeWithTag(BrowserPaneTags.Fit).performClick()
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(600)
+        socket.sent.clear() // the press itself sends its viewport; the re-fit is what waits for ready
         resizeTo(300.dp)
         assertEquals("connected && !ready: no re-fit", emptyList<String>(), viewportFrames())
         server("""{"t":"state","url":"https://a.test/"}""")
+        socket.sent.clear()
         resizeTo(412.dp)
         assertEquals("ready: the area change re-fits", 1, viewportFrames().size)
     }

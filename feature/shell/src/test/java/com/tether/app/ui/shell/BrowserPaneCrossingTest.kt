@@ -42,9 +42,9 @@ class BrowserPaneCrossingTest {
     private fun show() {
         rule.setContent {
             ProvideBrowserPaneSession("s1") {
-                val control = LocalBrowserPaneControl.current!!
                 session = LocalBrowserPaneSession.current
-                val slots = dockSlots(harness, isOpen = { control.open }, setOpen = { control.open = it })
+                // The chat reads the control at ITS site, under whichever shell is drawn (a shell that re-provides its own would show).
+                val slots = dockSlots(harness, control = { LocalBrowserPaneControl.current })
                 if (wide) ExpandedShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), ExpandedFixtures.idle, slots = slots)
                 else ShellUnderTest(TetherSkin.StudioDark, PhoneShellState(), ShellFixtures.idle, slots = slots)
             }
