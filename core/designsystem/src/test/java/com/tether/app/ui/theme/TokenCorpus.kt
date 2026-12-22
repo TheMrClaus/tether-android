@@ -10,6 +10,9 @@ object TokenCorpus {
     val jsonFile: File = File(
         System.getProperty("tether.designTokensJson") ?: "../../parity-corpus/tokens/design-tokens.json",
     )
+    val classicFile: File = File(
+        System.getProperty("tether.classicTokensJson") ?: "../../parity-corpus/tokens/design-tokens-classic.json",
+    )
     val generatedFile: File = File(
         System.getProperty("tether.generatedTokensKt")
             ?: "src/main/java/com/tether/app/ui/theme/GeneratedTokens.kt",

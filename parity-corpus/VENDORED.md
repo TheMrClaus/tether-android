@@ -63,3 +63,9 @@ then `sync-corpus.sh <clone> - - -`, and every file but this one put back, the #
 `newestLeadsIssue347`, plus that second set's `placeGroupMembers` and `foldHandoverChains` projections); no existing case output changed, every reducer file and
 `reference/events.ts` are byte-identical at `c06d0904`. Its `corpus-manifest.json` entry (bytes, cases, sha256) and `totalBytes` are updated; the manifest's
 `tetherSha`/`protocolVersion` (134f24ae / 192) and the rest of the corpus stay, so `REDUCER_VERSION` and local checkpoints are untouched (the fold did not change).
+
+ta-hcps (classic flat theme): `tokens/design-tokens-classic.json` is not vendored from a worktree. It is made here by
+`node tools/parity/export-classic-tokens.mjs <tether-checkout> v0.2.40` (tag v0.2.40, commit `eaeeb7ee`): the web's own
+exporter parser and cascade with `<html data-visual-style="classic">`. The generator emits it as `StudioClassic` /
+`StudioDarkClassic`, over the same token names as `design-tokens.json`, whose sets it does not touch. A token re-sync
+replaces `design-tokens.json` only.
