@@ -263,6 +263,7 @@ object DraftComposerTags {
     const val Explainer = "draft-handover-explainer"
     const val PiNote = "draft-handover-pi-note"
     const val HandoverCta = "draft-handover-cta"
+    const val HandoverInterrupt = "draft-handover-interrupt"
     const val Blocked = "draft-handover-blocked"
     const val Launching = "draft-launching"
     fun quickPick(path: String) = "draft-quick-pick:$path"
@@ -353,6 +354,8 @@ class DraftSheetInputs(
     val usageFailed: Boolean = false,
     /** The server's providers' labels (ProviderInfo), the strip's names; the built-in table is the fallback. */
     val providerLabels: Map<String, String> = emptyMap(),
+    /** ta-dznd: the handover source has a running turn and the server can "Interrupt and send" (protocol >= 165). */
+    val handoverInterruptOffered: Boolean = false,
 )
 
 /** What the sheet's controls do. */
@@ -370,6 +373,8 @@ class DraftSheetActions(
     val onName: (String) -> Unit = {},
     /** W34: the CTA of handover mode ("Hand over"): one-way, never sent from the name field. */
     val onSubmitHandover: () -> Unit = {},
+    /** ta-dznd: "Interrupt and hand over". */
+    val onSubmitHandoverInterrupt: () -> Unit = {},
     /** ta-xki: an Effort pick (a variant value). */
     val onSelectEffort: (String) -> Unit = {},
     /**
@@ -491,6 +496,7 @@ private fun DraftComposerDialog(
     // needed), and only it; another server or a sign-out starts it afresh.
     val configured by client.configured.collectAsStateWithLifecycle()
     val server by client.serverUrl.collectAsStateWithLifecycle()
+    val projections by client.projections.collectAsStateWithLifecycle()
     val githubOrigin = if (configured) com.tether.app.client.serverOrigin(server) else null
     val github = remember(githubOrigin) { GitHubWorkController(client.githubWork, githubOrigin, scope) }
     androidx.compose.runtime.DisposableEffect(github) { onDispose { github.dispose() } }
@@ -513,10 +519,13 @@ private fun DraftComposerDialog(
         usage = usage(),
         usageFailed = usageFailed(),
         providerLabels = providers.associate { it.id to com.tether.app.client.LabelText.label(it.label) }.filterValues { it.isNotEmpty() },
+        handoverInterruptOffered = com.tether.app.protocol.helpers.QueueWait.steerSupported(serverProtocol) &&
+            draft.handover?.let { projections[it.sourceId]?.activeTurnId } != null,
     )
     val actions = DraftSheetActions(
         onName = composer::setName,
-        onSubmitHandover = { composer.submitHandover() },
+        onSubmitHandover = { vm.submitHandover() },
+        onSubmitHandoverInterrupt = { vm.submitHandover(interrupt = true) },
         onClose = vm::closeDraft,
         onText = composer::setText,
         onModelChip = { if (browser.open) browser.close() else browser.openOn(scopedInputs.entries, draft.key()) },
@@ -1110,7 +1119,13 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
     if (handover != null) {
         // W34 (dc:624-644): no message box, no attach, no Enter hint: the current lead writes the first message.
         Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = t.css.spaceSm)) {
-            HandoverWell(handover, (draft.form["provider"] as? JsStr)?.value.orEmpty().ifEmpty { inputs.options.provider }, narrow, actions.onSubmitHandover)
+            HandoverWell(
+                handover,
+                (draft.form["provider"] as? JsStr)?.value.orEmpty().ifEmpty { inputs.options.provider },
+                narrow,
+                actions.onSubmitHandover,
+                onInterrupt = actions.onSubmitHandoverInterrupt.takeIf { inputs.handoverInterruptOffered && !handover.pending },
+            )
         }
         return
     }
@@ -1412,8 +1427,9 @@ private fun IsolationNote() {
  * an explainer (title, body, Pi's note) over the CTA. Pending: "Handing over..." (disabled). Blocked (the source turned
  * ineligible): the CTA takes the disabled look, does nothing, and stays focusable (the web's aria-disabled).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow: Boolean, onSubmit: () -> Unit) {
+private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow: Boolean, onSubmit: () -> Unit, onInterrupt: (() -> Unit)? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val source = com.tether.app.client.LabelText.label(handover.sourceName)
@@ -1446,7 +1462,7 @@ private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow:
         }
         val cta = if (narrow) Modifier.fillMaxWidth() else Modifier
         val label = if (handover.pending) com.tether.app.client.Handover.PENDING_LABEL else com.tether.app.client.Handover.CTA_LABEL
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        val handOver: @Composable (Modifier) -> Unit = { slot ->
             val key: @Composable (Modifier) -> Unit = { m ->
                 TetherKey(
                     onClick = { if (!handover.pending && !blocked) onSubmit() },
@@ -1462,9 +1478,40 @@ private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow:
             }
             if (blocked && !handover.pending) {
                 // aria-disabled, not disabled: still in the focus and TalkBack order, and it does nothing.
-                Box(cta.focusable().semantics(mergeDescendants = true) { disabled() }) { key(cta) }
+                Box(slot.focusable().semantics(mergeDescendants = true) { disabled() }) { key(slot) }
             } else {
-                key(cta)
+                key(slot)
+            }
+        }
+        if (onInterrupt == null) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { handOver(cta) }
+        } else {
+            // ta-dznd (draft-composer.tsx footer): the secondary action before Hand over, at the end of one row, which
+            // wraps when the two do not fit (a narrow phone, a large font). The phone has no Cancel and keeps this.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+            ) {
+                val interrupt: @Composable (Modifier) -> Unit = { m ->
+                    TetherKey(
+                        onClick = { if (!blocked) onInterrupt() },
+                        classes = KeyClasses.ButtonSecondary,
+                        label = com.tether.app.client.Handover.INTERRUPT_CTA_LABEL,
+                        icon = TetherIcons.Square,
+                        iconSize = 14.dp,
+                        enabled = !blocked,
+                        minHeight = 44.dp,
+                        contentDescription = "${com.tether.app.client.Handover.INTERRUPT_CTA_LABEL}. ${com.tether.app.client.Handover.INTERRUPT_CTA_TITLE}",
+                        modifier = m.testTag(DraftComposerTags.HandoverInterrupt),
+                    )
+                }
+                if (blocked) {
+                    Box(Modifier.focusable().semantics(mergeDescendants = true) { disabled() }) { interrupt(Modifier) }
+                } else {
+                    interrupt(Modifier)
+                }
+                handOver(Modifier)
             }
         }
     }

@@ -48,6 +48,9 @@ import org.robolectric.annotation.Config
  */
 enum class HandoverComposerShot(val id: String, val phone: Boolean, val expanded: Boolean) {
     Default("handover-composer", true, true),
+
+    /** ta-dznd: the source's turn is running, so "Interrupt and hand over" is offered. */
+    Running("handover-composer-running", true, true),
     NameCleared("handover-composer-name-cleared", true, true),
     CodexCustom("handover-composer-codex-custom", true, true),
     Pi("handover-composer-pi", true, false),
@@ -134,12 +137,13 @@ class HandoverComposerSeed(shot: HandoverComposerShot) {
         readiness = if (state.handover != null) "" else readiness,
         options = com.tether.app.client.DraftSessionOptionsModel.of(state),
         v151 = true,
+        handoverInterruptOffered = shot == HandoverComposerShot.Running,
     )
 
     fun close() = job.cancel()
 }
 
-fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin: TetherSkin, phone: Boolean) {
+fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin: TetherSkin, phone: Boolean, suffix: String = if (phone) "phone" else "expanded") {
     mainClock.autoAdvance = false
     val seed = HandoverComposerSeed(shot)
     val layout = if (phone) TetherLayoutClass.Phone else TetherLayoutClass.Expanded
@@ -160,7 +164,7 @@ fun ComposeContentTestRule.snapHandoverComposer(shot: HandoverComposerShot, skin
     }
     mainClock.advanceTimeBy(600)
     waitForIdle()
-    onRoot().captureRoboImage("src/test/screenshots/${shot.id}/${skin.id}-${if (phone) "phone" else "expanded"}.png", roborazziOptions = exact)
+    onRoot().captureRoboImage("src/test/screenshots/${shot.id}/${skin.id}-$suffix.png", roborazziOptions = exact)
     seed.close()
 }
 
@@ -189,5 +193,26 @@ class HandoverComposerExpandedScreenshotTest(private val shot: HandoverComposerS
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> = HandoverComposerShot.entries.filter { it.expanded }.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+    }
+}
+
+/** ta-dznd: the sheet idle and with a turn running at the web captures' own phone size (390x844), and at 360. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class HandoverComposerNarrowScreenshotTest(private val shot: HandoverComposerShot, private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-420dpi")
+    fun at390() = rule.snapHandoverComposer(shot, skin, phone = true, suffix = "phone390")
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun at360() = rule.snapHandoverComposer(shot, skin, phone = true, suffix = "phone360")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = listOf(HandoverComposerShot.Default, HandoverComposerShot.Running)
+            .flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }

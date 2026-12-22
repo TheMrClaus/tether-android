@@ -266,6 +266,9 @@ object Handover {
     const val EXPLAINER_TITLE = "This session writes the first message"
     const val PI_NOTE = "Pi can't hand over yet, so the new session won't be able to pass the run on."
     const val CTA_LABEL = "Hand over"
+    /** ta-dznd (lib/handover-ui.ts HANDOVER_INTERRUPT_CTA_LABEL / _TITLE): the sheet's second action while the source's turn runs. */
+    const val INTERRUPT_CTA_LABEL = "Interrupt and hand over"
+    const val INTERRUPT_CTA_TITLE = "Stop the running turn now, as Stop does, and hand over next with these settings"
     const val PENDING_LABEL = "Handing over\u2026"
     const val NAME_FIELD_LABEL = "Session name"
     const val NAME_PLACEHOLDER = "Leave empty to name it automatically"
