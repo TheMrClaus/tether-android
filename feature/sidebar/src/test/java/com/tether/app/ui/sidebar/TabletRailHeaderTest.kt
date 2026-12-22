@@ -3,7 +3,10 @@ package com.tether.app.ui.sidebar
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -66,6 +69,19 @@ class TabletRailHeaderTest {
         val bandMid = band.positionInRoot.y + band.size.height / 2f
         val dotMid = dot.positionInRoot.y + dot.size.height / 2f
         assertEquals("the dot is centred on the header band", bandMid, dotMid, 1f)
+    }
+
+    /** The web draws no dot and no toggle gap unless the workspace is waiting or active (session-sidebar.tsx:1511-1516): an idle-only one keeps the 0.5rem count-to-cap gap. */
+    @Test fun anIdleOnlyWorkspaceDrawsNoDotAndNoEmptyGap() {
+        val idle = (1..12).map { SidebarFixtures.live("i$it", "Session $it", cwd = ATLAS, ago = 100L + it) }
+        rule.setContent { SidebarUnderTest(TetherSkin.StudioDark, SidebarFixtures.state(idle, pinned = listOf(ATLAS), current = ATLAS), TetherLayoutClass.Expanded, SidebarUiSeed(), SidebarActions(), railWidth = 272.dp) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).performMouseInput { moveTo(center) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(SidebarTags.railDot(ATLAS), useUnmergedTree = true).assertCountEquals(0)
+        val count = rule.onNodeWithTag(SidebarTags.workspaceCount(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        val cap = rule.onNodeWithTag(SidebarTags.workspaceDigit(ATLAS), useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals("the cap sits 0.5rem after the count, no empty dot slot", count.positionInRoot.x + count.size.width + 8f, cap.positionInRoot.x, 0.5f)
     }
 
     @Test fun theDotIsNotOnTheTileCorner() {

@@ -1323,13 +1323,14 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
     }
 }
 
-/** The workspace's activity dot: waiting (violet, pinging), active (running) or, from a saved list, a faint one. */
+/** The workspace's activity dot: waiting (amber, pinging), active (running) or, from a saved list, a faint one. Idle draws nothing, and no gap (the web's dot and its toggle gap exist only while waiting or active, session-sidebar.tsx:1511-1516). */
 @Composable
 private fun BlockActivityDot(block: BlockView, offline: Boolean, withGap: Boolean, dot: Float = 0.5f, tag: String? = null) {
     val tagged = if (tag != null) Modifier.testTag(tag) else Modifier
     val t = LocalTetherTokens.current
     val reduced = LocalReducedMotion.current
     val a = block.activity ?: return
+    if (a.waiting <= 0 && a.active <= 0) return
     if (withGap) Spacer(Modifier.width(8.dp))
     if (offline && (a.waiting > 0 || a.active > 0)) {
         StatusDot(t.faint, size = dot.rem, modifier = Modifier.testTag(tag ?: SidebarTags.blockDot(block.workspace)))
