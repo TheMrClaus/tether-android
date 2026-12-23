@@ -3,11 +3,11 @@ package com.tether.app.ui.draft
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.IntSize
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.tether.app.protocol.model.AgentSession
@@ -95,7 +95,8 @@ class HandoverInterruptSheetTest {
 
     @Test fun thePressSendsTheRequestHidesItselfWhilePendingAndStopsTheTurnOnceTheRowWaits() {
         openSheet(turnRunning = true)
-        rule.onNodeWithTag(DraftComposerTags.HandoverInterrupt).performScrollTo().performClick()
+        // The key is in the sheet's fixed foot (nothing to scroll): it must be on screen as the sheet opens.
+        rule.onNodeWithTag(DraftComposerTags.HandoverInterrupt).assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals(listOf("s1"), client.handoverRequests.map { it.first })
         assertEquals(false, exists(DraftComposerTags.HandoverInterrupt))
