@@ -90,6 +90,7 @@ class WorkspaceHeaderRowTest(
                 Box(Modifier.width((width - 272).dp)) {
                     WorkspaceHeader(
                         session = session,
+                        workspaceName = "th-plain",
                         telemetryOpen = false,
                         linksOpen = false,
                         onToggleTelemetry = {},
@@ -205,9 +206,9 @@ class WorkspaceHeaderRowTest(
         val dialLeft = clusterLeft()
         assertEquals("cluster left = the web's max(316, contentR - clusterW)", expectedClusterLeft(), dialLeft, 0.5f)
         if (fontScale == 1.0f) {
-            // ta-p6q7: End session left the bar, so the cluster is the End-less one; its left per cell is pinned to this geometry (dial on where it clears the floor).
+            // ta-p6q7: End session left the bar, so the cluster is the End-less one; its left per cell is pinned to this geometry (dial on where it clears the floor; GH #327: off at 768 and 772 waiting).
             val compactClusterLeft = mapOf(
-                "768/waiting" to 480f, "772/waiting" to 484f, "780/waiting" to 492f, "800/waiting" to 512f, "768/ready" to 480f, "772/ready" to 484f, "780/ready" to 492f, "800/ready" to 512f,
+                "768/waiting" to 581f, "772/waiting" to 585f, "780/waiting" to 492f, "800/waiting" to 512f, "768/ready" to 480f, "772/ready" to 484f, "780/ready" to 492f, "800/ready" to 512f,
             ).getValue("$w/$status")
             assertEquals("cluster left at 1.0x", compactClusterLeft, dialLeft, 0.5f)
         }
@@ -229,6 +230,7 @@ class WorkspaceHeaderRowTest(
     @Test fun thePillAndTheBadgeKeepTheirSizeAndTheClusterItsWidth() {
         show(withBadge = true)
         val (step, dialOnBar) = stateAt(withBadge = true)
+        assertEquals("the step with the badge is the hard-coded one", step, observedStep())
         val yielded = buildList {
             if (!dialOnBar) add(ShellTags.Dial)
             if (step >= HeaderFit.STEP_PIN_IN_MENU) add(ShellTags.PinKey)
@@ -271,26 +273,25 @@ class WorkspaceHeaderRowTest(
         assertEquals("the dial is on the bar exactly as the hard-coded state says", stateAt().second, keys.any { it.first == "dial" })
     }
 
-    @Test fun theTitleIsTheOnlyThingThatGivesWay() {
+    /** The drawn text box of [tag] in the harness and in the reference header (0 wide where the name is not drawn). */
+    private fun textWidths(tag: String): Pair<Float, Float> {
+        val all = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        return (all.firstOrNull { it.top < refTop }?.width ?: 0f) to all.first { it.top >= refTop }.width
+    }
+
+    /** GH #327 (studio.css:1966-1986): the session name shrinks first, to nothing, and only then the workspace name. */
+    @Test fun theSessionNameGivesWayFirstAndThenTheWorkspaceName() {
         show()
-        val titles = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes()
-        assertEquals("both headers have a title", 2, titles.size)
-        val mine = titles.minBy { it.boundsInRoot.top }
+        val (session, sessionNatural) = textWidths(HeaderTitleTextTag)
+        val (workspace, workspaceNatural) = textWidths(HeaderWorkspaceTextTag)
+        val refWorkspace = rule.onAllNodesWithTag(HeaderWorkspaceTextTag, useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
+        val refSession = rule.onAllNodesWithTag(HeaderTitleTextTag, useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
+        val sepSpan = refSession.left - refWorkspace.right
         val kids = 6f + 23.96f + 12f + here(ShellTags.StatusPill).width
-        val avail = maxOf(0f, clusterLeft() - 16f - 300f - kids)
-        val natural = titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width
-        // Exact: the title takes what the cluster leaves, up to its own width (0 at 768-800 at 1.0x).
-        assertEquals("title width = max(0, clusterLeft - 16 - 300 - kids) capped at its natural width", minOf(natural, avail), mine.boundsInRoot.width, 0.5f)
-        // W9-H0: the title is back at 1.0x, exactly the printed width (ta-p6q7: re-pinned to the End-less cluster; every title >= its 27 dp minimum).
-        if (fontScale == 1.0f) {
-            val printed = mapOf(
-                "768/waiting" to 42f, "772/waiting" to 46f, "780/waiting" to 54f, "800/waiting" to 74f, "768/ready" to 64f, "772/ready" to 68f, "780/ready" to 76f, "800/ready" to 96f,
-            ).getValue("$w/$status")
-            assertEquals("title width at 1.0x (the print)", printed, mine.boundsInRoot.width, 0.5f)
-            assertTrue("title width >= its 27 dp minimum at 1.0x (Atkinson)", mine.boundsInRoot.width >= 27f - 0.5f)
-        }
-        // The reference header is wide enough for the whole name.
-        assertTrue("title at 1280 has its width", titles.maxBy { it.boundsInRoot.top }.boundsInRoot.width > 40f)
+        val names = maxOf(0f, clusterLeft() - 16f - 300f - kids) - sepSpan
+        assertEquals("the workspace name takes what the row has, up to its own width", minOf(workspaceNatural, names), workspace, 1f)
+        assertEquals("the session name takes only what the workspace leaves, down to 0", minOf(sessionNatural, maxOf(0f, names - workspaceNatural)), session, 1f)
+        assertTrue("both names are whole at 1280", sessionNatural > 80f && workspaceNatural > 50f)
     }
 
     @Test fun theDialsPlateCoversThePencilWhereTheyOverlap() {
@@ -342,42 +343,43 @@ class WorkspaceHeaderRowTest(
     }
 
     companion object {
-        // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured.
+        // Hard-coded (step, dialOnBar) per "width/scale/status" at the 272 rail, no badge (see [stateAt]), measured with "th-plain /"
+        // before the session name (GH #327: the floor holds the workspace's "t…" and its "/", 48 dp at 1.0, not the session's "A…", 27 dp).
         private val NO_BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
             "768/1.0/ready" to (0 to true),
-            "768/1.0/waiting" to (0 to true),
+            "768/1.0/waiting" to (0 to false),
             "772/1.0/ready" to (0 to true),
-            "772/1.0/waiting" to (0 to true),
+            "772/1.0/waiting" to (0 to false),
             "780/1.0/ready" to (0 to true),
             "780/1.0/waiting" to (0 to true),
             "800/1.0/ready" to (0 to true),
             "800/1.0/waiting" to (0 to true),
-            "768/1.3/ready" to (0 to true),
+            "768/1.3/ready" to (0 to false),
             "768/1.3/waiting" to (0 to false),
-            "772/1.3/ready" to (0 to true),
+            "772/1.3/ready" to (0 to false),
             "772/1.3/waiting" to (0 to false),
-            "780/1.3/ready" to (0 to true),
+            "780/1.3/ready" to (0 to false),
             "780/1.3/waiting" to (0 to false),
             "800/1.3/ready" to (0 to true),
-            "800/1.3/waiting" to (0 to true),
+            "800/1.3/waiting" to (0 to false),
             "768/2.0/ready" to (0 to false),
-            "768/2.0/waiting" to (0 to false),
+            "768/2.0/waiting" to (1 to false),
             "772/2.0/ready" to (0 to false),
-            "772/2.0/waiting" to (0 to false),
+            "772/2.0/waiting" to (1 to false),
             "780/2.0/ready" to (0 to false),
-            "780/2.0/waiting" to (0 to false),
+            "780/2.0/waiting" to (1 to false),
             "800/2.0/ready" to (0 to false),
             "800/2.0/waiting" to (0 to false),
         )
 
         // With the badge ("DeepSeek peak"), the 272 rail: (step, dialOnBar) per "width/scale/status". The dial is off in every cell.
         private val BADGE_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
-            "768/1.0/ready" to (0 to false),
-            "768/1.0/waiting" to (1 to false),
-            "772/1.0/ready" to (0 to false),
-            "772/1.0/waiting" to (1 to false),
+            "768/1.0/ready" to (1 to false),
+            "768/1.0/waiting" to (2 to false),
+            "772/1.0/ready" to (1 to false),
+            "772/1.0/waiting" to (2 to false),
             "780/1.0/ready" to (0 to false),
-            "780/1.0/waiting" to (0 to false),
+            "780/1.0/waiting" to (2 to false),
             "800/1.0/ready" to (0 to false),
             "800/1.0/waiting" to (0 to false),
             "768/1.3/ready" to (2 to false),
@@ -386,7 +388,7 @@ class WorkspaceHeaderRowTest(
             "772/1.3/waiting" to (2 to false),
             "780/1.3/ready" to (2 to false),
             "780/1.3/waiting" to (2 to false),
-            "800/1.3/ready" to (1 to false),
+            "800/1.3/ready" to (2 to false),
             "800/1.3/waiting" to (2 to false),
             "768/2.0/ready" to (2 to false),
             "768/2.0/waiting" to (2 to false),
@@ -422,6 +424,7 @@ class WorkspaceHeaderFoldableRowTest {
                             Box(Modifier.width(628.dp)) {
                                 WorkspaceHeader(
                                     session = ExpandedFixtures.idle,
+                                    workspaceName = "parity-app",
                                     telemetryOpen = false, linksOpen = false, onToggleTelemetry = {}, onToggleLinks = {},
                                     actions = WorkspaceHeaderActions({}, {}, {}, {}, {}),
                                     gauge = expandedSlots().gauge, expanded = true, dial = expandedSlots().dial,
@@ -468,6 +471,7 @@ class WorkspaceHeaderCompactGeometryTest(
                             ) {
                                 WorkspaceHeader(
                                     session = session,
+                                    workspaceName = "th-plain",
                                     telemetryOpen = false,
                                     linksOpen = false,
                                     onToggleTelemetry = {},

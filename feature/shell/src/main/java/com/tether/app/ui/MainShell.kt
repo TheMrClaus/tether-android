@@ -175,6 +175,19 @@ internal fun resolvedWorkspaceLabel(
     ?.let(Format::projectName)
     ?: "Workspace"
 
+/** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its cwd (the kept ones, then the current one), else the cwd itself. */
+internal fun sessionWorkspaceName(
+    cwd: String,
+    picked: String?,
+    settings: com.tether.app.protocol.ServerMessage.ServerSettings?,
+    preferences: com.tether.app.ui.prefs.TetherPreferences,
+    workspaceRoot: String?,
+): String {
+    val current = com.tether.app.ui.sidebar.SidebarController.resolveCurrentWorkspace(picked, preferences, workspaceRoot)
+    val listed = com.tether.app.ui.sidebar.SidebarModel.sidebarWorkspaces(com.tether.app.ui.sidebar.SidebarController.pinnedWorkspacesOf(settings, preferences), current)
+    return Format.projectName(com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(cwd, listed) ?: cwd)
+}
+
 /** How long a copy control reads "Copied" (dashboard.tsx:1202, 1221, 1233). */
 private const val CopiedFeedbackMs = 1_500L
 // L8b: how long a remembered Office waits for the server protocol before it falls through (judge #4).
@@ -242,6 +255,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val workspacePreferences by remember(prefs, vm.client) { prefs.preferencesFor(vm.client.serverUrl) }
         .collectAsStateWithLifecycle(initialValue = com.tether.app.ui.prefs.TetherPreferences.Default)
     val workspaceLabel = resolvedWorkspaceLabel(pickedWorkspace, workspacePreferences, workspaceRoot)
+    val serverSettings by vm.client.serverSettings.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
     val unseenWarnings by vm.unseenWarnings.collectAsStateWithLifecycle()
     // ta-abm (dashboard.tsx:345): Send pressed, the create in flight — the sheet gives way to the
@@ -1018,6 +1032,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onStartSession = vm::openDraft,
                 current = current,
                 showRail = showRail,
+                sessionWorkspace = { open -> sessionWorkspaceName(open.cwd, pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) },
             )
         } else {
             PhoneShell(
