@@ -44,8 +44,8 @@ class TranscriptCanvasTest(private val skin: TetherSkin, private val style: Visu
         else -> Color(0xFF07080B)
     }
 
-    /** The canvas pixel at the left edge, half way down the transcript's region. */
-    private fun canvasOf(folded: ChatFixtures.Folded, side: Boolean = false): String {
+    /** The pixel at the left edge, [y] down: by default half way down the transcript's region; [BELOW_THE_WELL] is under the composer's well. */
+    private fun canvasOf(folded: ChatFixtures.Folded, side: Boolean = false, y: Int = 300): String {
         val session = chatSession("s1", historyId = null)
         val client = ChatTestClient().also { it.show(session, folded) }
         val vm = TetherViewModel(client)
@@ -62,7 +62,7 @@ class TranscriptCanvasTest(private val skin: TetherSkin, private val style: Visu
         }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.waitForIdle()
-        return hex(rule.onNodeWithTag("host").captureToImage().asAndroidBitmap().getPixel(2, 300))
+        return hex(rule.onNodeWithTag("host").captureToImage().asAndroidBitmap().getPixel(2, y))
     }
 
     private fun hex(argb: Int) = "%08X".format(argb)
@@ -75,7 +75,17 @@ class TranscriptCanvasTest(private val skin: TetherSkin, private val style: Visu
 
     @Test fun theSideChatSitsOnThePanel() = assertEquals(hex(tokensFor(skin, style).css.bgPanel.toArgb()), canvasOf(conversation, side = true))
 
+    /** liquid-glass.css:310: `.chat-composer` is transparent in glass, so the canvas runs on beside and under the well; classic paints `--graphite`. */
+    private fun strip(canvas: Color) = hex((if (style == VisualStyle.Classic) tokensFor(skin, style).graphite else canvas).toArgb())
+
+    @Test fun theComposersStripIsTheCanvasInGlass() = assertEquals(strip(web), canvasOf(conversation, y = BELOW_THE_WELL))
+
+    @Test fun theSideChatsStripIsThePanelInGlass() =
+        assertEquals(strip(tokensFor(skin, style).css.bgPanel), canvasOf(conversation, side = true, y = BELOW_THE_WELL))
+
     companion object {
+        private const val BELOW_THE_WELL = 842
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
         fun looks(): List<Array<Any>> = TetherSkin.entries.flatMap { s -> VisualStyle.entries.map { arrayOf<Any>(s, it) } }

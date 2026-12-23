@@ -1115,7 +1115,7 @@ fun Composer(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth().background(t.graphite)) {
+    Column(modifier = modifier.fillMaxWidth().background(composerStripColor(t, sideChat != null))) {
         // `.chat-composer { border-top: 1px solid var(--line-strong); box-shadow: inset 0 1px 0
         // var(--seam-lip) }`; Studio's deck has no border (studio.css:383).
         BoxWithConstraints(Modifier.fillMaxWidth()) {

@@ -100,6 +100,7 @@ import com.tether.app.ui.components.tetherWell
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.liquidGlassSurface
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -282,6 +283,16 @@ internal val COMPOSER_TOOLBAR_SIDE = 10.4.dp
  */
 internal fun composerToolbarContentWidth(well: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
     well - COMPOSER_WELL_BORDER * 2 - COMPOSER_TOOLBAR_SIDE * 2
+
+/**
+ * What lies behind the composer. Classic paints the strip `--graphite` (studio.css:571). In Liquid Glass `.chat-composer` is transparent
+ * (liquid-glass.css:310), so the transcript's canvas runs on to the bottom edge: `--ti-transcript`, or the side chat's `--bg-panel`.
+ */
+internal fun composerStripColor(t: TetherTokens, sideChat: Boolean): Color = when {
+    t.style == VisualStyle.Classic -> t.graphite
+    sideChat -> t.css.bgPanel
+    else -> chatWellColor(t)
+}
 
 /**
  * `.chat-composer-well`: ONE recessed well holding the text field on top and the key bank
