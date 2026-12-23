@@ -447,14 +447,7 @@ fun ChatScreen(
         // ta-4vun / ta-lz64 (the web at tether 29537e0, L1 spec section 4): the transcript's box cannot be shorter than its own
         // vertical padding (`.chat-scroll`, 2rem x 2 on the desktop, 1.5rem x 2 on the phone), so where its region shrinks
         // below that it overflows the region downward, painted over the composer's static top strip and under the well.
-        val sessionPromptList = remember(composerTree, session?.id) { session?.let { sessionPrompts(composerTree, it.id) }.orEmpty() }
-        // A closed prompt's typed text goes. Only a projection that is there says which prompts are open.
-        LaunchedEffect(session?.id, sessionPromptList, composerTree == null) {
-            val id = session?.id
-            if (id != null && composerTree != null) cardStates.openDialogs(id, sessionPromptList.mapTo(HashSet()) { it.contentFp })
-        }
-        // A "Review request" for a prompt in the strip is landed by the strip, not by the transcript.
-        val transcriptReview = reviewFocus?.takeIf { id -> sessionPromptList.none { it.requestId == id } }
+        val prompts = rememberSessionPrompts(session, composerTree, cardStates, reviewFocus)
         val transcriptShown = session != null && projection != null && chatHasHistory(projection, tree) && activeRun == null
         val spacingNow = transcriptSpacing(t, com.tether.app.ui.components.currentLayoutClass() == com.tether.app.ui.components.TetherLayoutClass.Phone)
         TranscriptOverComposer(
@@ -509,7 +502,7 @@ fun ChatScreen(
                     showApprovals = showApprovals,
                     focus = runFocus,
                     onFocusShown = { runFocus = null },
-                    reviewFocus = transcriptReview,
+                    reviewFocus = prompts.transcriptReview,
                     onReviewShown = onReviewShown,
                 ) }
 
@@ -546,7 +539,7 @@ fun ChatScreen(
                     richOpencode = isRichOpencodeSession(session.provider, session.engineGeneration),
                     sends = sends,
                     wellBackground = false,
-                    reviewFocus = transcriptReview,
+                    reviewFocus = prompts.transcriptReview,
                     onReviewShown = onReviewShown,
                     handedOffFrom = session.handedOffFrom,
                     handoffPeer = handoffSource,
@@ -562,9 +555,7 @@ fun ChatScreen(
             }
             },
             composer = {
-            Column {
-            // v194: a Pi extension's prompts, above the composer (they shrink before the composer is pushed out).
-            ExtensionPromptStrip(sessionPromptList, consent, reviewFocus, onReviewShown, Modifier.weight(1f, fill = false))
+            ExtensionPromptHost(prompts, consent, reviewFocus, onReviewShown) {
             // The composer deck draws its own top seam (`.chat-composer` border-top + lip, T7.1).
             Composer(
                 modifier = composerModifier,
