@@ -944,7 +944,16 @@ private fun StudioLogin(ui: LoginUi) {
                 Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()),
             ) {
                 // `@media (max-width: 700px)`: `.brandPanel { padding: 28px }`, `.formPanel { padding: 38px 28px 26px }`.
-                StudioBrandPanel(Modifier.fillMaxWidth().background(StudioLoginColors.Rail).drawBehind { drawRect(hairline, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }.padding(28.dp), compact = true)
+                // Its hairline: under it in Liquid Glass (:124), down its right edge in classic, whose rule outranks the media query (:140).
+                val sideRule = t.style == com.tether.app.ui.theme.VisualStyle.Classic
+                StudioBrandPanel(
+                    Modifier.fillMaxWidth().background(StudioLoginColors.Rail).drawBehind {
+                        val px = 1.dp.toPx()
+                        if (sideRule) drawRect(hairline, Offset(size.width - px, 0f), Size(px, size.height))
+                        else drawRect(hairline, Offset(0f, size.height - px), Size(size.width, px))
+                    }.padding(28.dp),
+                    compact = true,
+                )
                 // `.formPanel { align-items: center }` (studio-login.module.css:59, kept at most 700px):
                 // the 380px `.formContent` and the static `.formFooter` below it are centred across the panel.
                 Column(

@@ -290,8 +290,8 @@ object PhoneLook {
     /** The 3 dp selected bar. */
     val SelectedBar = 3.dp
 
-    /** The card's corner radius; its fill is `graphiteRaised`. */
-    val CardRadius = 12.dp
+    /** The card's corner, `--r-md` (studio.css:1894); its fill is `--bg-panel`. */
+    val CardRadius = 8.dp
 
     /** Added to [PhoneDrawer.Edge] so content sits 12 dp from the panel's edge. */
     val InnerGutter = 4.dp
@@ -1007,7 +1007,7 @@ private fun WorkspaceBlock(
 }
 
 /**
- * Vector m02: a top-level session's CARD: one face (`--bg-panel`), radius 12, a 1 dp `--border` hairline; the current one carries a 1 dp
+ * Vector m02: a top-level session's CARD: one face (`--bg-panel`), radius 8, a 1 dp `--border` hairline; the current one carries a 1 dp
  * accent outline instead (no start bar). The accent clears 3:1 against the drawer's own face in both lightings (UnitCardContrastTest).
  */
 @Composable
