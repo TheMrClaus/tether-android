@@ -155,17 +155,17 @@ private fun engineKeyEdge(t: com.tether.app.ui.theme.TetherTokens) = if (t.skin.
 /**
  * `.settings-toggle.engine-toggle` (settings-dialog.tsx:2750-2764; globals.css:3306-3310, 3430): `role="switch"` named "<engine> enabled",
  * a visible "Enabled" label (0.72rem / 630) left of the switch, the browser button's face and 1px edge, min-height 44, padding 0.35rem,
- * space-between at full width; disabled at 0.45 when the environment sets the engines or a needed home is missing.
+ * space-between at full width; [bareLabel] is the providers page's form (`.enableToggle`: no face or edge, its own word); disabled at 0.45 when the environment sets the engines or a needed home is missing.
  */
 @Composable
-internal fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boolean, latest: ServerSettingsBinding, modifier: Modifier, full: Boolean = false) {
+internal fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boolean, latest: ServerSettingsBinding, modifier: Modifier, full: Boolean = false, bareLabel: String? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
         modifier
             .testTag(EngineTags.switch(engine))
             .alpha(if (switchable) 1f else 0.45f)
-            .cssSurface(RoundedCornerShape(4.dp), engineKeyFace(t), CssBorder(1.dp, engineKeyEdge(t)), emptyList())
+            .then(if (bareLabel != null) Modifier else Modifier.cssSurface(RoundedCornerShape(4.dp), engineKeyFace(t), CssBorder(1.dp, engineKeyEdge(t)), emptyList()))
             .toggleable(
                 value = on,
                 enabled = switchable,
@@ -179,12 +179,12 @@ internal fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boole
             )
             .semantics { contentDescription = EngineRows.switchLabel(engine) }
             .sizeIn(minHeight = 44.dp)
-            .padding(5.6.dp),
+            .padding(horizontal = if (bareLabel != null) 4.dp else 5.6.dp, vertical = if (bareLabel != null) 0.dp else 5.6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            ENGINE_TOGGLE_LABEL,
+            bareLabel ?: ENGINE_TOGGLE_LABEL,
             color = t.ink,
             style = settingsText(type.ui, 11.5f, 630),
             modifier = Modifier.testTag("engine-toggle-label"),

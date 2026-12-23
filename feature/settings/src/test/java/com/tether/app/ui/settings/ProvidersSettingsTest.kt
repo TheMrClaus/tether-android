@@ -88,6 +88,13 @@ private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : Provide
         SecurityResult.Ok(start, ORIGIN, null)
     override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> =
         SecurityResult.Ok(poll, ORIGIN, null)
+    var logouts = 0
+    var hangAdd = false
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> =
+        SecurityResult.Ok(ProviderCliActionAck(true, null), ORIGIN, null).also { logouts++ }
+    override suspend fun addAccount(
+        origin: String, provider: String, label: String, authKind: String, apiKey: String?, apiKeyEnvVar: String?, subProvider: String?,
+    ) = if (hangAdd) awaitCancellation() else ProviderCliSource.Unavailable.addAccount(origin, provider, label, authKind, apiKey, apiKeyEnvVar, subProvider)
     override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> =
         SecurityResult.Ok(ProviderCliActionAck(false, "Bad code."), ORIGIN, null)
 }
@@ -100,6 +107,16 @@ private fun controllerFor(source: ProviderCliSource) =
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProvidersLoginControllerTest {
     private val source = ok(overviewOf(accounts = account()))
+
+    @Test fun anInstallScansTheHost() = runTest {
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        var scans = 0
+        c.onHostChanged = { scans++ }
+        c.installOrUpdate("codex", "install")
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertTrue(scans >= 1)
+    }
 
     @Test fun aDoublePressSendsOneInstall() = runTest {
         val c = ProviderCliController(source, ORIGIN, backgroundScope)
@@ -298,6 +315,67 @@ class ProvidersSettingsSectionTest {
         assertFalse(text.contains('\u202E'))
     }
 
+    private fun key(label: String) = rule.onNode(androidx.compose.ui.test.hasText(label) and androidx.compose.ui.test.hasClickAction())
+
+    @Test fun signOutAsksFirstAndNamesTheAccount() {
+        val source = ok(overviewOf(accounts = account()))
+        show(source)
+        key("Sign out").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0, source.logouts)
+        assertEquals(1, countText("Sign out of Work (Codex CLI), folder the host default?"))
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, source.logouts)
+        assertEquals(0, count(ProviderCliTags.ConfirmSignOut))
+    }
+
+    @Test fun aGeminiWithoutAProfileNeedsSetup() {
+        val setup = { extra: String -> overviewOf(id = "gemini", extra = ""","statusLabel":"Installed"$extra""") }
+        assertTrue(needsSetup(setup(""","enabled":false""").providers.single()))
+        assertFalse(needsSetup(setup(""","enabled":true""").providers.single()))
+        assertFalse(needsSetup(setup(""","enabled":false,"updatable":true""").providers.single()))
+        show(ok(setup(""","enabled":false""")), provider = "gemini")
+        assertEquals(1, countText("Needs setup"))
+        assertEquals(1, countText("Tether runs Gemini through a profile"))
+    }
+
+    @Test fun removeWaitsForTheAccountRequestInFlight() {
+        val source = ok(overviewOf(accounts = account()))
+        val c = show(source)
+        rule.onNode(hasContentDescription("Remove Work")).assert(androidx.compose.ui.test.isEnabled())
+        source.hangAdd = true
+        rule.runOnUiThread { c.addAccount("codex", "x", "api-key", "k") }
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("Remove Work")).assertIsNotEnabled()
+    }
+
+    @Test fun theSearchTextIsKeptWhileAProviderIsOpen() {
+        show(ok(overviewOf()), provider = null)
+        rule.onNode(hasContentDescription("Search providers")).performScrollTo().performTextInput("zzz")
+        rule.runOnUiThread { selected = "codex" }
+        rule.waitForIdle()
+        rule.runOnUiThread { selected = null }
+        rule.waitForIdle()
+        assertEquals(1, countText("No installed providers match \"zzz\"."))
+    }
+
+    @Test fun accountKeysWrapInsideThePhone() {
+        show(ok(overviewOf(accounts = account())))
+        val window = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().first().boundsInRoot.width
+        listOf(rule.onNode(hasContentDescription("Remove Work")), key("Sign out")).forEach {
+            assertTrue(it.fetchSemanticsNode().boundsInRoot.right <= window)
+            assertTrue(it.getBoundsInRoot().run { bottom - top } >= 44.dp)
+        }
+    }
+
+    @Test fun theSectionTitlesAreHeadings() {
+        show(ok(overviewOf()))
+        listOf("Codex CLI", "CLI & updates", "Accounts").forEach {
+            rule.onNode(androidx.compose.ui.test.hasText(it) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        }
+    }
+
     @Test fun theVersionCheckNoteIsOnScreen() {
         show(ok(overviewOf(extra = ""","checkError":"registry timed out"""")))
         assertEquals(1, countText("Version check note: registry timed out"))
@@ -430,6 +508,13 @@ class ProvidersSettingsFrameTest {
         val atClose = source.reads
         Thread.sleep(4_000)
         assertEquals(atClose, source.reads)
+    }
+
+    @Test fun aTabletsProviderPageHasItsOwnBackKey() {
+        show(ok(overviewOf()), "codex")
+        compose.onNodeWithTag(ProviderCliTags.Back).performClick()
+        compose.waitForIdle()
+        assertEquals(1, count(ProviderCliTags.List))
     }
 
     @Test fun backOnATabletReturnsToTheProviderList() {

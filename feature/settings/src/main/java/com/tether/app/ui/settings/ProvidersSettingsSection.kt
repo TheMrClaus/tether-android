@@ -27,7 +27,6 @@ import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -63,13 +61,43 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import com.tether.app.ui.components.TetherSelect
+import com.tether.app.ui.components.TetherSelectOption
+import com.tether.app.ui.components.focusRing
+import com.tether.app.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.delay
 import com.tether.app.client.EngineCard
 import com.tether.app.client.ProviderCliAccount
 import com.tether.app.client.ProviderCliEntry
 import com.tether.app.client.ProviderCliLoginState
-import com.tether.app.client.ServerSettingsPatch
-import com.tether.app.ui.components.KeyClasses
-import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.ProviderTile
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -80,6 +108,7 @@ internal const val LOGIN_STARTING = "Starting sign-in flow…"
 object ProviderCliTags {
     const val List = "providers-settings-list"
     const val Search = "providers-search"
+    const val Back = "providers-back"
     const val Retry = "providers-retry"
     const val CancelLogin = "provider-login-cancel"
     const val Runtime = "provider-runtime"
@@ -87,6 +116,8 @@ object ProviderCliTags {
     const val AccountError = "provider-account-error"
     const val OpenLink = "provider-login-open"
     const val LinkHost = "provider-login-host"
+    const val Integration = "provider-integration"
+    const val ConfirmSignOut = "provider-confirm-sign-out"
     const val InstallOutput = "provider-install-output"
     const val CheckAll = "providers-check-all"
     const val UpdateAll = "providers-update-all"
@@ -97,12 +128,12 @@ object ProviderCliTags {
     fun detail(id: String) = "provider-detail:$id"
     fun install(id: String) = "provider-install:$id"
     fun update(id: String) = "provider-update:$id"
+    fun signOut(id: String) = "provider-sign-out:$id"
     fun addAccount(id: String) = "provider-add-account:$id"
 }
 
-private fun formatRelativeAge(ts: Long?): String {
-    if (ts == null) return "Not yet"
-    val diffSec = ((System.currentTimeMillis() - ts) / 1000L).coerceAtLeast(0L)
+private fun formatRelativeAge(ts: Long, now: Long): String {
+    val diffSec = ((now - ts) / 1000L).coerceAtLeast(0L)
     if (diffSec < 60L) return "just now"
     val mins = diffSec / 60L
     if (mins < 60L) return "${mins}m ago"
@@ -172,18 +203,18 @@ internal fun ProvidersSettingsSection(
 
     ProvidersListView(
         controller = controller,
+        serverSettings = serverSettings,
         onSelectProvider = onSelectProvider,
         onSelectUtility = onSelectUtility,
-        narrow = narrow,
     )
 }
 
 @Composable
 private fun ProvidersListView(
     controller: ProviderCliController,
+    serverSettings: ServerSettingsBinding,
     onSelectProvider: (String) -> Unit,
     onSelectUtility: (String) -> Unit,
-    narrow: Boolean,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -205,134 +236,111 @@ private fun ProvidersListView(
     val updatableCount = providers.count { it.updatable }
     val anyRunning = providers.any { it.installJob.running }
 
-    val horizontalPad = if (narrow) 16.dp else 24.dp
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPad, vertical = 18.dp)
-            .testTag(ProviderCliTags.List),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Providers", color = t.white, style = settingsText(type.ui, 18f, 700, trackingEm = -0.02f))
-            val refreshHint = overview?.lastModelRefreshAt?.let { " · Last refresh ${formatRelativeAge(it)}" }.orEmpty()
+    ProvidersRoot(ProviderCliTags.List) {
+        // `.topBar`: the line, then the keys and the search on one wrapping row. The bar above already says "Providers".
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val refreshHint = overview?.lastModelRefreshAt?.let { " · Last refresh ${formatRelativeAge(it, controller.now())}" }.orEmpty()
             Text(
                 "Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours$refreshHint.",
                 color = t.muted,
-                style = settingsText(type.ui, 12.5f, 400, lineHeight = 1.45f),
+                style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.45f),
             )
-        }
-
-        // Compact search input
-        CompactSearchField(
-            value = query,
-            onValueChange = { controller.query = it },
-            placeholder = "Search providers",
-            modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.Search),
-        )
-
-        // Compact action row (Update all, Check updates, Refresh models)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (updatableCount > 0) {
-                TetherKey(
-                    onClick = { controller.updateAll() },
-                    enabled = !controller.updatingAll && !anyRunning,
-                    classes = KeyClasses.ButtonPrimary,
-                    label = "Update all ($updatableCount)",
-                    icon = TetherIcons.ArrowUp,
-                    modifier = Modifier.testTag(ProviderCliTags.UpdateAll),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (updatableCount > 0) {
+                    ProviderKey(
+                        onClick = { controller.updateAll() },
+                        enabled = !controller.updatingAll && !anyRunning,
+                        tone = KeyTone.Warn,
+                        label = "Update all ($updatableCount)",
+                        icon = TetherIcons.CircleArrowUp,
+                        iconSize = 14.dp,
+                        modifier = Modifier.testTag(ProviderCliTags.UpdateAll),
+                    )
+                }
+                ProviderKey(
+                    onClick = { controller.checkAll() },
+                    enabled = !controller.checkingAll,
+                    label = if (controller.checkingAll) "Checking…" else "Check updates",
+                    icon = TetherIcons.RefreshCw,
+                    spin = controller.checkingAll,
+                    modifier = Modifier.testTag(ProviderCliTags.CheckAll),
+                )
+                ProviderKey(
+                    onClick = { controller.refreshModels(null) },
+                    enabled = !controller.refreshingModels,
+                    label = if (controller.refreshingModels) "Refreshing…" else "Refresh models",
+                    icon = TetherIcons.RefreshCw,
+                    spin = controller.refreshingModels,
+                    modifier = Modifier.testTag(ProviderCliTags.RefreshModels),
+                )
+                ProviderSearchField(
+                    value = query,
+                    onValueChange = { controller.query = it },
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = 192.dp, max = if (compactWidth()) Dp.Unspecified else 288.dp)
+                        .fillMaxWidth()
+                        .testTag(ProviderCliTags.Search),
                 )
             }
-            TetherKey(
-                onClick = { controller.checkAll() },
-                enabled = !controller.checkingAll,
-                classes = KeyClasses.ButtonSecondary,
-                label = if (controller.checkingAll) "Checking…" else "Check updates",
-                icon = TetherIcons.RefreshCw,
-                modifier = Modifier.testTag(ProviderCliTags.CheckAll),
-            )
-            TetherKey(
-                onClick = { controller.refreshModels(null) },
-                enabled = !controller.refreshingModels,
-                classes = KeyClasses.ButtonSecondary,
-                label = if (controller.refreshingModels) "Refreshing…" else "Refresh models",
-                icon = TetherIcons.RefreshCw,
-                modifier = Modifier.testTag(ProviderCliTags.RefreshModels),
-            )
         }
 
-        controller.error?.let { err ->
-            Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12.5f, 500))
-        }
+        controller.error?.let { ErrorNote(SafeText.line(it)) }
 
         if (controller.loading && overview == null) {
-            Text("Detecting installed CLIs…", color = t.muted, style = settingsText(type.ui, 13f, 400))
-            return
+            InfoNote("Detecting installed CLIs…")
+            return@ProvidersRoot
         }
 
         if (overview == null) {
             // Nothing was read: no "0 of 0 detected", only the error above and a way to ask again.
-            TetherKey(
+            ProviderKey(
                 onClick = { controller.load(false) },
-                classes = KeyClasses.ButtonSecondary,
                 label = "Retry",
                 icon = TetherIcons.RefreshCw,
                 modifier = Modifier.testTag(ProviderCliTags.Retry),
             )
             AdvancedLinks(onSelectUtility)
-            return
+            return@ProvidersRoot
         }
 
-        // Installed group
-        CompactGroupSection(
-            title = "Installed",
-            trailing = "${installed.size} of ${providers.size} detected",
-        ) {
+        CompactGroupSection(title = "Installed", trailing = "${installed.size} of ${providers.size} detected") {
             if (installed.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(14.dp)) {
-                    Text(
+                NoteRow {
+                    InfoNote(
                         if (needle.isNotEmpty()) "No installed providers match \"${query.trim()}\"."
-                        else "No provider CLIs detected yet. Install one below.",
-                        color = t.muted,
-                        style = settingsText(type.ui, 12.5f, 400),
-                    )
-                }
-            } else {
-                installed.forEachIndexed { idx, entry ->
-                    ProviderCompactRow(
-                        entry = entry,
-                        onOpen = { onSelectProvider(entry.id) },
-                        onQuickAction = if (entry.updatable && !entry.installJob.running) {
-                            { controller.installOrUpdate(entry.id, "update") }
-                        } else null,
-                        quickActionLabel = if (entry.updatable) "Update" else null,
-                        quickActionEnabled = controller.installRequests[entry.id] != true,
-                        showDivider = idx < installed.lastIndex,
+                        else "No provider CLIs detected yet. Install one below or click Check updates.",
                     )
                 }
             }
+            installed.forEachIndexed { idx, entry ->
+                ProviderCompactRow(
+                    entry = entry,
+                    enabled = providerEnabled(entry, serverSettings),
+                    onOpen = { onSelectProvider(entry.id) },
+                    onQuickAction = { controller.installOrUpdate(entry.id, "update") },
+                    showQuickAction = entry.updatable && !entry.installJob.running,
+                    quickActionEnabled = controller.installRequests[entry.id] != true,
+                    showDivider = idx < installed.lastIndex,
+                )
+            }
         }
 
-        // Available to install group
         if (availableToInstall.isNotEmpty()) {
-            CompactGroupSection(
-                title = "Available to install",
-                trailing = "Tap Install to set up on host",
-            ) {
+            CompactGroupSection(title = "Available to install", trailing = "Click Install to set up on this host") {
                 availableToInstall.forEachIndexed { idx, entry ->
                     ProviderCompactRow(
                         entry = entry,
+                        enabled = true,
                         onOpen = { onSelectProvider(entry.id) },
-                        onQuickAction = if (!entry.installJob.running) {
-                            { controller.installOrUpdate(entry.id, "install") }
-                        } else null,
-                        quickActionLabel = if (entry.installJob.running) "Installing…" else "Install",
-                        quickActionEnabled = controller.installRequests[entry.id] != true,
+                        onQuickAction = { controller.installOrUpdate(entry.id, "install") },
+                        showQuickAction = true,
+                        quickActionEnabled = !entry.installJob.running && controller.installRequests[entry.id] != true,
                         showDivider = idx < availableToInstall.lastIndex,
                     )
                 }
@@ -343,12 +351,47 @@ private fun ProvidersListView(
     }
 }
 
+/** The Enabled switch's state, else the overview's own word (web `isEnabled`, providers-settings.tsx:363). */
+private fun providerEnabled(entry: ProviderCliEntry, serverSettings: ServerSettingsBinding): Boolean {
+    val modes = serverSettings.settings?.headlessModes
+    return if (entry.id != "gemini" && modes != null) entry.id in modes else entry.enabled
+}
+
+/** Installed Gemini with no enabled profile (web `needsSetup`, :188). */
+internal fun needsSetup(entry: ProviderCliEntry): Boolean =
+    entry.id == "gemini" && entry.statusLabel.isNotEmpty() && !entry.enabled && entry.detected.found && !entry.updatable
+
+private fun detectionSourceCopy(source: String): String = when (source) {
+    "host install" -> "Host install"
+    "user PATH" -> "Installed on PATH"
+    "bundled" -> "Bundled fallback"
+    else -> "Not installed"
+}
+
+/** `@media (max-width: 47.9375rem)`: phones and split windows get 44dp keys and stacked rows. */
+@Composable
+private fun compactWidth(): Boolean = windowWidthDp() < 768
+
+@Composable
+private fun ProvidersRoot(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    val compact = compactWidth()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (compact) 16.dp else 24.dp)
+            .padding(top = if (compact) 14.4.dp else 20.dp, bottom = if (compact) 28.dp else 32.dp)
+            .testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        content = content,
+    )
+}
+
 @Composable
 private fun AdvancedLinks(onSelectUtility: (String) -> Unit) {
     CompactGroupSection(title = "Advanced configuration") {
         UtilityNavRow(
             title = "Custom profiles & ACP agents",
-            subtitle = "Alternate homes, commands, env overrides, and models",
+            subtitle = "Alternate homes, custom commands, environment overrides, and model pins",
             onClick = { onSelectUtility(RuntimeDeskEntities.CustomProfiles) },
             showDivider = true,
         )
@@ -360,7 +403,7 @@ private fun AdvancedLinks(onSelectUtility: (String) -> Unit) {
         )
         UtilityNavRow(
             title = "Claude CLI version pinning",
-            subtitle = "Choose Auto, Bundled, or a specific Claude binary",
+            subtitle = "Choose Auto, Bundled, or a specific installed Claude Code binary",
             onClick = { onSelectUtility(RuntimeDeskEntities.ClaudeCli) },
             showDivider = false,
         )
@@ -368,34 +411,44 @@ private fun AdvancedLinks(onSelectUtility: (String) -> Unit) {
 }
 
 @Composable
+private fun RowTitle(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    modifier = modifier,
+    color = LocalTetherTokens.current.white,
+    style = settingsText(LocalTetherTypography.current.ui, 13.76f, 650, lineHeight = 1.3f),
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+)
+
+@Composable
+private fun RowSub(text: String, wrap: Boolean) = Text(
+    text,
+    color = LocalTetherTokens.current.muted,
+    style = settingsText(LocalTetherTypography.current.ui, 11.84f, 400, lineHeight = 1.35f),
+    maxLines = if (wrap) Int.MAX_VALUE else 1,
+    overflow = TextOverflow.Ellipsis,
+)
+
+@Composable
+private fun Chevron() =
+    Icon(TetherIcons.ChevronRight, contentDescription = null, tint = LocalTetherTokens.current.muted, modifier = Modifier.size(16.dp))
+
+@Composable
+private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
+
+@Composable
 private fun ProviderCompactRow(
     entry: ProviderCliEntry,
+    enabled: Boolean,
     onOpen: () -> Unit,
-    onQuickAction: (() -> Unit)?,
-    quickActionLabel: String?,
+    onQuickAction: () -> Unit,
+    showQuickAction: Boolean,
     quickActionEnabled: Boolean,
     showDivider: Boolean,
 ) {
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    // Narrow window or large text: the badge and key go under the name, which would otherwise get no width.
-    val stacked = windowWidthDp() < 600 || LocalDensity.current.fontScale > 1.3f
-    val trailing: @Composable () -> Unit = {
-        ProviderStatusBadge(entry)
-        if (onQuickAction != null && quickActionLabel != null) {
-            TetherKey(
-                onClick = onQuickAction,
-                enabled = quickActionEnabled,
-                classes = if (entry.installed) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
-                label = quickActionLabel,
-                contentDescription = "$quickActionLabel ${SafeText.line(entry.label)}",
-                modifier = Modifier.testTag(
-                    if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id),
-                ),
-            )
-        }
-    }
-    val summary = remember(entry) {
+    // Narrow window or large text: the badge goes under the name, which would otherwise get no width.
+    val stacked = compactWidth() || LocalDensity.current.fontScale > 1.3f
+    val summary = remember(entry, enabled) {
         if (entry.installed) {
             buildList {
                 add(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed")
@@ -403,139 +456,273 @@ private fun ProviderCompactRow(
                     add("${entry.accounts.size} ${if (entry.accounts.size == 1) "account" else "accounts"}")
                 }
                 if (entry.modelCount > 0) add("${entry.modelCount} models")
-                if (!entry.enabled && entry.id != "gemini") add("Disabled")
+                if (!enabled && entry.id != "gemini") add("Disabled")
             }.joinToString(" · ")
         } else {
-            "CLI (${entry.binaryName}) not detected"
+            "CLI (${entry.binaryName}) not detected on host"
         }
     }
 
-    Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .weight(1f)
+                .heightIn(min = if (stacked) 56.dp else 53.6.dp)
                 .clickable(role = Role.Button, onClick = onOpen)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag(ProviderCliTags.row(entry.id)),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .testTag(ProviderCliTags.row(entry.id))
+                .padding(horizontal = if (stacked) 12.dp else 14.4.dp, vertical = if (stacked) 10.4.dp else 9.6.dp),
+            verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ProviderTile(entry.id, modifier = Modifier.size(30.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    entry.label,
-                    modifier = Modifier.testTag(ProviderCliTags.name(entry.id)),
-                    color = t.white,
-                    style = settingsText(type.ui, 14f, 650),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    summary,
-                    color = t.muted,
-                    style = settingsText(type.ui, 12f, 400),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            ProviderTile(entry.id, modifier = Modifier.size(32.dp), shape = RoundedCornerShape(8.dp), markSize = 17.6.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.6.dp)) {
+                    RowTitle(SafeText.line(entry.label), Modifier.testTag(ProviderCliTags.name(entry.id)))
+                    RowSub(summary, wrap = stacked)
+                }
                 if (stacked) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) { trailing() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProviderStatusBadge(entry, Modifier.weight(1f, fill = false))
+                        Chevron()
+                    }
                 }
             }
-            if (!stacked) trailing()
-            Icon(
-                TetherIcons.ChevronRight,
-                contentDescription = null,
-                tint = t.muted,
-                modifier = Modifier.size(16.dp),
+            if (!stacked) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProviderStatusBadge(entry)
+                    Chevron()
+                }
+            }
+        }
+        if (showQuickAction) {
+            val running = entry.installJob.running
+            val label = if (entry.installed) "Update" else if (running) "Installing…" else "Install"
+            ProviderKey(
+                onClick = onQuickAction,
+                enabled = quickActionEnabled,
+                tone = if (entry.installed) KeyTone.Warn else KeyTone.Primary,
+                label = label,
+                icon = if (entry.installed) null else if (running) TetherIcons.Loader else TetherIcons.Download,
+                spin = running,
+                contentDescription = "$label ${SafeText.line(entry.label)}",
+                modifier = Modifier
+                    .padding(end = 12.dp)
+                    .testTag(if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id)),
             )
         }
-        if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+    }
+    if (showDivider) Hairline()
+}
+
+/*
+ * The web's status tones. `--ok` and `--warn` are not defined in any skin there, so every skin paints the fallbacks written in
+ * providers-settings.module.css (measured in all four skins): text #15803d / #b45309 over washes of #16a34a / #d97706.
+ */
+private val OkText = Color(0xFF15803D)
+private val OkWash = Color(0xFF16A34A)
+private val WarnText = Color(0xFFB45309)
+private val WarnWash = Color(0xFFD97706)
+
+private enum class BadgeTone { Ok, OkStrong, Warn, Muted, Running, Error }
+
+@Composable
+private fun ProviderBadge(text: String, tone: BadgeTone, icon: ImageVector? = null, spin: Boolean = false, modifier: Modifier = Modifier) {
+    val t = LocalTetherTokens.current
+    val (bg, edge, fg) = when (tone) {
+        BadgeTone.Ok -> Triple(OkWash.copy(alpha = 0.11f), OkWash.copy(alpha = 0.28f), OkText)
+        BadgeTone.OkStrong -> Triple(OkWash.copy(alpha = 0.18f), OkWash.copy(alpha = 0.40f), OkText)
+        BadgeTone.Warn -> Triple(WarnWash.copy(alpha = 0.15f), WarnWash.copy(alpha = 0.38f), WarnText)
+        BadgeTone.Muted -> Triple(t.graphiteRaised, t.line, t.muted)
+        BadgeTone.Running -> Triple(t.css.accentSoft, t.accent.copy(alpha = 0.35f), t.accent)
+        BadgeTone.Error -> Triple(t.danger.copy(alpha = 0.12f), t.danger.copy(alpha = 0.34f), t.danger)
+    }
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, edge, shape)
+            .padding(horizontal = 9.dp, vertical = 3.88.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.8.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(12.dp).spinning(spin))
+        Text(
+            text,
+            color = fg,
+            style = settingsText(LocalTetherTypography.current.ui, 11.2f, 650, lineHeight = 1.3f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun ProviderStatusBadge(entry: ProviderCliEntry) {
-    val t = LocalTetherTokens.current
-    val (bg, borderColor, fg, icon, text) = when {
-        entry.installJob.running -> BadgeStyle(
-            t.accent.copy(alpha = 0.14f),
-            t.accent.copy(alpha = 0.35f),
-            t.accent,
-            TetherIcons.Loader,
-            if (entry.installJob.action == "update") "Updating…" else "Installing…",
+private fun ProviderStatusBadge(entry: ProviderCliEntry, modifier: Modifier = Modifier) {
+    val m = modifier.testTag(ProviderCliTags.badge(entry.id))
+    when {
+        entry.installJob.running ->
+            ProviderBadge(if (entry.installJob.action == "update") "Updating…" else "Installing…", BadgeTone.Running, TetherIcons.Loader, spin = true, modifier = m)
+        entry.installJob.phase == "failed" -> ProviderBadge("Install failed", BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
+        // Gemini has no switch: it runs through a profile the operator adds. A newer version still shows first.
+        needsSetup(entry) -> ProviderBadge("Needs setup", BadgeTone.Warn, TetherIcons.TriangleAlert, modifier = m)
+        entry.updateStatus == "recently_updated" -> ProviderBadge("Recently updated", BadgeTone.OkStrong, TetherIcons.Sparkles, modifier = m)
+        entry.updateStatus == "update_available" -> ProviderBadge(
+            entry.latestVersion?.takeIf { it.isNotEmpty() }?.let { "Update v${SafeText.line(it)}" } ?: "Update available",
+            BadgeTone.Warn,
+            TetherIcons.CircleArrowUp,
+            modifier = m,
         )
-        entry.installJob.phase == "failed" -> BadgeStyle(
-            t.dangerWash,
-            t.danger.copy(alpha = 0.35f),
-            t.danger,
-            TetherIcons.X,
-            "Failed",
-        )
-        entry.updateStatus == "recently_updated" -> BadgeStyle(
-            t.running.copy(alpha = 0.16f),
-            t.running.copy(alpha = 0.42f),
-            t.running,
-            TetherIcons.Sparkles,
-            "Recently updated",
-        )
-        entry.updateStatus == "update_available" -> BadgeStyle(
-            t.amberWash,
-            t.warning.copy(alpha = 0.42f),
-            t.warning,
-            TetherIcons.ArrowUp,
-            entry.latestVersion?.let { "v${SafeText.line(it)}" } ?: "Update",
-        )
-        entry.updateStatus == "up_to_date" -> BadgeStyle(
-            t.running.copy(alpha = 0.11f),
-            t.running.copy(alpha = 0.30f),
-            t.running,
-            TetherIcons.Check,
-            "Up to date",
-        )
-        entry.updateStatus == "not_installed" -> BadgeStyle(
-            t.graphiteRaised,
-            t.line,
-            t.muted,
-            TetherIcons.Download,
-            "Not installed",
-        )
-        else -> BadgeStyle(
-            t.running.copy(alpha = 0.11f),
-            t.running.copy(alpha = 0.30f),
-            t.running,
-            TetherIcons.Check,
-            entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed",
-        )
-    }
-
-    val shape = RoundedCornerShape(999.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, borderColor, shape)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-            .testTag(ProviderCliTags.badge(entry.id)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(12.dp))
-        Text(text, color = fg, style = settingsText(LocalTetherTypography.current.ui, 11f, 650), maxLines = 1)
+        entry.updateStatus == "up_to_date" -> ProviderBadge("Up to date", BadgeTone.Ok, TetherIcons.Check, modifier = m)
+        entry.updateStatus == "not_installed" -> ProviderBadge("Not installed", BadgeTone.Muted, TetherIcons.Download, modifier = m)
+        else -> ProviderBadge(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed", BadgeTone.Ok, TetherIcons.CircleCheck, modifier = m)
     }
 }
 
-private data class BadgeStyle(
-    val bg: Color,
-    val border: Color,
-    val fg: Color,
-    val icon: ImageVector,
-    val text: String,
+private enum class KeyTone { Plain, Primary, Warn, Danger }
+
+/** `.compactBtn` and its tones: a flat 7.2dp key, 44dp on phones and 36dp from 768 (the touch area stays larger than the face). */
+@Composable
+private fun ProviderKey(
+    onClick: () -> Unit,
+    label: String?,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconSize: Dp = 13.dp,
+    tone: KeyTone = KeyTone.Plain,
+    enabled: Boolean = true,
+    spin: Boolean = false,
+    contentDescription: String? = null,
+) {
+    val t = LocalTetherTokens.current
+    val compact = compactWidth()
+    val shape = RoundedCornerShape(7.2.dp)
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val hovered by source.collectIsHoveredAsState()
+    val focused by source.collectIsFocusedAsState()
+    val lit = enabled && (pressed || hovered)
+    val fg = when (tone) {
+        KeyTone.Plain -> t.white
+        KeyTone.Primary -> Color.White
+        KeyTone.Warn -> WarnText
+        KeyTone.Danger -> t.danger
+    }
+    val bg = when (tone) {
+        KeyTone.Primary -> if (lit) lerp(t.accent, Color.White, 0.06f) else t.accent
+        KeyTone.Warn -> WarnWash.copy(alpha = if (lit) 0.22f else 0.14f)
+        else -> if (lit) t.graphiteRaised else t.graphite
+    }
+    val edge = when (tone) {
+        KeyTone.Primary -> t.accent
+        KeyTone.Warn -> WarnWash.copy(alpha = 0.45f)
+        else -> t.line
+    }
+    Row(
+        modifier = modifier
+            .focusRing(focused, shape, t.accent)
+            .alpha(if (enabled) 1f else 0.55f)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, edge, shape)
+            .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
+            .sizeIn(minWidth = if (compact) 44.dp else 0.dp, minHeight = if (compact) 44.dp else 36.dp)
+            .padding(horizontal = if (compact) 13.dp else 12.2.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.6.dp, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(iconSize).spinning(spin))
+        if (label != null) {
+            Text(label, color = fg, style = settingsText(LocalTetherTypography.current.ui, 12.48f, 620), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** `.spin`: one turn a second, still under reduced motion. */
+@Composable
+private fun Modifier.spinning(on: Boolean): Modifier {
+    if (!on || LocalReducedMotion.current) return this
+    val angle by rememberInfiniteTransition(label = "spin").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1_000, easing = LinearEasing)),
+        label = "spin",
+    )
+    return this.graphicsLayer { rotationZ = angle }
+}
+
+@Composable
+private fun InfoNote(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    color = LocalTetherTokens.current.muted,
+    style = settingsText(LocalTetherTypography.current.ui, 12.16f, 400, lineHeight = 1.4f),
+    modifier = modifier,
 )
+
+@Composable
+private fun ErrorNote(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    color = LocalTetherTokens.current.danger,
+    style = settingsText(LocalTetherTypography.current.ui, 12.16f, 400, lineHeight = 1.4f),
+    modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+)
+
+@Composable
+private fun NoteRow(content: @Composable () -> Unit) = Box(
+    Modifier.fillMaxWidth().heightIn(min = 49.6.dp).padding(horizontal = 14.4.dp, vertical = 11.2.dp),
+    contentAlignment = Alignment.CenterStart,
+) { content() }
+
+/** A wrapping `space-between` pair: [end] sits on the right while [start] keeps [basis], else it goes under it. */
+@Composable
+private fun WrapPair(basis: Dp?, gap: Dp, modifier: Modifier = Modifier, start: @Composable () -> Unit, end: @Composable () -> Unit) {
+    val scale = LocalDensity.current.fontScale
+    Layout(contents = listOf(start, end), modifier = modifier.fillMaxWidth()) { (starts, ends), constraints ->
+        val width = constraints.maxWidth
+        val g = gap.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val e = ends.firstOrNull()?.measure(loose)
+        val want = basis?.let { (it * scale).roundToPx() } ?: starts.first().maxIntrinsicWidth(constraints.maxHeight)
+        val beside = e != null && want + g + e.width <= width
+        val s = starts.first().measure(loose.copy(maxWidth = if (beside) width - g - e.width else width))
+        val h = if (e == null) s.height else if (beside) maxOf(s.height, e.height) else s.height + g + e.height
+        layout(width, h) {
+            s.placeRelative(0, if (beside) (h - s.height) / 2 else 0)
+            if (e != null) if (beside) e.placeRelative(width - e.width, (h - e.height) / 2) else e.placeRelative(0, s.height + g)
+        }
+    }
+}
+
+/** `.kvRow`: a strong line with small print, and its keys. */
+@Composable
+private fun KvRow(copy: @Composable ColumnScope.() -> Unit, actions: @Composable () -> Unit) = Box(
+    Modifier.fillMaxWidth().heightIn(min = 49.6.dp).padding(horizontal = 14.4.dp, vertical = 11.2.dp),
+    contentAlignment = Alignment.CenterStart,
+) {
+    WrapPair(
+        basis = 192.dp,
+        gap = 12.dp,
+        start = { Column(verticalArrangement = Arrangement.spacedBy(1.92.dp), content = copy) },
+        end = { KeyRow { actions() } },
+    )
+}
+
+@Composable
+private fun KeyRow(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(7.2.dp),
+    verticalArrangement = Arrangement.spacedBy(7.2.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
+@Composable
+private fun KvTitle(text: String) =
+    Text(text, color = LocalTetherTokens.current.white, style = settingsText(LocalTetherTypography.current.ui, 13.44f, 640))
+
+@Composable
+private fun KvSmall(text: String) =
+    Text(text, color = LocalTetherTokens.current.muted, style = settingsText(LocalTetherTypography.current.ui, 11.84f, 400))
 
 @Composable
 private fun ProviderDetailView(
@@ -553,10 +740,9 @@ private fun ProviderDetailView(
     val type = LocalTetherTypography.current
     val clipboard = sensitiveClipboard(LocalClipboard.current)
     val scope = rememberCoroutineScope()
-    val horizontalPad = if (narrow) 16.dp else 24.dp
-
     val form = controller.formFor(entry)
-
+    val label = SafeText.line(entry.label)
+    val running = entry.installJob.running
     val nonClaudeAccounts = remember(entry.id, entry.accounts) {
         if (entry.id == "claude") entry.accounts.filter { it.authKind == "api-key" } else entry.accounts
     }
@@ -564,328 +750,216 @@ private fun ProviderDetailView(
     val latestSettings by rememberUpdatedState(serverSettings)
     val engineCard = remember(entry.id) { EngineCard.entries.firstOrNull { it.id == entry.id } }
     val settingsView = serverSettings.settings
-    val engineEnabled = remember(settingsView, engineCard) {
-        engineCard != null && settingsView != null && engineCard.id in settingsView.headlessModes
-    }
+    val blocked = engineCard != null && settingsView != null &&
+        settingsView.needsHome(engineCard) && engineCard.home?.let(settingsView::forced) != true
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPad, vertical = 16.dp)
-            .testTag(ProviderCliTags.detail(entry.id)),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Back button on tablet/wide layout (phone already has top bar Back chevron)
-        if (!narrow) {
-            TetherKey(
-                onClick = onBackToList,
-                classes = KeyClasses.ButtonSecondary,
-                label = "Providers",
-                icon = TetherIcons.ChevronLeft,
-            )
+    ProvidersRoot(ProviderCliTags.detail(entry.id)) {
+        // The phone's top bar carries Back; `.backBar` is hidden below 48rem only.
+        if (!compactWidth()) {
+            val shape = RoundedCornerShape(8.dp)
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(t.graphite)
+                    .border(1.dp, t.line, shape)
+                    .clickable(role = Role.Button, onClick = onBackToList)
+                    .testTag(ProviderCliTags.Back)
+                    .heightIn(min = 40.dp)
+                    .padding(start = 7.4.dp, end = 11.4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.6.dp),
+            ) {
+                Icon(TetherIcons.ArrowLeft, contentDescription = null, tint = t.ink, modifier = Modifier.size(15.dp))
+                Text("Providers", color = t.ink, style = settingsText(type.ui, 12.8f, 620))
+            }
         }
 
-        // Identity header card
         CompactCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                ProviderTile(entry.id, modifier = Modifier.size(38.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(entry.label, color = t.white, style = settingsText(type.ui, 16f, 700))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ProviderStatusBadge(entry)
-                        if (entry.modelCount > 0) {
-                            Text(
-                                "${entry.modelCount} ${if (entry.modelCount == 1) "model" else "models"}",
-                                color = t.muted,
-                                style = settingsText(type.ui, 11.5f, 600),
-                            )
+            val identity: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProviderTile(entry.id, modifier = Modifier.size(40.dp), shape = RoundedCornerShape(9.6.dp), markSize = 21.6.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.4.dp)) {
+                        Text(label, color = t.white, style = settingsText(type.ui, 16f, 700), modifier = Modifier.semantics { heading() })
+                        KeyRow {
+                            ProviderStatusBadge(entry)
+                            if (entry.modelCount > 0) {
+                                ProviderBadge("${entry.modelCount} ${if (entry.modelCount == 1) "model" else "models"}", BadgeTone.Muted)
+                            }
                         }
                     }
                 }
-                if (engineCard != null && settingsView != null) {
-                    // The engine card's switch: a real switch, locked when the environment or a missing home forbids it.
-                    val switchable = !settingsView.forced(ServerSetting.HeadlessModes) &&
-                        !(settingsView.needsHome(engineCard) && engineCard.home?.let(settingsView::forced) != true)
-                    EngineCardToggle(engineCard, engineEnabled, switchable, latestSettings, Modifier.testTag(ProviderCliTags.Enabled))
-                }
             }
-        }
-
-        controller.error?.let { err ->
-            Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12.5f, 500))
-        }
-
-        // CLI & Updates section
-        CompactGroupSection(
-            title = "CLI & updates",
-            trailing = entry.lastCheckedAt?.let { "Checked ${formatRelativeAge(it)}" } ?: "Auto-detected",
-        ) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (entry.installed) "${entry.binaryName} ${entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "(installed)"}"
-                    else "${entry.binaryName} not found",
-                    color = t.white,
-                    style = settingsText(type.ui, 14f, 650),
-                )
-                Text(
-                    if (entry.installed) {
-                        SafeText.line(listOfNotNull(entry.detected.source, entry.detected.binPath).joinToString(" · "))
-                    } else {
-                        "Install ${entry.label} on the host or run: ${SafeText.line(entry.installHint)}"
-                    },
-                    color = t.muted,
-                    style = settingsText(type.mono, 11.5f, 400, lineHeight = 1.45f),
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (!entry.installed) {
-                        TetherKey(
-                            onClick = { controller.installOrUpdate(entry.id, "install") },
-                            enabled = !entry.installJob.running && controller.installRequests[entry.id] != true,
-                            classes = KeyClasses.ButtonPrimary,
-                            label = if (entry.installJob.running) "Installing…" else "Install ${entry.label}",
-                            icon = TetherIcons.Download,
-                            modifier = Modifier.testTag(ProviderCliTags.install(entry.id)),
-                        )
-                    } else if (entry.updatable) {
-                        TetherKey(
-                            onClick = { controller.installOrUpdate(entry.id, "update") },
-                            enabled = !entry.installJob.running && controller.installRequests[entry.id] != true,
-                            classes = KeyClasses.ButtonPrimary,
-                            label = if (entry.installJob.running) "Updating…" else "Update to v${SafeText.line(entry.latestVersion.orEmpty())}",
-                            icon = TetherIcons.ArrowUp,
-                            modifier = Modifier.testTag(ProviderCliTags.update(entry.id)),
+            WrapPair(
+                basis = null,
+                gap = 13.6.dp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.4.dp),
+                start = identity,
+                end = {
+                    if (engineCard != null && settingsView != null) {
+                        // The engine card's switch: a real switch, locked when the environment or a missing home forbids it.
+                        val on = providerEnabled(entry, serverSettings)
+                        val compact = compactWidth()
+                        EngineCardToggle(
+                            engineCard,
+                            on,
+                            !settingsView.forced(ServerSetting.HeadlessModes) && !blocked,
+                            latestSettings,
+                            (if (compact) Modifier.fillMaxWidth() else Modifier).testTag(ProviderCliTags.Enabled),
+                            full = compact,
+                            bareLabel = if (on) "Enabled" else "Disabled",
                         )
                     }
-                    TetherKey(
-                        onClick = { controller.checkProvider(entry.id) },
-                        enabled = controller.checkingProvider != entry.id && !entry.installJob.running,
-                        classes = KeyClasses.ButtonSecondary,
-                        label = if (controller.checkingProvider == entry.id) "Checking…" else "Check",
-                        icon = TetherIcons.RefreshCw,
-                    )
-                    if (entry.installed) {
-                        TetherKey(
-                            onClick = { controller.refreshModels(entry.id) },
-                            enabled = !controller.refreshingModels,
-                            classes = KeyClasses.ButtonSecondary,
-                            label = if (controller.refreshingModels) "Refreshing…" else "Refresh models",
-                            icon = TetherIcons.RefreshCw,
-                        )
-                    }
-                }
-
-                entry.checkError?.let {
-                    Text("Version check note: ${SafeText.line(it)}", color = t.muted, style = settingsText(type.ui, 12f, 400))
-                }
-
-                entry.installJob.reason?.let { reason ->
-                    Text(SafeText.line(reason), color = t.danger, style = settingsText(type.ui, 12f, 500))
-                }
-                if (entry.installJob.output.isNotEmpty() && (entry.installJob.running || entry.installJob.phase == "failed")) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(t.graphiteRaised)
-                            .border(1.dp, t.line, RoundedCornerShape(8.dp))
-                            .padding(10.dp),
-                    ) {
-                        Text(
-                            entry.installJob.output.takeLast(12).joinToString("\n") { SafeText.terminal(it) },
-                            color = t.ink,
-                            style = settingsText(type.mono, 11f, 400, lineHeight = 1.4f),
-                            modifier = Modifier.testTag(ProviderCliTags.InstallOutput),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Accounts section
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Accounts", color = t.white, style = settingsText(type.ui, 13.5f, 700), modifier = Modifier.semantics { heading() })
-            if (entry.id != "claude" || entry.supportsApiKey) {
-                TetherKey(
-                    onClick = { form.adding = !form.adding },
-                    classes = KeyClasses.ButtonSecondary,
-                    label = if (entry.id == "claude") "Add API key" else "Add account",
-                    icon = TetherIcons.Plus,
-                    modifier = Modifier.testTag(ProviderCliTags.addAccount(entry.id)),
-                )
-            }
-        }
-
-        controller.accountError?.let { err ->
-            Text(
-                SafeText.line(err),
-                color = t.danger,
-                style = settingsText(type.ui, 12f, 500),
-                modifier = Modifier.testTag(ProviderCliTags.AccountError),
+                },
             )
         }
 
-        // The dialog's own accounts controller (the one Accounts draws), so both show the same list.
-        if (entry.id == "claude" && claudeAccounts.origin != null) {
-            accountHost?.Credentials()
+        if (needsSetup(entry)) {
+            InfoNote("Tether runs Gemini through a profile: add or switch one on under Custom profiles (command gemini --acp, with a home folder).")
         }
+        if (blocked && entry.id != "gemini") InfoNote("Set a home directory first (Runtime & path settings).")
+        controller.error?.let { ErrorNote(SafeText.line(it)) }
 
-        CompactCard {
-            if (form.adding) {
-                Column(
+        CompactGroupSection(
+            title = "CLI & updates",
+            trailing = entry.lastCheckedAt?.let { "Checked ${formatRelativeAge(it, controller.now())}" } ?: "Click Check to inspect latest version",
+        ) {
+            KvRow(
+                copy = {
+                    KvTitle(
+                        if (entry.installed) "${entry.binaryName} ${entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "(installed)"}"
+                        else "${entry.binaryName} not found",
+                    )
+                    KvSmall(
+                        if (entry.installed) {
+                            SafeText.line(listOfNotNull(detectionSourceCopy(entry.detected.source), entry.detected.binPath).joinToString(" · "))
+                        } else {
+                            "Install $label directly on this host or run: ${SafeText.line(entry.installHint)}"
+                        },
+                    )
+                },
+            ) {
+                val canStart = !running && controller.installRequests[entry.id] != true
+                if (!entry.installed) {
+                    ProviderKey(
+                        onClick = { controller.installOrUpdate(entry.id, "install") },
+                        enabled = canStart,
+                        tone = KeyTone.Primary,
+                        label = if (running) "Installing…" else "Install $label",
+                        icon = if (running) TetherIcons.Loader else TetherIcons.Download,
+                        iconSize = 14.dp,
+                        spin = running,
+                        modifier = Modifier.testTag(ProviderCliTags.install(entry.id)),
+                    )
+                } else if (entry.updatable) {
+                    ProviderKey(
+                        onClick = { controller.installOrUpdate(entry.id, "update") },
+                        enabled = canStart,
+                        tone = KeyTone.Warn,
+                        label = if (running) "Updating…" else "Update to v${SafeText.line(entry.latestVersion.orEmpty())}",
+                        icon = if (running) TetherIcons.Loader else TetherIcons.CircleArrowUp,
+                        iconSize = 14.dp,
+                        spin = running,
+                        modifier = Modifier.testTag(ProviderCliTags.update(entry.id)),
+                    )
+                }
+                val checking = controller.checkingProvider == entry.id
+                ProviderKey(
+                    onClick = { controller.checkProvider(entry.id) },
+                    enabled = !checking && !running,
+                    label = if (checking) "Checking…" else "Check",
+                    icon = TetherIcons.RefreshCw,
+                    spin = checking,
+                )
+            }
+            if (entry.installed) {
+                Hairline()
+                KvRow(
+                    copy = {
+                        KvTitle("Models")
+                        KvSmall(
+                            if (entry.modelCount > 0) "${entry.modelCount} available · Refreshes automatically every 6 hours and after updates"
+                            else "Refreshes automatically every 6 hours and after updates",
+                        )
+                    },
+                ) {
+                    ProviderKey(
+                        onClick = { controller.refreshModels(entry.id) },
+                        enabled = !controller.refreshingModels,
+                        label = if (controller.refreshingModels) "Refreshing…" else "Refresh models",
+                        icon = TetherIcons.RefreshCw,
+                        spin = controller.refreshingModels,
+                    )
+                }
+            }
+            entry.checkError?.let {
+                Hairline()
+                NoteRow { InfoNote("Version check note: ${SafeText.line(it)}") }
+            }
+            entry.installJob.reason?.let {
+                Hairline()
+                NoteRow { ErrorNote(SafeText.line(it)) }
+            }
+            if (entry.installJob.output.isNotEmpty() && (running || entry.installJob.phase == "failed")) {
+                Hairline()
+                Text(
+                    entry.installJob.output.joinToString("\n") { SafeText.terminal(it) },
+                    color = t.ink,
+                    style = settingsText(type.mono, 11.52f, 400, lineHeight = 1.45f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(t.graphiteRaised)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (entry.id != "claude" && entry.supportsOAuth && entry.supportsApiKey) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TetherKey(
-                                onClick = { form.authKind = "oauth" },
-                                classes = if (form.authKind == "oauth") KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
-                                label = if (entry.oauthMode == "device") "Device code" else "OAuth sign-in",
-                                icon = TetherIcons.LogIn,
-                            )
-                            TetherKey(
-                                onClick = { form.authKind = "api-key" },
-                                classes = if (form.authKind == "api-key") KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
-                                label = "API key",
-                                icon = TetherIcons.KeyRound,
-                            )
-                        }
-                    }
+                        .heightIn(max = 176.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.4.dp, vertical = 12.dp)
+                        .testTag(ProviderCliTags.InstallOutput),
+                )
+            }
+        }
 
-                    CompactLabeledInput(
-                        label = "Account name",
-                        value = form.label,
-                        onValueChange = { form.label = it },
-                        placeholder = "e.g. Work ${entry.label}",
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHead("Accounts") {
+                if (entry.id != "claude" || entry.supportsApiKey) {
+                    ProviderKey(
+                        onClick = { form.adding = !form.adding },
+                        label = if (entry.id == "claude") "Add API key account" else "Add account",
+                        icon = TetherIcons.UserPlus,
+                        iconSize = 14.dp,
+                        modifier = Modifier.testTag(ProviderCliTags.addAccount(entry.id)),
                     )
-
-                    if (entry.subProviders.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            entry.subProviders.forEach { sp ->
-                                TetherKey(
-                                    onClick = {
-                                        form.subProvider = sp.id
-                                        sp.apiKeyVar?.takeIf { it.isNotBlank() }?.let { form.apiKeyVar = it }
-                                    },
-                                    classes = if (form.subProvider == sp.id) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
-                                    label = SafeText.line(sp.label),
-                                )
-                            }
-                        }
-                    }
-
-                    if (form.authKind == "api-key") {
-                        CompactLabeledInput(
-                            label = "Environment variable",
-                            value = form.apiKeyVar,
-                            onValueChange = { form.apiKeyVar = it.uppercase() },
-                            placeholder = entry.defaultApiKeyVar ?: "API_KEY",
-                            mono = true,
-                        )
-                        CompactLabeledInput(
-                            label = "API key",
-                            value = form.apiKey,
-                            onValueChange = { form.apiKey = it },
-                            placeholder = "Paste API key…",
-                            mono = true,
-                            secret = true,
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TetherKey(
-                            onClick = {
-                                controller.addAccount(
-                                    provider = entry.id,
-                                    label = form.label.trim(),
-                                    authKind = form.authKind,
-                                    apiKey = if (form.authKind == "api-key") form.apiKey.trim() else null,
-                                    apiKeyEnvVar = if (form.authKind == "api-key") form.apiKeyVar.trim().ifBlank { null } else null,
-                                    subProvider = form.subProvider.ifBlank { null },
-                                ) {
-                                    form.adding = false
-                                    form.label = ""
-                                    form.apiKey = ""
-                                }
-                            },
-                            enabled = !controller.accountBusy && form.label.isNotBlank() && (form.authKind != "api-key" || form.apiKey.isNotBlank()),
-                            classes = KeyClasses.ButtonPrimary,
-                            label = if (controller.accountBusy) "Saving…" else if (form.authKind == "oauth") "Create & sign in" else "Save account",
-                        )
-                        TetherKey(
-                            onClick = { form.adding = false },
-                            classes = KeyClasses.ButtonSecondary,
-                            label = "Cancel",
-                        )
-                    }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
             }
 
-            if (nonClaudeAccounts.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(14.dp)) {
-                    Text(
-                        if (entry.id == "claude") "No Claude API-key accounts configured."
-                        else "No accounts configured yet. Tap Add account to sign in or attach an API key.",
-                        color = t.muted,
-                        style = settingsText(type.ui, 12.5f, 400),
-                    )
+            controller.accountError?.let { ErrorNote(SafeText.line(it), Modifier.testTag(ProviderCliTags.AccountError)) }
+
+            // The dialog's own accounts controller (the one Accounts draws), so both show the same list.
+            if (entry.id == "claude" && claudeAccounts.origin != null) accountHost?.Credentials()
+
+            CompactCard {
+                if (form.adding) {
+                    AddAccountForm(entry, form, controller)
+                    Hairline()
                 }
-            } else {
+                if (nonClaudeAccounts.isEmpty()) {
+                    if (entry.id != "claude" || !form.adding) {
+                        NoteRow {
+                            InfoNote(
+                                if (entry.id == "claude") "No Claude API-key accounts configured. Your OAuth accounts appear above."
+                                else "No accounts configured yet. Add an account to sign in or attach an API key.",
+                            )
+                        }
+                    }
+                }
                 nonClaudeAccounts.forEachIndexed { idx, account ->
-                    val key = "${entry.id}:${account.id}"
                     ProviderAccountItem(
                         entry = entry,
                         account = account,
-                        status = controller.accountStatuses[key],
-                        checking = controller.checkingAccountStatus[key] == true,
-                        login = controller.logins[key],
-                        editingKey = form.editingKeyAccountId == account.id,
-                        editingKeyValue = form.editingKey,
-                        onEditKeyValue = { form.editingKey = it },
-                        codeInput = form.codes[account.id].orEmpty(),
-                        onCodeInput = { form.codes[account.id] = it },
-                        onToggleEditKey = {
-                            form.editingKeyAccountId = if (form.editingKeyAccountId == account.id) null else account.id
-                            form.editingKey = ""
-                        },
-                        onSaveKey = {
-                            controller.updateAccountApiKey(entry.id, account.id, form.editingKey.trim()) {
-                                form.editingKeyAccountId = null
-                                form.editingKey = ""
-                            }
-                        },
-                        onCheck = { controller.checkAccountStatus(entry.id, account.id) },
-                        onSignIn = { controller.startLogin(entry.id, account.id, account.subProvider ?: entry.subProviders.firstOrNull()?.id) },
-                        onSubmitCode = { code -> controller.submitLoginCode(entry.id, account.id, code) },
-                        onCancelLogin = { controller.cancelLogin(entry.id, account.id) },
-                        onLogout = { controller.logoutAccount(entry.id, account.id) },
-                        onRemove = { controller.removeAccount(entry.id, account.id) },
-                        busy = controller.accountBusy,
+                        controller = controller,
+                        form = form,
                         signInSafe = accountSignInSafe(account.imported, serverProtocol),
                         opener = opener,
                         onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } },
-                        showDivider = idx < nonClaudeAccounts.lastIndex,
                     )
+                    if (idx < nonClaudeAccounts.lastIndex) Hairline()
                 }
             }
         }
@@ -896,24 +970,24 @@ private fun ProviderDetailView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 44.dp)
                         .clickable(role = Role.Button) { form.runtimeExpanded = !form.runtimeExpanded }
                         .semantics { stateDescription = if (form.runtimeExpanded) "Expanded" else "Collapsed" }
                         .testTag(ProviderCliTags.Runtime)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.4.dp, vertical = 9.6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Runtime & path settings", color = t.white, style = settingsText(type.ui, 13.5f, 650))
+                    Text("Runtime & path settings", color = t.white, style = settingsText(type.ui, 13.44f, 650), modifier = Modifier.weight(1f))
                     Icon(
                         if (form.runtimeExpanded) TetherIcons.ChevronDown else TetherIcons.ChevronRight,
                         contentDescription = null,
-                        tint = t.muted,
+                        tint = t.white,
                         modifier = Modifier.size(16.dp),
                     )
                 }
                 if (form.runtimeExpanded) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+                    Hairline()
                     EngineDetails(serverSettings, engineCard.id, narrow)
                 }
             }
@@ -922,209 +996,411 @@ private fun ProviderDetailView(
 }
 
 @Composable
+private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, controller: ProviderCliController) {
+    val t = LocalTetherTokens.current
+    val apiKey = form.authKind == "api-key"
+    Column(
+        modifier = Modifier.fillMaxWidth().background(t.graphiteRaised).padding(horizontal = 14.4.dp, vertical = 13.6.dp),
+        verticalArrangement = Arrangement.spacedBy(11.2.dp),
+    ) {
+        if (entry.id != "claude" && entry.supportsOAuth && entry.supportsApiKey) {
+            val shape = RoundedCornerShape(8.dp)
+            Row(Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).selectableGroup()) {
+                AuthTab("Sign in (${if (entry.oauthMode == "device") "Device code" else "OAuth"})", TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
+                AuthTab("API key", TetherIcons.KeyRound, apiKey) { form.authKind = "api-key" }
+            }
+        }
+        val fields = buildList<@Composable () -> Unit> {
+            add { ProviderInput("Account name", form.label, { form.label = it }, "e.g. Work ${SafeText.line(entry.label)}") }
+            if (entry.subProviders.isNotEmpty()) {
+                add {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FieldLabel("Integration")
+                        TetherSelect(
+                            options = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) },
+                            selectedValue = form.subProvider.ifBlank { entry.subProviders.first().id },
+                            onSelect = { option ->
+                                form.subProvider = option.value
+                                entry.subProviders.firstOrNull { it.id == option.value }?.apiKeyVar?.takeIf { it.isNotBlank() }?.let { form.apiKeyVar = it }
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.Integration),
+                            contentDescription = "Integration",
+                        )
+                    }
+                }
+            }
+            if (apiKey) {
+                add { ProviderInput("Environment variable", form.apiKeyVar, { form.apiKeyVar = it.uppercase() }, entry.defaultApiKeyVar ?: "API_KEY") }
+                add { ProviderInput("API key", form.apiKey, { form.apiKey = it }, "Paste API key…", secret = true) }
+            }
+        }
+        // `.formGrid`: as many 12rem columns as fit.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = ((maxWidth + 9.6.dp) / (192.dp * LocalDensity.current.fontScale + 9.6.dp)).toInt().coerceIn(1, fields.size)
+            Column(verticalArrangement = Arrangement.spacedBy(9.6.dp)) {
+                fields.chunked(columns).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.6.dp)) {
+                        line.forEach { field -> Box(Modifier.weight(1f)) { field() } }
+                        repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+        KeyRow {
+            ProviderKey(
+                onClick = {
+                    controller.addAccount(
+                        provider = entry.id,
+                        label = form.label.trim(),
+                        authKind = form.authKind,
+                        apiKey = if (apiKey) form.apiKey.trim() else null,
+                        apiKeyEnvVar = if (apiKey) form.apiKeyVar.trim().ifBlank { null } else null,
+                        subProvider = form.subProvider.ifBlank { null },
+                    ) {
+                        form.adding = false
+                        form.label = ""
+                        form.apiKey = ""
+                    }
+                },
+                enabled = !controller.accountBusy && form.label.isNotBlank() && (!apiKey || form.apiKey.isNotBlank()),
+                tone = KeyTone.Primary,
+                label = if (controller.accountBusy) "Saving…" else if (!apiKey) "Create & sign in" else "Save account",
+                icon = TetherIcons.Plus,
+                iconSize = 14.dp,
+            )
+            ProviderKey(onClick = { form.adding = false }, label = "Cancel")
+        }
+    }
+}
+
+@Composable
+private fun AuthTab(label: String, icon: ImageVector, on: Boolean, onClick: () -> Unit) {
+    val t = LocalTetherTokens.current
+    val fg = if (on) t.accent else t.muted
+    Row(
+        modifier = Modifier
+            .background(if (on) t.css.accentSoft else Color.Transparent)
+            .selectable(selected = on, role = Role.Tab, onClick = onClick)
+            .heightIn(min = if (compactWidth()) 44.dp else 36.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(13.dp))
+        Text(label, color = fg, style = settingsText(LocalTetherTypography.current.ui, 12.48f, 620), maxLines = 1)
+    }
+}
+
+/** `.loginBox`: the raised band under an account row (sign-out question, new key, sign-in). */
+@Composable
+private fun AccountBand(content: @Composable ColumnScope.() -> Unit) {
+    Hairline()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LocalTetherTokens.current.graphiteRaised)
+            .padding(horizontal = 14.4.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.8.dp),
+        content = content,
+    )
+}
+
+@Composable
 private fun ProviderAccountItem(
     entry: ProviderCliEntry,
     account: ProviderCliAccount,
-    status: com.tether.app.client.ProviderCliAccountStatus?,
-    checking: Boolean,
-    login: ProviderCliLoginState?,
-    editingKey: Boolean,
-    editingKeyValue: String,
-    onEditKeyValue: (String) -> Unit,
-    codeInput: String,
-    onCodeInput: (String) -> Unit,
-    onToggleEditKey: () -> Unit,
-    onSaveKey: () -> Unit,
-    onCheck: () -> Unit,
-    onSignIn: () -> Unit,
-    onSubmitCode: (String) -> Unit,
-    onCancelLogin: () -> Unit,
-    onLogout: () -> Unit,
-    onRemove: () -> Unit,
-    busy: Boolean,
+    controller: ProviderCliController,
+    form: ProviderCliForm,
     signInSafe: Boolean,
     opener: LoginLinkOpener,
     onCopy: (String) -> Unit,
-    showDivider: Boolean,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    val key = "${entry.id}:${account.id}"
+    val status = controller.accountStatuses[key]
+    val checking = controller.checkingAccountStatus[key] == true
+    val login = controller.logins[key]
+    val busy = controller.accountBusy
+    val name = SafeText.line(account.label)
+    val apiKey = account.authKind == "api-key"
     val liveLoggedIn = status?.loggedIn ?: account.loggedIn
 
-    Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+    KvRow(
+        copy = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(7.2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(SafeText.line(account.label), color = t.white, style = settingsText(type.ui, 14f, 650))
-                    val subtitle = when {
+                KvTitle(name)
+                if (account.imported) ProviderBadge("Host", BadgeTone.Muted) else if (apiKey) ProviderBadge("API key", BadgeTone.Muted)
+                if (liveLoggedIn == true) ProviderBadge("Connected", BadgeTone.Ok, TetherIcons.Check)
+                else if (liveLoggedIn == false) ProviderBadge("Signed out", BadgeTone.Muted)
+            }
+            KvSmall(
+                SafeText.line(
+                    when {
                         checking -> "Checking status…"
                         !status?.detail.isNullOrBlank() -> status.detail.orEmpty()
                         account.hasApiKey -> "${account.apiKeyEnvVar ?: "API key"} (${account.apiKeyHint ?: "••••"})"
                         !account.email.isNullOrBlank() -> account.email.orEmpty()
                         else -> account.configDir
-                    }
-                    Text(SafeText.line(subtitle), color = t.muted, style = settingsText(type.ui, 12f, 400), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                if (liveLoggedIn == true) {
-                    Text("Connected", color = t.running, style = settingsText(type.ui, 11.5f, 650))
-                } else if (liveLoggedIn == false) {
-                    Text("Signed out", color = t.muted, style = settingsText(type.ui, 11.5f, 600))
-                }
-            }
+                    },
+                ),
+            )
+        },
+    ) {
+        if (signInSafe && entry.supportsOAuth && !apiKey) {
+            ProviderKey(
+                onClick = { controller.startLogin(entry.id, account.id, account.subProvider ?: entry.subProviders.firstOrNull()?.id) },
+                enabled = entry.installed,
+                tone = KeyTone.Primary,
+                label = if (liveLoggedIn == true) "Re-sign in" else "Sign in",
+                icon = TetherIcons.LogIn,
+            )
+        }
+        if (apiKey) {
+            ProviderKey(
+                onClick = {
+                    form.editingKeyAccountId = if (form.editingKeyAccountId == account.id) null else account.id
+                    form.editingKey = ""
+                },
+                label = "Update key",
+                icon = TetherIcons.KeyRound,
+            )
+        }
+        ProviderKey(onClick = { controller.checkAccountStatus(entry.id, account.id) }, label = "Check", icon = TetherIcons.RefreshCw, spin = checking)
+        if (signInSafe && liveLoggedIn == true && !apiKey) {
+            ProviderKey(
+                onClick = { form.confirmSignOut = if (form.confirmSignOut == account.id) null else account.id },
+                label = "Sign out",
+                icon = TetherIcons.LogOut,
+                modifier = Modifier.testTag(ProviderCliTags.signOut(account.id)),
+            )
+        }
+        if (account.managed) {
+            ProviderKey(
+                onClick = { controller.removeAccount(entry.id, account.id) },
+                enabled = !busy,
+                tone = KeyTone.Danger,
+                label = null,
+                icon = TetherIcons.Trash2,
+                contentDescription = "Remove $name",
+            )
+        }
+    }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (signInSafe && entry.supportsOAuth && account.authKind != "api-key") {
-                    TetherKey(
-                        onClick = onSignIn,
-                        enabled = entry.installed,
-                        classes = KeyClasses.ButtonPrimary,
-                        label = if (liveLoggedIn == true) "Re-sign in" else "Sign in",
-                        icon = TetherIcons.LogIn,
-                    )
-                }
-                if (account.authKind == "api-key") {
-                    TetherKey(
-                        onClick = onToggleEditKey,
-                        classes = KeyClasses.ButtonSecondary,
-                        label = "Update key",
-                        icon = TetherIcons.KeyRound,
-                    )
-                }
-                TetherKey(
-                    onClick = onCheck,
-                    classes = KeyClasses.ButtonSecondary,
-                    label = "Check",
-                    icon = TetherIcons.RefreshCw,
+    // Asked first, with the account and its folder named (web :1052-1077).
+    if (form.confirmSignOut == account.id) {
+        AccountBand {
+            Text(
+                buildAnnotatedString {
+                    append("Sign out of ")
+                    withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(name) }
+                    append(" (${SafeText.line(entry.label)}), folder ")
+                    withStyle(SpanStyle(fontFamily = type.mono)) { append(SafeText.line(account.configDir).ifEmpty { "the host default" }) }
+                    append("?")
+                },
+                color = t.ink,
+                style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
+            )
+            KeyRow {
+                ProviderKey(
+                    onClick = {
+                        form.confirmSignOut = null
+                        controller.logoutAccount(entry.id, account.id)
+                    },
+                    tone = KeyTone.Danger,
+                    label = "Confirm sign out",
+                    icon = TetherIcons.LogOut,
+                    modifier = Modifier.testTag(ProviderCliTags.ConfirmSignOut),
                 )
-                if (signInSafe && liveLoggedIn == true && account.authKind != "api-key") {
-                    TetherKey(
-                        onClick = onLogout,
-                        classes = KeyClasses.ButtonSecondary,
-                        label = "Sign out",
-                        icon = TetherIcons.LogOut,
-                    )
-                }
-                if (account.managed) {
-                    TetherKey(
-                        onClick = onRemove,
-                        enabled = !busy,
-                        classes = KeyClasses.ButtonSecondary,
-                        label = "Remove",
-                        icon = TetherIcons.Trash2,
-                    )
-                }
-            }
-
-            if (editingKey) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompactLabeledInput(
-                        label = "New API key",
-                        value = editingKeyValue,
-                        onValueChange = onEditKeyValue,
-                        placeholder = "Paste API key…",
-                        mono = true,
-                        secret = true,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TetherKey(onClick = onSaveKey, enabled = !busy && editingKeyValue.isNotBlank(), classes = KeyClasses.ButtonPrimary, label = "Save key")
-                        TetherKey(onClick = onToggleEditKey, classes = KeyClasses.ButtonSecondary, label = "Cancel")
-                    }
-                }
-            }
-
-            if (login != null && login.status != "idle") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(t.graphiteRaised)
-                        .border(1.dp, t.line, RoundedCornerShape(8.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (login.status == "pending-url") Text(LOGIN_STARTING, color = t.muted, style = settingsText(type.ui, 12f, 400))
-                    login.detail?.let { Text(SafeText.line(it), color = t.muted, style = settingsText(type.ui, 12f, 400)) }
-                    login.url?.let { url ->
-                        // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
-                        val link = remember(url) { ClaudeLoginLink.parse(url) }
-                        var unopened by remember(url) { mutableStateOf(false) }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (link != null) {
-                                TetherKey(
-                                    onClick = { unopened = !opener.open(link) },
-                                    classes = KeyClasses.ButtonPrimary,
-                                    label = "Open sign-in link",
-                                    icon = TetherIcons.ExternalLink,
-                                    modifier = Modifier.testTag(ProviderCliTags.OpenLink),
-                                )
-                            }
-                            TetherKey(onClick = { onCopy(url) }, classes = KeyClasses.ButtonSecondary, label = "Copy link", icon = TetherIcons.Copy)
-                            TetherKey(onClick = onCancelLogin, classes = KeyClasses.ButtonSecondary, label = "Cancel", icon = TetherIcons.X, modifier = Modifier.testTag(ProviderCliTags.CancelLogin))
-                        }
-                        when {
-                            link == null -> Text(ClaudeAccountsCopy.LINK_REFUSED, color = t.danger, style = settingsText(type.ui, 12f, 500))
-                            link.web -> Text(
-                                link.shownHost,
-                                color = t.muted,
-                                style = settingsText(type.mono, 12f, 400),
-                                modifier = Modifier.testTag(ProviderCliTags.LinkHost),
-                            )
-                        }
-                        if (unopened && link != null) {
-                            Text(
-                                if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP,
-                                color = t.danger,
-                                style = settingsText(type.ui, 12f, 500),
-                            )
-                        }
-                    }
-                    if (login.url == null && loginActive(login.status)) {
-                        TetherKey(onClick = onCancelLogin, classes = KeyClasses.ButtonSecondary, label = "Cancel", icon = TetherIcons.X, modifier = Modifier.testTag(ProviderCliTags.CancelLogin))
-                    }
-                    login.userCode?.let { code ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700))
-                            TetherKey(onClick = { onCopy(code) }, classes = KeyClasses.ButtonSecondary, label = "Copy code", icon = TetherIcons.Copy)
-                        }
-                    }
-                    if (login.status == "awaiting-code") {
-                        CompactLabeledInput(
-                            label = "Authorization code",
-                            value = codeInput,
-                            onValueChange = onCodeInput,
-                            autoCorrect = false,
-                            placeholder = "Paste authorization code…",
-                            mono = true,
-                        )
-                        TetherKey(
-                            onClick = { onSubmitCode(codeInput.trim()) },
-                            enabled = codeInput.isNotBlank(),
-                            classes = KeyClasses.ButtonPrimary,
-                            label = "Submit code",
-                        )
-                    }
-                    if (login.status == "success") {
-                        Text("Signed in successfully.", color = t.running, style = settingsText(type.ui, 12.5f, 600))
-                    }
-                    login.error?.let { err ->
-                        Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12f, 500))
-                    }
-                }
+                ProviderKey(onClick = { form.confirmSignOut = null }, label = "Cancel")
             }
         }
-        if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
     }
+
+    if (form.editingKeyAccountId == account.id) {
+        AccountBand {
+            SubmitRow(
+                field = {
+                    ProviderInput("New API key for $name", form.editingKey, { form.editingKey = it }, "Enter new API key…", secret = true, showLabel = false)
+                },
+            ) {
+                ProviderKey(
+                    onClick = {
+                        controller.updateAccountApiKey(entry.id, account.id, form.editingKey.trim()) {
+                            form.editingKeyAccountId = null
+                            form.editingKey = ""
+                        }
+                    },
+                    enabled = !busy && form.editingKey.isNotBlank(),
+                    tone = KeyTone.Primary,
+                    label = "Save key",
+                )
+                ProviderKey(
+                    onClick = {
+                        form.editingKeyAccountId = null
+                        form.editingKey = ""
+                    },
+                    label = "Cancel",
+                )
+            }
+        }
+    }
+
+    if (login != null && login.status != "idle") {
+        AccountBand { LoginSteps(entry, account, login, controller, form, opener, onCopy) }
+    }
+}
+
+@Composable
+private fun LoginSteps(
+    entry: ProviderCliEntry,
+    account: ProviderCliAccount,
+    login: ProviderCliLoginState,
+    controller: ProviderCliController,
+    form: ProviderCliForm,
+    opener: LoginLinkOpener,
+    onCopy: (String) -> Unit,
+) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    if (login.status == "pending-url") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(TetherIcons.Loader, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp).spinning(true))
+            InfoNote(LOGIN_STARTING)
+        }
+    }
+    // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
+    val url = login.url
+    val link = remember(url) { url?.let(ClaudeLoginLink::parse) }
+    var unopened by remember(url) { mutableStateOf(false) }
+    if (url != null && link == null) ErrorNote(ClaudeAccountsCopy.LINK_REFUSED)
+    if (url != null || loginActive(login.status)) {
+        KeyRow {
+            if (url != null && link != null) {
+                ProviderKey(
+                    onClick = { unopened = !opener.open(link) },
+                    tone = KeyTone.Primary,
+                    label = "Open sign-in link",
+                    icon = TetherIcons.ExternalLink,
+                    modifier = Modifier.testTag(ProviderCliTags.OpenLink),
+                )
+                if (link.web) {
+                    Text(
+                        buildAnnotatedString {
+                            append("at ")
+                            withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(link.shownHost) }
+                        },
+                        color = t.ink,
+                        style = settingsText(type.ui, 12.48f, 400),
+                        modifier = Modifier.testTag(ProviderCliTags.LinkHost),
+                    )
+                }
+                CopyKey("Copy link", url, onCopy)
+            }
+            ProviderKey(
+                onClick = { controller.cancelLogin(entry.id, account.id) },
+                label = "Cancel",
+                icon = TetherIcons.X,
+                modifier = Modifier.testTag(ProviderCliTags.CancelLogin),
+            )
+        }
+    }
+    if (unopened && link != null) ErrorNote(if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP)
+    login.userCode?.let { code ->
+        val shape = RoundedCornerShape(8.dp)
+        FlowRow(
+            modifier = Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).padding(horizontal = 13.dp, vertical = 8.2.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
+            CopyKey("Copy code", code, onCopy)
+        }
+    }
+    login.detail?.let { InfoNote(SafeText.line(it)) }
+    if (login.status == "awaiting-code") {
+        val code = form.codes[account.id].orEmpty()
+        SubmitRow(
+            field = {
+                ProviderInput(
+                    "Authorization code",
+                    code,
+                    { form.codes[account.id] = it },
+                    "Paste authorization code…",
+                    autoCorrect = false,
+                    showLabel = false,
+                )
+            },
+        ) {
+            ProviderKey(
+                onClick = { controller.submitLoginCode(entry.id, account.id, code.trim()) },
+                enabled = code.isNotBlank(),
+                tone = KeyTone.Primary,
+                label = "Submit code",
+            )
+        }
+    }
+    if (login.status == "success") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(TetherIcons.Check, contentDescription = null, tint = OkText, modifier = Modifier.size(13.dp))
+            Text("Signed in successfully.", color = OkText, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
+        }
+    }
+    login.error?.let { ErrorNote(SafeText.line(it)) }
+}
+
+/** Says "Copied" for a moment, as the web's copy keys do. */
+@Composable
+private fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
+    var copied by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1_500)
+            copied = false
+        }
+    }
+    ProviderKey(
+        onClick = {
+            onCopy(text)
+            copied = true
+        },
+        label = if (copied) "Copied" else label,
+        icon = TetherIcons.Copy,
+    )
+}
+
+/** `.codeSubmitRow`: the field takes what the keys leave, and its own line when that is under 12rem. */
+@Composable
+private fun SubmitRow(field: @Composable () -> Unit, keys: @Composable FlowRowScope.() -> Unit) = FlowRow(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(7.2.dp),
+    verticalArrangement = Arrangement.spacedBy(7.2.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Box(Modifier.weight(1f).widthIn(min = 192.dp)) { field() }
+    keys()
+}
+
+@Composable
+private fun SectionHead(title: String, trailing: @Composable () -> Unit) = Box(Modifier.padding(horizontal = 2.4.dp)) {
+    WrapPair(
+        basis = null,
+        gap = 8.dp,
+        start = {
+            Text(
+                title,
+                color = LocalTetherTokens.current.white,
+                style = settingsText(LocalTetherTypography.current.ui, 13.12f, 680, trackingEm = -0.01f),
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+        end = trailing,
+    )
 }
 
 @Composable
@@ -1135,17 +1411,8 @@ private fun CompactGroupSection(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, color = t.white, style = settingsText(type.ui, 13f, 700), modifier = Modifier.semantics { heading() })
-            if (trailing != null) {
-                Text(trailing, color = t.muted, style = settingsText(type.ui, 11.5f, 500))
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHead(title) { if (trailing != null) Text(trailing, color = t.muted, style = settingsText(type.ui, 11.84f, 400)) }
         CompactCard(content)
     }
 }
@@ -1159,7 +1426,8 @@ private fun CompactCard(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .clip(shape)
             .background(t.graphite)
-            .border(1.dp, t.line, shape),
+            .border(1.dp, t.line, shape)
+            .padding(1.dp),
     ) {
         content()
     }
@@ -1172,94 +1440,88 @@ private fun UtilityNavRow(
     onClick: () -> Unit,
     showDivider: Boolean,
 ) {
-    val t = LocalTetherTokens.current
-    val type = LocalTetherTypography.current
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = t.white, style = settingsText(type.ui, 13.5f, 650))
-                Text(subtitle, color = t.muted, style = settingsText(type.ui, 12f, 400), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Icon(TetherIcons.ChevronRight, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+    val compact = compactWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (compact) 56.dp else 53.6.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (compact) 12.dp else 14.4.dp, vertical = if (compact) 10.4.dp else 9.6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.6.dp)) {
+            RowTitle(title)
+            RowSub(subtitle, wrap = compact || LocalDensity.current.fontScale > 1.3f)
         }
-        if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+        Chevron()
     }
+    if (showDivider) Hairline()
 }
 
 @Composable
-private fun CompactSearchField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-) {
+private fun ProviderSearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = if (compactWidth()) 44.dp else 40.dp)
             .clip(shape)
-            .background(t.graphiteRaised)
+            .background(t.graphite)
             .border(1.dp, t.line, shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = 11.2.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.4.dp),
     ) {
-        Icon(TetherIcons.Search, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+        Icon(TetherIcons.Search, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(placeholder, color = t.muted, style = settingsText(type.ui, 14f, 400))
-            }
+            if (value.isEmpty()) Text("Search providers", color = t.muted, style = settingsText(type.ui, 13.44f, 400), maxLines = 1)
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = settingsText(type.ui, 14f, 400).copy(color = t.ink),
+                textStyle = settingsText(type.ui, 13.44f, 400).copy(color = t.ink),
                 cursorBrush = SolidColor(t.accent),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search providers" },
             )
         }
     }
 }
 
 @Composable
-private fun CompactLabeledInput(
+private fun FieldLabel(text: String) =
+    Text(text, color = LocalTetherTokens.current.muted, style = settingsText(LocalTetherTypography.current.ui, 11.52f, 650))
+
+@Composable
+private fun ProviderInput(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
-    mono: Boolean = false,
     secret: Boolean = false,
     autoCorrect: Boolean = true,
+    showLabel: Boolean = true,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(8.dp)
-    val family = if (mono) type.mono else type.ui
+    val shape = RoundedCornerShape(7.2.dp)
+    val compact = compactWidth()
+    // `.input`'s `font: inherit` comes after `.mono`, so every field is in the UI face.
+    val style = settingsText(type.ui, if (compact) 16f else 13.6f, 400)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, color = t.muted, style = settingsText(type.ui, 11.5f, 650))
+        if (showLabel) FieldLabel(label)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                .heightIn(min = if (compact) 44.dp else 40.dp)
                 .clip(shape)
                 .background(t.graphite)
                 .border(1.dp, t.line, shape)
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(horizontal = 11.4.dp, vertical = 7.4.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (value.isEmpty()) {
-                Text(placeholder, color = t.muted, style = settingsText(family, 13.5f, 400))
-            }
+            if (value.isEmpty()) Text(placeholder, color = t.muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // A secret is a password field to the keyboard and to services, with no copy or cut (ta-coik.5).
             NoCopyScope(secret) { guard ->
                 BasicTextField(
@@ -1272,7 +1534,7 @@ private fun CompactLabeledInput(
                         !autoCorrect -> KeyboardOptions(autoCorrectEnabled = false)
                         else -> KeyboardOptions.Default
                     },
-                    textStyle = settingsText(family, 13.5f, 400).copy(color = t.ink),
+                    textStyle = style.copy(color = t.ink),
                     cursorBrush = SolidColor(t.accent),
                     modifier = guard.fillMaxWidth().semantics {
                         contentDescription = label

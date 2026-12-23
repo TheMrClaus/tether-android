@@ -29,6 +29,7 @@ import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.Circle
 import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleArrowUp
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.CircleDot
 import com.composables.icons.lucide.CircleHelp
@@ -150,6 +151,7 @@ import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Undo2
 import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.UserPlus
 import com.composables.icons.lucide.UserRound
 import com.composables.icons.lucide.Wrench
 import com.composables.icons.lucide.WifiOff
@@ -350,6 +352,10 @@ object TetherIcons {
     // [byWebName]: the vendored web inventory predates them (re-baselined with the corpus).
     val FilePen: ImageVector get() = Lucide.FilePen
     val FileX2: ImageVector get() = Lucide.FileX2
+
+    // The Providers page (web v0.2.42 ArrowUpCircle and UserPlus). Not in [byWebName], same reason.
+    val CircleArrowUp: ImageVector get() = Lucide.CircleArrowUp
+    val UserPlus: ImageVector get() = Lucide.UserPlus
 
     /** Deprecated lucide-react names the web imports -> the canonical name used here. */
     val deprecatedAliases: Map<String, String> = linkedMapOf(

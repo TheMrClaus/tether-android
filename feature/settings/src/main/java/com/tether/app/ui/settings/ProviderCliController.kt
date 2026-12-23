@@ -67,6 +67,8 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     var runtimeExpanded by mutableStateOf(false)
     var editingKeyAccountId by mutableStateOf<String?>(null)
     var editingKey by mutableStateOf("")
+    /** The account whose sign-out is being asked about. */
+    var confirmSignOut by mutableStateOf<String?>(null)
     val codes = mutableStateMapOf<String, String>()
 }
 
@@ -75,6 +77,8 @@ class ProviderCliController(
     private val source: ProviderCliSource,
     val origin: String?,
     parent: CoroutineScope,
+    /** The clock behind "Checked 5m ago". */
+    val now: () -> Long = System::currentTimeMillis,
 ) {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
