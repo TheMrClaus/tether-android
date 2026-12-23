@@ -234,7 +234,8 @@ internal fun rememberLauncherPrompt(
     // The engine owns the text; the field keeps its own selection while the two agree.
     var field by remember { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
     if (field.text != draft.text) field = TextFieldValue(draft.text, TextRange(draft.text.length))
-    val shape = RoundedCornerShape(t.radiusMd)
+    // `.launcher-prompt-box`: `--r-md` (launcher-frame.css:159-166).
+    val shape = RoundedCornerShape(t.css.rMd)
     val style = type.body.copy(fontSize = 16.sp, lineHeight = PROMPT_LINE_HEIGHT)
     return LauncherPromptSlots(
         field = {

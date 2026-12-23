@@ -117,7 +117,7 @@ internal fun LauncherBlockHead(label: String, modifier: Modifier = Modifier, cap
 internal fun HarnessStripPlaceholder(modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
     Box(modifier.fillMaxWidth().testTag(LauncherBlockTags.StripPlaceholder).padding(vertical = 4.dp)) {
-        Box(Modifier.fillMaxWidth().height(TetherDimens.touchTargetDp).background(t.slate, RoundedCornerShape(12.dp)))
+        Box(Modifier.fillMaxWidth().height(TetherDimens.touchTargetDp).background(t.slate, RoundedCornerShape(t.css.rMd)))
     }
 }
 
@@ -144,7 +144,8 @@ internal fun LauncherModelPanel(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val shape = RoundedCornerShape(12.dp)
+    // `--r-md` (launcher-frame.css:50-54).
+    val shape = RoundedCornerShape(t.css.rMd)
     val hasEffort = effort != null || noneHint != null
     val split = sideBySide && hasEffort
     val panel = Modifier.background(t.graphite, shape).border(1.dp, t.line, shape).padding(12.dp)

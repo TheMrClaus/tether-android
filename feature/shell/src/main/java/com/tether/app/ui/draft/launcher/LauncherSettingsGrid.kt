@@ -216,7 +216,7 @@ private fun CellLabel(text: String) {
 @Composable
 private fun CellFrame(modifier: Modifier, content: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(t.css.rMd)
     Box(
         modifier
             .fillMaxSize()
@@ -241,8 +241,8 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
     CellFrame(
         Modifier
             .defaultMinSize(minHeight = TetherDimens.touchTargetDp)
-            // Spec section 3: focus = 2dp accent outline, 2dp offset (radius md 12).
-            .focusRing(focused, RoundedCornerShape(12.dp), t.accent)
+            // `.launcher-cell:focus-within`: 2dp accent outline, 2dp offset, on the cell's `--r-md` corner (launcher-frame.css:87-95).
+            .focusRing(focused, RoundedCornerShape(t.css.rMd), t.accent)
             .background(if (pressed) t.pressShade else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = cell.description }
@@ -301,7 +301,7 @@ private fun NameCell(cell: LauncherCell, value: String, onValue: (String) -> Uni
     val focus = remember { FocusRequester() }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(t.css.rMd)
     CellFrame(
         Modifier
             // First: focusing the field reveals the whole cell and its ring, and again when the keyboard opens after it.
