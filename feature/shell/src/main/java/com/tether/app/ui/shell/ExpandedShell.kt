@@ -290,8 +290,8 @@ private fun SidebarColumn(width: Dp, content: @Composable () -> Unit) {
 }
 
 /**
- * `<main className="workspace">`: the header, then the stage (or the empty stage), on Studio's
- * `--graphite` (studio.css 350).
+ * `<main className="workspace">`: the header, then the stage (or the empty stage), on the web's
+ * `--ti-transcript` canvas (studio.css:449).
  * The stage is the bay around the chat screen — `padding: space-md`, and on the left
  * `calc(space-lg + 7px)`, from 64rem `calc(2.75rem + space-sm)` for the timeline rail (11219-11225,
  * 11889-11914); Studio `padding: 0` (studio.css 367). The screen itself is the chat's (T6).
@@ -316,7 +316,7 @@ private fun WorkspaceColumn(
         modifier
             .fillMaxHeight()
             .drawBehind {
-                drawRect(t.graphite)
+                drawRect(t.css.tiTranscript)
             }
             .testTag(ShellTags.Workspace),
     ) {
