@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -44,6 +47,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -179,6 +183,43 @@ private fun selectionBounds(data: TextContextMenuDataProvider, box: LayoutCoordi
     return if (elsewhere.topLeft == here.topLeft) null else here
 }
 
+/** AOSP res/values/dimens.xml: floating_toolbar_height and floating_toolbar_vertical_margin. */
+private val TOOLBAR_HEIGHT = 48.dp
+private val TOOLBAR_MARGIN = 8.dp
+
+/** The platform toolbar with its two margins, in the whole pixels Android's getDimensionPixelSize gives. */
+internal fun Density.selectionToolbarHeight(): Int = TOOLBAR_HEIGHT.roundToPx() + 2 * TOOLBAR_MARGIN.roundToPx()
+
+/**
+ * Where the chip's top goes, in the transcript box's px, or null while none of the selected text is in view.
+ * [top]/[bottom] are the content bounds (bottom reaches [SELECTION_HANDLE_EXTENT_PX] under the text).
+ *
+ * Usually 28dp under the text, flipped above it when that does not fit (selection-menu.tsx:142-149). ta-dhvk: the platform toolbar
+ * sits above the selection only with [toolbar] px of room under the status bar (AOSP LocalFloatingToolbarPopup
+ * .refreshCoordinatesAndOverflowDirection, `availableHeightAboveContent`, on the content rect it was handed); without it the toolbar
+ * starts at the content rect's bottom, so the chip goes under the toolbar, if that still fits in the transcript.
+ */
+internal fun askChipTop(
+    top: Float,
+    bottom: Float,
+    boxTopInWindow: Float,
+    statusBar: Int,
+    chipHeight: Int,
+    boxHeight: Int,
+    gap: Int,
+    clear: Int,
+    toolbar: Int,
+): Int? {
+    val textBottom = bottom - SELECTION_HANDLE_EXTENT_PX
+    if (textBottom <= 0f || top >= boxHeight) return null // selection-menu.tsx:142: the TEXT rect against the transcript's bounds
+    if (top + boxTopInWindow - statusBar < toolbar) {
+        val underToolbar = bottom.roundToInt() + toolbar
+        if (underToolbar + chipHeight <= boxHeight) return underToolbar
+    }
+    val under = textBottom.roundToInt() + gap
+    return if (under + chipHeight <= boxHeight) under else top.roundToInt() - clear - chipHeight
+}
+
 /**
  * The chip, drawn over the transcript's box: 300 ms after the callout shows, below the selection (selection-menu.tsx:155-167), hidden
  * while the selection is out of view; gone the moment the callout ends. [scroll] is any value that changes when the list scrolls (read
@@ -216,7 +257,8 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
     val density = androidx.compose.ui.platform.LocalDensity.current
     val gap = with(density) { 28.dp.roundToPx() }
     val clear = with(density) { 56.dp.roundToPx() }
-    val handles = SELECTION_HANDLE_EXTENT_PX
+    val toolbar = density.selectionToolbarHeight()
+    val statusBar = WindowInsets.statusBars.getTop(density)
     val edge = with(density) { 8.dp.roundToPx() }
     val rise = with(density) { 2.dp.toPx() }
     Box(
@@ -226,10 +268,10 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     scroll() // subscribes this placement to the list's scrolling
                     val r = runCatching { selectionBounds(active.data, box, offOrigin) }.getOrNull()
-                    val shown = r != null && r.bottom - handles > 0f && r.top < constraints.maxHeight // selection-menu.tsx:142: the TEXT rect
-                    if (r != null && shown) {
-                        var top = r.bottom.roundToInt() - handles + gap // selection-menu.tsx:148: 28 under the TEXT; contentBounds already ends under the handles
-                        if (top + p.height > constraints.maxHeight) top = r.top.roundToInt() - clear - p.height
+                    val top = r?.let {
+                        askChipTop(it.top, it.bottom, box.positionInWindow().y, statusBar, p.height, constraints.maxHeight, gap, clear, toolbar)
+                    }
+                    if (r != null && top != null) {
                         val left = (r.center.x.roundToInt() - p.width / 2)
                             .coerceIn(edge, max(edge, constraints.maxWidth - edge - p.width))
                         p.place(IntOffset(left, top))

@@ -187,6 +187,35 @@ class SelectionAskScrollTest {
         assertAt(text, well.center.y, true, "back again")
     }
 
+    /** ta-dhvk, through the real layer: a word on the first line has no room for the toolbar above, so the chip goes under it. */
+    private fun assertOnTheFirstLine() {
+        selectOne()
+        val well = well()
+        moveTop(ONE, well.top + 4f)
+        settle()
+        val d = rule.activity.resources.displayMetrics.density
+        val text = nodes(ONE).first().let { it.positionInRoot.y + it.size.height }
+        val toolbarTop = text + SELECTION_HANDLE_EXTENT_PX + 8f * d
+        val toolbarBottom = toolbarTop + 48f * d
+        val chip = rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("chip ${chip.top}..${chip.bottom} is under the toolbar $toolbarTop..$toolbarBottom", chip.top >= toolbarBottom)
+        assertEquals("by the toolbar's margin", toolbarBottom + 8f * d, chip.top, 3f)
+        // lower down, with room above, it is back 28dp under the text.
+        moveTop(ONE, well.center.y)
+        settle()
+        val back = nodes(ONE).first().let { it.positionInRoot.y + it.size.height }
+        val there = rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(28f, (there.top - back) / d, 2f)
+    }
+
+    @Test fun onTheFirstLineTheChipIsUnderTheToolbarsPlace() = assertOnTheFirstLine()
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi", shadows = [NoMagnifier::class])
+    fun onTheFirstLineAtDensityTwo() = assertOnTheFirstLine()
+
+    @Test @Config(qualifiers = "w412dp-h915dp-560dpi", shadows = [NoMagnifier::class])
+    fun onTheFirstLineAtDensityThreeAndAHalf() = assertOnTheFirstLine()
+
     @Test fun aJumpOfSeveralScreensHidesTheChipAndTheReturnBringsItBack() {
         selectOne()
         val moved = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
