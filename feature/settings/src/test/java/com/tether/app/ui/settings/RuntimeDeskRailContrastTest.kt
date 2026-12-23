@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.ui.theme.VisualStyle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -59,21 +60,21 @@ internal fun farthest(img: ImageBitmap, face: Color, x0: Int, y0: Int, x1: Int, 
  * P8A-FIX3 B1 (made non-vacuous, P8E 13): the REAL RuntimeDeskScaffold at the expanded width (w800dp-h1000dp-mdpi) with a
  * selected route; the selected row's face and its title / supporting pixels are sampled from what the rail drew, so the
  * call site (`RuntimeDeskList(..., dark = false, ...)`) is what is tested: flipping it to `dark = true` fails here.
- * Q8: the title is the scope accent in both skins.
+ * ta-4eho: the title is the strong ink on the panel card, in both skins and both styles.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w800dp-h1000dp-mdpi")
 class RuntimeDeskRailContrastTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun check(skin: TetherSkin) {
+    private fun check(skin: TetherSkin, style: VisualStyle = VisualStyle.LiquidGlass) {
         var t: TetherTokens? = null
         val items = listOf(
             RuntimeDeskNavItem("p", "Preferences", "Choose startup, session behavior"),
             RuntimeDeskNavItem("e", "Engines", "Models and accounts"),
         )
         rule.setContent {
-            TetherTheme(skin.mode) {
+            TetherTheme(skin.mode, style) {
                 t = LocalTetherTokens.current
                 RuntimeDeskScaffold(
                     items = items,
@@ -95,7 +96,12 @@ class RuntimeDeskRailContrastTest {
         val img = row.captureToImage()
         val rowBounds = row.fetchSemanticsNode().boundsInRoot
         val face = img.toPixelMap().let { it[2, it.height / 2] }
-        assertEquals("selected face is the accent-soft wash ($skin)", tk.css.accentSoft.toArgbInt(), face.toArgbInt())
+        // ta-4eho (runtime-desk-scaffold.module.css:164-168): `--bg-panel` with an inset 1px `--accent` edge on every side.
+        assertEquals("selected face is the panel card ($skin $style)", tk.css.bgPanel.toArgbInt(), face.toArgbInt())
+        val px = img.toPixelMap()
+        for ((x, y) in listOf(0 to px.height / 2, px.width - 1 to px.height / 2, px.width / 2 to 0, px.width / 2 to px.height - 1)) {
+            assertEquals("accent edge at $x,$y ($skin $style)", tk.css.accent.toArgbInt(), px[x, y].toArgbInt())
+        }
 
         fun region(text: String): Pair<Color, Int> {
             val b = rule.onNode(hasText(text) and hasAnyAncestor(selectedRow), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -110,12 +116,14 @@ class RuntimeDeskRailContrastTest {
         println("RAIL $skin face=${face.hex()} title=${title.hex()} ${"%.2f".format(rt)}:1 supporting=${sub.hex()} ${"%.2f".format(rs)}:1")
         assertTrue("selected title vs face $rt ($skin)", rt >= 4.5)
         assertTrue("selected supporting vs face $rs ($skin)", rs >= 4.5)
-        // Q8: the title colour is the scope accent (the glyph core reaches it within antialiasing).
-        assertTrue("selected title is the scope accent ($skin): ${title.hex()} vs ${tk.css.accent.hex()}", near(title, tk.css.accent))
+        // The glyph core reaches the ink within antialiasing.
+        assertTrue("selected title is the strong ink ($skin): ${title.hex()} vs ${tk.css.inkStrong.hex()}", near(title, tk.css.inkStrong))
     }
 
     @Test fun lightSelectedRowKeepsContrast() = check(TetherSkin.Studio)
     @Test fun darkSelectedRowKeepsContrast() = check(TetherSkin.StudioDark)
+    @Test fun lightClassicSelectedRowKeepsContrast() = check(TetherSkin.Studio, VisualStyle.Classic)
+    @Test fun darkClassicSelectedRowKeepsContrast() = check(TetherSkin.StudioDark, VisualStyle.Classic)
 }
 
 internal fun Color.toArgbInt(): Int = this.toArgb()

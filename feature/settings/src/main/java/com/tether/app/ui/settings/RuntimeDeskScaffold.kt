@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -257,7 +258,7 @@ private fun RuntimeDeskDestinationRail(
             modifier = Modifier.fillMaxWidth().heightIn(min = RuntimeDeskStyle.TouchTarget),
         )
         Text("Settings", color = t.muted, style = runtimeDeskSupportingStyle(), modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
-        RuntimeDeskList(items, selected, onSelect, dark = false, showChevron = false)
+        RuntimeDeskList(items, selected, onSelect, dark = false, showChevron = false, rail = true)
     }
 }
 
@@ -436,6 +437,7 @@ private fun RuntimeDeskList(
     showChevron: Boolean,
     selectedFocus: FocusRequester? = null,
     hairlines: Boolean = false,
+    rail: Boolean = false,
 ) {
     // runtime-desk-scaffold.module.css:508-519: on the phone the list gap is 0 and every row (the last of each group included)
     // carries a 1dp line under it; the expanded rail keeps its 4dp gap and no lines.
@@ -446,7 +448,7 @@ private fun RuntimeDeskList(
                 RuntimeDeskGroupLabel(item.group, first = group == null)
                 group = item.group
             }
-            RuntimeDeskItem(item, item.id == selected, dark, showChevron, selectedFocus) { onSelect(item.id) }
+            RuntimeDeskItem(item, item.id == selected, dark, showChevron, selectedFocus, rail) { onSelect(item.id) }
             if (hairlines) ListHairline()
         }
     }
@@ -517,10 +519,10 @@ private fun RuntimeDeskGroupLabel(label: String, first: Boolean) {
 /** The colours a rail row paints (P8A-FIX3 B1 pins their contrast); [dark] is the legacy navy-rail style, no caller on the light/skin rail. */
 internal data class RuntimeDeskItemPalette(val activeBackground: Color, val idleText: Color, val activeText: Color, val supporting: Color)
 
-internal fun runtimeDeskItemPalette(t: com.tether.app.ui.theme.TetherTokens, dark: Boolean) = RuntimeDeskItemPalette(
-    activeBackground = if (dark) t.accent else t.css.accentSoft,
+internal fun runtimeDeskItemPalette(t: com.tether.app.ui.theme.TetherTokens, dark: Boolean, rail: Boolean = false) = RuntimeDeskItemPalette(
+    activeBackground = if (dark) t.accent else if (rail) t.css.bgPanel else t.css.accentSoft,
     idleText = if (dark) t.css.faint else t.ink,
-    activeText = if (dark) t.accentInk else t.accent,
+    activeText = if (dark) t.accentInk else if (rail) t.css.inkStrong else t.accent,
     supporting = if (dark) t.css.faint else t.muted,
 )
 
@@ -531,11 +533,12 @@ internal fun RuntimeDeskItem(
     dark: Boolean,
     showChevron: Boolean,
     selectedFocus: FocusRequester? = null,
+    rail: Boolean = false,
     onClick: () -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(RuntimeDeskStyle.ItemRadius)
-    val palette = runtimeDeskItemPalette(t, dark)
+    val palette = runtimeDeskItemPalette(t, dark, rail)
     val activeBackground = palette.activeBackground
     val idleText = palette.idleText
     val activeText = palette.activeText
@@ -546,6 +549,8 @@ internal fun RuntimeDeskItem(
             .heightIn(min = RuntimeDeskStyle.TouchTarget)
             .clip(shape)
             .background(if (active) activeBackground else Color.Transparent)
+            // The tablet rail's selected row alone (runtime-desk-scaffold.module.css:164-173): a panel card, an inset 1px accent edge, strong ink.
+            .then(if (active && rail) Modifier.border(1.dp, t.accent, shape) else Modifier)
             .then(if (active && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
             .then(
                 if (showChevron) {
@@ -571,7 +576,7 @@ internal fun RuntimeDeskItem(
             item.supporting?.let { Text(it, color = supporting, style = runtimeDeskSupportingStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         item.state?.let {
-            Text(it, color = if (active) activeText else supporting, style = runtimeDeskStateStyle(), maxLines = 2, textAlign = TextAlign.End)
+            Text(it, color = if (active && !rail) activeText else supporting, style = runtimeDeskStateStyle(), maxLines = 2, textAlign = TextAlign.End)
         }
         if (showChevron) Icon(TetherIcons.ChevronRight, contentDescription = null, tint = supporting, modifier = Modifier.size(18.dp))
     }
