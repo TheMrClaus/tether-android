@@ -107,6 +107,9 @@ data class RuntimeDeskNavItem(
 
 enum class RuntimeDeskLevel { Destinations, Entities, Detail }
 
+/** [title] and [backLabel] of the phone top bar while the drill-in is open. */
+data class RuntimeDeskDrill(val title: String, val backLabel: String)
+
 @Composable
 fun RuntimeDeskScaffold(
     items: List<RuntimeDeskNavItem>,
@@ -121,6 +124,8 @@ fun RuntimeDeskScaffold(
     entityTrailing: @Composable (String) -> Unit = {},
     banner: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    /** A page opened inside the detail pane of a destination with no entity list (Providers); null: none. */
+    drill: RuntimeDeskDrill? = null,
     detail: @Composable (Dp) -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -143,7 +148,9 @@ fun RuntimeDeskScaffold(
             .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.ime)),
     ) {
         val expanded = maxWidth >= RuntimeDeskStyle.ExpandedBreakpoint
-        BackHandler { if (expanded || level == RuntimeDeskLevel.Destinations) onReturn() else compactBack() }
+        BackHandler {
+            if (drill != null) compactBack() else if (expanded || level == RuntimeDeskLevel.Destinations) onReturn() else compactBack()
+        }
 
         if (expanded) {
             ExpandedRuntimeDesk(

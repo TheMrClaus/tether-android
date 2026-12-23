@@ -18,10 +18,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val PROVIDER_POLL_MS = 1500L
+private const val PROVIDER_POLL_MAX_MS = 30_000L
+private const val LOGIN_RETRY_MS = 2_000L
 internal const val LOGIN_GONE = "Sign-in is no longer running."
 
 internal fun loginActive(status: String?): Boolean =
@@ -86,6 +90,18 @@ class ProviderCliController(
         private set
     var accountError: String? by mutableStateOf(null)
         private set
+    /** Providers with an install or update request on its way (one press, one request). */
+    val installRequests = mutableStateMapOf<String, Boolean>()
+
+    /** Run after an install, an update or a check, as the web re-runs engine detection (onRefreshParent). */
+    var onHostChanged: () -> Unit = {}
+
+    private val visible = MutableStateFlow(true)
+
+    /** The section is started: an install is only followed while it is. */
+    fun setVisible(value: Boolean) {
+        visible.value = value
+    }
 
     val accountStatuses = mutableStateMapOf<String, ProviderCliAccountStatus>()
     val checkingAccountStatus = mutableStateMapOf<String, Boolean>()
@@ -150,6 +166,7 @@ class ProviderCliController(
                 is SecurityResult.Ok -> {
                     overview = res.value
                     ensureInstallPolling(res.value)
+                    onHostChanged()
                 }
                 else -> error = errorText(res, "Version check failed.")
             }
@@ -170,6 +187,7 @@ class ProviderCliController(
                 is SecurityResult.Ok -> {
                     overview = res.value
                     ensureInstallPolling(res.value)
+                    onHostChanged()
                 }
                 else -> error = errorText(res, "Could not check $provider.")
             }
@@ -179,6 +197,8 @@ class ProviderCliController(
 
     fun installOrUpdate(provider: String, action: String) {
         val target = origin ?: return
+        if (installRequests[provider] == true) return
+        installRequests[provider] = true
         scope.launch {
             error = null
             when (val res = source.installOrUpdate(target, provider, action)) {
@@ -186,10 +206,12 @@ class ProviderCliController(
                     if (!res.value.ok && !res.value.message.isNullOrBlank()) {
                         error = res.value.message
                     }
-                    load(false)
+                    reload()
+                    onHostChanged()
                 }
                 else -> error = errorText(res, "Could not start installation.")
             }
+            installRequests[provider] = false
         }
     }
 
@@ -202,6 +224,7 @@ class ProviderCliController(
                 is SecurityResult.Ok -> {
                     overview = res.value
                     ensureInstallPolling(res.value)
+                    onHostChanged()
                 }
                 else -> error = errorText(res, "Could not start updates.")
             }
@@ -232,9 +255,9 @@ class ProviderCliController(
         onCreated: (String?) -> Unit = {},
     ) {
         val target = origin ?: return
+        accountBusy = true
+        accountError = null
         scope.launch {
-            accountBusy = true
-            accountError = null
             when (val res = source.addAccount(target, provider, label, authKind, apiKey, apiKeyEnvVar, subProvider)) {
                 is SecurityResult.Ok -> {
                     if (res.value.ok) {
@@ -256,9 +279,9 @@ class ProviderCliController(
 
     fun updateAccountApiKey(provider: String, accountId: String, apiKey: String, onDone: () -> Unit = {}) {
         val target = origin ?: return
+        accountBusy = true
+        accountError = null
         scope.launch {
-            accountBusy = true
-            accountError = null
             when (val res = source.updateAccountApiKey(target, provider, accountId, apiKey)) {
                 is SecurityResult.Ok -> {
                     if (res.value.ok) {
@@ -276,11 +299,14 @@ class ProviderCliController(
 
     fun removeAccount(provider: String, accountId: String) {
         val target = origin ?: return
+        accountBusy = true
+        accountError = null
         scope.launch {
-            accountBusy = true
-            accountError = null
             when (val res = source.removeAccount(target, provider, accountId)) {
-                is SecurityResult.Ok -> load(false)
+                is SecurityResult.Ok -> {
+                    if (!res.value.ok) accountError = res.value.message ?: "Could not remove account."
+                    reload()
+                }
                 else -> accountError = errorText(res, "Could not remove account.")
             }
             accountBusy = false
@@ -379,9 +405,12 @@ class ProviderCliController(
         val key = "$provider:$accountId"
         loginPollJobs.remove(key)?.cancel()
         loginPollJobs[key] = scope.launch {
+            var wait = PROVIDER_POLL_MS
             while (loginActive(logins[key]?.status)) {
-                delay(PROVIDER_POLL_MS)
+                delay(wait)
                 val res = source.pollLogin(target, provider, accountId)
+                // As the GitHub device poll: 2 s after a failed read.
+                wait = if (res is SecurityResult.Ok) PROVIDER_POLL_MS else LOGIN_RETRY_MS
                 if (res is SecurityResult.Ok) applyLogin(provider, accountId, res.value)
             }
             loginPollJobs.remove(key)
@@ -398,15 +427,21 @@ class ProviderCliController(
         if (installPollJob?.isActive == true) return
         val target = origin ?: return
         installPollJob = scope.launch {
+            var wait = PROVIDER_POLL_MS
             while (true) {
-                delay(PROVIDER_POLL_MS)
+                delay(wait)
+                visible.first { it }
                 val res = source.overview(target, false)
                 if (res is SecurityResult.Ok) {
+                    wait = PROVIDER_POLL_MS
                     overview = res.value
                     if (res.value.providers.none { it.installJob.running }) break
+                } else {
+                    wait = (wait * 2).coerceAtMost(PROVIDER_POLL_MAX_MS)
                 }
             }
             installPollJob = null
+            onHostChanged()
         }
     }
 

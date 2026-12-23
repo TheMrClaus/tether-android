@@ -158,7 +158,7 @@ private fun engineKeyEdge(t: com.tether.app.ui.theme.TetherTokens) = if (t.skin.
  * space-between at full width; disabled at 0.45 when the environment sets the engines or a needed home is missing.
  */
 @Composable
-private fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boolean, latest: ServerSettingsBinding, modifier: Modifier, full: Boolean = false) {
+internal fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boolean, latest: ServerSettingsBinding, modifier: Modifier, full: Boolean = false) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(

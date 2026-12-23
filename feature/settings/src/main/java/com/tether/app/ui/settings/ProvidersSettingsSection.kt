@@ -1,5 +1,9 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.client.ServerSetting
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.SideEffect
 import kotlinx.coroutines.launch
 import com.tether.app.ui.text.SafeText
 import com.tether.app.client.ClaudeLoginLink
@@ -69,6 +73,8 @@ object ProviderCliTags {
     const val List = "providers-settings-list"
     const val Search = "providers-search"
     const val Retry = "providers-retry"
+    const val Enabled = "provider-enabled"
+    const val AccountError = "provider-account-error"
     const val OpenLink = "provider-login-open"
     const val LinkHost = "provider-login-host"
     const val InstallOutput = "provider-install-output"
@@ -108,8 +114,19 @@ internal fun ProvidersSettingsSection(
     serverSettings: ServerSettingsBinding,
     claudeAccounts: ClaudeAccountsBinding,
     narrow: Boolean,
+    accountHost: ClaudeAccountsHostScope? = null,
 ) {
     val controller = binding.controller
+    val latestSettings by rememberUpdatedState(serverSettings)
+    if (controller != null) {
+        SideEffect { controller.onHostChanged = { latestSettings.scan() } }
+        LifecycleStartEffect(controller) {
+            controller.setVisible(true)
+            onStopOrDispose { controller.setVisible(false) }
+        }
+        // Back on the list, what was typed into a provider is dropped (the web clears it too).
+        LaunchedEffect(controller, selectedProvider == null) { if (selectedProvider == null) controller.resetForm() }
+    }
     if (controller == null) {
         SettingsSection(
             title = "Providers",
@@ -132,6 +149,7 @@ internal fun ProvidersSettingsSection(
                 controller = controller,
                 serverSettings = serverSettings,
                 claudeAccounts = claudeAccounts,
+                accountHost = accountHost,
                 onBackToList = onBackToList,
                 narrow = narrow,
                 opener = binding.opener,
@@ -281,6 +299,7 @@ private fun ProvidersListView(
                             { controller.installOrUpdate(entry.id, "update") }
                         } else null,
                         quickActionLabel = if (entry.updatable) "Update" else null,
+                        quickActionEnabled = controller.installRequests[entry.id] != true,
                         showDivider = idx < installed.lastIndex,
                     )
                 }
@@ -301,6 +320,7 @@ private fun ProvidersListView(
                             { controller.installOrUpdate(entry.id, "install") }
                         } else null,
                         quickActionLabel = if (entry.installJob.running) "Installing…" else "Install",
+                        quickActionEnabled = controller.installRequests[entry.id] != true,
                         showDivider = idx < availableToInstall.lastIndex,
                     )
                 }
@@ -341,6 +361,7 @@ private fun ProviderCompactRow(
     onOpen: () -> Unit,
     onQuickAction: (() -> Unit)?,
     quickActionLabel: String?,
+    quickActionEnabled: Boolean,
     showDivider: Boolean,
 ) {
     val t = LocalTetherTokens.current
@@ -392,6 +413,7 @@ private fun ProviderCompactRow(
             if (onQuickAction != null && quickActionLabel != null) {
                 TetherKey(
                     onClick = onQuickAction,
+                    enabled = quickActionEnabled,
                     classes = if (entry.installed) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
                     label = quickActionLabel,
                     modifier = Modifier.testTag(
@@ -495,6 +517,7 @@ private fun ProviderDetailView(
     controller: ProviderCliController,
     serverSettings: ServerSettingsBinding,
     claudeAccounts: ClaudeAccountsBinding,
+    accountHost: ClaudeAccountsHostScope?,
     onBackToList: () -> Unit,
     narrow: Boolean,
     opener: LoginLinkOpener,
@@ -511,6 +534,7 @@ private fun ProviderDetailView(
         if (entry.id == "claude") entry.accounts.filter { it.authKind == "api-key" } else entry.accounts
     }
 
+    val latestSettings by rememberUpdatedState(serverSettings)
     val engineCard = remember(entry.id) { EngineCard.entries.firstOrNull { it.id == entry.id } }
     val settingsView = serverSettings.settings
     val engineEnabled = remember(settingsView, engineCard) {
@@ -556,13 +580,10 @@ private fun ProviderDetailView(
                     }
                 }
                 if (engineCard != null && settingsView != null) {
-                    TetherKey(
-                        onClick = {
-                            serverSettings.send(ServerSettingsPatch.headlessMode(settingsView, engineCard))
-                        },
-                        classes = if (engineEnabled) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
-                        label = if (engineEnabled) "Enabled" else "Disabled",
-                    )
+                    // The engine card's switch: a real switch, locked when the environment or a missing home forbids it.
+                    val switchable = !settingsView.forced(ServerSetting.HeadlessModes) &&
+                        !(settingsView.needsHome(engineCard) && engineCard.home?.let(settingsView::forced) != true)
+                    EngineCardToggle(engineCard, engineEnabled, switchable, latestSettings, Modifier.testTag(ProviderCliTags.Enabled))
                 }
             }
         }
@@ -600,7 +621,7 @@ private fun ProviderDetailView(
                     if (!entry.installed) {
                         TetherKey(
                             onClick = { controller.installOrUpdate(entry.id, "install") },
-                            enabled = !entry.installJob.running,
+                            enabled = !entry.installJob.running && controller.installRequests[entry.id] != true,
                             classes = KeyClasses.ButtonPrimary,
                             label = if (entry.installJob.running) "Installing…" else "Install ${entry.label}",
                             icon = TetherIcons.Download,
@@ -609,7 +630,7 @@ private fun ProviderDetailView(
                     } else if (entry.updatable) {
                         TetherKey(
                             onClick = { controller.installOrUpdate(entry.id, "update") },
-                            enabled = !entry.installJob.running,
+                            enabled = !entry.installJob.running && controller.installRequests[entry.id] != true,
                             classes = KeyClasses.ButtonPrimary,
                             label = if (entry.installJob.running) "Updating…" else "Update to v${SafeText.line(entry.latestVersion.orEmpty())}",
                             icon = TetherIcons.ArrowUp,
@@ -632,6 +653,10 @@ private fun ProviderDetailView(
                             icon = TetherIcons.RefreshCw,
                         )
                     }
+                }
+
+                entry.checkError?.let {
+                    Text("Version check note: ${SafeText.line(it)}", color = t.muted, style = settingsText(type.ui, 12f, 400))
                 }
 
                 entry.installJob.reason?.let { reason ->
@@ -675,8 +700,18 @@ private fun ProviderDetailView(
             }
         }
 
+        controller.accountError?.let { err ->
+            Text(
+                SafeText.line(err),
+                color = t.danger,
+                style = settingsText(type.ui, 12f, 500),
+                modifier = Modifier.testTag(ProviderCliTags.AccountError),
+            )
+        }
+
+        // The dialog's own accounts controller (the one Accounts draws), so both show the same list.
         if (entry.id == "claude" && claudeAccounts.origin != null) {
-            ClaudeAccountsHost(claudeAccounts, narrow)
+            accountHost?.Credentials()
         }
 
         CompactCard {
@@ -748,10 +783,6 @@ private fun ProviderDetailView(
                         )
                     }
 
-                    controller.accountError?.let { err ->
-                        Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12f, 500))
-                    }
-
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TetherKey(
                             onClick = {
@@ -821,6 +852,7 @@ private fun ProviderDetailView(
                         onCancelLogin = { controller.cancelLogin(entry.id, account.id) },
                         onLogout = { controller.logoutAccount(entry.id, account.id) },
                         onRemove = { controller.removeAccount(entry.id, account.id) },
+                        busy = controller.accountBusy,
                         opener = opener,
                         onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } },
                         showDivider = idx < nonClaudeAccounts.lastIndex,
@@ -878,6 +910,7 @@ private fun ProviderAccountItem(
     onCancelLogin: () -> Unit,
     onLogout: () -> Unit,
     onRemove: () -> Unit,
+    busy: Boolean,
     opener: LoginLinkOpener,
     onCopy: (String) -> Unit,
     showDivider: Boolean,
@@ -949,6 +982,7 @@ private fun ProviderAccountItem(
                 if (account.managed) {
                     TetherKey(
                         onClick = onRemove,
+                        enabled = !busy,
                         classes = KeyClasses.ButtonSecondary,
                         label = "Remove",
                         icon = TetherIcons.Trash2,
@@ -967,7 +1001,7 @@ private fun ProviderAccountItem(
                         secret = true,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TetherKey(onClick = onSaveKey, enabled = editingKeyValue.isNotBlank(), classes = KeyClasses.ButtonPrimary, label = "Save key")
+                        TetherKey(onClick = onSaveKey, enabled = !busy && editingKeyValue.isNotBlank(), classes = KeyClasses.ButtonPrimary, label = "Save key")
                         TetherKey(onClick = onToggleEditKey, classes = KeyClasses.ButtonSecondary, label = "Cancel")
                     }
                 }

@@ -279,6 +279,10 @@ fun SettingsScreen(
         ProviderCliViewModel(client.providerCli, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
     }
     val providerCliBinding = ProviderCliBinding(providerCliVm.controller, opener = loginOpener)
+    val leaving = context.findActivity()
+    androidx.compose.runtime.DisposableEffect(providerCliVm) {
+        onDispose { if (leaving?.isChangingConfigurations != true) providerCliVm.controller.resetForm() }
+    }
     // v171: the named browser profiles block, asked over the main socket; a fresh one per open Settings and per server.
     val profilesScope = androidx.compose.runtime.rememberCoroutineScope()
     val profilesController = remember(client, origin) { BrowserProfilesController({ client.browserProfiles(it) }, profilesScope) }
@@ -517,7 +521,15 @@ fun SettingsFrame(
             val detailContent = remember {
                 movableContentOf<RuntimeDeskDetailInputs> { input -> RuntimeDeskDetail(input) }
             }
+            val drill = route.entity?.takeIf {
+                providersInUse.controller != null && route.destination == RuntimeDeskDestinations.Engines &&
+                    route.level == RuntimeDeskLevel.Detail
+            }?.let { id ->
+                val title = engineEntities.firstOrNull { it.id == id }?.label
+                title?.let { RuntimeDeskDrill(it, "Providers") }
+            }
             RuntimeDeskScaffold(
+                drill = drill,
                 items = RuntimeDeskDestinations.items,
                 selected = route.destination,
                 onSelect = { destination ->
@@ -633,6 +645,7 @@ private fun RuntimeDeskDetail(input: RuntimeDeskDetailInputs) {
                         providers = input.providers,
                         claudeAccounts = input.claudeAccounts,
                         providerCli = input.providerCli,
+                        accountHost = input.accountHost,
                         onSelectEntity = { entity ->
                             input.state.route = RuntimeDeskRoute(
                                 RuntimeDeskDestinations.Engines,
