@@ -112,6 +112,7 @@ class ProvidersLoginControllerTest {
     @Test fun anInstallIsOnlyFollowedWhileTheSectionIsStartedAndBacksOff() = runTest {
         source.answer = SecurityResult.Ok(overviewOf(extra = ""","installJob":{"phase":"running"}"""), ORIGIN, null)
         val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.setVisible(true)
         c.load()
         runCurrent()
         c.setVisible(false)
@@ -122,6 +123,16 @@ class ProvidersLoginControllerTest {
         source.answer = SecurityResult.Unavailable(null, ORIGIN)
         advanceTimeBy(60_000)
         assertTrue("reads ${source.reads}", source.reads in 3..10)
+    }
+
+    @Test fun aControllerNeverShownDoesNotFollowAnInstall() = runTest {
+        source.answer = SecurityResult.Ok(overviewOf(extra = ""","installJob":{"phase":"running"}"""), ORIGIN, null)
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.load()
+        runCurrent()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(1, source.reads)
     }
 
     @Test fun aRefusedStartStaysOnScreen() = runTest {
@@ -168,9 +179,12 @@ class ProvidersSettingsSectionTest {
     /** What the focused field asked of the keyboard. */
     @Volatile private var editor: EditorInfo? = null
 
+    /** Whether the phone opens the sign-in link. */
+    private var opens = true
+
     private fun show(source: ProviderCliSource, provider: String? = "codex", protocol: Int? = 194): ProviderCliController {
         val c = controllerFor(source)
-        binding = ProviderCliBinding(c, { opened += it; true }, protocol)
+        binding = ProviderCliBinding(c, { opened += it; opens }, protocol)
         selected = provider
         rule.setContent {
             InterceptPlatformTextInput({ request, _ ->
@@ -237,6 +251,33 @@ class ProvidersSettingsSectionTest {
         signIn(show(source))
         assertEquals(0, count(ProviderCliTags.OpenLink))
         assertEquals(1, countText(ClaudeAccountsCopy.LINK_REFUSED))
+    }
+
+    @Test fun aLinkThePhoneWillNotOpenSaysSo() {
+        opens = false
+        val source = ok(overviewOf(accounts = account()))
+        source.start = ProviderCliLoginState(true, "awaiting-code", "https://auth.openai.com/x", null, null, null)
+        source.poll = source.start
+        signIn(show(source))
+        assertEquals(0, countText(ClaudeAccountsCopy.LINK_UNOPENED))
+        tag(ProviderCliTags.OpenLink).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, countText(ClaudeAccountsCopy.LINK_UNOPENED))
+    }
+
+    @Test fun copiedCodesAndLinksAreMarkedSensitive() {
+        val source = ok(overviewOf(accounts = account()))
+        source.start = ProviderCliLoginState(true, "awaiting-device", "https://auth.openai.com/device", "ABCD-1234", null, null)
+        source.poll = source.start
+        signIn(show(source))
+        val clipboard = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        mapOf("Copy code" to "ABCD-1234", "Copy link" to "https://auth.openai.com/device").forEach { (key, text) ->
+            rule.onNode(androidx.compose.ui.test.hasText(key) and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+            rule.waitForIdle()
+            val clip = clipboard.primaryClip!!
+            assertEquals(text, clip.getItemAt(0).text.toString())
+            assertTrue(key, clip.description.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true)
+        }
     }
 
     @Test fun anImportedAccountHasNoSignInOrOutBelowProtocol194() {
@@ -344,20 +385,22 @@ class ProvidersSettingsFrameTest {
 
     private val state = SettingsDialogState(SettingsTab.Engines)
     private var closed = 0
+    private var open by mutableStateOf(true)
 
     private fun show(
         source: ProviderCliSource,
         entity: String,
         claude: ClaudeAccountsBinding = ClaudeAccountsBinding.None,
+        route: RuntimeDeskRoute = RuntimeDeskRoute(RuntimeDeskDestinations.Engines, entity, RuntimeDeskLevel.Detail),
     ) {
-        state.route = RuntimeDeskRoute(RuntimeDeskDestinations.Engines, entity, RuntimeDeskLevel.Detail)
+        state.route = route
         val binding = ProviderCliBinding(ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined)))
         compose.setContent {
-            SettingsUnderTest(
+            if (open) SettingsUnderTest(
                 store.prefs,
                 state,
                 onClose = { closed++ },
-                serverSettings = ServerFixtures.binding(),
+                serverSettings = ServerFixtures.binding(serverProtocol = 194),
                 claudeAccounts = claude,
                 providerCli = binding,
             )
@@ -374,6 +417,19 @@ class ProvidersSettingsFrameTest {
         assertEquals(0, count(ProviderCliTags.Retry))
         assertTrue(count(EngineTags.switch(EngineCard.Codex)) >= 1)
         assertTrue(count(EngineTags.Scan) >= 1)
+    }
+
+    @Test fun anInstallIsNotFollowedOnAnotherPageNorAfterSettingsCloses() {
+        val source = FakeCli(SecurityResult.Ok(overviewOf(extra = ""","installJob":{"phase":"running"}"""), ORIGIN, null))
+        show(source, "codex", route = RuntimeDeskRoute.Root.selectDestination(RuntimeDeskDestinations.Preferences))
+        Thread.sleep(4_000)
+        compose.waitForIdle()
+        assertTrue("reads ${source.reads}", source.reads in 1..2)
+        compose.runOnUiThread { open = false }
+        compose.waitForIdle()
+        val atClose = source.reads
+        Thread.sleep(4_000)
+        assertEquals(atClose, source.reads)
     }
 
     @Test fun backOnATabletReturnsToTheProviderList() {

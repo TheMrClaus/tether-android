@@ -106,7 +106,8 @@ class ProviderCliController(
     /** Run after an install, an update or a check, as the web re-runs engine detection (onRefreshParent). */
     var onHostChanged: () -> Unit = {}
 
-    private val visible = MutableStateFlow(true)
+    // Not shown until the section starts: Settings loads the overview on every open, whatever its page.
+    private val visible = MutableStateFlow(false)
 
     /** The section is started: an install is only followed while it is. */
     fun setVisible(value: Boolean) {
