@@ -446,9 +446,8 @@ class DraftOptionsFontScaleScreenshotTest(private val shot: String, private val 
 }
 
 /**
- * ta-ny88: the draft dialog's two breakpoints (globals.css:8884 at 40rem, :11008 at 48rem), in the band
- * between the docked sheet (640 and under) and the Expanded class (768 up): 640 docks, 641 and 700 are
- * the centred card at `min(736, W - 38)` with its subtitle and the Phone class's inner metrics.
+ * The draft dialog around the web's two widths: full below 768 (launcher-frame.css:319), 640, 641 and 700 alike (the
+ * Phone class's metrics), and from 768 the card at `min(816, W - 48)` (:9), shot at 800.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w640dp-h1024dp-mdpi")
@@ -472,6 +471,20 @@ class DraftComposerBand700ScreenshotTest(private val skin: TetherSkin) {
     @get:Rule val rule = createComposeRule()
 
     @Test fun sheet() = rule.snapDraft(DraftShot.Empty, skin, phone = true, DraftShot.Empty.id, size = "w700")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w800dp-h1024dp-mdpi")
+class DraftComposerBand800ScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun sheet() = rule.snapDraft(DraftShot.Empty, skin, phone = false, DraftShot.Empty.id, size = "w800")
 
     companion object {
         @JvmStatic

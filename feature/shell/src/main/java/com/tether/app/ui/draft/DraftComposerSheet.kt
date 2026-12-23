@@ -183,6 +183,7 @@ import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.VisualStyle
+import com.tether.app.ui.theme.tokensFor
 import com.tether.app.ui.util.compactPath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -194,7 +195,7 @@ import kotlinx.coroutines.launch
  * The draft lives in the view model, as the web keeps useDraftComposer at dashboard level: the sheet
  * only draws it, so closing and reopening it, a rotation, a recreated activity and a session switch
  * keep the text, the folder, the provider pick and the attachments; a server switch drops them (the
- * engine's per-origin rule). r2: on a phone it docks to the bottom as the web's sheet does (the
+ * engine's per-origin rule). r2: on a phone it takes the window as the web's dialog does (the
  * keyboard lifts it, so Send stays above the keyboard); on an expanded window, the web's centred dialog.
  *
  * Contents, in the web's order: the project row (the working-folder chip with its quick picks and
@@ -274,8 +275,19 @@ object DraftComposerTags {
 /** ta-b23n: the box shadow the sheet draws (the docked sheet's lies off the window, so tests read it here). */
 internal val DraftSheetShadowKey = SemanticsPropertyKey<List<CssShadow>>("DraftSheetShadow")
 
-/** globals.css:8884 `@media (max-width: 40rem)`: the draft dialog docks at 640 dp and under. */
-internal const val DRAFT_SHEET_MAX_WIDTH_DP = 640
+/** The sheet's corner and 1dp edge, read by tests. */
+internal data class DraftSheetEdge(val radius: androidx.compose.ui.unit.Dp, val border: CssBorder?)
+internal val DraftSheetEdgeKey = SemanticsPropertyKey<DraftSheetEdge>("DraftSheetEdge")
+
+/** The web's full-window `.draft-dialog`: below 48rem (launcher-frame.css:319 `max-width: 47.9375rem`); from 768 the card. */
+internal const val DRAFT_SHEET_MAX_WIDTH_DP = 767
+
+/** launcher-frame.css:9 `width: min(51rem, calc(100vw - 3rem))`. */
+private val DRAFT_CARD_MAX_WIDTH = 816.dp
+private val DRAFT_CARD_GUTTER = 48.dp
+
+/** `--r-glass-dialog` (app/tokens.css:28; the token generator does not carry it). */
+private val DRAFT_GLASS_CORNER = 20.dp
 
 /** dashboard.tsx `.draft-dialog-head`. */
 internal const val DRAFT_TITLE = "New session"
@@ -660,10 +672,12 @@ fun draftBrowserInputs(
 internal val DraftDialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
 
 /**
- * The sheet in place (the inline form the goldens shoot). At 640dp and under: the full-height sheet, edge to edge from
- * the status-bar inset to the keyboard, square, no scrim; header and footer `graphite` bars over a `mineral` body.
- * Wider: `.draft-dialog`, the centred card on the skin's scrim at `min(46rem, 100vw - 1.5rem)`, at most `100dvh - 3rem`
- * tall, a tap on the scrim closes it.
+ * The sheet in place (the inline form the goldens shoot). Under 768dp, and at any width while the keyboard is up
+ * (launcher-frame.css:319 and :383 `data-layout="phone"`): the full-window form, from the status-bar inset to the
+ * keyboard; header and footer `graphite` bars over a `mineral` body. Classic is square with no border
+ * (launcher-frame.css:326); Glass keeps its 1dp `--glass-border` and 20dp corner, the scrim in the corners
+ * (liquid-glass.css:422-426 outranks the phone rule). Wider: `.draft-dialog`, the centred card on the skin's scrim at
+ * `min(51rem, 100vw - 3rem)`, at most `100dvh - 3rem` tall, a tap on the scrim closes it.
  */
 @Composable
 fun DraftComposerFrame(
@@ -671,46 +685,54 @@ fun DraftComposerFrame(
     actions: DraftSheetActions,
     modifier: Modifier = Modifier,
     layout: TetherLayoutClass = currentLayoutClass(),
-    /**
-     * ta-ny88: the 40rem frame (globals.css:8884 `(max-width: 40rem)`): the full-height sheet, no scrim, no subtitle.
-     * It is not the 48rem Phone class: the inner metrics below key on [layout], this on the width.
-     */
+    /** The window is below the web's 48rem (launcher-frame.css:319): the full-window form. */
     sheet: Boolean = windowWidthDp() <= DRAFT_SHEET_MAX_WIDTH_DP,
 ) {
     val t = LocalTetherTokens.current
-    val narrow = layout == TetherLayoutClass.Phone
     val keyboard = LocalKeyboardInset.current.current()
+    // draft-composer.tsx:255-259: with the keyboard up the web lays the dialog out as the phone's, at any width.
+    val full = sheet || keyboard > 0.dp
+    val narrow = layout == TetherLayoutClass.Phone || keyboard > 0.dp
+    val glass = t.style != VisualStyle.Classic
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            // The sheet is edge to edge and has no backdrop: the header's colour runs up behind the status bar.
-            .background(if (sheet) t.graphite else sheetScrim(t))
-            // `.draft-dialog` closes on a press on its backdrop (onMouseDown target === currentTarget); the full-height sheet has none.
-            .then(if (sheet) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { actions.onClose() } })
+            // Classic's full form covers the window: the header's colour runs up behind the status bar.
+            .background(if (full && !glass) t.graphite else sheetScrim(t))
+            // Glass: the scrim shows in the rounded corners, under a status bar that stays the header's colour.
+            .drawBehind { if (full && glass) drawRect(t.graphite, size = Size(size.width, statusTop.toPx())) }
+            // `.draft-dialog` closes on a press on its backdrop (onMouseDown target === currentTarget); the full form has none.
+            .then(if (full) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { actions.onClose() } })
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            // r2 (F1): the keyboard lifts the whole sheet (Compose dialogs do not resize their window):
-            // the sheet's foot docks on the keyboard, the expanded card centres in what it leaves.
-            .padding(bottom = keyboard),
-        contentAlignment = if (sheet) Alignment.TopCenter else Alignment.Center,
+            // r2 (F1): the keyboard lifts the whole sheet (Compose dialogs do not resize their window): the sheet's foot
+            // docks on the keyboard. The card's `100dvh` ends above the nav bar, as the browser's viewport does.
+            .padding(bottom = if (full) keyboard else navBottom),
+        contentAlignment = if (full) Alignment.TopCenter else Alignment.Center,
     ) {
-        // Full height: the sheet runs from the status-bar inset to the keyboard (or the nav bar), square.
-        val shape = if (sheet) RoundedCornerShape(0.dp) else RoundedCornerShape(t.radiusLg)
-        // `max-height: calc(100dvh - 3rem)`, of the space the keyboard leaves.
-        val maxSheet = (maxHeight - 48.dp).coerceAtLeast(0.dp)
-        val case = if (sheet) {
+        // Full form: the sheet runs from the status-bar inset to the keyboard (or the window's foot).
+        val radius = if (glass) DRAFT_GLASS_CORNER else if (full) 0.dp else t.css.rDialog
+        val shape = RoundedCornerShape(radius)
+        // `--glass-border` (app/studio.css:192 and :296). The generated Glass sets predate it (an older neutral value); the
+        // Classic export of the same skin carries what the web computes.
+        val edge = when {
+            glass -> CssBorder(1.dp, tokensFor(t.skin, VisualStyle.Classic).css.glassBorder)
+            full -> null
+            else -> CssBorder(1.dp, t.css.border)
+        }
+        // launcher-frame.css:10 `max-height: calc(100dvh - 3rem)`.
+        val maxSheet = (maxHeight - DRAFT_CARD_GUTTER).coerceAtLeast(0.dp)
+        val case = if (full) {
             Modifier.fillMaxSize()
         } else {
-            // `min(46rem, 100vw - 1.5rem)` under the UA's `dialog:modal { max-width: calc(100% - 2em - 6px) }`:
-            // 100% - 38px wins up to 774 (globals.css:8800; the captures at 641-773).
-            Modifier.width(minOf(736.dp, maxWidth - 38.dp).coerceAtLeast(0.dp)).heightIn(max = maxSheet)
+            Modifier.width(minOf(DRAFT_CARD_MAX_WIDTH, maxWidth - DRAFT_CARD_GUTTER).coerceAtLeast(0.dp)).heightIn(max = maxSheet)
         }
-        // The subtitle (web copy) is the centred card's: 64dp header with it under the title; the 640dp sheet has none (spec section 2).
-        val subtitle = !sheet
+        // The card's header is the tall one, its subtitle unclamped (spec section 2); the full form's is one line.
+        val subtitle = !full
         // The window's height (the space above the keyboard plus the keyboard and the status bar) drives the prompt's cap.
         val windowHeight = maxHeight + keyboard + statusTop
-        val expanded = layout == TetherLayoutClass.Expanded
+        val expanded = !narrow
         // ta-b23n: the `.draft-dialog` box-shadow at every width, the docked sheet too. Classic: `--shadow-modal`
         // (launcher-frame.css:14). Glass: `--glass-fresnel-shadow`, which outranks it (liquid-glass.css:422-429).
         val shadows = if (t.style == VisualStyle.Classic) t.css.shadowModal else t.css.glassFresnelShadow
@@ -729,11 +751,13 @@ fun DraftComposerFrame(
                 .focusable()
                 .onGloballyPositioned { sheetOrigin = it.positionInRoot() }
                 .testTag(DraftComposerTags.Sheet)
-                .semantics { set(DraftSheetShadowKey, shadows) }
+                .semantics { set(DraftSheetShadowKey, shadows); set(DraftSheetEdgeKey, DraftSheetEdge(radius, edge)) }
                 .semantics { paneTitle = inputs.draft.handover?.let { com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(it.sourceName) + "\u2069") } ?: DRAFT_TITLE }
-                // The body is `mineral`; the header and the footer are `graphite` bars over it (m06). The card keeps its 1dp case.
-                .cssSurface(shape, t.mineral, if (sheet) null else CssBorder(1.dp, t.lineStrong), shadows)
+                // The body is `mineral`; the header and the footer are `graphite` bars over it (m06).
+                .cssSurface(shape, t.mineral, edge?.copy(color = Color.Transparent), shadows)
                 .clip(shape)
+                // Painted over the children: the header and footer bars are opaque and would hide the sheet's edge.
+                .then(if (edge == null) Modifier else Modifier.border(edge.width, edge.color, shape))
                 // The card swallows taps (only the scrim, Close and Back close it); a gesture sink,
                 // not a clickable, so its text is never merged into one node.
                 .pointerInput(Unit) {
@@ -760,7 +784,7 @@ fun DraftComposerFrame(
                 bottom = if (narrow) t.css.spaceMd else t.css.spaceLg,
                 // The block gap to the prompt box: 12 below 768dp, 16 on the Expanded card (4dp of it is the ring room in the scroll).
                 optionsGap = (if (expanded) t.css.spaceLg else t.css.spaceMd) - RING_ROOM,
-                modifier = Modifier.weight(1f, fill = sheet).fillMaxWidth(),
+                modifier = Modifier.weight(1f, fill = full).fillMaxWidth(),
                 prompt = promptSlots,
                 status = { DraftComposerStatus(inputs) },
             ) {
@@ -768,17 +792,16 @@ fun DraftComposerFrame(
             }
             // `.draft-dialog .chat-composer` (Studio) bottom: phone max(space-md, safe-area-bottom),
             // space-sm over the keyboard (the sheet already sits on it); desktop space-xl.
-            // The keyboard and the nav bar are the docked sheet's: the centred card (641+) keeps space-md (ta-ny88).
             val bottom = when {
                 !narrow -> t.css.spaceXl
-                sheet && keyboard > 0.dp -> t.css.spaceSm
-                sheet -> maxOf(t.css.spaceMd, navBottom)
+                keyboard > 0.dp -> t.css.spaceSm
+                full -> maxOf(t.css.spaceMd, navBottom)
                 else -> t.css.spaceMd
             }
             Column(Modifier.fillMaxWidth().background(t.graphite).padding(bottom = bottom).testTag(DraftComposerTags.Composer)) {
                 // AND-124 (design B1): with the keyboard up the phone sheet's fixed foot keeps only the keys, so the
                 // fields above it stay reachable.
-                DraftComposerFoot(inputs, actions, side, expanded, explainer = !(sheet && keyboard > 0.dp))
+                DraftComposerFoot(inputs, actions, side, expanded, explainer = keyboard <= 0.dp)
             }
         }
     }

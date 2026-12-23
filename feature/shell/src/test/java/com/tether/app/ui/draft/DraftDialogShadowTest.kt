@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 
 /**
- * ta-b23n: `.draft-dialog` has one shadow at every width, docked or centred: Classic `--shadow-modal`
+ * ta-b23n: `.draft-dialog` has one shadow at every width, full window (under 768, launcher-frame.css:319) or card: Classic `--shadow-modal`
  * (launcher-frame.css:14), Glass `--glass-fresnel-shadow` (liquid-glass.css:422-429, which outranks it).
  * One class per width; the pixels are mdpi, so a dp is a pixel.
  */
@@ -63,6 +63,17 @@ abstract class DraftDialogShadowBase {
         assertEquals(tokens.css.glassFresnelShadow, drawn())
     }
 
+    /** The header bar is opaque: the 1dp `--glass-border` (liquid-glass.css:425) is painted over it, not under it. */
+    @Test fun theGlassEdgeShowsBesideTheHeaderBar() {
+        show(VisualStyle.LiquidGlass)
+        val card = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
+        val map = pixels()
+        val y = card.top.value.roundToInt() + 28
+        val edge = map[card.left.value.roundToInt(), y]
+        val inside = map[card.left.value.roundToInt() + 3, y]
+        assertTrue("the web's blue edge: $edge beside $inside", edge.blue - edge.red > inside.blue - inside.red + 0.05f)
+    }
+
     /** The list is painted, not only declared: the card's drop shadow darkens the scrim under it. */
     protected fun assertTheCardCastsItsShadow() {
         show(VisualStyle.Classic)
@@ -73,11 +84,11 @@ abstract class DraftDialogShadowBase {
         assertTrue("under the card $under is darker than the bare scrim $corner", under.luminance() < corner.luminance() - 0.01f)
     }
 
-    /** Docked, the drop shadow is off the window: what shows is the Glass list's inset side rim. */
+    /** Full window, the drop shadow is off it: what shows is the Glass list's inset side rim, inside the 1dp border. */
     protected fun assertTheDockedSheetPaintsTheGlassRim() {
         show(VisualStyle.LiquidGlass)
         val map = pixels()
-        val edge = map[0, map.height / 2]
+        val edge = map[1, map.height / 2]
         val inside = map[4, map.height / 2]
         assertTrue("the 1dp inset rim: $edge over $inside", edge.luminance() > inside.luminance())
     }
@@ -106,7 +117,7 @@ class DraftDialogShadowW640Test : DraftDialogShadowBase() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w641dp-h1024dp-mdpi")
 class DraftDialogShadowW641Test : DraftDialogShadowBase() {
-    @Test fun theCardCastsItsShadow() = assertTheCardCastsItsShadow()
+    @Test fun theDockedSheetPaintsTheGlassRim() = assertTheDockedSheetPaintsTheGlassRim()
 }
 
 @RunWith(RobolectricTestRunner::class)
