@@ -238,10 +238,30 @@ class ToolMediaVideoBehaviourTest {
         show(ClipServer(park = true))
         rule.onNodeWithContentDescription("View video full size").performClick()
         rule.waitForIdle()
+        // No size yet: the box is the browser's 300 x 150.
+        tapInsideThenBesideTheLoadingBox(above = 90.dp)
+    }
+
+    @Test fun aLoadingVideoOfAKnownSizeKeepsOnlyItsFittedBoxFromClosing() {
+        show(ClipServer(park = true))
+        rule.onNodeWithContentDescription("Play video").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { players.single().phase = VideoPhase.Ready(1280, 720) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("View video full size").performClick()
+        rule.waitForIdle()
+        // Fitted to the stage it is at most 412 x 232 dp: 130 dp over its centre is outside it, and still on the stage.
+        tapInsideThenBesideTheLoadingBox(above = 130.dp)
+    }
+
+    /** Taps measured from the box's centre, not its edges, so the outer one stays put if the box grows to the whole stage. */
+    private fun tapInsideThenBesideTheLoadingBox(above: androidx.compose.ui.unit.Dp) {
         rule.onNodeWithTag("viewer-video-loading").performTouchInput { click(center) }
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Video viewer").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Video viewer").performTouchInput { click(androidx.compose.ui.geometry.Offset(4f, height - 4f)) }
+        rule.onNodeWithTag("viewer-video-loading").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(center.x, center.y - above.toPx()))
+        }
         rule.waitForIdle()
         assertEquals(0, rule.onAllNodesWithContentDescription("Video viewer").fetchSemanticsNodes().size)
     }
