@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -134,6 +135,30 @@ class OverviewBehaviourTest {
         assertEquals("nothing but the feed's own two frames", emptyList<String>(), client.calls.filterNot { it.startsWith("subscribe:") || it == "unsubscribe" })
         assertEquals(5, client.calls.size)
     }
+
+    /**
+     * ta-i2fe (3): a write goes to the origin of the socket the shown data came on. A frame from A still shown
+     * after the console switched to B sends nothing to B.
+     */
+    @Test fun aWriteFromDataOfTheServerBeforeASwitchSendsNothing() {
+        val client = RecordingClient().apply {
+            serverUrl.value = "https://b.test"
+            state.value = ClientIpFixtures.withConsole(ClientIpFixtures.ask).copy(origin = "https://a.test:443")
+        }
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.Studio)) { OverviewHost(client, OverviewChoice(), { }, OverviewActions()) }
+        }
+        rule.onNodeWithTag(ClientIpTags.Skip).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), client.writes)
+        rule.onNodeWithTag(ClientIpTags.Note).assertTextEquals(com.tether.app.client.NodeRegistryRules.NOT_SENT_MESSAGE)
+        // The control: once B's own frame is shown, the write goes to B.
+        client.state.value = client.state.value.copy(origin = "https://b.test:443")
+        rule.waitForIdle()
+        rule.onNodeWithTag(ClientIpTags.Skip).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("https://b.test:443"), client.writes)
+    }
 }
 
 /** A client that records every call the Overview could make; only the overview two may appear. */
@@ -141,6 +166,9 @@ private class RecordingClient : TetherClient {
     val calls = mutableListOf<String>()
     val state = MutableStateFlow(OverviewFixtures.populated)
     override val overview: StateFlow<OverviewClientState> get() = state
+    override val serverUrl = MutableStateFlow<String?>(null)
+    val writes = mutableListOf<String>()
+    override fun setServerSettings(patch: kotlinx.serialization.json.JsonObject, origin: String): Boolean { writes += origin; return true }
     override fun subscribeOverview(subscription: OverviewSubscription): Boolean {
         calls += "subscribe:${subscription.filters?.toJsonObject()}:${subscription.page}"
         return true

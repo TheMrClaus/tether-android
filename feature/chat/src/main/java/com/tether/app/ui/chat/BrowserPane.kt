@@ -302,6 +302,7 @@ fun BrowserPaneHost(
     val paneSession = LocalBrowserPaneSession.current
     key(sessionId) {
         val channel = remember(opener) { paneSession?.channelFor(opener, sessionId) ?: BrowserChannel(opener, sessionId) }
+        val draft = remember(channel) { paneSession?.draft ?: BrowserPaneDraft() }
         DisposableEffect(channel) {
             channel.connect()
             onDispose { if (paneSession == null) channel.dispose() }
@@ -312,7 +313,7 @@ fun BrowserPaneHost(
                 onDismissRequest = onClose,
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
-                BrowserPane(channel, onClose, Modifier.fillMaxSize(), onPicked = onPicked, browserProfiles = browserProfiles)
+                BrowserPane(channel, onClose, Modifier.fillMaxSize(), onPicked = onPicked, browserProfiles = browserProfiles, draft = draft)
             }
         } else {
             // browser-pane.tsx :186-203, module.css :57-66: Full screen covers the whole window. The pane's content is one
@@ -330,6 +331,7 @@ fun BrowserPaneHost(
                         browserProfiles = if (latestProfiles != null) ({ r -> latestProfiles!!.invoke(r) }) else null,
                         maximized = if (fullscreen != null) fullscreen.maximized else localMaximized,
                         onMaximizedChange = { if (fullscreen != null) fullscreen.maximized = it else localMaximized = it },
+                        draft = draft,
                     )
                 }
             }
@@ -403,6 +405,8 @@ fun BrowserPane(
     /** Full screen, hoisted by the host so the pane can move to the window root; null keeps it local to the pane. */
     maximized: Boolean? = null,
     onMaximizedChange: ((Boolean) -> Unit)? = null,
+    /** ta-i9c3: the address and Fit, hoisted so they outlive a shell switch; null keeps them local to the pane. */
+    draft: BrowserPaneDraft? = null,
 ) {
     val ui by channel.ui.collectAsStateWithLifecycle()
     val agent by channel.agent.collectAsStateWithLifecycle()
@@ -441,6 +445,7 @@ fun BrowserPane(
         ui = ui,
         frame = frame,
         defaultUrl = defaultUrl,
+        draft = draft,
         hoverBox = hoverBox,
         agent = agent,
         profileList = if (browserProfiles != null) profileList else null,
@@ -618,6 +623,7 @@ internal fun BrowserPaneContent(
     profileList: List<BrowserProfileInfo>? = null,
     hoistedMaximized: Boolean? = null,
     onMaximizedChange: ((Boolean) -> Unit)? = null,
+    draft: BrowserPaneDraft? = null,
 ) {
     val t = LocalTetherTokens.current
     val state = ui.state
@@ -639,15 +645,14 @@ internal fun BrowserPaneContent(
     var shotOnPick by remember { mutableStateOf(true) }
     val vw = state.viewport.width
     val vh = state.viewport.height
-    var urlDraft by remember { mutableStateOf(defaultUrl ?: "") }
+    val held = draft ?: remember { BrowserPaneDraft(defaultUrl ?: "") }
     // browser-pane.tsx :90 `maximized`: Full screen (system bars away, the stage refitted) / Exit full screen.
     var localMaximized by remember { mutableStateOf(false) }
     val maximized = hoistedMaximized ?: localMaximized
     val setMaximized: (Boolean) -> Unit = { if (onMaximizedChange != null) onMaximizedChange(it) else localMaximized = it }
     // browser-pane.tsx :91 `fitMode`: Fit is a selected toggle (aria-pressed). Off at first; Full screen turns it on (:189), a preset or
     // a custom size turns it off (:311, :324), a viewport this pane did not ask for turns it off (:167).
-    var fitMode by remember { mutableStateOf(false) }
-    val fitRequest = remember { FitRequestRef() }
+    val fitRequest = held.fitRequest
     val lastArea = remember { FitAreaRef() }
     var toggleAt by remember { mutableStateOf<Long?>(null) }
     FullScreenBars(maximized)
@@ -659,7 +664,10 @@ internal fun BrowserPaneContent(
     val fitTarget = fitViewportSize(stageWidthDp, roomHeightDp, vw, vh)
     val vpMobile = state.viewport.mobile
     LaunchedEffect(vw, vh, vpMobile) {
-        if (!fitKeepsViewport(fitRequest.value, FitSize(vw, vh), vpMobile)) fitMode = false
+        val viewport = Triple(vw, vh, vpMobile)
+        if (held.seenViewport == viewport) return@LaunchedEffect
+        held.seenViewport = viewport
+        if (!fitKeepsViewport(fitRequest.value, FitSize(vw, vh), vpMobile)) held.fitMode = false
     }
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
 
@@ -684,9 +692,9 @@ internal fun BrowserPaneContent(
                 ) {
                     PaneIconButton(TetherIcons.RotateCw, "Reload", { actions.navigate(state.url) }, Modifier.testTag(BrowserPaneTags.Reload))
                     AddressField(
-                        value = urlDraft,
-                        onValueChange = { urlDraft = it },
-                        onSubmit = { browserTarget(urlDraft)?.let(actions.navigate) },
+                        value = held.url,
+                        onValueChange = { held.url = it },
+                        onSubmit = { browserTarget(held.url)?.let(actions.navigate) },
                         modifier = Modifier.weight(1f),
                     )
                     PaneIconButton(
@@ -695,7 +703,7 @@ internal fun BrowserPaneContent(
                         {
                             // tsx :187-189, :211-213: the press arms the toggle re-fit; entering turns Fit on.
                             toggleAt = System.currentTimeMillis()
-                            if (!maximized) fitMode = true
+                            if (!maximized) held.fitMode = true
                             setMaximized(!maximized)
                         },
                         Modifier.testTag(BrowserPaneTags.Fullscreen),
@@ -710,10 +718,10 @@ internal fun BrowserPaneContent(
                         activeWidth = vw,
                         activeHeight = vh,
                         equal = !wide,
-                        fitMode = fitMode,
-                        onPreset = { p -> fitMode = false; actions.setViewport(p.width, p.height, p.mobile) },
+                        fitMode = held.fitMode,
+                        onPreset = { p -> held.fitMode = false; actions.setViewport(p.width, p.height, p.mobile) },
                         onFit = {
-                            fitMode = true
+                            held.fitMode = true
                             fitRequest.value = FitSize(fitTarget.width, fitTarget.height).withMobile(false)
                             actions.setViewport(fitTarget.width, fitTarget.height, false)
                         },
@@ -730,7 +738,7 @@ internal fun BrowserPaneContent(
                         onSet = {
                             val w = jsParseInt(customW)
                             val h = jsParseInt(customH)
-                            if (w != null && h != null) { fitMode = false; actions.setViewport(w, h, false) }
+                            if (w != null && h != null) { held.fitMode = false; actions.setViewport(w, h, false) }
                         },
                         modifier = m,
                     )
@@ -780,10 +788,10 @@ internal fun BrowserPaneContent(
                     SideEffect { roomHeightDp = roomNow }
                     // tsx :148-164 (waits for `ready`, use-browser.ts :216, not for the socket): Fit on re-fits the page after every change of the AREA's size (a window resize, Full screen in or out), never on a
                     // viewport change alone; the first one after a Full screen toggle is the operator's press, every other one is automatic.
-                    LaunchedEffect(fitMode, ui.ready, fitWidth, roomNow) {
+                    LaunchedEffect(held.fitMode, ui.ready, fitWidth, roomNow) {
                         val area = FitArea(fitWidth, roomNow)
                         val now = System.currentTimeMillis()
-                        val plan = fitRefitPlan(fitMode, ui.ready, area, lastArea.value, FitSize(vw, vh), toggleAt, now)
+                        val plan = fitRefitPlan(held.fitMode, ui.ready, area, lastArea.value, FitSize(vw, vh), toggleAt, now)
                         if (!plan.keepToggle) toggleAt = null
                         val target = plan.target
                         if (target == null) { lastArea.value = area; return@LaunchedEffect }

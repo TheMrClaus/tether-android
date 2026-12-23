@@ -62,8 +62,8 @@ fun OverviewHost(
         announced = OverviewPresentation.panelKeys(panel)
     }
 
-    // The origin the shown data was received from: a write goes there, or nowhere when the server has since changed.
-    val dataOrigin = remember(state.data) { com.tether.app.client.serverOrigin(server) }
+    // The origin of the socket the shown data arrived on (ta-i2fe): a write goes there, or nowhere when the server has since changed.
+    val dataOrigin = state.origin
     val currentOrigin = com.tether.app.client.serverOrigin(server)
 
     OverviewScreen(

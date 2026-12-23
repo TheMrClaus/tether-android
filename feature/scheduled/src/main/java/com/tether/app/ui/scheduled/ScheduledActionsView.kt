@@ -1,5 +1,7 @@
 package com.tether.app.ui.scheduled
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -655,6 +657,21 @@ private fun ScheduleRow(
                     }
                     Text(codeLabel(compactPath(schedule.cwd, workspaceRoot)), color = t.faint, style = meta)
                     Text(SafeText.line(schedule.timeZone), color = t.faint, style = meta)
+                    // scheduled-actions-view.tsx:515-524 `.schedule-posture-tag` (warning tone, word + icon); read as the web's
+                    // text ("...: runs tools without asking"), its hover title as the state.
+                    if (schedule.provider == "pi") {
+                        Row(
+                            Modifier.clearAndSetSemantics {
+                                contentDescription = "${ScheduledRules.PI_POSTURE_WORD}: runs tools without asking"
+                                stateDescription = ScheduledRules.PI_POSTURE_TITLE
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.8.dp),
+                        ) {
+                            Icon(TetherIcons.Zap, contentDescription = null, tint = t.warning, modifier = Modifier.size(13.dp))
+                            Text(ScheduledRules.PI_POSTURE_WORD, color = t.warning, style = meta)
+                        }
+                    }
                     // Issue #193: a DeepSeek-API run that will fire in a peak window.
                     if (ScheduledRules.deepSeekPeakHint(schedule)) {
                         Text(ScheduledRules.DEEPSEEK_HINT, color = t.warning, style = meta)

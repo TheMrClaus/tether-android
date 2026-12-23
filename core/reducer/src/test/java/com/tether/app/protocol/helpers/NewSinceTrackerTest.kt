@@ -20,7 +20,8 @@ class NewSinceTrackerTest {
         open: String?, active: String? = open, opening: String? = null,
         entries: Map<String, Entry> = emptyMap(), marks: Map<String, Long> = emptyMap(),
         replies: Map<String, OwnSeenReply> = emptyMap(), live: LiveLike? = null,
-    ) = Input(open, active, opening, entries, marks, replies, live)
+        selected: String? = "s1", link: String? = "s1",
+    ) = Input(open, active, opening, entries, marks, replies, live, selected, link)
 
     private val a = Mark("a", 150, 300.0)
 
@@ -120,6 +121,18 @@ class NewSinceTrackerTest {
         t.update(input(open = "h1", marks = mapOf("h1" to 900L), live = live, replies = mapOf("h1" to OwnSeenReply(900, 150)),
             entries = mapOf("h1" to entry("h1", false, 900, 300, open = true, updated = 310, server = 900))))
         assertNull(t.markFor("h1"))
+    }
+
+    /** ta-nrgn (dashboard.tsx:1471-1475): only the linked session opens cold; a remembered or picked one does not. */
+    @Test fun aFirstOpenWithNoRowThatNoLinkNamedIsNotCold() {
+        val live = LiveLike(false, "ready", 300, 320)
+        for (link in listOf(null, "other")) {
+            val t = NewSinceTracker()
+            t.update(input(open = "h1", marks = mapOf("h1" to 150L), live = live, link = link))
+            t.update(input(open = "h1", marks = mapOf("h1" to 900L), live = live, link = link, replies = mapOf("h1" to OwnSeenReply(900, 150)),
+                entries = mapOf("h1" to entry("h1", false, 900, 300, open = true, updated = 310, server = 900))))
+            assertNull("link=$link", t.markFor("h1"))
+        }
     }
 
     @Test fun aColdOpenSeenOnAnotherDeviceFirstGivesNoMark() {

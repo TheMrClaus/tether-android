@@ -1,5 +1,7 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -206,7 +208,6 @@ internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
 @Composable
 internal fun VideoUnavailable(kind: MediaVideo, clickable: Modifier, plain: Boolean) = when (kind) {
     MediaVideo.Blocked -> MediaUnavailable(MediaCopy.BLOCKED, clickable, detail = MediaCopy.BLOCKED_DETAIL, icon = TetherIcons.FileVideo2, plain = plain)
-    MediaVideo.TooLarge -> MediaUnavailable(MediaCopy.VIDEO_TOO_LARGE, clickable, icon = TetherIcons.FileVideo2, plain = plain)
     else -> MediaUnavailable(MediaCopy.VIDEO_UNAVAILABLE, clickable, icon = TetherIcons.FileVideo2, plain = plain)
 }
 
@@ -276,6 +277,17 @@ internal fun ViewerVideo(item: ToolMediaItem) {
                     if (barShown) VideoControlBar(player, Modifier.align(Alignment.BottomCenter))
                 }
             }
+        }
+        if (ready == null) {
+            // ta-coik.74 (chat-tool-render.tsx:411, globals.css:4804-4808): the web's <video> is under a tap while it
+            // loads, so it does not close the viewer. Its box: the fitted clip when known, else the browser's 300x150.
+            val box = clip.knownSize?.let { VideoSizing.fit(it, maxWidth.value, maxHeight.value) }
+            Box(
+                Modifier
+                    .size((box?.width ?: minOf(300f, maxWidth.value)).dp, (box?.height ?: minOf(150f, maxHeight.value)).dp)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .testTag("viewer-video-loading"),
+            )
         }
         if (ready == null) SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp, contentDescription = "Loading video")
     }

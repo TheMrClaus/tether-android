@@ -181,7 +181,17 @@ object ScheduledRules {
         extra = schedule.unknown,
     )
 
-    /** scheduled-actions-view.tsx:265-278 `selectProvider`: the entry's defaults; a Gemini or unknown key changes nothing. */
+    /** lib/schedule-form.ts:188-198 `schedulePostureTag`: Pi never asks, so every Pi row says so from the provider alone. */
+    const val PI_POSTURE_WORD = "No approvals"
+    const val PI_POSTURE_TITLE = "Runs tools without asking: Pi has no approvals"
+
+    /** lib/schedule-form.ts:39 `scheduleHasMode`: a Pi schedule has no Mode field. */
+    fun hasModeField(provider: String): Boolean = provider != "pi"
+
+    /**
+     * scheduled-actions-view.tsx `selectProvider` (v0.2.40 :333-347): the entry's defaults; a Gemini or unknown key changes
+     * nothing. A provider switch resets Mode to Server default; two profiles of one provider keep it.
+     */
     fun selectProvider(form: ScheduleForm, entries: List<ProviderCatalogEntry>, key: String): ScheduleForm {
         val entry = entries.firstOrNull { it.key == key } ?: return form
         if (entry.provider == "gemini") return form
@@ -191,6 +201,7 @@ object ScheduledRules {
             profileId = entry.profileId,
             model = entry.defaultModel?.takeIf { it.isNotEmpty() },
             reasoningEffort = null,
+            permissionMode = if (entry.provider != form.provider) null else form.permissionMode,
         )
     }
 

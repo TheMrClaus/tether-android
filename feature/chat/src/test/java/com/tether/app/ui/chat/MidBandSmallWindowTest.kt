@@ -1,5 +1,8 @@
 package com.tether.app.ui.chat
 
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Before
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +48,11 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w780dp-h360dp-420dpi")
 class MidBandSmallWindowTest {
     @get:Rule val rule = createComposeRule()
+
+    // ta-mpkx: the golden draws a stamp in the JVM's zone; pinned to the zone it was recorded in.
+    private val jvmZone = TimeZone.getDefault()
+    @Before fun pinZone() = TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+    @After fun restoreZone() = TimeZone.setDefault(jvmZone)
 
     private val d get() = rule.density.density
     private fun dp(px: Float) = px / d

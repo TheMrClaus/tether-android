@@ -43,7 +43,6 @@ private enum class ClipShot(val id: String) {
 
     /** Played at 720x1280, then released: idle again at the remembered size. */
     Remembered("remembered"),
-    TooLarge("too-large"),
 
     /** Idle in a row narrower than 300 dp: W x W/2. */
     Narrow("narrow"),
@@ -53,7 +52,6 @@ private fun AndroidComposeTestRule<*, ComponentActivity>.snapClip(shot: ClipShot
     val server = when (shot) {
         ClipShot.Idle, ClipShot.Narrow -> ClipServer()
         ClipShot.Loading, ClipShot.Ready, ClipShot.Buffering, ClipShot.Remembered -> ClipServer(park = true)
-        ClipShot.TooLarge -> ClipServer(answer = ToolMediaResult.TooLarge)
         ClipShot.Error -> ClipServer(answer = ToolMediaResult.Failed(500))
         ClipShot.Blocked -> ClipServer(answer = ToolMediaResult.Blocked(302))
     }
@@ -66,7 +64,7 @@ private fun AndroidComposeTestRule<*, ComponentActivity>.snapClip(shot: ClipShot
     try {
         val clip = checkNotNull(registry.clip(ClipFixtures.src))
         if (shot != ClipShot.Idle && shot != ClipShot.Narrow) clip.inline.play()
-        if (shot == ClipShot.Error || shot == ClipShot.Blocked || shot == ClipShot.TooLarge) {
+        if (shot == ClipShot.Error || shot == ClipShot.Blocked) {
             waitUntil(20_000) { clip.currentDownload?.outcome() != null }
             failures.single().invoke()
         }
@@ -176,7 +174,6 @@ class ToolMediaVideoStatesPhoneScreenshotTest(private val skin: TetherSkin) {
 
     @Test fun remembered() = rule.snapClip(ClipShot.Remembered, skin, "phone", 400.dp, null)
 
-    @Test fun tooLarge() = rule.snapClip(ClipShot.TooLarge, skin, "phone", 240.dp, null)
 
     @Test fun narrow() = rule.snapClip(ClipShot.Narrow, skin, "phone", 240.dp, 280.dp)
 

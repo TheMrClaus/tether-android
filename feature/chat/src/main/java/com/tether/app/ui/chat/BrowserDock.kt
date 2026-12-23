@@ -81,6 +81,16 @@ class BrowserFullscreen {
 
 val LocalBrowserFullscreen = staticCompositionLocalOf<BrowserFullscreen?> { null }
 
+/** ta-i9c3: what the pane itself holds (the typed address, Fit and the size it asked for), kept beside its channel. */
+@Stable
+class BrowserPaneDraft(url: String = "") {
+    var url by mutableStateOf(url)
+    var fitMode by mutableStateOf(false)
+    internal val fitRequest = FitRequestRef()
+    /** The viewport the pane last judged Fit against, so a rebuilt pane does not judge the same one again. */
+    internal var seenViewport: Triple<Int, Int, Boolean>? = null
+}
+
 /**
  * ta-ncrz, use-browser.ts :176-217 (one mount): the open pane's flag, its Full screen and its channel live above the shell switch
  * (MainShell), so crossing the expanded breakpoint (a tablet's rotation) swaps the shell without closing the socket or leaving Full
@@ -93,6 +103,9 @@ class BrowserPaneSession {
     val fullscreen = BrowserFullscreen()
     private var held: BrowserChannel? = null
     private var heldOpener: BrowserSocketOpener? = null
+    /** The held channel's pane state; [release] starts a fresh one. */
+    var draft = BrowserPaneDraft()
+        private set
     internal var heldSessionId: String? = null
         private set
 
@@ -109,6 +122,7 @@ class BrowserPaneSession {
         held = null
         heldOpener = null
         heldSessionId = null
+        draft = BrowserPaneDraft()
         fullscreen.maximized = false
     }
 }

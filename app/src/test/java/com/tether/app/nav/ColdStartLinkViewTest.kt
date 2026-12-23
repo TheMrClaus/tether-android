@@ -79,6 +79,7 @@ class ColdStartLinkViewTest {
         rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag(ShellTags.nav(TopBarDestination.Sessions))).fetchSemanticsNodes().isNotEmpty() }
         onSessionsOnly()
         assertEquals(LISTED, vm.pendingSessionId.value)
+        assertEquals("ta-nrgn: the boot link is the cold link", LISTED, vm.coldLinkSessionId)
         assertEquals(null, vm.activeId.value)
 
         // The session list arrives: the link opens its session, still in Sessions.

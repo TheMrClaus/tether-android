@@ -153,10 +153,16 @@ internal fun ClientIpAskItem(item: OverviewConsoleItem, onUpdate: (JsonObject) -
     LaunchedEffect(failed) { if (failed) runCatching { note.requestFocus() } }
 
     fun send(kind: Busy, patch: JsonObject) {
-        busy = kind
         failed = false
-        track.awaiting = true
         notSent = !onUpdate(patch)
+        // ta-i2fe: nothing went out, so nothing is in flight: no busy key, no wait, no "Couldn't save" later.
+        if (notSent) {
+            busy = null
+            track.awaiting = false
+            return
+        }
+        busy = kind
+        track.awaiting = true
         sendSeq++
     }
 
@@ -193,7 +199,7 @@ internal fun ClientIpAskItem(item: OverviewConsoleItem, onUpdate: (JsonObject) -
         }
         val line = when {
             failed -> CLIENT_IP_SAVE_FAILED
-            notSent && busy != null -> NodeRegistryRules.NOT_SENT_MESSAGE
+            notSent -> NodeRegistryRules.NOT_SENT_MESSAGE
             else -> null
         }
         if (line != null) {

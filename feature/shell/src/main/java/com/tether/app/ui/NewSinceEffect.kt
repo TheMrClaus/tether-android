@@ -34,7 +34,8 @@ internal fun NewSinceEffect(vm: TetherViewModel, prefs: UiPrefs, session: AgentS
     val scoped = stored?.forServer(origin) ?: return
     val tracker = remember(origin) { NewSinceTracker() }
     val live = session?.let { NewSinceDivider.LiveLike(!it.handedOffTo.isNullOrEmpty(), it.status, it.lastMessageAt, it.updatedAt) }
-    val input = remember(sessions, histories, scoped.lastSeenSessions, scoped.showEndedSessions, activeId, pending, opening, replies, session?.historyId, live) {
+    val coldLink = vm.coldLinkSessionId
+    val input = remember(coldLink, sessions, histories, scoped.lastSeenSessions, scoped.showEndedSessions, activeId, pending, opening, replies, session?.historyId, live, session?.id) {
         NewSinceTracker.Input(
             openHistoryId = session?.historyId?.takeIf { it.isNotEmpty() } ?: opening,
             activeHistoryId = session?.historyId?.takeIf { it.isNotEmpty() },
@@ -43,10 +44,14 @@ internal fun NewSinceEffect(vm: TetherViewModel, prefs: UiPrefs, session: AgentS
             localMarks = scoped.lastSeenSessions,
             ownReplies = replies,
             selectedLive = live,
+            selectedSessionId = session?.id,
+            coldLinkSessionId = coldLink,
         )
     }
     LaunchedEffect(tracker, input) {
         tracker.update(input)
+        // dashboard.tsx:1472: the first open spends the cold link, for every later tracker too.
+        if (input.openHistoryId != null) vm.spendColdLink()
         holder.mark = tracker.markFor(input.activeHistoryId)
     }
 }

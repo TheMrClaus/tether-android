@@ -275,11 +275,17 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // The Usage page's state lives here so the phone bar's range switch (usage-dashboard.tsx:155 `phoneSlot`) and the page share it;
     // keyed to the visit, so each open starts on 30d like the web's per-route `useState("30d")` (usage-dashboard.tsx:80).
     val usageState = remember(configuredServer, usageOpen) { com.tether.app.ui.usage.UsageDashboardState() }
+    var showEnded by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val navigateTo: (DashboardView) -> Unit = { next ->
         usageOpen = false
         // ta-coik.43 (dashboard.tsx 90fbb9f :1357-1365, `pushView("sessions", target)`): a Sessions
         // entry starts out naming the target; the effect below keeps it on the chat shown.
-        val target = vm.pendingSessionId.value ?: vm.activeId.value
+        // ta-3qyc (dashboard.tsx:2190): the chat on screen, else the pending target. Read fresh here: the
+        // flow collectors below keep the first composition's lambda.
+        val target = sessionsEntryTarget(vm.pendingSessionId.value, vm.activeId.value) { id ->
+            val ended = showEnded ?: return@sessionsEntryTarget false
+            vm.displaySessions.value.any { it.id == id && (ended || it.status != "exited") }
+        }
         val history = ViewHistory.decode(viewHistorySaved)
         // L8b (office-view.ts:577-594): the bar's Office opens the whole office (a no-op when it already shows it).
         viewHistorySaved = (if (next == DashboardView.Office) history.openOfficeFromBar() else history.navigate(next, target)).encode()
@@ -336,7 +342,6 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // left the list stays selected, so it is back on screen when it returns.
     // Until the stored setting is first read (null) nothing is on screen, so an ended chat never
     // flashes in; saved, so a rotation does not pass through that state (and remount the chat).
-    var showEnded by rememberSaveable { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(prefs) { prefs.showEnded(vm.client.serverUrl).distinctUntilChanged().collect { showEnded = it } }
     LaunchedEffect(showEnded) { vm.setShowEnded(showEnded) }
     val visibleSessions = if (showEnded == false) sessions.filter { it.status != "exited" } else sessions
@@ -1340,6 +1345,10 @@ internal fun isGlobalSearchShortcut(event: androidx.compose.ui.input.key.KeyEven
     val ctrl = event.isCtrlPressed || event.isMetaPressed
     return event.type == KeyEventType.KeyDown && event.key == Key.F && ctrl && event.isShiftPressed && !event.isAltPressed
 }
+
+/** dashboard.tsx:2190 `selectedSession?.id ?? pendingSessionId`; [listed] = the session is in the visible list. */
+internal fun sessionsEntryTarget(pending: String?, active: String?, listed: (String) -> Boolean): String? =
+    selectionShown(pending, active, listed)?.takeIf(listed) ?: pending
 
 /** ta-coik.41: the stored `lastOpenedSession`, held for a synchronous read (not composition state). */
 private class RememberedChat {

@@ -205,7 +205,66 @@ class ToolMediaVideoBehaviourTest {
 
     @Test fun aFailedClipUsesItsOneLine() = failedClipSays(ToolMediaResult.Failed(500), MediaCopy.VIDEO_UNAVAILABLE)
 
-    @Test fun aTooLargeClipUsesItsOneLine() = failedClipSays(ToolMediaResult.TooLarge, MediaCopy.VIDEO_TOO_LARGE)
+    /** ta-coik.73: the web has no "too large" state: a source answering TooLarge, or running out of memory, is the plain failure. */
+    @Test fun aTooLargeClipIsUnavailableLikeAnyFailureAndATapTriesAgain() {
+        for (oom in listOf(false, true)) {
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            val source = object : com.tether.app.client.ToolMediaSource {
+                override suspend fun fetch(url: String, maxBytes: Long, sink: java.io.OutputStream): ToolMediaResult {
+                    calls.incrementAndGet()
+                    if (oom) throw OutOfMemoryError("heap")
+                    return ToolMediaResult.TooLarge
+                }
+            }
+            val registry = ToolClipRegistry(
+                source, rule.activity.cacheDir, { ClipFixtures.ORIGIN }, CoroutineScope(Dispatchers.Unconfined),
+                makePlayer = { reader, failed -> StubVideoPlayer(reader, failed).also { players += it } },
+            )
+            val clip = registry.clip(item.src)!!
+            clip.inline.play()
+            waitFor("settled") { clip.currentDownload?.outcome() != null }
+            assertEquals("oom=$oom", MediaVideo.TooLarge, clip.currentDownload?.outcome())
+            registry.releaseAll()
+        }
+        players.clear()
+        failedClipSays(ToolMediaResult.TooLarge, MediaCopy.VIDEO_UNAVAILABLE)
+        rule.onNodeWithText(MediaCopy.VIDEO_UNAVAILABLE).performClick()
+        rule.waitForIdle()
+        waitFor("a second player") { players.size == 2 }
+    }
+
+    /** ta-coik.74: while the viewer's clip loads, a tap on its box stays open; a tap on the stage around it closes. */
+    @Test fun aTapOnTheLoadingVideoDoesNotCloseTheViewerButTheStageAroundItDoes() {
+        show(ClipServer(park = true))
+        rule.onNodeWithContentDescription("View video full size").performClick()
+        rule.waitForIdle()
+        // No size yet: the box is the browser's 300 x 150.
+        tapInsideThenBesideTheLoadingBox(above = 90.dp)
+    }
+
+    @Test fun aLoadingVideoOfAKnownSizeKeepsOnlyItsFittedBoxFromClosing() {
+        show(ClipServer(park = true))
+        rule.onNodeWithContentDescription("Play video").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { players.single().phase = VideoPhase.Ready(1280, 720) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("View video full size").performClick()
+        rule.waitForIdle()
+        // Fitted to the stage it is at most 412 x 232 dp: 130 dp over its centre is outside it, and still on the stage.
+        tapInsideThenBesideTheLoadingBox(above = 130.dp)
+    }
+
+    /** Taps measured from the box's centre, not its edges, so the outer one stays put if the box grows to the whole stage. */
+    private fun tapInsideThenBesideTheLoadingBox(above: androidx.compose.ui.unit.Dp) {
+        rule.onNodeWithTag("viewer-video-loading").performTouchInput { click(center) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Video viewer").assertIsDisplayed()
+        rule.onNodeWithTag("viewer-video-loading").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(center.x, center.y - above.toPx()))
+        }
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithContentDescription("Video viewer").fetchSemanticsNodes().size)
+    }
 
     // --- the phone <-> expanded shell switch rebuilds every row (no activity recreation) ----------------
 
