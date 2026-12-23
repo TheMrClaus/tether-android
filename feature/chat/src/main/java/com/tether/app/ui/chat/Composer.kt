@@ -1189,9 +1189,12 @@ fun Composer(
                             handedOff = true,
                         )
                     }
-                    // chat-view.tsx:4970: the wide chip has no footer here; it sits above the notice, with the long words (no container).
-                    if (sideChat == null) BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
-                    HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
+                    // chat-view.tsx:4970: the wide chip has no footer here; it sits directly on the notice (the web's shell is a plain
+                    // block, neither has a vertical margin), with the long words (no container).
+                    Column {
+                        if (sideChat == null) BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
+                        HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
+                    }
                 } else if (session?.readOnly == true) {
                     ReplayOnlyFlag(session.provider)
                 } else {

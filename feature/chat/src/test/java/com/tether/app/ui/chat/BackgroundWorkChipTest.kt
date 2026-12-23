@@ -1,9 +1,18 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
@@ -18,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.helpers.BgStopState
+import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.VisualStyle
 import org.junit.Assert.assertEquals
@@ -133,6 +144,55 @@ class BackgroundWorkChipLookTest(private val style: VisualStyle, private val ski
     }
 }
 
+/** The chip's glyph, pixel-compared to each icon it could be: a failed stop is the triangle, running work the loader. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w1024dp-h768dp-xhdpi")
+class BackgroundWorkChipGlyphTest(private val style: VisualStyle, private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    /** Pixels of the chip's glyph that differ from a reference triangle and from a reference loader. */
+    private fun differences(work: BackgroundWorkUi): Pair<Int, Int> {
+        rule.setContent {
+            ComposerHost(skin, null, style) {
+                val ink = LocalTetherTokens.current.ink
+                Column {
+                    BackgroundWorkChip(work, false, null) {}
+                    Box(Modifier.testTag("ref-triangle")) { Icon(TetherIcons.TriangleAlert, null, tint = ink, modifier = Modifier.size(12.dp)) }
+                    Box(Modifier.testTag("ref-loader")) { Icon(TetherIcons.Loader, null, tint = ink, modifier = Modifier.size(12.dp)) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val d = rule.density.density
+        val side = (12 * d).toInt()
+        val px = rule.onNodeWithTag(ComposerTag).captureToImage().toPixelMap()
+        fun crop(x: Float, y: Float) = List(side * side) { px[x.toInt() + it % side, y.toInt() + it / side].toArgb() }
+        fun at(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.let { crop(it.left, it.top) }
+        val box = rule.chipBox()
+        // 1 border + 10 padding in, centred.
+        val glyph = crop(box.left + 11 * d, box.top + (box.height - side) / 2)
+        fun differ(other: List<Int>) = glyph.indices.count { glyph[it] != other[it] }
+        return differ(at("ref-triangle")) to differ(at("ref-loader"))
+    }
+
+    @Test fun aFailedStopIsTheTriangle() {
+        val (triangle, loader) = differences(failedWork)
+        assertTrue("nearer the triangle: $triangle differ from it, $loader from the loader", triangle < loader && triangle <= 57)
+    }
+
+    @Test fun runningWorkIsTheLoader() {
+        val (triangle, loader) = differences(runningWork)
+        assertTrue("nearer the loader: $loader differ from it, $triangle from the triangle", loader < triangle && loader <= 57)
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = everyLook()
+    }
+}
+
 /** The chip's words, press, spoken state, and the places that have none. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1024dp-h768dp-xhdpi")
@@ -185,6 +245,25 @@ class BackgroundWorkChipTest {
         rule.hostComposerLook(ComposerFixtures.idle, glass, light, width = 600.dp, work = runningWork, session = ComposerFixtures.session.copy(handedOffTo = "s2"))
         assertEquals("line to chip", 0 to 1, rule.entries())
         rule.onNodeWithText("2 running in background", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aHandedOffSourceHasTheChipDirectlyOnTheNotice() {
+        rule.hostComposerLook(ComposerFixtures.idle, glass, light, width = 752.dp, work = runningWork, session = ComposerFixtures.session.copy(handedOffTo = "s2"))
+        val d = rule.density.density
+        // The notice's node is its card's content: the card's own padding (space-sm on top) lies above it, inside the card.
+        val content = rule.onNodeWithTag("handoff-notice-to").fetchSemanticsNode().boundsInRoot
+        assertEquals("chip bottom to the notice's content: the card's top padding and no gap", 8f, (content.top - rule.chipBox().bottom) / d, 0.5f)
+    }
+
+    /** The gate reads the measured window (the composer footer's own source), not the screen configuration (1024 here). */
+    @Test fun theLineAndChipGateFollowsTheWindowWidth() {
+        var window by mutableIntStateOf(767)
+        rule.hostComposerLook(ComposerFixtures.idle, glass, light, work = runningWork, window = { window })
+        for (w in listOf(767, 768, 390, 1024)) {
+            window = w
+            rule.waitForIdle()
+            assertEquals("window $w: line to chip", if (w < 768) 1 to 0 else 0 to 1, rule.entries())
+        }
     }
 
     @Test fun theSideChatHasNone() {

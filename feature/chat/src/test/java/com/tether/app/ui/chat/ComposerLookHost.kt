@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.Dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.ui.components.LocalWindowWidthDp
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.VisualStyle
 
@@ -20,11 +21,13 @@ internal fun ComposeContentTestRule.hostComposerLook(
     session: AgentSession = ComposerFixtures.session,
     sideChat: SideChatEnv? = null,
     telemetryOpen: Boolean = false,
+    /** The measured window width (MainShell's [LocalWindowWidthDp]); null = the configuration's. Read in composition, so it can change. */
+    window: () -> Int? = { null },
     onOpenBand: () -> Unit = {},
 ) {
     setContent {
         ComposerHost(skin, width, style) {
-            CompositionLocalProvider(LocalSideChat provides sideChat) {
+            CompositionLocalProvider(LocalSideChat provides sideChat, LocalWindowWidthDp provides window()) {
                 Composer(
                     session = session,
                     projection = fixture.projection,
