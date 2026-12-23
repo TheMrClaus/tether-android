@@ -14,9 +14,10 @@ class ClassicTopbarTest {
         for (skin in TetherSkin.entries) {
             val classic = tokensFor(skin, VisualStyle.Classic)
             val glass = tokensFor(skin)
-            assertEquals(48.dp to 16.dp, topbarHeight(true, classic) to topbarInset(true, classic))
-            assertEquals(44.dp to 24.dp, topbarHeight(true, glass) to topbarInset(true, glass))
-            for (t in listOf(classic, glass)) assertEquals(54.dp to 10.dp, topbarHeight(false, t) to topbarInset(false, t))
+            assertEquals(48.dp to 16.dp, topbarHeight(true) to topbarInset(true, classic))
+            // Liquid Glass: the same 1rem inside the pill's 1px border (the web's brand starts at 17).
+            assertEquals(48.dp to 17.dp, topbarHeight(true) to topbarInset(true, glass))
+            for (t in listOf(classic, glass)) assertEquals(54.dp to 10.dp, topbarHeight(false) to topbarInset(false, t))
         }
     }
 }

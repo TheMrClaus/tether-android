@@ -100,15 +100,11 @@ import com.tether.app.ui.update.updateRed
 /** The phone bar's one row, topbar.module.css `min-height: 3.375rem` (54px), excluding the status-bar inset. */
 val TopbarHeight: Dp = 54.dp
 
-/** Compact expanded bar row, excluding the status-bar inset and including the bottom rule. */
-val WideTopbarHeight: Dp = 44.dp
+/** The expanded bar on a touch tablet, `min-height: 3rem` with its rule inside, in both looks (v0.2.40 topbar.module.css:14), excluding the status-bar inset. */
+val WideTopbarHeight: Dp = 48.dp
 
-/** The classic flat bar, `min-height: 3rem` with its bottom rule inside (v0.2.40 topbar.module.css:14). */
-val ClassicWideTopbarHeight: Dp = 48.dp
-
-/** The bar's row, excluding the status-bar inset, in the look [t] carries. */
-internal fun topbarHeight(wide: Boolean, t: TetherTokens): Dp =
-    if (!wide) TopbarHeight else if (t.style == VisualStyle.Classic) ClassicWideTopbarHeight else WideTopbarHeight
+/** The bar's row, excluding the status-bar inset. */
+internal fun topbarHeight(wide: Boolean): Dp = if (wide) WideTopbarHeight else TopbarHeight
 
 /** The topbar's link readout (`.connection-state`, topbar.tsx:36-39): its word and whether it spins. */
 enum class LinkReadout(val word: String) {
@@ -117,9 +113,9 @@ enum class LinkReadout(val word: String) {
     Reconnecting("Reconnecting"),
 }
 
-/** The bar's inline padding; the utility menu ends on the same edge. */
+/** The bar's inline padding (the web's 1rem; Liquid Glass adds its pill's 1px border); the utility menu ends on the same edge. */
 internal fun topbarInset(wide: Boolean, t: TetherTokens): Dp =
-    if (!wide) 10.dp else if (t.style == VisualStyle.Classic) 16.dp else 24.dp
+    if (!wide) 10.dp else if (t.style == VisualStyle.Classic) 16.dp else 17.dp
 
 /** Why a top-bar control is unavailable (topbar.tsx `fileBrowserDisabledReason` and the app's own gaps). */
 object TopbarReasons {
@@ -278,7 +274,8 @@ fun TetherTopbar(
             .zIndex(2f) // z-sticky
             // FLAT-BAR (owner 12-19): on the phone the bar is one straight bar, edge to edge, its
             // glass filling the status-bar inset, a 1dp `--line` rule under it (topbar.module.css
-            // `.bar`: `border-bottom: 1px solid var(--line)`). The expanded shell keeps its pill.
+            // `.bar`: `border-bottom: 1px solid var(--line)`). The expanded shell keeps its pill, as wide
+            // as the window (liquid-glass.css:225-228, a coarse pointer: no margin; the web's rect is 0,0 1024x48).
             .then(
                 if (wide && !classic) Modifier else Modifier
                     // Classic: one flat bar edge to edge, the rail's colour when wide, the panel's on the phone (v0.2.40 topbar.module.css:6-20, :549).
@@ -289,7 +286,7 @@ fun TetherTopbar(
                     .drawBehind { drawRect(t.line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) },
             )
             .windowInsetsPadding(WindowInsets.statusBars)
-            .height(topbarHeight(wide, t))
+            .height(topbarHeight(wide))
             .testTag(ShellTags.Topbar),
         contentAlignment = Alignment.Center,
     ) {
@@ -298,11 +295,10 @@ fun TetherTopbar(
                 .fillMaxSize()
                 .then(
                     if (wide && !classic) Modifier
-                        .padding(horizontal = 12.dp, vertical = 2.dp)
                         .liquidGlassSurface(shape = LiquidGlassShapes.pill, elevated = true, refractBackdrop = true)
                     else Modifier,
                 )
-                // `padding-inline: 1.5rem`; narrow `0.625rem`; the classic wide bar 1rem.
+                // `padding-inline: 1rem`; narrow `0.625rem`.
                 .padding(horizontal = topbarInset(wide, t)),
             verticalAlignment = Alignment.CenterVertically,
             // `gap: 1rem`; narrow `0.4rem`.
@@ -455,14 +451,14 @@ fun TopbarMenu(
             Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .offset(x = -topbarInset(wide, t), y = topbarHeight(wide, t) + 6.4.dp)
+                .offset(x = -topbarInset(wide, t), y = topbarHeight(wide) + 6.4.dp)
                 .widthIn(min = 240.dp, max = (maxWidth - 24.dp).coerceAtLeast(0.dp))
                 .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line), t.css.shadowMenu)
                 .swallowTaps() // T14.2: pointer-only, so the menu items stay separate nodes
                 .semantics { paneTitle = if (session != null) "Session, navigation and tools" else if (wide) "Tools" else "Navigation and tools" }
                 .testTag(ShellTags.ToolsMenu)
-                .heightIn(max = (maxHeight - topbarHeight(wide, t) - 16.dp).coerceAtLeast(120.dp))
+                .heightIn(max = (maxHeight - topbarHeight(wide) - 16.dp).coerceAtLeast(120.dp))
                 .padding(1.dp)
                 // r2: at a large font the menu scrolls rather than run off the screen.
                 .verticalScroll(rememberScrollState())
