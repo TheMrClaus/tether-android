@@ -233,7 +233,7 @@ class ProposalModelTest {
         val cards = types.mapIndexed { i, type ->
             ev("session_proposal", "t1") { put("proposalId", "p$i"); put("title", "Option $i"); put("prompt", "Do it."); if (type != null) put("cardType", type) }
         }
-        val f = ChatFixtures.fold(ev("turn_started", "t1") { put("idempotencyKey", "k") }, *cards.toTypedArray(), *after)
+        val f = ChatFixtures.fold(ev("turn_started", "t1") { put("idempotencyKey", "k") }, ev("user_message_accepted", "t1") { put("text", "plan it") }, *cards.toTypedArray(), *after)
         return items(f, true).filterIsInstance<ChatItem.Proposal>().map { it.proposal }
     }
 
