@@ -121,7 +121,7 @@ private fun MarkerRow(text: String, modifier: Modifier = Modifier) {
     Row(
         modifier.alpha(0.8f),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs), // `.chat-continuation { gap: var(--space-xs) }`
     ) {
         Icon(TetherIcons.RotateCw, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp))
         Text(
