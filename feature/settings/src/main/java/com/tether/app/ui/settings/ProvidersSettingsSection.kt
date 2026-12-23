@@ -2,6 +2,7 @@
 
 package com.tether.app.ui.settings
 
+import com.tether.app.ui.components.windowWidthDp
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.LocalDensity

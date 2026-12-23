@@ -1,0 +1,391 @@
+package com.tether.app.ui.settings
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import com.tether.app.client.ClaudeLoginLink
+import com.tether.app.client.EngineCard
+import com.tether.app.client.ProviderCliActionAck
+import com.tether.app.client.ProviderCliJson
+import com.tether.app.client.ProviderCliLoginState
+import com.tether.app.client.ProviderCliOverview
+import com.tether.app.client.ProviderCliSource
+import com.tether.app.client.SecurityResult
+import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.TetherTheme
+import com.tether.app.ui.theme.VisualStyle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+private const val ORIGIN = ServerFixtures.ORIGIN
+
+private fun overviewOf(extra: String = "", accounts: String = "", installed: Boolean = true, id: String = "codex"): ProviderCliOverview =
+    ProviderCliJson.overview(
+        Json.parseToJsonElement(
+            """{"providers":[{"id":"$id","label":"Codex CLI","binaryName":"$id","supportsOAuth":true,"supportsApiKey":true,
+            "defaultApiKeyVar":"OPENAI_API_KEY","lastCheckedAt":1,"detected":{"found":$installed,"source":"${if (installed) "path" else "not found"}"},
+            "accounts":[$accounts]$extra}]}""",
+        ).jsonObject,
+    )!!
+
+private fun account(imported: Boolean = false) =
+    """{"id":"work","label":"Work","authKind":"oauth","managed":true,"imported":$imported,"loggedIn":true}"""
+
+private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : ProviderCliSource by ProviderCliSource.Unavailable {
+    var start = ProviderCliLoginState(true, "awaiting-code", null, null, null, null)
+    var poll = ProviderCliLoginState(true, "awaiting-code", null, null, null, null)
+    var reads = 0
+    var installs = 0
+    override suspend fun overview(origin: String, forceRefresh: Boolean) = answer.also { reads++ }
+    override suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck> {
+        installs++
+        kotlinx.coroutines.delay(1_000)
+        return SecurityResult.Ok(ProviderCliActionAck(true, null), ORIGIN, null)
+    }
+    override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> =
+        SecurityResult.Ok(start, ORIGIN, null)
+    override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> =
+        SecurityResult.Ok(poll, ORIGIN, null)
+    override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> =
+        SecurityResult.Ok(ProviderCliActionAck(false, "Bad code."), ORIGIN, null)
+}
+
+private fun ok(o: ProviderCliOverview) = FakeCli(SecurityResult.Ok(o, ORIGIN, null))
+
+private fun controllerFor(source: ProviderCliSource) =
+    ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined)).also { it.load() }
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProvidersLoginControllerTest {
+    private val source = ok(overviewOf(accounts = account()))
+
+    @Test fun aDoublePressSendsOneInstall() = runTest {
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.installOrUpdate("codex", "install")
+        c.installOrUpdate("codex", "install")
+        runCurrent()
+        assertEquals(1, source.installs)
+    }
+
+    @Test fun anInstallIsOnlyFollowedWhileTheSectionIsStartedAndBacksOff() = runTest {
+        source.answer = SecurityResult.Ok(overviewOf(extra = ""","installJob":{"phase":"running"}"""), ORIGIN, null)
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.load()
+        runCurrent()
+        c.setVisible(false)
+        advanceTimeBy(60_000)
+        assertEquals(1, source.reads)
+        c.setVisible(true)
+        runCurrent()
+        source.answer = SecurityResult.Unavailable(null, ORIGIN)
+        advanceTimeBy(60_000)
+        assertTrue("reads ${source.reads}", source.reads in 3..10)
+    }
+
+    @Test fun aRefusedStartStaysOnScreen() = runTest {
+        source.start = ProviderCliLoginState(false, "error", null, null, null, "Install the codex CLI first.")
+        source.poll = ProviderCliLoginState(true, "idle", null, null, null, null)
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.startLogin("codex", "work")
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals("Install the codex CLI first.", c.logins["codex:work"]?.error)
+    }
+
+    @Test fun aSubmitErrorAndTheCodeSurviveThePoll() = runTest {
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.load()
+        runCurrent()
+        val form = c.formFor(c.overview!!.providers.single())
+        c.startLogin("codex", "work")
+        runCurrent()
+        form.codes["work"] = "abc"
+        c.submitLoginCode("codex", "work", "abc")
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals("Bad code.", c.logins["codex:work"]?.error)
+        assertEquals("abc", form.codes["work"])
+        source.poll = ProviderCliLoginState(true, "idle", null, null, null, null)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals("error", c.logins["codex:work"]?.status)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h800dp-mdpi")
+class ProvidersSettingsSectionTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private var binding by mutableStateOf(ProviderCliBinding.None)
+    private var selected by mutableStateOf<String?>(null)
+    private var shown by mutableStateOf(true)
+    private var server by mutableStateOf(ServerSettingsBinding.None)
+    private val opened = mutableListOf<ClaudeLoginLink>()
+
+    private fun show(source: ProviderCliSource, provider: String? = "codex", protocol: Int? = 194): ProviderCliController {
+        val c = controllerFor(source)
+        binding = ProviderCliBinding(c, { opened += it; true }, protocol)
+        selected = provider
+        rule.setContent {
+            TetherTheme(ThemeMode.Light, VisualStyle.LiquidGlass) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (shown) {
+                        ProvidersSettingsSection(binding, selected, {}, {}, {}, server, ClaudeAccountsBinding.None, narrow = true)
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        return c
+    }
+
+    private fun tag(t: String) = rule.onNodeWithTag(t, useUnmergedTree = true)
+    private fun count(t: String) = rule.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().size
+    private fun countText(t: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(t, substring = true), useUnmergedTree = true).fetchSemanticsNodes().size
+    private fun countNamed(t: String) = rule.onAllNodes(hasContentDescription(t), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun aLoadFailureOffersRetryAndNoEmptyGroups() {
+        val source = FakeCli(SecurityResult.Unavailable(null, ORIGIN))
+        show(source, provider = null)
+        assertEquals(1, count(ProviderCliTags.Retry))
+        assertEquals(0, countText("detected"))
+        source.answer = SecurityResult.Ok(overviewOf(), ORIGIN, null)
+        tag(ProviderCliTags.Retry).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, count(ProviderCliTags.row("codex")))
+    }
+
+    private fun signIn(c: ProviderCliController) {
+        rule.runOnUiThread { c.startLogin("codex", "work") }
+        rule.waitForIdle()
+    }
+
+    @Test fun aStartingSignInSaysSoAndCanBeCancelled() {
+        val source = ok(overviewOf(accounts = account()))
+        source.start = ProviderCliLoginState(true, "pending-url", null, null, null, null)
+        source.poll = source.start
+        signIn(show(source))
+        assertEquals(1, countText(LOGIN_STARTING))
+        assertEquals(1, count(ProviderCliTags.CancelLogin))
+    }
+
+    @Test fun aLookAlikeHostIsShownBesideTheLinkAndCancelKeepsItsWidth() {
+        val source = ok(overviewOf(accounts = account()))
+        source.start = ProviderCliLoginState(true, "awaiting-code", "https://claude.ai.evil.example/x", null, null, null)
+        signIn(show(source))
+        assertEquals(1, count(ProviderCliTags.LinkHost))
+        assertEquals(1, countText("claude.ai.evil.example"))
+        assertTrue(tag(ProviderCliTags.CancelLogin).getBoundsInRoot().width >= 44.dp)
+        tag(ProviderCliTags.OpenLink).performScrollTo().performClick()
+        assertEquals("claude.ai.evil.example", opened.single().host)
+    }
+
+    @Test fun aLinkABrowserWillNotOpenHasNoOpenKey() {
+        val source = ok(overviewOf(accounts = account()))
+        source.start = ProviderCliLoginState(true, "awaiting-code", "javascript:alert(1)", null, null, null)
+        signIn(show(source))
+        assertEquals(0, count(ProviderCliTags.OpenLink))
+        assertEquals(1, countText(ClaudeAccountsCopy.LINK_REFUSED))
+    }
+
+    @Test fun anImportedAccountHasNoSignInOrOutBelowProtocol194() {
+        show(ok(overviewOf(accounts = account(imported = true))), protocol = 193)
+        assertEquals(0, countText("Re-sign in"))
+        assertEquals(0, countText("Sign out"))
+        rule.runOnUiThread { binding = ProviderCliBinding(binding.controller, serverProtocol = 194) }
+        rule.waitForIdle()
+        assertEquals(1, countText("Re-sign in"))
+        assertEquals(1, countText("Sign out"))
+    }
+
+    @Test fun installOutputShowsBidiControlsAsText() {
+        val job = ""","installJob":{"phase":"failed","output":["safe \u202Egnp.exe"],"reason":"r\u202Ex"}"""
+        show(ok(overviewOf(extra = job)))
+        val text = tag(ProviderCliTags.InstallOutput).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        assertTrue(text.contains("safe"))
+        assertFalse(text.contains('\u202E'))
+    }
+
+    @Test fun theVersionCheckNoteIsOnScreen() {
+        show(ok(overviewOf(extra = ""","checkError":"registry timed out"""")))
+        assertEquals(1, countText("Version check note: registry timed out"))
+    }
+
+    @Test fun anAccountErrorIsOnScreenWithoutTheAddForm() {
+        val c = show(ok(overviewOf()))
+        rule.runOnUiThread { c.addAccount("codex", "x", "api-key", "k") }
+        rule.waitForIdle()
+        assertEquals(1, count(ProviderCliTags.AccountError))
+    }
+
+    @Test fun theKeyFieldIsANamedPasswordField() {
+        show(ok(overviewOf()))
+        tag(ProviderCliTags.addAccount("codex")).performScrollTo().performClick()
+        rule.onNode(androidx.compose.ui.test.hasText("API key") and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+        rule.onNode(hasContentDescription("API key") and androidx.compose.ui.test.hasSetTextAction())
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        assertEquals(1, countNamed("Account name"))
+    }
+
+    private fun typeKey() {
+        tag(ProviderCliTags.addAccount("codex")).performScrollTo().performClick()
+        rule.onNode(hasContentDescription("Account name")).performScrollTo().performTextInput("Work")
+        tag(ProviderCliTags.addAccount("codex")).performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasText("API key") and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+        rule.onNode(hasContentDescription("API key") and androidx.compose.ui.test.hasSetTextAction()).performScrollTo().performTextInput("sk-secret")
+        rule.waitForIdle()
+    }
+
+    @Test fun theFormOutlivesItsCompositionAndTheKeyGoesWithTheServer() {
+        val source = ok(overviewOf())
+        val c = show(source)
+        typeKey()
+        rule.runOnUiThread { shown = false }
+        rule.waitForIdle()
+        rule.runOnUiThread { shown = true }
+        rule.waitForIdle()
+        assertEquals("sk-secret", c.formFor(c.overview!!.providers.single()).apiKey)
+        assertEquals(1, countNamed("Account name"))
+        assertEquals(1, countText("Work"))
+        // Another server or sign-in: another controller, nothing typed is carried over.
+        rule.runOnUiThread { c.close(); binding = ProviderCliBinding(controllerFor(source)) }
+        rule.waitForIdle()
+        assertEquals(0, countNamed("API key"))
+        assertEquals("", binding.controller!!.formFor(c.overview!!.providers.single()).apiKey)
+    }
+
+    @Test fun aForcedSwitchIsALockedSwitch() {
+        server = ServerFixtures.binding(view = ServerFixtures.view(envForced = mapOf("headlessModes" to true)))
+        show(ok(overviewOf()))
+        rule.onNode(hasContentDescription(EngineRows.switchLabel(EngineCard.Codex)), useUnmergedTree = false)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsNotEnabled()
+    }
+
+    private fun checkNameAndKeyFit() {
+        show(ok(overviewOf(installed = false)), provider = null)
+        assertTrue(tag(ProviderCliTags.name("codex")).getBoundsInRoot().width > 60.dp)
+        assertEquals(1, countNamed("Install Codex CLI"))
+    }
+
+    @Test fun theNameIsReadableAt360() = checkNameAndKeyFit()
+
+    @Test fun theNameIsReadableAtLargeText() {
+        RuntimeEnvironment.setFontScale(1.8f)
+        checkNameAndKeyFit()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w1024dp-h768dp-mdpi")
+class ProvidersSettingsFrameTest {
+    private val tmp = TemporaryFolder()
+    private val store = PrefsStore(tmp)
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule val chain: RuleChain = RuleChain.outerRule(tmp).around(store).around(compose)
+
+    private val state = SettingsDialogState(SettingsTab.Engines)
+    private var closed = 0
+
+    private fun show(
+        source: ProviderCliSource,
+        entity: String,
+        claude: ClaudeAccountsBinding = ClaudeAccountsBinding.None,
+    ) {
+        state.route = RuntimeDeskRoute(RuntimeDeskDestinations.Engines, entity, RuntimeDeskLevel.Detail)
+        val binding = ProviderCliBinding(ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined)))
+        compose.setContent {
+            SettingsUnderTest(
+                store.prefs,
+                state,
+                onClose = { closed++ },
+                serverSettings = ServerFixtures.binding(),
+                claudeAccounts = claude,
+                providerCli = binding,
+            )
+        }
+        compose.waitUntil(5_000) { state.draft != null }
+        compose.waitForIdle()
+    }
+
+    private fun count(t: String) = compose.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun aServerWithoutTheApiGetsTheEngineCardsBack() {
+        show(FakeCli(SecurityResult.Unavailable(404, ORIGIN)), "codex")
+        assertEquals(0, count(ProviderCliTags.List))
+        assertEquals(0, count(ProviderCliTags.Retry))
+        assertTrue(count(EngineTags.switch(EngineCard.Codex)) >= 1)
+        assertTrue(count(EngineTags.Scan) >= 1)
+    }
+
+    @Test fun backOnATabletReturnsToTheProviderList() {
+        show(ok(overviewOf()), "codex")
+        assertEquals(1, count(ProviderCliTags.detail("codex")))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(0, closed)
+        assertEquals(1, count(ProviderCliTags.List))
+    }
+
+    @Test fun backOnAnotherTabletDestinationStillClosesSettings() {
+        show(ok(overviewOf()), "codex")
+        compose.runOnUiThread { state.route = state.route.selectDestination(RuntimeDeskDestinations.Preferences) }
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, closed)
+    }
+
+    @Test @Config(qualifiers = "w400dp-h800dp-mdpi") fun thePhoneBarNamesTheProviderAndGoesBackToProviders() {
+        show(ok(overviewOf()), "codex")
+        assertEquals(1, compose.onAllNodes(hasContentDescription("Back to Providers"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("Codex CLI"), useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
+    }
+
+    @Test fun claudeAccountsAreReadByOneController() {
+        val accounts = FakeAccounts()
+        show(ok(overviewOf(id = "claude")), "claude", accounts.binding())
+        compose.runOnUiThread { state.route = state.route.selectDestination(RuntimeDeskDestinations.Accounts) }
+        compose.waitForIdle()
+        assertEquals(1, accounts.calls.count { it == "list" })
+    }
+}
