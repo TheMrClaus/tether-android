@@ -246,9 +246,25 @@ internal fun ConversationTimeline(
             }
         }
 
+        // ta-9bon: only the marks' band takes pointers, so the transcript under the rest of the column can be
+        // pressed, selected and scrolled. A mouse that got in holds the whole column until it leaves the
+        // rail (the web's wheel browse resets on leaving the rail, not the stack).
+        var mouseInside by remember { mutableStateOf(false) }
+        val areaTop = remember { intArrayOf(0) }
         Box(
             Modifier
-                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val band = if (mouseInside) {
+                        0 until constraints.maxHeight
+                    } else {
+                        TimelineModel.hitBand(visibleCount, cluster, constraints.maxHeight, unit)
+                    }
+                    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, band.last + 1 - band.first))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        areaTop[0] = band.first
+                        placeable.place(0, band.first)
+                    }
+                }
                 .pointerInput(side, unit) {
                     awaitPointerEventScope {
                         var dragId: PointerId? = null
@@ -259,9 +275,10 @@ internal fun ConversationTimeline(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull() ?: continue
                                 val g = geometry
-                                val y = change.position.y
+                                val y = change.position.y + areaTop[0] // rail px
                                 val mouse = change.type == PointerType.Mouse
                                 val slot = TimelineModel.slotAt(y, g.visible.size, g.cluster, unit)
+                                if (mouse) mouseInside = event.type != PointerEventType.Exit
                                 when (event.type) {
                                     PointerEventType.Scroll -> {
                                         if (slot < 0) continue
@@ -320,7 +337,10 @@ internal fun ConversationTimeline(
                         }
                     }
                 },
-        ) {
+        )
+
+        // Drawn and focusable over the whole rail; none of it takes pointers.
+        Box(Modifier.fillMaxSize()) {
             val inset = with(density) { railInset(side).toPx() }
             val markHeight = with(density) { 2.dp.toPx() }
             val hairline = with(density) { 1.dp.toPx() }
