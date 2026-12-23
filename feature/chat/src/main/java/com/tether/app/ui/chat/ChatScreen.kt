@@ -448,6 +448,11 @@ fun ChatScreen(
         // vertical padding (`.chat-scroll`, 2rem x 2 on the desktop, 1.5rem x 2 on the phone), so where its region shrinks
         // below that it overflows the region downward, painted over the composer's static top strip and under the well.
         val sessionPromptList = remember(composerTree, session?.id) { session?.let { sessionPrompts(composerTree, it.id) }.orEmpty() }
+        // A closed prompt's typed text goes. Only a projection that is there says which prompts are open.
+        LaunchedEffect(session?.id, sessionPromptList, composerTree == null) {
+            val id = session?.id
+            if (id != null && composerTree != null) cardStates.openDialogs(id, sessionPromptList.mapTo(HashSet()) { it.contentFp })
+        }
         // A "Review request" for a prompt in the strip is landed by the strip, not by the transcript.
         val transcriptReview = reviewFocus?.takeIf { id -> sessionPromptList.none { it.requestId == id } }
         val transcriptShown = session != null && projection != null && chatHasHistory(projection, tree) && activeRun == null
