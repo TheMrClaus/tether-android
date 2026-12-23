@@ -38,6 +38,10 @@ class ClassicSettingsPhoneGoldenTest(private val skin: TetherSkin) : SettingsSho
     @Test fun classicPairingCode() =
         rule.snapSettings(store, SettingsShot.DevicesCode, skin, "phone", name = "classic-settings-devices-code", style = VisualStyle.Classic)
 
+    /** ta-0ssx, ta-4eho: a profile card and a switch that is on, in classic. */
+    @Test fun classicProfiles() =
+        rule.snapSettings(store, SettingsShot.Profiles, skin, "phone", name = "classic-settings-profiles", style = VisualStyle.Classic)
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

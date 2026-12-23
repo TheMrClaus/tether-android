@@ -408,6 +408,13 @@ internal fun SettingsToggleRow(
     )
 }
 
+/**
+ * `.engine-card { margin: 0 28px 20px }`, 20 at the sides below 641 (studio.css:931, 1405): the card's own inset, on top
+ * of the padding of the section that holds it.
+ */
+internal fun Modifier.engineCardInset(narrow: Boolean): Modifier =
+    padding(start = if (narrow) 20.dp else 28.dp, end = if (narrow) 20.dp else 28.dp, bottom = 20.dp)
+
 /** The switch's painted track and knob (decorative: the row carries the semantics). */
 @Composable
 internal fun SettingsSwitchTrack(checked: Boolean) {

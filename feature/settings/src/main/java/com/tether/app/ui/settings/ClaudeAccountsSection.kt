@@ -328,14 +328,14 @@ private fun ClaudeAccountsSection(
                 )
                 Spacer(Modifier.height(20.dp))
             }
-            else -> Column(verticalArrangement = Arrangement.spacedBy(if (narrow) 16.dp else 20.dp)) {
+            else -> Column {
                 val accounts = c.state.accounts.orEmpty().associateBy { it.id }
                 view.cards.filter { accountId == null || it.id == accountId }.forEach { card ->
                     accounts[card.id]?.let { AccountCard(card, it, c, narrow, opener, includeRemove) }
                 }
             }
         }
-        if (accountId == null) AddRow(c, narrow, topGap = view.cards.isNotEmpty())
+        if (accountId == null) AddRow(c, narrow, topGap = overviewOnly && view.cards.isNotEmpty())
         c.line?.let { NoteLine(it, ClaudeAccountsTags.Line) }
         if (includeSync) view.sync?.let { SyncRows(it, c, narrow) }
     }
@@ -550,6 +550,7 @@ private fun AccountCard(
     val login = c.logins[id]
     Column(
         Modifier
+            .engineCardInset(narrow)
             .testTag(ClaudeAccountsTags.card(id))
             .fillMaxWidth()
             .cssSurface(RoundedCornerShape(12.dp), t.graphite, CssBorder(1.dp, t.line), emptyList())
@@ -646,55 +647,59 @@ private fun AccountCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { keys() }
         }
-        // `.engine-card-body`: a rule, then the rows (the first without its own rule).
-        Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(1.dp).background(t.line))
-        if (renaming) {
-            CardRow(narrow = narrow, title = ClaudeAccountsCopy.NICKNAME, caption = AnnotatedString(ClaudeAccountsCopy.RENAME_CAPTION), first = true, stack = true) {
-                val saving = c.busy(AccountsAction.Rename, id)
-                AccountField(
-                    value = c.renameText,
-                    onChange = c::editRename,
-                    placeholder = ClaudeAccountsCopy.PLACEHOLDER,
-                    description = "New nickname for ${card.title}",
-                    tag = ClaudeAccountsTags.renameField(id),
-                    narrow = narrow,
-                    enabled = !saving,
-                    focusOnStart = true,
-                    onDone = { c.submitRename() },
-                    modifier = Modifier.weight(1f),
-                )
-                TetherKey(
-                    onClick = { c.submitRename() },
-                    enabled = can && !saving && c.renameText.isNotBlank(),
-                    classes = KeyClasses.ButtonSecondary,
-                    label = if (saving) ClaudeAccountsCopy.SAVING else ClaudeAccountsCopy.SAVE,
-                    modifier = Modifier.testTag(ClaudeAccountsTags.renameSave(id)),
-                )
-                TetherKey(onClick = c::cancelRename, classes = KeyClasses.ButtonSecondary, label = ClaudeAccountsCopy.CANCEL, modifier = Modifier.testTag(ClaudeAccountsTags.renameCancel(id)))
+        // `.engine-card` gap 8 and `.engine-card-body` margin-top 12, then its rule, 4 of padding and the rows 5.6 apart,
+        // the first without its own rule (globals.css:3297-3311, studio.css:937-938).
+        Spacer(Modifier.height(t.css.spaceSm + 12.dp))
+        RowRule()
+        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(5.6.dp)) {
+            if (renaming) {
+                CardRow(narrow = narrow, title = ClaudeAccountsCopy.NICKNAME, caption = AnnotatedString(ClaudeAccountsCopy.RENAME_CAPTION), first = true, stack = true) {
+                    val saving = c.busy(AccountsAction.Rename, id)
+                    AccountField(
+                        value = c.renameText,
+                        onChange = c::editRename,
+                        placeholder = ClaudeAccountsCopy.PLACEHOLDER,
+                        description = "New nickname for ${card.title}",
+                        tag = ClaudeAccountsTags.renameField(id),
+                        narrow = narrow,
+                        enabled = !saving,
+                        focusOnStart = true,
+                        onDone = { c.submitRename() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TetherKey(
+                        onClick = { c.submitRename() },
+                        enabled = can && !saving && c.renameText.isNotBlank(),
+                        classes = KeyClasses.ButtonSecondary,
+                        label = if (saving) ClaudeAccountsCopy.SAVING else ClaudeAccountsCopy.SAVE,
+                        modifier = Modifier.testTag(ClaudeAccountsTags.renameSave(id)),
+                    )
+                    TetherKey(onClick = c::cancelRename, classes = KeyClasses.ButtonSecondary, label = ClaudeAccountsCopy.CANCEL, modifier = Modifier.testTag(ClaudeAccountsTags.renameCancel(id)))
+                }
             }
-        }
-        CardRow(
-            narrow = narrow,
-            title = "Sign-in",
-            caption = card.configDir?.let { codeLabel(it) } ?: AnnotatedString(ClaudeAccountsPresentation.NO_HOME),
-            captionTag = ClaudeAccountsTags.path(id),
-            first = !renaming,
-        ) {
-            val loggingOut = c.busy(AccountsAction.Logout, id)
-            ChangeKey(ClaudeAccountsCopy.LOG_IN, TetherIcons.LogIn, "Log in ${card.title}", ClaudeAccountsTags.login(id), enabled = can && login == null) { c.startLogin(account) }
-            // settings-dialog.tsx `doLogout`: sent at once, as on the web.
-            ChangeKey(if (loggingOut) ClaudeAccountsCopy.LOGGING_OUT else ClaudeAccountsCopy.LOG_OUT, TetherIcons.LogOut, "Log out ${card.title}", ClaudeAccountsTags.logout(id), enabled = can && !loggingOut) {
-                c.logout(account)
+            CardRow(
+                narrow = narrow,
+                title = "Sign-in",
+                caption = card.configDir?.let { codeLabel(it) } ?: AnnotatedString(ClaudeAccountsPresentation.NO_HOME),
+                captionTag = ClaudeAccountsTags.path(id),
+                first = !renaming,
+            ) {
+                val loggingOut = c.busy(AccountsAction.Logout, id)
+                ChangeKey(ClaudeAccountsCopy.LOG_IN, TetherIcons.LogIn, "Log in ${card.title}", ClaudeAccountsTags.login(id), enabled = can && login == null) { c.startLogin(account) }
+                // settings-dialog.tsx `doLogout`: sent at once, as on the web.
+                ChangeKey(if (loggingOut) ClaudeAccountsCopy.LOGGING_OUT else ClaudeAccountsCopy.LOG_OUT, TetherIcons.LogOut, "Log out ${card.title}", ClaudeAccountsTags.logout(id), enabled = can && !loggingOut) {
+                    c.logout(account)
+                }
             }
-        }
-        login?.let { LoginRows(card, it, c, narrow, opener) }
-        if (includeRemove && !syntheticHostDefault) {
-            CardRow(narrow = narrow, title = "Remove account", caption = AnnotatedString("Deletes the profile entry from Tether")) {
-                AccountRemoveControls(card, account, c, narrow)
+            login?.let { LoginRows(card, it, c, narrow, opener) }
+            if (includeRemove && !syntheticHostDefault) {
+                CardRow(narrow = narrow, title = "Remove account", caption = AnnotatedString("Deletes the profile entry from Tether")) {
+                    AccountRemoveControls(card, account, c, narrow)
+                }
             }
+            AliasRows(card, c, narrow)
+            if (includeRemove && !syntheticHostDefault) c.lines[id]?.let { NoteLine(it, ClaudeAccountsTags.cardLine(id)) }
         }
-        AliasRows(card, c, narrow)
-        if (includeRemove && !syntheticHostDefault) c.lines[id]?.let { NoteLine(it, ClaudeAccountsTags.cardLine(id)) }
     }
 }
 
@@ -841,23 +846,25 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
     if (!open) return
     when (val state = c.aliases[id]) {
         null, AliasState.Loading -> {
-            RowRule()
-            Text(
-                ClaudeAccountsCopy.ALIAS_LOADING,
-                color = t.muted,
-                style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f),
-                modifier = Modifier.testTag(ClaudeAccountsTags.aliasLoading(id)).padding(vertical = 14.dp),
-            )
+            CardLine {
+                Text(
+                    ClaudeAccountsCopy.ALIAS_LOADING,
+                    color = t.muted,
+                    style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f),
+                    modifier = Modifier.testTag(ClaudeAccountsTags.aliasLoading(id)),
+                )
+            }
         }
         AliasState.Failed -> {
-            RowRule()
-            NoteLine(AccountsLine(ClaudeAccountsCopy.ALIAS_FAILED, error = true), ClaudeAccountsTags.aliasFailed(id))
+            Column {
+                RowRule()
+                NoteLine(AccountsLine(ClaudeAccountsCopy.ALIAS_FAILED, error = true), ClaudeAccountsTags.aliasFailed(id))
+            }
         }
         is AliasState.Shown -> {
             val alias = state.alias
             val clipboard = LocalClipboard.current
             val scope = rememberCoroutineScope()
-            RowRule()
             val line: @Composable (Modifier) -> Unit = { m ->
                 Text(codeLabel(alias.shellLine), color = t.ink, style = settingsText(type.mono, 12f, 400, lineHeight = 1.6f), modifier = m.testTag(ClaudeAccountsTags.aliasLine(id)))
             }
@@ -878,19 +885,20 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
                     modifier = m.testTag(ClaudeAccountsTags.aliasCopy(id)),
                 )
             }
-            if (narrow) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    line(Modifier.fillMaxWidth())
-                    copy(if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth() else Modifier)
-                }
-            } else {
-                Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    line(Modifier.weight(1f))
-                    copy(Modifier)
+            CardLine {
+                if (narrow) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        line(Modifier.fillMaxWidth())
+                        copy(if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth() else Modifier)
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        line(Modifier.weight(1f))
+                        copy(Modifier)
+                    }
                 }
             }
             if (alias.sourceSnippet.isNotEmpty()) {
-                RowRule()
                 val code = SpanStyle(fontFamily = type.mono)
                 val text = remember(alias.sourceSnippet, t, type) {
                     AnnotatedString.Builder().apply {
@@ -902,7 +910,9 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
                         withStyle(code) { appendStyled(SafeText.encode(alias.sourceSnippet, SafeText.Rule.Line), tokenStyle(t)) }
                     }.toAnnotatedString()
                 }
-                Text(text, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f), modifier = Modifier.testTag(ClaudeAccountsTags.aliasSnippet(id)).padding(vertical = 14.dp))
+                CardLine {
+                    Text(text, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f), modifier = Modifier.testTag(ClaudeAccountsTags.aliasSnippet(id)))
+                }
             }
         }
     }
@@ -1107,6 +1117,15 @@ internal fun NoteLine(line: AccountsLine, tag: String) {
 private fun androidx.compose.foundation.layout.RowScope.cardKeyFill(): Modifier =
     if (LocalSettingsRowsStack.current) Modifier.weight(1f) else Modifier
 
+/** A `.settings-row` in a card that holds only text (or the alias line and its key): the rule, then 17 above and below, 78 at least. */
+@Composable
+private fun CardLine(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        RowRule()
+        Box(Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(vertical = 17.dp), contentAlignment = Alignment.CenterStart) { content() }
+    }
+}
+
 /**
  * A `.settings-row` inside a card (`.engine-card-body .settings-row:first-child { border-top: 0 }`).
  * [stack]: a field row: the controls get their own line under the text, on every width.
@@ -1129,13 +1148,13 @@ private fun CardRow(
             SettingsRowText(title, caption, if (live) tagged.semantics { liveRegion = LiveRegionMode.Polite } else tagged)
         }
         if (narrow || stack) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 text(Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { keys() }
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(vertical = 17.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {

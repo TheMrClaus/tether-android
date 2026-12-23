@@ -113,6 +113,20 @@ class ProfilesBehaviourTest {
         compose.waitForIdle()
     }
 
+    /** ta-0ssx: `.engine-card-title small` has no clamp (studio.css:936), and the card sits 20 inside its section's 20. */
+    @Test
+    fun aLongCommandIsDrawnWholeAndTheCardIsInsetInItsSection() {
+        val command = (1..40).joinToString(",") { "\"--long-flag-number-$it\"" }
+        show(ProfileFixtures.list("""[{"id":"gemini","extends":"acp","label":"Gemini CLI","enabled":true,"command":["gemini",$command]}]"""))
+        val out = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        tag(ProfileTags.subtitle("gemini")).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
+        assertTrue("more than two lines: ${out[0].lineCount}", out[0].lineCount > 2)
+        assertFalse("nothing is cut", out[0].hasVisualOverflow)
+        val card = tag(ProfileTags.card("gemini")).fetchSemanticsNode().let { it.positionInRoot.x / compose.density.density to it.size.width / compose.density.density }
+        assertEquals(40f, card.first, 0.6f)
+        assertEquals(412f - 80f, card.second, 1.5f)
+    }
+
     /** A broadcast from another client: the next generation of the list. */
     private fun broadcast(profiles: String) {
         val next = (providers.list?.generation ?: 0) + 1
