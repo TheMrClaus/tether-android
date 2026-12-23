@@ -300,12 +300,20 @@ class JournalMirrorTest {
 
     @Test
     fun aReducerUpgradeClearsOnlyLocalBaseCursors() = runBlocking {
+        // ta-mpkx: the REDUCER_VERSION 1.5.3 shipped, read from origin/release/1.5.3 (556132187)
+        // core/net/src/main/java/com/tether/app/client/sync/MirrorLink.kt:28,36-37.
+        val shipped153 = "887c22214126fa662192e2a3adf6f2dd44e69cd6/v137"
+        fx.restart(version = shipped153)
         bind()
         m.recordState(origin, "server", 10, null, state(), emptySet())
         m.recordState(origin, "local", 10, null, state(), emptySet())
         m.recordEvent(origin, "local", 11, "message_delta", 11, event(11))
         m.checkpoint(origin, "local", 11, state("folded"))
         m.flush()
+        // Another start of 1.5.3 itself keeps both cursors.
+        fx.restart(version = "887c22214126fa662192e2a3adf6f2dd44e69cd6/v137")
+        assertEquals(mapOf("server" to 10L, "local" to 11L), m.bind(origin)!!.cursors)
+        // The upgrade.
         fx.restart(version = "next-reducer")
         val index = m.bind(origin)!!
         assertEquals(mapOf("server" to 10L), index.cursors)

@@ -1,5 +1,10 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Before
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +56,11 @@ internal const val SWIMLANE_BAND_DP = 52
 @Config(qualifiers = "w914dp-h411dp-420dpi")
 class MidBandComposerRowsTest {
     @get:Rule val rule = createComposeRule()
+
+    // ta-mpkx: the golden draws a stamp in the JVM's zone; pinned to the zone it was recorded in.
+    private val jvmZone = TimeZone.getDefault()
+    @Before fun pinZone() = TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+    @After fun restoreZone() = TimeZone.setDefault(jvmZone)
 
     private val d get() = rule.density.density
     private fun dp(px: Float) = px / d
@@ -170,6 +180,9 @@ class MidBandComposerRowsTest {
         rule.waitForIdle()
         val time = rule.onAllNodes(hasTestTag(MESSAGE_TIME_TAG)).fetchSemanticsNodes().map { it.boundsInRoot }.maxByOrNull { it.right }!!
         near("transcript content right (the rail overlays the 32; the user block ends 1dp edge + 16dp padding short)", (window - 32f - 17f).toDouble(), dp(time.right), 0.75)
+        val stamps = rule.onAllNodes(hasTestTag(MESSAGE_TIME_TAG), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+        assertTrue("the fixture's stamp reads in the pinned zone: $stamps", "02:01" in stamps)
         val reply = time
         assertTrue("the rail overlays the right padding", dp(rail.left) < dp(reply.right))
         golden("mid-band-chat", "chat-rail-right-w914dp-h411dp-420dpi")
