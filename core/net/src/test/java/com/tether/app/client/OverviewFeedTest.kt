@@ -129,6 +129,9 @@ class OverviewFeedTest {
         val live = h.await(h.client.overview) { it.phase == OverviewPhase.Live }
         assertEquals(listOf("a", "b"), live.data!!.cards.map { it.sessionId })
         assertEquals(h.now.get(), live.updatedAt)
+        // ta-i2fe: the data is tagged with the origin of the socket it came on.
+        assertTrue(live.origin != null)
+        assertEquals(serverOrigin(h.client.serverUrl.value!!), live.origin)
         ws.send(delta(2, 1, upserts = listOf(card("a", "A!"))))
         h.await(h.client.overview) { it.cursor == 2L }
         assertEquals("A!", h.client.overview.value.data!!.cards.first().title)
@@ -336,8 +339,8 @@ class OverviewFeedTest {
         val sync = OverviewSync()
         val send: (ClientMessage) -> Boolean = { sent += it; true }
         sync.subscribe(sub, send)
-        sync.onFrame(ServerMessage.parse(snapshot()), 1, send)
-        sync.onFrame(ServerMessage.parse(delta(7, 3)), 2, send) // gap -> resubscribe
+        sync.onFrame(ServerMessage.parse(snapshot()), 1, null, send)
+        sync.onFrame(ServerMessage.parse(delta(7, 3)), 2, null, send) // gap -> resubscribe
         sync.onReady(send)
         sync.unsubscribe(send)
         sync.onReady(send) // no wish: nothing
@@ -392,9 +395,9 @@ class OverviewFeedTest {
     @Test fun anUnsentResubscribeLeavesTheStateOutOfStepButNotRequested() {
         val sync = OverviewSync()
         sync.subscribe(sub) { true }
-        sync.onFrame(ServerMessage.parse(snapshot()), 1) { true }
+        sync.onFrame(ServerMessage.parse(snapshot()), 1, null) { true }
         // The socket went between the frame and the resend: the fold still marks it resyncing.
-        sync.onFrame(ServerMessage.parse(delta(7, 3)), 2) { false }
+        sync.onFrame(ServerMessage.parse(delta(7, 3)), 2, null) { false }
         assertTrue(sync.state.value.awaitingSnapshot)
         assertEquals(OverviewPhase.Resyncing, sync.state.value.phase)
         assertEquals(sub, sync.wish)

@@ -1,5 +1,7 @@
 package com.tether.app.ui.overview
 
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -156,14 +158,60 @@ class ClientIpItemsTest {
         rule.onNodeWithTag(ClientIpTags.Skip).assertTextEquals("Skip").assertIsEnabled()
     }
 
-    @Test fun aWriteWhileTheLinkIsDownSaysSoAndStillTimesOut() {
+    /** ta-i2fe (4): a write that was not sent leaves nothing in flight. */
+    @Test fun aWriteWhileTheLinkIsDownSaysSoAndArmsNothing() {
         connected = false
         show(ClientIpFixtures.withConsole(ClientIpFixtures.ask))
         rule.onNodeWithTag(ClientIpTags.Skip).performScrollTo().performClick()
         tick(50)
         rule.onNodeWithTag(ClientIpTags.Note).assertTextEquals("The secure link is reconnecting. Your input was not sent.")
+        rule.onNodeWithTag(ClientIpTags.Skip).assertTextEquals("Skip").assertIsEnabled()
+        rule.onNodeWithTag(ClientIpTags.Answer).assertTextEquals("Answer").assertIsEnabled()
         tick(6_100)
-        rule.onNodeWithTag(ClientIpTags.Note).assertTextEquals("Couldn't save. Try again.")
+        rule.onNodeWithTag(ClientIpTags.Note).assertTextEquals("The secure link is reconnecting. Your input was not sent.")
+        // Not awaited: the item leaving moves no focus.
+        val before = focusedTags()
+        state = OverviewFixtures.populated
+        tick(200)
+        assertEquals(before, focusedTags())
+    }
+
+    /** ta-i2fe (1): each console item's state is its own, by its id. */
+    @Test fun aConsoleItemWithAnotherIdInTheSamePlaceDoesNotInheritTheBusyState() {
+        show(ClientIpFixtures.withConsole(ClientIpFixtures.ask))
+        rule.onNodeWithTag(ClientIpTags.Skip).performScrollTo().performClick()
+        tick(50)
+        rule.onNodeWithTag(ClientIpTags.Skip).assertTextEquals("Skipping…")
+        state = ClientIpFixtures.withConsole(ClientIpFixtures.ask.copy(id = "client-ip-ask-2"))
+        tick(100)
+        rule.onNodeWithTag(ClientIpTags.Skip).assertTextEquals("Skip").assertIsEnabled()
+    }
+
+    /** ta-i2fe (2): the drawn Skip is faded while a save is in flight (its words stay "Skip"). */
+    @Test fun theDrawnSkipKeyFadesWhileASaveIsInFlight() {
+        show(ClientIpFixtures.withConsole(ClientIpFixtures.askConfirm))
+        rule.onNodeWithTag(ClientIpTags.Skip).performScrollTo()
+        tick(100)
+        fun contrast(): Float {
+            val px = rule.onNodeWithTag(ClientIpTags.Skip).captureToImage().toPixelMap()
+            val back = px[0, 0]
+            var max = 0f
+            for (x in 0 until px.width) for (y in 0 until px.height) {
+                val c = px[x, y]
+                max = maxOf(max, kotlin.math.abs(c.red - back.red) + kotlin.math.abs(c.green - back.green) + kotlin.math.abs(c.blue - back.blue))
+            }
+            return max
+        }
+        val idle = contrast()
+        rule.onNodeWithTag(ClientIpTags.Answer).performClick()
+        tick(50)
+        rule.onNodeWithTag(ClientIpTags.Primary).performClick()
+        tick(500)
+        rule.onNodeWithTag(ClientIpTags.Answer).assertTextEquals("Saving…")
+        rule.onNodeWithTag(ClientIpTags.Skip).performScrollTo()
+        tick(100)
+        val busy = contrast()
+        assertTrue("faded to about 0.48 of $idle, got $busy", idle > 0.2f && busy < idle * 0.7f)
     }
 
     // ---- focus on leave (client-ip-items.tsx:32-37, 73-81) -------------------------------------

@@ -3848,7 +3848,7 @@ class RealTetherClient(
             is ServerMessage.ScheduledActions -> ifCurrent(webSocket) { scheduledSync.onFrame(message) }
             // T15.1: use-tether.ts:1010-1017 — fold; out of step re-subscribes on THIS socket only.
             is ServerMessage.OverviewSnapshot, is ServerMessage.OverviewDelta -> ifCurrent(webSocket) {
-                overviewSync.onFrame(message, clock()) { sendOverviewLocked(webSocket, it) }
+                overviewSync.onFrame(message, clock(), socketOrigin) { sendOverviewLocked(webSocket, it) }
             }
             is ServerMessage.Snapshot -> onSnapshot(webSocket, message)
             is ServerMessage.Event -> onEvent(webSocket, message)

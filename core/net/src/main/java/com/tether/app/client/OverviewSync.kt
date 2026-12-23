@@ -60,9 +60,11 @@ internal class OverviewSync {
     }
 
     /** use-tether.ts:1010-1017 — fold one frame; out of step re-subscribes (only with a wish, on a live socket). */
-    fun onFrame(message: ServerMessage, now: Long, send: (ClientMessage) -> Boolean): Boolean {
+    fun onFrame(message: ServerMessage, now: Long, origin: String?, send: (ClientMessage) -> Boolean): Boolean {
         if (message !is ServerMessage.OverviewSnapshot && message !is ServerMessage.OverviewDelta) return false
-        val fold = OverviewClient.applyFrame(state.value, message, now)
+        val applied = OverviewClient.applyFrame(state.value, message, now)
+        // ta-i2fe: data this frame changed is tagged with the origin of the socket it came on.
+        val fold = if (applied.state.data === state.value.data) applied else applied.copy(state = applied.state.copy(origin = origin))
         val subscription = wish
         if (fold.resubscribe && subscription != null && send(frameFor(subscription))) {
             commit(OverviewClient.requested(fold.state))

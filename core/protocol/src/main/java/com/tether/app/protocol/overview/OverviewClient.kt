@@ -66,6 +66,8 @@ data class OverviewClientState(
     val data: OverviewData? = null,
     val activity: List<OverviewActivity> = emptyList(),
     val updatedAt: Long? = null,
+    /** ta-i2fe: the origin of the socket that delivered [data] (app-side, never on the wire); a write from this data goes there only. */
+    val origin: String? = null,
 )
 
 /** What [OverviewClient.applyFrame] returns: `resubscribe` asks the caller to re-send `overview-subscribe`. */
