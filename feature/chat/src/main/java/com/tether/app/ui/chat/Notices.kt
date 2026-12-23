@@ -56,7 +56,7 @@ internal fun OutcomeBadge(turn: TurnProjection, modifier: Modifier = Modifier, i
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .then(if (interrupted) Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite } else Modifier),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
         Icon(if (interrupted) TetherIcons.CircleStop else TetherIcons.TriangleAlert, contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
         // `.chat-outcome`: 0.78rem, no weight of its own (body 400).
@@ -91,7 +91,7 @@ internal fun SessionErrorRow(text: String, ts: Double? = null, zone: java.time.Z
                 testTag = SESSION_ERROR_TAG
             },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
         Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.danger, modifier = Modifier.size(13.dp))
         Text(text, color = t.danger, fontFamily = Manrope, fontWeight = TetherWeights.body, fontSize = 12.48.sp, modifier = Modifier.weight(1f, fill = false))
