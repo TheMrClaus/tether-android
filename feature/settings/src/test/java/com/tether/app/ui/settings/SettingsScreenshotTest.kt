@@ -667,9 +667,13 @@ fun ComposeContentTestRule.snapSettings(
     layout: TetherLayoutClass = if (size == "tablet") TetherLayoutClass.Expanded else TetherLayoutClass.Phone,
     /** After the section is at the top, scroll on until this node's bottom edge is inside the body (W38 L3r: the 2.0x token keys). */
     ensureVisible: String? = null,
+    style: com.tether.app.ui.theme.VisualStyle = com.tether.app.ui.theme.VisualStyle.LiquidGlass,
+    probe: @androidx.compose.runtime.Composable () -> Unit = {},
 ) {
     // The stored mode is the skin shown (the web reference's seeded state), so Appearance agrees.
     store.seed(PreferenceKeys.THEME_MODE to skin.mode.id)
+    // ta-hcps: so is the style; the default stays unwritten.
+    if (style != com.tether.app.ui.theme.VisualStyle.LiquidGlass) store.seed(PreferenceKeys.VISUAL_STYLE to style.id)
     // Timing-free by construction (T10.1 r4): the stored preferences are read HERE, and the frame
     // gets them as its live value and its seeded draft, so its first frame is already the loaded
     // dialog (the not-loaded state never renders). Nothing in it animates from a start value then:
@@ -695,6 +699,8 @@ fun ComposeContentTestRule.snapSettings(
         SettingsUnderTest(
             store.prefs,
             state,
+            style = style,
+            probe = probe,
             serverUpdate = updateController,
             mode = skin.mode,
             layout = layout,

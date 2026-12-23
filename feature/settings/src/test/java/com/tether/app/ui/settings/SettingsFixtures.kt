@@ -104,8 +104,11 @@ fun SettingsUnderTest(
     serverUpdate: com.tether.app.client.ServerUpdateController? = null,
     /** ta-hcps: the visual style, as UiRoot hands it to the theme. */
     style: VisualStyle = VisualStyle.LiquidGlass,
+    /** ta-hcps: composes inside that theme (a golden's check that the style is the one it names). */
+    probe: @Composable () -> Unit = {},
 ) {
     TetherTheme(mode, style) {
+        probe()
         CompositionLocalProvider(LocalReducedMotion provides true, LocalPushRegistration provides push, LocalServerUpdate provides serverUpdate) {
             SettingsFrame(
                 prefs = prefs,

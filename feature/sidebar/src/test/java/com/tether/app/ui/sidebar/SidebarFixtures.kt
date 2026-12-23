@@ -1,5 +1,6 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.ui.theme.VisualStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -264,8 +265,12 @@ fun SidebarUnderTest(
     actions: SidebarActions = SidebarActions(),
     /** The expanded rail's width: 272 is PanelWidthGeometry's default below 1440 dp, 320 from there up (W53). */
     railWidth: Dp = 272.dp,
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme; [probe] composes inside that theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
+    probe: @Composable () -> Unit = {},
 ) {
-    TetherTheme(choiceFor(skin)) {
+    TetherTheme(choiceFor(skin), style) {
+        probe()
         CompositionLocalProvider(LocalReducedMotion provides true) {
             val t = LocalTetherTokens.current
             val railFill = t.css.bgRail // Vector: the rail is the skin's own --bg-rail (the shell's StudioDrawer.background is the real host)
