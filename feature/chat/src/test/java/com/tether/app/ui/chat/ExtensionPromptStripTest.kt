@@ -10,11 +10,13 @@ import androidx.compose.ui.test.performTextClearance
 import com.tether.app.client.ConsentGuard
 import com.tether.app.client.ConsentResult
 import com.tether.app.client.consentKey
+import com.tether.app.protocol.reduce.ev
 import com.tether.app.protocol.reduce.evNullTurn
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.theme.TetherSkin
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +59,22 @@ class ExtensionPromptStripTest {
         rule.onNodeWithText("Extension prompt, outside a turn · 2 waiting").assertExists()
         press("extension-deny")
         assertEquals(listOf<Pair<String, String?>>("x-ok" to "deny"), approvals.toList())
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-420dpi") fun onAPhoneTheTwoApprovalKeysFillTheRow() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.approval))
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val card = bounds("extension-approval")
+        val allow = bounds("extension-allow")
+        val deny = bounds("extension-deny")
+        assertEquals("one line", allow.top, deny.top, 0.5f)
+        assertTrue("the keys $allow and $deny span the card $card", deny.right - allow.left >= card.width * 0.85f)
+    }
+
+    @Test fun endingAPiSessionWithAPromptSaysItWillBeCancelled() {
+        rule.setContent { ChatHost(TetherSkin.Studio) { EndSessionDialog("demo", identity = "s1", endable = true, onConfirm = {}, onCancel = {}, extensionPrompt = true) } }
+        rule.waitForIdle()
+        rule.onNodeWithText(EXTENSION_PROMPT_CANCEL_LINE).assertExists()
     }
 
     @Test fun aListDialogNeedsAPickThenSendsItsIndex() {
@@ -111,5 +129,26 @@ class ExtensionPromptStripTest {
         val record = buildChatItems(f.projection, f.tree, showThinking = false, zone = ChatFixtures.zone).filterIsInstance<ChatItem.Answered>().single()
         assertEquals("(empty)", record.answered.emptyText)
         assertEquals(true, chatHasHistory(f.projection, f.tree))
+    }
+
+    @Test fun anEmptyAnswerSitsBetweenTheTurnItFollowedAndTheNextOne() {
+        val f = ChatFixtures.fold(
+            ev("turn_started", "t1") { put("idempotencyKey", "k1") },
+            ev("user_message_accepted", "t1") { put("text", "First") },
+            ev("turn_end", "t1") { put("outcome", "ok") },
+            ExtensionPromptFixtures.editor,
+            evNullTurn("session_request_closed", seq = 4, ts = 4) { put("requestId", "x-text"); put("outcome", "answered") },
+            evNullTurn("session_question_answered", seq = 5, ts = 5) {
+                put("requestId", "x-text")
+                put("items", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.buildJsonObject { put("question", "Edit the commit message"); put("answer", "") }) })
+            },
+            ev("turn_started", "t2") { put("idempotencyKey", "k2") },
+            ev("user_message_accepted", "t2") { put("text", "Second") },
+        )
+        val items = buildChatItems(f.projection, f.tree, showThinking = false, zone = ChatFixtures.zone)
+        val at = items.indexOfFirst { it is ChatItem.Answered }
+        val before = items.indexOfLast { it.key.startsWith("t1/") }
+        val after = items.indexOfFirst { it.key.startsWith("t2/") }
+        assertTrue("t1 ends at $before, the answer is at $at, t2 starts at $after: ${items.map { it.key }}", before >= 0 && before < at && at < after)
     }
 }
