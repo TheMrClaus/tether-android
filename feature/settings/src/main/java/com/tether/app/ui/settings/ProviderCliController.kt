@@ -26,6 +26,14 @@ import kotlinx.coroutines.launch
 private const val PROVIDER_POLL_MS = 1500L
 private const val PROVIDER_POLL_MAX_MS = 30_000L
 private const val LOGIN_RETRY_MS = 2_000L
+/**
+ * Before protocol 194 (v0.2.42) the server ran sign-in and sign-out of an imported account on the host's
+ * default login, so those keys are not drawn for one there.
+ */
+internal fun accountSignInSafe(imported: Boolean, serverProtocol: Int?): Boolean =
+    !imported || (serverProtocol != null && serverProtocol >= IMPORTED_SIGN_IN_PROTOCOL)
+
+private const val IMPORTED_SIGN_IN_PROTOCOL = 194
 internal const val LOGIN_GONE = "Sign-in is no longer running."
 
 internal fun loginActive(status: String?): Boolean =
@@ -35,6 +43,8 @@ data class ProviderCliBinding(
     val controller: ProviderCliController?,
     /** Where a sign-in link is opened (the phone's browser, the repo's link rule). */
     val opener: LoginLinkOpener = LoginLinkOpener.None,
+    /** The hello's protocol number; null: not known. */
+    val serverProtocol: Int? = null,
 ) {
     companion object {
         val None = ProviderCliBinding(null)

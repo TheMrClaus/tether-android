@@ -278,7 +278,8 @@ fun SettingsScreen(
     val providerCliVm = androidx.lifecycle.viewmodel.compose.viewModel(key = PROVIDER_CLI_VIEW_MODEL_KEY) {
         ProviderCliViewModel(client.providerCli, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
     }
-    val providerCliBinding = ProviderCliBinding(providerCliVm.controller, opener = loginOpener)
+    val serverProtocol by client.serverProtocolVersion.collectAsStateWithLifecycle()
+    val providerCliBinding = ProviderCliBinding(providerCliVm.controller, opener = loginOpener, serverProtocol = serverProtocol)
     val leaving = context.findActivity()
     androidx.compose.runtime.DisposableEffect(providerCliVm) {
         onDispose { if (leaving?.isChangingConfigurations != true) providerCliVm.controller.resetForm() }

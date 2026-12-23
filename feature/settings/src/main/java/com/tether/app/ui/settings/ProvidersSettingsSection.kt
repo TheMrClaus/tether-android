@@ -163,6 +163,7 @@ internal fun ProvidersSettingsSection(
                 onBackToList = onBackToList,
                 narrow = narrow,
                 opener = binding.opener,
+                serverProtocol = binding.serverProtocol,
             )
             return
         }
@@ -545,6 +546,7 @@ private fun ProviderDetailView(
     onBackToList: () -> Unit,
     narrow: Boolean,
     opener: LoginLinkOpener,
+    serverProtocol: Int?,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -878,6 +880,7 @@ private fun ProviderDetailView(
                         onLogout = { controller.logoutAccount(entry.id, account.id) },
                         onRemove = { controller.removeAccount(entry.id, account.id) },
                         busy = controller.accountBusy,
+                        signInSafe = accountSignInSafe(account.imported, serverProtocol),
                         opener = opener,
                         onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } },
                         showDivider = idx < nonClaudeAccounts.lastIndex,
@@ -938,6 +941,7 @@ private fun ProviderAccountItem(
     onLogout: () -> Unit,
     onRemove: () -> Unit,
     busy: Boolean,
+    signInSafe: Boolean,
     opener: LoginLinkOpener,
     onCopy: (String) -> Unit,
     showDivider: Boolean,
@@ -976,7 +980,7 @@ private fun ProviderAccountItem(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (entry.supportsOAuth && account.authKind != "api-key") {
+                if (signInSafe && entry.supportsOAuth && account.authKind != "api-key") {
                     TetherKey(
                         onClick = onSignIn,
                         enabled = entry.installed,
@@ -999,7 +1003,7 @@ private fun ProviderAccountItem(
                     label = "Check",
                     icon = TetherIcons.RefreshCw,
                 )
-                if (liveLoggedIn == true && account.authKind != "api-key") {
+                if (signInSafe && liveLoggedIn == true && account.authKind != "api-key") {
                     TetherKey(
                         onClick = onLogout,
                         classes = KeyClasses.ButtonSecondary,
@@ -1080,6 +1084,9 @@ private fun ProviderAccountItem(
                                 style = settingsText(type.ui, 12f, 500),
                             )
                         }
+                    }
+                    if (login.url == null && loginActive(login.status)) {
+                        TetherKey(onClick = onCancelLogin, classes = KeyClasses.ButtonSecondary, label = "Cancel", icon = TetherIcons.X, modifier = Modifier.testTag(ProviderCliTags.CancelLogin))
                     }
                     login.userCode?.let { code ->
                         Row(
