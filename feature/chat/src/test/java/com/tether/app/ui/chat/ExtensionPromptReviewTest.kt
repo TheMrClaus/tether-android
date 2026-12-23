@@ -9,11 +9,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
+import com.tether.app.protocol.reduce.evNullTurn
 import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +38,37 @@ class ExtensionPromptReviewTest {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
+    }
+
+    @Test fun theScreenDropsTheTypedTextOfAPromptThatClosed() {
+        val open = ChatFixtures.fold(ExtensionPromptFixtures.editor)
+        val closed = ChatFixtures.fold(
+            ExtensionPromptFixtures.editor,
+            evNullTurn("session_request_closed", seq = 4, ts = 4) { put("requestId", "x-text"); put("outcome", "answered") },
+        )
+        val key = sessionPrompts(open.tree, "s1").single().contentFp + "/0"
+        val store = CardStateStore()
+        val client = ChatTestClient().also { it.show(SubagentFixtures.session, open) }
+        val vm = TetherViewModel(client)
+        val prefs = UiPrefs(ApplicationProvider.getApplicationContext())
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalChatDerivationDispatcher provides kotlinx.coroutines.Dispatchers.Unconfined,
+                LocalCardStates provides store,
+            ) {
+                TetherTheme(choiceFor(TetherSkin.Studio)) {
+                    val projections by client.projections.collectAsStateWithLifecycle()
+                    ChatScreen(vm = vm, session = SubagentFixtures.session, projection = projections[SubagentFixtures.session.id], workspaceRoot = "/w", prefs = prefs, showWorkspaceHeader = false)
+                }
+            }
+        }
+        settle()
+        rule.runOnIdle { store.setDialogText(key, "half typed") }
+        settle()
+        assertEquals("half typed", store.dialogText(key))
+        rule.runOnIdle { client.show(SubagentFixtures.session, closed) }
+        settle()
+        assertNull(store.dialogText(key))
     }
 
     @Test fun aReviewRequestLandsOnTheStripsCard() {
