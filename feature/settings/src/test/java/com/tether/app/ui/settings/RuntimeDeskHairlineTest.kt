@@ -36,7 +36,7 @@ class RuntimeDeskHairlineTest {
         compose.waitUntil(5_000) { state.draft != null }
         // 7 destinations: a line under every row, the last of each group included.
         hairlines().assertCountEquals(RuntimeDeskDestinations.items.size)
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         compose.waitForIdle()
         // 6 engines (5 lines) + 3 tasks (2 lines): none under the last of a group.
         hairlines().assertCountEquals(7)
@@ -46,7 +46,7 @@ class RuntimeDeskHairlineTest {
         val state = SettingsDialogState(route = RuntimeDeskRoute.Root)
         compose.setContent { SettingsUnderTest(store.prefs, state, serverSettings = ServerFixtures.binding()) }
         compose.waitUntil(5_000) { state.draft != null }
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         compose.waitForIdle()
         assertRowsTouchTheLine()
     }

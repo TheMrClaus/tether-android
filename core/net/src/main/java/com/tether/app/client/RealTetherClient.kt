@@ -5601,6 +5601,16 @@ class RealTetherClient(
         }
     })
 
+    /** Settings' Providers section (HTTP providers routes), over the same per-call (server, credential) read. */
+    override val providerCli: ProviderCliSource = HttpProviderCli(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
     /** The Tether server update: one controller for the app run, over the same per-call (server, credential) read as [browserRuntime]. */
     override val serverUpdate: ServerUpdateController = ServerUpdateController(
         HttpServerUpdate(authHttp, authority = {

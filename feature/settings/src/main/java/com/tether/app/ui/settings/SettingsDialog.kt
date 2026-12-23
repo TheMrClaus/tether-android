@@ -274,6 +274,11 @@ fun SettingsScreen(
     val browser = androidx.lifecycle.viewmodel.compose.viewModel(key = BROWSER_VIEW_MODEL_KEY) {
         BrowserRuntimeViewModel(client.browserRuntime, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
     }
+    // Settings -> Providers (`/api/providers/*`), bound to server and credential.
+    val providerCliVm = androidx.lifecycle.viewmodel.compose.viewModel(key = PROVIDER_CLI_VIEW_MODEL_KEY) {
+        ProviderCliViewModel(client.providerCli, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
+    }
+    val providerCliBinding = ProviderCliBinding(providerCliVm.controller)
     // v171: the named browser profiles block, asked over the main socket; a fresh one per open Settings and per server.
     val profilesScope = androidx.compose.runtime.rememberCoroutineScope()
     val profilesController = remember(client, origin) { BrowserProfilesController({ client.browserProfiles(it) }, profilesScope) }
@@ -301,6 +306,7 @@ fun SettingsScreen(
                 devices = devicesBinding,
                 github = githubBinding,
                 browser = browserBinding,
+                providerCli = providerCliBinding,
                 accountLimitEntities = accountLimitEntities,
                 accountsLimits = accountsLimits,
             )
@@ -379,6 +385,7 @@ fun SettingsFrame(
     /** ta-coik.21: Advanced's GitHub connection. */
     github: GitHubBinding = GitHubBinding.None,
     browser: BrowserBinding = BrowserBinding.None,
+    providerCli: ProviderCliBinding = ProviderCliBinding.None,
     /** Shell-owned usage rows and body; settings never depends on feature:shell. */
     accountLimitEntities: List<RuntimeDeskNavItem> = emptyList(),
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit = {},
@@ -474,7 +481,7 @@ fun SettingsFrame(
             }
                 ?: RuntimeDeskEntities.Credentials
             val entities = when (route.destination) {
-                RuntimeDeskDestinations.Engines -> engineEntities
+                RuntimeDeskDestinations.Engines -> if (providerCli.controller != null) emptyList() else engineEntities
                 RuntimeDeskDestinations.Accounts -> accountEntities
                 else -> emptyList()
             }
@@ -492,6 +499,8 @@ fun SettingsFrame(
                     nodes = nodes,
                     serverSettings = serverSettings,
                     providers = providers,
+                    claudeAccounts = claudeAccounts,
+                    providerCli = providerCli,
                     accountHost = accountHost,
                     accountProjection = accountProjection,
                     engineEntity = if (route.destination == RuntimeDeskDestinations.Engines) route.entity ?: lastEngineEntity else lastEngineEntity,
@@ -571,6 +580,8 @@ private class RuntimeDeskDetailInputs(
     val nodes: NodesBinding,
     val serverSettings: ServerSettingsBinding,
     val providers: ProvidersBinding,
+    val claudeAccounts: ClaudeAccountsBinding,
+    val providerCli: ProviderCliBinding,
     val accountHost: ClaudeAccountsHostScope,
     val accountProjection: SettingsAccountProjection,
     val engineEntity: String,
@@ -611,10 +622,27 @@ private fun RuntimeDeskDetail(input: RuntimeDeskDetailInputs) {
             if (RuntimeDeskDestinations.Engines in mountedDestinations) {
                 Box(Modifier.keepRuntimeDeskMounted(route.destination == RuntimeDeskDestinations.Engines)) {
                     RuntimeEnginesPanel(
-                        input.engineEntity,
-                        input.narrow,
-                        input.serverSettings,
-                        input.providers,
+                        selectedId = input.engineEntity,
+                        level = route.level,
+                        narrow = input.narrow,
+                        serverSettings = input.serverSettings,
+                        providers = input.providers,
+                        claudeAccounts = input.claudeAccounts,
+                        providerCli = input.providerCli,
+                        onSelectEntity = { entity ->
+                            input.state.route = RuntimeDeskRoute(
+                                RuntimeDeskDestinations.Engines,
+                                entity,
+                                RuntimeDeskLevel.Detail,
+                            )
+                        },
+                        onBackToList = {
+                            input.state.route = RuntimeDeskRoute(
+                                RuntimeDeskDestinations.Engines,
+                                RuntimeDeskRoute.BUILT_IN_ENGINE_IDS.first(),
+                                RuntimeDeskLevel.Entities,
+                            )
+                        },
                         onOpenAccount = { accountId ->
                             input.state.route = RuntimeDeskRoute(
                                 RuntimeDeskDestinations.Accounts,
@@ -964,6 +992,7 @@ private fun SettingsFooter(narrow: Boolean, saveBlocked: Boolean, onDiscard: () 
 /** ta-coik.21: the GitHub connection's ViewModel in the activity's store. */
 private const val GITHUB_VIEW_MODEL_KEY = "settings-github-connection"
 private const val BROWSER_VIEW_MODEL_KEY = "settings-browser-runtime"
+private const val PROVIDER_CLI_VIEW_MODEL_KEY = "settings-provider-cli"
 
 /** settings-dialog.tsx:2000, the banner's words. */
 const val RESTART_REQUIRED = "Some changes need a server restart to take effect."

@@ -918,6 +918,9 @@ interface TetherClient {
     /** Settings' Browser section: the server's browser runtime status (`GET /api/browser/runtime-status`), a read on a fixed route. The default refuses without touching the network. */
     val browserRuntime: BrowserRuntimeSource get() = BrowserRuntimeSource.Unavailable
 
+    /** Settings' Providers section (HTTP providers routes, owner grade): CLI detection, version tracking, host install/update, 6h model refresh, and multi-provider accounts. */
+    val providerCli: ProviderCliSource get() = ProviderCliSource.Unavailable
+
     /** The Tether server update (`/api/update*`, owner grade): the state the Settings section and the banner draw, and its calls. The default sends nothing. */
     val serverUpdate: ServerUpdateController get() = ServerUpdateController.None
 

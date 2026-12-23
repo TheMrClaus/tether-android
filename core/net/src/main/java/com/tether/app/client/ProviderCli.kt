@@ -1,0 +1,477 @@
+package com.tether.app.client
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Settings → Providers (`/api/providers/*`, owner grade):
+//   GET    /api/providers/overview
+//   POST   /api/providers/check
+//   POST   /api/providers/update-all
+//   POST   /api/providers/refresh-models
+//   POST   /api/providers/:provider/install
+//   GET    /api/providers/:provider/install
+//   POST   /api/providers/:provider/accounts
+//   PATCH  /api/providers/:provider/accounts/:id
+//   DELETE /api/providers/:provider/accounts/:id
+//   GET    /api/providers/:provider/accounts/:id/status
+//   POST   /api/providers/:provider/accounts/:id/login
+//   GET    /api/providers/:provider/accounts/:id/login
+//   POST   /api/providers/:provider/accounts/:id/login/code
+//   DELETE /api/providers/:provider/accounts/:id/login
+//   POST   /api/providers/:provider/accounts/:id/logout
+// ─────────────────────────────────────────────────────────────────────────────
+
+data class ProviderCliDetected(
+    val found: Boolean,
+    val version: String?,
+    val source: String,
+    val binPath: String?,
+    val configDir: String?,
+    val configPresent: Boolean,
+)
+
+data class ProviderCliInstallJob(
+    val provider: String,
+    val action: String,
+    val phase: String,
+    val startedAt: Long?,
+    val finishedAt: Long?,
+    val exitCode: Int?,
+    val reason: String?,
+    val output: List<String>,
+) {
+    val running: Boolean get() = phase == "running"
+}
+
+data class ProviderCliSubProvider(
+    val id: String,
+    val label: String,
+    val apiKeyVar: String?,
+)
+
+data class ProviderCliAccount(
+    val id: String,
+    val provider: String,
+    val label: String,
+    val authKind: String,
+    val enabled: Boolean,
+    val managed: Boolean,
+    val imported: Boolean,
+    val configDir: String,
+    val hasConfigDir: Boolean,
+    val hasApiKey: Boolean,
+    val apiKeyHint: String?,
+    val apiKeyEnvVar: String?,
+    val subProvider: String?,
+    val loggedIn: Boolean?,
+    val email: String?,
+    val planLabel: String?,
+)
+
+data class ProviderCliEntry(
+    val id: String,
+    val label: String,
+    val binaryName: String,
+    val installHint: String,
+    val supportsAutoInstall: Boolean,
+    val enabled: Boolean,
+    val detected: ProviderCliDetected,
+    val latestVersion: String?,
+    val updateStatus: String,
+    val updatable: Boolean,
+    val statusLabel: String,
+    val lastUpdatedAt: Long?,
+    val lastCheckedAt: Long?,
+    val checkError: String?,
+    val installJob: ProviderCliInstallJob,
+    val supportsOAuth: Boolean,
+    val oauthMode: String,
+    val supportsApiKey: Boolean,
+    val defaultApiKeyVar: String?,
+    val apiKeyVars: List<String>,
+    val subProviders: List<ProviderCliSubProvider>,
+    val accounts: List<ProviderCliAccount>,
+    val modelCount: Int,
+    val modelsStatus: String?,
+) {
+    val installed: Boolean get() = detected.found && detected.source != "not found"
+}
+
+data class ProviderCliOverview(
+    val providers: List<ProviderCliEntry>,
+    val lastVersionCheckAt: Long?,
+    val lastModelRefreshAt: Long?,
+    val nextModelRefreshAt: Long?,
+    val modelRefreshCadenceMs: Long,
+)
+
+data class ProviderCliAccountStatus(
+    val ok: Boolean,
+    val loggedIn: Boolean,
+    val authMethod: String?,
+    val email: String?,
+    val detail: String?,
+    val error: String?,
+)
+
+data class ProviderCliLoginState(
+    val ok: Boolean,
+    val status: String,
+    val url: String?,
+    val userCode: String?,
+    val detail: String?,
+    val error: String?,
+)
+
+data class ProviderCliActionAck(
+    val ok: Boolean,
+    val message: String?,
+    val accountId: String? = null,
+)
+
+interface ProviderCliSource {
+    suspend fun overview(origin: String, forceRefresh: Boolean = false): SecurityResult<ProviderCliOverview>
+    suspend fun check(origin: String, provider: String? = null): SecurityResult<ProviderCliOverview>
+    suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck>
+    suspend fun updateAll(origin: String): SecurityResult<ProviderCliOverview>
+    suspend fun refreshModels(origin: String, provider: String? = null): SecurityResult<ProviderCliOverview>
+    suspend fun addAccount(
+        origin: String,
+        provider: String,
+        label: String,
+        authKind: String,
+        apiKey: String? = null,
+        apiKeyEnvVar: String? = null,
+        subProvider: String? = null,
+    ): SecurityResult<ProviderCliActionAck>
+    suspend fun updateAccountApiKey(origin: String, provider: String, accountId: String, apiKey: String): SecurityResult<ProviderCliActionAck>
+    suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
+    suspend fun accountStatus(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliAccountStatus>
+    suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String? = null): SecurityResult<ProviderCliLoginState>
+    suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState>
+    suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck>
+    suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
+    suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
+
+    object Unavailable : ProviderCliSource {
+        override suspend fun overview(origin: String, forceRefresh: Boolean): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
+        override suspend fun check(origin: String, provider: String?): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
+        override suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun updateAll(origin: String): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
+        override suspend fun refreshModels(origin: String, provider: String?): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
+        override suspend fun addAccount(origin: String, provider: String, label: String, authKind: String, apiKey: String?, apiKeyEnvVar: String?, subProvider: String?): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun updateAccountApiKey(origin: String, provider: String, accountId: String, apiKey: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun accountStatus(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliAccountStatus> = SecurityResult.SignedOut()
+        override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> = SecurityResult.SignedOut()
+        override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> = SecurityResult.SignedOut()
+        override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+    }
+
+    companion object {
+        const val MAX_BODY_BYTES: Long = 256L * 1024L
+        const val CALL_TIMEOUT_MS: Long = 45_000L
+    }
+}
+
+class HttpProviderCli(
+    http: OkHttpClient,
+    private val authority: () -> FilesAuthority,
+    maxBytes: Long = ProviderCliSource.MAX_BODY_BYTES,
+    callTimeoutMs: Long = ProviderCliSource.CALL_TIMEOUT_MS,
+) : ProviderCliSource {
+    private val route = FixedRouteHttp(http, maxBytes, callTimeoutMs)
+    private val safeSegment = Regex("^[a-zA-Z0-9._-]+$")
+
+    private fun valid(segment: String): Boolean = safeSegment.matches(segment)
+
+    override suspend fun overview(origin: String, forceRefresh: Boolean): SecurityResult<ProviderCliOverview> =
+        call(
+            origin = origin,
+            method = FixedRouteHttp.Method.GET,
+            path = "/api/providers/overview",
+            body = null,
+            query = if (forceRefresh) "refresh" to "1" else null,
+            parse = ProviderCliJson::overview,
+        )
+
+    override suspend fun check(origin: String, provider: String?): SecurityResult<ProviderCliOverview> {
+        val body = buildJsonObject { if (provider != null) put("provider", provider) }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/check", body, null, ProviderCliJson::overview)
+    }
+
+    override suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject { put("action", action) }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/install", body, null, ProviderCliJson::ack, also = setOf(409))
+    }
+
+    override suspend fun updateAll(origin: String): SecurityResult<ProviderCliOverview> =
+        call(
+            origin = origin,
+            method = FixedRouteHttp.Method.POST,
+            path = "/api/providers/update-all",
+            body = buildJsonObject {},
+            query = null,
+            parse = { o -> (o["overview"] as? JsonObject)?.let(ProviderCliJson::overview) },
+        )
+
+    override suspend fun refreshModels(origin: String, provider: String?): SecurityResult<ProviderCliOverview> {
+        val body = buildJsonObject { if (provider != null) put("provider", provider) }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/refresh-models", body, null, ProviderCliJson::overview)
+    }
+
+    override suspend fun addAccount(
+        origin: String,
+        provider: String,
+        label: String,
+        authKind: String,
+        apiKey: String?,
+        apiKeyEnvVar: String?,
+        subProvider: String?,
+    ): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject {
+            put("label", label)
+            put("authKind", authKind)
+            if (!apiKey.isNullOrBlank()) put("apiKey", apiKey)
+            if (!apiKeyEnvVar.isNullOrBlank()) put("apiKeyEnvVar", apiKeyEnvVar)
+            if (!subProvider.isNullOrBlank()) put("subProvider", subProvider)
+        }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts", body, null, ProviderCliJson::ack, also = setOf(400))
+    }
+
+    override suspend fun updateAccountApiKey(origin: String, provider: String, accountId: String, apiKey: String): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject { put("apiKey", apiKey) }
+        return call(origin, FixedRouteHttp.Method.PATCH, "/api/providers/$provider/accounts/$accountId", body, null, ProviderCliJson::ack, also = setOf(400))
+    }
+
+    override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject { put("deleteCredentials", true) }
+        return call(origin, FixedRouteHttp.Method.DELETE, "/api/providers/$provider/accounts/$accountId", body, null, ProviderCliJson::ack, also = setOf(400, 409))
+    }
+
+    override suspend fun accountStatus(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliAccountStatus> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        return call(origin, FixedRouteHttp.Method.GET, "/api/providers/$provider/accounts/$accountId/status", null, null, ProviderCliJson::accountStatus)
+    }
+
+    override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject { if (!subProvider.isNullOrBlank()) put("subProvider", subProvider) }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/login", body, null, ProviderCliJson::loginState, also = setOf(400))
+    }
+
+    override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        return call(origin, FixedRouteHttp.Method.GET, "/api/providers/$provider/accounts/$accountId/login", null, null, ProviderCliJson::loginState)
+    }
+
+    override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject { put("code", code) }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/login/code", body, null, ProviderCliJson::ack, also = setOf(409))
+    }
+
+    override suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        return call(origin, FixedRouteHttp.Method.DELETE, "/api/providers/$provider/accounts/$accountId/login", null, null, ProviderCliJson::ack)
+    }
+
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
+        if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/logout", buildJsonObject {}, null, ProviderCliJson::ack)
+    }
+
+    private suspend fun <T> call(
+        origin: String,
+        method: FixedRouteHttp.Method,
+        path: String,
+        body: JsonObject?,
+        query: Pair<String, String>?,
+        parse: (JsonObject) -> T?,
+        also: Set<Int> = emptySet(),
+    ): SecurityResult<T> =
+        when (val out = route.call(authority(), origin, method, path, body, query)) {
+            FixedRouteHttp.Outcome.SignedOut -> SecurityResult.SignedOut()
+            FixedRouteHttp.Outcome.LocalNetworkBlocked -> SecurityResult.LocalNetworkBlocked
+            is FixedRouteHttp.Outcome.OtherOrigin -> SecurityResult.NotSent(out.origin)
+            is FixedRouteHttp.Outcome.NotBuilt -> SecurityResult.NotSent(out.origin)
+            is FixedRouteHttp.Outcome.Blocked -> SecurityResult.Blocked(out.code, out.origin)
+            is FixedRouteHttp.Outcome.Unreachable -> SecurityResult.Unavailable(null, out.origin)
+            is FixedRouteHttp.Outcome.Answered -> {
+                val json = out.json
+                val error = json?.let(DeviceSecurityJson::errorSentence)
+                when {
+                    out.code in 200..299 || out.code in also ->
+                        json?.let(parse)?.let { SecurityResult.Ok(it, out.origin, null) } ?: SecurityResult.Unavailable(out.code, out.origin)
+                    out.code == 401 && out.jsonType -> SecurityResult.SignedOut(out.origin)
+                    out.code == 403 && error != null && error.startsWith(DeviceSecuritySource.OWNER_REFUSAL_OPENING) ->
+                        SecurityResult.OwnerSignInNeeded(out.origin)
+                    json != null -> SecurityResult.Refused(out.code, error.orEmpty(), out.origin)
+                    else -> SecurityResult.Unavailable(out.code, out.origin)
+                }
+            }
+        }
+}
+
+object ProviderCliJson {
+    private const val MAX_CODE = 96
+    private const val MAX_TEXT = 400
+    private const val MAX_PATH = 1024
+    private const val MAX_URL = 2048
+
+    fun overview(o: JsonObject): ProviderCliOverview? {
+        val list = (o["providers"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::entry) } ?: return null
+        return ProviderCliOverview(
+            providers = list,
+            lastVersionCheckAt = long(o["lastVersionCheckAt"]),
+            lastModelRefreshAt = long(o["lastModelRefreshAt"]),
+            nextModelRefreshAt = long(o["nextModelRefreshAt"]),
+            modelRefreshCadenceMs = long(o["modelRefreshCadenceMs"]) ?: (6L * 60L * 60L * 1000L),
+        )
+    }
+
+    private fun entry(o: JsonObject): ProviderCliEntry? {
+        val id = str(o["id"], MAX_CODE) ?: return null
+        val label = str(o["label"], MAX_CODE) ?: id
+        val detObj = o["detected"] as? JsonObject
+        val detected = ProviderCliDetected(
+            found = bool(detObj?.get("found")) == true,
+            version = str(detObj?.get("version"), MAX_CODE),
+            source = str(detObj?.get("source"), MAX_CODE) ?: "not found",
+            binPath = str(detObj?.get("binPath"), MAX_PATH),
+            configDir = str(detObj?.get("configDir"), MAX_PATH),
+            configPresent = bool(detObj?.get("configPresent")) == true,
+        )
+        val jobObj = o["installJob"] as? JsonObject
+        val job = ProviderCliInstallJob(
+            provider = str(jobObj?.get("provider"), MAX_CODE) ?: id,
+            action = str(jobObj?.get("action"), MAX_CODE) ?: "install",
+            phase = str(jobObj?.get("phase"), MAX_CODE) ?: "idle",
+            startedAt = long(jobObj?.get("startedAt")),
+            finishedAt = long(jobObj?.get("finishedAt")),
+            exitCode = long(jobObj?.get("exitCode"))?.toInt(),
+            reason = str(jobObj?.get("reason"), MAX_TEXT),
+            output = (jobObj?.get("output") as? JsonArray)?.mapNotNull { str(it, MAX_TEXT) }.orEmpty().takeLast(30),
+        )
+        val subProviders = (o["subProviders"] as? JsonArray)?.mapNotNull { el ->
+            val sp = el as? JsonObject ?: return@mapNotNull null
+            val spId = str(sp["id"], MAX_CODE) ?: return@mapNotNull null
+            ProviderCliSubProvider(
+                id = spId,
+                label = str(sp["label"], MAX_CODE) ?: spId,
+                apiKeyVar = str(sp["apiKeyVar"], MAX_CODE),
+            )
+        }.orEmpty()
+        val accounts = (o["accounts"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::account) }.orEmpty()
+        return ProviderCliEntry(
+            id = id,
+            label = label,
+            binaryName = str(o["binaryName"], MAX_CODE) ?: id,
+            installHint = str(o["installHint"], MAX_TEXT).orEmpty(),
+            supportsAutoInstall = bool(o["supportsAutoInstall"]) != false,
+            enabled = bool(o["enabled"]) == true,
+            detected = detected,
+            latestVersion = str(o["latestVersion"], MAX_CODE),
+            updateStatus = str(o["updateStatus"], MAX_CODE) ?: "unknown",
+            updatable = bool(o["updatable"]) == true,
+            statusLabel = str(o["statusLabel"], MAX_CODE).orEmpty(),
+            lastUpdatedAt = long(o["lastUpdatedAt"]),
+            lastCheckedAt = long(o["lastCheckedAt"]),
+            checkError = str(o["checkError"], MAX_TEXT),
+            installJob = job,
+            supportsOAuth = bool(o["supportsOAuth"]) == true,
+            oauthMode = str(o["oauthMode"], MAX_CODE) ?: "none",
+            supportsApiKey = bool(o["supportsApiKey"]) == true,
+            defaultApiKeyVar = str(o["defaultApiKeyVar"], MAX_CODE),
+            apiKeyVars = (o["apiKeyVars"] as? JsonArray)?.mapNotNull { str(it, MAX_CODE) }.orEmpty(),
+            subProviders = subProviders,
+            accounts = accounts,
+            modelCount = long(o["modelCount"])?.toInt() ?: 0,
+            modelsStatus = str(o["modelsStatus"], MAX_CODE),
+        )
+    }
+
+    private fun account(o: JsonObject): ProviderCliAccount? {
+        val id = str(o["id"], MAX_CODE) ?: return null
+        return ProviderCliAccount(
+            id = id,
+            provider = str(o["provider"], MAX_CODE).orEmpty(),
+            label = str(o["label"], MAX_CODE) ?: id,
+            authKind = str(o["authKind"], MAX_CODE) ?: "oauth",
+            enabled = bool(o["enabled"]) != false,
+            managed = bool(o["managed"]) == true,
+            imported = bool(o["imported"]) == true,
+            configDir = str(o["configDir"], MAX_PATH).orEmpty(),
+            hasConfigDir = bool(o["hasConfigDir"]) == true,
+            hasApiKey = bool(o["hasApiKey"]) == true,
+            apiKeyHint = str(o["apiKeyHint"], MAX_CODE),
+            apiKeyEnvVar = str(o["apiKeyEnvVar"], MAX_CODE),
+            subProvider = str(o["subProvider"], MAX_CODE),
+            loggedIn = bool(o["loggedIn"]),
+            email = str(o["email"], MAX_TEXT),
+            planLabel = str(o["planLabel"], MAX_CODE),
+        )
+    }
+
+    fun ack(o: JsonObject): ProviderCliActionAck {
+        val accountObj = o["account"] as? JsonObject
+        return ProviderCliActionAck(
+            ok = bool(o["ok"]) == true,
+            message = str(o["message"], MAX_TEXT) ?: str(o["error"], MAX_TEXT),
+            accountId = str(accountObj?.get("id"), MAX_CODE),
+        )
+    }
+
+    fun accountStatus(o: JsonObject): ProviderCliAccountStatus = ProviderCliAccountStatus(
+        ok = bool(o["ok"]) != false,
+        loggedIn = bool(o["loggedIn"]) == true,
+        authMethod = str(o["authMethod"], MAX_CODE),
+        email = str(o["email"], MAX_TEXT),
+        detail = str(o["detail"], MAX_TEXT),
+        error = str(o["error"], MAX_TEXT),
+    )
+
+    fun loginState(o: JsonObject): ProviderCliLoginState = ProviderCliLoginState(
+        ok = bool(o["ok"]) != false,
+        status = str(o["status"], MAX_CODE) ?: "idle",
+        url = str(o["url"], MAX_URL),
+        userCode = str(o["userCode"], MAX_CODE),
+        detail = str(o["detail"], MAX_TEXT),
+        error = str(o["error"], MAX_TEXT),
+    )
+
+    private fun str(element: JsonElement?, max: Int): String? {
+        val p = element as? JsonPrimitive ?: return null
+        if (!p.isString) return null
+        return TextCut.cut(p.content, max).takeIf { it.isNotEmpty() }
+    }
+
+    private fun long(element: JsonElement?): Long? {
+        val p = element as? JsonPrimitive ?: return null
+        if (p.isString || p is JsonNull) return null
+        return p.content.toLongOrNull()
+    }
+
+    private fun bool(element: JsonElement?): Boolean? {
+        val p = element as? JsonPrimitive ?: return null
+        if (p.isString || p is JsonNull) return null
+        return when (p.content) {
+            "true" -> true
+            "false" -> false
+            else -> null
+        }
+    }
+}

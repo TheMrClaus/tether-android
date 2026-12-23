@@ -17,7 +17,7 @@ object RuntimeDeskDestinations {
     val items = listOf(
         RuntimeDeskNavItem(Preferences, "Preferences", "Choose startup, session behavior, appearance, sign-in screen, and notifications", icon = TetherIcons.Settings, group = "Set up Tether"),
         RuntimeDeskNavItem(AccessDevices, "Access & devices", "Secure Tether sign-in; manage passkeys, signed-in sessions, and paired devices", icon = TetherIcons.Laptop, group = "Set up Tether"),
-        RuntimeDeskNavItem(Engines, "Engines", "Set up engines, custom profiles, host config, and Claude CLI", icon = TetherIcons.SquareTerminal, group = "Run agents"),
+        RuntimeDeskNavItem(Engines, "Providers", "Manage CLIs, updates, accounts, custom profiles, and host config", icon = TetherIcons.SquareTerminal, group = "Run agents"),
         RuntimeDeskNavItem(Accounts, "Accounts", "Connect provider accounts; sync and review limits and balances", icon = TetherIcons.UserRound, group = "Run agents"),
         RuntimeDeskNavItem(SessionsRouting, "Sessions & routing", "Control metadata, lifecycle, session defaults, and contextual providers", icon = TetherIcons.GitBranch, group = "Run agents"),
         RuntimeDeskNavItem(HostsNodes, "Hosts & nodes", "Add, probe, and remove nodes; check status, versions, and credentials", icon = TetherIcons.Network, group = "Manage infrastructure"),
@@ -78,7 +78,7 @@ data class RuntimeDeskRoute(
 
     companion object {
         val Root = RuntimeDeskRoute()
-        val BUILT_IN_ENGINE_IDS = listOf("claude", "codex", "opencode", "pi", "dsh", "antigravity")
+        val BUILT_IN_ENGINE_IDS = listOf("claude", "codex", "gemini", "opencode", "pi", "dsh", "antigravity")
         val ENGINE_TASK_IDS = listOf(RuntimeDeskEntities.CustomProfiles, RuntimeDeskEntities.HostConfig, RuntimeDeskEntities.ClaudeCli)
         val ENGINE_IDS = BUILT_IN_ENGINE_IDS + ENGINE_TASK_IDS
         val Saver: Saver<RuntimeDeskRoute, Any> = listSaver(

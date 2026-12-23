@@ -54,7 +54,7 @@ class RuntimeDeskBehaviourTest {
         compose.setContent { SettingsUnderTest(store.prefs, state) }
         compose.waitUntil(5_000) { state.draft != null }
 
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         assertEquals(RuntimeDeskLevel.Entities, state.route.level)
         assertEquals(RuntimeDeskDestinations.Engines, state.route.destination)
         compose.onNode(hasText("Codex") and hasClickAction()).performClick()
@@ -74,7 +74,7 @@ class RuntimeDeskBehaviourTest {
         compose.setContent { SettingsUnderTest(store.prefs, state, serverSettings = ServerFixtures.binding()) }
         compose.waitUntil(5_000) { state.draft != null }
 
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         compose.onNode(hasText("Antigravity") and hasClickAction()).performClick()
         compose.waitForIdle()
         assertEquals(RuntimeDeskLevel.Detail, state.route.level)
@@ -96,7 +96,7 @@ class RuntimeDeskBehaviourTest {
         compose.setContent { SettingsUnderTest(store.prefs, state, serverSettings = ServerFixtures.binding(view = ServerFixtures.view(settings = settings, detected = detected))) }
         compose.waitUntil(5_000) { state.draft != null }
 
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         val waiting = hasText("Scanning…")
         compose.onNode(hasText("Claude Code") and hasClickAction()).assert(waiting)
         compose.onNode(hasText("Antigravity") and hasClickAction()).assert(waiting)
@@ -119,7 +119,7 @@ class RuntimeDeskBehaviourTest {
         compose.setContent { SettingsUnderTest(store.prefs, state, onClose = { closes++ }) }
         compose.waitUntil(5_000) { state.draft != null }
 
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         compose.onNode(hasText("Codex") and hasClickAction()).performClick()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -168,13 +168,13 @@ class RuntimeDeskBehaviourTest {
         compose.setContent { SettingsUnderTest(store.prefs, state) }
         compose.waitUntil(5_000) { state.draft != null }
 
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
         compose.onNode(hasText("Codex") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("Back", substring = true).performClick()
         compose.onNodeWithContentDescription("Back", substring = true).performClick()
         compose.onNodeWithText("Preferences").performClick()
         compose.onNodeWithContentDescription("Back", substring = true).performClick()
-        compose.onNodeWithText("Engines").performClick()
+        compose.onNodeWithText("Providers").performClick()
 
         assertEquals("codex", state.route.entity)
         compose.onNode(hasText("Codex") and hasClickAction()).assertExists()

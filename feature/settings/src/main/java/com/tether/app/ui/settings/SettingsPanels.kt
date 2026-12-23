@@ -115,19 +115,57 @@ internal fun RuntimeHostsNodesPanel(narrow: Boolean, nodes: NodesBinding) {
 @Composable
 internal fun RuntimeEnginesPanel(
     selectedId: String?,
+    level: RuntimeDeskLevel,
     narrow: Boolean,
     serverSettings: ServerSettingsBinding,
     providers: ProvidersBinding,
+    claudeAccounts: ClaudeAccountsBinding = ClaudeAccountsBinding.None,
+    providerCli: ProviderCliBinding = ProviderCliBinding.None,
+    onSelectEntity: (String) -> Unit = {},
+    onBackToList: () -> Unit = {},
     onOpenAccount: (String) -> Unit,
 ) {
+    val isUtilityDetail = level == RuntimeDeskLevel.Detail && (
+        selectedId == RuntimeDeskEntities.CustomProfiles ||
+            selectedId == RuntimeDeskEntities.HostConfig ||
+            selectedId == RuntimeDeskEntities.ClaudeCli
+        )
+    val drilledProvider = if (level == RuntimeDeskLevel.Detail && selectedId in RuntimeDeskRoute.BUILT_IN_ENGINE_IDS) {
+        selectedId
+    } else null
+
     Column {
-        key(serverSettings.origin) {
-            Box(Modifier.keepRuntimeDeskMounted(selectedId in RuntimeDeskRoute.BUILT_IN_ENGINE_IDS)) {
-                EngineDetails(serverSettings, selectedId, narrow)
+        if (providerCli.controller != null) {
+            if (!isUtilityDetail) {
+                ProvidersSettingsSection(
+                    binding = providerCli,
+                    selectedProvider = drilledProvider,
+                    onSelectProvider = onSelectEntity,
+                    onSelectUtility = onSelectEntity,
+                    onBackToList = onBackToList,
+                    serverSettings = serverSettings,
+                    claudeAccounts = claudeAccounts,
+                    narrow = narrow,
+                )
+            } else if (!narrow) {
+                Box(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+                    TetherKey(
+                        onClick = onBackToList,
+                        classes = KeyClasses.ButtonSecondary,
+                        label = "Providers",
+                        icon = com.tether.app.ui.icons.TetherIcons.ChevronLeft,
+                    )
+                }
+            }
+        } else {
+            key(serverSettings.origin) {
+                Box(Modifier.keepRuntimeDeskMounted(selectedId in RuntimeDeskRoute.BUILT_IN_ENGINE_IDS)) {
+                    EngineDetails(serverSettings, selectedId, narrow)
+                }
             }
         }
         key(providers.origin) {
-            Box(Modifier.keepRuntimeDeskMounted(selectedId == RuntimeDeskEntities.CustomProfiles)) {
+            Box(Modifier.keepRuntimeDeskMounted(level == RuntimeDeskLevel.Detail && selectedId == RuntimeDeskEntities.CustomProfiles || (providerCli.controller == null && selectedId == RuntimeDeskEntities.CustomProfiles))) {
                 Column {
                     val profiles = providers.list?.profiles.orEmpty()
                     val accountProfiles = profiles.filter(SettingsAccountProjector::isAccountBacked)
@@ -173,11 +211,11 @@ internal fun RuntimeEnginesPanel(
             }
         }
         key(serverSettings.origin) {
-            Box(Modifier.keepRuntimeDeskMounted(selectedId == RuntimeDeskEntities.HostConfig)) {
+            Box(Modifier.keepRuntimeDeskMounted((level == RuntimeDeskLevel.Detail || providerCli.controller == null) && selectedId == RuntimeDeskEntities.HostConfig)) {
                 HostConfigSection(serverSettings, narrow)
             }
         }
-        Box(Modifier.keepRuntimeDeskMounted(selectedId == RuntimeDeskEntities.ClaudeCli)) {
+        Box(Modifier.keepRuntimeDeskMounted((level == RuntimeDeskLevel.Detail || providerCli.controller == null) && selectedId == RuntimeDeskEntities.ClaudeCli)) {
             ClaudeCliSection(serverSettings, narrow)
         }
     }
