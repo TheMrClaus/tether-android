@@ -88,3 +88,19 @@ class ClassicStopProgramsGoldenTest {
         captureScreenRoboImage("src/test/screenshots/classic-stop-programs/studio-phone.png", roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)))
     }
 }
+
+/** L15: the composer's waiting lines and the approval card's grant boxes with Liquid Glass off. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w390dp-h844dp-420dpi")
+class ClassicConsentGoldenTest(private val skin: TetherSkin) {
+    @get:Rule val rule = androidx.compose.ui.test.junit4.createComposeRule()
+
+    @Test fun waitingApproval() = rule.snapComposer(ComposerShot.WaitingApproval, skin, "classic-composer-waiting-approval", "phone", style = VisualStyle.Classic)
+    @Test fun waitingQuestion() = rule.snapComposer(ComposerShot.WaitingQuestion, skin, "classic-composer-waiting-question", "phone", style = VisualStyle.Classic)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = listOf(TetherSkin.Studio, TetherSkin.StudioDark).map { arrayOf<Any>(it) }
+    }
+}

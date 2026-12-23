@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1136,24 +1137,24 @@ fun Composer(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(horizontal = 4.dp),
                     ) {
+                        // `.chat-waiting`: icon and words in --warning at 620, flush with the well (globals.css:6198-6205, :8929, :10665).
                         if (hasApproval) {
                             Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
                             Text(
                                 "Waiting for your approval before the turn can continue.",
-                                color = t.ink,
+                                color = t.warning,
                                 fontFamily = Manrope,
-                                fontWeight = TetherWeights.body,
+                                fontWeight = FontWeight(620),
                                 fontSize = 12.8.sp,
                             )
                         } else {
-                            Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.questionInk, modifier = Modifier.size(14.dp))
+                            Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
                             Text(
                                 "Answer the agent's question above to continue.",
-                                color = t.ink,
+                                color = t.warning,
                                 fontFamily = Manrope,
-                                fontWeight = TetherWeights.body,
+                                fontWeight = FontWeight(620),
                                 fontSize = 12.8.sp,
                             )
                         }

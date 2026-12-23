@@ -13,6 +13,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.ui.chat.ComposerFixtures.QueueSpec
 import com.tether.app.ui.theme.TetherSkin
+import com.tether.app.ui.theme.VisualStyle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,9 @@ enum class ComposerShot(val id: String) {
     Busy("busy"),
     Draft("draft"),
     Queue("queue"),
+    /** ta-lnka: the two .chat-waiting lines above the well. */
+    WaitingApproval("waiting-approval"),
+    WaitingQuestion("waiting-question"),
     QueueSteer("queue-steer"),
     QueueSteerAttachments("queue-steer-attachments"),
     /** D-GH-8 (tth-5u90): the owner's report: two long peer messages and an operator row; each is ONE compact line. */
@@ -51,12 +55,14 @@ enum class ComposerShot(val id: String) {
     StopConfirmSpared("stop-confirm-spared"),
 }
 
-fun ComposeContentTestRule.snapComposer(shot: ComposerShot, skin: TetherSkin, name: String, size: String, width: Dp? = null) {
+fun ComposeContentTestRule.snapComposer(shot: ComposerShot, skin: TetherSkin, name: String, size: String, width: Dp? = null, style: VisualStyle = VisualStyle.LiquidGlass) {
     mainClock.autoAdvance = false
     val fixture = when (shot) {
         ComposerShot.Idle, ComposerShot.Draft -> ComposerFixtures.idle
         ComposerShot.Busy -> ComposerFixtures.busy
         ComposerShot.Queue -> ComposerFixtures.queued
+        ComposerShot.WaitingApproval -> ApprovalFixtures.write
+        ComposerShot.WaitingQuestion -> ApprovalFixtures.question
         ComposerShot.StopConfirm -> ComposerFixtures.deferred()
         ComposerShot.QueueSteer -> ComposerFixtures.delivery(QueueSpec("a", "Then fix the snapshot test and rerun only that suite."), QueueSpec("b", "Also bump the changelog."))
         ComposerShot.QueueSteerAttachments -> ComposerFixtures.delivery(QueueSpec("a", "Here are the screenshots.", attachmentIds = listOf("att-1")))
@@ -94,7 +100,7 @@ fun ComposeContentTestRule.snapComposer(shot: ComposerShot, skin: TetherSkin, na
         else -> ""
     }
     setContent {
-        ComposerHost(skin, width) {
+        ComposerHost(skin, width, style) {
             Composer(
                 session = ComposerFixtures.session,
                 projection = fixture.projection,
@@ -167,7 +173,7 @@ class ComposerTabletScreenshotTest(private val shot: ComposerShot, private val s
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = listOf(ComposerShot.Idle, ComposerShot.Queue, ComposerShot.QueuePeers, ComposerShot.QueueSteer, ComposerShot.QueueSteerAttachments, ComposerShot.HeldOpenFailed, ComposerShot.HeldSteerUncertain, ComposerShot.HeldAttachmentMissing, ComposerShot.InterruptSendConfirm, ComposerShot.StopConfirm, ComposerShot.HeldHandover, ComposerShot.StopConfirmSteered, ComposerShot.StopConfirmSpared).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+        fun params(): List<Array<Any>> = listOf(ComposerShot.Idle, ComposerShot.WaitingApproval, ComposerShot.WaitingQuestion, ComposerShot.Queue, ComposerShot.QueuePeers, ComposerShot.QueueSteer, ComposerShot.QueueSteerAttachments, ComposerShot.HeldOpenFailed, ComposerShot.HeldSteerUncertain, ComposerShot.HeldAttachmentMissing, ComposerShot.InterruptSendConfirm, ComposerShot.StopConfirm, ComposerShot.HeldHandover, ComposerShot.StopConfirmSteered, ComposerShot.StopConfirmSpared).flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }
 
