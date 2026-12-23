@@ -228,4 +228,29 @@ class ProposalModelTest {
         assertEquals(0, list.filterIsInstance<ChatItem.Proposal>().size)
         assertEquals(1, list.count { it is ChatItem.Block && it.block.name == "mcp__tether__propose_session" || it is ChatItem.ToolGroup })
     }
+
+    private fun choices(vararg types: String?, after: Array<AgentEvent> = emptyArray()): List<ProposalView> {
+        val cards = types.mapIndexed { i, type ->
+            ev("session_proposal", "t1") { put("proposalId", "p$i"); put("title", "Option $i"); put("prompt", "Do it."); if (type != null) put("cardType", type) }
+        }
+        val f = ChatFixtures.fold(ev("turn_started", "t1") { put("idempotencyKey", "k") }, *cards.toTypedArray(), *after)
+        return items(f, true).filterIsInstance<ChatItem.Proposal>().map { it.proposal }
+    }
+
+    private fun closed(id: String, by: String?) =
+        evNullTurn("session_proposal_updated") { put("proposalId", id); put("state", "expired"); if (by != null) put("closedBy", by) }
+
+    @Test
+    fun pickOneNeedsTwoOpenChoiceCards() {
+        assertEquals(listOf(true, true, false), choices("choice", "choice", "independent").map { it.pickOne })
+        assertEquals(listOf(false, false, false), choices("choice", "independent", null).map { it.pickOne })
+        assertEquals(listOf(false, false), choices("choice", "choice", after = arrayOf(closed("p1", "started"))).map { it.pickOne })
+        assertNull(choices("either").single().cardType)
+    }
+
+    @Test
+    fun aClosedChoiceSaysWhyAndAnyOtherExpiryStaysExpired() {
+        val notes = choices("choice", "choice", "choice", after = arrayOf(closed("p0", "started"), closed("p1", "here"), closed("p2", "timeout"))).map { it.closedNote }
+        assertEquals(listOf("Closed because you started another option.", "Closed because you chose another option here.", null), notes)
+    }
 }

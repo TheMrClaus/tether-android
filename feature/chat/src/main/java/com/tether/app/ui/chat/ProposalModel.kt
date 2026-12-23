@@ -40,7 +40,20 @@ data class ProposalView(
     val refusalCode: String?,
     val startedSessionId: String?,
     val startedSessionName: String?,
+    /** v194 (GH #349): "choice" | "independent"; null = an older card (or a value this build does not know). */
+    val cardType: String? = null,
+    /** v194: "started" | "here" on an expired choice card a sibling closed. */
+    val closedBy: String? = null,
+    /** v194: an open choice card beside another open choice card of its turn. */
+    val pickOne: Boolean = false,
 ) {
+    /** components/proposal-card-model.ts proposalExpiredView: why a sibling closed it, or null for any other expiry. */
+    val closedNote: String? get() = if (state != ProposalState.Expired) null else when (closedBy) {
+        "started" -> "Closed because you started another option."
+        "here" -> "Closed because you chose another option here."
+        else -> null
+    }
+
     /** The Options row a refusal code marks (folder / harness / account), or null. */
     val faultRow: String? get() = if (state == ProposalState.Refused) Proposals.faultRow(refusalCode) else null
 }
@@ -48,7 +61,7 @@ data class ProposalView(
 private fun JsObj.s(key: String): String? = (this[key] as? JsStr)?.value
 
 /** The proposals of one turn, oldest first. */
-internal fun proposalViews(turnObj: JsObj?): List<ProposalView> =
+internal fun proposalViews(turnObj: JsObj?): List<ProposalView> = pickOneMarked(
     (turnObj?.get("proposals") as? JsArr).orEmpty().mapNotNull { entry ->
         val o = entry as? JsObj ?: return@mapNotNull null
         val id = o.s("proposalId") ?: return@mapNotNull null
@@ -65,8 +78,18 @@ internal fun proposalViews(turnObj: JsObj?): List<ProposalView> =
             refusalCode = o.s("refusalCode"),
             startedSessionId = o.s("startedSessionId"),
             startedSessionName = o.s("startedSessionName"),
+            cardType = o.s("cardType")?.takeIf { it == "choice" || it == "independent" },
+            closedBy = o.s("closedBy")?.takeIf { it == "started" || it == "here" },
         )
-    }
+    },
+)
+
+/** proposalPickOne: a lone choice card has nothing to pick between. */
+private fun pickOneMarked(cards: List<ProposalView>): List<ProposalView> {
+    fun openChoice(card: ProposalView) = card.cardType == "choice" && !card.state.resolved
+    if (cards.count(::openChoice) < 2) return cards
+    return cards.map { if (openChoice(it)) it.copy(pickOne = true) else it }
+}
 
 /** The wire name of the tool a proposal replaces in the transcript (any host's prefix). */
 internal fun isProposeSessionTool(name: String?): Boolean = name == "propose_session" || name?.endsWith("__propose_session") == true

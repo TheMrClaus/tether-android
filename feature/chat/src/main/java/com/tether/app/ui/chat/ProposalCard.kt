@@ -280,7 +280,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("New session", color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(if (proposal.pickOne) "New session · Pick one" else "New session", color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 ProposalStatus(view)
             }
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (state == ProposalState.Started && proposal.startedSessionId != null) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -304,7 +304,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                         }
                     }
                     ProposalState.Here -> Text("The prompt was sent to this session.", color = t.muted, fontSize = 13.sp)
-                    ProposalState.Expired -> Text("This proposal can no longer be started.", color = t.muted, fontSize = 13.sp)
+                    ProposalState.Expired -> Text(view.closedNote ?: "This proposal can no longer be started.", color = t.muted, fontSize = 13.sp)
                     else -> Unit
                 }
                 if (!state.resolved && refusalText != null) {
@@ -366,7 +366,7 @@ private fun ProposalStatus(view: ProposalView) {
         ProposalState.Started -> TetherIcons.Check to "Started"
         ProposalState.Here -> TetherIcons.Undo2 to "Continued here"
         ProposalState.Dismissed -> TetherIcons.Ban to "Dismissed"
-        ProposalState.Expired -> TetherIcons.Clock to "Expired"
+        ProposalState.Expired -> TetherIcons.Clock to if (view.closedNote != null) "Closed" else "Expired"
         else -> return
     }
     Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("proposal-status"), verticalAlignment = Alignment.CenterVertically) {
