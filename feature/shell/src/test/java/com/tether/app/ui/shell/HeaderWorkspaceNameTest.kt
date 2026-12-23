@@ -10,37 +10,55 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isUnspecified
+import androidx.test.core.app.ApplicationProvider
+import com.tether.app.client.TetherClient
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.protocol.reduce.freshTree
+import com.tether.app.ui.MainShell
+import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.prefs.TetherPreferences
+import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.sessionWorkspaceName
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.VisualStyle
+import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,13 +83,18 @@ private class NameHost(private val rule: ComposeContentTestRule) {
         scale: Float = 1f,
         expanded: Boolean = true,
         style: VisualStyle = VisualStyle.LiquidGlass,
+        skin: TetherSkin = TetherSkin.StudioDark,
+        rtl: Boolean = false,
     ) {
         val session = ExpandedFixtures.idle.copy(name = name, status = status)
         rule.setContent {
-            TetherTheme(choiceFor(TetherSkin.StudioDark), style = style) {
+            TetherTheme(choiceFor(skin), style = style) {
                 tokens = LocalTetherTokens.current
                 view = LocalView.current
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, scale),
+                    LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
                     LiveUnlessProvided(session) {
                         Row(Modifier.requiredSize(width.dp, 200.dp)) {
                             Spacer(Modifier.width(rail.dp))
@@ -313,6 +336,45 @@ class HeaderWorkspaceNameTest {
         assertEquals("both names are still read", listOf("th-plain, Approval fixture" to true), names())
     }
 
+    /** The full-coverage ink inside the "/"'s box: the pixel farthest from the box corner's ground. */
+    private fun assertSeparatorIsMuted(skin: TetherSkin, style: VisualStyle) {
+        h.show("th-plain", skin = skin, style = style)
+        assertNotEquals("the two colours must differ for this to tell them apart", h.tokens.white, h.tokens.muted)
+        val box = h.box(HeaderWorkspaceSepTag)!!
+        val px = rule.onRoot().captureToImage().toPixelMap()
+        val ground = px[box.left.toInt(), box.top.toInt()]
+        fun far(a: Color, b: Color) = maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+        var ink = ground
+        for (x in box.left.toInt() until box.right.toInt()) for (y in box.top.toInt() until box.bottom.toInt()) {
+            if (far(px[x, y], ground) > far(ink, ground)) ink = px[x, y]
+        }
+        assertTrue("studio.css: the / is --muted ${h.tokens.muted}, drawn $ink", far(ink, h.tokens.muted) <= 3f / 255f)
+    }
+
+    @Config(qualifiers = "w1400dp-h900dp-xxhdpi")
+    @Test fun theSeparatorIsMutedInLightGlass() = assertSeparatorIsMuted(TetherSkin.Studio, VisualStyle.LiquidGlass)
+
+    @Config(qualifiers = "w1400dp-h900dp-xxhdpi")
+    @Test fun theSeparatorIsMutedInDarkGlass() = assertSeparatorIsMuted(TetherSkin.StudioDark, VisualStyle.LiquidGlass)
+
+    @Config(qualifiers = "w1400dp-h900dp-xxhdpi")
+    @Test fun theSeparatorIsMutedInLightClassic() = assertSeparatorIsMuted(TetherSkin.Studio, VisualStyle.Classic)
+
+    @Config(qualifiers = "w1400dp-h900dp-xxhdpi")
+    @Test fun theSeparatorIsMutedInDarkClassic() = assertSeparatorIsMuted(TetherSkin.StudioDark, VisualStyle.Classic)
+
+    /** RTL: the row is mirrored, workspace rightmost, then "/", then the session name, with the same gaps. */
+    @Test fun inRtlTheWorkspaceSeparatorAndSessionNameStandMirrored() {
+        h.show("th-plain", status = "ready", rtl = true)
+        val ws = h.box(HeaderWorkspaceTextTag)!!
+        val sep = h.box(HeaderWorkspaceSepTag)!!
+        val title = h.box(HeaderTitleTextTag)!!
+        assertEquals("starts at the header's right padding (1280 - 272 - 28)", 980f, ws.right, 0.5f)
+        assertEquals("gap between the workspace and the /", 9.6f, ws.left - sep.right, 0.7f)
+        assertEquals("gap between the / and the session name", 9.6f, sep.left - title.right, 0.7f)
+        assertTrue("the session name is drawn", title.width >= 1f)
+    }
+
     private fun names() = h.spoken().filter { "th-plain" in it.first || "Approval" in it.first || it.first == "/" }
 
     @Test fun thePhoneHeaderHasNoWorkspaceName() {
@@ -372,5 +434,42 @@ class HeaderWorkspaceNameShellTest {
         rule.waitForIdle()
         val text = rule.onAllNodesWithTag(HeaderWorkspaceTextTag, useUnmergedTree = true).fetchSemanticsNodes().single().config[SemanticsProperties.Text].joinToString("")
         assertEquals("parity-app", text)
+    }
+}
+
+/** The real MainShell wiring: the header names the session's sidebar workspace, not the session's folder. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w1280dp-h800dp-mdpi")
+class HeaderWorkspaceNameMainShellTest {
+    @get:Rule val rule = createComposeRule()
+
+    private class Client(base: ShellConsentClient, pinned: List<String>) : TetherClient by base {
+        override val serverSettings = MutableStateFlow<ServerMessage.ServerSettings?>(
+            ServerMessage.ServerSettings(JsonObject(mapOf("pinnedWorkspaces" to JsonArray(pinned.map(::JsonPrimitive)))), emptyMap(), false, emptyList(), JsonObject(emptyMap())),
+        )
+    }
+
+    private fun drawnWorkspace(cwd: String, vararg pinned: String): String {
+        val session = AgentSession(id = "s1", provider = "claude", name = "Wired", cwd = cwd, status = "ready", startedAt = 1, updatedAt = 1)
+        val base = ShellConsentClient().also { it.show(session, freshTree()) }
+        val vm = TetherViewModel(Client(base, pinned.toList()))
+        vm.selectSession("s1")
+        val prefs = UiPrefs(ApplicationProvider.getApplicationContext())
+        val window = object : WindowInfo {
+            override val isWindowFocused: Boolean get() = true
+            override val containerSize: IntSize get() = IntSize(1280, 800)
+        }
+        rule.setContent { TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { MainShell(vm, prefs) } } }
+        rule.waitForIdle()
+        return rule.onAllNodesWithTag(HeaderWorkspaceTextTag, useUnmergedTree = true).fetchSemanticsNodes().single()
+            .config[SemanticsProperties.Text].joinToString("")
+    }
+
+    @Test fun aFolderInsideAKeptWorkspaceIsNamedByTheWorkspace() {
+        assertEquals("web", drawnWorkspace("/w/apps/web/src", "/w/apps/web"))
+    }
+
+    @Test fun aFolderNoListedWorkspaceHoldsIsNamedByItself() {
+        assertEquals("scratch", drawnWorkspace("/tmp/scratch", "/w/apps/web"))
     }
 }
