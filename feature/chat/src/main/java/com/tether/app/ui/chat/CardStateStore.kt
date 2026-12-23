@@ -85,6 +85,17 @@ class CardStateStore internal constructor(
     private val grantStates = mutableStateMapOf<String, GrantSelection>().apply { putAll(grants) }
     private val questionStates = mutableStateMapOf<String, QuestionSelection>().apply { putAll(questions) }
 
+    // v194: the typed text of a dialog no turn owns, by "<card>/<slot>". Kept whole (a prefill is 8 000 characters and is sent
+    // back untrimmed, so the question cards' 4 000 cut must not touch it); only what fits the budget is saved.
+    private val dialogTexts = mutableStateMapOf<String, String>()
+
+    /** The field's text, or null when the operator has not edited it (the prefill shows). */
+    internal fun dialogText(key: String): String? = dialogTexts[key]
+
+    internal fun setDialogText(key: String, value: String) {
+        dialogTexts[key] = value
+    }
+
     /** The configured server this store's records belong to (I-2); a different one empties it. */
     internal var boundTo: String? = boundTo
         private set
@@ -159,6 +170,7 @@ class CardStateStore internal constructor(
     internal fun clear() {
         grantStates.clear()
         questionStates.clear()
+        dialogTexts.clear()
         generations.clear()
         grantOrder.clear()
         questionOrder.clear()
@@ -211,6 +223,15 @@ class CardStateStore internal constructor(
                 )
             }
         })
+        put("t", buildJsonObject {
+            var left = MAX_OTHER_TOTAL
+            dialogTexts.forEach { (key, text) ->
+                if (text.length <= left) {
+                    put(key, JsonPrimitive(text))
+                    left -= text.length
+                }
+            }
+        })
         boundTo?.let { put("b", JsonPrimitive(it)) }
     }.toString()
 
@@ -245,7 +266,9 @@ class CardStateStore internal constructor(
                     }.orEmpty(),
                 )
             }
-            CardStateStore(grants, questions, (o["b"] as? JsonPrimitive)?.content)
+            CardStateStore(grants, questions, (o["b"] as? JsonPrimitive)?.content).also { store ->
+                (o["t"] as? JsonObject)?.forEach { (key, value) -> store.setDialogText(key, value.jsonPrimitive.content) }
+            }
         }.getOrElse { CardStateStore() } // an unreadable record is a fresh (fully ticked, confirm-needing) card
 
         val Saver: Saver<CardStateStore, String> = Saver(save = { it.encode() }, restore = { decode(it) })

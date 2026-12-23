@@ -84,6 +84,8 @@ fun EndSessionDialog(
     endable: Boolean,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
+    /** v194: ending would cancel an unanswered extension prompt ([cancelsExtensionPrompt]). */
+    extensionPrompt: Boolean = false,
 ) {
     val cancelFocus = remember { FocusRequester() }
     TetherDialog(
@@ -121,6 +123,7 @@ fun EndSessionDialog(
         },
     ) {
         TetherDialogText(endSessionBody(sessionName))
+        if (extensionPrompt) TetherDialogText(EXTENSION_PROMPT_CANCEL_LINE)
     }
 }
 

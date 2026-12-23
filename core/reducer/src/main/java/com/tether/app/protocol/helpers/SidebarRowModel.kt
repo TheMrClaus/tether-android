@@ -16,8 +16,11 @@ object SidebarRowModel {
     /** `digest` = the row has a digest at all; [newTurns] is its count (null = none). */
     data class RowDigestFacts(val newTurns: Int? = null)
 
-    fun rowBadge(unread: Boolean = false, digest: RowDigestFacts? = null, isGroupHead: Boolean = false): RowBadge? {
-        val n = digest?.newTurns ?: 0
+    /** v194 (lib/sidebar-row-model.ts newTurnCount): the server's [unseenTurns], else the digest's count. */
+    fun newTurnCount(digest: RowDigestFacts?, unseenTurns: Int?): Int = unseenTurns ?: digest?.newTurns ?: 0
+
+    fun rowBadge(unread: Boolean = false, digest: RowDigestFacts? = null, isGroupHead: Boolean = false, unseenTurns: Int? = null): RowBadge? {
+        val n = newTurnCount(digest, unseenTurns)
         if (n > 0) return RowBadge.Turns(n)
         if (unread || digest != null) return RowBadge.New
         if (isGroupHead) return RowBadge.Current

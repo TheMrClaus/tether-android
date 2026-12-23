@@ -1298,7 +1298,8 @@ internal fun RestartPanelSlot(
         (tree?.get("spawnedRuns").arr ?: JsArr.EMPTY).count { it.obj?.get("status").str == "running" && it.obj?.get("origin").str == "spawned" }
     }
     val commands = remember(tree) { runningBackgroundCommands(tree).size }
-    val sentence = RestartEngineUi.panelSentence(restart?.dry, force, spawnedRunning, backgroundCommands = commands, queuedRows = if (force) queued.count { !it.held } else 0)
+    val restarted = RestartEngineUi.panelSentence(restart?.dry, force, spawnedRunning, backgroundCommands = commands, queuedRows = if (force) queued.count { !it.held } else 0)
+    val sentence = if (cancelsExtensionPrompt(session)) "$restarted $EXTENSION_PROMPT_CANCEL_LINE" else restarted
     val request = restart?.request ?: 0
     var handled by remember(session?.id) { mutableIntStateOf(request) }
     LaunchedEffect(request) {

@@ -3886,6 +3886,8 @@ class RealTetherClient(
                 // "Couldn't hand over: ..." and drops the claim; (iii) a live composer's is inline only (no toast) and
                 // drops the claim; (iv) anything else is the v150 reading.
                 // v175: a refusal echoing a proposal frame's requestId is inline on its card, never a toast.
+                // v194: a refused answer to a request no turn owns leaves it pending; drop the claim so its card opens again.
+                message.requestId?.let { reopenSessionConsent(webSocket, it) }
                 val proposalRefusal = message.requestId?.let { takeProposalRefusal(it, message.message) } == true
                 val route = if (proposalRefusal) null else message.requestId?.let(::takeHandoverRoute)
                 val refusalCode = Handover.parseRefusal(message.message)?.code
@@ -4533,7 +4535,7 @@ class RealTetherClient(
 
     /** The request id a closing event names (question_resolved / question_cancelled / approval_resolved / approval_expired), else null. */
     private fun closingRequestId(event: com.tether.app.protocol.AgentEvent): String? = when (event.type) {
-        "question_resolved", "question_cancelled", "approval_resolved", "approval_expired" -> event.raw.str("requestId")
+        "question_resolved", "question_cancelled", "approval_resolved", "approval_expired", "session_request_closed" -> event.raw.str("requestId")
         else -> null
     }
 
@@ -6218,7 +6220,11 @@ class RealTetherClient(
             when {
                 // An answer already on record (question_answered, from this or another device) closes it.
                 ConsentGuard.isAnswered(tree, requestId) -> ConsentRefusal.Answered
-                else -> ConsentGuard.buildAnswers(request, picks, skipped)?.let { reply ->
+                else -> if (ConsentGuard.isSessionRequest(tree, requestId)) {
+                    ConsentGuard.sessionReply(request, picks, skipped)
+                } else {
+                    ConsentGuard.buildAnswers(request, picks, skipped)
+                }?.let { reply ->
                     ClientMessage.Question(sessionId, requestId, reply.answers, reply.response)
                 } ?: ConsentResult.InvalidChoice
             }
@@ -6256,7 +6262,7 @@ class RealTetherClient(
             // `error`, shown. The request must still be the one the card drew, in the copy this
             // client holds (an absent projection has no pending request).
             val tree = sessionStore.tree(sessionId)
-            val turnId = ConsentGuard.activeTurnId(tree) ?: run { refusal = ConsentRefusal.NoTurn; return@synchronized ConsentResult.NotPending }
+            val turnId = ConsentGuard.consentTurnId(tree, requestId) ?: run { refusal = ConsentRefusal.NoTurn; return@synchronized ConsentResult.NotPending }
             val request = pending(tree, requestId) ?: run { refusal = ConsentRefusal.NotOpen; return@synchronized ConsentResult.NotPending }
             val fingerprint = ConsentGuard.fingerprint(origin, turnId, request)
             if (fingerprint != expectedFingerprint) {
@@ -6314,9 +6320,17 @@ class RealTetherClient(
     private fun stillPendingLocked(entry: ConsentLedger.Entry): Boolean {
         if (entry.origin != socketOrigin) return true
         val tree = sessionStore.tree(entry.sessionId) ?: return true
-        if (ConsentGuard.activeTurnId(tree) != entry.activeTurnId) return false
+        if (ConsentGuard.consentTurnId(tree, entry.requestId) != entry.activeTurnId) return false
         val request = ConsentGuard.pendingApproval(tree, entry.requestId) ?: ConsentGuard.pendingQuestion(tree, entry.requestId) ?: return false
         return ConsentGuard.fingerprint(entry.origin, entry.activeTurnId, request) == entry.fingerprint
+    }
+
+    private fun reopenSessionConsent(webSocket: WebSocket, requestId: String) {
+        synchronized(lock) {
+            if (socket !== webSocket) return
+            val origin = socketOrigin ?: return
+            if (consentLedger.releaseSessionRequest(origin, requestId)) publishConsentLocked()
+        }
     }
 
     /** Publish the decided / unconfirmed keys of the current socket's server. Caller holds [lock]. */

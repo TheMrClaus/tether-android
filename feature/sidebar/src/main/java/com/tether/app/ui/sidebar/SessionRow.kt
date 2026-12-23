@@ -268,7 +268,7 @@ internal fun SessionRow(
     val swipeEnabled = phone && endable
     // S3a (SL-spec-3 §a.3/§a.4/§a.1): the SB row model's decisions, ported from the web (core/reducer SidebarRowModel).
     val digestFacts = if (truthy(entry.js["digest"])) SidebarRowModel.RowDigestFacts(digest?.newTurns ?: 0) else null
-    val badge = SidebarRowModel.rowBadge(unread = entry.unread, digest = digestFacts, isGroupHead = isGroupHead)
+    val badge = SidebarRowModel.rowBadge(unread = entry.unread, digest = digestFacts, isGroupHead = isGroupHead, unseenTurns = entry.unseenTurns)
     val statusKind = SidebarRowModel.rowStatusKind(live?.let { SidebarRowModel.RowLiveFacts(it.status, it.handedOffTo) })
     val handoverAt = if (statusKind == SidebarRowModel.RowStatusKind.Handed) SidebarRowModel.handoverAgeAt(updatedAt, handoverSuccessor?.startedAt) else null
     val rowCwd = live?.cwd?.takeIf { it.isNotEmpty() } ?: entry.history?.cwd.orEmpty()
@@ -499,6 +499,7 @@ internal fun SessionRow(
                     RowMenu(
                         name = name,
                         digest = digest,
+                        unseenTurns = entry.unseenTurns,
                         groups = menuGroups,
                         pinned = live?.pinned == true,
                         handover = if (handoverAvailable) activeHandover else null,
@@ -982,9 +983,8 @@ private fun rowDescription(
     // T13.2: the full sentence the row's glyph stands for.
     if (live != null) com.tether.app.ui.components.FreshnessCopy.sessionLabel(sync, now)?.let { append(", $it") }
     if (!phone) {
-        entry.history?.digest?.takeIf { entry.js["digest"] != null && it.newTurns > 0 }?.let {
-            append(", ${it.newTurns} new turn${if (it.newTurns == 1) "" else "s"} since you left")
-        }
+        val turns = entry.unseenTurns ?: entry.history?.digest?.takeIf { entry.js["digest"] != null }?.newTurns ?: 0
+        if (turns > 0) append(", $turns new turn${if (turns == 1) "" else "s"} since you left")
     }
     location?.let { append(", ").append(SafeText.line(it)) }
     // W39: the phone's tile is a single-ink mark: the provider's name is in words here instead.

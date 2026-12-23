@@ -148,6 +148,7 @@ internal val LocalKebabFocus = staticCompositionLocalOf<KebabFocus?> { null }
 internal fun RowMenu(
     name: String,
     digest: HistoryDigest?,
+    unseenTurns: Int? = null,
     groups: List<List<RowMenuItemId>>,
     pinned: Boolean,
     handover: Handover.MenuState?,
@@ -184,7 +185,7 @@ internal fun RowMenu(
         }
     }
     val provider = remember(density) { RowMenuPosition(with(density) { RowMenuLook.AnchorGap.roundToPx() }, with(density) { RowMenuLook.WindowMargin.roundToPx() }) }
-    val turns = digest?.newTurns ?: 0
+    val turns = unseenTurns ?: digest?.newTurns ?: 0
     val snippet = digest?.let { LabelText.hint(it.snippet) }.orEmpty()
     val live = when {
         endArmed -> "Tap again to end"
@@ -246,7 +247,7 @@ internal fun RowMenu(
                 .semantics { paneTitle = "Actions for $name" }
                 .testTag(SidebarTags.RowMenu),
         ) {
-            if (digest != null && (turns > 0 || snippet.isNotEmpty())) {
+            if (turns > 0 || snippet.isNotEmpty()) {
                 DigestBlockInMenu(turns, snippet)
                 MenuSeparator()
             }

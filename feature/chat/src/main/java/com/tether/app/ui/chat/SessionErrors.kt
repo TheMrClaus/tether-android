@@ -86,6 +86,8 @@ internal fun fallbackLastError(lastError: String?, entries: List<SessionErrorEnt
 /** One gate for the empty state and the transcript floor (ChatScreen): turns, session errors, or the fallback row. */
 internal fun chatHasHistory(projection: SessionProjection, tree: JsObj?): Boolean {
     if (projection.turnOrder.isNotEmpty()) return true
+    // v194: an answered dialog no turn owned is history too.
+    if (!(tree?.get("answeredSessionQuestions") as? com.tether.app.protocol.tree.JsArr).isNullOrEmpty()) return true
     val entries = sessionErrorEntries(projection, tree)
     return entries.isNotEmpty() || fallbackLastError(projection.lastError, entries) != null
 }

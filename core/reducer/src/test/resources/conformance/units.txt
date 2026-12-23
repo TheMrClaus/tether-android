@@ -103,6 +103,8 @@ case background-tasks-cap                 C  ready
 case spawned-run-keys-cap                 C  ready
 case background-terminals                 C  ready
 case session-proposals                    C  ready
+case session-proposal-card-types          C  ready
+case session-requests                     B  ready
 case spawned-run-lifecycle                C  ready
 case spawned-runs-cap                     C  ready
 case continuation-command-run-output      C  ready

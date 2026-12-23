@@ -1,0 +1,115 @@
+package com.tether.app.ui.chat
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import com.tether.app.client.ConsentGuard
+import com.tether.app.client.ConsentResult
+import com.tether.app.client.consentKey
+import com.tether.app.protocol.reduce.evNullTurn
+import com.tether.app.protocol.tree.JsObj
+import com.tether.app.ui.theme.TetherSkin
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+internal fun stubConsent(
+    decided: Set<String> = emptySet(),
+    approvals: MutableList<Pair<String, String?>> = mutableListOf(),
+    answers: MutableList<Triple<String, List<ConsentGuard.QuestionPick>, Set<Int>>> = mutableListOf(),
+) = ConsentActions(
+    sessionId = "s1", origin = "https://tether.test", lock = null, decided = decided, questionUnavailable = null,
+    onApproval = { id, _, _, decision, _ -> approvals.add(id to decision); ConsentResult.Sent },
+    onAnswer = { id, _, picks, skipped -> answers.add(Triple(id, picks, skipped)); ConsentResult.Sent },
+    onOpenRun = {},
+)
+
+/** v194: the "Extension prompt, outside a turn" cards: what each control sends. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class ExtensionPromptStripTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val approvals = mutableListOf<Pair<String, String?>>()
+    private val answers = mutableListOf<Triple<String, List<ConsentGuard.QuestionPick>, Set<Int>>>()
+
+    private fun show(tree: JsObj, decided: Set<String> = emptySet()) {
+        val consent = stubConsent(decided, approvals, answers)
+        rule.setContent { ChatHost(TetherSkin.Studio) { ExtensionPromptStrip(sessionPrompts(tree, "s1"), consent, null, {}) } }
+        rule.waitForIdle()
+    }
+
+    private fun press(tag: String) {
+        rule.onNodeWithTag(tag).performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun denyAnswersTheApprovalAndTwoPromptsAreCounted() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.approval, ExtensionPromptFixtures.list))
+        rule.onNodeWithText("Extension prompt, outside a turn · 2 waiting").assertExists()
+        press("extension-deny")
+        assertEquals(listOf<Pair<String, String?>>("x-ok" to "deny"), approvals.toList())
+    }
+
+    @Test fun aListDialogNeedsAPickThenSendsItsIndex() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.list))
+        press("extension-submit")
+        assertEquals(0, answers.size)
+        rule.onNodeWithText(EXTENSION_UNANSWERED).assertExists()
+        rule.onNodeWithText("release/1.7").performScrollTo().performClick()
+        press("extension-submit")
+        assertEquals(listOf(ConsentGuard.QuestionPick(0, listOf(1), "")), answers.single().second)
+    }
+
+    @Test fun anEditorSendsThePrefillUntrimmedAndSaysItWasCut() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.editor))
+        rule.onNodeWithText(PREFILL_CUT_NOTE).assertExists()
+        press("extension-submit")
+        assertEquals("  Keep the parser entry point\n\nMove the fixtures. ", answers.single().second.single().other)
+    }
+
+    @Test fun aClearedEditorSendsAnEmptyAnswer() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.editor))
+        rule.onNodeWithTag("extension-text", useUnmergedTree = false).performScrollTo()
+        rule.onNodeWithText("Keep the parser entry point", substring = true).performTextClearance()
+        press("extension-submit")
+        assertEquals("", answers.single().second.single().other)
+    }
+
+    @Test fun dismissSendsNoAnswer() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.editor))
+        press("extension-dismiss")
+        assertEquals(setOf(0), answers.single().third)
+    }
+
+    @Test fun aDecidedRequestKeepsNoLiveKey() {
+        val tree = ExtensionPromptFixtures.tree(ExtensionPromptFixtures.approval)
+        val request = sessionPrompts(tree, "s1").single().request
+        val fp = ConsentGuard.fingerprint("https://tether.test", ConsentGuard.SESSION_TURN, request)
+        show(tree, decided = setOf(consentKey("s1", "x-ok", fp)))
+        rule.onNodeWithTag("extension-allow").assertIsNotEnabled()
+    }
+
+    @Test fun anEmptyAnswerReadsEmptyAfterItsTurnAndAClosedPromptLeaves() {
+        val f = ChatFixtures.fold(
+            ExtensionPromptFixtures.editor,
+            evNullTurn("session_request_closed", seq = 4, ts = 4) { put("requestId", "x-text"); put("outcome", "answered") },
+            evNullTurn("session_question_answered", seq = 5, ts = 5) {
+                put("requestId", "x-text")
+                put("items", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.buildJsonObject { put("question", "Edit the commit message"); put("answer", "") }) })
+            },
+        )
+        assertEquals(0, sessionPrompts(f.tree, "s1").size)
+        val record = buildChatItems(f.projection, f.tree, showThinking = false, zone = ChatFixtures.zone).filterIsInstance<ChatItem.Answered>().single()
+        assertEquals("(empty)", record.answered.emptyText)
+        assertEquals(true, chatHasHistory(f.projection, f.tree))
+    }
+}

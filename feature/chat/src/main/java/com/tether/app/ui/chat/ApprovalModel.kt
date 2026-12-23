@@ -554,7 +554,14 @@ internal data class AnsweredItemView(val header: String?, val question: String, 
 
 /** A v104 `turn.answeredQuestions[]` record: the operator's settled reply. */
 @Immutable
-internal data class AnsweredView(val requestId: String, val toolId: String, val items: List<AnsweredItemView>, val response: String?)
+internal data class AnsweredView(
+    val requestId: String,
+    val toolId: String,
+    val items: List<AnsweredItemView>,
+    val response: String?,
+    /** What an item with no answer reads (v194: a dialog no turn owns answered with "" reads "(empty)"). */
+    val emptyText: String = "(no selection)",
+)
 
 internal fun answeredView(obj: JsObj): AnsweredView = AnsweredView(
     requestId = obj["requestId"].string().orEmpty(),

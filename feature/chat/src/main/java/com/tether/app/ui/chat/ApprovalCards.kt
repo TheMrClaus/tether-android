@@ -261,7 +261,7 @@ private fun cardShape(t: TetherTokens): RoundedCornerShape = RoundedCornerShape(
 
 /** A status line in words (never colour alone), announced politely when it appears. */
 @Composable
-private fun StatusLine(text: String, color: Color, tag: String) {
+internal fun StatusLine(text: String, color: Color, tag: String) {
     Text(
         text,
         style = TextStyle(fontFamily = LocalTetherTypography.current.body.fontFamily, fontSize = rem(0.8f), lineHeight = rem(0.8f) * 1.5f),
@@ -513,7 +513,7 @@ private val CARD_PADDING = 20.dp
  * and clipped to the segment, so the side strokes run on and no horizontal stroke shows at a seam.
  */
 @Composable
-private fun CardSegment(top: Boolean, bottom: Boolean, modifier: Modifier, ring: ReviewRing, content: @Composable ColumnScope.() -> Unit) {
+internal fun CardSegment(top: Boolean, bottom: Boolean, modifier: Modifier, ring: ReviewRing, content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTetherTokens.current
     CompositionLocalProvider(LocalReviewRing provides ring) {
         Column(
@@ -1605,7 +1605,7 @@ internal fun cut4k(s: String): String = if (s.length > CARD_TEXT_MAX) com.tether
  * The label is provider content (never uppercased).
  */
 @Composable
-private fun QuestionOption(
+internal fun QuestionOption(
     option: QuestionOptionView,
     active: Boolean,
     multi: Boolean,
@@ -1696,7 +1696,7 @@ internal fun AnsweredQuestionCard(view: AnsweredView, modifier: Modifier = Modif
                     if (item.answer != null) {
                         Text(proseText(item.answer), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontWeight = FontWeight(500)), color = t.white, modifier = value)
                     } else {
-                        Text("(no selection)", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontStyle = FontStyle.Italic), color = t.muted, modifier = value)
+                        Text(view.emptyText, style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontStyle = FontStyle.Italic), color = t.muted, modifier = value)
                     }
                 }
             }

@@ -6,7 +6,7 @@ was generated from (TRACKER.md's PARITY_BASE line says which base each layer is 
 
 | Corpus | Source branch @ sha | Manifest tetherSha |
 |---|---|---|
-| reducer+helpers | `(detached)` @ `134f24ae` | `134f24aee0de9e52757ecc4c2924dd19a757d206` |
+| reducer+helpers | `lane/w124-cand` @ `5c8cd6b8` | `5c8cd6b861d7636377b3a6e0bebd82f4ebcaf6d4` |
 | wire | `(detached)` @ `19c56e25` | `19c56e25eab4fdf75fb34bdf3e6962b9fc0ab074` |
 | tokens | `(detached)` @ `887c222` | `887c222` |
 | screens (PNGs gitignored) | `android-parity/ta-lx3` @ `97af028` | `97af028a88a99588af5db8f350e2a43aacf53935` |
@@ -69,3 +69,7 @@ ta-hcps (classic flat theme): `tokens/design-tokens-classic.json` is not vendore
 exporter parser and cascade with `<html data-visual-style="classic">`. The generator emits it as `StudioClassic` /
 `StudioDarkClassic`, over the same token names as `design-tokens.json`, whose sets it does not touch. A token re-sync
 replaces `design-tokens.json` only.
+
+AND-124 (re-vendor at tether `5c8cd6b8`, v194, REDUCER_VERSION 14): reducer+helpers, `corpus-manifest.json` and `reference/events.ts` re-exported from a clean clone of
+that sha; the wire corpus stays at `19c56e25`. New reducer cases `session-requests` and `session-proposal-card-types` (77 files); the `reduceEvent` label set is 83 (adds the
+four `session_*request*` / `session_question_answered` labels). `r1-fold/*` regenerated from the same tree: byte-identical.

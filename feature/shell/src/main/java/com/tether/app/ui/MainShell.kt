@@ -1152,7 +1152,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     }
 
     // W122 DMN-4A (dashboard.tsx:3065): the Stop programs confirm, outside the drawer (the row's press closes it).
-    com.tether.app.ui.chat.StopProgramsHost(vm.stopPrograms)
+    com.tether.app.ui.chat.StopProgramsHost(vm.stopPrograms) { id -> com.tether.app.ui.chat.cancelsExtensionPrompt(sessions.firstOrNull { it.id == id }) }
 
     renaming?.let { target ->
         var name by rememberSaveable(target.id) { mutableStateOf(target.name) }
@@ -1214,6 +1214,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 vm.client.endSession(target.id, drawnFor)
             },
             onCancel = { confirmEnd = null },
+            extensionPrompt = com.tether.app.ui.chat.cancelsExtensionPrompt(sessions.firstOrNull { it.id == target.id } ?: target),
         )
     }
 }
