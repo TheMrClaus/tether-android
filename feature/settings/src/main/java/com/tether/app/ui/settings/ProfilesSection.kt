@@ -312,8 +312,8 @@ private fun ProfileCard(
     val latest by rememberUpdatedState(actions)
     Column(
         Modifier
+            .engineCardInset(narrow)
             .testTag(ProfileTags.card(p.id))
-            .padding(bottom = 20.dp)
             .fillMaxWidth()
             .cssSurface(RoundedCornerShape(12.dp), t.graphite, CssBorder(1.dp, t.line), emptyList())
             .padding(if (narrow) 16.dp else 20.dp),
@@ -339,7 +339,7 @@ private fun ProfileCard(
                     // Mono with no ligatures, so `--flag` is never drawn as a dash.
                     withStyle(SpanStyle(fontFamily = type.mono, fontFeatureSettings = "liga 0, calt 0")) { append(codeLabel(command.joinToString(" "))) }
                 }
-                Text(subtitle, color = t.muted, maxLines = 2, style = settingsText(type.ui, 12f, 400, lineHeight = 1.5f), modifier = Modifier.testTag(ProfileTags.subtitle(p.id)))
+                Text(subtitle, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.5f), modifier = Modifier.testTag(ProfileTags.subtitle(p.id)))
             }
             Box(
                 Modifier

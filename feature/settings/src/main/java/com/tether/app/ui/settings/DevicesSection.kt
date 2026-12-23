@@ -1,5 +1,10 @@
 package com.tether.app.ui.settings
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -722,6 +727,41 @@ private fun DeviceRow(device: PairedDevice, self: Boolean, now: Long, narrow: Bo
     )
 }
 
+/** `clamp(1.5rem, 7vw, 2rem)` (globals.css:9033): 7% of the window's width, between 24 and 32. */
+internal fun pairingCodeSize(windowWidthDp: Float): Float = (windowWidthDp * 0.07f).coerceIn(24f, 32f)
+
+/**
+ * `.pairing-code` (paired-devices.tsx:104-107, globals.css:9026-9039, 9157): two blocks of four, 16 apart (12 at 560 dp
+ * and under), the second under the first when they do not fit; no box of its own. One spoken unit, letter by letter.
+ */
+@Composable
+internal fun PairingCode(plain: String) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val style = settingsText(type.mono, pairingCodeSize(windowWidth.value), 600, lineHeight = 1.1f)
+        .copy(fontFeatureSettings = "tnum")
+    val gap = if (LocalSettingsRowsStack.current) 12.dp else 16.dp
+    FlowRow(
+        Modifier.testTag(DevicesTags.CodeShown).clearAndSetSemantics { contentDescription = DevicesCopy.codeSpoken(plain) },
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        // The web's 0.2em follows each letter; Android's own letter spacing is split to both sides of it (and dropped at a line's
+        // edge from Android 15), so the letters are laid out one by one. Compose never lets a first line stand lower than its
+        // font (1.32 here), so the 1.1 line box is set here too.
+        val letter = Modifier.layout { measurable, constraints ->
+            val text = measurable.measure(constraints)
+            val em = style.fontSize.toPx()
+            val height = (em * 1.1f).roundToInt()
+            layout((text.width + em * 0.2f).roundToInt(), height) { text.place(0, (height - text.height) / 2) }
+        }
+        for (block in listOf(plain.take(4), plain.drop(4))) {
+            Row { for (c in block) Text(c.toString(), color = t.white, style = style, softWrap = false, modifier = letter) }
+        }
+    }
+}
+
 /**
  * `.pairing-code-card`: the fresh code, shown ONCE, drawn at once as on the web (ta-coik.5): the
  * two blocks of four, one node read letter by letter (the web's `role="img"` label). Copy code as on
@@ -765,19 +805,7 @@ private fun PairingCodeCard(c: DevicesController, shown: ShownCode, now: Long, r
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(DevicesCopy.CODE_LABEL, color = t.faint, style = settingsText(type.ui, 13f, 720))
-        val big = settingsText(type.mono, 24f, 650, lineHeight = 1.3f, trackingEm = 0.12f)
-        val plain = code.code.reveal()
-        Text(
-            plain.take(4) + "  " + plain.drop(4),
-            color = t.white,
-            style = big,
-            modifier = Modifier
-                .fillMaxWidth()
-                .cssSurface(RoundedCornerShape(8.dp), t.graphite, CssBorder(1.dp, t.lineStrong), emptyList())
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .testTag(DevicesTags.CodeShown)
-                .clearAndSetSemantics { contentDescription = DevicesCopy.codeSpoken(plain) },
-        )
+        PairingCode(code.code.reveal())
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(DevicesCopy.CODE_SHOWN_ONCE) }

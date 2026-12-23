@@ -20,7 +20,7 @@ object ApprovalFixtures {
     /** The web shot's clock: 07:01. */
     const val T = 7 * 3_600_000L + 60_000L
 
-    private fun prompt(turnId: String, text: String, reply: String?): List<AgentEvent> = buildList {
+    internal fun prompt(turnId: String, text: String, reply: String?): List<AgentEvent> = buildList {
         add(ev("turn_started", turnId, ts = T) { put("idempotencyKey", "k-$turnId") })
         add(ev("user_message_accepted", turnId, ts = T) { put("text", text) })
         if (reply != null) {
@@ -29,7 +29,7 @@ object ApprovalFixtures {
         }
     }
 
-    private fun approval(turnId: String, requestId: String, toolId: String, name: String, body: JsonObjectBuilder.() -> Unit): AgentEvent =
+    internal fun approval(turnId: String, requestId: String, toolId: String, name: String, body: JsonObjectBuilder.() -> Unit): AgentEvent =
         ev("approval_request", turnId, ts = T) {
             put("requestId", requestId); put("toolId", toolId); put("name", name)
             body()
@@ -209,6 +209,21 @@ object ApprovalFixtures {
     /** Two questions pending (paged: "Question 1 of 2"). */
     val question: ChatFixtures.Folded by lazy {
         ChatFixtures.fold(*prompt("t1", "Set up the new service.", "Two choices before I scaffold it.").toTypedArray(), *askEvents().toTypedArray())
+    }
+
+    /** ta-pgcy: an approval and a question pending in the same turn (parallel tool calls). */
+    val writeAndQuestion: ChatFixtures.Folded by lazy {
+        ChatFixtures.fold(
+            *prompt("t1", "Set up the new service.", "Two choices before I scaffold it.").toTypedArray(),
+            ev("tool_start", "t1", ts = T) {
+                put("toolId", "toolu_w"); put("name", "Write")
+                putJsonObject("input") { put("file_path", "src/version.ts"); put("content", VERSION_FILE) }
+            },
+            approval("t1", "req-w", "toolu_w", "Write") {
+                putJsonObject("input") { put("file_path", "src/version.ts"); put("content", VERSION_FILE) }
+            },
+            *askEvents().toTypedArray(),
+        )
     }
 
     /** One question pending: no strip, no Back, the header line kept, Skip skips and sends. */

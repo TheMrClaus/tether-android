@@ -34,6 +34,14 @@ class ClassicSettingsPhoneGoldenTest(private val skin: TetherSkin) : SettingsSho
         rule.onNodeWithTag(SettingsPanelTags.LiquidGlass).assertIsOff()
     }
 
+    /** ta-u8et: the fixture code in classic. */
+    @Test fun classicPairingCode() =
+        rule.snapSettings(store, SettingsShot.DevicesCode, skin, "phone", name = "classic-settings-devices-code", style = VisualStyle.Classic)
+
+    /** ta-0ssx, ta-4eho: a profile card and a switch that is on, in classic. */
+    @Test fun classicProfiles() =
+        rule.snapSettings(store, SettingsShot.Profiles, skin, "phone", name = "classic-settings-profiles", style = VisualStyle.Classic)
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
@@ -54,6 +62,13 @@ class ClassicSettingsTabletGoldenTest : SettingsShotBase() {
         assertEquals(VisualStyle.Classic, seen)
         rule.onNodeWithTag(SettingsPanelTags.LiquidGlass).assertIsOff()
     }
+
+    /** ta-4eho: the rail's selected row, light and dark. */
+    @Test fun classicDesk() =
+        rule.snapSettings(store, SettingsShot.Desk, TetherSkin.Studio, "expanded", name = "classic-runtime-desk", style = VisualStyle.Classic)
+
+    @Test fun classicDeskDark() =
+        rule.snapSettings(store, SettingsShot.Desk, TetherSkin.StudioDark, "expanded", name = "classic-runtime-desk", style = VisualStyle.Classic)
 }
 
 /** ta-hcps: a confirm dialog (revoking this phone) with Liquid Glass off. */

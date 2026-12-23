@@ -76,12 +76,14 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import com.tether.app.client.LabelText
 import com.tether.app.ui.text.SafeText
+import com.tether.app.ui.text.codeDirection
 import com.tether.app.ui.text.codeLabel
 import com.tether.app.ui.text.proseDirection
 import androidx.compose.ui.unit.Dp
@@ -132,8 +134,9 @@ typealias GaugeSlot = @Composable (host: GaugeHost) -> Unit
  *     * [STEP_TELEMETRY_WORDLESS] (1): the ctx pill stops printing "NN% ctx" (studio.css:1952-1961, the container rule); the gauge stays the handle.
  *     * [STEP_PIN_IN_MENU] (2): Pin moves into the "Session links" menu (globals.css 11068-11070).
  *  2. Identity (W8-AND0; every font scale since W9-H0): the cluster starts at least space-lg right of the identity floor
- *     (the pencil, the status pill and the badge, with the title at its minimum width: its first grapheme and "…", or the
- *     whole name if that is narrower; owner ruling 2026-11-29 18:45, W10a-A). If it does not, the dial leaves the bar first
+ *     (the pencil, the status pill and the badge, with the leading name at its minimum width: its first grapheme and "…", or
+ *     the whole name if that is narrower). The leading name is the workspace's, with its "/" (GH #327; owner ruling 2026-12-23
+ *     "same as the web": the session name has no minimum); without a workspace name it is the session's (2026-11-29 18:45, W10a-A). If it does not, the dial leaves the bar first
  *     ([dialOnBar] false, the web's `.session-elapsed { display: none }`; it costs no reach). Then [step] continues up the same
  *     ladder until the dial-less cluster clears the floor, ending at [STEP_PIN_IN_MENU]. The pill never shrinks, truncates or
  *     wraps, and without a badge it always clears.
@@ -206,12 +209,16 @@ data class WorkspaceHeaderActions(
  * `space-sm space-lg` (11858 outranks 11156 by source order) and adds the nameplate's soft shade
  * into the bay (11142-11145; the phone override 11720 drops it). The ta-4l2e compact geometry
  * paints the bottom rule inside the 44dp action row, with no generic vertical padding.
+ * [workspaceName] and "/" stand before the session name (GH #327, workspace-header.tsx:138); the phone never draws them (its
+ * bar carries the workspace on the status line).
  *
  * Material: flat `--graphite`, `1px --line`, `padding: space-sm space-md` (studio.css 351, 450).
  */
 @Composable
 fun WorkspaceHeader(
     session: AgentSession,
+    /** workspace-header.tsx `workspaceName`: the session's workspace, expanded only; null or blank draws no "/" either. */
+    workspaceName: String?,
     telemetryOpen: Boolean,
     linksOpen: Boolean,
     onToggleTelemetry: () -> Unit,
@@ -257,7 +264,11 @@ fun WorkspaceHeader(
     val titleGap = if (!expanded) 6.4.dp else t.css.spaceMd
     // The title as drawn (ta-28i label rule, its content's direction); the row measures it for the minimum title.
     val titleName = LabelText.title(session.name)
+    // GH #327 (studio.css:1964-2012): from 48rem the workspace leads, big and bold, and the session name is smaller and regular.
+    val crumb = if (expanded) LabelText.title(workspaceName.orEmpty()) else ""
+    val crumbStyle = cssText(type.ui, 1f, 740, trackingEm = -0.025f, lineHeight = 1.45f).copy(textDirection = codeDirection)
     val titleStyle = when {
+        crumb.isNotEmpty() -> cssText(type.ui, 0.85f, 400, trackingEm = 0f, lineHeight = 1.45f)
         expanded -> cssText(type.ui, 1.12f, 740, trackingEm = -0.025f, lineHeight = 1.45f)
         else -> cssText(type.ui, 0.925f, 740, trackingEm = -0.025f, lineHeight = 1.45f)
     }.copy(textDirection = proseDirection)
@@ -270,7 +281,12 @@ fun WorkspaceHeader(
         identityYields = expanded,
         titleName = titleName,
         titleStyle = titleStyle,
+        crumbName = crumb,
+        crumbStyle = crumbStyle,
         fit = fit,
+        crumb = { SessionTitle(name = crumb, color = t.white, style = crumbStyle, textTag = HeaderWorkspaceTextTag, isHeading = false) },
+        // `aria-hidden="true"`: the "/" is drawn, never read.
+        separator = { Text("/", color = t.muted, maxLines = 1, style = cssText(type.mono, 0.85f, 400), modifier = Modifier.clearAndSetSemantics { testTag = HeaderWorkspaceSepTag }) },
         title = {
             // ta-28i: the session's title by the label rule, in its content's direction.
             SessionTitle(name = titleName, color = t.white, style = titleStyle)
@@ -332,6 +348,13 @@ fun WorkspaceHeader(
  * The phone header never yields: there the pill can still run under the cluster.
  * The identity floor includes the minimum title (the first grapheme + "…" as drawn, or the whole name if narrower; 0 for an
  * empty name): something else yields first. If even [HeaderFit.STEP_PIN_IN_MENU] cannot give it, the title takes what is left.
+ *
+ * With a [crumbName] (GH #327, studio.css:1958-1986, 2012) the row starts with the workspace and "/". The session name then
+ * yields first and entirely (the web's shrink weight 1000000 against 1), and only then the workspace, so the minimum in the
+ * floor is the workspace's and its "/", not the session's. Where even the last step leaves the workspace nothing, its "/" goes
+ * with it. The web keeps the text of a name drawn at zero width in the accessibility tree; Compose drops a zero-width node
+ * from it, so such a name is carried by a [HeaderSlot.Spoken] node over the "/" (or, when that is
+ * gone too, over the row's start padding and the pencil's gap: a node in the 6 dp gap alone is under the pencil's 48 dp touch area).
  * The row spans the header's full width and applies [sidePadding] itself so that any overrun stays inside its bounds
  * (a touch there still reaches the cluster).
  */
@@ -345,7 +368,11 @@ private fun HeaderMainRow(
     identityYields: Boolean,
     titleName: String,
     titleStyle: TextStyle,
+    crumbName: String,
+    crumbStyle: TextStyle,
     fit: HeaderFit,
+    crumb: @Composable () -> Unit,
+    separator: @Composable () -> Unit,
     title: @Composable () -> Unit,
     rename: @Composable () -> Unit,
     pill: @Composable () -> Unit,
@@ -353,6 +380,9 @@ private fun HeaderMainRow(
     cluster: @Composable (step: Int, dialOnBar: Boolean) -> Unit,
 ) {
     val measurer = rememberTextMeasurer()
+    val hasCrumb = crumbName.isNotEmpty()
+    var titleGone by remember { mutableStateOf(false) }
+    var crumbGone by remember { mutableStateOf(false) }
     SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
         val unbounded = Constraints(0, Constraints.Infinity, 0, Constraints.Infinity)
         val padPx = sidePadding.roundToPx()
@@ -366,8 +396,17 @@ private fun HeaderMainRow(
         // ta-7njx: the cluster at the first step whose width fits `room`, from its own floor to 8 dp inside the edge. Only
         // above font scale 1.0 (reachYields, see [HeaderFit]); the identity floor below runs at every scale (W9-H0).
         val room = width - 8.dp.roundToPx() - (contentL + gapPx)
-        // The slots compose in DOM order (title, pencil, pill, badge, cluster), so reading and draw order match the web's.
-        val titleM = subcompose(HeaderSlot.Title) { Box(Modifier.layoutId(HeaderSlot.Title)) { title() } }.first()
+        fun naturalWidth(text: String, style: TextStyle) = if (text.isEmpty()) 0 else measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+        // The narrower of the whole name and its first grapheme + "…" as drawn (the two widths SessionTitle itself compares).
+        fun minWidth(text: String, style: TextStyle) = if (text.isEmpty()) 0 else minOf(naturalWidth(text, style), naturalWidth(firstGrapheme(text) + "…", style))
+        // The slots compose in DOM order (workspace, "/", title, pencil, pill, badge, cluster), so reading and draw order match the web's.
+        val crumbM = if (hasCrumb) subcompose(HeaderSlot.Crumb) { Box(Modifier.layoutId(HeaderSlot.Crumb).then(if (crumbGone) Modifier.clearAndSetSemantics {} else Modifier)) { crumb() } }.first() else null
+        val sepP = if (hasCrumb) subcompose(HeaderSlot.Separator) { Box(Modifier.layoutId(HeaderSlot.Separator)) { separator() } }.first().measure(unbounded) else null
+        val spokenM = if (hasCrumb) subcompose(HeaderSlot.Spoken) {
+            val lost = listOfNotNull(crumbName.takeIf { crumbGone }, titleName.takeIf { titleGone }).joinToString(", ")
+            Box(if (lost.isEmpty()) Modifier else Modifier.semantics { if (titleGone) heading(); text = AnnotatedString(lost) })
+        }.first() else null
+        val titleM = subcompose(HeaderSlot.Title) { Box(Modifier.layoutId(HeaderSlot.Title).then(if (hasCrumb && titleGone) Modifier.clearAndSetSemantics {} else Modifier)) { title() } }.first()
         val renameM = subcompose(HeaderSlot.Rename) { Box(Modifier.layoutId(HeaderSlot.Rename)) { rename() } }.first()
         val pillM = subcompose(HeaderSlot.Pill) { Box(Modifier.layoutId(HeaderSlot.Pill)) { pill() } }.first()
         val badgeM = if (badge != null) subcompose(HeaderSlot.Badge) { Box(Modifier.layoutId(HeaderSlot.Badge)) { badge() } }.first() else null
@@ -380,14 +419,18 @@ private fun HeaderMainRow(
         val renameP = renameM.measure(unbounded)
         val pillP = pillM.measure(unbounded)
         val badgeP = badgeM?.measure(unbounded)
-        // W10a-A (owner ruling 2026-11-29 18:45): the minimum title, the narrower of the whole name and its first grapheme +
-        // "…" as drawn (the two widths SessionTitle itself compares), is part of the floor wherever the identity ladder runs.
-        val minTitlePx = if (identityYields && titleName.isNotEmpty()) {
-            fun w(text: String) = measurer.measure(text, titleStyle, softWrap = false, maxLines = 1).size.width
-            minOf(w(titleName), w(firstGrapheme(titleName) + "…"))
-        } else 0
-        // W8-AND0: the identity floor, the title at its minimum width, plus the gap to the cluster.
-        val floorX = contentL + minTitlePx + renameGapPx + renameP.width + titleGapPx + pillP.width +
+        // `.workspace-title-sep { margin-inline: -0.15rem }`: 2.4 dp less than the row's gap on each side.
+        val sepGapPx = (titleGap - 2.4.dp).roundToPx()
+        val sepSpan = if (sepP != null) sepGapPx + sepP.width + sepGapPx else 0
+        // The minimum name in the floor wherever the identity ladder runs: the workspace's with its "/" (the session name has
+        // none then), else the session's (W10a-A, owner ruling 2026-11-29 18:45).
+        val minNamePx = when {
+            !identityYields -> 0
+            hasCrumb -> minWidth(crumbName, crumbStyle) + sepSpan
+            else -> minWidth(titleName, titleStyle)
+        }
+        // W8-AND0: the identity floor, the leading name at its minimum width, plus the gap to the cluster.
+        val floorX = contentL + minNamePx + renameGapPx + renameP.width + titleGapPx + pillP.width +
             (if (badgeP != null) titleGapPx + badgeP.width else 0) + gapPx
         fun clusterLeft(w: Int) = maxOf(contentL + gapPx, contentR - w)
         var step = HeaderFit.STEP_FULL
@@ -410,13 +453,34 @@ private fun HeaderMainRow(
         val clusterX = maxOf(contentL + gapPx, contentR - clusterP.width)
         val rowW = maxOf(0, clusterX - gapPx - contentL)
         val kids = renameGapPx + renameP.width + titleGapPx + pillP.width + (if (badgeP != null) titleGapPx + badgeP.width else 0)
-        val titleP = titleM.measure(Constraints(0, maxOf(0, rowW - kids), 0, Constraints.Infinity))
+        val namesW = maxOf(0, rowW - kids)
+        // The session name shrinks first, to 0, and only then the workspace name.
+        val crumbNatural = naturalWidth(crumbName, crumbStyle)
+        val crumbW = minOf(crumbNatural, maxOf(0, namesW - sepSpan))
+        val crumbShown = crumbW > 0
+        val titleW = if (hasCrumb) maxOf(0, namesW - sepSpan - crumbNatural) else namesW
+        val crumbP = crumbM?.measure(Constraints(crumbW, crumbW, 0, Constraints.Infinity))
+        val titleP = titleM.measure(Constraints(0, titleW, 0, Constraints.Infinity))
+        val lostTitle = hasCrumb && titleP.width == 0 && titleName.isNotEmpty()
+        val lostCrumb = hasCrumb && !crumbShown
+        if (titleGone != lostTitle) titleGone = lostTitle
+        if (crumbGone != lostCrumb) crumbGone = lostCrumb
         // Two-level centring, as the web's nested flex rows: the title row inside the main row, its items inside it.
-        val titleRowH = maxOf(titleP.height, renameP.height, pillP.height, badgeP?.height ?: 0)
+        val titleRowH = maxOf(maxOf(titleP.height, crumbP?.height ?: 0), renameP.height, pillP.height, badgeP?.height ?: 0)
+        val spokenP = if (lostTitle || lostCrumb) spokenM?.measure(Constraints.fixed(if (crumbShown) sepSpan else contentL + renameGapPx, titleRowH)) else null
         val height = maxOf(titleRowH, clusterP.height)
         val rowY = Alignment.CenterVertically.align(titleRowH, height)
         layout(width, height) {
             var x = contentL
+            if (crumbP != null && sepP != null && crumbShown) {
+                crumbP.placeRelative(x, rowY + Alignment.CenterVertically.align(crumbP.height, titleRowH))
+                x += crumbP.width
+                sepP.placeRelative(x + sepGapPx, rowY + Alignment.CenterVertically.align(sepP.height, titleRowH))
+                spokenP?.placeRelative(x, rowY)
+                x += sepSpan
+            } else {
+                spokenP?.placeRelative(0, rowY)
+            }
             titleP.placeRelative(x, rowY + Alignment.CenterVertically.align(titleP.height, titleRowH))
             x += titleP.width + renameGapPx
             renameP.placeRelative(x, rowY + Alignment.CenterVertically.align(renameP.height, titleRowH))
@@ -438,7 +502,15 @@ private fun HeaderMainRow(
  * start edge, so right-to-left names follow the same rule.
  */
 @Composable
-internal fun SessionTitle(name: String, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
+internal fun SessionTitle(
+    name: String,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    textTag: String = HeaderTitleTextTag,
+    /** The h1; false for the workspace name before it, a plain span on the web. */
+    isHeading: Boolean = true,
+) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val available = constraints.maxWidth
@@ -448,7 +520,7 @@ internal fun SessionTitle(name: String, color: Color, style: TextStyle, modifier
             measurer.measure(name, style, softWrap = false, maxLines = 1).size.width > available &&
             measurer.measure(clipped, style, softWrap = false, maxLines = 1).size.width > available
         if (needsClip) {
-            Box(Modifier.semantics { heading(); text = AnnotatedString(name) }) {
+            Box(Modifier.semantics { if (isHeading) heading(); text = AnnotatedString(name) }) {
                 Text(
                     clipped,
                     color = color,
@@ -456,7 +528,7 @@ internal fun SessionTitle(name: String, color: Color, style: TextStyle, modifier
                     softWrap = false,
                     overflow = TextOverflow.Clip,
                     style = style,
-                    modifier = Modifier.semantics { invisibleToUser() }.testTag(HeaderTitleTextTag),
+                    modifier = Modifier.semantics { invisibleToUser() }.testTag(textTag),
                 )
             }
         } else {
@@ -466,7 +538,7 @@ internal fun SessionTitle(name: String, color: Color, style: TextStyle, modifier
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = style,
-                modifier = Modifier.semantics { heading() }.testTag(HeaderTitleTextTag),
+                modifier = Modifier.semantics { if (isHeading) heading() }.testTag(textTag),
             )
         }
     }
@@ -474,6 +546,10 @@ internal fun SessionTitle(name: String, color: Color, style: TextStyle, modifier
 
 /** The title's drawn text (ta-m5sy), apart from its full-name heading. */
 internal const val HeaderTitleTextTag = "shell-header-title-text"
+
+/** The workspace name's drawn text before the session name, and the "/" after it (GH #327). */
+internal const val HeaderWorkspaceTextTag = "shell-header-workspace-text"
+internal const val HeaderWorkspaceSepTag = "shell-header-workspace-sep"
 
 /** The name's first extended grapheme cluster (UAX #29), so a combining mark or a ZWJ sequence stays whole. */
 internal fun firstGrapheme(name: String): String {
@@ -484,7 +560,7 @@ internal fun firstGrapheme(name: String): String {
     return if (end == android.icu.text.BreakIterator.DONE) name else name.substring(0, end)
 }
 
-private enum class HeaderSlot { Title, Rename, Pill, Badge, Cluster }
+private enum class HeaderSlot { Crumb, Separator, Spoken, Title, Rename, Pill, Badge, Cluster }
 
 /**
  * `.pin-session` in the expanded header rail (hidden below 48rem, globals.css 11882): 2.75rem,

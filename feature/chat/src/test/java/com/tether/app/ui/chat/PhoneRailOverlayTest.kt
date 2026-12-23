@@ -25,8 +25,8 @@ import org.robolectric.annotation.Config
  * ta-xxda (W24): the portrait card's right edge. The web's `.chat-scroll` pads 16 / 16 (studio.css:461) and the right-docked
  * conversation-timeline rail is an absolute overlay (conversation-timeline.module.css:5-7, :241-249: `position: absolute`,
  * z 18, the page reserves no width for it), so the card, like every row, runs 16..W-16 and the rail lies over its right part:
- * at 412 the card is 16..396 and the rail 358.41..412; a hit on a grant row at x >= 366 lands on the rail, at x <= 356 on
- * the card (the served 29537e0 hit-scan). The desktop's left gutter (3.4rem) is the one column added beside the rows.
+ * at 412 the card is 16..396 and the rail 358.41..412; on the web a hit on a grant row at x >= 366
+ * lands on the rail (the served 29537e0 hit-scan); the app's rail takes only the hits in its marks' band (ta-9bon). The desktop's left gutter (3.4rem) is the one column added beside the rows.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
@@ -121,18 +121,21 @@ class PhoneRailOverlayTest {
         assertEquals(53.6f, dp(r.width), 0.5f)
     }
 
-    @Test fun aTapOverTheRailReachesTheRailAndAnyOtherTapOnTheRowToggles() {
+    /** ta-9bon: the rail takes pointers only in its marks' band; elsewhere in its column the row is the finger's. */
+    @Test fun aTapUnderTheRailOutsideItsMarksReachesTheRow() {
         show()
         val one = rule.density.density
         val r = rail()
         val row = rule.onAllNodesWithTag("grant-read")[0].fetchSemanticsNode().boundsInRoot
         // The row (inside the card's 20 dp padding) ends inside the rail's 53.6 dp: the part of the row under the rail.
         assert(row.right > r.left + 2 * one) { "the row ${row.right} must reach under the rail ${r.left}" }
-        tapRow(row.right - 2 * one)
+        // One prompt: its mark sits mid-rail, well clear of this row.
+        assert(kotlin.math.abs(row.center.y - r.center.y) > 40 * one) { "the row ${row.center.y} must miss the mark ${r.center.y}" }
         rule.onAllNodesWithTag("grant-read")[0].assertIsOn()
-        // Left of the rail it is the row's own.
-        tapRow(r.left - 20 * one)
+        tapRow(row.right - 2 * one)
         rule.onAllNodesWithTag("grant-read")[0].assertIsOff()
+        tapRow(r.left - 20 * one)
+        rule.onAllNodesWithTag("grant-read")[0].assertIsOn()
     }
 
     @Test fun noticeOutlineStillReachesTheRightPaddingWhileItsDismissTargetClearsTheRail() {

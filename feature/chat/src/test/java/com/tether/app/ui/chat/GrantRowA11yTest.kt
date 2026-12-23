@@ -133,7 +133,7 @@ class GrantRowA11yTest {
         rule.waitForIdle()
         val px = rule.onNodeWithTag("host").captureToImage().toPixelMap()
         val d = rule.density.density
-        val x0 = Math.round(8 * d)
+        val x0 = Math.round((8 + 4) * d) // the host padding and the box margin (Chrome: 4px)
         val y = px.height / 2
         fun at(x: Int): Int = px[x, y].let { c -> (Math.round(c.red * 255) shl 16) or (Math.round(c.green * 255) shl 8) or Math.round(c.blue * 255) }
         // The border is the box's first dp, the fill starts after it.

@@ -721,9 +721,9 @@ private fun RuntimeAccountsPanel(
                         null
                     }
                     if (credential != null) {
-                        host.Access(credential.id)
+                        host.Access(credential.id, sectionFollows = true)
                     } else if (host.loading && mountedAccount.provider == "claude") {
-                        host.Access(mountedAccount.accountId)
+                        host.Access(mountedAccount.accountId, sectionFollows = true)
                     } else {
                         AccountAccessUnavailable(narrow, mountedAccount.provider, accountProfile != null)
                     }

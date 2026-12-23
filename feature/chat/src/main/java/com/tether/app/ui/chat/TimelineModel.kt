@@ -5,6 +5,7 @@ import com.tether.app.protocol.helpers.ConversationStoryPoints
 import com.tether.app.protocol.tree.JsObj
 import java.time.ZoneId
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -103,6 +104,14 @@ internal object TimelineModel {
         val slot = clamp(((y - cluster.top) / cluster.pitch).roundToInt(), 0, visibleCount - 1)
         val slotY = cluster.top + slot * cluster.pitch
         return if (abs(y - slotY) <= slop) slot else -1
+    }
+
+    /** The rail px rows where [slotAt] can be >= 0: the stack and its hover slop, inside the rail. */
+    fun hitBand(visibleCount: Int, cluster: TimelineCluster, railHeight: Int, unit: Float): IntRange {
+        val slop = HOVER_SLOP * unit
+        val top = floor(cluster.top - slop).toInt().coerceIn(0, railHeight)
+        val bottom = (floor(cluster.top + cluster.pitch * max(0, visibleCount - 1) + slop).toInt() + 1).coerceIn(top, railHeight)
+        return top until bottom
     }
 
     /** conversation-timeline.tsx:352-357: a dash's length (dp); the needle never shrinks below its rest. */

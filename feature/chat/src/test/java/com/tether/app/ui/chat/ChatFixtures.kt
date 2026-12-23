@@ -24,6 +24,7 @@ import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.ThemeMode
 import com.tether.app.ui.theme.mode
 import kotlinx.serialization.json.put
@@ -206,9 +207,10 @@ fun ChatHost(
     wellHeight: Dp = WellHeightPhone,
     wellWidth: Dp? = null,
     reducedMotion: Boolean = true,
+    style: VisualStyle = VisualStyle.LiquidGlass,
     content: @Composable () -> Unit,
 ) {
-    TetherTheme(choiceFor(skin)) {
+    TetherTheme(choiceFor(skin), style) {
         // ta-coik.37: the derivation runs inline (no wall-clock waits); the off-main behaviour has its own test.
         // ta-d3tj.10 (R1): the app's own fold now fills errorAt / endedAt / sessionErrors, so any harness can show a stamp:
         // the stamp clock and locale are pinned HERE (zone = [ChatFixtures.zone], passed by the callers), never the real clock.

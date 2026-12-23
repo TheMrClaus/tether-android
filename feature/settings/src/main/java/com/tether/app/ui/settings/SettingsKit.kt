@@ -1,5 +1,10 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.ui.theme.VisualStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -110,15 +115,19 @@ internal fun SettingsSection(
     narrow: Boolean,
     modifier: Modifier = Modifier,
     last: Boolean = false,
+    /** ta-0ssx: false when the content ends in its own bottom margin that is the whole gap to the next rule. */
+    endPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    val vertical = if (narrow) 24.dp else 28.dp
     Column(modifier.fillMaxWidth()) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (narrow) 20.dp else 28.dp, vertical = if (narrow) 24.dp else 28.dp),
+                .padding(horizontal = if (narrow) 20.dp else 28.dp)
+                .padding(top = vertical, bottom = if (endPadding) vertical else 0.dp),
         ) {
             Text(
                 title,
@@ -377,8 +386,8 @@ private fun DeviceWrapRow(modifier: Modifier, text: @Composable (Modifier) -> Un
 
 /**
  * `.settings-toggle` (settings-dialog.tsx:2012): the whole row is the switch (`role="switch"`,
- * `aria-checked`); the track is Studio's 40×24 pill (studio.css 576-592): `--line-strong` off,
- * `--violet-strong` on, the 18dp white knob sliding 16dp. State is announced, never colour alone.
+ * `aria-checked`); the track is [SettingsSwitchTrack], its
+ * white knob sliding 16dp. State is announced, never colour alone.
  */
 @Composable
 internal fun SettingsToggleRow(
@@ -408,26 +417,72 @@ internal fun SettingsToggleRow(
     )
 }
 
-/** The switch's painted track and knob (decorative: the row carries the semantics). */
+/**
+ * `.engine-card { margin: 0 28px 20px }`, 20 at the sides below 641 (studio.css:931, 1405): the card's own inset, on top
+ * of the padding of the section that holds it.
+ */
+internal fun Modifier.engineCardInset(narrow: Boolean): Modifier =
+    padding(start = if (narrow) 20.dp else 28.dp, end = if (narrow) 20.dp else 28.dp, bottom = 20.dp)
+
+/** Where a test finds the painted switch (it says nothing itself). */
+internal const val SwitchTrackTag = "settings-switch-track"
+
+/**
+ * The switch's painted track and knob (decorative: the row carries the semantics), as Chrome draws `.settings-toggle > i`
+ * at v0.2.40: a 40×24 track with an 8 corner (globals.css:8662) and an 18 knob with a 5.44 corner (:8697, no later
+ * override); `::before` (:8669-8695) shades the half the knob rests on: a pressed shadow when off, `--accent` when on.
+ * Its OFF legend shows only as the sliver left of the knob; ON is wholly under it. Liquid Glass adds the green glow
+ * (liquid-glass.css:472); classic has none.
+ */
 @Composable
 internal fun SettingsSwitchTrack(checked: Boolean) {
     val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
     val reduced = LocalReducedMotion.current
     val knob by animateDpAsState(
         if (checked) 16.dp else 0.dp,
         animationSpec = if (reduced) tween(0) else tween(t.css.durationFast, easing = t.css.easeOut.toEasing()),
         label = "settings-switch",
     )
+    val shape = RoundedCornerShape(8.dp)
+    val glow = if (checked && t.style != VisualStyle.Classic) listOf(softShadow(0.dp, 14.dp, t.css.toggleOnGlow)) else emptyList()
     Box(
         Modifier
+            .testTag(SwitchTrackTag)
             .size(40.dp, 24.dp)
-            .background(if (checked) t.switchOn else t.lineStrong, CircleShape),
+            .cssSurface(shape, if (checked) t.switchOn else t.lineStrong, null, glow)
+            .clip(shape),
     ) {
+        Box(
+            Modifier
+                .offset(x = if (checked) 20.dp else 0.dp)
+                .size(20.dp, 24.dp)
+                .cssSurface(
+                    RoundedCornerShape(0.dp),
+                    if (checked) t.accent else Color.Transparent,
+                    null,
+                    listOf(softShadow(2.dp, 3.dp, if (checked) t.pressShade else t.contact.copy(alpha = 0.2f), inset = true)),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!checked) {
+                Text(
+                    "OFF",
+                    color = t.muted,
+                    // Sized in dp: the track does not grow with the font, so neither may its legend.
+                    style = settingsText(type.mono, 8.32f, 750, trackingEm = 0.08f)
+                        .copy(fontSize = with(LocalDensity.current) { 8.32.dp.toSp() }, fontStyle = FontStyle.Italic),
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    modifier = Modifier.wrapContentSize(unbounded = true).clearAndSetSemantics { },
+                )
+            }
+        }
         Box(
             Modifier
                 .offset { IntOffset((3.dp + knob).roundToPx(), 3.dp.roundToPx()) }
                 .size(18.dp)
-                .cssSurface(CircleShape, Color.White, null, listOf(softShadow(1.dp, 3.dp, Color(16, 30, 58).copy(alpha = 0.14f)))),
+                .cssSurface(RoundedCornerShape(5.44.dp), Color.White, null, listOf(softShadow(1.dp, 3.dp, Color(16, 30, 58).copy(alpha = 0.14f)))),
         )
     }
 }

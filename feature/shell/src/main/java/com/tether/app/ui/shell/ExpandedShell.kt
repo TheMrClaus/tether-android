@@ -107,6 +107,8 @@ fun ExpandedShell(
      * the top bar: no rail, no resize handle, no expand dock (and no inspector: no session shows).
      */
     showRail: Boolean = true,
+    /** The workspace the session header names before the session (dashboard.tsx:2644: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */
+    sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(it.cwd) },
 ) {
     RecompositionProbe("ExpandedShell")
     val t = LocalTetherTokens.current
@@ -177,6 +179,7 @@ fun ExpandedShell(
                         columnLayout = columnLayout,
                         sheetShown = sheetShown,
                         onStartSession = onStartSession,
+                        sessionWorkspace = sessionWorkspace,
                         modifier = Modifier.weight(1f),
                     )
                     if (inspectorColumn) InspectorColumn(inspectorWidth.dp, slots.inspector)
@@ -305,6 +308,7 @@ private fun WorkspaceColumn(
     columnLayout: Boolean,
     sheetShown: Boolean,
     onStartSession: () -> Unit,
+    sessionWorkspace: (AgentSession) -> String,
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTetherTokens.current
@@ -321,6 +325,7 @@ private fun WorkspaceColumn(
             if (session != null) {
                 WorkspaceHeader(
                     session = session,
+                    workspaceName = sessionWorkspace(session),
                     telemetryOpen = state.telemetryOpen && !columnLayout,
                     linksOpen = state.linksOpen,
                     onToggleTelemetry = state::toggleTelemetry,

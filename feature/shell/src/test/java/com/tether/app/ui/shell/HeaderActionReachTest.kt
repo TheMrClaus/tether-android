@@ -60,6 +60,8 @@ private class ReachHost(
     val rail: Float,
     val expanded: Boolean = true,
     val withBadge: Boolean = false,
+    /** GH #327: the workspace before the session name; null is the header without one. */
+    val workspace: String? = "th-plain",
 ) {
     val events = mutableListOf<String>()
     val fit = HeaderFit()
@@ -80,6 +82,7 @@ private class ReachHost(
                 Box(Modifier.width((width - rail).dp)) {
                     WorkspaceHeader(
                         session = session,
+                        workspaceName = workspace,
                         telemetryOpen = false,
                         linksOpen = linksOpen,
                         onToggleTelemetry = { events += "telemetry" },
@@ -280,7 +283,7 @@ class HeaderActionReachTest(
                 // The dial left because the DIALLED step-0 cluster (the reference's own, 1280) would not clear the floor.
                 val dialled = rule.clusterRight(reference = true) - rule.clusterLeftReference()
                 val pillW = rule.boundsOf(ShellTags.StatusPill).width
-                val floorPillRight = 300f + MIN_TITLE_1_0 + 6f + rule.boundsOf(ShellTags.RenameKey).width + 12f + pillW
+                val floorPillRight = 300f + MIN_NAME_1_0 + 6f + rule.boundsOf(ShellTags.RenameKey).width + 12f + pillW
                 assertTrue("$cell: the dialled cluster ($dialled) would not clear the floor", (w - 28f) - dialled < floorPillRight + 16f - 0.5f || want > 0)
             }
             rule.assertPillWholeAndClear(cell, expectDialOff = !wantDial)
@@ -298,12 +301,12 @@ class HeaderActionReachTest(
         if (step < 2) assertTrue("the kept step $step fits the room: $width <= $room", width <= room + 0.5f)
         val pill = rule.boundsOf(ShellTags.StatusPill)
         val clusterRight = w - 28f
-        // The identity floor (spec A2 s1, W10a-A): the title at its MINIMUM width (printed, minTitleDp) + pencil + pill + 16. The observed pill.right already
+        // The identity floor (spec A2 s1, W10a-A, GH #327): the workspace name at its MINIMUM width with its "/" (printed, minNameDp) + pencil + pill + 16. The observed pill.right already
         // includes whatever width the title took back, so it is never used here (an over-yield widens the title and
         // moves pill.right right, which would hide the over-yield). Layout: content-left 300 (rail 272 + 28), the pencil's gap
         // (space-md 12 - 6 = 6), the pencil key, the title gap (space-md 12), the pill; no badge in these fixtures.
         val key = rule.boundsOf(ShellTags.RenameKey)
-        val floorPillRight = 300f + minTitleDp(fontScale) + 6f + key.width + 12f + pill.width
+        val floorPillRight = 300f + minNameDp(fontScale) + 6f + key.width + 12f + pill.width
         assertTrue("the title is not wider than the room it was given (${pill.right} >= $floorPillRight)", pill.right >= floorPillRight - 0.5f)
         // A cluster of this width, right-aligned in the content box, clears the identity floor (pill + space-lg).
         fun clears(cw: Float) = clusterRight - cw >= floorPillRight + 16f - 0.5f
@@ -355,58 +358,58 @@ class HeaderActionReachTest(
     }
 }
 
-/** W10a-A: the minimum title of "Approval fixture" ("A" + "…" is narrower than the name) in the expanded title style, from the print. */
-private const val MIN_TITLE_1_0 = 27f
-private fun minTitleDp(fontScale: Float): Float = when (fontScale) {
-    1.0f -> MIN_TITLE_1_0
-    1.3f -> 31f
-    2.0f -> 43f // ta-cto2: was 49 (an over-estimate; the measured "A…" is 43 at 2.0: the ctx pill leaves a cell with a 48 dp room, which the old pill never did)
-    else -> error("no printed minimum title for font scale $fontScale")
+/** GH #327: the leading name's minimum with "th-plain" before the session: "t…" (20) + the "/" and its gaps (28); the session name adds nothing. */
+private const val MIN_NAME_1_0 = 48f
+private fun minNameDp(fontScale: Float): Float = when (fontScale) {
+    1.0f -> MIN_NAME_1_0
+    1.3f -> 55f // 24 + 31
+    2.0f -> 68f // 33 + 35
+    else -> error("no printed minimum name for font scale $fontScale")
 }
 
-// "width/rail/status" -> (step, dialOnBar), from the print (no badge).
+// "width/rail/status" -> (step, dialOnBar), from the print (no badge, "th-plain" before the session name).
 private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
-    "768/272.0f/waiting" to (0 to true), // title 42
-    "780/272.0f/waiting" to (0 to true), // title 54
-    "800/272.0f/waiting" to (0 to true), // title 74
-    "845/272.0f/waiting" to (0 to true), // title 119
-    "862/272.0f/waiting" to (0 to true), // title 122
-    "900/272.0f/waiting" to (0 to true), // title 122
-    "768/307.2f/waiting" to (0 to false), // title 108
-    "780/307.2f/waiting" to (0 to false), // title 120
-    "800/307.2f/waiting" to (0 to true), // title 39
-    "845/307.2f/waiting" to (0 to true), // title 84
-    "862/307.2f/waiting" to (0 to true), // title 101
-    "900/307.2f/waiting" to (0 to true), // title 122
-    "768/320.0f/waiting" to (0 to false), // title 95
-    "780/320.0f/waiting" to (0 to false), // title 107
-    "800/320.0f/waiting" to (0 to true), // title 26
-    "845/320.0f/waiting" to (0 to true), // title 71
-    "862/320.0f/waiting" to (0 to true), // title 88
-    "900/320.0f/waiting" to (0 to true), // title 122
-    "768/272.0f/ready" to (0 to true), // title 64
-    "780/272.0f/ready" to (0 to true), // title 76
-    "800/272.0f/ready" to (0 to true), // title 96
-    "845/272.0f/ready" to (0 to true), // title 122
-    "862/272.0f/ready" to (0 to true), // title 122
-    "900/272.0f/ready" to (0 to true), // title 122
-    "768/307.2f/ready" to (0 to true), // title 29
-    "780/307.2f/ready" to (0 to true), // title 41
-    "800/307.2f/ready" to (0 to true), // title 61
-    "845/307.2f/ready" to (0 to true), // title 106
-    "862/307.2f/ready" to (0 to true), // title 122
-    "900/307.2f/ready" to (0 to true), // title 122
-    "768/320.0f/ready" to (0 to false), // title 117
-    "780/320.0f/ready" to (0 to true), // title 28
-    "800/320.0f/ready" to (0 to true), // title 48
-    "845/320.0f/ready" to (0 to true), // title 93
-    "862/320.0f/ready" to (0 to true), // title 110
-    "900/320.0f/ready" to (0 to true), // title 122
+    "768/272.0f/waiting" to (0 to false),
+    "780/272.0f/waiting" to (0 to true),
+    "800/272.0f/waiting" to (0 to true),
+    "845/272.0f/waiting" to (0 to true),
+    "862/272.0f/waiting" to (0 to true),
+    "900/272.0f/waiting" to (0 to true),
+    "768/307.2f/waiting" to (0 to false),
+    "780/307.2f/waiting" to (0 to false),
+    "800/307.2f/waiting" to (0 to false),
+    "845/307.2f/waiting" to (0 to true),
+    "862/307.2f/waiting" to (0 to true),
+    "900/307.2f/waiting" to (0 to true),
+    "768/320.0f/waiting" to (0 to false),
+    "780/320.0f/waiting" to (0 to false),
+    "800/320.0f/waiting" to (0 to false),
+    "845/320.0f/waiting" to (0 to true),
+    "862/320.0f/waiting" to (0 to true),
+    "900/320.0f/waiting" to (0 to true),
+    "768/272.0f/ready" to (0 to true),
+    "780/272.0f/ready" to (0 to true),
+    "800/272.0f/ready" to (0 to true),
+    "845/272.0f/ready" to (0 to true),
+    "862/272.0f/ready" to (0 to true),
+    "900/272.0f/ready" to (0 to true),
+    "768/307.2f/ready" to (0 to false),
+    "780/307.2f/ready" to (0 to false),
+    "800/307.2f/ready" to (0 to true),
+    "845/307.2f/ready" to (0 to true),
+    "862/307.2f/ready" to (0 to true),
+    "900/307.2f/ready" to (0 to true),
+    "768/320.0f/ready" to (0 to false),
+    "780/320.0f/ready" to (0 to false),
+    "800/320.0f/ready" to (0 to true),
+    "845/320.0f/ready" to (0 to true),
+    "862/320.0f/ready" to (0 to true),
+    "900/320.0f/ready" to (0 to true),
     // Not in the 36-cell rail set; the same print at the 272 rail (846 = the Ready dial's tie, 1280 = the reference width).
-    "846/272.0f/waiting" to (0 to true), // title 88
-    "846/272.0f/ready" to (0 to true), // title 110
-    "1280/272.0f/waiting" to (0 to true), // title 122
-    "1280/272.0f/ready" to (0 to true), // title 122
+    "846/272.0f/waiting" to (0 to true),
+    "846/272.0f/ready" to (0 to true),
+    "1280/272.0f/waiting" to (0 to true),
+    "1280/272.0f/ready" to (0 to true),
 )
 
 /**
@@ -416,10 +419,9 @@ private val STATES_1_0: Map<String, Pair<Int, Boolean>> = mapOf(
  * of the cluster. The state per cell is HARD-CODED from the W9-HA print (receipts/w9-ha-print.md, base 8f193e6c), never read
  * from the header's own [HeaderFit]: 6 widths x 3 rails x {waiting 'Needs you', ready} = 36 cells, no badge. The reference host
  * is 1280 wide with the 272 rail, a host with no pressure on the pill (as [assertPillWholeAndClear] requires).
- * The trailing comment on each cell is the print's margin (cluster left - floor, dp = the title's width there).
- * W10a-A (owner ruling 2026-11-29 18:45): every state is re-pinned to the print with the minimum title in the floor
- * (receipts/w10a-and-print.md, table A: floor + the first grapheme and "…" of the title, 30 dp here); the trailing comment is the
- * title's width at the pick. The two former 0 dp ties (900/307.2/waiting, 780/307.2/ready) moved with the rest.
+ * GH #327 (owner ruling 2026-12-23 "same as the web", which overrules the session title's minimum of 2026-11-29 18:45): re-pinned
+ * with "th-plain /" before the session name. The floor holds the workspace's "t…" and its "/" (48 dp) instead of the session's
+ * "A…" (27 dp), so the dial leaves 21 dp earlier (six cells); no step moves without the badge.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1400dp-h900dp-mdpi")
@@ -498,13 +500,13 @@ class HeaderFontScale1BadgeRailTest(private val w: Int, private val rail: Float,
 
 // "width/rail/status" -> (step, dialOnBar), from the print's badge rows (every pick has the dial off).
 private val BADGE_RAIL_STATES: Map<String, Pair<Int, Boolean>> = mapOf(
-    "768/307.2f/waiting" to (2 to false), "780/307.2f/waiting" to (2 to false), "800/307.2f/waiting" to (1 to false),
+    "768/307.2f/waiting" to (2 to false), "780/307.2f/waiting" to (2 to false), "800/307.2f/waiting" to (2 to false),
     "845/307.2f/waiting" to (0 to false), "862/307.2f/waiting" to (0 to false), "900/307.2f/waiting" to (0 to false),
     "768/320.0f/waiting" to (2 to false), "780/320.0f/waiting" to (2 to false), "800/320.0f/waiting" to (2 to false),
     "845/320.0f/waiting" to (0 to false), "862/320.0f/waiting" to (0 to false), "900/320.0f/waiting" to (0 to false),
-    "768/307.2f/ready" to (2 to false), "780/307.2f/ready" to (1 to false), "800/307.2f/ready" to (0 to false),
-    "845/307.2f/ready" to (0 to false), "862/307.2f/ready" to (0 to false), "900/307.2f/ready" to (0 to true),
-    "768/320.0f/ready" to (2 to false), "780/320.0f/ready" to (2 to false), "800/320.0f/ready" to (1 to false),
+    "768/307.2f/ready" to (2 to false), "780/307.2f/ready" to (2 to false), "800/307.2f/ready" to (1 to false),
+    "845/307.2f/ready" to (0 to false), "862/307.2f/ready" to (0 to false), "900/307.2f/ready" to (0 to false),
+    "768/320.0f/ready" to (2 to false), "780/320.0f/ready" to (2 to false), "800/320.0f/ready" to (2 to false),
     "845/320.0f/ready" to (0 to false), "862/320.0f/ready" to (0 to false), "900/320.0f/ready" to (0 to false),
 )
 
@@ -523,8 +525,8 @@ class HeaderYieldRailTest {
         val host = ReachHost(session, w, 307.2f)
         runCell(host, 2.0f, unconstrainedReference()) {
             val o = observe()
-            assertTrue("S1: Telemetry wordless, Pin still on the bar ($o)", o.pinOnBar && !o.teleWord)
-            assertPillWholeAndClear("w768 rail307 x2.0 (S1, dial off)", expectDialOff = true)
+            assertTrue("S2: Telemetry wordless, Pin in the menu ($o)", !o.pinOnBar && !o.teleWord)
+            assertPillWholeAndClear("w768 rail307 x2.0 (S2, dial off)", expectDialOff = true)
             assertEquals("no End session key on the bar", 0, count(ShellTags.EndSessionKey))
             val links = boundsOf(ShellTags.LinksKey)
             assertTrue("the cluster whole in [0, W - 8]: $links", links.left >= 0f && links.right <= w - 8f + 0.5f)
@@ -620,6 +622,7 @@ class HeaderPhoneCompactReachTest(private val fontScale: Float) {
  * 768/320 badge waiting that stays at -11 (the title takes what is left), the special names of table B, and the
  * golden fixtures of table C. The DRAWN text is read from the `HeaderTitleTextTag` text layout, not the box width alone:
  * at exactly the minimum width SessionTitle leaves its clip branch for the ellipsis branch.
+ * Since GH #327 this is the header WITHOUT a workspace name; with one, see [HeaderWorkspaceNameGridTest].
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1400dp-h900dp-mdpi")
@@ -641,7 +644,8 @@ class HeaderMinTitleTest(
     @Test fun theMinimumTitleIsDrawnWholeAndSomethingElseYielded() {
         val cell = "'$name' w$w rail $rail $status badge=$badge x$fontScale"
         val session = ExpandedFixtures.idle.copy(name = name, status = status)
-        val host = ReachHost(session, w, rail, withBadge = badge)
+        // Without a workspace name the header is the one before GH #327: the session name leads and keeps its minimum.
+        val host = ReachHost(session, w, rail, withBadge = badge, workspace = null)
         rule.mount(fontScale, session, host)
         val o = rule.observe()
         assertEquals("$cell: step (words: $o)", step, when { o.teleWord -> 0; o.pinOnBar -> 1; else -> 2 })

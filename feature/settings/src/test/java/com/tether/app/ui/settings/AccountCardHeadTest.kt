@@ -175,6 +175,58 @@ abstract class AccountCardHeadBase(private val width: Int) {
         return generateSequence(it.first().takeIf { b -> b != BreakIterator.DONE }) { _ -> it.next().takeIf { b -> b != BreakIterator.DONE } }.toSet()
     }
 
+    /**
+     * ta-0ssx: `.engine-card { margin: 0 28px 20px }` inside the section's own padding (studio.css:931, 1405), the head 8 + 12 over
+     * the body's rule, 4 of padding under it, 17 above and below in a row, rows 5.6 apart and at least 78 (studio.css:853, 938; globals.css:3311).
+     */
+    @Test fun theCardAndItsRowsHaveTheWebsMetrics() {
+        show()
+        val id = "claude-work"
+        val card = tag(ClaudeAccountsTags.card(id))
+        val inset = if (narrowPane) 20f else 28f
+        assertEquals("$width: section inset + card inset, left", (width - detailPaneWidth) + 2 * inset, card.l, 0.6f)
+        assertEquals("$width: section inset + card inset, right", width - 2 * inset, card.r, 0.6f)
+        val rules = compose.onAllNodes(hasTestTag(RowRuleTag) and hasAnyAncestor(hasTestTag(ClaudeAccountsTags.card(id))), useUnmergedTree = true)
+        fun rule(i: Int) = rules[i].rect()
+        val headBottom = listOf(ClaudeAccountsTags.glyph(id), ClaudeAccountsTags.head(id), ClaudeAccountsTags.check(id)).maxOf { tag(it).b }
+        assertEquals("$width: head to rule", 20f, rule(0).t - headBottom, 0.6f)
+        val login = tag(ClaudeAccountsTags.login(id))
+        val rowTop = rule(0).b + 4f
+        val rowBottom = rule(1).t - 5.6f
+        assertTrue("$width: the row is at least 78 (${rowBottom - rowTop})", rowBottom - rowTop >= 77f)
+        if (narrowPane) {
+            assertEquals("$width: 17 over the row's title", 17f, inCard(id, "Sign-in").t - rowTop, 0.8f)
+            assertEquals("$width: 17 under the row's keys", 17f, rowBottom - login.b, 0.8f)
+        } else {
+            assertEquals("$width: the keys sit in the middle of the row", (rowTop + rowBottom) / 2f, login.cy, 0.8f)
+        }
+    }
+
+    /** The space between the card's bottom edge and the 1dp rule that closes its section. */
+    private fun cardToRule(id: String) = tag(ClaudeAccountsTags.Section).b - 1f - tag(ClaudeAccountsTags.card(id)).b
+
+    /** ta-0ssx: on the single-account page the card's own 20 is the whole gap to the rule over Usage, as on the web. */
+    @Test fun theCardSitsTwentyOverTheRuleBeforeUsage() {
+        show()
+        assertEquals("$width: card bottom to the next rule", 20f, cardToRule("claude-work"), 0.6f)
+    }
+
+    /** ta-0ssx: with no section under it, the page keeps its end padding below the card's 20. */
+    @Test fun withNothingAfterTheCardTheSectionKeepsItsEndPadding() {
+        compose.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalSettingsRowsStack provides narrowPane) {
+                    ClaudeAccountsHostContent(AccountsShot.Loaded.binding(), narrowPane) {
+                        it.Access("claude-work", sectionFollows = false)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val end = if (narrowPane) 24f else 28f
+        assertEquals("$width: card bottom to the rule", 20f + end, cardToRule("claude-work"), 0.6f)
+    }
+
     @Test fun theGlyphAndIdentityUseTheirAllocatedHeadWidth() {
         show()
         val card = tag(ClaudeAccountsTags.card("claude-work"))

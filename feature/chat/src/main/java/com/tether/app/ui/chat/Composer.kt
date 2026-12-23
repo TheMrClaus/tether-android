@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -234,7 +235,7 @@ fun Composer(
     queueSteerMode: String? = null,
     /** v165: what a Steer press on each waiting row is doing (pending, or refused by the agent), by queue id. */
     queueSteerStates: Map<String, com.tether.app.client.QueueRowSteer> = emptyMap(),
-    /** R2: the open session's background work (the phone line); [telemetryOpen] its expanded state, [onOpenBackgroundBand] the press. */
+    /** R2: the open session's background work (the phone line, the chip from 48rem); [telemetryOpen] its expanded state, [onOpenBackgroundBand] the press. */
     backgroundWork: BackgroundWorkUi = BackgroundWorkUi.None,
     telemetryOpen: Boolean = false,
     onOpenBackgroundBand: () -> Unit = {},
@@ -1132,33 +1133,9 @@ fun Composer(
                     .padding(start = deck.start, top = deck.top, end = deck.end, bottom = deck.bottom),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (hasApproval || hasQuestion) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    ) {
-                        if (hasApproval) {
-                            Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
-                            Text(
-                                "Waiting for your approval before the turn can continue.",
-                                color = t.ink,
-                                fontFamily = Manrope,
-                                fontWeight = TetherWeights.body,
-                                fontSize = 12.8.sp,
-                            )
-                        } else {
-                            Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.questionInk, modifier = Modifier.size(14.dp))
-                            Text(
-                                "Answer the agent's question above to continue.",
-                                color = t.ink,
-                                fontFamily = Manrope,
-                                fontWeight = TetherWeights.body,
-                                fontSize = 12.8.sp,
-                            )
-                        }
-                    }
-                }
+                // chat-view.tsx:4818-4823: two separate lines, the approval first; both show when both are pending, 8 apart.
+                if (hasApproval) WaitingLine(TetherIcons.TriangleAlert, "Waiting for your approval before the turn can continue.")
+                if (hasQuestion) WaitingLine(TetherIcons.CircleHelp, "Answer the agent's question above to continue.")
 
                 // ta-coik.19 (chat-view.tsx 90fbb9f :3754-3768): the operator never watches an idle-looking
                 // chat while a send is unresolved.
@@ -1212,7 +1189,12 @@ fun Composer(
                             handedOff = true,
                         )
                     }
-                    HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
+                    // chat-view.tsx:4970: the wide chip has no footer here; it sits directly on the notice (the web's shell is a plain
+                    // block, neither has a vertical margin), with the long words (no container).
+                    Column {
+                        if (sideChat == null) BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
+                        HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
+                    }
                 } else if (session?.readOnly == true) {
                     ReplayOnlyFlag(session.provider)
                 } else {
@@ -1385,9 +1367,16 @@ fun Composer(
                         modifier = Modifier.focusRequester(composerInputFocus),
                         command = commandMode,
                     )
+                    val toolbarWidth = composerToolbarContentWidth(deckWidth - deck.start - deck.end)
                     ComposerToolbar(
                         metrics = metrics,
-                        width = composerToolbarContentWidth(deckWidth - deck.start - deck.end),
+                        width = toolbarWidth,
+                        // chat-view.tsx:5833: from 48rem the background-work entry is a chip in the footer, before the end group.
+                        chip = if (session != null && sideChat == null && showsBackgroundWorkChip(backgroundWork)) {
+                            { BackgroundWorkChip(backgroundWork, telemetryOpen, toolbarWidth, onOpenBackgroundBand) }
+                        } else {
+                            null
+                        },
                         onAttach = { attachSheetOpen = true },
                         // ta-ceo: on a phone the Stop confirmation takes the attach and settings keys'
                         // room for the moment it is open (its price must be read whole; the web phone
@@ -1556,6 +1545,8 @@ private fun ComposerToolbar(
     showAttach: Boolean = true,
     options: (@Composable () -> Unit)? = null,
     settingsKey: (@Composable (Modifier) -> Unit)? = null,
+    /** ta-jfbi: the background-work chip (from 48rem only), after the attach key and before the end group. */
+    chip: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -1589,19 +1580,42 @@ private fun ComposerToolbar(
         // Phone (globals.css:11936): the sheet key takes the free width; wider it sits at content width.
         if (settingsKey != null && metrics.phone) settingsKey(Modifier.weight(1f))
         // `@container (max-width: 28rem)` hides the totals: they show above 448 of the toolbar's content width.
-        if (totals != null && !metrics.phone && width > 448.dp) {
-            // `.chat-activity-totals { overflow: hidden; white-space: nowrap }` between the keys, its automatic minimum 0, with
-            // the keys at their natural width (`.chat-composer-actions { flex: 0 0 auto }`): the totals take what is left, start
-            // aligned, and clip hard when it is less (no ellipsis, no hidden key). At a scale where they all fit, this is the
-            // totals then the free width then the actions.
-            Box(Modifier.weight(1f).clipToBounds().testTag(COMPOSER_TOTALS_TAG), contentAlignment = Alignment.CenterStart) {
-                Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) { totals() }
+        val shownTotals = totals?.takeIf { !metrics.phone && width > 448.dp }
+        if (chip != null) {
+            // The keys keep their natural width; the chip takes what it needs of the rest, then the totals (clipped as below).
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                chip()
+                shownTotals?.let { TotalsStrip(it) }
             }
+        } else if (shownTotals != null) {
+            TotalsStrip(shownTotals)
         } else if (settingsKey == null || !metrics.phone) {
             Spacer(Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
+    }
+}
+
+/** The totals readout in the footer's free width. */
+@Composable
+private fun RowScope.TotalsStrip(totals: @Composable () -> Unit) {
+    // `.chat-activity-totals { overflow: hidden; white-space: nowrap }` between the keys, its automatic minimum 0, with
+    // the keys at their natural width (`.chat-composer-actions { flex: 0 0 auto }`): the totals take what is left, start
+    // aligned, and clip hard when it is less (no ellipsis, no hidden key). At a scale where they all fit, this is the
+    // totals then the free width then the actions.
+    Box(Modifier.weight(1f).clipToBounds().testTag(COMPOSER_TOTALS_TAG), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) { totals() }
+    }
+}
+
+/** `.chat-waiting`: icon and words in --warning at 620, flush with the well (globals.css:6198-6205, :8929, :10665). */
+@Composable
+private fun WaitingLine(icon: androidx.compose.ui.graphics.vector.ImageVector, words: String) {
+    val t = LocalTetherTokens.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
+        Text(words, color = t.warning, fontFamily = Manrope, fontWeight = FontWeight(620), fontSize = 12.8.sp)
     }
 }
 
