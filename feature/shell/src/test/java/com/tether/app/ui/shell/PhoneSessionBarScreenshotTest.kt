@@ -1,5 +1,6 @@
 package com.tether.app.ui.shell
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -53,8 +54,12 @@ class PhoneSessionBarScreenshotTest {
     }
 
     @Test fun sessionBar() = snap("session-bar")
-    @Test fun sessionBarMenu() = snap("session-bar-menu", PhoneShellState(menuOpen = true), warnings = 3, handover = Handover.MenuState.Enabled,
-        restart = com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks."))
+    @Test fun sessionBarMenu() {
+        // ta-6qoy: started 4 s before the dial's fixed clock (an epoch-0 start read 497244:00:00).
+        snap("session-bar-menu", PhoneShellState(menuOpen = true), session = needsYou.copy(startedAt = ExpandedFixtures.Now - 4_000), warnings = 3,
+            handover = Handover.MenuState.Enabled, restart = com.tether.app.protocol.helpers.RestartEngineUi.MenuRow(true, "Stops 2 background tasks."))
+        rule.onNodeWithContentDescription("Session elapsed time 00:00:04").assertExists()
+    }
     @Test fun sessionBarLinkProblem() = snap("session-bar-link-problem", link = LinkReadout.Reconnecting)
     @Test fun noSessionBar() = snap("session-bar-none", session = null, warnings = 3)
 }
