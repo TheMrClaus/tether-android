@@ -34,6 +34,10 @@ class ClassicSettingsPhoneGoldenTest(private val skin: TetherSkin) : SettingsSho
         rule.onNodeWithTag(SettingsPanelTags.LiquidGlass).assertIsOff()
     }
 
+    /** ta-u8et: the fixture code in classic. */
+    @Test fun classicPairingCode() =
+        rule.snapSettings(store, SettingsShot.DevicesCode, skin, "phone", name = "classic-settings-devices-code", style = VisualStyle.Classic)
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
