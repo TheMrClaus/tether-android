@@ -1133,33 +1133,9 @@ fun Composer(
                     .padding(start = deck.start, top = deck.top, end = deck.end, bottom = deck.bottom),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (hasApproval || hasQuestion) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        // `.chat-waiting`: icon and words in --warning at 620, flush with the well (globals.css:6198-6205, :8929, :10665).
-                        if (hasApproval) {
-                            Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
-                            Text(
-                                "Waiting for your approval before the turn can continue.",
-                                color = t.warning,
-                                fontFamily = Manrope,
-                                fontWeight = FontWeight(620),
-                                fontSize = 12.8.sp,
-                            )
-                        } else {
-                            Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
-                            Text(
-                                "Answer the agent's question above to continue.",
-                                color = t.warning,
-                                fontFamily = Manrope,
-                                fontWeight = FontWeight(620),
-                                fontSize = 12.8.sp,
-                            )
-                        }
-                    }
-                }
+                // chat-view.tsx:4818-4823: two separate lines, the approval first; both show when both are pending, 8 apart.
+                if (hasApproval) WaitingLine(TetherIcons.TriangleAlert, "Waiting for your approval before the turn can continue.")
+                if (hasQuestion) WaitingLine(TetherIcons.CircleHelp, "Answer the agent's question above to continue.")
 
                 // ta-coik.19 (chat-view.tsx 90fbb9f :3754-3768): the operator never watches an idle-looking
                 // chat while a send is unresolved.
@@ -1603,6 +1579,16 @@ private fun ComposerToolbar(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
+    }
+}
+
+/** `.chat-waiting`: icon and words in --warning at 620, flush with the well (globals.css:6198-6205, :8929, :10665). */
+@Composable
+private fun WaitingLine(icon: androidx.compose.ui.graphics.vector.ImageVector, words: String) {
+    val t = LocalTetherTokens.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
+        Text(words, color = t.warning, fontFamily = Manrope, fontWeight = FontWeight(620), fontSize = 12.8.sp)
     }
 }
 

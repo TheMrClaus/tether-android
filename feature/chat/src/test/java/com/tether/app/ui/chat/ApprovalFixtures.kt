@@ -211,6 +211,21 @@ object ApprovalFixtures {
         ChatFixtures.fold(*prompt("t1", "Set up the new service.", "Two choices before I scaffold it.").toTypedArray(), *askEvents().toTypedArray())
     }
 
+    /** ta-pgcy: an approval and a question pending in the same turn (parallel tool calls). */
+    val writeAndQuestion: ChatFixtures.Folded by lazy {
+        ChatFixtures.fold(
+            *prompt("t1", "Set up the new service.", "Two choices before I scaffold it.").toTypedArray(),
+            ev("tool_start", "t1", ts = T) {
+                put("toolId", "toolu_w"); put("name", "Write")
+                putJsonObject("input") { put("file_path", "src/version.ts"); put("content", VERSION_FILE) }
+            },
+            approval("t1", "req-w", "toolu_w", "Write") {
+                putJsonObject("input") { put("file_path", "src/version.ts"); put("content", VERSION_FILE) }
+            },
+            *askEvents().toTypedArray(),
+        )
+    }
+
     /** One question pending: no strip, no Back, the header line kept, Skip skips and sends. */
     val questionSingle: ChatFixtures.Folded by lazy {
         ChatFixtures.fold(
