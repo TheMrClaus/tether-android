@@ -654,14 +654,7 @@ fun Modifier.liquidGlassSurface(
 
                     cachedRimBrush = when {
                         rimColor != Color.Unspecified -> SolidColor(rimColor)
-                        focused -> Brush.linearGradient(
-                            0.00f to palette.glassRimBright,
-                            0.25f to palette.glassBorderFocused,
-                            0.75f to palette.glassBorderFocused,
-                            1.00f to palette.glassRimBounce,
-                            start = start,
-                            end = end,
-                        )
+                        focused -> SolidColor(palette.glassBorderFocused)
                         attentionTint -> Brush.linearGradient(
                             0.00f to palette.wait.copy(alpha = 0.72f),
                             0.50f to palette.waitBorder,
@@ -669,29 +662,14 @@ fun Modifier.liquidGlassSurface(
                             start = start,
                             end = end,
                         )
-                        accentTint -> Brush.linearGradient(
-                            0.00f to palette.glassRimBright,
-                            0.20f to palette.accent.copy(alpha = 0.70f),
-                            0.70f to palette.accent.copy(alpha = 0.35f),
-                            1.00f to palette.glassRimPrism,
-                            start = start,
-                            end = end,
-                        )
-                        else -> Brush.linearGradient(
-                            0.00f to palette.glassRimBright,
-                            0.14f to palette.glassRimPrism,
-                            0.36f to palette.glassRimMid,
-                            0.74f to palette.glassRimMidBlue,
-                            1.00f to palette.glassRimBounce,
-                            start = start,
-                            end = end,
-                        )
+                        accentTint -> SolidColor(palette.glassActiveBorder)
+                        else -> SolidColor(palette.glassBorder)
                     }
                     cachedInnerBrush = Brush.linearGradient(
                         0.00f to palette.glassInnerGlint,
                         0.42f to Color.Transparent,
                         0.72f to Color.Transparent,
-                        1.00f to palette.glassCausticBottom,
+                        1.00f to palette.glassRimBottom,
                         start = start,
                         end = end,
                     )

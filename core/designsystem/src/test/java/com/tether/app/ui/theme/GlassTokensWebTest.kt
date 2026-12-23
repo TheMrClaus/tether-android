@@ -24,6 +24,14 @@ class GlassTokensWebTest {
         }
     }
 
+    /** `--glass-meniscus` is exported as the CSS string; the palette's foot colour is its last stop. */
+    @Test fun theMeniscusFootIsTheWebs() {
+        for ((css, palette) in listOf(light to LiquidGlassPalettes.Light, dark to LiquidGlassPalettes.Dark)) {
+            val (r, g, b, a) = Regex("""rgba\((\d+), (\d+), (\d+), ([\d.]+)\) 100%""").find(css.glassMeniscus)!!.destructured
+            assertEquals(Color(r.toInt(), g.toInt(), b.toInt(), Math.round(a.toFloat() * 255f)), palette.glassCausticBottom)
+        }
+    }
+
     @Test fun theRadiiAreTheWebsInBothStyles() {
         for (skin in TetherSkin.entries) for (style in VisualStyle.entries) {
             val css = tokensFor(skin, style).css
