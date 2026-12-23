@@ -315,10 +315,12 @@ internal fun ComposerWell(
 ) {
     val t = LocalTetherTokens.current
     val classic = t.style == VisualStyle.Classic
+    // `--r-md`; in Liquid Glass 22 below 48rem (liquid-glass.css:327, :355-358). Command mode keeps the well's own corner.
+    val corner = if (classic || !metrics.phone) RoundedCornerShape(t.css.rMd) else LiquidGlassShapes.dialog
     val surface = if (command) {
         val ring = if (inputFocused) listOf(com.tether.app.ui.theme.CssShadow(false, 0.dp, 0.dp, 0.dp, 3.dp, t.dangerEdge)) else emptyList()
         Modifier.cssSurface(
-            RoundedCornerShape(if (classic) t.css.rMd else 16.dp),
+            corner,
             t.dangerWash,
             CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.danger else t.dangerEdge),
             ring, // `--well` (transparent in Studio) was retired at tether 887c222
@@ -331,14 +333,14 @@ internal fun ComposerWell(
             softShadow(4.dp, 18.dp, Color(20, 35, 65).copy(alpha = 0.14f), spread = (-8).dp)
         }
         Modifier.cssSurface(
-            RoundedCornerShape(t.css.rMd),
+            corner,
             t.graphite,
             CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.violet else t.lineStrong),
             listOf(shadow),
         )
     } else {
         Modifier.liquidGlassSurface(
-            shape = LiquidGlassShapes.dialog,
+            shape = corner,
             elevated = true,
             borderWidth = COMPOSER_WELL_BORDER,
             refractBackdrop = true,
