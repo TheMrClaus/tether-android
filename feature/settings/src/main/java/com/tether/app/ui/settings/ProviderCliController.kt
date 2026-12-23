@@ -21,8 +21,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private const val PROVIDER_POLL_MS = 1500L
+internal const val LOGIN_GONE = "Sign-in is no longer running."
 
-data class ProviderCliBinding(val controller: ProviderCliController?) {
+internal fun loginActive(status: String?): Boolean =
+    status == "pending-url" || status == "awaiting-code" || status == "awaiting-device"
+
+data class ProviderCliBinding(
+    val controller: ProviderCliController?,
+    /** Where a sign-in link is opened (the phone's browser, the repo's link rule). */
+    val opener: LoginLinkOpener = LoginLinkOpener.None,
+) {
     companion object {
         val None = ProviderCliBinding(null)
     }
@@ -63,21 +71,37 @@ class ProviderCliController(
     val checkingAccountStatus = mutableStateMapOf<String, Boolean>()
     val logins = mutableStateMapOf<String, ProviderCliLoginState>()
 
+    /** The server has no providers API (404): Settings shows the earlier Engines layout instead. */
+    var unsupported: Boolean by mutableStateOf(false)
+        private set
+
     fun load(forceRefresh: Boolean = false) {
-        val target = origin ?: return
-        scope.launch {
-            if (overview == null) loading = true
-            when (val res = source.overview(target, forceRefresh)) {
-                is SecurityResult.Ok -> {
-                    overview = res.value
-                    error = null
-                    ensureInstallPolling(res.value)
-                }
-                else -> error = errorText(res, "Could not load providers.")
-            }
-            loading = false
-        }
+        scope.launch { reload(forceRefresh, clearError = true) }
     }
+
+    private suspend fun reload(forceRefresh: Boolean = false, clearError: Boolean = false) {
+        val target = origin ?: return
+        if (overview == null) {
+            loading = true
+            error = null
+        }
+        when (val res = source.overview(target, forceRefresh)) {
+            is SecurityResult.Ok -> {
+                unsupported = false
+                overview = res.value
+                if (clearError) error = null
+                ensureInstallPolling(res.value)
+            }
+            else -> {
+                if (isAbsent(res)) unsupported = true
+                error = errorText(res, "Could not load providers.")
+            }
+        }
+        loading = false
+    }
+
+    private fun isAbsent(res: SecurityResult<*>): Boolean =
+        (res is SecurityResult.Unavailable && res.code == 404) || (res is SecurityResult.Refused && res.code == 404)
 
     fun checkAll() {
         val target = origin ?: return
@@ -241,34 +265,53 @@ class ProviderCliController(
     fun startLogin(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
         val key = "$provider:$accountId"
+        loginPollJobs.remove(key)?.cancel()
+        logins[key] = ProviderCliLoginState(true, "pending-url", null, null, null, null)
         scope.launch {
-            logins[key] = ProviderCliLoginState(true, "pending-url", null, null, "Starting sign-in…", null)
-            when (val res = source.startLogin(target, provider, accountId, subProvider)) {
-                is SecurityResult.Ok -> {
-                    logins[key] = res.value
-                    startLoginPolling(provider, accountId)
-                }
-                else -> logins[key] = ProviderCliLoginState(false, "error", null, null, null, errorText(res, "Could not start sign-in."))
+            val res = source.startLogin(target, provider, accountId, subProvider)
+            if (key !in logins) return@launch // cancelled meanwhile
+            if (res is SecurityResult.Ok) {
+                applyLogin(provider, accountId, res.value)
+                // A refused start leaves no session on the server: polling it would only answer "idle".
+                if (loginActive(logins[key]?.status)) startLoginPolling(provider, accountId)
+            } else {
+                logins[key] = ProviderCliLoginState(false, "error", null, null, null, errorText(res, "Could not start sign-in."))
             }
         }
     }
 
-    fun submitLoginCode(provider: String, accountId: String, code: String) {
+    /** A status read keeps what an earlier answer carried (web providers-settings.tsx:540-552). */
+    private fun applyLogin(provider: String, accountId: String, incoming: ProviderCliLoginState) {
+        val key = "$provider:$accountId"
+        val cur = logins[key] ?: return
+        logins[key] = if (incoming.status == "idle" && loginActive(cur.status)) {
+            cur.copy(status = "error", error = incoming.error ?: cur.error ?: LOGIN_GONE)
+        } else {
+            incoming.copy(
+                url = incoming.url ?: cur.url,
+                userCode = incoming.userCode ?: cur.userCode,
+                detail = incoming.detail ?: cur.detail,
+                error = incoming.error ?: cur.error,
+            )
+        }
+        if (incoming.status == "success" && cur.status != "success") {
+            scope.launch { reload() }
+            checkAccountStatus(provider, accountId)
+        }
+    }
+
+    fun submitLoginCode(provider: String, accountId: String, code: String, onAccepted: () -> Unit = {}) {
         val target = origin ?: return
         val key = "$provider:$accountId"
+        logins[key]?.let { logins[key] = it.copy(error = null) }
         scope.launch {
-            when (val res = source.submitLoginCode(target, provider, accountId, code)) {
-                is SecurityResult.Ok -> {
-                    if (!res.value.ok) {
-                        val cur = logins[key]
-                        if (cur != null) logins[key] = cur.copy(error = res.value.message ?: "Could not submit code.")
-                    }
-                }
-                else -> {
-                    val cur = logins[key]
-                    if (cur != null) logins[key] = cur.copy(error = errorText(res, "Could not submit code."))
-                }
+            val res = source.submitLoginCode(target, provider, accountId, code)
+            val failure = when {
+                res !is SecurityResult.Ok -> errorText(res, "Could not submit code.")
+                !res.value.ok -> res.value.message ?: "Could not submit code."
+                else -> null
             }
+            if (failure == null) onAccepted() else logins[key]?.let { logins[key] = it.copy(error = failure) }
         }
     }
 
@@ -294,18 +337,10 @@ class ProviderCliController(
         val key = "$provider:$accountId"
         loginPollJobs.remove(key)?.cancel()
         loginPollJobs[key] = scope.launch {
-            while (true) {
+            while (loginActive(logins[key]?.status)) {
                 delay(PROVIDER_POLL_MS)
                 val res = source.pollLogin(target, provider, accountId)
-                if (res is SecurityResult.Ok) {
-                    logins[key] = res.value
-                    if (res.value.status == "success") {
-                        load(false)
-                        checkAccountStatus(provider, accountId)
-                        break
-                    }
-                    if (res.value.status == "error" || res.value.status == "idle") break
-                }
+                if (res is SecurityResult.Ok) applyLogin(provider, accountId, res.value)
             }
             loginPollJobs.remove(key)
         }

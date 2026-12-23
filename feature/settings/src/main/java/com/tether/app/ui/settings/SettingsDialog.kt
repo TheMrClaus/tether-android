@@ -278,7 +278,7 @@ fun SettingsScreen(
     val providerCliVm = androidx.lifecycle.viewmodel.compose.viewModel(key = PROVIDER_CLI_VIEW_MODEL_KEY) {
         ProviderCliViewModel(client.providerCli, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
     }
-    val providerCliBinding = ProviderCliBinding(providerCliVm.controller)
+    val providerCliBinding = ProviderCliBinding(providerCliVm.controller, opener = loginOpener)
     // v171: the named browser profiles block, asked over the main socket; a fresh one per open Settings and per server.
     val profilesScope = androidx.compose.runtime.rememberCoroutineScope()
     val profilesController = remember(client, origin) { BrowserProfilesController({ client.browserProfiles(it) }, profilesScope) }
@@ -396,6 +396,10 @@ fun SettingsFrame(
     serverUrl: StateFlow<String?> = NoServerUrl,
 ) {
     val t = LocalTetherTokens.current
+    // Asked on every open, so a server without the providers API gets the earlier Engines layout back.
+    val offeredProviders = providerCli.controller
+    LaunchedEffect(offeredProviders) { offeredProviders?.load(false) }
+    val providersInUse = if (offeredProviders?.unsupported == true) ProviderCliBinding.None else providerCli
     val stored = remember(prefs, serverUrl) { prefs.preferencesFor(serverUrl) }
     val live by stored.collectAsStateWithLifecycle(initialValue = initialPreferences)
     // settings-dialog.tsx:1935: the draft starts as the stored preferences (read once, so a value
@@ -481,7 +485,7 @@ fun SettingsFrame(
             }
                 ?: RuntimeDeskEntities.Credentials
             val entities = when (route.destination) {
-                RuntimeDeskDestinations.Engines -> if (providerCli.controller != null) emptyList() else engineEntities
+                RuntimeDeskDestinations.Engines -> if (providersInUse.controller != null) emptyList() else engineEntities
                 RuntimeDeskDestinations.Accounts -> accountEntities
                 else -> emptyList()
             }
@@ -500,7 +504,7 @@ fun SettingsFrame(
                     serverSettings = serverSettings,
                     providers = providers,
                     claudeAccounts = claudeAccounts,
-                    providerCli = providerCli,
+                    providerCli = providersInUse,
                     accountHost = accountHost,
                     accountProjection = accountProjection,
                     engineEntity = if (route.destination == RuntimeDeskDestinations.Engines) route.entity ?: lastEngineEntity else lastEngineEntity,

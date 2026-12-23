@@ -180,6 +180,8 @@ interface ProviderCliSource {
     companion object {
         const val MAX_BODY_BYTES: Long = 256L * 1024L
         const val CALL_TIMEOUT_MS: Long = 45_000L
+        /** check / update-all / refresh-models answer only when the work is done; a model probe may take 120 s per entry. */
+        const val SLOW_CALL_TIMEOUT_MS: Long = 600_000L
     }
 }
 
@@ -189,7 +191,10 @@ class HttpProviderCli(
     maxBytes: Long = ProviderCliSource.MAX_BODY_BYTES,
     callTimeoutMs: Long = ProviderCliSource.CALL_TIMEOUT_MS,
 ) : ProviderCliSource {
-    private val route = FixedRouteHttp(http, maxBytes, callTimeoutMs)
+    // The server sends no byte until it is done: OkHttp's 10 s read timeout must not apply, the call timeout bounds it.
+    private val patient = http.newBuilder().readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+    private val route = FixedRouteHttp(patient, maxBytes, callTimeoutMs)
+    private val slowRoute = FixedRouteHttp(patient, maxBytes, maxOf(callTimeoutMs, ProviderCliSource.SLOW_CALL_TIMEOUT_MS))
     private val safeSegment = Regex("^[a-zA-Z0-9._-]+$")
 
     private fun valid(segment: String): Boolean = safeSegment.matches(segment)
@@ -206,7 +211,7 @@ class HttpProviderCli(
 
     override suspend fun check(origin: String, provider: String?): SecurityResult<ProviderCliOverview> {
         val body = buildJsonObject { if (provider != null) put("provider", provider) }
-        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/check", body, null, ProviderCliJson::overview)
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/check", body, null, ProviderCliJson::overview, via = slowRoute)
     }
 
     override suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck> {
@@ -223,11 +228,12 @@ class HttpProviderCli(
             body = buildJsonObject {},
             query = null,
             parse = { o -> (o["overview"] as? JsonObject)?.let(ProviderCliJson::overview) },
+            via = slowRoute,
         )
 
     override suspend fun refreshModels(origin: String, provider: String?): SecurityResult<ProviderCliOverview> {
         val body = buildJsonObject { if (provider != null) put("provider", provider) }
-        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/refresh-models", body, null, ProviderCliJson::overview)
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/refresh-models", body, null, ProviderCliJson::overview, via = slowRoute)
     }
 
     override suspend fun addAccount(
@@ -302,8 +308,9 @@ class HttpProviderCli(
         query: Pair<String, String>?,
         parse: (JsonObject) -> T?,
         also: Set<Int> = emptySet(),
+        via: FixedRouteHttp = route,
     ): SecurityResult<T> =
-        when (val out = route.call(authority(), origin, method, path, body, query)) {
+        when (val out = via.call(authority(), origin, method, path, body, query)) {
             FixedRouteHttp.Outcome.SignedOut -> SecurityResult.SignedOut()
             FixedRouteHttp.Outcome.LocalNetworkBlocked -> SecurityResult.LocalNetworkBlocked
             is FixedRouteHttp.Outcome.OtherOrigin -> SecurityResult.NotSent(out.origin)

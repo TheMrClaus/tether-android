@@ -53,9 +53,12 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 
+internal const val LOGIN_STARTING = "Starting sign-in flow…"
+
 object ProviderCliTags {
     const val List = "providers-settings-list"
     const val Search = "providers-search"
+    const val Retry = "providers-retry"
     const val CheckAll = "providers-check-all"
     const val UpdateAll = "providers-update-all"
     const val RefreshModels = "providers-refresh-models"
@@ -94,8 +97,6 @@ internal fun ProvidersSettingsSection(
     narrow: Boolean,
 ) {
     val controller = binding.controller
-    LaunchedEffect(controller) { controller?.load(false) }
-
     if (controller == null) {
         SettingsSection(
             title = "Providers",
@@ -230,6 +231,19 @@ private fun ProvidersListView(
             return
         }
 
+        if (overview == null) {
+            // Nothing was read: no "0 of 0 detected", only the error above and a way to ask again.
+            TetherKey(
+                onClick = { controller.load(false) },
+                classes = KeyClasses.ButtonSecondary,
+                label = "Retry",
+                icon = TetherIcons.RefreshCw,
+                modifier = Modifier.testTag(ProviderCliTags.Retry),
+            )
+            AdvancedLinks(onSelectUtility)
+            return
+        }
+
         // Installed group
         CompactGroupSection(
             title = "Installed",
@@ -279,27 +293,31 @@ private fun ProvidersListView(
             }
         }
 
-        // Advanced configuration links
-        CompactGroupSection(title = "Advanced configuration") {
-            UtilityNavRow(
-                title = "Custom profiles & ACP agents",
-                subtitle = "Alternate homes, commands, env overrides, and models",
-                onClick = { onSelectUtility(RuntimeDeskEntities.CustomProfiles) },
-                showDivider = true,
-            )
-            UtilityNavRow(
-                title = "Host config",
-                subtitle = "Share existing CLI configuration from this host",
-                onClick = { onSelectUtility(RuntimeDeskEntities.HostConfig) },
-                showDivider = true,
-            )
-            UtilityNavRow(
-                title = "Claude CLI version pinning",
-                subtitle = "Choose Auto, Bundled, or a specific Claude binary",
-                onClick = { onSelectUtility(RuntimeDeskEntities.ClaudeCli) },
-                showDivider = false,
-            )
-        }
+        AdvancedLinks(onSelectUtility)
+    }
+}
+
+@Composable
+private fun AdvancedLinks(onSelectUtility: (String) -> Unit) {
+    CompactGroupSection(title = "Advanced configuration") {
+        UtilityNavRow(
+            title = "Custom profiles & ACP agents",
+            subtitle = "Alternate homes, commands, env overrides, and models",
+            onClick = { onSelectUtility(RuntimeDeskEntities.CustomProfiles) },
+            showDivider = true,
+        )
+        UtilityNavRow(
+            title = "Host config",
+            subtitle = "Share existing CLI configuration from this host",
+            onClick = { onSelectUtility(RuntimeDeskEntities.HostConfig) },
+            showDivider = true,
+        )
+        UtilityNavRow(
+            title = "Claude CLI version pinning",
+            subtitle = "Choose Auto, Bundled, or a specific Claude binary",
+            onClick = { onSelectUtility(RuntimeDeskEntities.ClaudeCli) },
+            showDivider = false,
+        )
     }
 }
 
@@ -956,6 +974,7 @@ private fun ProviderAccountItem(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (login.status == "pending-url") Text(LOGIN_STARTING, color = t.muted, style = settingsText(type.ui, 12f, 400))
                     login.detail?.let { Text(it, color = t.muted, style = settingsText(type.ui, 12f, 400)) }
                     login.url?.let { url ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
