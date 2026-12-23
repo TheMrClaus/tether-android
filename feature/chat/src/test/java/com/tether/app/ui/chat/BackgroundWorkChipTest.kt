@@ -266,9 +266,9 @@ class BackgroundWorkChipTest {
         }
     }
 
-    @Test fun theSideChatHasNone() {
+    @Test fun theSideChatShowsTheChipToo() {
         rule.hostComposerLook(ComposerFixtures.idle, glass, light, width = 416.dp, work = runningWork, sideChat = SideChatEnv("release-notes", "side", 1L, "t1", 0L))
-        assertEquals("line to chip", 0 to 0, rule.entries())
+        assertEquals("line to chip", 0 to 1, rule.entries())
     }
 }
 

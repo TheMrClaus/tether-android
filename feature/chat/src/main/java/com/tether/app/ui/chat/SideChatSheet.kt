@@ -360,6 +360,9 @@ fun SideChatHost(
     activeSession: AgentSession?,
     settingsOpen: Boolean,
     modifier: Modifier = Modifier,
+    /** ta-b118: the main chat's own background-work press and state, for the side composer's chip and line. */
+    telemetryOpen: Boolean = false,
+    onOpenBackgroundBand: () -> Unit = {},
 ) {
     val ui by vm.sideChat.state.collectAsStateWithLifecycle()
     val reply by vm.sideChat.reply.collectAsStateWithLifecycle()
@@ -381,6 +384,8 @@ fun SideChatHost(
         else -> SideChatBody.Starting
     }
     val name = activeSession.name?.takeIf { it.isNotBlank() } ?: "this session"
+    val trees by vm.client.projectionTrees.collectAsStateWithLifecycle()
+    val mainWork = rememberBackgroundWork(vm, activeSession, trees[activeSession.id])
     // dashboard.tsx key={sideChat.sourceId}: another source is another panel.
     androidx.compose.runtime.key(current.sourceId) {
         SideChatSheet(
@@ -392,7 +397,9 @@ fun SideChatHost(
             modifier = modifier.fillMaxSize().padding(top = 2.dp),
         ) {
             if (side != null) {
-                SideChatChat(vm, prefs, workspaceRoot, side, projections[side.id], current.seed.chip, current.seed.seq, name)
+                CompositionLocalProvider(LocalSideMainWork provides mainWork) {
+                    SideChatChat(vm, prefs, workspaceRoot, side, projections[side.id], current.seed.chip, current.seed.seq, name, telemetryOpen, onOpenBackgroundBand)
+                }
             }
         }
     }
@@ -408,6 +415,8 @@ private fun SideChatChat(
     chip: ReplyChip,
     seq: Long,
     sourceName: String,
+    telemetryOpen: Boolean,
+    onOpenBackgroundBand: () -> Unit,
 ) {
     // The side ChatView mounts: attach it as the web does (use-tether.ts :1568 / chat-view.tsx :1875).
     LaunchedEffect(side.id) { vm.client.attachMounted(side.id) }
@@ -429,6 +438,8 @@ private fun SideChatChat(
                 prefs = prefs,
                 modifier = Modifier.fillMaxSize(),
                 showWorkspaceHeader = false,
+                telemetryOpen = telemetryOpen,
+                onOpenBackgroundBand = onOpenBackgroundBand,
             )
         }
     }

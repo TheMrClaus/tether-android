@@ -1192,7 +1192,7 @@ fun Composer(
                     // chat-view.tsx:4970: the wide chip has no footer here; it sits directly on the notice (the web's shell is a plain
                     // block, neither has a vertical margin), with the long words (no container).
                     Column {
-                        if (sideChat == null) BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
+                        BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
                         HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
                     }
                 } else if (session?.readOnly == true) {
@@ -1372,7 +1372,7 @@ fun Composer(
                         metrics = metrics,
                         width = toolbarWidth,
                         // chat-view.tsx:5833: from 48rem the background-work entry is a chip in the footer, before the end group.
-                        chip = if (session != null && sideChat == null && showsBackgroundWorkChip(backgroundWork)) {
+                        chip = if (session != null && showsBackgroundWorkChip(backgroundWork)) {
                             { BackgroundWorkChip(backgroundWork, telemetryOpen, toolbarWidth, onOpenBackgroundBand) }
                         } else {
                             null
