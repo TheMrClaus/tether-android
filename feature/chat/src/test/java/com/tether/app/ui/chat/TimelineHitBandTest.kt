@@ -106,10 +106,8 @@ class TimelineHitBandTest {
             .first { it.right > railBounds.left + px(10f) && maxOf(it.top, well.top) + px(12f) < minOf(it.bottom, bandTop) }
         val at = Offset(railBounds.left + px(6f), maxOf(text.top, well.top) + px(8f))
         rule.onNodeWithTag(WellTag).performTouchInput { longClick(at - Offset(well.left, well.top)) }
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(600)
-        rule.waitForIdle()
-        assertTrue("a selection opened its toolbar", spy.shown != null)
+        // The toolbar opens after work off the test clock.
+        rule.waitUntil("a selection opened its toolbar", 20_000) { spy.shown != null }
         assertFalse(bubbleShown())
     }
 
