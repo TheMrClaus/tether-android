@@ -1002,9 +1002,17 @@ private fun TranscriptOverComposer(
     composer: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val t = LocalTetherTokens.current
+    val canvas = when {
+        // The side chat's panel is `--bg-panel` in both themes, and its chat is transparent over it (globals.css:11715).
+        LocalSideChat.current != null -> t.css.bgPanel
+        // The web's stage is the same canvas with no conversation in it (empty, connecting, not downloaded, a sub-agent's tab).
+        wellColor == androidx.compose.ui.graphics.Color.Unspecified -> chatWellColor(t)
+        else -> wellColor
+    }
     androidx.compose.ui.layout.Layout(
         content = {
-            if (wellColor != androidx.compose.ui.graphics.Color.Unspecified) Box(Modifier.layoutId(RegionSlot.Well).background(wellColor))
+            Box(Modifier.layoutId(RegionSlot.Well).background(canvas))
             Box(Modifier.layoutId(RegionSlot.Transcript)) { transcript() }
             Box(Modifier.layoutId(RegionSlot.Composer)) { composer() }
         },

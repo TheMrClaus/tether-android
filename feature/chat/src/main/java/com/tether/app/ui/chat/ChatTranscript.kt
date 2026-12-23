@@ -715,9 +715,9 @@ internal fun hostRows(items: List<ChatItem>): HostRows {
 /** ta-coik.33: what the follow mode watches of the layout: the viewport, and the newest row when it is on screen. */
 private data class LastRowLayout(val viewport: androidx.compose.ui.unit.IntSize, val index: Int?, val size: Int?)
 
-/** The transcript well: `--mineral-deep` (`:root .chat-frame`), Studio's `--graphite` (studio.css:369). */
+/** The transcript's canvas: `--ti-transcript` (studio.css:449, :466; light `--bg-panel`, dark `--bg-canvas`). */
 internal fun chatWellColor(t: TetherTokens): androidx.compose.ui.graphics.Color =
-    t.graphite
+    t.css.tiTranscript
 
 private fun ChatItem.contentType(): String = when (this) {
     is ChatItem.Block -> block.kind
