@@ -60,6 +60,8 @@ class SessionSidebarTest {
         assertTrue(SessionSidebar.hasUnseenWork(row("u", unread = true)))
         assertTrue(SessionSidebar.hasUnseenWork(row("d", digest = JsObj.of("turns" to com.tether.app.protocol.tree.js(2)))))
         assertFalse(SessionSidebar.hasUnseenWork(row("n")))
+        val counted = JsObj.of("key" to com.tether.app.protocol.tree.js("t"), "unseenTurns" to com.tether.app.protocol.tree.js(2))
+        assertTrue("a server count alone is unseen work", SessionSidebar.hasUnseenWork(counted))
         assertFalse(SessionSidebar.hasUnseenWork(row("f", unread = false, digest = JsNull)))
     }
 
