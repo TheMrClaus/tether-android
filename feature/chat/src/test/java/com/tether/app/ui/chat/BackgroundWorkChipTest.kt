@@ -288,7 +288,8 @@ class BackgroundWorkChipFontScaleTest {
         val d = rule.density.density
         assertTrue("clear of Send by the 8dp gap", chip.right <= send.left - 8 * d + 0.5f)
         val well = rule.onNodeWithTag(CHAT_COMPOSER_WELL_TAG).fetchSemanticsNode().boundsInRoot
-        assertEquals("Send still ends at the toolbar's right edge", well.right - 10.4f * d, send.right, 1f)
+        // 0.65rem padding inside the well's 1px border (metrics.json `send` / `well`: 11.39).
+        assertEquals("Send still ends at the toolbar's right edge", well.right - 11.4f * d, send.right, 1f)
     }
 }
 

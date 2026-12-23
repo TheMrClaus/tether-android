@@ -344,9 +344,9 @@ internal fun ComposerWell(
             .fillMaxWidth()
             .testTag(CHAT_COMPOSER_WELL_TAG)
             .then(surface)
-            // ta-ttud: the web's border takes room (border-box): the first row starts under it, the last ends above it. The surface only
-            // draws it. The sides are not reserved: ComposerFooterFitTest pins the keys 0.65rem inside the well.
-            .padding(vertical = COMPOSER_WELL_BORDER),
+            // ta-ttud: the web's border takes room (border-box) on all four sides: the rows start 1dp inside the well, so Send ends
+            // 11.4 inside it (0.65rem + 1; metrics.json `send` / `well`). The surface only draws it.
+            .padding(COMPOSER_WELL_BORDER),
     ) { content() }
 }
 
