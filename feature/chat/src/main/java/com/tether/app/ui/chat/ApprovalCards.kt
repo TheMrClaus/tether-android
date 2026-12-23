@@ -781,7 +781,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
  * breaks when the next child does not fit, and only then the line's spare width is shared equally between its children.
  */
 @Composable
-private fun GrowRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
+internal fun GrowRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
         val g = gap.roundToPx()
         val limit = constraints.maxWidth

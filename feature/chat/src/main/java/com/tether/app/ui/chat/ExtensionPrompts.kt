@@ -240,7 +240,7 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
                 sent && consent.isUnconfirmed(prompt.requestId, fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
                 sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
+            val keys: @Composable () -> Unit = {
                 TetherKey(
                     onClick = { if (armed) consent.onApproval(prompt.requestId, fp, null, "allow", null) },
                     classes = KeyClasses.ApprovalAllow,
@@ -259,6 +259,13 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
                     minHeight = 48.dp,
                     modifier = Modifier.refuseObscuredTouches(blocked).clearsReviewRing().testTag("extension-deny"),
                 )
+            }
+            // The web's `flex: 1 1 auto`: on a phone the two keys share the row's width, as the turn's approval card does.
+            val row = Modifier.fillMaxWidth()
+            if (currentLayoutClass() == TetherLayoutClass.Phone) {
+                GrowRow(t.css.spaceSm, row, keys)
+            } else {
+                FlowRow(row, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) { keys() }
             }
         }
     }

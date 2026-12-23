@@ -58,6 +58,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -280,7 +283,15 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (proposal.pickOne) "New session · Pick one" else "New session", color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                // studio.css `.proposal-pick`: the words that carry the choice are heavier than the rest of the head.
+                val head = buildAnnotatedString {
+                    append("New session")
+                    if (proposal.pickOne) {
+                        append(" · ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pick one") }
+                    }
+                }
+                Text(head, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 ProposalStatus(view)
             }
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (state == ProposalState.Started && proposal.startedSessionId != null) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

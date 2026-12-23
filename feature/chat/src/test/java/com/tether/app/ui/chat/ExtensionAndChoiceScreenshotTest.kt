@@ -35,7 +35,16 @@ private fun ComposeContentTestRule.snapAnd(shot: AndShot, skin: TetherSkin, size
         ev("user_message_accepted", "t1") { put("text", "How should we split the parser?") },
         card("p1", "Split by stage"),
         card("p2", "Split by language"),
-        *(if (shot == AndShot.Closed) arrayOf(evNullTurn("session_proposal_updated") { put("proposalId", "p2"); put("state", "expired"); put("closedBy", "started") }) else emptyArray()),
+        *(
+            if (shot == AndShot.Closed) {
+                arrayOf(
+                    evNullTurn("session_proposal_updated") { put("proposalId", "p1"); put("state", "started"); put("startedSessionId", "s9"); put("startedSessionName", "Split by stage") },
+                    evNullTurn("session_proposal_updated") { put("proposalId", "p2"); put("state", "expired"); put("closedBy", "started") },
+                )
+            } else {
+                emptyArray()
+            }
+            ),
     )
     setContent {
         ChatHost(skin, 640.dp) {
