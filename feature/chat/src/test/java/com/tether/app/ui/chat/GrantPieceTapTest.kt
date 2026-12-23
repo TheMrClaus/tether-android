@@ -5,6 +5,9 @@ import android.view.MotionEvent
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,6 +23,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -117,6 +121,20 @@ class GrantPieceTapTest {
         show(longWrite = true)
         tapPiece()
         assertEquals("the long write alone is off", emptySet<Int>() to setOf(1), off())
+    }
+
+    /** ta-nm8u/ta-hkix: the tap is for a finger only; the row is the one checkbox, a piece is no control of its own. */
+    @Test fun aLaterPieceCarriesNoRoleAndNoClickAction() {
+        show()
+        rule.onNodeWithTag("chat-transcript").performScrollToNode(hasTestTag("grant-confirm"))
+        rule.waitForIdle()
+        val pieces = rule.onAllNodesWithTag("grant-path-piece", useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("a later piece is drawn", pieces.isNotEmpty())
+        for (piece in pieces) {
+            assertNull("role", piece.config.getOrNull(SemanticsProperties.Role))
+            assertNull("click action", piece.config.getOrNull(SemanticsActions.OnClick))
+            assertNull("toggle state", piece.config.getOrNull(SemanticsProperties.ToggleableState))
+        }
     }
 
     @Test fun aCoveredTouchOnAPieceIsRefusedAndExplained() {
