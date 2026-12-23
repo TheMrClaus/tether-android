@@ -525,8 +525,10 @@ fun SettingsFrame(
                 providersInUse.controller != null && route.destination == RuntimeDeskDestinations.Engines &&
                     route.level == RuntimeDeskLevel.Detail
             }?.let { id ->
-                val title = engineEntities.firstOrNull { it.id == id }?.label
-                title?.let { RuntimeDeskDrill(it, "Providers") }
+                // The server's name for a provider, else the utility page's own.
+                val title = providersInUse.controller?.overview?.providers?.firstOrNull { it.id == id }?.label
+                    ?: engineEntities.firstOrNull { it.id == id }?.label ?: id
+                RuntimeDeskDrill(com.tether.app.ui.text.SafeText.line(title), "Providers")
             }
             RuntimeDeskScaffold(
                 drill = drill,

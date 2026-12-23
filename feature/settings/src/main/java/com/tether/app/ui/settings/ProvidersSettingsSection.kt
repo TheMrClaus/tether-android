@@ -1,5 +1,12 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.tether.app.ui.settings
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.tether.app.client.ServerSetting
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -73,6 +80,8 @@ object ProviderCliTags {
     const val List = "providers-settings-list"
     const val Search = "providers-search"
     const val Retry = "providers-retry"
+    const val CancelLogin = "provider-login-cancel"
+    const val Runtime = "provider-runtime"
     const val Enabled = "provider-enabled"
     const val AccountError = "provider-account-error"
     const val OpenLink = "provider-login-open"
@@ -83,6 +92,7 @@ object ProviderCliTags {
     const val RefreshModels = "providers-refresh-models"
     fun row(id: String) = "provider-row:$id"
     fun badge(id: String) = "provider-badge:$id"
+    fun name(id: String) = "provider-name:$id"
     fun detail(id: String) = "provider-detail:$id"
     fun install(id: String) = "provider-install:$id"
     fun update(id: String) = "provider-update:$id"
@@ -175,7 +185,7 @@ private fun ProvidersListView(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    var query by remember { mutableStateOf("") }
+    val query = controller.query
     val overview = controller.overview
     val providers = overview?.providers.orEmpty()
     val needle = query.trim().lowercase()
@@ -215,16 +225,16 @@ private fun ProvidersListView(
         // Compact search input
         CompactSearchField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = { controller.query = it },
             placeholder = "Search providers",
             modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.Search),
         )
 
         // Compact action row (Update all, Check updates, Refresh models)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (updatableCount > 0) {
                 TetherKey(
@@ -366,6 +376,23 @@ private fun ProviderCompactRow(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    // Narrow window or large text: the badge and key go under the name, which would otherwise get no width.
+    val stacked = windowWidthDp() < 600 || LocalDensity.current.fontScale > 1.3f
+    val trailing: @Composable () -> Unit = {
+        ProviderStatusBadge(entry)
+        if (onQuickAction != null && quickActionLabel != null) {
+            TetherKey(
+                onClick = onQuickAction,
+                enabled = quickActionEnabled,
+                classes = if (entry.installed) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
+                label = quickActionLabel,
+                contentDescription = "$quickActionLabel ${SafeText.line(entry.label)}",
+                modifier = Modifier.testTag(
+                    if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id),
+                ),
+            )
+        }
+    }
     val summary = remember(entry) {
         if (entry.installed) {
             buildList {
@@ -396,6 +423,7 @@ private fun ProviderCompactRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     entry.label,
+                    modifier = Modifier.testTag(ProviderCliTags.name(entry.id)),
                     color = t.white,
                     style = settingsText(type.ui, 14f, 650),
                     maxLines = 1,
@@ -408,19 +436,15 @@ private fun ProviderCompactRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (stacked) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) { trailing() }
+                }
             }
-            ProviderStatusBadge(entry)
-            if (onQuickAction != null && quickActionLabel != null) {
-                TetherKey(
-                    onClick = onQuickAction,
-                    enabled = quickActionEnabled,
-                    classes = if (entry.installed) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
-                    label = quickActionLabel,
-                    modifier = Modifier.testTag(
-                        if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id),
-                    ),
-                )
-            }
+            if (!stacked) trailing()
             Icon(
                 TetherIcons.ChevronRight,
                 contentDescription = null,
@@ -614,9 +638,10 @@ private fun ProviderDetailView(
                     style = settingsText(type.mono, 11.5f, 400, lineHeight = 1.45f),
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (!entry.installed) {
                         TetherKey(
@@ -688,7 +713,7 @@ private fun ProviderDetailView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Accounts", color = t.white, style = settingsText(type.ui, 13.5f, 700))
+            Text("Accounts", color = t.white, style = settingsText(type.ui, 13.5f, 700), modifier = Modifier.semantics { heading() })
             if (entry.id != "claude" || entry.supportsApiKey) {
                 TetherKey(
                     onClick = { form.adding = !form.adding },
@@ -868,7 +893,9 @@ private fun ProviderDetailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable { form.runtimeExpanded = !form.runtimeExpanded }
+                        .clickable(role = Role.Button) { form.runtimeExpanded = !form.runtimeExpanded }
+                        .semantics { stateDescription = if (form.runtimeExpanded) "Expanded" else "Collapsed" }
+                        .testTag(ProviderCliTags.Runtime)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -944,9 +971,10 @@ private fun ProviderAccountItem(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (entry.supportsOAuth && account.authKind != "api-key") {
                     TetherKey(
@@ -1023,7 +1051,7 @@ private fun ProviderAccountItem(
                         // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
                         val link = remember(url) { ClaudeLoginLink.parse(url) }
                         var unopened by remember(url) { mutableStateOf(false) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (link != null) {
                                 TetherKey(
                                     onClick = { unopened = !opener.open(link) },
@@ -1034,7 +1062,7 @@ private fun ProviderAccountItem(
                                 )
                             }
                             TetherKey(onClick = { onCopy(url) }, classes = KeyClasses.ButtonSecondary, label = "Copy link", icon = TetherIcons.Copy)
-                            TetherKey(onClick = onCancelLogin, classes = KeyClasses.ButtonSecondary, label = "Cancel", icon = TetherIcons.X)
+                            TetherKey(onClick = onCancelLogin, classes = KeyClasses.ButtonSecondary, label = "Cancel", icon = TetherIcons.X, modifier = Modifier.testTag(ProviderCliTags.CancelLogin))
                         }
                         when {
                             link == null -> Text(ClaudeAccountsCopy.LINK_REFUSED, color = t.danger, style = settingsText(type.ui, 12f, 500))
@@ -1105,7 +1133,7 @@ private fun CompactGroupSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, color = t.white, style = settingsText(type.ui, 13f, 700))
+            Text(title, color = t.white, style = settingsText(type.ui, 13f, 700), modifier = Modifier.semantics { heading() })
             if (trailing != null) {
                 Text(trailing, color = t.muted, style = settingsText(type.ui, 11.5f, 500))
             }
@@ -1189,7 +1217,7 @@ private fun CompactSearchField(
                 singleLine = true,
                 textStyle = settingsText(type.ui, 14f, 400).copy(color = t.ink),
                 cursorBrush = SolidColor(t.accent),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
             )
         }
     }

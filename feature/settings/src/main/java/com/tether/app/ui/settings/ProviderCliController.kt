@@ -111,6 +111,9 @@ class ProviderCliController(
     var unsupported: Boolean by mutableStateOf(false)
         private set
 
+    /** The list's search text: kept while a provider is open (the web keeps it). */
+    var query: String by mutableStateOf("")
+
     private var openForm: ProviderCliForm? = null
 
     /** The open provider's form; another provider starts clean (web providers-settings.tsx:300-312). */
