@@ -131,7 +131,10 @@ class BackgroundWorkChipLookTest(private val style: VisualStyle, private val ski
         val px = rule.onNodeWithTag(ComposerTag).captureToImage().toPixelMap()
         assertEquals("the left edge is --line-strong", edge.toArgb(), px[chip.left.toInt() + 1, chip.center.y.toInt()].toArgb())
         // No fill: just inside the edge is the well itself, as just outside it on the same line.
-        assertEquals("no fill", px[chip.left.toInt() - 4, chip.center.y.toInt()].toArgb(), px[chip.left.toInt() + 6, chip.center.y.toInt()].toArgb())
+        // The glass well is a gradient: two pixels 10 apart may differ by one 8-bit step.
+        val beside = px[chip.left.toInt() - 4, chip.center.y.toInt()].toArgb()
+        val inside = px[chip.left.toInt() + 6, chip.center.y.toInt()].toArgb()
+        for (shift in listOf(16, 8, 0)) assertEquals("no fill", ((beside ushr shift) and 0xFF).toFloat(), ((inside ushr shift) and 0xFF).toFloat(), 1f)
     }
 
     @Test fun running() = check(runningWork, "2 running in background")
