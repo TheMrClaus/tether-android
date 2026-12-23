@@ -1,5 +1,10 @@
 package com.tether.app.ui.settings
 
+import kotlinx.coroutines.awaitCancellation
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.ExperimentalComposeUiApi
+import android.view.inputmethod.EditorInfo
+import android.text.InputType
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -149,6 +154,7 @@ class ProvidersLoginControllerTest {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h800dp-mdpi")
 class ProvidersSettingsSectionTest {
@@ -159,18 +165,25 @@ class ProvidersSettingsSectionTest {
     private var shown by mutableStateOf(true)
     private var server by mutableStateOf(ServerSettingsBinding.None)
     private val opened = mutableListOf<ClaudeLoginLink>()
+    /** What the focused field asked of the keyboard. */
+    @Volatile private var editor: EditorInfo? = null
 
     private fun show(source: ProviderCliSource, provider: String? = "codex", protocol: Int? = 194): ProviderCliController {
         val c = controllerFor(source)
         binding = ProviderCliBinding(c, { opened += it; true }, protocol)
         selected = provider
         rule.setContent {
+            InterceptPlatformTextInput({ request, _ ->
+                editor = EditorInfo().also { request.createInputConnection(it) }
+                awaitCancellation()
+            }) {
             TetherTheme(ThemeMode.Light, VisualStyle.LiquidGlass) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (shown) {
                         ProvidersSettingsSection(binding, selected, {}, {}, {}, server, ClaudeAccountsBinding.None, narrow = true)
                     }
                 }
+            }
             }
         }
         rule.waitForIdle()
@@ -262,6 +275,12 @@ class ProvidersSettingsSectionTest {
         rule.onNode(androidx.compose.ui.test.hasText("API key") and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
         rule.onNode(hasContentDescription("API key") and androidx.compose.ui.test.hasSetTextAction())
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            .performScrollTo().performClick()
+        rule.waitForIdle()
+        // The keyboard is told it is a password, so it neither suggests nor learns the key.
+        val type = editor!!.inputType
+        assertEquals(InputType.TYPE_TEXT_VARIATION_PASSWORD, type and InputType.TYPE_MASK_VARIATION)
+        assertEquals(0, type and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
         assertEquals(1, countNamed("Account name"))
     }
 
