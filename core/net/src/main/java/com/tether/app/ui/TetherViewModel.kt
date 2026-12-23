@@ -970,13 +970,21 @@ class TetherViewModel(
 
     /**
      * ta-nrgn (dashboard.tsx:526 `coldLinkSessionIdRef`): the session the launching link names. Only the
-     * boot link sets it, never a later link or the remembered chat.
+     * boot link sets it, never a later link or the remembered chat. The first open spends it, whichever
+     * session that is (:1471-1472), and it stays spent for this view model: a new tracker (another
+     * server, a new shell) or a recreated activity offering the launch intent again never re-arms it.
      */
     var coldLinkSessionId: String? = null
         private set
+    private var coldLinkSpent = false
 
     fun noteColdLink(sessionId: String) {
-        coldLinkSessionId = sessionId
+        if (!coldLinkSpent) coldLinkSessionId = sessionId
+    }
+
+    fun spendColdLink() {
+        coldLinkSpent = true
+        coldLinkSessionId = null
     }
 
     /**
