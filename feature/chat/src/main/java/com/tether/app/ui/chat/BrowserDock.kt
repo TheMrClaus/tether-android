@@ -81,12 +81,6 @@ class BrowserFullscreen {
 
 val LocalBrowserFullscreen = staticCompositionLocalOf<BrowserFullscreen?> { null }
 
-/**
- * ta-ncrz, use-browser.ts :176-217 (one mount): the open pane's flag, its Full screen and its channel live above the shell switch
- * (MainShell), so crossing the expanded breakpoint (a tablet's rotation) swaps the shell without closing the socket or leaving Full
- * screen. The host asks [channelFor]; the channel is [release]d only when the pane really closes or the session changes, never when
- * a shell's composition goes away. No provider (a bare pane, the shell previews) = each host owns its own channel as before.
- */
 /** ta-i9c3: what the pane itself holds (the typed address, Fit and the size it asked for), kept beside its channel. */
 @Stable
 class BrowserPaneDraft(url: String = "") {
@@ -97,6 +91,12 @@ class BrowserPaneDraft(url: String = "") {
     internal var seenViewport: Triple<Int, Int, Boolean>? = null
 }
 
+/**
+ * ta-ncrz, use-browser.ts :176-217 (one mount): the open pane's flag, its Full screen and its channel live above the shell switch
+ * (MainShell), so crossing the expanded breakpoint (a tablet's rotation) swaps the shell without closing the socket or leaving Full
+ * screen. The host asks [channelFor]; the channel is [release]d only when the pane really closes or the session changes, never when
+ * a shell's composition goes away. No provider (a bare pane, the shell previews) = each host owns its own channel as before.
+ */
 @Stable
 class BrowserPaneSession {
     val control = BrowserPaneControl()
