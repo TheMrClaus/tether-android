@@ -30,6 +30,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -166,6 +167,19 @@ private const val SHOW_AFTER_TOUCH_MS = 300L
 internal const val SELECTION_HANDLE_EXTENT_PX = 100
 
 /**
+ * ta-vcf2: the selection's bounds in [box], or null while none of the selected text is in view. Foundation's handler then hands out
+ * the LAST bounds it had (TextContextMenuToolbarHandlerNode.previousContentBounds) instead of saying so, and those are clipped to
+ * what was still visible, so they read as "in view" for ever. Bounds computed now follow the coordinates they are asked in; the
+ * remembered ones do not: asking in two places ([other] sits off [box]'s origin) tells them apart. [box] is asked last.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private fun selectionBounds(data: TextContextMenuDataProvider, box: LayoutCoordinates, other: LayoutCoordinates): Rect? {
+    val elsewhere = data.contentBounds(other)
+    val here = data.contentBounds(box)
+    return if (elsewhere.topLeft == here.topLeft) null else here
+}
+
+/**
  * The chip, drawn over the transcript's box: 300 ms after the callout shows, below the selection (selection-menu.tsx:155-167), hidden
  * while the selection is out of view; gone the moment the callout ends. [scroll] is any value that changes when the list scrolls (read
  * in the layout phase, so the chip follows without recomposing).
@@ -174,17 +188,20 @@ internal const val SELECTION_HANDLE_EXTENT_PX = 100
 @Composable
 internal fun SelectionAskChipLayer(layer: SelectionAskLayer, ask: SelectionAsk, scroll: () -> Int, modifier: Modifier = Modifier) {
     var box by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var offOrigin by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val active = layer.active
     Box(modifier.fillMaxSize().onGloballyPositioned { box = it }) {
-        if (active != null && box != null && selectionAskText(active.selection.selectedTexts) != null) {
-            key(active) { AskChipPlaced(active, ask, box!!, scroll) }
+        // An empty point 1dp off the box's origin, for [selectionBounds].
+        Box(Modifier.padding(start = 1.dp, top = 1.dp).onGloballyPositioned { offOrigin = it })
+        if (active != null && box != null && offOrigin != null && selectionAskText(active.selection.selectedTexts) != null) {
+            key(active) { AskChipPlaced(active, ask, box!!, offOrigin!!, scroll) }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoordinates, scroll: () -> Int) {
+private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoordinates, offOrigin: LayoutCoordinates, scroll: () -> Int) {
     val reduced = LocalReducedMotion.current
     val fade = remember { Animatable(0f) }
     var ready by remember { mutableStateOf(false) }
@@ -208,8 +225,8 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
                 val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     scroll() // subscribes this placement to the list's scrolling
-                    val r = runCatching { active.data.contentBounds(box) }.getOrNull()
-                    val shown = r != null && (r.width > 0f || r.height > 0f) && r.bottom > 0f && r.top < constraints.maxHeight
+                    val r = runCatching { selectionBounds(active.data, box, offOrigin) }.getOrNull()
+                    val shown = r != null && r.bottom - handles > 0f && r.top < constraints.maxHeight // selection-menu.tsx:142: the TEXT rect
                     if (r != null && shown) {
                         var top = r.bottom.roundToInt() - handles + gap // selection-menu.tsx:148: 28 under the TEXT; contentBounds already ends under the handles
                         if (top + p.height > constraints.maxHeight) top = r.top.roundToInt() - clear - p.height
