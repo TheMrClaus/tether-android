@@ -19,15 +19,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -117,6 +122,16 @@ enum class LinkReadout(val word: String) {
 /** The bar's inline padding (the web's 1rem; Liquid Glass adds its pill's 1px border); the utility menu ends on the same edge. */
 internal fun topbarInset(wide: Boolean, t: TetherTokens): Dp =
     if (!wide) 10.dp else if (t.style == VisualStyle.Classic) 16.dp else 17.dp
+
+/**
+ * What the bar's row and its menu keep clear on each side: the larger of [topbarInset] and what the display cutout or a side navigation
+ * bar covers (topbar.module.css:15 `max(1rem, env(safe-area-inset-left))`). Only the content moves; the bar's fill runs edge to edge.
+ */
+@Composable
+private fun topbarSides(wide: Boolean, t: TetherTokens): WindowInsets {
+    val own = topbarInset(wide, t)
+    return WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets(left = own, right = own)).only(WindowInsetsSides.Horizontal)
+}
 
 /** Why a top-bar control is unavailable (topbar.tsx `fileBrowserDisabledReason` and the app's own gaps). */
 object TopbarReasons {
@@ -299,8 +314,8 @@ fun TetherTopbar(
                         .liquidGlassSurface(shape = LiquidGlassShapes.pill, elevated = true, refractBackdrop = true)
                     else Modifier,
                 )
-                // `padding-inline: 1rem`; narrow `0.625rem`.
-                .padding(horizontal = topbarInset(wide, t)),
+                // `padding-inline: 1rem`; narrow `0.625rem`; more where a cutout reaches further in.
+                .windowInsetsPadding(topbarSides(wide, t)),
             verticalAlignment = Alignment.CenterVertically,
             // `gap: 1rem`; narrow `0.4rem`.
             horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 6.4.dp),
@@ -454,7 +469,8 @@ fun TopbarMenu(
             Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .offset(x = -topbarInset(wide, t), y = topbarHeight(wide) + 6.4.dp)
+                .windowInsetsPadding(topbarSides(wide, t).only(WindowInsetsSides.End))
+                .offset(y = topbarHeight(wide) + 6.4.dp)
                 .widthIn(min = 240.dp, max = (maxWidth - 24.dp).coerceAtLeast(0.dp))
                 .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line), t.css.shadowMenu)
