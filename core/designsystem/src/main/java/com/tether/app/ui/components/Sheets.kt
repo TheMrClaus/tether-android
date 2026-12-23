@@ -55,6 +55,7 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.liquidGlassSurface
 
 /** Which sheet header [TetherSheetSurface] draws: the attach-style one (default) or the session settings sheet's (studio.css:742-747, 1044-1056). */
@@ -145,6 +146,11 @@ fun TetherSheetSurface(
     showDivider: Boolean = true,
     /** R7: the body has no padding (the Model view: rows edge to edge). */
     bodyFlush: Boolean = false,
+    /**
+     * The web's `<dialog>` is in studio.css's dialog family (:796-806: no edge, the literal shadow and backdrop), not an `.attach-sheet`.
+     * Only the classic look tells them apart.
+     */
+    dialogFamily: Boolean = header == SheetHeader.Settings,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -167,6 +173,17 @@ fun TetherSheetSurface(
                     if (panel) {
                         // studio.css:547-550: graphite, shadow-modal, and ONLY a 1px left edge (the others sit on the window's edge).
                         Modifier.cssSurface(shape, t.graphite, shadows = shadows).drawBehind { drawLeftEdge(r.toPx(), edge) }
+                    } else if (t.style == VisualStyle.Classic && dialogFamily) {
+                        Modifier.cssSurface(shape, t.graphite, shadows = StudioDialog.shadows)
+                    } else if (t.style == VisualStyle.Classic) {
+                        // v0.2.40 globals.css:6910, :8416-8425: `border-width: 1px 0 0 0` when docked (an inset top line that follows
+                        // the rounded corners), every edge as a card.
+                        Modifier.cssSurface(
+                            shape,
+                            t.graphite,
+                            if (docked) null else CssBorder(1.dp, edge),
+                            if (docked) shadows + hardShadow(1.dp, edge, inset = true) else shadows,
+                        )
                     } else {
                         Modifier.liquidGlassSurface(
                             shape = shape,
@@ -367,6 +384,11 @@ fun TetherSheet(
     stepMeta: (@Composable () -> Unit)? = null,
     showDivider: Boolean = true,
     bodyFlush: Boolean = false,
+    /**
+     * The web's `<dialog>` is in studio.css's dialog family (:796-806: no edge, the literal shadow and backdrop), not an `.attach-sheet`.
+     * Only the classic look tells them apart.
+     */
+    dialogFamily: Boolean = header == SheetHeader.Settings,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -374,7 +396,7 @@ fun TetherSheet(
     val panel = header == SheetHeader.Step && !docked
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NoWindowDim()
-        ModalScrim(onDismiss, dialogScrim(t), if (docked) Alignment.BottomCenter else if (panel) Alignment.CenterEnd else Alignment.Center) {
+        ModalScrim(onDismiss, if (dialogFamily) dialogScrim(t) else sheetScrim(t), if (docked) Alignment.BottomCenter else if (panel) Alignment.CenterEnd else Alignment.Center) {
             val progress = rememberEnterProgress()
             TetherSheetSurface(
                 title = title,
@@ -392,6 +414,7 @@ fun TetherSheet(
                 stepMeta = stepMeta,
                 showDivider = showDivider,
                 bodyFlush = bodyFlush,
+                dialogFamily = dialogFamily,
                 content = content,
                 modifier = Modifier
                     // ta-6gw: a pointer-only tap swallower, not `clickable` (which merged title, hints and keys into one node).

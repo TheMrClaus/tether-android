@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalReducedMotion
@@ -73,8 +74,22 @@ object StudioDialog {
 /** Studio's dialog width, `min(440px, 100vw - 32px)`. */
 val DEFAULT_DIALOG_WIDTH: Dp = 440.dp
 
-/** The skin's modal backdrop (`--scrim`; Studio's literal). */
-fun dialogScrim(t: TetherTokens): Color = StudioDialog.scrim
+/**
+ * The backdrop of studio.css's dialog family (folder, settings, confirm, schedule, settings sheet, file viewer): its literal
+ * `rgb(16 25 44 / 0.34)`, light and dark (v0.2.40 studio.css:804-806, which outranks globals.css's `--scrim` by load order).
+ */
+fun dialogScrim(@Suppress("UNUSED_PARAMETER") t: TetherTokens): Color = StudioDialog.scrim
+
+/** The backdrop of every other sheet and overlay (attach, step, draft, fork, search): classic draws the web's `--scrim`. */
+fun sheetScrim(t: TetherTokens): Color = if (t.style == VisualStyle.Classic) t.scrim else StudioDialog.scrim
+
+/** A dialog's case: classic = v0.2.40 studio.css:796-803 (graphite, 16px, no border, the literal shadow), else the glass overlay. */
+private fun Modifier.dialogCase(t: TetherTokens): Modifier =
+    if (t.style == VisualStyle.Classic) {
+        cssSurface(RoundedCornerShape(StudioDialog.radius), t.graphite, shadows = StudioDialog.shadows)
+    } else {
+        liquidGlassSurface(shape = LiquidGlassShapes.dialog, elevated = true, overlay = true, refractBackdrop = false)
+    }
 
 /**
  * The molded case every dialog is (`.confirm-dialog`, globals.css 3584-3632 + material layer
@@ -106,16 +121,10 @@ fun TetherDialogSurface(
     val paneName = styledTitle?.text ?: title
     BoxWithConstraints(if (paneName != null) modifier.semantics { paneTitle = paneName } else modifier) {
         val cardWidth = minOf(width, maxWidth - 32.dp)
-        val shape = LiquidGlassShapes.dialog
         Column(
             Modifier
                 .width(cardWidth)
-                .liquidGlassSurface(
-                    shape = shape,
-                    elevated = true,
-                    overlay = true,
-                    refractBackdrop = false,
-                ),
+                .dialogCase(t),
         ) {
             Column(
                 Modifier
@@ -259,12 +268,7 @@ fun TetherTopCardDialog(
                         alpha = p
                         translationY = (p - 1f) * 4.dp.toPx()
                     }
-                    .liquidGlassSurface(
-                        shape = LiquidGlassShapes.dialog,
-                        elevated = true,
-                        overlay = true,
-                        refractBackdrop = false,
-                    ),
+                    .dialogCase(t),
                 content = content,
             )
         }

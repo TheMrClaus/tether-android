@@ -1,5 +1,7 @@
 package com.tether.app.ui.usage
 
+import androidx.compose.runtime.Composable
+import com.tether.app.ui.theme.VisualStyle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
@@ -64,11 +66,20 @@ private fun ComposeContentTestRule.settle(ms: Long = 600) {
     waitForIdle()
 }
 
-fun ComposeContentTestRule.snapUsage(shot: UsageShot, skin: TetherSkin, size: ScreenSize, name: String = shot.id) {
+fun ComposeContentTestRule.snapUsage(
+    shot: UsageShot,
+    skin: TetherSkin,
+    size: ScreenSize,
+    name: String = shot.id,
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme; [probe] composes inside that theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
+    probe: @Composable () -> Unit = {},
+) {
     mainClock.autoAdvance = false
     var accounts: UsageAccountsState? = null
     setContent {
-        TetherTheme(choiceFor(skin)) {
+        TetherTheme(choiceFor(skin), style) {
+            probe()
             CompositionLocalProvider(LocalReducedMotion provides true, LocalUsageEnv provides UsageFixtures.env, LocalResetDialogsInline provides true) {
                 when (shot) {
                     UsageShot.Page, UsageShot.Heatmap, UsageShot.Loading, UsageShot.Error, UsageShot.Empty -> {

@@ -28,7 +28,7 @@ import com.tether.app.protocol.office.officeZoomControls
 import com.tether.app.protocol.office.officeZoomStep
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
-import com.tether.app.ui.theme.liquidGlassSurface
+import com.tether.app.ui.theme.VisualStyle
 
 /**
  * The zoom group (office-view.tsx:932-936, css:659-690): "−", "+" and "Fit", 44 x 44, gap 0.5rem. A disabled button is --muted and does nothing but stays
@@ -52,8 +52,8 @@ private fun ZoomButton(glyph: String, name: String, disabled: Boolean, pressed: 
     val shape = RoundedCornerShape(t.radiusMd)
     Box(
         Modifier.size(44.dp)
-            .liquidGlassSurface(shape, overlay = true)
-            .let { if (pressed) it.border(1.dp, t.violet, shape) else it }
+            .officeSurface(shape, overlay = true, edge = if (pressed) t.violet else null)
+            .let { if (pressed && t.style != VisualStyle.Classic) it.border(1.dp, t.violet, shape) else it }
             // aria-disabled: still reachable, announced disabled, no action.
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { if (!disabled) onClick() }
             .clearAndSetSemantics {

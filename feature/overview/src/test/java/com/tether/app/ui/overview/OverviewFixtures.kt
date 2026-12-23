@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.ui.theme.VisualStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.tether.app.protocol.model.OverviewActivity
@@ -145,8 +146,12 @@ fun OverviewUnderTest(
     choice: OverviewChoice = OverviewChoice(),
     actions: OverviewActions = OverviewActions(),
     onChoice: (OverviewChoice) -> Unit = {},
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme; [probe] composes inside that theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
+    probe: @Composable () -> Unit = {},
 ) {
-    TetherTheme(choiceFor(skin)) {
+    TetherTheme(choiceFor(skin), style) {
+        probe()
         CompositionLocalProvider(LocalReducedMotion provides true) {
             OverviewScreen(
                 state = state,

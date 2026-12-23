@@ -18,6 +18,7 @@ import com.tether.app.ui.prefs.PreferenceKeys
 import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.TetherTheme
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +65,7 @@ fun storedRecord(store: DataStore<Preferences>, origin: String? = null): Map<Str
     mapOf(
         PreferenceKeys.THEME_MODE to r.themeMode.id,
         PreferenceKeys.LOGIN_VARIANT to r.loginVariant.id,
+        PreferenceKeys.VISUAL_STYLE to r.visualStyle.id,
         PreferenceKeys.DEFAULT_WORKSPACE to r.defaultWorkspace,
         PreferenceKeys.SHOW_ENDED_SESSIONS to r.showEndedSessions,
         PreferenceKeys.CONFIRM_BEFORE_END to r.confirmBeforeEnd,
@@ -100,8 +102,13 @@ fun SettingsUnderTest(
     push: com.tether.app.push.PushRegistration = FakePushRegistration(),
     /** The Tether server update the section reads (null: none, the section draws nothing). */
     serverUpdate: com.tether.app.client.ServerUpdateController? = null,
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
+    /** ta-hcps: composes inside that theme (a golden's check that the style is the one it names). */
+    probe: @Composable () -> Unit = {},
 ) {
-    TetherTheme(mode) {
+    TetherTheme(mode, style) {
+        probe()
         CompositionLocalProvider(LocalReducedMotion provides true, LocalPushRegistration provides push, LocalServerUpdate provides serverUpdate) {
             SettingsFrame(
                 prefs = prefs,

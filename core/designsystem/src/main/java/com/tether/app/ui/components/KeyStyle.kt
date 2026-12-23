@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.TetherTokens
+import com.tether.app.ui.theme.VisualStyle
 import kotlin.math.cbrt
 import kotlin.math.pow
 
@@ -118,6 +119,9 @@ const val DisabledOpacity: Float = 0.48f
 /** Omnio Liquid Glass pill keys: full capsule radius matching Web `--r-pill` (9999px). */
 val StudioKeyRadius: Dp = 999.dp
 
+/** The classic flat theme's key corner, `0.625rem` (v0.2.40 studio.css:340). */
+val ClassicKeyRadius: Dp = 10.dp
+
 /** Where a rule was written; studio.css loads after globals.css. */
 enum class CssFile { Globals, Studio, DecisionGate }
 
@@ -151,6 +155,8 @@ class KeyRule(
     val specificity: Int,
     val pseudo: KeyPseudo = KeyPseudo.None,
     val media: KeyMedia = KeyMedia.All,
+    /** Null: both styles. A rule of one [VisualStyle] only applies there. */
+    val style: VisualStyle? = null,
     val declare: KeyComputed.(KeyContext) -> Unit,
 ) {
     val selector: String
@@ -245,6 +251,24 @@ private val studioAccentKey: KeyComputed.(KeyContext) -> Unit = { c ->
     ink = c.t.css.ctaPlatinumInk
     border = Color.Transparent
 }
+private val classicKey: KeyComputed.(KeyContext) -> Unit = {
+    // v0.2.40 studio.css:336-340 (`border-radius: 0.625rem; box-shadow: none`)
+    radius = ClassicKeyRadius
+    shadows = emptyList()
+}
+private val classicAccentKey: KeyComputed.(KeyContext) -> Unit = { c ->
+    // v0.2.40 studio.css:341-343
+    face = c.t.accent
+    ink = c.t.accentInk
+    border = Color.Transparent
+}
+private val classicAccentKeyHeld: KeyComputed.(KeyContext) -> Unit = { c ->
+    // v0.2.40 studio.css:344-346: the hover face (a touch key has no hover)
+    face = c.t.accentHover
+    ink = c.t.accentInk
+    border = Color.Transparent
+    shadows = emptyList()
+}
 private val studioFlatDestructive: KeyComputed.(KeyContext) -> Unit = {
     // studio.css 489-497
     border = Color.Transparent
@@ -267,6 +291,10 @@ private fun d(line: Int, classes: Set<KeyClass>, specificity: Int, pseudo: KeyPs
 
 private fun s(line: Int, classes: Set<KeyClass>, specificity: Int, pseudo: KeyPseudo = KeyPseudo.None, declare: KeyComputed.(KeyContext) -> Unit) =
     KeyRule(CssFile.Studio, line, classes, specificity, pseudo, declare = declare)
+
+/** A studio.css rule of the classic flat theme only ("Liquid Glass" off); lines are v0.2.40's. */
+private fun classic(line: Int, classes: Set<KeyClass>, specificity: Int, pseudo: KeyPseudo = KeyPseudo.None, declare: KeyComputed.(KeyContext) -> Unit) =
+    KeyRule(CssFile.Studio, line, classes, specificity, pseudo, style = VisualStyle.Classic, declare = declare)
 
 private val Primary = setOf(KeyClass.ButtonPrimary)
 private val Secondary = setOf(KeyClass.ButtonSecondary)
@@ -372,6 +400,19 @@ val KeyRules: List<KeyRule> = listOf(
     s(290, SendStop, spec(6), KeyPseudo.Active) { face = it.t.keyFaceHover; ink = it.t.white; shadows = emptyList() },
     s(303, NewSession, spec(2)) { face = it.t.css.ctaPlatinumBg; ink = it.t.css.ctaPlatinumInk },
     s(304, NewSession, spec(3), KeyPseudo.Active) { face = it.t.css.ctaPlatinumHover; ink = it.t.css.ctaPlatinumInk; shadows = emptyList() },
+    // The classic flat theme (v0.2.40): liquid-glass.css's pill and platinum rules are off, so studio.css:336-377 is the look.
+    classic(336, Primary, spec(2), declare = classicKey),
+    classic(337, Secondary, spec(2), declare = classicKey),
+    classic(338, Send, spec(2), declare = classicKey),
+    classic(339, Interrupt, spec(2), declare = classicKey),
+    classic(340, NewSession, spec(2), declare = classicKey),
+    classic(341, Primary, spec(2), declare = classicAccentKey),
+    classic(342, Send, spec(2), declare = classicAccentKey),
+    classic(343, NewSession, spec(2), declare = classicAccentKey),
+    classic(344, Primary, spec(4), KeyPseudo.Active, declare = classicAccentKeyHeld),
+    classic(345, Send, spec(4), KeyPseudo.Active, declare = classicAccentKeyHeld),
+    classic(346, NewSession, spec(3), KeyPseudo.Active, declare = classicAccentKeyHeld),
+    classic(377, Secondary, spec(4), KeyPseudo.Active) { face = it.t.graphiteRaised; shadows = emptyList() },
     s(389, Attach, spec(3)) { border = Color.Transparent; radius = 9.6.dp; face = it.t.graphiteRaised; shadows = emptyList() }, // .chat-composer-toolbar .chat-attach-btn
     s(489, Deny, spec(3), declare = studioFlatDestructive),
     s(491, Deny, spec(5), KeyPseudo.Active, declare = studioFlatDestructive),
@@ -398,7 +439,7 @@ fun matchingKeyRules(
     layout: TetherLayoutClass = TetherLayoutClass.Phone,
 ): List<KeyRule> {
     return KeyRules.filter { r ->
-        (r.media == KeyMedia.All || layout == TetherLayoutClass.Phone) &&
+        (r.style == null || r.style == t.style) && (r.media == KeyMedia.All || layout == TetherLayoutClass.Phone) &&
             classes.containsAll(r.classes) && when (r.pseudo) {
             KeyPseudo.None -> true
             KeyPseudo.Active -> state == KeyState.Pressed

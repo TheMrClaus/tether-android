@@ -41,6 +41,7 @@ val designTokenGenerator: Configuration by configurations.creating {
     }
 }
 val designTokensJson = rootProject.layout.projectDirectory.file("parity-corpus/tokens/design-tokens.json")
+val classicTokensJson = rootProject.layout.projectDirectory.file("parity-corpus/tokens/design-tokens-classic.json")
 val generatedTokensKt = layout.projectDirectory.file("src/main/java/com/tether/app/ui/theme/GeneratedTokens.kt")
 val designTokensMain = "com.tether.tools.designtokens.DesignTokenGeneratorKt"
 
@@ -50,8 +51,9 @@ tasks.register<JavaExec>("generateDesignTokens") {
     classpath = designTokenGenerator
     mainClass.set(designTokensMain)
     inputs.file(designTokensJson).withPropertyName("designTokensJson")
+    inputs.file(classicTokensJson).withPropertyName("classicTokensJson")
     outputs.file(generatedTokensKt).withPropertyName("generatedTokensKt")
-    args("generate", designTokensJson.asFile.absolutePath, generatedTokensKt.asFile.absolutePath)
+    args("generate", designTokensJson.asFile.absolutePath, classicTokensJson.asFile.absolutePath, generatedTokensKt.asFile.absolutePath)
 }
 
 val verifyDesignTokens = tasks.register<JavaExec>("verifyDesignTokens") {
@@ -61,11 +63,13 @@ val verifyDesignTokens = tasks.register<JavaExec>("verifyDesignTokens") {
     mainClass.set(designTokensMain)
     val temp = layout.buildDirectory.file("design-tokens/GeneratedTokens.kt")
     inputs.file(designTokensJson).withPropertyName("designTokensJson")
+    inputs.file(classicTokensJson).withPropertyName("classicTokensJson")
     inputs.file(generatedTokensKt).withPropertyName("generatedTokensKt")
     outputs.file(temp).withPropertyName("regenerated")
     args(
         "verify",
         designTokensJson.asFile.absolutePath,
+        classicTokensJson.asFile.absolutePath,
         generatedTokensKt.asFile.absolutePath,
         temp.get().asFile.absolutePath,
     )
@@ -76,6 +80,8 @@ tasks.named("check") { dependsOn(verifyDesignTokens) }
 tasks.withType<Test>().configureEach {
     inputs.file(designTokensJson).withPropertyName("designTokensJson")
     inputs.file(generatedTokensKt).withPropertyName("generatedTokensKt")
+    inputs.file(classicTokensJson).withPropertyName("classicTokensJson")
+    systemProperty("tether.classicTokensJson", classicTokensJson.asFile.absolutePath)
     systemProperty("tether.designTokensJson", designTokensJson.asFile.absolutePath)
     systemProperty("tether.generatedTokensKt", generatedTokensKt.asFile.absolutePath)
 }

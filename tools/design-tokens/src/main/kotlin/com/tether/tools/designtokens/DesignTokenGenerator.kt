@@ -23,6 +23,10 @@ import kotlin.system.exitProcess
  * T15.5: Studio is the only visual system. The export's `skinMap` is mode → skin
  * (`{light: "studio", dark: "studio-dark"}`, tether OVERVIEW_STUDIO_PLAN.md §3 native exports);
  * an export that still carries theme families is refused.
+ *
+ * ta-hcps: a second export (`design-tokens-classic.json`, `tools/parity/export-classic-tokens.mjs`:
+ * the web with its "Liquid Glass" switch off) adds one more token set per skin, `<Skin>Classic`,
+ * over the SAME token names and types as the first; it never changes the first export's sets.
  */
 enum class Kind(val kotlinType: String, val mapping: String) {
     COLOR("Color", "#hex / rgb() / rgba() / transparent -> Color (sRGB ARGB; alpha quantized like Compose's Color(Float...))"),
@@ -325,8 +329,43 @@ private fun literal(kind: Kind, v: String, indent: String): String = when (kind)
 private fun JsonElement.str(): String = jsonPrimitive.content
 private fun JsonObject.obj(key: String): JsonObject = this[key]?.jsonObject ?: fail("missing object '$key'")
 
-/** Reads the token JSON and returns the full GeneratedTokens.kt text. */
-fun generate(jsonText: String): String {
+/**
+ * One exported skin's tokens, name -> var()-free value.
+ */
+private fun resolvedTokens(skin: String, s: JsonObject): Map<String, String> =
+    s.obj("tokens").mapValues { (name, v) ->
+        val o = v.jsonObject
+        val resolved = o["resolved"]?.takeIf { it !is JsonNull }?.str()
+        // The exporter leaves `resolved` null for a colour it cannot flatten (color-mix(), tokens.css/studio.css
+        // `--brick-deep`) and carries the var()-free text in `expanded`: evaluate the one shape it emits.
+        resolved ?: o["expanded"]?.takeIf { it !is JsonNull }?.str()?.let(Css::mixSrgb)
+            ?: fail("unresolved token $name in $skin")
+    }
+
+private class ClassicExport(val tag: String, val tetherSha: String, val generatedBy: String, val skins: Map<String, Map<String, String>>)
+
+/** ta-hcps: the classic export. Its theme colour (the system bars) must be its own `--graphite`, as the first export's is. */
+private fun readClassic(text: String, skinIds: List<String>): ClassicExport {
+    val root = Json.parseToJsonElement(text).jsonObject
+    val skins = root.obj("skins")
+    if (skins.keys != skinIds.toSet()) fail("classic skins ${skins.keys.sorted()} != ${skinIds.sorted()}")
+    return ClassicExport(
+        tag = root["tag"]?.str() ?: fail("classic: missing tag"),
+        tetherSha = root["tetherSha"]?.str() ?: fail("classic: missing tetherSha"),
+        generatedBy = root["generatedBy"]?.str() ?: fail("classic: missing generatedBy"),
+        skins = skinIds.associateWith { id ->
+            val s = skins.obj(id)
+            val chrome = s.obj("chrome")
+            val graphite = chrome["graphite"]?.str() ?: fail("classic $id: missing chrome.graphite")
+            val bar = chrome["themeColor"]?.str() ?: fail("classic $id: missing chrome.themeColor")
+            if (Css.color(bar) != Css.color(graphite)) fail("classic $id: chrome.themeColor $bar != chrome.graphite $graphite")
+            resolvedTokens("classic $id", s)
+        },
+    )
+}
+
+/** Reads the token JSON (and the classic one, when given) and returns the full GeneratedTokens.kt text. */
+fun generate(jsonText: String, classicText: String? = null): String {
     val root = Json.parseToJsonElement(jsonText).jsonObject
     val tetherSha = root["tetherSha"]?.str() ?: fail("missing tetherSha")
     val protocolVersion = root["protocolVersion"]?.str() ?: fail("missing protocolVersion")
@@ -358,16 +397,11 @@ fun generate(jsonText: String): String {
         val graphite = chrome["graphite"]?.str() ?: fail("skin ${ref.id}: missing chrome.graphite")
         val boot = chrome["bootThemeColor"]?.str()
         if (boot != null && boot != graphite) fail("skin ${ref.id}: chrome.bootThemeColor $boot != chrome.graphite $graphite")
-        val tokens = s.obj("tokens").mapValues { (name, v) ->
-            val o = v.jsonObject
-            val resolved = o["resolved"]?.takeIf { it !is JsonNull }?.str()
-            // The exporter leaves `resolved` null for a colour it cannot flatten (color-mix(), tokens.css/studio.css
-            // `--brick-deep`) and carries the var()-free text in `expanded`: evaluate the one shape it emits.
-            resolved ?: o["expanded"]?.takeIf { it !is JsonNull }?.str()?.let(Css::mixSrgb)
-                ?: fail("unresolved token $name")
-        }
+        val tokens = resolvedTokens(ref.id, s)
         Skin(ref, tokens, isDark, Css.color(graphite) ?: fail("skin ${ref.id}: bad chrome.graphite $graphite"))
     }
+
+    val classic = classicText?.let { text -> readClassic(text, skinRefs.map { it.id }) }
 
     // Responsive (@media) tokens: the exporter repeats them per skin; they must agree.
     val conditional = skinsJson.values.map { it.jsonObject["conditional"]?.jsonArray ?: fail("missing conditional") }
@@ -388,12 +422,31 @@ fun generate(jsonText: String): String {
     }
     tokens.groupBy { it.prop }.filterValues { it.size > 1 }.keys.firstOrNull()?.let { fail("property name collision: $it") }
 
+    // ta-hcps: the classic sets take the classic export's value for every token of the first export. A token the
+    // classic export does not declare keeps the first export's value; a name only it has (the newer web's own
+    // glass tokens) is not emitted, so SkinTokens has one shape.
+    val classicSets: List<Pair<String, Map<String, String>>> = classic?.let { c ->
+        skins.map { s ->
+            val own = c.skins.getValue(s.ref.id)
+            val values = s.tokens.mapValues { (name, v) -> own[name] ?: v }
+            tokens.forEach { t ->
+                val v = values[t.css] ?: return@forEach
+                val parses = runCatching { literal(t.kind, v, "") }.isSuccess
+                if (!parses) fail("classic ${s.ref.id}: ${t.css} '$v' is not a ${t.kind.name.lowercase()}")
+            }
+            "${s.ref.id}-classic" to values
+        }
+    }.orEmpty()
+
     val sb = StringBuilder()
     fun line(s: String = "") = sb.append(s).append('\n')
 
     line("// GENERATED FILE — DO NOT EDIT. PLAN D9 / T3.1.")
     line("// Source: parity-corpus/tokens/design-tokens.json — tether $tetherSha ($generatedBy),")
     line("// protocol v$protocolVersion, from ${sources.joinToString(" + ")}.")
+    classic?.let { c ->
+        line("// Classic sets: parity-corpus/tokens/design-tokens-classic.json — tether ${c.tag} (${c.tetherSha}, ${c.generatedBy}).")
+    }
     line("// Generator: tools/design-tokens. Regenerate: ./gradlew generateDesignTokens")
     line("// Drift check: ./gradlew verifyDesignTokens (wired into :core:designsystem:check).")
     line("// ${skins.size} skins, ${tokens.size} tokens. Category mapping:")
@@ -414,6 +467,15 @@ fun generate(jsonText: String): String {
     line("    const val EXPORTER: String = ${kotlinString(generatedBy)}")
     line("    val SOURCES: List<String> = listOf(${sources.joinToString(", ") { kotlinString(it) }})")
     line("}")
+    classic?.let { c ->
+        line()
+        line("/** Provenance of the classic (\"Liquid Glass\" off) sets. */")
+        line("object ClassicTokenSource {")
+        line("    const val TETHER_TAG: String = ${kotlinString(c.tag)}")
+        line("    const val TETHER_SHA: String = ${kotlinString(c.tetherSha)}")
+        line("    const val EXPORTER: String = ${kotlinString(c.generatedBy)}")
+        line("}")
+    }
     line()
     line("/**")
     line(" * The web skins (`<html data-theme>`): Studio light and dark, in skinMap order. [isDark] is the skin's CSS")
@@ -481,6 +543,7 @@ fun generate(jsonText: String): String {
     line()
     line("object GeneratedTokens {")
     skins.forEach { s -> line("    val ${constantName(s.ref.id)}: SkinTokens = ${propertyName("--" + s.ref.id)}Tokens()") }
+    classicSets.forEach { (id, _) -> line("    val ${constantName(id)}: SkinTokens = ${propertyName("--$id")}Tokens()") }
     line()
     line("    /** `@media` tokens (the same in every skin), in source order. */")
     line("    val responsive: List<CssMediaToken> = listOf(")
@@ -490,11 +553,11 @@ fun generate(jsonText: String): String {
     }
     line("    )")
     line("}")
-    skins.forEach { s ->
+    (skins.map { it.ref.id to it.tokens } + classicSets).forEach { (id, values) ->
         line()
-        line("private fun ${propertyName("--" + s.ref.id)}Tokens(): SkinTokens = SkinTokens(linkedMapOf(")
+        line("private fun ${propertyName("--$id")}Tokens(): SkinTokens = SkinTokens(linkedMapOf(")
         tokens.forEach { t ->
-            val v = s.tokens[t.css]
+            val v = values[t.css]
             line("    ${kotlinString(t.css)} to ${if (v == null) "null" else literal(t.kind, v, "    ")},")
         }
         line("))")
@@ -506,8 +569,8 @@ fun generate(jsonText: String): String {
  * Regenerates [json] into [temp] and compares it with the checked-in [generated] file.
  * Returns null when identical, otherwise a human-readable drift report.
  */
-fun verify(json: File, generated: File, temp: File): String? {
-    val fresh = generate(json.readText())
+fun verify(json: File, generated: File, temp: File, classic: File? = null): String? {
+    val fresh = generate(json.readText(), classic?.readText())
     temp.parentFile?.mkdirs()
     temp.writeText(fresh)
     val current = if (generated.exists()) generated.readText() else ""
@@ -516,7 +579,7 @@ fun verify(json: File, generated: File, temp: File): String? {
     val b = fresh.lines()
     val i = (0 until maxOf(a.size, b.size)).first { a.getOrNull(it) != b.getOrNull(it) }
     return buildString {
-        append("Design tokens drifted: ${generated.path} does not match ${json.path}.\n")
+        append("Design tokens drifted: ${generated.path} does not match ${listOfNotNull(json.path, classic?.path).joinToString(" + ")}.\n")
         append("First difference at line ${i + 1}:\n")
         append("  checked in: ${a.getOrNull(i) ?: "<end of file>"}\n")
         append("  expected  : ${b.getOrNull(i) ?: "<end of file>"}\n")
@@ -525,27 +588,27 @@ fun verify(json: File, generated: File, temp: File): String? {
     }
 }
 
-/** `generate <json> <out>` | `verify <json> <generated> <temp>` */
+/** `generate <json> <classic> <out>` | `verify <json> <classic> <generated> <temp>` */
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {
         "generate" -> {
-            require(args.size == 3) { "usage: generate <json> <out>" }
-            val out = File(args[2])
+            require(args.size == 4) { "usage: generate <json> <classic> <out>" }
+            val out = File(args[3])
             out.parentFile?.mkdirs()
-            out.writeText(generate(File(args[1]).readText()))
+            out.writeText(generate(File(args[1]).readText(), File(args[2]).readText()))
             println("wrote ${out.path}")
         }
         "verify" -> {
-            require(args.size == 4) { "usage: verify <json> <generated> <temp>" }
-            val drift = verify(File(args[1]), File(args[2]), File(args[3]))
+            require(args.size == 5) { "usage: verify <json> <classic> <generated> <temp>" }
+            val drift = verify(File(args[1]), File(args[3]), File(args[4]), classic = File(args[2]))
             if (drift != null) {
                 System.err.println(drift)
                 exitProcess(1)
             }
-            println("design tokens up to date: ${args[2]}")
+            println("design tokens up to date: ${args[3]}")
         }
         else -> {
-            System.err.println("usage: generate <json> <out> | verify <json> <generated> <temp>")
+            System.err.println("usage: generate <json> <classic> <out> | verify <json> <classic> <generated> <temp>")
             exitProcess(2)
         }
     }

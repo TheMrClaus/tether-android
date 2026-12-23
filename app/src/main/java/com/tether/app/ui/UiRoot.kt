@@ -55,6 +55,7 @@ import com.tether.app.ui.setup.SetupWizard
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 
 /**
  * Single UI entry point. MainActivity calls UiRoot(ClientLocator.obtain(this)).
@@ -65,6 +66,7 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
     val prefs = remember { UiPrefs(context) }
     // ta-coik.52: the server's own theme (the web's preferences are per origin), its sign-in page included.
     val themeMode by remember(prefs, client) { prefs.themeMode(client.serverUrl) }.collectAsStateWithLifecycle(initialValue = ThemeMode.Default)
+    val visualStyle by remember(prefs, client) { prefs.visualStyle(client.serverUrl) }.collectAsStateWithLifecycle(initialValue = VisualStyle.Default)
 
     val vm: TetherViewModel = viewModel(
         factory = remember(client) { TetherViewModelFactory(client, DataStoreDraftStore(context)) },
@@ -216,7 +218,7 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
         updateLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { client.serverUpdate.run() }
     }
 
-    TetherTheme(mode = themeMode) {
+    TetherTheme(mode = themeMode, style = visualStyle) {
         val tokens = LocalTetherTokens.current
         val phase = localNetwork.model.phase
         // ta-coik.36: no sign-in screen (nor shell) before the stored settings are known.

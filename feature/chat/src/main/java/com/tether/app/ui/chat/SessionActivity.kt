@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tether.app.ui.components.SpinningIcon
-import com.tether.app.ui.components.dialogScrim
+import com.tether.app.ui.components.sheetScrim
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -458,7 +458,8 @@ internal fun CommandOutputDialog(command: BackgroundCommandView?, actions: Comma
         Box(
             Modifier
                 .fillMaxSize()
-                .background(dialogScrim(t))
+                // v0.2.40 `.command-modal-overlay` is `--scrim` (not the dialog family's backdrop): classic draws it.
+                .background(sheetScrim(t))
                 // A tap outside closes (pointer-only: the close key and Back are the accessible ways).
                 .pointerInput(onClose) { detectTapGestures { onClose() } }
                 .padding(t.css.spaceMd),

@@ -22,7 +22,7 @@ class DesignTokenDriftTest {
 
     @Test
     fun checkedInFileMatchesAFreshGeneration() {
-        assertEquals(generate(TokenCorpus.jsonFile.readText()), TokenCorpus.generatedFile.readText())
+        assertEquals(generate(TokenCorpus.jsonFile.readText(), TokenCorpus.classicFile.readText()), TokenCorpus.generatedFile.readText())
     }
 
     @Test
@@ -34,7 +34,7 @@ class DesignTokenDriftTest {
     @Test
     fun verifyPassesOnAnUnchangedCopy() {
         val copy = tmp.newFile("design-tokens.json").apply { writeText(TokenCorpus.jsonFile.readText()) }
-        assertNull(verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt")))
+        assertNull(verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt"), TokenCorpus.classicFile))
     }
 
     @Test
@@ -44,7 +44,7 @@ class DesignTokenDriftTest {
         val needle = "\"resolved\": \"#0e121b\""
         assertTrue("fixture value present", original.contains(needle))
         val copy = tmp.newFile("design-tokens.json").apply { writeText(original.replaceFirst(needle, "\"resolved\": \"#0e121c\"")) }
-        val drift = verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt"))
+        val drift = verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt"), TokenCorpus.classicFile)
         assertNotNull("changed JSON must fail verification", drift)
         assertTrue(drift!!, drift.contains("Design tokens drifted"))
         assertTrue(drift, drift.contains("0xFF0E121C"))
@@ -67,6 +67,19 @@ class DesignTokenDriftTest {
         val copy = tmp.newFile("design-tokens.json").apply {
             writeText(original.replace("\"tetherSha\": \"$sha\"", "\"tetherSha\": \"0000000\""))
         }
-        assertNotNull(verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt")))
+        assertNotNull(verify(copy, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt"), TokenCorpus.classicFile))
+    }
+
+    /** ta-hcps: the classic export is part of the check too. */
+    @Test
+    fun verifyFailsWhenAClassicValueChanges() {
+        val original = TokenCorpus.classicFile.readText()
+        // classic dark --graphite is #11141b (its --bg-panel).
+        val needle = "\"resolved\": \"#11141b\""
+        assertTrue("fixture value present", original.contains(needle))
+        val copy = tmp.newFile("design-tokens-classic.json").apply { writeText(original.replace(needle, "\"resolved\": \"#11141c\"")) }
+        val error = verify(TokenCorpus.jsonFile, TokenCorpus.generatedFile, tmp.root.resolve("out/GeneratedTokens.kt"), copy)
+        assertNotNull("changed classic JSON must fail verification", error)
+        assertTrue(error!!, error.contains("0xFF11141C"))
     }
 }

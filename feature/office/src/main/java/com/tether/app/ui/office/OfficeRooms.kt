@@ -54,7 +54,6 @@ import androidx.compose.ui.layout.positionInWindow
 import com.tether.app.protocol.office.phoneHitTap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
-import com.tether.app.ui.theme.liquidGlassSurface
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -281,7 +280,7 @@ private fun OfficeChips(scene: OfficeScene, onOpenWorkspaces: (String) -> Unit) 
     val chipStyle = officeText(type.ui, 0.8125f, 400, 1.25f / 0.8125f)
     val chip: @Composable (OfficeChipItem, Modifier) -> Unit = { c, m ->
         // The box takes the line's height (stretch); the text stays at its top (padding 0.3125rem 0.75rem).
-        Box(m.semantics { contentDescription = c.text; testTag = "office-chip-${c.id}" }.liquidGlassSurface(RoundedCornerShape(t.radiusMd))) {
+        Box(m.semantics { contentDescription = c.text; testTag = "office-chip-${c.id}" }.officeSurface(RoundedCornerShape(t.radiusMd))) {
             Text(tightGt(c.text), color = t.ink, style = chipStyle, modifier = Modifier.testTag("office-chip-text-${c.id}").padding(horizontal = 13.dp, vertical = 6.dp))
         }
     }
@@ -369,7 +368,7 @@ private fun OfficeStrip(scene: OfficeScene, pan: (String) -> Unit) {
             val stateWeight = if (r.kind == "waiting" || r.kind == "attention") 720 else 620
             Row(
                 Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
-                    .liquidGlassSurface(RoundedCornerShape(t.radiusMd))
+                    .officeSurface(RoundedCornerShape(t.radiusMd))
                     .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { pan(r.key) }
                     .clearAndSetSemantics { contentDescription = "${r.text}, ${r.state}"; role = Role.Button; testTag = OfficeTags.stripItem(r.key) }
                     .padding(horizontal = 14.dp),
@@ -394,7 +393,7 @@ private fun OfficeRoomCard(
     val density = LocalDensity.current
     val entry = room.entry
     // The tag is on the outer box so its bounds are the whole card (canvas x scale + 2, the border included, css:716).
-    Box(modifier.width((room.canvasW * room.scale + 2).dp).fillMaxHeight().testTag(OfficeTags.room(room.key)).liquidGlassSurface(shape).clip(shape).padding(1.dp)) {
+    Box(modifier.width((room.canvasW * room.scale + 2).dp).fillMaxHeight().testTag(OfficeTags.room(room.key)).officeSurface(shape).clip(shape).padding(1.dp)) {
         if (entry != null && plateH > 0) {
             // Composed BEFORE the Column so Tab reaches the plate before the characters (web order: renderPlate, then the stage buttons, office-view.tsx:776-800);
             // zIndex keeps it (and the ring/label) painted and hit-tested above the stage like before.

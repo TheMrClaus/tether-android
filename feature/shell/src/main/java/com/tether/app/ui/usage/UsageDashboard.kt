@@ -90,6 +90,7 @@ import com.tether.app.ui.shell.cssText
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.tabularNums
 import kotlinx.coroutines.delay
 
@@ -422,16 +423,19 @@ internal fun PageKey(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(8.dp)
-    val ink = if (pressed) t.violetStrong else t.ink
+    // Classic (v0.2.40 usage-dashboard.module.css:92-94, :281-289): --bg-raised in a --border-control edge, held --bg-subtle with --ink-strong.
+    val classic = t.style == VisualStyle.Classic
+    val ink = if (pressed) (if (classic) t.white else t.violetStrong) else t.ink
+    val face = if (classic) (if (pressed) t.css.bgSubtle else t.css.bgRaised) else if (pressed) t.violetWash else t.graphite
     Row(
         modifier
             .heightIn(min = 44.dp)
             .widthIn(min = 44.dp)
-            .cssSurface(shape, if (pressed) t.violetWash else t.graphite, CssBorder(1.dp, t.line))
+            .cssSurface(shape, face, CssBorder(1.dp, if (classic) t.css.borderControl else t.line))
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .focusRing(focused, shape, t.violetStrong)
             .then(if (contentDescription != null) Modifier.clearAndSetSemantics { this.contentDescription = contentDescription; this.role = Role.Button } else Modifier)
-            .padding(horizontal = if (label == null) 0.dp else 16.dp),
+            .padding(horizontal = if (label == null) 0.dp else if (classic) 14.4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.4.dp, Alignment.CenterHorizontally),
     ) {

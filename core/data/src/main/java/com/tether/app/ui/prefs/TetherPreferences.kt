@@ -6,6 +6,7 @@ import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
 import com.tether.app.ui.theme.ThemeMigration
 import com.tether.app.ui.theme.ThemeMode
+import com.tether.app.ui.theme.VisualStyle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -47,6 +48,8 @@ data class TetherPreferences(
      * `theme_family` / flat `theme_choice` values are decoded on read ([ThemeMigration]).
      */
     val themeMode: ThemeMode = ThemeMode.Default,
+    /** `visualStyle` (web v0.2.40): Liquid Glass or the classic flat theme. */
+    val visualStyle: VisualStyle = VisualStyle.Default,
     val loginVariant: LoginVariant = LoginVariant.Default,
     /** The folder new sessions open in when the operator has not picked one ("" = server default). */
     val defaultWorkspace: String = "",
@@ -212,6 +215,8 @@ data class TetherPreferences(
                     str(PreferenceKeys.THEME_MODE),
                     str(PreferenceKeys.LEGACY_THEME),
                 ),
+                // lib/theme-mode.ts normalizeVisualStyle — anything but "classic" is Liquid Glass.
+                visualStyle = VisualStyle.fromId(str(PreferenceKeys.VISUAL_STYLE)),
                 // lib/theme-mode.mjs normalizeLoginVariant — anything but the explicit opt-in is Default.
                 loginVariant = LoginVariant.fromId(str(PreferenceKeys.LOGIN_VARIANT)),
                 defaultWorkspace = str(PreferenceKeys.DEFAULT_WORKSPACE) ?: d.defaultWorkspace,
@@ -406,6 +411,7 @@ data class TetherPreferences(
  */
 data class ServerPreferences(
     val themeMode: ThemeMode = ThemeMode.Default,
+    val visualStyle: VisualStyle = VisualStyle.Default,
     val loginVariant: LoginVariant = LoginVariant.Default,
     val defaultWorkspace: String = "",
     val showEndedSessions: Boolean = true,
@@ -424,6 +430,7 @@ data class ServerPreferences(
     /** These values as [p]'s fields. */
     fun applyTo(p: TetherPreferences): TetherPreferences = p.copy(
         themeMode = themeMode,
+        visualStyle = visualStyle,
         loginVariant = loginVariant,
         defaultWorkspace = defaultWorkspace,
         showEndedSessions = showEndedSessions,
@@ -443,6 +450,7 @@ data class ServerPreferences(
     /** The web's field names and value types (use-preferences.ts `TetherPreferences`). */
     fun toJson(): JsonObject = buildJsonObject {
         put("themeMode", JsonPrimitive(themeMode.id))
+        put("visualStyle", JsonPrimitive(visualStyle.id))
         put("loginVariant", JsonPrimitive(loginVariant.id))
         put("defaultWorkspace", JsonPrimitive(defaultWorkspace))
         put("showEndedSessions", JsonPrimitive(showEndedSessions))
@@ -464,6 +472,7 @@ data class ServerPreferences(
 
         fun of(p: TetherPreferences): ServerPreferences = ServerPreferences(
             themeMode = p.themeMode,
+            visualStyle = p.visualStyle,
             loginVariant = p.loginVariant,
             defaultWorkspace = p.defaultWorkspace,
             showEndedSessions = p.showEndedSessions,
@@ -498,6 +507,7 @@ data class ServerPreferences(
             }
             return ServerPreferences(
                 themeMode = ThemeMigration.normalize(str("themeMode"), null),
+                visualStyle = VisualStyle.fromId(str("visualStyle")),
                 loginVariant = LoginVariant.fromId(str("loginVariant")),
                 defaultWorkspace = str("defaultWorkspace") ?: d.defaultWorkspace,
                 showEndedSessions = bool("showEndedSessions", d.showEndedSessions),
@@ -566,6 +576,7 @@ object PreferenceKeys {
     /** Deprecated: the retired theme family (0.7.x to 0.8.0), web `themeFamily`; dropped on save. */
     const val THEME_FAMILY = "theme_family"
     const val THEME_MODE = "theme_mode"
+    const val VISUAL_STYLE = "visual_style"
     const val SHOW_THINKING = "show_thinking"
     const val SHOW_ENDED_SESSIONS = "show_ended_sessions"
     const val PINNED_PROJECTS = "pinned_projects"

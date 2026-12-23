@@ -37,6 +37,7 @@ import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherDimens
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.liquidGlassSurface
 
 /**
@@ -97,12 +98,19 @@ fun TetherChip(
             modifier = Modifier
                 .then(Modifier.heightIn(min = 36.dp))
                 .focusRing(focused, shape, t.violet)
-                .liquidGlassSurface(
-                    shape = shape,
-                    elevated = false,
-                    accentTint = active,
-                    focused = active,
-                    refractBackdrop = false,
+                .then(
+                    if (t.style == VisualStyle.Classic) {
+                        // `.draft-chip` (v0.2.40 globals.css:9338-9358).
+                        Modifier.cssSurface(shape, t.graphiteRaised, CssBorder(1.dp, if (active) t.violet else t.line))
+                    } else {
+                        Modifier.liquidGlassSurface(
+                            shape = shape,
+                            elevated = false,
+                            accentTint = active,
+                            focused = active,
+                            refractBackdrop = false,
+                        )
+                    },
                 )
                 .padding(horizontal = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,

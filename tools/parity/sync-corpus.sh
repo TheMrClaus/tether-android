@@ -38,8 +38,9 @@ if [ "$WIRE_WT" != "-" ]; then
   cp -r "$WIRE_WT/parity-corpus/wire" "$DEST/"
 fi
 if [ "$TOKENS_WT" != "-" ]; then
-  rm -rf "$DEST/tokens"
-  cp -r "$TOKENS_WT/parity-corpus/tokens" "$DEST/"
+  # design-tokens-classic.json is made in this repo (export-classic-tokens.mjs), so only the export is replaced.
+  mkdir -p "$DEST/tokens"
+  cp "$TOKENS_WT/parity-corpus/tokens/design-tokens.json" "$DEST/tokens/"
 fi
 if [ "$SCREENS_WT" != "-" ]; then
   rm -rf "$DEST/screens/web"

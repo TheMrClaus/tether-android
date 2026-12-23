@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.ui.theme.VisualStyle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -191,8 +192,16 @@ object ComposerFixtures {
 
 /** The composer as the shell stacks it under the transcript: full width, content height. */
 @Composable
-fun ComposerHost(skin: TetherSkin, width: Dp? = null, content: @Composable () -> Unit) {
-    TetherTheme(choiceFor(skin)) {
+fun ComposerHost(
+    skin: TetherSkin,
+    width: Dp? = null,
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme; [probe] composes inside that theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
+    probe: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    TetherTheme(choiceFor(skin), style) {
+        probe()
         CompositionLocalProvider(LocalReducedMotion provides true) {
             Box((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).testTag(ComposerTag)) { content() }
         }

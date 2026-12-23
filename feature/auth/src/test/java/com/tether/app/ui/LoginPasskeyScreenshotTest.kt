@@ -1,5 +1,7 @@
 package com.tether.app.ui
 
+import androidx.compose.runtime.Composable
+import com.tether.app.ui.theme.VisualStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
@@ -83,13 +85,18 @@ private object NeverPrompts : PasskeyAuthenticator {
     override suspend fun authenticate(requestJson: String): PasskeyCeremony = throw AssertionError("a shot never prompts")
 }
 
-private fun ComposeContentTestRule.snapLogin(
+fun ComposeContentTestRule.snapLogin(
     shot: LoginPasskeyShot,
     surface: LoginSurface,
     skin: TetherSkin,
     size: String,
     scope: CoroutineScope,
     scrollToTag: String? = null,
+    /** ta-hcps: the visual style, as UiRoot hands it to the theme; [probe] composes inside that theme. */
+    style: VisualStyle = VisualStyle.LiquidGlass,
+    probe: @Composable () -> Unit = {},
+    /** The golden's folder. */
+    name: String = shot.id,
 ) {
     val answer = CompletableDeferred<LoginResult>()
     if (shot == LoginPasskeyShot.Dismissed) answer.complete(LoginResult.PasskeyDismissed)
@@ -98,7 +105,8 @@ private fun ComposeContentTestRule.snapLogin(
     mainClock.autoAdvance = false
     setContent {
         focus = LocalFocusManager.current
-        TetherTheme(skin.mode) {
+        TetherTheme(skin.mode, style) {
+            probe()
             CompositionLocalProvider(LocalReducedMotion provides true) {
                 LoginScreen(client = client, surface = surface, passkeys = NeverPrompts)
             }
@@ -134,7 +142,7 @@ private fun ComposeContentTestRule.snapLogin(
         mainClock.autoAdvance = false
     }
     onRoot().captureRoboImage(
-        "src/test/screenshots/${shot.id}/${surface.name.lowercase()}-${skin.id}-$size.png",
+        "src/test/screenshots/$name/${surface.name.lowercase()}-${skin.id}-$size.png",
         roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
     )
 }

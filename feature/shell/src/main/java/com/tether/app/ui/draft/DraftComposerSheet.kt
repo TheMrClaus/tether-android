@@ -163,7 +163,7 @@ import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.currentLayoutClass
-import com.tether.app.ui.components.dialogScrim
+import com.tether.app.ui.components.sheetScrim
 import com.tether.app.ui.components.originalWords
 import com.tether.app.ui.components.windowWidthDp
 import com.tether.app.ui.icons.TetherIcons
@@ -672,7 +672,7 @@ fun DraftComposerFrame(
         modifier
             .fillMaxSize()
             // The sheet is edge to edge and has no backdrop: the header's colour runs up behind the status bar.
-            .background(if (sheet) t.graphite else dialogScrim(t))
+            .background(if (sheet) t.graphite else sheetScrim(t))
             // `.draft-dialog` closes on a press on its backdrop (onMouseDown target === currentTarget); the full-height sheet has none.
             .then(if (sheet) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { actions.onClose() } })
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
