@@ -340,8 +340,10 @@ internal fun ComposerWell(
         Modifier.liquidGlassSurface(
             shape = LiquidGlassShapes.dialog,
             elevated = true,
-            focused = inputFocused,
+            borderWidth = COMPOSER_WELL_BORDER,
             refractBackdrop = true,
+            // liquid-glass.css:326, :350-353: one even 1px line, `--glass-control-border`, `--accent` while focused.
+            rimColor = if (inputFocused) t.css.accent else t.css.glassControlBorder,
         )
     }
     Column(

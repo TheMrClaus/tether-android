@@ -554,6 +554,8 @@ fun Modifier.liquidGlassSurface(
     refractBackdrop: Boolean = false,
     /** false: the fill only, no rim outline and no inner glint (the phone's straight top bar). */
     rim: Boolean = true,
+    /** One even outline colour in place of the state's own (the composer well's `--glass-control-border` / `--accent`). */
+    rimColor: Color = Color.Unspecified,
 ): Modifier = composed {
     // Classic ("Liquid Glass" off) draws no glass at all: a call site that wants a surface there draws it itself.
     if (LocalVisualStyle.current == VisualStyle.Classic) return@composed this
@@ -651,6 +653,7 @@ fun Modifier.liquidGlassSurface(
                     val end = Offset(w + dx, h + dy)
 
                     cachedRimBrush = when {
+                        rimColor != Color.Unspecified -> SolidColor(rimColor)
                         focused -> Brush.linearGradient(
                             0.00f to palette.glassRimBright,
                             0.25f to palette.glassBorderFocused,
