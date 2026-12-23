@@ -235,7 +235,7 @@ fun Composer(
     queueSteerMode: String? = null,
     /** v165: what a Steer press on each waiting row is doing (pending, or refused by the agent), by queue id. */
     queueSteerStates: Map<String, com.tether.app.client.QueueRowSteer> = emptyMap(),
-    /** R2: the open session's background work (the phone line); [telemetryOpen] its expanded state, [onOpenBackgroundBand] the press. */
+    /** R2: the open session's background work (the phone line, the chip from 48rem); [telemetryOpen] its expanded state, [onOpenBackgroundBand] the press. */
     backgroundWork: BackgroundWorkUi = BackgroundWorkUi.None,
     telemetryOpen: Boolean = false,
     onOpenBackgroundBand: () -> Unit = {},
@@ -1189,6 +1189,8 @@ fun Composer(
                             handedOff = true,
                         )
                     }
+                    // chat-view.tsx:4970: the wide chip has no footer here; it sits above the notice, with the long words (no container).
+                    if (sideChat == null) BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
                     HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
                 } else if (session?.readOnly == true) {
                     ReplayOnlyFlag(session.provider)
@@ -1362,9 +1364,16 @@ fun Composer(
                         modifier = Modifier.focusRequester(composerInputFocus),
                         command = commandMode,
                     )
+                    val toolbarWidth = composerToolbarContentWidth(deckWidth - deck.start - deck.end)
                     ComposerToolbar(
                         metrics = metrics,
-                        width = composerToolbarContentWidth(deckWidth - deck.start - deck.end),
+                        width = toolbarWidth,
+                        // chat-view.tsx:5833: from 48rem the background-work entry is a chip in the footer, before the end group.
+                        chip = if (session != null && sideChat == null && showsBackgroundWorkChip(backgroundWork)) {
+                            { BackgroundWorkChip(backgroundWork, telemetryOpen, toolbarWidth, onOpenBackgroundBand) }
+                        } else {
+                            null
+                        },
                         onAttach = { attachSheetOpen = true },
                         // ta-ceo: on a phone the Stop confirmation takes the attach and settings keys'
                         // room for the moment it is open (its price must be read whole; the web phone
@@ -1533,6 +1542,8 @@ private fun ComposerToolbar(
     showAttach: Boolean = true,
     options: (@Composable () -> Unit)? = null,
     settingsKey: (@Composable (Modifier) -> Unit)? = null,
+    /** ta-jfbi: the background-work chip (from 48rem only), after the attach key and before the end group. */
+    chip: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -1566,19 +1577,32 @@ private fun ComposerToolbar(
         // Phone (globals.css:11936): the sheet key takes the free width; wider it sits at content width.
         if (settingsKey != null && metrics.phone) settingsKey(Modifier.weight(1f))
         // `@container (max-width: 28rem)` hides the totals: they show above 448 of the toolbar's content width.
-        if (totals != null && !metrics.phone && width > 448.dp) {
-            // `.chat-activity-totals { overflow: hidden; white-space: nowrap }` between the keys, its automatic minimum 0, with
-            // the keys at their natural width (`.chat-composer-actions { flex: 0 0 auto }`): the totals take what is left, start
-            // aligned, and clip hard when it is less (no ellipsis, no hidden key). At a scale where they all fit, this is the
-            // totals then the free width then the actions.
-            Box(Modifier.weight(1f).clipToBounds().testTag(COMPOSER_TOTALS_TAG), contentAlignment = Alignment.CenterStart) {
-                Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) { totals() }
+        val shownTotals = totals?.takeIf { !metrics.phone && width > 448.dp }
+        if (chip != null) {
+            // The keys keep their natural width; the chip takes what it needs of the rest, then the totals (clipped as below).
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                chip()
+                shownTotals?.let { TotalsStrip(it) }
             }
+        } else if (shownTotals != null) {
+            TotalsStrip(shownTotals)
         } else if (settingsKey == null || !metrics.phone) {
             Spacer(Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
+    }
+}
+
+/** The totals readout in the footer's free width. */
+@Composable
+private fun RowScope.TotalsStrip(totals: @Composable () -> Unit) {
+    // `.chat-activity-totals { overflow: hidden; white-space: nowrap }` between the keys, its automatic minimum 0, with
+    // the keys at their natural width (`.chat-composer-actions { flex: 0 0 auto }`): the totals take what is left, start
+    // aligned, and clip hard when it is less (no ellipsis, no hidden key). At a scale where they all fit, this is the
+    // totals then the free width then the actions.
+    Box(Modifier.weight(1f).clipToBounds().testTag(COMPOSER_TOTALS_TAG), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) { totals() }
     }
 }
 
