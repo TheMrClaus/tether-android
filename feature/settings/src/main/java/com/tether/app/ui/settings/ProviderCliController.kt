@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tether.app.client.ProviderCliAccountStatus
+import com.tether.app.client.ProviderCliEntry
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
 import com.tether.app.client.ProviderCliSource
@@ -34,6 +35,25 @@ data class ProviderCliBinding(
     companion object {
         val None = ProviderCliBinding(null)
     }
+}
+
+/**
+ * What is typed into one provider's page. Held by the controller, never in saved state: it outlives a
+ * rotation and is dropped with the controller (sign-out, another server), so a key typed for one server
+ * is never sent to another.
+ */
+@Stable
+class ProviderCliForm internal constructor(val provider: String, authKind: String, apiKeyVar: String, subProvider: String) {
+    var adding by mutableStateOf(false)
+    var label by mutableStateOf("")
+    var authKind by mutableStateOf(authKind)
+    var apiKey by mutableStateOf("")
+    var apiKeyVar by mutableStateOf(apiKeyVar)
+    var subProvider by mutableStateOf(subProvider)
+    var runtimeExpanded by mutableStateOf(false)
+    var editingKeyAccountId by mutableStateOf<String?>(null)
+    var editingKey by mutableStateOf("")
+    val codes = mutableStateMapOf<String, String>()
 }
 
 @Stable
@@ -74,6 +94,24 @@ class ProviderCliController(
     /** The server has no providers API (404): Settings shows the earlier Engines layout instead. */
     var unsupported: Boolean by mutableStateOf(false)
         private set
+
+    private var openForm: ProviderCliForm? = null
+
+    /** The open provider's form; another provider starts clean (web providers-settings.tsx:300-312). */
+    fun formFor(entry: ProviderCliEntry): ProviderCliForm = openForm?.takeIf { it.provider == entry.id } ?: ProviderCliForm(
+        provider = entry.id,
+        authKind = if (entry.id != "claude" && entry.supportsOAuth) "oauth" else "api-key",
+        apiKeyVar = entry.defaultApiKeyVar.orEmpty(),
+        subProvider = entry.subProviders.firstOrNull()?.id.orEmpty(),
+    ).also {
+        openForm = it
+        accountError = null
+    }
+
+    fun resetForm() {
+        openForm = null
+        accountError = null
+    }
 
     fun load(forceRefresh: Boolean = false) {
         scope.launch { reload(forceRefresh, clearError = true) }
@@ -311,7 +349,10 @@ class ProviderCliController(
                 !res.value.ok -> res.value.message ?: "Could not submit code."
                 else -> null
             }
-            if (failure == null) onAccepted() else logins[key]?.let { logins[key] = it.copy(error = failure) }
+            if (failure == null) {
+                openForm?.codes?.remove(accountId)
+                onAccepted()
+            } else logins[key]?.let { logins[key] = it.copy(error = failure) }
         }
     }
 
@@ -320,6 +361,7 @@ class ProviderCliController(
         val key = "$provider:$accountId"
         loginPollJobs.remove(key)?.cancel()
         logins.remove(key)
+        openForm?.codes?.remove(accountId)
         scope.launch { source.cancelLogin(target, provider, accountId) }
     }
 
@@ -372,6 +414,7 @@ class ProviderCliController(
         installPollJob?.cancel()
         loginPollJobs.values.forEach { it.cancel() }
         loginPollJobs.clear()
+        openForm = null
         job.cancel()
     }
 

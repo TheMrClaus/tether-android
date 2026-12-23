@@ -1,5 +1,17 @@
 package com.tether.app.ui.settings
 
+import kotlinx.coroutines.launch
+import com.tether.app.ui.text.SafeText
+import com.tether.app.client.ClaudeLoginLink
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.password
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.text.KeyboardOptions
+import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,8 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -59,6 +69,9 @@ object ProviderCliTags {
     const val List = "providers-settings-list"
     const val Search = "providers-search"
     const val Retry = "providers-retry"
+    const val OpenLink = "provider-login-open"
+    const val LinkHost = "provider-login-host"
+    const val InstallOutput = "provider-install-output"
     const val CheckAll = "providers-check-all"
     const val UpdateAll = "providers-update-all"
     const val RefreshModels = "providers-refresh-models"
@@ -121,6 +134,7 @@ internal fun ProvidersSettingsSection(
                 claudeAccounts = claudeAccounts,
                 onBackToList = onBackToList,
                 narrow = narrow,
+                opener = binding.opener,
             )
             return
         }
@@ -223,7 +237,7 @@ private fun ProvidersListView(
         }
 
         controller.error?.let { err ->
-            Text(err, color = t.danger, style = settingsText(type.ui, 12.5f, 500))
+            Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12.5f, 500))
         }
 
         if (controller.loading && overview == null) {
@@ -334,7 +348,7 @@ private fun ProviderCompactRow(
     val summary = remember(entry) {
         if (entry.installed) {
             buildList {
-                add(entry.detected.version?.let { "v$it" } ?: "Installed")
+                add(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed")
                 if (entry.accounts.isNotEmpty()) {
                     add("${entry.accounts.size} ${if (entry.accounts.size == 1) "account" else "accounts"}")
                 }
@@ -426,7 +440,7 @@ private fun ProviderStatusBadge(entry: ProviderCliEntry) {
             t.warning.copy(alpha = 0.42f),
             t.warning,
             TetherIcons.ArrowUp,
-            entry.latestVersion?.let { "v$it" } ?: "Update",
+            entry.latestVersion?.let { "v${SafeText.line(it)}" } ?: "Update",
         )
         entry.updateStatus == "up_to_date" -> BadgeStyle(
             t.running.copy(alpha = 0.11f),
@@ -447,7 +461,7 @@ private fun ProviderStatusBadge(entry: ProviderCliEntry) {
             t.running.copy(alpha = 0.30f),
             t.running,
             TetherIcons.Check,
-            entry.detected.version?.let { "v$it" } ?: "Installed",
+            entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed",
         )
     }
 
@@ -483,24 +497,15 @@ private fun ProviderDetailView(
     claudeAccounts: ClaudeAccountsBinding,
     onBackToList: () -> Unit,
     narrow: Boolean,
+    opener: LoginLinkOpener,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val uriHandler = LocalUriHandler.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = sensitiveClipboard(LocalClipboard.current)
+    val scope = rememberCoroutineScope()
     val horizontalPad = if (narrow) 16.dp else 24.dp
 
-    var addingAccount by remember(entry.id) { mutableStateOf(false) }
-    var newLabel by remember(entry.id) { mutableStateOf("") }
-    var newAuthKind by remember(entry.id) {
-        mutableStateOf(if (entry.id == "claude") "api-key" else if (entry.supportsOAuth) "oauth" else "api-key")
-    }
-    var newApiKey by remember(entry.id) { mutableStateOf("") }
-    var newApiKeyVar by remember(entry.id) { mutableStateOf(entry.defaultApiKeyVar.orEmpty()) }
-    var newSubProvider by remember(entry.id) { mutableStateOf(entry.subProviders.firstOrNull()?.id.orEmpty()) }
-    var runtimeExpanded by remember(entry.id) { mutableStateOf(false) }
-    var editingKeyAccountId by remember(entry.id) { mutableStateOf<String?>(null) }
-    var editingKeyValue by remember(entry.id) { mutableStateOf("") }
+    val form = controller.formFor(entry)
 
     val nonClaudeAccounts = remember(entry.id, entry.accounts) {
         if (entry.id == "claude") entry.accounts.filter { it.authKind == "api-key" } else entry.accounts
@@ -563,7 +568,7 @@ private fun ProviderDetailView(
         }
 
         controller.error?.let { err ->
-            Text(err, color = t.danger, style = settingsText(type.ui, 12.5f, 500))
+            Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12.5f, 500))
         }
 
         // CLI & Updates section
@@ -573,16 +578,16 @@ private fun ProviderDetailView(
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    if (entry.installed) "${entry.binaryName} ${entry.detected.version?.let { "v$it" } ?: "(installed)"}"
+                    if (entry.installed) "${entry.binaryName} ${entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "(installed)"}"
                     else "${entry.binaryName} not found",
                     color = t.white,
                     style = settingsText(type.ui, 14f, 650),
                 )
                 Text(
                     if (entry.installed) {
-                        listOfNotNull(entry.detected.source, entry.detected.binPath).joinToString(" · ")
+                        SafeText.line(listOfNotNull(entry.detected.source, entry.detected.binPath).joinToString(" · "))
                     } else {
-                        "Install ${entry.label} on the host or run: ${entry.installHint}"
+                        "Install ${entry.label} on the host or run: ${SafeText.line(entry.installHint)}"
                     },
                     color = t.muted,
                     style = settingsText(type.mono, 11.5f, 400, lineHeight = 1.45f),
@@ -606,7 +611,7 @@ private fun ProviderDetailView(
                             onClick = { controller.installOrUpdate(entry.id, "update") },
                             enabled = !entry.installJob.running,
                             classes = KeyClasses.ButtonPrimary,
-                            label = if (entry.installJob.running) "Updating…" else "Update to v${entry.latestVersion}",
+                            label = if (entry.installJob.running) "Updating…" else "Update to v${SafeText.line(entry.latestVersion.orEmpty())}",
                             icon = TetherIcons.ArrowUp,
                             modifier = Modifier.testTag(ProviderCliTags.update(entry.id)),
                         )
@@ -630,7 +635,7 @@ private fun ProviderDetailView(
                 }
 
                 entry.installJob.reason?.let { reason ->
-                    Text(reason, color = t.danger, style = settingsText(type.ui, 12f, 500))
+                    Text(SafeText.line(reason), color = t.danger, style = settingsText(type.ui, 12f, 500))
                 }
                 if (entry.installJob.output.isNotEmpty() && (entry.installJob.running || entry.installJob.phase == "failed")) {
                     Box(
@@ -642,9 +647,10 @@ private fun ProviderDetailView(
                             .padding(10.dp),
                     ) {
                         Text(
-                            entry.installJob.output.takeLast(12).joinToString("\n"),
+                            entry.installJob.output.takeLast(12).joinToString("\n") { SafeText.terminal(it) },
                             color = t.ink,
                             style = settingsText(type.mono, 11f, 400, lineHeight = 1.4f),
+                            modifier = Modifier.testTag(ProviderCliTags.InstallOutput),
                         )
                     }
                 }
@@ -660,7 +666,7 @@ private fun ProviderDetailView(
             Text("Accounts", color = t.white, style = settingsText(type.ui, 13.5f, 700))
             if (entry.id != "claude" || entry.supportsApiKey) {
                 TetherKey(
-                    onClick = { addingAccount = !addingAccount },
+                    onClick = { form.adding = !form.adding },
                     classes = KeyClasses.ButtonSecondary,
                     label = if (entry.id == "claude") "Add API key" else "Add account",
                     icon = TetherIcons.Plus,
@@ -674,7 +680,7 @@ private fun ProviderDetailView(
         }
 
         CompactCard {
-            if (addingAccount) {
+            if (form.adding) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -685,14 +691,14 @@ private fun ProviderDetailView(
                     if (entry.id != "claude" && entry.supportsOAuth && entry.supportsApiKey) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TetherKey(
-                                onClick = { newAuthKind = "oauth" },
-                                classes = if (newAuthKind == "oauth") KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
+                                onClick = { form.authKind = "oauth" },
+                                classes = if (form.authKind == "oauth") KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
                                 label = if (entry.oauthMode == "device") "Device code" else "OAuth sign-in",
                                 icon = TetherIcons.LogIn,
                             )
                             TetherKey(
-                                onClick = { newAuthKind = "api-key" },
-                                classes = if (newAuthKind == "api-key") KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
+                                onClick = { form.authKind = "api-key" },
+                                classes = if (form.authKind == "api-key") KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
                                 label = "API key",
                                 icon = TetherIcons.KeyRound,
                             )
@@ -701,8 +707,8 @@ private fun ProviderDetailView(
 
                     CompactLabeledInput(
                         label = "Account name",
-                        value = newLabel,
-                        onValueChange = { newLabel = it },
+                        value = form.label,
+                        onValueChange = { form.label = it },
                         placeholder = "e.g. Work ${entry.label}",
                     )
 
@@ -714,28 +720,28 @@ private fun ProviderDetailView(
                             entry.subProviders.forEach { sp ->
                                 TetherKey(
                                     onClick = {
-                                        newSubProvider = sp.id
-                                        sp.apiKeyVar?.takeIf { it.isNotBlank() }?.let { newApiKeyVar = it }
+                                        form.subProvider = sp.id
+                                        sp.apiKeyVar?.takeIf { it.isNotBlank() }?.let { form.apiKeyVar = it }
                                     },
-                                    classes = if (newSubProvider == sp.id) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
-                                    label = sp.label,
+                                    classes = if (form.subProvider == sp.id) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
+                                    label = SafeText.line(sp.label),
                                 )
                             }
                         }
                     }
 
-                    if (newAuthKind == "api-key") {
+                    if (form.authKind == "api-key") {
                         CompactLabeledInput(
                             label = "Environment variable",
-                            value = newApiKeyVar,
-                            onValueChange = { newApiKeyVar = it.uppercase() },
+                            value = form.apiKeyVar,
+                            onValueChange = { form.apiKeyVar = it.uppercase() },
                             placeholder = entry.defaultApiKeyVar ?: "API_KEY",
                             mono = true,
                         )
                         CompactLabeledInput(
                             label = "API key",
-                            value = newApiKey,
-                            onValueChange = { newApiKey = it },
+                            value = form.apiKey,
+                            onValueChange = { form.apiKey = it },
                             placeholder = "Paste API key…",
                             mono = true,
                             secret = true,
@@ -743,7 +749,7 @@ private fun ProviderDetailView(
                     }
 
                     controller.accountError?.let { err ->
-                        Text(err, color = t.danger, style = settingsText(type.ui, 12f, 500))
+                        Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12f, 500))
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -751,23 +757,23 @@ private fun ProviderDetailView(
                             onClick = {
                                 controller.addAccount(
                                     provider = entry.id,
-                                    label = newLabel.trim(),
-                                    authKind = newAuthKind,
-                                    apiKey = if (newAuthKind == "api-key") newApiKey.trim() else null,
-                                    apiKeyEnvVar = if (newAuthKind == "api-key") newApiKeyVar.trim().ifBlank { null } else null,
-                                    subProvider = newSubProvider.ifBlank { null },
+                                    label = form.label.trim(),
+                                    authKind = form.authKind,
+                                    apiKey = if (form.authKind == "api-key") form.apiKey.trim() else null,
+                                    apiKeyEnvVar = if (form.authKind == "api-key") form.apiKeyVar.trim().ifBlank { null } else null,
+                                    subProvider = form.subProvider.ifBlank { null },
                                 ) {
-                                    addingAccount = false
-                                    newLabel = ""
-                                    newApiKey = ""
+                                    form.adding = false
+                                    form.label = ""
+                                    form.apiKey = ""
                                 }
                             },
-                            enabled = !controller.accountBusy && newLabel.isNotBlank() && (newAuthKind != "api-key" || newApiKey.isNotBlank()),
+                            enabled = !controller.accountBusy && form.label.isNotBlank() && (form.authKind != "api-key" || form.apiKey.isNotBlank()),
                             classes = KeyClasses.ButtonPrimary,
-                            label = if (controller.accountBusy) "Saving…" else if (newAuthKind == "oauth") "Create & sign in" else "Save account",
+                            label = if (controller.accountBusy) "Saving…" else if (form.authKind == "oauth") "Create & sign in" else "Save account",
                         )
                         TetherKey(
-                            onClick = { addingAccount = false },
+                            onClick = { form.adding = false },
                             classes = KeyClasses.ButtonSecondary,
                             label = "Cancel",
                         )
@@ -794,17 +800,19 @@ private fun ProviderDetailView(
                         status = controller.accountStatuses[key],
                         checking = controller.checkingAccountStatus[key] == true,
                         login = controller.logins[key],
-                        editingKey = editingKeyAccountId == account.id,
-                        editingKeyValue = editingKeyValue,
-                        onEditKeyValue = { editingKeyValue = it },
+                        editingKey = form.editingKeyAccountId == account.id,
+                        editingKeyValue = form.editingKey,
+                        onEditKeyValue = { form.editingKey = it },
+                        codeInput = form.codes[account.id].orEmpty(),
+                        onCodeInput = { form.codes[account.id] = it },
                         onToggleEditKey = {
-                            editingKeyAccountId = if (editingKeyAccountId == account.id) null else account.id
-                            editingKeyValue = ""
+                            form.editingKeyAccountId = if (form.editingKeyAccountId == account.id) null else account.id
+                            form.editingKey = ""
                         },
                         onSaveKey = {
-                            controller.updateAccountApiKey(entry.id, account.id, editingKeyValue.trim()) {
-                                editingKeyAccountId = null
-                                editingKeyValue = ""
+                            controller.updateAccountApiKey(entry.id, account.id, form.editingKey.trim()) {
+                                form.editingKeyAccountId = null
+                                form.editingKey = ""
                             }
                         },
                         onCheck = { controller.checkAccountStatus(entry.id, account.id) },
@@ -813,8 +821,8 @@ private fun ProviderDetailView(
                         onCancelLogin = { controller.cancelLogin(entry.id, account.id) },
                         onLogout = { controller.logoutAccount(entry.id, account.id) },
                         onRemove = { controller.removeAccount(entry.id, account.id) },
-                        onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
-                        onCopy = { text -> clipboard.setText(AnnotatedString(text)) },
+                        opener = opener,
+                        onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } },
                         showDivider = idx < nonClaudeAccounts.lastIndex,
                     )
                 }
@@ -828,20 +836,20 @@ private fun ProviderDetailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable { runtimeExpanded = !runtimeExpanded }
+                        .clickable { form.runtimeExpanded = !form.runtimeExpanded }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Runtime & path settings", color = t.white, style = settingsText(type.ui, 13.5f, 650))
                     Icon(
-                        if (runtimeExpanded) TetherIcons.ChevronDown else TetherIcons.ChevronRight,
+                        if (form.runtimeExpanded) TetherIcons.ChevronDown else TetherIcons.ChevronRight,
                         contentDescription = null,
                         tint = t.muted,
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                if (runtimeExpanded) {
+                if (form.runtimeExpanded) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
                     EngineDetails(serverSettings, engineCard.id, narrow)
                 }
@@ -860,6 +868,8 @@ private fun ProviderAccountItem(
     editingKey: Boolean,
     editingKeyValue: String,
     onEditKeyValue: (String) -> Unit,
+    codeInput: String,
+    onCodeInput: (String) -> Unit,
     onToggleEditKey: () -> Unit,
     onSaveKey: () -> Unit,
     onCheck: () -> Unit,
@@ -868,13 +878,12 @@ private fun ProviderAccountItem(
     onCancelLogin: () -> Unit,
     onLogout: () -> Unit,
     onRemove: () -> Unit,
-    onOpenUrl: (String) -> Unit,
+    opener: LoginLinkOpener,
     onCopy: (String) -> Unit,
     showDivider: Boolean,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    var codeInput by remember(account.id, login?.status) { mutableStateOf("") }
     val liveLoggedIn = status?.loggedIn ?: account.loggedIn
 
     Column(Modifier.fillMaxWidth()) {
@@ -885,7 +894,7 @@ private fun ProviderAccountItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(account.label, color = t.white, style = settingsText(type.ui, 14f, 650))
+                    Text(SafeText.line(account.label), color = t.white, style = settingsText(type.ui, 14f, 650))
                     val subtitle = when {
                         checking -> "Checking status…"
                         !status?.detail.isNullOrBlank() -> status.detail.orEmpty()
@@ -893,7 +902,7 @@ private fun ProviderAccountItem(
                         !account.email.isNullOrBlank() -> account.email.orEmpty()
                         else -> account.configDir
                     }
-                    Text(subtitle, color = t.muted, style = settingsText(type.ui, 12f, 400), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(SafeText.line(subtitle), color = t.muted, style = settingsText(type.ui, 12f, 400), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (liveLoggedIn == true) {
                     Text("Connected", color = t.running, style = settingsText(type.ui, 11.5f, 650))
@@ -975,12 +984,39 @@ private fun ProviderAccountItem(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (login.status == "pending-url") Text(LOGIN_STARTING, color = t.muted, style = settingsText(type.ui, 12f, 400))
-                    login.detail?.let { Text(it, color = t.muted, style = settingsText(type.ui, 12f, 400)) }
+                    login.detail?.let { Text(SafeText.line(it), color = t.muted, style = settingsText(type.ui, 12f, 400)) }
                     login.url?.let { url ->
+                        // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
+                        val link = remember(url) { ClaudeLoginLink.parse(url) }
+                        var unopened by remember(url) { mutableStateOf(false) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TetherKey(onClick = { onOpenUrl(url) }, classes = KeyClasses.ButtonPrimary, label = "Open sign-in link", icon = TetherIcons.ExternalLink)
+                            if (link != null) {
+                                TetherKey(
+                                    onClick = { unopened = !opener.open(link) },
+                                    classes = KeyClasses.ButtonPrimary,
+                                    label = "Open sign-in link",
+                                    icon = TetherIcons.ExternalLink,
+                                    modifier = Modifier.testTag(ProviderCliTags.OpenLink),
+                                )
+                            }
                             TetherKey(onClick = { onCopy(url) }, classes = KeyClasses.ButtonSecondary, label = "Copy link", icon = TetherIcons.Copy)
                             TetherKey(onClick = onCancelLogin, classes = KeyClasses.ButtonSecondary, label = "Cancel", icon = TetherIcons.X)
+                        }
+                        when {
+                            link == null -> Text(ClaudeAccountsCopy.LINK_REFUSED, color = t.danger, style = settingsText(type.ui, 12f, 500))
+                            link.web -> Text(
+                                link.shownHost,
+                                color = t.muted,
+                                style = settingsText(type.mono, 12f, 400),
+                                modifier = Modifier.testTag(ProviderCliTags.LinkHost),
+                            )
+                        }
+                        if (unopened && link != null) {
+                            Text(
+                                if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP,
+                                color = t.danger,
+                                style = settingsText(type.ui, 12f, 500),
+                            )
                         }
                     }
                     login.userCode?.let { code ->
@@ -988,7 +1024,7 @@ private fun ProviderAccountItem(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(code, color = t.white, style = settingsText(type.mono, 16f, 700))
+                            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700))
                             TetherKey(onClick = { onCopy(code) }, classes = KeyClasses.ButtonSecondary, label = "Copy code", icon = TetherIcons.Copy)
                         }
                     }
@@ -996,15 +1032,13 @@ private fun ProviderAccountItem(
                         CompactLabeledInput(
                             label = "Authorization code",
                             value = codeInput,
-                            onValueChange = { codeInput = it },
+                            onValueChange = onCodeInput,
+                            autoCorrect = false,
                             placeholder = "Paste authorization code…",
                             mono = true,
                         )
                         TetherKey(
-                            onClick = {
-                                onSubmitCode(codeInput.trim())
-                                codeInput = ""
-                            },
+                            onClick = { onSubmitCode(codeInput.trim()) },
                             enabled = codeInput.isNotBlank(),
                             classes = KeyClasses.ButtonPrimary,
                             label = "Submit code",
@@ -1014,7 +1048,7 @@ private fun ProviderAccountItem(
                         Text("Signed in successfully.", color = t.running, style = settingsText(type.ui, 12.5f, 600))
                     }
                     login.error?.let { err ->
-                        Text(err, color = t.danger, style = settingsText(type.ui, 12f, 500))
+                        Text(SafeText.line(err), color = t.danger, style = settingsText(type.ui, 12f, 500))
                     }
                 }
             }
@@ -1135,6 +1169,7 @@ private fun CompactLabeledInput(
     placeholder: String,
     mono: Boolean = false,
     secret: Boolean = false,
+    autoCorrect: Boolean = true,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -1155,15 +1190,26 @@ private fun CompactLabeledInput(
             if (value.isEmpty()) {
                 Text(placeholder, color = t.muted, style = settingsText(family, 13.5f, 400))
             }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-                textStyle = settingsText(family, 13.5f, 400).copy(color = t.ink),
-                cursorBrush = SolidColor(t.accent),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // A secret is a password field to the keyboard and to services, with no copy or cut (ta-coik.5).
+            NoCopyScope(secret) { guard ->
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = when {
+                        secret -> KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                        !autoCorrect -> KeyboardOptions(autoCorrectEnabled = false)
+                        else -> KeyboardOptions.Default
+                    },
+                    textStyle = settingsText(family, 13.5f, 400).copy(color = t.ink),
+                    cursorBrush = SolidColor(t.accent),
+                    modifier = guard.fillMaxWidth().semantics {
+                        contentDescription = label
+                        if (secret) password()
+                    },
+                )
+            }
         }
     }
 }
