@@ -17,6 +17,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.client.ConsentResult
 import com.tether.app.client.consentKey
 import com.tether.app.ui.theme.TetherSkin
+import com.tether.app.ui.theme.VisualStyle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,7 +78,7 @@ private fun shotConsent(lock: ConsentLock?, decided: Set<String>) = ConsentActio
     onOpenRun = {},
 )
 
-fun ComposeContentTestRule.snapApproval(shot: ApprovalShot, skin: TetherSkin, name: String, size: String, wellHeight: Dp, wellWidth: Dp? = null) {
+fun ComposeContentTestRule.snapApproval(shot: ApprovalShot, skin: TetherSkin, name: String, size: String, wellHeight: Dp, wellWidth: Dp? = null, style: VisualStyle = VisualStyle.LiquidGlass) {
     mainClock.autoAdvance = false
     val fixture = fixtureFor(shot)
     val listState = LazyListState()
@@ -89,7 +90,7 @@ fun ComposeContentTestRule.snapApproval(shot: ApprovalShot, skin: TetherSkin, na
         // The keyboard route of "Review request": the card takes the focus, by keyboard, once the page has drawn.
         val input = androidx.compose.ui.platform.LocalInputModeManager.current
         if (shot == ApprovalShot.FocusRing) androidx.compose.runtime.SideEffect { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-        ChatHost(skin, wellHeight, wellWidth) {
+        ChatHost(skin, wellHeight, wellWidth, style = style) {
             CompositionLocalProviderForMedia {
                 ChatTranscript(
                     projection = fixture.projection,

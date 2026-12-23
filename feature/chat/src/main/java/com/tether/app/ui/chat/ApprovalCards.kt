@@ -916,14 +916,14 @@ private fun GrantPathText(verb: String, shown: String) {
     )
 }
 
-/** A later piece of a long path: the same mono text, indented under the row's label (past the 16dp box and its gap). */
+/** A later piece of a long path: the same mono text, indented under the row's label (past the box and its margins). */
 @Composable
 private fun GrantPathPiece(shown: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val wrapped = remember(shown) { shown.breakAnywhere() }
     // ta-nm8u: the row's name already carries the whole path (as the web's one label does): a piece is no node of its own.
-    Box(Modifier.fillMaxWidth().padding(start = 16.dp + t.css.spaceSm).clearAndSetSemantics { testTag = "grant-path-piece" }) {
+    Box(Modifier.fillMaxWidth().padding(start = GRANT_BOX_SPAN + t.css.spaceSm).clearAndSetSemantics { testTag = "grant-path-piece" }) {
         Text(
             buildAnnotatedString { withStyle(SpanStyle(fontFamily = type.mono, fontSize = rem(0.76f), color = t.ink)) { append(wrapped) } },
             style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)),
@@ -935,7 +935,8 @@ private fun GrantPathPiece(shown: String) {
 
 /**
  * A `<label><input type="checkbox">…</label>` row: at least 2.75rem (44dp) tall, `space-sm` gap.
- * The box is drawn with tokens (`--line-strong` edge, `--accent` fill + check when ticked); the whole
+ * The box is Chrome's own 13px checkbox in the root's `accent-color: var(--violet-strong)` (globals.css:8464, = `--accent-hover`),
+ * with its default margins (measured at v0.2.40: 4 before it, 3 after, so the text starts 28 in); the whole
  * row is the toggle, announced as a checkbox named [name] (the web's label text, `labelwrapped`).
  *
  * ta-nm8u (W24, the web at 29537e0): a disabled row fades its BOX only (`input:disabled { opacity: .48 }`,
@@ -957,30 +958,58 @@ internal fun GrantCheckbox(checked: Boolean, enabled: Boolean, onChange: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
-        val box = RoundedCornerShape(3.dp)
+        val box = RoundedCornerShape(2.dp)
+        val on = if (t.skin.isDark) EnabledBoxColors.Dark else EnabledBoxColors.Light
         val off = if (t.skin.isDark) DisabledBoxColors.Dark else DisabledBoxColors.Light
         val fill = when {
-            enabled -> if (checked) t.accent else t.mineralDeep
+            enabled -> if (checked) t.css.accentHover else on.uncheckedFill
             checked -> off.checkedFill
             else -> off.uncheckedFill
         }
         val edge = when {
-            enabled -> if (checked) t.accentSide else t.lineStrong
+            enabled -> if (checked) t.css.accentHover else on.uncheckedBorder
             checked -> off.checkedFill
             else -> off.uncheckedBorder
         }
+        val tick = if (enabled) on.check else off.check
         Box(
             Modifier
-                .size(16.dp)
+                .padding(start = GRANT_BOX_START, end = GRANT_BOX_END)
+                .size(GRANT_BOX_SIZE)
                 .then(if (enabled) Modifier else Modifier.alpha(DISABLED_BOX_ALPHA))
                 .background(fill, box)
-                .border(1.dp, edge, box),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) Icon(TetherIcons.Check, contentDescription = null, tint = if (enabled) t.accentInk else off.check, modifier = Modifier.size(12.dp))
-        }
+                .border(1.dp, edge, box)
+                .drawBehind { if (checked) drawGrantTick(tick) },
+        )
         // ta-coik.22: a control in a selectable card: its words never join a selection. The name above is the row's.
         Box(Modifier.weight(1f).clearAndSetSemantics { }) { androidx.compose.foundation.text.selection.DisableSelection { label() } }
+    }
+}
+
+/** Chrome's checkbox and its UA margins (`3px 3px 3px 4px`), measured at v0.2.40 in both themes and at both widths. */
+internal val GRANT_BOX_SIZE = 13.dp
+private val GRANT_BOX_START = 4.dp
+private val GRANT_BOX_END = 3.dp
+
+/** The width the box takes with its margins; a row's words start after this and the label's `gap: var(--space-sm)`. */
+private val GRANT_BOX_SPAN = GRANT_BOX_START + GRANT_BOX_SIZE + GRANT_BOX_END
+
+/** Chrome's tick: down a fifth and up three fifths of the box, a stroke of 0.16 of it with square ends. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrantTick(color: Color) {
+    val w = size.width
+    val tick = androidx.compose.ui.graphics.Path().apply {
+        moveTo(w * 0.2f, w * 0.5f)
+        lineTo(w * 0.4f, w * 0.7f)
+        lineTo(w * 0.8f, w * 0.2f)
+    }
+    drawPath(tick, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.16f))
+}
+
+/** Chrome's enabled checkbox per `color-scheme`, read off the v0.2.40 captures; the ticked fill is the accent, not here. */
+private class EnabledBoxColors(val check: Color, val uncheckedFill: Color, val uncheckedBorder: Color) {
+    companion object {
+        val Light = EnabledBoxColors(Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF767676))
+        val Dark = EnabledBoxColors(Color(0xFF3B3B3B), Color(0xFF3B3B3B), Color(0xFF858585))
     }
 }
 

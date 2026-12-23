@@ -97,6 +97,7 @@ class ClassicConsentGoldenTest(private val skin: TetherSkin) {
 
     @Test fun waitingApproval() = rule.snapComposer(ComposerShot.WaitingApproval, skin, "classic-composer-waiting-approval", "phone", style = VisualStyle.Classic)
     @Test fun waitingQuestion() = rule.snapComposer(ComposerShot.WaitingQuestion, skin, "classic-composer-waiting-question", "phone", style = VisualStyle.Classic)
+    @Test fun grants() = rule.snapApproval(ApprovalShot.Grants, skin, "classic-approval-grants", "phone", WellHeightPhone, style = VisualStyle.Classic)
 
     companion object {
         @JvmStatic
