@@ -485,7 +485,7 @@ private fun EditorFields(
                 )
             }
         }
-        add {
+        if (ScheduledRules.hasModeField(form.provider)) add {
             Field("Mode") {
                 FieldSelect(
                     options = listOf(

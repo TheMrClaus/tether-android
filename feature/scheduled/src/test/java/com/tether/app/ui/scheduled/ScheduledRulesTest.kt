@@ -159,6 +159,16 @@ class ScheduledRulesTest {
         assertEquals(form, ScheduledRules.selectProvider(form, entries, "nope"))
     }
 
+    /** ta-8fux: scheduled-actions-view.tsx:346: a provider switch resets Mode, so a Pi save never carries the other agent's. */
+    @Test fun aProviderSwitchResetsTheModeAndAnotherProfileOfOneProviderKeepsIt() {
+        val pi = f.claude.copy(key = "pi", provider = "pi", label = "Pi")
+        val other = f.claude.copy(key = "claude-2", profileId = "claude-2")
+        val form = ScheduledRules.emptyForm(f.claude, "/w", f.UTC).copy(permissionMode = "bypassPermissions")
+        val entries = listOf(f.claude, pi, other)
+        assertEquals(null, ScheduledRules.selectProvider(form, entries, "pi").permissionMode)
+        assertEquals("bypassPermissions", ScheduledRules.selectProvider(form, entries, "claude-2").permissionMode)
+    }
+
     @Test fun theCadenceSelect() {
         val form = ScheduleForm(cron = "0 9 * * 1-5", timeZone = "Europe/Madrid", maxRuns = 4)
         val (custom, customMode, _) = ScheduledRules.selectCadence(form, "", "custom", f.NOW, f.UTC)

@@ -340,6 +340,36 @@ abstract class ScheduledBehaviourBase(private val viewport: Int) {
         assertEquals(ScheduledStates.consent, input.extra)
     }
 
+    /**
+     * ta-8fux: a Pi row says "No approvals" (lib/schedule-form.ts:188-198) and its editor has no Mode field (:39). An edit
+     * sends the stored Mode as received; a new one, or a switch to Pi, sends none, as the web does.
+     */
+    @Test fun aPiScheduleSaysNoApprovalsAndHasNoModeField() {
+        val fx = ScheduledFixtures
+        val piEntry = fx.claude.copy(key = "pi", provider = "pi", label = "Pi")
+        val stored = fx.schedule(id = "pi", provider = "pi").copy(permissionMode = "bypassPermissions")
+        show(ScheduledActionsState(schedules = listOf(stored, fx.schedule(id = "claude"))), ScheduledStates.entries + piEntry)
+        val words = hasContentDescription("No approvals: runs tools without asking")
+        val title = rule.onNode(words and hasAnyAncestor(hasTestTag(ScheduledTags.row("pi")))).fetchSemanticsNode()
+        assertEquals("Runs tools without asking: Pi has no approvals", title.config.getOrNull(SemanticsProperties.StateDescription))
+        rule.onNode(words and hasAnyAncestor(hasTestTag(ScheduledTags.row("claude")))).assertDoesNotExist()
+        inRow("pi", "Edit").performScrollTo().performClick()
+        rule.onNodeWithTag(ScheduleEditorTags.Mode).assertDoesNotExist()
+        rule.onNodeWithTag(ScheduleEditorTags.Submit).performClick()
+        assertEquals("bypassPermissions", rec.updates.single().second.permissionMode)
+        // A new schedule: Claude's Auto approve, then the agent switched to Pi.
+        rule.onNodeWithTag(ScheduledTags.New).performClick()
+        rule.onNodeWithTag(ScheduleEditorTags.Name).performTextInput("n")
+        rule.onNodeWithTag(ScheduleEditorTags.Prompt).performTextInput("p")
+        rule.onNodeWithTag(ScheduleEditorTags.Mode).performScrollTo().performClick()
+        pick("Auto approve")
+        rule.onNodeWithTag(ScheduleEditorTags.Agent).performScrollTo().performClick()
+        pick("Pi")
+        rule.onNodeWithTag(ScheduleEditorTags.Mode).assertDoesNotExist()
+        rule.onNodeWithTag(ScheduleEditorTags.Submit).performClick()
+        assertEquals(listOf("pi", null), rec.creates.single().let { listOf(it.provider, it.permissionMode) })
+    }
+
     @Test fun closingTheEditorSendsNothing() {
         show()
         rule.onNodeWithTag(ScheduledTags.New).performClick()
