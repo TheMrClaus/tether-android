@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
@@ -68,6 +69,7 @@ import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.ProvideTokenScope
 
 /**
@@ -246,19 +248,41 @@ private fun RuntimeDeskDestinationRail(
             .width(RuntimeDeskStyle.DestinationWidth)
             .fillMaxHeight()
             .background(t.graphite)
-            .padding(RuntimeDeskStyle.PanePadding),
+            .padding(horizontal = RuntimeDeskStyle.PanePadding, vertical = 20.dp),
     ) {
-        TetherKey(
-            onClick = onReturn,
-            classes = KeyClasses.ButtonSecondary,
-            label = "Return to workspace",
-            icon = TetherIcons.PanelLeftOpen,
-            iconSize = 20.dp,
-            contentDescription = "Return to workspace",
-            modifier = Modifier.fillMaxWidth().heightIn(min = RuntimeDeskStyle.TouchTarget),
+        RuntimeDeskReturnRow(onReturn)
+        Text(
+            "Settings",
+            color = t.muted,
+            style = settingsText(LocalTetherTypography.current.ui, 12f, 650, lineHeight = 1.55f, trackingEm = 0.025f),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         )
-        Text("Settings", color = t.muted, style = runtimeDeskSupportingStyle(), modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         RuntimeDeskList(items, selected, onSelect, dark = false, showChevron = false, rail = true)
+    }
+}
+
+/**
+ * `.returnButton` (runtime-desk-scaffold.module.css:51-72): a plain full-width row, not a key: no face or edge, 12dp side
+ * padding, 10.4dp gap, 0.79rem/650 strong ink, 16dp below. The label has no line limit: the web lets it wrap.
+ */
+@Composable
+private fun RuntimeDeskReturnRow(onReturn: () -> Unit) {
+    val t = LocalTetherTokens.current
+    Row(
+        Modifier
+            .padding(bottom = 16.dp)
+            .fillMaxWidth()
+            .heightIn(min = RuntimeDeskStyle.TouchTarget)
+            .clip(RoundedCornerShape(RuntimeDeskStyle.ItemRadius))
+            .clickable(role = Role.Button, onClick = onReturn)
+            .semantics { contentDescription = "Return to workspace" }
+            .testTag(RuntimeDeskTags.Return)
+            .padding(horizontal = 12.dp, vertical = 9.6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.4.dp),
+    ) {
+        Icon(TetherIcons.PanelLeftOpen, contentDescription = null, tint = t.white, modifier = Modifier.size(20.dp))
+        Text("Return to workspace", color = t.white, style = settingsText(LocalTetherTypography.current.ui, 12.64f, 650, lineHeight = 1.45f))
     }
 }
 
