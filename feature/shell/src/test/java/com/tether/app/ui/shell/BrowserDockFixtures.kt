@@ -92,7 +92,7 @@ fun dockSlots(
         val open = ctl?.open ?: h.open
         val setOpen: (Boolean) -> Unit = { v -> if (ctl != null) ctl.open = v else h.open = v }
         SideEffect { h.list = listState }
-        Box(Modifier.fillMaxSize().background(t.graphite).testTag(ChatSlotTag)) {
+        Box(Modifier.fillMaxSize().background(t.css.tiTranscript).testTag(ChatSlotTag)) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(DockChatList)) {
                 items((0 until 200).toList()) { i -> Box(Modifier.fillMaxWidth().height(40.dp)) }
             }
