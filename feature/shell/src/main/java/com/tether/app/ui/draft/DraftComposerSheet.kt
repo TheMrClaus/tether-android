@@ -354,7 +354,7 @@ class DraftSheetInputs(
     val usageFailed: Boolean = false,
     /** The server's providers' labels (ProviderInfo), the strip's names; the built-in table is the fallback. */
     val providerLabels: Map<String, String> = emptyMap(),
-    /** ta-dznd: the handover source has a running turn and the server can "Interrupt and send" (protocol >= 165). */
+    /** ta-dznd: the handover source has a running turn and the server's `interrupt` takes the instruction row (protocol >= 193). */
     val handoverInterruptOffered: Boolean = false,
 )
 
@@ -519,7 +519,7 @@ private fun DraftComposerDialog(
         usage = usage(),
         usageFailed = usageFailed(),
         providerLabels = providers.associate { it.id to com.tether.app.client.LabelText.label(it.label) }.filterValues { it.isNotEmpty() },
-        handoverInterruptOffered = com.tether.app.protocol.helpers.QueueWait.steerSupported(serverProtocol) &&
+        handoverInterruptOffered = com.tether.app.client.Handover.interruptSupported(serverProtocol) &&
             draft.handover?.let { projections[it.sourceId]?.activeTurnId } != null,
     )
     val actions = DraftSheetActions(
@@ -767,7 +767,9 @@ fun DraftComposerFrame(
                 else -> t.css.spaceMd
             }
             Column(Modifier.fillMaxWidth().background(t.graphite).padding(bottom = bottom).testTag(DraftComposerTags.Composer)) {
-                DraftComposerFoot(inputs, actions, side, expanded)
+                // AND-124 (design B1): with the keyboard up the phone sheet's fixed foot keeps only the keys, so the
+                // fields above it stay reachable.
+                DraftComposerFoot(inputs, actions, side, expanded, explainer = !(sheet && keyboard > 0.dp))
             }
         }
     }
@@ -1110,7 +1112,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
  * Launch at the end (the expanded card adds Cancel and the long label). A handover shows its well here instead.
  */
 @Composable
-private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActions, side: Dp, expanded: Boolean) {
+private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActions, side: Dp, expanded: Boolean, explainer: Boolean = true) {
     val t = LocalTetherTokens.current
     val draft = inputs.draft
     val handover = draft.handover
@@ -1125,6 +1127,7 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                 narrow,
                 actions.onSubmitHandover,
                 onInterrupt = actions.onSubmitHandoverInterrupt.takeIf { inputs.handoverInterruptOffered && !handover.pending },
+                explainer = explainer,
             )
         }
         return
@@ -1429,7 +1432,7 @@ private fun IsolationNote() {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow: Boolean, onSubmit: () -> Unit, onInterrupt: (() -> Unit)? = null) {
+private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow: Boolean, onSubmit: () -> Unit, onInterrupt: (() -> Unit)? = null, explainer: Boolean = true) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val source = com.tether.app.client.LabelText.label(handover.sourceName)
@@ -1442,22 +1445,24 @@ private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow:
             .padding(t.css.spaceMd),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
-        Column(Modifier.testTag(DraftComposerTags.Explainer), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
-                Icon(TetherIcons.FileText, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
-                Text(com.tether.app.client.Handover.EXPLAINER_TITLE, color = t.ink, style = cssText(type.ui, 0.9f, 680))
+        if (explainer) {
+            Column(Modifier.testTag(DraftComposerTags.Explainer), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
+                    Icon(TetherIcons.FileText, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp))
+                    Text(com.tether.app.client.Handover.EXPLAINER_TITLE, color = t.ink, style = cssText(type.ui, 0.9f, 680))
+                }
+                Text(body, color = t.muted, style = type.body.copy(fontSize = 14.sp, lineHeight = 1.6.em))
             }
-            Text(body, color = t.muted, style = type.body.copy(fontSize = 14.sp, lineHeight = 1.6.em))
-        }
-        if (provider == "pi") {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
-            Row(
-                Modifier.testTag(DraftComposerTags.PiNote),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-            ) {
-                Icon(TetherIcons.Info, contentDescription = null, tint = t.muted, modifier = Modifier.padding(top = 2.dp).size(15.dp))
-                Text(com.tether.app.client.Handover.PI_NOTE, color = t.ink, style = type.body.copy(fontSize = 13.sp, lineHeight = 1.4.em))
+            if (provider == "pi") {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
+                Row(
+                    Modifier.testTag(DraftComposerTags.PiNote),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                ) {
+                    Icon(TetherIcons.Info, contentDescription = null, tint = t.muted, modifier = Modifier.padding(top = 2.dp).size(15.dp))
+                    Text(com.tether.app.client.Handover.PI_NOTE, color = t.ink, style = type.body.copy(fontSize = 13.sp, lineHeight = 1.4.em))
+                }
             }
         }
         val cta = if (narrow) Modifier.fillMaxWidth() else Modifier

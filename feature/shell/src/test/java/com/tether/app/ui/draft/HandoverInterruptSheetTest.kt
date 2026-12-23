@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 
 /**
  * ta-dznd through MainShell at a phone: "Interrupt and hand over" is on the handover sheet only while the SOURCE's turn
- * runs and no request is pending, on a server that can "Interrupt and send" (>= 165); the phone, with no Cancel, keeps it.
+ * runs and no request is pending, on a server whose "Interrupt and send" takes the handover row (>= 193); the phone, with no Cancel, keeps it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-420dpi")
@@ -89,7 +89,7 @@ class HandoverInterruptSheetTest {
     }
 
     @Test fun aServerWithoutInterruptAndSendDoesNot() {
-        openSheet(turnRunning = true, protocol = 164)
+        openSheet(turnRunning = true, protocol = 192)
         assertEquals(false, exists(DraftComposerTags.HandoverInterrupt))
     }
 

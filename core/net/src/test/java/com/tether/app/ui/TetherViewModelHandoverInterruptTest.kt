@@ -56,10 +56,12 @@ class TetherViewModelHandoverInterruptTest {
         val requests = mutableListOf<String>()
         val interrupts = mutableListOf<Sent>()
         var result = InterruptResult.Sent
+        var requestGoesOut = true
+        override val configured = MutableStateFlow(true)
 
         override fun handoverRequestWithSettings(sessionId: String, requestId: String, successor: JsonObject): Boolean {
             requests += sessionId
-            return true
+            return requestGoesOut
         }
 
         override fun handoverRequest(sessionId: String): Boolean {
@@ -186,5 +188,25 @@ class TetherViewModelHandoverInterruptTest {
         client.project("t1", row("q1"), row("q2")); runCurrent()
         assertEquals("one attempt, never retried", 1, client.interrupts.size)
         assertEquals("the request is not sent again", listOf("a"), client.requests)
+    }
+
+    @Test fun aRequestThatDidNotGoOutArmsNothing() = runTest(dispatcher) {
+        val client = Client().also { it.requestGoesOut = false }
+        val vm = open(client)
+        assertEquals(HandoverSubmitResult.NotConnected, vm.submitHandover(true))
+        runCurrent()
+        // Another device's hand over queues its row behind the same turn: it is not this press's to send.
+        client.project("t1", row("q1")); runCurrent()
+        assertTrue(client.interrupts.isEmpty())
+    }
+
+    @Test fun signingOutForgetsTheWish() = runTest(dispatcher) {
+        val client = Client()
+        val vm = open(client)
+        press(vm)
+        client.configured.value = false; runCurrent()
+        client.configured.value = true; runCurrent()
+        client.project("t1", row("q1")); runCurrent()
+        assertTrue(client.interrupts.isEmpty())
     }
 }

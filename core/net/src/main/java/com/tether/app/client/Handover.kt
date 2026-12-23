@@ -26,6 +26,14 @@ object Handover {
      */
     fun v151(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= SETTINGS_PROTOCOL
 
+    /**
+     * ta-dznd: the oldest server whose `interrupt` takes the handover instruction row (web 5127a522, v0.2.40; v0.2.39
+     * speaks 193 too and answers "That message cannot be sent right now.", so the handover waits for the turn end).
+     */
+    const val INTERRUPT_PROTOCOL = 193
+
+    fun interruptSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= INTERRUPT_PROTOCOL
+
     const val GENERIC_REASON = "This session can't hand over right now."
     const val UNDER_WAY = "Handover under way."
     const val DIALOG_TITLE = "Hand this session over to a new session?"
