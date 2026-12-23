@@ -184,8 +184,9 @@ internal class ClaudeAccountsHostScope(
         ClaudeAccountsSection(controller, view, narrow, opener, includeSync = false, overviewOnly = true)
     }
 
+    /** [sectionFollows]: the page draws another section under this one (the single-account page's Usage). */
     @Composable
-    fun Access(accountId: String) {
+    fun Access(accountId: String, sectionFollows: Boolean) {
         ClaudeAccountsSection(
             controller,
             view,
@@ -195,6 +196,7 @@ internal class ClaudeAccountsHostScope(
             includeSync = false,
             accessDetail = true,
             includeRemove = false,
+            sectionFollows = sectionFollows,
         )
     }
 
@@ -287,7 +289,12 @@ private fun ClaudeAccountsSection(
     overviewOnly: Boolean = false,
     accessDetail: Boolean = false,
     includeRemove: Boolean = true,
+    sectionFollows: Boolean = false,
 ) {
+    // ta-0ssx: the web keeps Usage in the card's own section, so the card's 20 is the whole gap to the next rule. Only
+    // where the card is what the section ends with: not while loading, not over a section-level line.
+    val cardMeetsNextSection = accessDetail && sectionFollows && !view.loading && c.line == null &&
+        view.cards.any { it.id == accountId }
     SettingsSection(
         when {
             accessDetail -> "Access"
@@ -303,6 +310,7 @@ private fun ClaudeAccountsSection(
         ),
         narrow,
         modifier = Modifier.testTag(ClaudeAccountsTags.Section),
+        endPadding = !cardMeetsNextSection,
     ) {
         if (c.ownerNeeded) OwnerNeeded()
         view.notice?.let { ListNotice(it, narrow, c::reload) }

@@ -115,15 +115,19 @@ internal fun SettingsSection(
     narrow: Boolean,
     modifier: Modifier = Modifier,
     last: Boolean = false,
+    /** ta-0ssx: false when the content ends in its own bottom margin that is the whole gap to the next rule. */
+    endPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    val vertical = if (narrow) 24.dp else 28.dp
     Column(modifier.fillMaxWidth()) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (narrow) 20.dp else 28.dp, vertical = if (narrow) 24.dp else 28.dp),
+                .padding(horizontal = if (narrow) 20.dp else 28.dp)
+                .padding(top = vertical, bottom = if (endPadding) vertical else 0.dp),
         ) {
             Text(
                 title,

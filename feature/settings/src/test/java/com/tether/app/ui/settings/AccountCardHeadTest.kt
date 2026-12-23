@@ -202,6 +202,31 @@ abstract class AccountCardHeadBase(private val width: Int) {
         }
     }
 
+    /** The space between the card's bottom edge and the 1dp rule that closes its section. */
+    private fun cardToRule(id: String) = tag(ClaudeAccountsTags.Section).b - 1f - tag(ClaudeAccountsTags.card(id)).b
+
+    /** ta-0ssx: on the single-account page the card's own 20 is the whole gap to the rule over Usage, as on the web. */
+    @Test fun theCardSitsTwentyOverTheRuleBeforeUsage() {
+        show()
+        assertEquals("$width: card bottom to the next rule", 20f, cardToRule("claude-work"), 0.6f)
+    }
+
+    /** ta-0ssx: with no section under it, the page keeps its end padding below the card's 20. */
+    @Test fun withNothingAfterTheCardTheSectionKeepsItsEndPadding() {
+        compose.setContent {
+            TetherTheme(TetherSkin.Studio.mode) {
+                CompositionLocalProvider(LocalSettingsRowsStack provides narrowPane) {
+                    ClaudeAccountsHostContent(AccountsShot.Loaded.binding(), narrowPane) {
+                        it.Access("claude-work", sectionFollows = false)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val end = if (narrowPane) 24f else 28f
+        assertEquals("$width: card bottom to the rule", 20f + end, cardToRule("claude-work"), 0.6f)
+    }
+
     @Test fun theGlyphAndIdentityUseTheirAllocatedHeadWidth() {
         show()
         val card = tag(ClaudeAccountsTags.card("claude-work"))
