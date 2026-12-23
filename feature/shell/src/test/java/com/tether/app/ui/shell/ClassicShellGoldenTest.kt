@@ -48,7 +48,8 @@ import org.robolectric.annotation.Config
 
 private fun exact() = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
 
-private val request = OverviewPending("s3", "r1", "approval", createdAt = 1, title = "Android session sync", provider = "claude", summary = "Run integration tests?")
+// The real shell's Overview ages this against the wall clock: a fixed epoch would change the golden every day.
+private val request = OverviewPending("s3", "r1", "approval", createdAt = System.currentTimeMillis() - 4 * 60_000, title = "Android session sync", provider = "claude", summary = "Run integration tests?")
 
 private fun feed(): OverviewClientState {
     val ws = OverviewWorkspace("/w", "w")
