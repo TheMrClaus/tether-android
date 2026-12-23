@@ -256,8 +256,9 @@ internal fun isObscured(flags: Int): Boolean =
 /** `MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED` (API 29), by value: minSdk is 26. */
 internal const val FLAG_PARTIALLY_OBSCURED = 0x2
 
+/** The settled question is the same `.chat-question` box as the open one: `--r-md` (decision-gate.css:48-52). */
 @Composable
-private fun cardShape(t: TetherTokens): RoundedCornerShape = RoundedCornerShape(14.dp)
+private fun cardShape(t: TetherTokens): RoundedCornerShape = RoundedCornerShape(t.css.rMd)
 
 /** A status line in words (never colour alone), announced politely when it appears. */
 @Composable
@@ -1402,6 +1403,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                             placeholder = "Other (type your own answer)…",
                             singleLine = true,
                             enabled = !frozen,
+                            radius = t.css.rMd, // `.chat-question-other`: 8, as the options above it (globals.css:5889)
                         )
                         if (slots.single[slotOf(question)] == false) {
                             Text("Select all that apply.", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.74f)), color = t.muted)

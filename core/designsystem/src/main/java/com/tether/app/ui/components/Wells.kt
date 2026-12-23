@@ -127,12 +127,14 @@ fun TetherInputWell(
     invalid: Boolean = false,
     /** Focus the field when it first draws (the web's `autoFocus`), through this requester. */
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    /** A corner of its own on an otherwise plain well; null = [style]'s, else `--radius-md`. */
+    radius: Dp? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(style?.radius ?: t.radiusMd)
+    val shape = RoundedCornerShape(radius ?: style?.radius ?: t.radiusMd)
     val base = type.body.let { if (fontFamily != null) it.copy(fontFamily = fontFamily) else it }
         .let { if (letterSpacing != TextUnit.Unspecified) it.copy(letterSpacing = letterSpacing) else it }
 

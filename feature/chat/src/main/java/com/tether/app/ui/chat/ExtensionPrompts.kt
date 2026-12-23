@@ -350,6 +350,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView) {
                         enabled = armed,
                         keyboardOptions = if (p.multiline) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = if (p.multiline) KeyboardActions.Default else KeyboardActions(onSend = { submit() }),
+                        radius = t.css.rMd, // `.chat-question-other`, as the question card's own field
                     )
                 }
                 if (p.prefillCut) Text(PREFILL_CUT_NOTE, style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.74f)), color = t.muted)
