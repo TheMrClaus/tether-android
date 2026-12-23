@@ -20,7 +20,7 @@ object ApprovalFixtures {
     /** The web shot's clock: 07:01. */
     const val T = 7 * 3_600_000L + 60_000L
 
-    private fun prompt(turnId: String, text: String, reply: String?): List<AgentEvent> = buildList {
+    internal fun prompt(turnId: String, text: String, reply: String?): List<AgentEvent> = buildList {
         add(ev("turn_started", turnId, ts = T) { put("idempotencyKey", "k-$turnId") })
         add(ev("user_message_accepted", turnId, ts = T) { put("text", text) })
         if (reply != null) {
@@ -29,7 +29,7 @@ object ApprovalFixtures {
         }
     }
 
-    private fun approval(turnId: String, requestId: String, toolId: String, name: String, body: JsonObjectBuilder.() -> Unit): AgentEvent =
+    internal fun approval(turnId: String, requestId: String, toolId: String, name: String, body: JsonObjectBuilder.() -> Unit): AgentEvent =
         ev("approval_request", turnId, ts = T) {
             put("requestId", requestId); put("toolId", toolId); put("name", name)
             body()

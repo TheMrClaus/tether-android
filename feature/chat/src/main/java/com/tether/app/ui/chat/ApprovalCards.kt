@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -633,7 +635,9 @@ private fun ApprovalEntry(c: ApprovalController, segment: ApprovalSegment, modif
                 .padding(start = t.css.spaceSm, end = t.css.spaceSm, top = if (segment.gapBefore) t.css.spaceXs else 0.dp),
         ) {
             when {
-                e.piece > 0 -> GrantPathPiece(e.text)
+                e.piece > 0 -> GrantPathPiece(e.text, enabled = !c.frozen && c.view.allowsSubset, onBlocked = c.blocked) {
+                    c.toggle(read = e.read, path = e.path)
+                }
                 e.read -> GrantCheckbox(
                     checked = c.ticked(read = true, path = e.path),
                     enabled = !c.frozen && c.view.allowsSubset,
@@ -916,20 +920,34 @@ private fun GrantPathText(verb: String, shown: String) {
     )
 }
 
-/** A later piece of a long path: the same mono text, indented under the row's label (past the box and its margins). */
+/** A later piece of a long path: the same mono text, indented under the row's label (past the box and its margins).
+ * The web's one `<label>` wraps the whole path, so a tap on any piece toggles its row (chat-view.tsx:1285-1293): the same
+ * [enabled] rule and the same refusal of a covered touch as [GrantCheckbox]; a plain tap, no second focus stop.
+ */
 @Composable
-private fun GrantPathPiece(shown: String) {
+private fun GrantPathPiece(shown: String, enabled: Boolean, onBlocked: () -> Unit, onTap: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val wrapped = remember(shown) { shown.breakAnywhere() }
+    val tap by rememberUpdatedState(onTap)
     // ta-nm8u: the row's name already carries the whole path (as the web's one label does): a piece is no node of its own.
-    Box(Modifier.fillMaxWidth().padding(start = GRANT_BOX_SPAN + t.css.spaceSm).clearAndSetSemantics { testTag = "grant-path-piece" }) {
-        Text(
-            buildAnnotatedString { withStyle(SpanStyle(fontFamily = type.mono, fontSize = rem(0.76f), color = t.ink)) { append(wrapped) } },
-            style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)),
-            color = t.muted,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { testTag = "grant-path-piece" }
+            .refuseObscuredTouches(onBlocked)
+            .clearsReviewRing()
+            .then(if (enabled) Modifier.pointerInput(Unit) { detectTapGestures { tap() } } else Modifier)
+            .padding(start = GRANT_BOX_SPAN + t.css.spaceSm),
+    ) {
+        androidx.compose.foundation.text.selection.DisableSelection {
+            Text(
+                buildAnnotatedString { withStyle(SpanStyle(fontFamily = type.mono, fontSize = rem(0.76f), color = t.ink)) { append(wrapped) } },
+                style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)),
+                color = t.muted,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
