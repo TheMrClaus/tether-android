@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -158,7 +159,6 @@ import com.tether.app.ui.chat.rememberDraftAttachmentPickers
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.LocalKeyboardInset
-import com.tether.app.ui.components.StudioDialog
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.components.cssSurface
@@ -179,8 +179,10 @@ import com.tether.app.ui.draft.launcher.PROMPT_CHROME
 import com.tether.app.ui.draft.launcher.PROMPT_LINE_HEIGHT
 import com.tether.app.ui.draft.launcher.PROMPT_MIN_LINES
 import com.tether.app.ui.draft.launcher.promptBoxCap
+import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.util.compactPath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -268,6 +270,9 @@ object DraftComposerTags {
     const val Launching = "draft-launching"
     fun quickPick(path: String) = "draft-quick-pick:$path"
 }
+
+/** ta-b23n: the box shadow the sheet draws (the docked sheet's lies off the window, so tests read it here). */
+internal val DraftSheetShadowKey = SemanticsPropertyKey<List<CssShadow>>("DraftSheetShadow")
 
 /** globals.css:8884 `@media (max-width: 40rem)`: the draft dialog docks at 640 dp and under. */
 internal const val DRAFT_SHEET_MAX_WIDTH_DP = 640
@@ -706,6 +711,9 @@ fun DraftComposerFrame(
         // The window's height (the space above the keyboard plus the keyboard and the status bar) drives the prompt's cap.
         val windowHeight = maxHeight + keyboard + statusTop
         val expanded = layout == TetherLayoutClass.Expanded
+        // ta-b23n: the `.draft-dialog` box-shadow at every width, the docked sheet too. Classic: `--shadow-modal`
+        // (launcher-frame.css:14). Glass: `--glass-fresnel-shadow`, which outranks it (liquid-glass.css:422-429).
+        val shadows = if (t.style == VisualStyle.Classic) t.css.shadowModal else t.css.glassFresnelShadow
         // ta-y3dw: the Close target's rectangle (window coordinates) and the sheet's own origin: a tap on the part of
         // the 48dp target that lies outside the header bar's bounds is answered here (see DraftCloseButton).
         var closeTarget by remember { mutableStateOf<Rect?>(null) }
@@ -721,9 +729,10 @@ fun DraftComposerFrame(
                 .focusable()
                 .onGloballyPositioned { sheetOrigin = it.positionInRoot() }
                 .testTag(DraftComposerTags.Sheet)
+                .semantics { set(DraftSheetShadowKey, shadows) }
                 .semantics { paneTitle = inputs.draft.handover?.let { com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(it.sourceName) + "\u2069") } ?: DRAFT_TITLE }
                 // The body is `mineral`; the header and the footer are `graphite` bars over it (m06). The card keeps its 1dp case.
-                .cssSurface(shape, t.mineral, if (sheet) null else CssBorder(1.dp, t.lineStrong), if (sheet) emptyList() else StudioDialog.shadows)
+                .cssSurface(shape, t.mineral, if (sheet) null else CssBorder(1.dp, t.lineStrong), shadows)
                 .clip(shape)
                 // The card swallows taps (only the scrim, Close and Back close it); a gesture sink,
                 // not a clickable, so its text is never merged into one node.

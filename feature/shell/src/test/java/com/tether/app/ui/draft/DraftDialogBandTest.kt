@@ -154,7 +154,7 @@ class DraftDockNavInset640Test : DraftDockInsetBase(keyboard = 0.dp, nav = 48.dp
     }
 }
 
-private fun draftInputs(job: Job): DraftSheetInputs {
+internal fun draftInputs(job: Job): DraftSheetInputs {
     val model = DraftComposerModel(DraftTestClient(failOnSend = true), InMemoryDraftStore(), CoroutineScope(Dispatchers.Unconfined + job), currentWorkspace = { null })
     model.onOrigin(DraftFixtures.ORIGIN)
     model.refresh()
