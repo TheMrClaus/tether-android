@@ -65,6 +65,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageSquareText
 import com.composables.icons.lucide.CirclePlay
 import com.composables.icons.lucide.OctagonPause
+import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.protocol.model.OverviewActivity
 import com.tether.app.protocol.model.OverviewCard
 import com.tether.app.protocol.model.OverviewPending
@@ -321,6 +322,8 @@ private fun Header(
             onClick = onToggleFilters,
             classes = KeyClasses.ButtonSecondary,
             label = if (active > 0) "Filters · $active" else "Filters",
+            // v0.2.40 overview.module.css classic `.filterTrigger`: --radius-sm, not the classic secondary key's 10px.
+            cornerRadius = if (t.style == VisualStyle.Classic) t.radiusSm else null,
             contentDescription = if (active > 0) "Filters, $active in force" else "Filters",
             modifier = Modifier
                 .testTag(OverviewTags.Filters)
