@@ -10,12 +10,16 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.IntSize
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.tether.app.client.ProviderCliJson
+import com.tether.app.client.ProviderCliSource
+import com.tether.app.client.SecurityResult
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.reduce.freshTree
 import com.tether.app.ui.MainShell
@@ -23,6 +27,7 @@ import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.prefs.PreferenceKeys
 import com.tether.app.ui.prefs.UiPrefs
 import com.tether.app.ui.settings.GeneralToggle
+import com.tether.app.ui.settings.ProviderCliTags
 import com.tether.app.ui.settings.SettingsDialogTags
 import com.tether.app.ui.settings.SettingsPanelTags
 import com.tether.app.ui.settings.SettingsTab
@@ -33,8 +38,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -72,6 +80,11 @@ class SettingsRotationTest {
         val client = ShellConsentClient().also {
             it.show(AgentSession(id = "s1", provider = "claude", name = "x", cwd = "/w", status = "active", startedAt = 1, updatedAt = 1), freshTree())
         }
+        // The provider list is the server's: one with Codex on it.
+        client.server.value = ORIGIN
+        client.providerSource = object : ProviderCliSource by ProviderCliSource.Unavailable {
+            override suspend fun overview(origin: String, forceRefresh: Boolean) = SecurityResult.Ok(OVERVIEW, ORIGIN, null)
+        }
         val vm = TetherViewModel(client)
         val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + storeJob)) { File(tmp.root, "ui.preferences_pb") }
         val prefs = UiPrefs.on(store)
@@ -91,14 +104,16 @@ class SettingsRotationTest {
         rule.waitForIdle()
         rule.onNodeWithTag(tag).assertIsOff()
         rule.onNodeWithContentDescription("Back", substring = true).performClick()
-        rule.onNodeWithText("Engines").performClick()
-        rule.onNodeWithText("Codex").performClick()
+        rule.onNodeWithText("Providers").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag(ProviderCliTags.row("codex")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(ProviderCliTags.row("codex")).performClick()
         rule.waitForIdle()
+        rule.onNodeWithTag(ProviderCliTags.detail("codex")).assertExists()
 
         restorer.emulateSavedInstanceStateRestore()
         rule.waitForIdle()
         rule.onNodeWithTag(SettingsDialogTags.Dialog).assertExists()
-        rule.onNodeWithText("Codex").assertExists()
+        rule.onNodeWithTag(ProviderCliTags.detail("codex")).assertExists()
         rule.onNodeWithContentDescription("Back", substring = true).performClick()
         rule.onNodeWithContentDescription("Back", substring = true).performClick()
         rule.onNodeWithText("Preferences").performClick()
@@ -107,5 +122,16 @@ class SettingsRotationTest {
         // Still a draft: the preference model was never saved (the shell's own last view aside).
         val stored = runBlocking { store.data.first().asMap().keys.map { it.name } }
         assertEquals(emptyList<String>(), stored.filter { it == PreferenceKeys.CONFIRM_BEFORE_END })
+        // The same for this server's own view of it.
+        assertTrue(runBlocking { prefs.preferencesFor(client.serverUrl).first() }.confirmBeforeEnd)
+    }
+
+    private companion object {
+        const val ORIGIN = "https://server.example"
+        val OVERVIEW = ProviderCliJson.overview(
+            Json.parseToJsonElement(
+                """{"providers":[{"id":"codex","label":"Codex CLI","binaryName":"codex","lastCheckedAt":1,"detected":{"found":true,"source":"path"},"accounts":[]}]}""",
+            ).jsonObject,
+        )!!
     }
 }
