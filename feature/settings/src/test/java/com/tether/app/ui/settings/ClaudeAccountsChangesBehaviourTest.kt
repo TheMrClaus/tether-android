@@ -784,8 +784,9 @@ abstract class ClaudeAccountsChangesBehaviourBase(private val layout: TetherLayo
         compose.waitForIdle()
         assertEquals(before, actions.calls.size)
         assertFalse(everything().any { it.contains("FAKE-OLD-SERVER") })
-        // A change now goes to the new server only.
+        // A change now goes to the new server only (tth-uuee: Sign out asks first).
         tap(ClaudeAccountsTags.logout("claude-work"))
+        tap(ClaudeAccountsTags.logoutConfirm("claude-work"))
         waitForCall(actions, "logout")
         assertEquals(OTHER_ORIGIN, actions.calls.last().origin)
     }

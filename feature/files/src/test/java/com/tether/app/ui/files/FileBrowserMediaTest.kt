@@ -19,12 +19,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ta-1u4 in the browser's state: a video opens at once and plays nothing, has no size cap, and its
  * player is released on EVERY way out of the selection. (SVG: FileBrowserSvgTest.)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+// ta-7qtd: the moving-picture test draws a real Bitmap, which the plain JVM's android.jar stubs refuse.
+@RunWith(RobolectricTestRunner::class)
 class FileBrowserMediaTest {
     private val files = FakeFiles().apply {
         listings[ROOT] = FilesResult.Ok(FilesFixtures.listing(entries = listOf(FilesFixtures.docs, file("clip.mp4", 700), file("logo.svg", 90))))

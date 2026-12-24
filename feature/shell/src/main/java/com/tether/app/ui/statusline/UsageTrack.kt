@@ -93,14 +93,15 @@ fun UsageTrack(
         animationSpec = if (reduced) snap() else tween(duration),
         label = "usage-track-tone",
     )
-    val size: Modifier = when (placement) {
+    // Not `size`: inside the mark's draw block that name must stay the DrawScope's size.
+    val trackSize: Modifier = when (placement) {
         UsageTrackPlacement.Statusline -> Modifier.size(width = StatuslineTrackWidth, height = StatuslineTrackHeight)
         UsageTrackPlacement.Meter -> Modifier.fillMaxWidth().height(MeterTrackHeight)
         UsageTrackPlacement.Panel -> Modifier.fillMaxWidth().height(PanelTrackHeight)
     }
     Box(
         modifier
-            .then(size)
+            .then(trackSize)
             .semantics {
                 if (percent != null) {
                     contentDescription = "$label usage"
