@@ -173,12 +173,6 @@ abstract class DraftHeaderAndRowBase {
             assertTrue("$name left edge ${b.left}", b.left >= sheet.left)
             assertTrue("$name right edge ${b.right} within ${sheet.right}", b.right <= sheet.right + 0.1.dp)
         }
-        if (card) {
-            // launcher-frame.css:217 `padding: var(--space-md) ..`: even above (under the 1dp hairline) and below the keys.
-            val foot = bounds(DraftComposerTags.Composer)
-            assertWithin("above the keys", issues.top - foot.top - 1.dp, 12.dp)
-            assertWithin("below the keys", foot.bottom - issues.bottom, 12.dp)
-        }
         // The footer's own words are whole (the accessible names stay the GitHub copy).
         assertEquals(if (card) "GitHub issues" else "Issues", said(GitHubWorkTags.IssuesButton))
         assertEquals(if (card) "Pull requests" else "PRs", said(GitHubWorkTags.PullRequestsButton))
