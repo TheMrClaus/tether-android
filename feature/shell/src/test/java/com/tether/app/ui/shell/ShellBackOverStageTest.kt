@@ -120,6 +120,20 @@ abstract class ShellBackOverStageBase(private val width: Int, private val height
         frames()
     }
 
+    /**
+     * Presses [key] until [surface] is up: on a loaded host one press was once not enough (the full gate of 12-24, the `⋯` menu not up
+     * a frame second later). Only the way in waits; what Back does is asserted after it.
+     */
+    protected fun open(key: SemanticsMatcher, surface: SemanticsMatcher) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (count(surface) == 0 && System.nanoTime() < deadline) {
+            if (count(key) > 0) click(key) else frames()
+            Thread.sleep(20)
+            frames()
+        }
+        assertEquals("the surface is open", 1, count(surface))
+    }
+
     protected val gauge: SemanticsMatcher = hasClickAction() and
         (hasContentDescription("Session details", substring = true) or hasContentDescription(GaugeFallbackText, substring = true)) and
         (hasAnyAncestor(hasTestTag(ShellTags.Topbar)) or hasAnyAncestor(hasTestTag(ShellTags.WorkspaceHeader)))
@@ -143,8 +157,7 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
     fun sideChatFirstThenTheGauge_backClosesTelemetry() {
         mount()
         openSideChat()
-        click(gauge)
-        assertEquals(1, count(telemetry))
+        open(gauge, telemetry)
         back()
         assertEquals("Back closes Telemetry over the side chat", 0, count(telemetry))
         assertSideChatStaysAndStillEatsBack()
@@ -153,8 +166,7 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
     @Test
     fun telemetryFirstThenTheSideChatArrives_backClosesTelemetry() {
         mount()
-        click(gauge)
-        assertEquals(1, count(telemetry))
+        open(gauge, telemetry)
         openSideChat(visible = false)
         back()
         assertEquals("Back closes Telemetry when the side chat arrived under it", 0, count(telemetry))
@@ -166,8 +178,7 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
         val restorer = StateRestorationTester(rule)
         mount(restorer = restorer)
         openSideChat()
-        click(gauge)
-        assertEquals(1, count(telemetry))
+        open(gauge, telemetry)
         restorer.emulateSavedInstanceStateRestore()
         frames()
         assertEquals("Telemetry is restored open", 1, count(telemetry))
@@ -180,8 +191,7 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
     fun theSideComposersBackgroundLine_backClosesTelemetry() {
         mount(mainTree = backgroundTree("main1"))
         openSideChat()
-        click(hasTestTag("composer-bg-line") and hasAnyAncestor(sheet))
-        assertEquals(1, count(telemetry))
+        open(hasTestTag("composer-bg-line") and hasAnyAncestor(sheet), telemetry)
         back()
         assertEquals("Back closes Telemetry opened by the side composer's line", 0, count(telemetry))
         assertSideChatStaysAndStillEatsBack()
@@ -191,8 +201,7 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
     fun theMainComposersBackgroundLine_backClosesTelemetry() {
         mount(mainTree = backgroundTree("main1"))
         openSideChat()
-        click(hasTestTag("composer-bg-line") and !hasAnyAncestor(sheet))
-        assertEquals(1, count(telemetry))
+        open(hasTestTag("composer-bg-line") and !hasAnyAncestor(sheet), telemetry)
         back()
         assertEquals("Back closes Telemetry opened by the main composer's line", 0, count(telemetry))
         assertSideChatStaysAndStillEatsBack()
@@ -202,11 +211,10 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
     fun theDrawerOverTheSideChat_backClosesIt() {
         mount()
         openSideChat()
-        click(hasTestTag(ShellTags.MenuKey))
-        val open = SemanticsMatcher.expectValue(DrawerOpenKey, true)
-        assertEquals("the drawer is open", 1, count(open))
+        val drawer = SemanticsMatcher.expectValue(DrawerOpenKey, true)
+        open(hasTestTag(ShellTags.MenuKey), drawer)
         back()
-        assertEquals("Back closes the drawer over the side chat", 0, count(open))
+        assertEquals("Back closes the drawer over the side chat", 0, count(drawer))
         assertSideChatStaysAndStillEatsBack()
     }
 
@@ -214,8 +222,7 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
     fun theMenuOverTheSideChat_backClosesIt() {
         mount()
         openSideChat()
-        click(hasTestTag(ShellTags.LinksKey))
-        assertEquals("the ⋯ menu is open", 1, count(hasTestTag(ShellTags.ToolsMenu)))
+        open(hasTestTag(ShellTags.LinksKey), hasTestTag(ShellTags.ToolsMenu))
         back()
         assertEquals("Back closes the ⋯ menu over the side chat", 0, count(hasTestTag(ShellTags.ToolsMenu)))
         assertSideChatStaysAndStillEatsBack()
@@ -232,10 +239,8 @@ class ShellBackOverStagePhoneTest : ShellBackOverStageBase(390, 844) {
         )
         mount(mainTree = running, mainStatus = "active")
         frames()
-        click(hasTestTag("composer-interrupt"))
-        assertEquals("the stop panel is open", 1, count(hasTestTag("stop-panel")))
-        click(gauge)
-        assertEquals(1, count(telemetry))
+        open(hasTestTag("composer-interrupt"), hasTestTag("stop-panel"))
+        open(gauge, telemetry)
         back()
         assertEquals("Back closes Telemetry, not the hidden stop panel", 0, count(telemetry))
         assertEquals("the stop panel is still open", 1, count(hasTestTag("stop-panel")))
@@ -253,8 +258,7 @@ class ShellBackOverStageTabletTest : ShellBackOverStageBase(1200, 1000) {
     fun theTelemetrySheetOverTheSideChat_backClosesIt() {
         mount()
         openSideChat()
-        click(gauge)
-        assertEquals(1, count(telemetry))
+        open(gauge, telemetry)
         back()
         assertEquals("Back closes the Telemetry sheet over the side chat", 0, count(telemetry))
         assertSideChatStaysAndStillEatsBack()
@@ -264,8 +268,7 @@ class ShellBackOverStageTabletTest : ShellBackOverStageBase(1200, 1000) {
     fun theLinksPopoverOverTheSideChat_backClosesIt() {
         mount()
         openSideChat()
-        click(hasTestTag(ShellTags.LinksKey))
-        assertEquals("the links popover is open", 1, count(hasTestTag(ShellTags.LinksPopover)))
+        open(hasTestTag(ShellTags.LinksKey), hasTestTag(ShellTags.LinksPopover))
         back()
         assertEquals("Back closes the links popover over the side chat", 0, count(hasTestTag(ShellTags.LinksPopover)))
         assertSideChatStaysAndStillEatsBack()
@@ -275,8 +278,7 @@ class ShellBackOverStageTabletTest : ShellBackOverStageBase(1200, 1000) {
     fun theToolsMenuOverTheSideChat_backClosesIt() {
         mount()
         openSideChat()
-        click(hasTestTag(ShellTags.ToolsMenuKey))
-        assertEquals("the tools menu is open", 1, count(hasTestTag(ShellTags.ToolsMenu)))
+        open(hasTestTag(ShellTags.ToolsMenuKey), hasTestTag(ShellTags.ToolsMenu))
         back()
         assertEquals("Back closes the tools menu over the side chat", 0, count(hasTestTag(ShellTags.ToolsMenu)))
         assertSideChatStaysAndStillEatsBack()
