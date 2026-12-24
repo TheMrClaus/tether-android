@@ -67,16 +67,16 @@ import com.tether.app.ui.components.currentLayoutClass
 import com.tether.app.ui.components.hardShadow
 import com.tether.app.ui.components.maxWidthFraction
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.text.SafeText
+import com.tether.app.ui.text.codeDirection
+import com.tether.app.ui.text.codeText
+import com.tether.app.ui.text.safePreDisplay
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.TetherTypography
 import java.util.Locale
-import com.tether.app.ui.text.SafeText
-import com.tether.app.ui.text.codeText
-import com.tether.app.ui.text.codeDirection
-import com.tether.app.ui.text.safePreDisplay
 
 /*
  * T6.2: the generic tool card (chat-view.tsx:360-390 `ToolCard`), its input renderer
@@ -315,27 +315,40 @@ private fun FileEditView(model: ToolInputModel.Edit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
-        ) {
+        // tth-rz25: on a phone the path takes the whole first row (its spaces drawn as they are) and the tag goes below, so
+        // the tag never narrows it; wider, they share the row.
+        val line = Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
+        val path: @Composable (Modifier) -> Unit = { modifier ->
             Text(
                 codeText(cutLine(model.filePath, PATH_MAX), breakAnywhere = true),
                 style = TextStyle(fontFamily = type.mono, fontSize = rem(0.76f)),
                 color = t.ink,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = modifier.testTag("edit-path"),
             )
-            model.tag?.let { tag ->
+        }
+        val tag: @Composable () -> Unit = {
+            model.tag?.let { words ->
                 Text(
-                    tag.uppercase(Locale.ROOT),
+                    words.uppercase(Locale.ROOT),
                     style = TextStyle(fontFamily = type.mono, fontSize = rem(0.66f), letterSpacing = 0.04.em),
                     color = t.faint,
                     modifier = Modifier
                         .background(t.tintMd, RoundedCornerShape(t.radiusSm))
                         .padding(horizontal = 6.4.dp, vertical = 0.8.dp)
-                        .semantics { contentDescription = tag },
+                        .testTag("edit-tag")
+                        .semantics { contentDescription = words },
                 )
+            }
+        }
+        if (currentLayoutClass() == TetherLayoutClass.Phone) {
+            Column(line, verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
+                path(Modifier.fillMaxWidth())
+                tag()
+            }
+        } else {
+            Row(line, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
+                path(Modifier.weight(1f, fill = false))
+                tag()
             }
         }
         // The 200-row cap spans the whole card, so a 50-edit MultiEdit cannot draw 10,000 rows
