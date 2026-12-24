@@ -107,6 +107,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
+import com.tether.app.ui.chat.GitHubWorkCopy
 import com.tether.app.ui.components.focusRing
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusProperties
@@ -183,7 +184,6 @@ import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.VisualStyle
-import com.tether.app.ui.theme.tokensFor
 import com.tether.app.ui.util.compactPath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -281,6 +281,12 @@ internal val DraftSheetEdgeKey = SemanticsPropertyKey<DraftSheetEdge>("DraftShee
 
 /** The web's full-window `.draft-dialog`: below 48rem (launcher-frame.css:319 `max-width: 47.9375rem`); from 768 the card. */
 internal const val DRAFT_SHEET_MAX_WIDTH_DP = 767
+
+/**
+ * A window lower than this (a phone on its side) takes the full form at any width. The web keeps its card there, but it
+ * has no system bars to give up; between the app's bars the card leaves the options no room.
+ */
+internal const val DRAFT_SHORT_WINDOW_DP = 480
 
 /** launcher-frame.css:9 `width: min(51rem, calc(100vw - 3rem))`. */
 private val DRAFT_CARD_MAX_WIDTH = 816.dp
@@ -668,13 +674,19 @@ fun draftBrowserInputs(
     )
 }
 
+/** The window's own height in dp, truncated: the window's, whatever the keyboard covers. */
+@Composable
+private fun windowHeightDp(): Int =
+    with(LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp().value.toInt() }
+
 /** The sheet's window: edge to edge (the frame pads the bars it must), no platform dim. */
 internal val DraftDialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
 
 /**
  * The sheet in place (the inline form the goldens shoot). Under 768dp, and at any width while the keyboard is up
- * (launcher-frame.css:319 and :383 `data-layout="phone"`): the full-window form, from the status-bar inset to the
- * keyboard; header and footer `graphite` bars over a `mineral` body. Classic is square with no border
+ * (launcher-frame.css:319 and :383 `data-layout="phone"`), and in a window under [DRAFT_SHORT_WINDOW_DP] tall: the
+ * full-window form, from the status-bar inset to the keyboard. Header, body and footer are one surface, `--bg-panel`
+ * (launcher-frame.css:13). Classic is square with no border
  * (launcher-frame.css:326); Glass keeps its 1dp `--glass-border` and 20dp corner, the scrim in the corners
  * (liquid-glass.css:422-426 outranks the phone rule). Wider: `.draft-dialog`, the centred card on the skin's scrim at
  * `min(51rem, 100vw - 3rem)`, at most `100dvh - 3rem` tall, a tap on the scrim closes it.
@@ -687,12 +699,14 @@ fun DraftComposerFrame(
     layout: TetherLayoutClass = currentLayoutClass(),
     /** The window is below the web's 48rem (launcher-frame.css:319): the full-window form. */
     sheet: Boolean = windowWidthDp() <= DRAFT_SHEET_MAX_WIDTH_DP,
+    /** The window is low (a phone on its side): the full form, its options and prompt in one scroll. The keyboard does not count. */
+    short: Boolean = windowHeightDp() < DRAFT_SHORT_WINDOW_DP,
 ) {
     val t = LocalTetherTokens.current
     val keyboard = LocalKeyboardInset.current.current()
     // draft-composer.tsx:255-259: with the keyboard up the web lays the dialog out as the phone's, at any width.
-    val full = sheet || keyboard > 0.dp
-    val narrow = layout == TetherLayoutClass.Phone || keyboard > 0.dp
+    val full = sheet || short || keyboard > 0.dp
+    val narrow = layout == TetherLayoutClass.Phone || short || keyboard > 0.dp
     val glass = t.style != VisualStyle.Classic
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -714,10 +728,9 @@ fun DraftComposerFrame(
         // Full form: the sheet runs from the status-bar inset to the keyboard (or the window's foot).
         val radius = if (glass) DRAFT_GLASS_CORNER else if (full) 0.dp else t.css.rDialog
         val shape = RoundedCornerShape(radius)
-        // `--glass-border` (app/studio.css:192 and :296). The generated Glass sets predate it (an older neutral value); the
-        // Classic export of the same skin carries what the web computes.
+        // Glass: `--glass-border` (app/studio.css:192 light, :296 dark).
         val edge = when {
-            glass -> CssBorder(1.dp, tokensFor(t.skin, VisualStyle.Classic).css.glassBorder)
+            glass -> CssBorder(1.dp, t.css.glassBorder)
             full -> null
             else -> CssBorder(1.dp, t.css.border)
         }
@@ -753,8 +766,8 @@ fun DraftComposerFrame(
                 .testTag(DraftComposerTags.Sheet)
                 .semantics { set(DraftSheetShadowKey, shadows); set(DraftSheetEdgeKey, DraftSheetEdge(radius, edge)) }
                 .semantics { paneTitle = inputs.draft.handover?.let { com.tether.app.client.Handover.modeTitle("\u2068" + com.tether.app.client.LabelText.label(it.sourceName) + "\u2069") } ?: DRAFT_TITLE }
-                // The body is `mineral`; the header and the footer are `graphite` bars over it (m06).
-                .cssSurface(shape, t.mineral, edge?.copy(color = Color.Transparent), shadows)
+                // launcher-frame.css:13 `background: var(--bg-panel)`: the body is the header's and the footer's surface.
+                .cssSurface(shape, t.css.bgPanel, edge?.copy(color = Color.Transparent), shadows)
                 .clip(shape)
                 // Painted over the children: the header and footer bars are opaque and would hide the sheet's edge.
                 .then(if (edge == null) Modifier else Modifier.border(edge.width, edge.color, shape))
@@ -764,7 +777,13 @@ fun DraftComposerFrame(
                     detectTapGestures { tap -> if (closeTarget?.contains(tap + sheetOrigin) == true) actions.onClose() }
                 },
         ) {
-            DraftHeader(narrow, subtitle, actions.onClose, { closeTarget = it }, inputs.draft.handover)
+            // A low window with the keyboard up has under 200dp in all: the title bar gives its room to the fields (Back lowers the
+            // keyboard and brings it back). The Close target goes with it.
+            if (short && keyboard > 0.dp) {
+                SideEffect { closeTarget = null }
+            } else {
+                DraftHeader(narrow, subtitle, edge?.width ?: 0.dp, actions.onClose, { closeTarget = it }, inputs.draft.handover)
+            }
             val side = if (narrow) t.css.spaceMd else t.css.spaceXl
             val handover = inputs.draft.handover
             // The options scroll in their own slot; the prompt box and the foot stay put (r2, F1), so Launch is
@@ -786,14 +805,16 @@ fun DraftComposerFrame(
                 optionsGap = (if (expanded) t.css.spaceLg else t.css.spaceMd) - RING_ROOM,
                 modifier = Modifier.weight(1f, fill = full).fillMaxWidth(),
                 prompt = promptSlots,
+                // launcher-frame.css `.launcher-body { overflow-y: auto }`: the web scrolls the options and the prompt together.
+                oneScroll = short && promptSlots != null,
                 status = { DraftComposerStatus(inputs) },
             ) {
                 DraftComposerOptions(inputs, actions, narrow, expanded)
             }
             // `.draft-dialog .chat-composer` (Studio) bottom: phone max(space-md, safe-area-bottom),
-            // space-sm over the keyboard (the sheet already sits on it); desktop space-xl.
+            // space-sm over the keyboard (the sheet already sits on it); the card's foot is even (launcher-frame.css:217).
             val bottom = when {
-                !narrow -> t.css.spaceXl
+                !narrow -> t.css.spaceMd
                 keyboard > 0.dp -> t.css.spaceSm
                 full -> maxOf(t.css.spaceMd, navBottom)
                 else -> t.css.spaceMd
@@ -812,7 +833,7 @@ fun DraftComposerFrame(
  * title. The phone sheet's bar is 56dp; the centred card's is 64dp with the 13sp `muted` subtitle under the title (spec section 2).
  */
 @Composable
-private fun DraftHeader(narrow: Boolean, card: Boolean, onClose: () -> Unit, onCloseTarget: (Rect) -> Unit, handover: HandoverDraftState? = null) {
+private fun DraftHeader(narrow: Boolean, card: Boolean, border: Dp, onClose: () -> Unit, onCloseTarget: (Rect) -> Unit, handover: HandoverDraftState? = null) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     // W34 (hu:32): `Hand over “{source name}”`, the name bidi-isolated; it wraps anywhere and clamps to 2 lines on the sheet.
@@ -825,7 +846,8 @@ private fun DraftHeader(narrow: Boolean, card: Boolean, onClose: () -> Unit, onC
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = if (card) DRAFT_BAR_CARD else DRAFT_BAR)
-                .padding(start = if (narrow) 4.dp else 12.dp, end = if (narrow) 16.dp else 24.dp),
+                // The full form's key starts at the web's `--space-md` inside the border (launcher-frame.css:330), in line with the body.
+                .padding(start = if (narrow) t.css.spaceMd + border - (DRAFT_CLOSE_TARGET - DRAFT_CLOSE_KEY) / 2 else 12.dp, end = if (narrow) 16.dp else 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -1141,7 +1163,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
 
 /**
  * The sheet's foot (on `graphite`, a 1dp `line` hairline over it): Issues and PRs at the start and
- * Launch at the end (the expanded card adds Cancel and the long label). A handover shows its well here instead.
+ * Launch at the end (the expanded card adds Cancel and the long labels). A handover shows its well here instead.
  */
 @Composable
 private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActions, side: Dp, expanded: Boolean, explainer: Boolean = true) {
@@ -1149,10 +1171,11 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
     val draft = inputs.draft
     val handover = draft.handover
     val narrow = !expanded
+    val top = if (expanded) t.css.spaceMd else t.css.spaceSm
     LauncherHairline(t.line)
     if (handover != null) {
         // W34 (dc:624-644): no message box, no attach, no Enter hint: the current lead writes the first message.
-        Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = t.css.spaceSm)) {
+        Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = top)) {
             HandoverWell(
                 handover,
                 (draft.form["provider"] as? JsStr)?.value.orEmpty().ifEmpty { inputs.options.provider },
@@ -1167,11 +1190,21 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
     val disabled = sendDisabled(draft, inputs.readiness)
     val submit = { if (!sendDisabled(draft, inputs.readiness)) actions.onSubmit() }
     Row(
-        Modifier.fillMaxWidth().padding(start = side, end = side, top = t.css.spaceSm),
+        Modifier.fillMaxWidth().padding(start = side, end = side, top = top),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
-        GitHubWorkButtons(draft.cwd(), draft.creating, issuesLabel = FOOTER_ISSUES, pullRequestsLabel = FOOTER_PULL_REQUESTS, footer = true, onOpen = actions.onGitHub)
+        // `.gh-label-long` on the card, `.gh-label-short` on the full form (launcher-frame.css:377); a large font keeps the short
+        // words on the card too, so Launch is never pushed out of the row.
+        val long = expanded && LocalDensity.current.fontScale < 1.3f
+        GitHubWorkButtons(
+            draft.cwd(),
+            draft.creating,
+            issuesLabel = if (long) GitHubWorkCopy.ISSUES_BUTTON else FOOTER_ISSUES,
+            pullRequestsLabel = if (long) GitHubWorkCopy.PULL_REQUESTS_BUTTON else FOOTER_PULL_REQUESTS,
+            footer = true,
+            onOpen = actions.onGitHub,
+        )
         Box(Modifier.weight(1f))
         if (expanded) {
             TetherKey(
@@ -1230,7 +1263,7 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
     }
 }
 
-/** The footer's own labels (spec §7); the buttons' accessible names stay the GitHub copy. */
+/** The footer's short labels (spec §7); the buttons' accessible names stay the GitHub copy. */
 private const val FOOTER_ISSUES = "Issues"
 private const val FOOTER_PULL_REQUESTS = "PRs"
 

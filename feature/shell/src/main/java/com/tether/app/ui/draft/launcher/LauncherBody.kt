@@ -125,12 +125,18 @@ private val PROMPT_GAP = 8.dp
 /** The fixed gap between the options' viewport and what is under it: with the 4dp ring room inside the scroll it makes the 12dp block gap (the Expanded card passes 12dp for its 16dp). */
 internal val OPTIONS_GAP = 8.dp
 
+/** "No limit" for the options in the one scroll: their own (idle) scroll refuses an infinite height. In pixels, far above any list. */
+private const val OPTIONS_UNCUT_PX = 60_000
+
 /**
  * Three slots: [options] in their own vertical scroll with the ring room inside (so a focus ring on the
  * last row is never cut by the scroll's edge), the one-line [status] lines pinned under the viewport (an
  * [OPTIONS_GAP] below it, so a cut list still shows a gap), and the optional [prompt] box under them. A null [prompt]
  * (handover) gives the options the whole body. The prompt's field and deck are measured once at their natural
  * size, the options get what is left, and the box (its chrome) then fills all the room the options leave.
+ *
+ * [oneScroll] (a low window, [prompt] set, the modifier fixing the height): the web's own body, the options at their full
+ * height, the status lines and the prompt box in one scroll. The nodes stay the same, so a field keeps its focus.
  */
 @Composable
 internal fun LauncherBody(
@@ -141,8 +147,10 @@ internal fun LauncherBody(
     modifier: Modifier = Modifier,
     prompt: LauncherPromptSlots?,
     status: (@Composable () -> Unit)? = null,
+    oneScroll: Boolean = false,
     options: @Composable () -> Unit,
 ) {
+    val whole = rememberScrollState()
     Layout(
         content = {
             Column(
@@ -150,7 +158,7 @@ internal fun LauncherBody(
                     .fillMaxWidth()
                     // The tag sits OUTSIDE the scroll so its bounds are the viewport the ring-room test measures against.
                     .testTag(LauncherBodyTags.Options)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), enabled = !oneScroll)
                     .padding(start = side, end = side, top = top, bottom = RING_ROOM),
             ) { options() }
             // Under the viewport, always in view: the web's order (the status lines sit directly above the prompt box).
@@ -161,7 +169,8 @@ internal fun LauncherBody(
                 Box { prompt.chrome() }
             }
         },
-        modifier = modifier,
+        // The scroll lifts the maximum height and keeps the minimum (the viewport): the box still fills the room that is left.
+        modifier = if (oneScroll) modifier.verticalScroll(whole) else modifier,
     ) { measurables, constraints ->
         val w = constraints.maxWidth
         val bounded = constraints.hasBoundedHeight
@@ -192,7 +201,7 @@ internal fun LauncherBody(
             val st = statusM.measure(Constraints(minWidth = w, maxWidth = w))
             // The fixed gap sits under the viewport whatever follows (the status lines or the prompt box).
             val below = gapPx + st.height
-            val room = if (bounded) (maxH - natural - bottomPx - below).coerceAtLeast(0) else Constraints.Infinity
+            val room = if (bounded) (maxH - natural - bottomPx - below).coerceAtLeast(0) else OPTIONS_UNCUT_PX
             val o = options.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = room))
             val top = o.height + below
             val total = minOf(maxOf(top + natural + bottomPx, constraints.minHeight), if (bounded) constraints.maxHeight else Int.MAX_VALUE)

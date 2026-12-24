@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onRoot
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.TetherTokens
+import com.tether.app.ui.theme.ThemeMode
 import com.tether.app.ui.theme.VisualStyle
 import kotlinx.coroutines.Job
 import org.junit.After
@@ -39,9 +40,9 @@ abstract class DraftDialogShadowBase {
 
     @After fun stop() = job.cancel()
 
-    private fun show(style: VisualStyle) {
+    private fun show(style: VisualStyle, mode: ThemeMode = ThemeMode.Default) {
         rule.setContent {
-            TetherTheme(style = style) {
+            TetherTheme(mode = mode, style = style) {
                 tokens = LocalTetherTokens.current
                 Box(Modifier.fillMaxSize()) { DraftComposerFrame(draftInputs(job), DraftSheetActions()) }
             }
@@ -86,7 +87,8 @@ abstract class DraftDialogShadowBase {
 
     /** Full window, the drop shadow is off it: what shows is the Glass list's inset side rim, inside the 1dp border. */
     protected fun assertTheDockedSheetPaintsTheGlassRim() {
-        show(VisualStyle.LiquidGlass)
+        // In the dark: the light rim is white on the web's white body (launcher-frame.css:13), so it cannot be told apart.
+        show(VisualStyle.LiquidGlass, ThemeMode.Dark)
         val map = pixels()
         val edge = map[1, map.height / 2]
         val inside = map[4, map.height / 2]

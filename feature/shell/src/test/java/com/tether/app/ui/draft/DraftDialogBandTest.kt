@@ -28,9 +28,7 @@ import com.tether.app.client.DraftComposerModel
 import com.tether.app.ui.components.FixedKeyboardInset
 import com.tether.app.ui.components.LocalKeyboardInset
 import com.tether.app.ui.prefs.InMemoryDraftStore
-import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
-import com.tether.app.ui.theme.tokensFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,10 +89,10 @@ abstract class DraftDialogBandBase(private val width: Int) {
         show(VisualStyle.LiquidGlass)
         assertFrame()
         rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
-        // The title follows the Close target (spec section 2): bar padding (4 / 12dp, keyed at 48rem) + the 48dp target + a 4dp gap.
+        // The title follows the Close target (spec section 2): bar padding (11 / 12dp, keyed at 48rem: the key 13 in from the edge) + the 48dp target + a 4dp gap.
         val sheet = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
         val title = rule.onAllNodesWithText(DRAFT_TITLE)[0].getBoundsInRoot()
-        assertEquals("title inset", if (width < 768) 56f else 64f, title.left.value - sheet.left.value, 0.5f)
+        assertEquals("title inset", if (width < 768) 63f else 64f, title.left.value - sheet.left.value, 0.5f)
     }
 
     /** The handover sheet is the same `.draft-dialog` (dashboard.tsx:2952, `is-handover` changes no frame rule). */
@@ -105,8 +103,8 @@ abstract class DraftDialogBandBase(private val width: Int) {
 
     @Test fun glassEdge() {
         show(VisualStyle.LiquidGlass)
-        // `--glass-border` (app/studio.css:192): the token export carries the web's value in its Classic sets.
-        val sky = tokensFor(TetherSkin.Studio, VisualStyle.Classic).css.glassBorder
+        // `--glass-border` (app/studio.css:192), the web's value spelled out.
+        val sky = androidx.compose.ui.graphics.Color(0x3D0369A1)
         assertEquals(DraftSheetEdge(20.dp, CssBorder(1.dp, sky)), edge())
     }
 
@@ -206,15 +204,15 @@ class DraftDockNavInset640Test : DraftDockInsetBase(keyboard = 0.dp, nav = 48.dp
     }
 }
 
-/** A short wide window (a landscape phone): the card stays inside `100dvh - 3rem` of what the nav bar leaves. */
+/** A low wide window that still takes the card (480 and up): it stays inside `100dvh - 3rem` of what the nav bar leaves. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w844dp-h390dp-mdpi")
+@Config(qualifiers = "w844dp-h500dp-mdpi")
 class DraftCardNavInsetTest : DraftDockInsetBase(keyboard = 0.dp, nav = 48.dp) {
     @Test fun theCardStaysAboveTheNavBar() {
         measure()
         val sheet = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
-        assertEquals("100dvh - 3rem", 390f - 48f - 48f, sheet.height.value, 0.5f)
-        assertEquals("24 above the nav bar", 390f - 48f - 24f, sheet.bottom.value, 0.5f)
+        assertEquals("100dvh - 3rem", 500f - 48f - 48f, sheet.height.value, 0.5f)
+        assertEquals("24 above the nav bar", 500f - 48f - 24f, sheet.bottom.value, 0.5f)
     }
 }
 
@@ -271,12 +269,12 @@ class DraftWideKeyboardTest {
     }
 }
 
-internal fun draftInputs(job: Job, handover: com.tether.app.client.HandoverDraftState? = null, v151: Boolean = false): DraftSheetInputs {
+internal fun draftInputs(job: Job, handover: com.tether.app.client.HandoverDraftState? = null, v151: Boolean = false, text: String = "Summarize the README."): DraftSheetInputs {
     val model = DraftComposerModel(DraftTestClient(failOnSend = true), InMemoryDraftStore(), CoroutineScope(Dispatchers.Unconfined + job), currentWorkspace = { null })
     model.onOrigin(DraftFixtures.ORIGIN)
     model.refresh()
     model.selectProvider("work")
-    model.setText("Summarize the README.")
+    model.setText(text)
     val state = model.state.value.copy(handover = handover)
     return DraftSheetInputs(
         state, draftBrowserInputs(state, DraftFixtures.catalog, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), 0L),
