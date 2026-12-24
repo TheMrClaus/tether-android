@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
@@ -407,5 +408,27 @@ class ProseImagesTest {
         assertEquals(MediaImage.Failed, repo().image(item("/api/files?path=%2Ftmp%2Fa.png")))
         assertEquals(MediaImage.Failed, repo().image(item("https://h.test/a.png")))
         Unit
+    }
+
+
+    /** Review 3: a tool-result picture given up as silent loads again on a tap, framed or not. */
+    @Test fun aTapOnAToolPictureThatStalledTriesAgain() {
+        val tries = HashMap<String, Int>()
+        val loader = object : ToolMediaLoader by ToolFixtures.FakeLoader() {
+            override suspend fun image(item: ToolMediaItem, full: Boolean): MediaImage =
+                if (tries.merge(item.src, 1, Int::plus) == 1) MediaImage.Stalled else MediaImage.Ok(ToolFixtures.checker(40, 20))
+        }
+        val items = listOf(item("/api/tool-media/${"a".repeat(64)}.png"), item("data:image/png;base64,${ComposerAttachmentFixtures.PNG_BASE64}"))
+        rule.setContent {
+            ChatHost(TetherSkin.StudioDark, wellHeight = 800.dp) {
+                CompositionLocalProvider(LocalToolMediaLoader provides loader) { ToolMediaRow(items) }
+            }
+        }
+        for (left in items.size downTo 1) {
+            rule.waitUntil(10_000) { rule.onAllNodesWithText(MediaCopy.IMAGE_UNAVAILABLE).fetchSemanticsNodes().size == left }
+            rule.onAllNodesWithText(MediaCopy.IMAGE_UNAVAILABLE)[0].performClick()
+        }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(MediaCopy.IMAGE_UNAVAILABLE).fetchSemanticsNodes().isEmpty() }
+        assertEquals(items.associate { it.src to 2 }, tries)
     }
 }

@@ -327,7 +327,7 @@ class FileBrowserState(
         selected = null
         text = null
         image = null
-        imageMotion = null
+        dropMotion()
         svg = null
         releaseVideo()
         previewError = ""
@@ -486,7 +486,7 @@ class FileBrowserState(
         text = null
         notUtf8 = false
         image = null
-        imageMotion = null
+        dropMotion()
         svg = null
         previewError = ""
         previewLoading = false

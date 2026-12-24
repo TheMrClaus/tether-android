@@ -114,4 +114,54 @@ class MediaDownloadsTest {
         assertEquals("Loading picture: 2.1 MB of 7.2 MB", mediaProgressText(MediaProgress(true, 2_100_000, 7_150_620)))
         assertEquals("Loading picture: 640 KB", mediaProgressText(MediaProgress(true, 640_000, null)))
     }
+
+
+    /** Half the bytes, then the line drops (no HTTP status) [cuts] times; [status] makes it an answer from the server. */
+    private inner class Cut(private val cuts: Int, private val status: Int? = null) : WorkspaceFiles by WorkspaceFiles.Unavailable {
+        var started = 0
+        override suspend fun download(path: String, maxBytes: Long, sink: OutputStream): FilesResult<Long> {
+            if (++started > cuts) {
+                sink.write(png)
+                return FilesResult.Ok(png.size.toLong())
+            }
+            sink.write(png, 0, png.size / 2)
+            return FilesResult.Failed("gone", status)
+        }
+    }
+
+    @Test fun aDownloadCutPartWayIsAskedForOnceMore() = runBlocking {
+        val once = Cut(1)
+        assertTrue(repo(once).prose(item("cut-once")) is MediaImage.Ok)
+        assertEquals(2, once.started)
+        val always = Cut(9)
+        assertEquals(MediaImage.Failed, repo(always).prose(item("cut-always")))
+        assertEquals(2, always.started)
+        val refused = Cut(9, status = 500)
+        assertEquals(MediaImage.Failed, repo(refused).prose(item("cut-answered")))
+        assertEquals("an answer from the server is not asked again", 1, refused.started)
+    }
+
+    @Test fun aGapWhileTheAppWasFrozenIsNotSilence() {
+        val clock = IdleClock(tickMs = 1_000, lastMs = 0, seen = 0)
+        assertEquals(1_000L, clock.tick(1_000, 0))
+        assertEquals("90 s asleep counts as two ticks", 3_000L, clock.tick(91_000, 0))
+        assertEquals(0L, clock.tick(92_000, 1))
+    }
+
+    @Test fun aSignOutDuringADecodeKeepsNoFile() = runBlocking {
+        val gif = Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQAGQAAACwAAAAAAQABAAACAkQBACH5BAAZAAAALAAAAAABAAEAAAICTAEAOw==")
+        val files = object : WorkspaceFiles by WorkspaceFiles.Unavailable {
+            override suspend fun download(path: String, maxBytes: Long, sink: OutputStream): FilesResult<Long> {
+                sink.write(gif)
+                return FilesResult.Ok(gif.size.toLong())
+            }
+        }
+        val repository = ToolMediaRepository(ToolMediaSource.Unavailable, cache, origin, files = files, decode = { _, _, _ ->
+            ToolMediaCache.sync(cache, signedIn = false, origin = null)
+            MediaImage.Ok(ToolFixtures.checker(1, 1))
+        })
+        assertEquals(MediaImage.Failed, withTimeout(10_000) { repository.prose(item("late")) })
+        kotlinx.coroutines.delay(200)
+        assertTrue(ToolMediaCache.dirFor(cache, origin).list().isNullOrEmpty())
+    }
 }

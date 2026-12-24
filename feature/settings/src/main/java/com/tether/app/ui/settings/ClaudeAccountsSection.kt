@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.ui.text.appendSafe
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.background
@@ -725,13 +726,23 @@ private fun SignOutConfirm(card: ClaudeAccountsPresentation.Card, account: Claud
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val id = card.id
+    val token = tokenStyle(t)
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             buildAnnotatedString {
                 append("Sign out of ")
                 withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(card.title) }
                 append(" (Claude Code), folder ")
-                append(card.configDir?.let { codeLabel(it) } ?: AnnotatedString(ClaudeAccountsCopy.HOST_DEFAULT_FOLDER))
+                // The account's own folder, shown or not on the card (`hasConfigDir`), as the web's question names it.
+                // Isolated left-to-right and in line: [codeLabel]'s paragraph would break the question in three.
+                val dir = account.configDir
+                if (dir == null) {
+                    append(ClaudeAccountsCopy.HOST_DEFAULT_FOLDER)
+                } else {
+                    append("\u2066")
+                    appendSafe(dir, SafeText.Rule.Line, token)
+                    append("\u2069")
+                }
                 append("?")
             },
             color = t.ink,

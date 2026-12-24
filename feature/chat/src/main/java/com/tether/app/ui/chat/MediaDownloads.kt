@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.client.ToolMediaResult
 import com.tether.app.client.DeclaredLengthSink
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,6 +28,9 @@ import kotlinx.coroutines.launch
 internal class MediaFlight(val origin: String?) {
     val progress = MutableStateFlow(MediaProgress())
     var waiters = 0 // guarded by MediaFlights
+
+    /** The last load ended with the connection dropping after some of the bytes. */
+    @Volatile var cut = false
     lateinit var job: Deferred<MediaImage>
 }
 
@@ -97,17 +101,17 @@ internal object MediaFlights {
 internal class MediaTransfer(private val flight: MediaFlight, private val release: () -> Unit) {
     private val holds = AtomicBoolean(true)
 
-    @Volatile private var lastByteAt = System.nanoTime()
+    /** Moves on with every sign of life; [IdleClock] reads it. */
+    @Volatile var beats = 0L
+        private set
 
     /** The bytes are all in: nothing left to stall. */
     @Volatile var done = false
         private set
 
     fun touch() {
-        lastByteAt = System.nanoTime()
+        beats++
     }
-
-    fun idleMs(): Long = (System.nanoTime() - lastByteAt) / 1_000_000
 
     fun giveSlot() {
         if (holds.compareAndSet(true, false)) release()
@@ -118,6 +122,11 @@ internal class MediaTransfer(private val flight: MediaFlight, private val releas
         giveSlot()
     }
 
+    /** [result] with no HTTP status after bytes had arrived: the line dropped, the server said nothing. */
+    fun noteCut(result: ToolMediaResult) {
+        flight.cut = result is ToolMediaResult.Failed && result.code == null && flight.progress.value.received > 0
+    }
+
     fun declared(total: Long) {
         touch()
         flight.progress.update { it.copy(total = total) }
@@ -126,6 +135,21 @@ internal class MediaTransfer(private val flight: MediaFlight, private val releas
     fun received(count: Int) {
         touch()
         flight.progress.update { it.copy(received = it.received + count) }
+    }
+}
+
+/**
+ * How long a download has been silent, counted a watcher tick at a time with each step capped: a process Android froze
+ * in the background wakes to one big gap, which is not silence on the line.
+ */
+internal class IdleClock(private val tickMs: Long, private var lastMs: Long, private var seen: Long) {
+    private var idle = 0L
+
+    fun tick(nowMs: Long, beats: Long): Long {
+        idle = if (beats != seen) 0L else idle + minOf(nowMs - lastMs, tickMs * 2)
+        seen = beats
+        lastMs = nowMs
+        return idle
     }
 }
 

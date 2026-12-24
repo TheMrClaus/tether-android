@@ -116,6 +116,17 @@ internal fun SessionModelOption.toDraftRow(): JsObj = JsObj.of(
     "variants" to variants?.let { vs -> JsArr.of(vs.map { v -> JsObj.of("value" to JsStr(v.value), "label" to JsStr(v.label)) }) },
 )
 
+/** The first protocol whose catalog gives a Codex account `defaultModel` only when its profile declares one (web c9ec528a). */
+internal const val CODEX_DECLARED_DEFAULT_PROTOCOL = 195
+
+/** The catalog as a server of [protocol] meant it; an unknown protocol counts as older. */
+internal fun List<ProviderCatalogEntry>.fromServer(protocol: Int?): List<ProviderCatalogEntry> =
+    if (protocol != null && protocol >= CODEX_DECLARED_DEFAULT_PROTOCOL) {
+        this
+    } else {
+        map { if (it.provider == "codex" && it.profileId != null) it.copy(presetDefault = true) else it }
+    }
+
 /**
  * ta-8cv: a catalog row as the lib/draft-form.ts reducer reads one (a `ProviderCatalogEntry` tree:
  * key, provider, status, models with their variants, defaultModel, label, profileId).
@@ -125,7 +136,7 @@ fun ProviderCatalogEntry.toDraftEntry(): JsObj = JsObj.of(
     "provider" to JsStr(provider),
     "status" to JsStr(status),
     "models" to JsArr.of(models.map { it.toDraftRow() }),
-    "defaultModel" to defaultModel?.let(::JsStr),
+    "defaultModel" to defaultModel?.takeUnless { presetDefault }?.let(::JsStr),
     "label" to label?.let(::JsStr),
     "profileId" to profileId?.let(::JsStr),
 )

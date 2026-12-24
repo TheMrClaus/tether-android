@@ -8,6 +8,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import com.tether.app.client.ConsentGuard
 import com.tether.app.client.ConsentResult
 import com.tether.app.client.consentKey
@@ -68,6 +70,18 @@ class ExtensionPromptStripTest {
         rule.onNodeWithTag("extension-dismiss").performClick()
         rule.waitForIdle()
         assertEquals("the tap lands on the key drawn there", setOf(0), answers.single().third)
+    }
+
+    /** Review 2: the row is drawn over the options; its empty part takes the tap, so no hidden answer is picked. */
+    @Test @Config(qualifiers = "w390dp-h500dp-420dpi") fun aTapOnTheEmptyPartOfTheKeysRowPicksNothing() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.longList))
+        val row = rule.onNodeWithTag("extension-actions")
+        val height = row.fetchSemanticsNode().size.height
+        for (y in 1 until height step 8) row.performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, y.toFloat())) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("extension-submit").performClick()
+        rule.waitForIdle()
+        assertTrue("nothing was picked, so nothing is sent: $answers", answers.isEmpty())
     }
 
     @Test fun theActionsRowRisesByItsOverflowAndStopsAtTheCardTop() {

@@ -58,6 +58,16 @@ class FileBrowserMediaTest {
         advanceUntilIdle()
         s.close()
         assertFalse("closed", second.exists())
+
+        val third = java.io.File.createTempFile("preview-", ".gif")
+        platform.image = ImageLoad.Ok(bitmap, third)
+        s.open()
+        advanceUntilIdle()
+        s.selectFile(file("c.gif", 10))
+        advanceUntilIdle()
+        assertTrue(third.exists())
+        s.loadDirectory("/elsewhere")
+        assertFalse("another folder", third.exists())
     }
 
     // --- video ----------------------------------------------------------------------------------

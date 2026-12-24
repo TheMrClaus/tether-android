@@ -254,4 +254,14 @@ class TelemetryReadingsTest {
         assertEquals(1_790_000_000_000.0, TelemetryMetrics.from(SessionMetrics(contextSnapshotAt = 1_790_000_000_000))!!.contextSnapshotAt!!, 0.0)
         assertNull(TelemetryMetrics.from(null))
     }
+
+
+    @Test fun anUnreadableAutoCompactWindowIsAbsentAndDropsNothing() {
+        for (junk in listOf("400000.5", "\"400000\"", "{}", "null")) {
+            val metrics = kotlinx.serialization.json.Json.decodeFromString(SessionMetrics.serializer(), """{"contextWindow":1000000,"autoCompactWindow":$junk}""")
+            assertEquals(junk, null, metrics.autoCompactWindow)
+            assertEquals(1_000_000L, metrics.contextWindow)
+        }
+        assertEquals(400_000L, kotlinx.serialization.json.Json.decodeFromString(SessionMetrics.serializer(), """{"autoCompactWindow":400000}""").autoCompactWindow)
+    }
 }

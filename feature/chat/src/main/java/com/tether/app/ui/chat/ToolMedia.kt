@@ -1,5 +1,8 @@
 package com.tether.app.ui.chat
 
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import androidx.compose.runtime.mutableIntStateOf
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -209,6 +212,9 @@ object MediaLimits {
 
     /** Picture loads in flight at once, across the whole app. */
     const val CONCURRENT_IMAGE_LOADS: Int = 2
+
+    /** The pause before a download cut part way is asked for again, once. */
+    const val CUT_RETRY_MS: Long = 1_000
 
     /** A download with no byte for this long gives its slot to the next one (it goes on meanwhile). */
     const val QUIET_MS: Long = 5_000
@@ -495,6 +501,7 @@ class ToolMediaRepository(
     private val remote: com.tether.app.client.PublicImageSource = com.tether.app.client.PublicImageSource.Unavailable,
     private val quietMs: Long = MediaLimits.QUIET_MS,
     private val stallMs: Long = MediaLimits.STALL_MS,
+    private val decode: (File, Int, Long) -> MediaImage = { file, side, bytes -> BoundedMediaDecoder.decode(file, side, bytes) },
 ) : ToolMediaLoader {
     private val cache = object : LruCache<String, MediaImage.Ok>(MediaLimits.CACHE_BYTES) {
         override fun sizeOf(key: String, value: MediaImage.Ok): Int = value.bitmap.asAndroidBitmap().allocationByteCount
@@ -522,7 +529,7 @@ class ToolMediaRepository(
             // ta-7qtd: the download belongs to the app, not to the row: scrolled away, it goes on, and the row that
             // comes back joins it instead of starting at byte 0.
             val result = MediaFlights.join(origin, key, progress) { flight ->
-                fetch(flight, item.src, tier).also { if (it is MediaImage.Ok) cache.put(key, it) }
+                fetchRetryingACut(flight, item.src, tier).also { if (it is MediaImage.Ok) cache.put(key, it) }
             }
             if (result is MediaImage.Ok) cache.put(key, result)
             result
@@ -534,6 +541,18 @@ class ToolMediaRepository(
             // R3-L1: an I/O failure (a cache folder swept mid-load, a full disk) is a failed load, never a crash.
             MediaImage.Failed
         }
+    }
+
+    /**
+     * ta-7qtd: a connection that drops part way through a big picture is what left "image unavailable" in its place for
+     * good. It is asked for once more; an answer from the server (a status) or a second cut stays the failure.
+     */
+    private suspend fun fetchRetryingACut(flight: MediaFlight, src: String, tier: Tier): MediaImage {
+        val first = fetch(flight, src, tier)
+        if (first != MediaImage.Failed || !flight.cut) return first
+        delay(MediaLimits.CUT_RETRY_MS)
+        flight.progress.value = MediaProgress(started = true)
+        return fetch(flight, src, tier)
     }
 
     /**
@@ -550,9 +569,11 @@ class ToolMediaRepository(
                 var stalled = false
                 val work = async(Dispatchers.IO) { loadImage(src, tier, transfer) }
                 val watch = launch {
+                    val tick = (quietMs / 4).coerceAtLeast(1)
+                    val clock = IdleClock(tick, System.nanoTime() / 1_000_000, transfer.beats)
                     while (!transfer.done) {
-                        delay((quietMs / 4).coerceAtLeast(1))
-                        val idle = transfer.idleMs()
+                        delay(tick)
+                        val idle = clock.tick(System.nanoTime() / 1_000_000, transfer.beats)
                         if (transfer.done) break
                         if (idle >= quietMs) transfer.giveSlot()
                         if (idle >= stallMs) {
@@ -621,6 +642,7 @@ class ToolMediaRepository(
                 source.fetch(src, MediaLimits.MAX_IMAGE_BYTES, ProgressSink(out, transfer))
             }
             transfer.finished()
+            transfer.noteCut(result)
             return when (result) {
                 is ToolMediaResult.Ok -> {
                     val hashed = digest.digest().joinToString("") { "%02x".format(it) }
@@ -656,6 +678,7 @@ class ToolMediaRepository(
     ): MediaImage {
         val result = FileOutputStream(file).use { out -> fetch(ProgressSink(out, transfer)) }
         transfer.finished()
+        transfer.noteCut(result)
         return when {
             result == ToolMediaResult.TooLarge -> MediaImage.TooLarge
             result is ToolMediaResult.Blocked -> MediaImage.Blocked
@@ -670,8 +693,10 @@ class ToolMediaRepository(
      * [ToolMediaCache] directory, so the same size bound and sign-out sweep cover it.
      */
     private suspend fun decodeKeeping(src: String, file: File, side: Int, bytes: Long): MediaImage {
-        val decoded = MediaGates.decodes.withPermit { BoundedMediaDecoder.decode(file, side, bytes) }
+        val decoded = MediaGates.decodes.withPermit { decode(file, side, bytes) }
         if (decoded !is MediaImage.Ok || origin == null || !AnimatedPictures.isAnimated(file)) return decoded
+        // A decode cannot be cancelled: a sign-out during it has already swept, so nothing is kept after it.
+        currentCoroutineContext().ensureActive()
         val dir = ToolMediaCache.dirFor(cacheDir, origin).apply { mkdirs() }
         val kept = File(dir, sha256Hex(src.toByteArray(Charsets.UTF_8)) + ".motion")
         if (!file.renameTo(kept)) return decoded
@@ -819,10 +844,12 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
         InlineVideo(item, onOpen)
         return
     }
-    val image = rememberMediaImage(item)
+    // A picture that failed (a stalled download) is loaded again by a tap, as a prose one is.
+    var attempt by rememberSaveable(item.src) { mutableIntStateOf(0) }
+    val image = rememberMediaImage(item, attempt = attempt)
     // v178 (S2, chat-tool-render.tsx:151-156): a stored picture sits in a box reserved from the row's own size (or the default frame) before a byte loads.
     if (item.isFramedPicture) {
-        FramedPicture(item, image, clickable, shape)
+        FramedPicture(item, image, clickable, shape, onRetry = { attempt++ })
         return
     }
     when (val state = image) {
@@ -842,7 +869,7 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
         null -> Box(clickable.size(44.dp).background(t.tintXs), contentAlignment = Alignment.Center) {
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
         }
-        else -> ImageUnavailable(state, clickable = Modifier.clip(shape))
+        else -> ImageUnavailable(state, clickable = Modifier.clip(shape).retry { attempt++ })
     }
 }
 
@@ -889,7 +916,7 @@ private fun BoxWithFrame(item: ToolMediaItem, state: MediaImage.Ok) {
 
 /** The box is fixed before a byte loads and never changes size on load or error (the quiet fill while loading, the picture centred once loaded, the notice in the same box on failure). */
 @Composable
-private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Modifier, shape: RoundedCornerShape) {
+private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Modifier, shape: RoundedCornerShape, onRetry: () -> Unit) {
     val t = LocalTetherTokens.current
     // A plain layout modifier, not BoxWithConstraints: the bubble measures its children intrinsically, which a subcomposing layout refuses.
     val box = Modifier
@@ -911,9 +938,11 @@ private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Mo
         null -> Box(box.then(clickable).background(t.tintXs), contentAlignment = Alignment.Center) {
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
         }
-        else -> Box(box.clip(shape).background(t.tintXs), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
+        else -> Box(box.clip(shape).background(t.tintXs).retry(onRetry), contentAlignment = Alignment.Center) { ImageUnavailable(state, clickable = Modifier) }
     }
 }
+
+private fun Modifier.retry(onRetry: () -> Unit): Modifier = clickable(role = Role.Button, onClickLabel = "Try again", onClick = onRetry)
 
 @Composable
 private fun ImageUnavailable(state: MediaImage, clickable: Modifier) = when (state) {
@@ -1061,7 +1090,8 @@ internal fun MediaLightbox(
                 if (item.isVideo) {
                     ViewerVideo(item)
                 } else {
-                    val image = rememberMediaImage(item, full = true)
+                    var attempt by remember(index) { mutableIntStateOf(0) }
+                    val image = rememberMediaImage(item, full = true, attempt = attempt)
                     when (image) {
                         is MediaImage.Ok -> MovingImage(
                             poster = image.bitmap,
@@ -1093,7 +1123,7 @@ internal fun MediaLightbox(
                                 },
                         )
                         null -> SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp)
-                        else -> ImageUnavailable(image, Modifier)
+                        else -> ImageUnavailable(image, Modifier.retry { attempt++ })
                     }
                 }
                 if (canPrev) {

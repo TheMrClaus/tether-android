@@ -1,5 +1,7 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -398,6 +400,8 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                         .fillMaxWidth()
                         .offset { IntOffset(0, stickyShift(stripBottom(), actionsTop, actionsHeight, cardTop)) }
                         .background(t.css.bgPanel)
+                        // Drawn over the options: a tap on its empty part stops here, as on the web's sticky div.
+                        .pointerInput(Unit) { detectTapGestures { } }
                         .padding(vertical = t.css.spaceXs)
                         .testTag("extension-actions"),
                     horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.End),

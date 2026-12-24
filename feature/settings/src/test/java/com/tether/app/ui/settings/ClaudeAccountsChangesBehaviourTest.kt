@@ -388,6 +388,16 @@ abstract class ClaudeAccountsChangesBehaviourBase(private val layout: TetherLayo
         compose.waitUntil(5_000) { "status:claude-work" in reads.calls }
     }
 
+    /** Review 5 and 6: the question names the account's own folder, in line, when the card shows none yet. */
+    @Test fun signOutNamesAFolderThatDoesNotExistYet() {
+        val accounts = AccountsFixtures.decode(
+            """{"accounts":[{"id":"claude-work","label":"Claude Code (work)","configDir":"/srv/tether/later","hasConfigDir":false,"managed":true,"imported":false,"syncEligible":true}]}""",
+        )
+        show(binding(FakeAccounts(lists = listOf(com.tether.app.client.ClaudeAccountsResult.Ok(accounts, ORIGIN))), FakeAccountActions()))
+        tap(ClaudeAccountsTags.logout("claude-work"))
+        waitFor("folder \u2066/srv/tether/later\u2069?")
+    }
+
     // ---- Log in -------------------------------------------------------------------------------------
 
     @Test fun theLoginRunsFromTheLinkToTheCodeToSignedIn() {

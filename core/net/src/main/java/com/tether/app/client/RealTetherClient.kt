@@ -3950,7 +3950,7 @@ class RealTetherClient(
             // ta-2uq: a push (every catalog change is broadcast) replaces it too, so an open model
             // browser follows it; the rows it shows settled end their refresh's flight.
             is ServerMessage.ProvidersSnapshot -> ifCurrent(webSocket) {
-                val entries = ProviderCatalogEntry.parse(message.entries)
+                val entries = ProviderCatalogEntry.parse(message.entries).fromServer(serverProtocolVersionState.value)
                 providerCatalogState.value = entries
                 catalogEpoch = epoch
                 catalogOrigin = socketOrigin
