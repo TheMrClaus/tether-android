@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import com.tether.app.client.ConsentGuard
 import com.tether.app.client.ConsentResult
@@ -73,6 +74,17 @@ class ExtensionPromptStripTest {
         assertEquals(0, stickyShift(stripBottom = 500f, top = 300f, height = 100, cardTop = 100f))
         assertEquals(-150, stickyShift(stripBottom = 250f, top = 300f, height = 100, cardTop = 100f))
         assertEquals(-200, stickyShift(stripBottom = 50f, top = 300f, height = 100, cardTop = 100f))
+    }
+
+    /** tth-6oil part 2 (the web's extension-prompt.spec: three lines or more): the record reads a multi-line answer as sent. */
+    @Test fun theAnsweredRecordKeepsTheAnswersLineBreaks() {
+        val view = AnsweredView("x-text", "", listOf(AnsweredItemView(null, "Edit the commit message", "chore: tidy up\n\nmove the fixtures")), null)
+        rule.setContent { ChatHost(TetherSkin.Studio) { AnsweredQuestionCard(view) } }
+        rule.waitForIdle()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onNodeWithText("chore: tidy up", substring = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(3, layouts.single().lineCount)
     }
 
     @Test fun denyAnswersTheApprovalAndTwoPromptsAreCounted() {
