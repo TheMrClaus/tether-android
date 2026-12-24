@@ -115,7 +115,7 @@ fun HandOverDialog(
     }
 }
 
-/** The web's 40rem phone cut, as the New Session sheet's (`DRAFT_SHEET_MAX_WIDTH_DP`). */
+/** The confirm dialog's own phone cut: its footer stacks at `max-width: 40rem` (studio.css:1517). Not the New Session dialog's 48rem. */
 internal const val DRAFT_SHEET_PHONE_MAX_DP = 640
 
 /**

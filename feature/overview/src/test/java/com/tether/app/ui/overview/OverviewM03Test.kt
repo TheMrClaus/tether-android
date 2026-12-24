@@ -223,8 +223,8 @@ class OverviewM03ContrastTest {
      */
     private val EMERALD_WEB_MIN = 4.4
 
-    /** The strip's face: running at 10% over the page (overview.module.css:500-516). */
-    private fun emeraldFace(t: com.tether.app.ui.theme.TetherTokens) = t.running.copy(alpha = 0.10f).compositeOver(t.mineral)
+    /** The strip's face: running at 10% over the page, the workspace's `--ti-transcript` (overview.module.css:500-516). */
+    private fun emeraldFace(t: com.tether.app.ui.theme.TetherTokens) = t.running.copy(alpha = 0.10f).compositeOver(t.css.tiTranscript)
 
     private fun amber(skin: TetherSkin) {
         val t = tokens(skin, OverviewFixtures.populated)

@@ -86,8 +86,9 @@ object SessionSidebar {
     // components/session-sidebar.tsx:429 — the collapsed "Archived" group (a handed-off source stays out).
     fun isArchivedLike(entry: JsValue?): Boolean = truthy(entry["live"]["runtimeArchived"])
 
-    // components/session-sidebar.tsx:437 — "Unread": the client unread flag or the server's changed-while-away digest.
-    fun hasUnseenWork(entry: JsValue?): Boolean = truthy(entry["unread"]) || truthy(entry["digest"])
+    // components/session-sidebar.tsx:515 — "Unread": the client unread flag, the changed-while-away digest or (v194)
+    // the server's unseen turn count.
+    fun hasUnseenWork(entry: JsValue?): Boolean = truthy(entry["unread"]) || truthy(entry["digest"]) || truthy(entry["unseenTurns"])
 
     /** components/session-sidebar.tsx:447 — top-level rows, and delegate children keyed by their parent's row key. */
     data class GroupedRows(

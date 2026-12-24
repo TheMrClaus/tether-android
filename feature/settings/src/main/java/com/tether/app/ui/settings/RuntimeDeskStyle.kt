@@ -10,11 +10,13 @@ import com.tether.app.ui.theme.TokenScope
 
 internal object RuntimeDeskTags {
     const val TopBar = "runtime-desk-top-bar"
+    const val Return = "runtime-desk-return"
 }
 
 internal object RuntimeDeskStyle {
     val ExpandedBreakpoint = 768.dp
-    val DestinationWidth = 192.dp
+    /** runtime-desk-scaffold.module.css:11 `14.375rem`. */
+    val DestinationWidth = 230.dp
     val EntityWidth = 220.dp
     val HeaderHeight = 54.dp
     val TouchTarget = 48.dp

@@ -20,7 +20,7 @@ class WaitingPingGlowTest {
 
     @Test fun haloValuesMatchTheWebWaitBorder() {
         assertEquals(Color(0xFFFBBF24), waitingPingGlow(tokensFor(TetherSkin.Studio)))
-        assertEquals(Color(0xFF6E4E14), waitingPingGlow(tokensFor(TetherSkin.StudioDark)))
+        assertEquals(Color(0xFF664C16), waitingPingGlow(tokensFor(TetherSkin.StudioDark)))
     }
 
     @Test fun waitingInkIsAmberAttentionInkAndReadable() {

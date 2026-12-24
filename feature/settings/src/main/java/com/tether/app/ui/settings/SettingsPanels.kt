@@ -121,6 +121,7 @@ internal fun RuntimeEnginesPanel(
     providers: ProvidersBinding,
     claudeAccounts: ClaudeAccountsBinding = ClaudeAccountsBinding.None,
     providerCli: ProviderCliBinding = ProviderCliBinding.None,
+    accountHost: ClaudeAccountsHostScope? = null,
     onSelectEntity: (String) -> Unit = {},
     onBackToList: () -> Unit = {},
     onOpenAccount: (String) -> Unit,
@@ -145,6 +146,7 @@ internal fun RuntimeEnginesPanel(
                     onBackToList = onBackToList,
                     serverSettings = serverSettings,
                     claudeAccounts = claudeAccounts,
+                    accountHost = accountHost,
                     narrow = narrow,
                 )
             } else if (!narrow) {

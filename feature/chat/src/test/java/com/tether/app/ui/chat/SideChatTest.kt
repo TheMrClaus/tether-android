@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import com.tether.app.client.ReplyChip
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.MessageContextExcerpt
 import com.tether.app.protocol.model.TurnBlock
+import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import java.time.ZoneOffset
 import kotlinx.serialization.json.buildJsonObject
@@ -81,7 +83,9 @@ private fun SideTranscript(folded: ChatFixtures.Folded, store: TranscriptScrollS
             tree = folded.tree,
             showThinking = false,
             onFetchTurns = { _, _ -> },
-            modifier = modifier,
+            // The app's own canvas here is the panel (ChatScreen: globals.css:11715), not the transcript's default well.
+            modifier = if (env != null) modifier.background(LocalTetherTokens.current.css.bgPanel) else modifier,
+            wellBackground = env == null,
             zone = ZoneOffset.UTC,
             listState = store.scrollFor(SIDE_ID).listState,
             showTimeline = false,

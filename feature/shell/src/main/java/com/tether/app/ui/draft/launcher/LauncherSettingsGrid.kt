@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.key
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -51,6 +52,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.sign
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.DraftSessionOptions
@@ -143,6 +149,33 @@ data class LauncherNameSpec(
 fun launcherGridRows(cells: List<LauncherCell>, columns: Int = 2): List<List<LauncherCell>> = cells.chunked(columns.coerceAtLeast(1))
 
 /**
+ * [launcherGridRows] as one layout: each row's cells share its width as a `Row` shares equal weights (an odd last cell takes
+ * the row) and are as tall as the row's tallest (`IntrinsicSize.Min`).
+ */
+@Composable
+private fun CellRows(columns: Int, gap: Dp, content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val space = gap.roundToPx()
+        var y = 0
+        val placed = measurables.chunked(columns).map { row ->
+            val room = (constraints.maxWidth - space * (row.size - 1)).coerceAtLeast(0)
+            val unit = room.toFloat() / row.size
+            var rest = room - unit.roundToInt() * row.size
+            val widths = row.map { val px = rest.sign; rest -= px; (unit.roundToInt() + px).coerceAtLeast(0) }
+            val height = row.indices.maxOf { row[it].minIntrinsicHeight(widths[it]) }
+            val cells = row.mapIndexed { n, cell -> cell.measure(Constraints.fixed(widths[n], height)) }
+            (y to cells).also { y += height + space }
+        }
+        layout(constraints.maxWidth, (y - space).coerceAtLeast(0)) {
+            for ((top, row) in placed) {
+                var x = 0
+                for (cell in row) { cell.placeRelative(x, top); x += cell.width + space }
+            }
+        }
+    }
+}
+
+/**
  * W10d-A spec section 6: the 2 x 2 settings grid (4 columns on a tablet). A cell is min 60dp, padding 10/12, radius md;
  * the whole cell is the 44dp+ target and opens the existing select through [onOpen]; Name is the field itself.
  * [autoChip] sits in the Mode cell under the value; [worktreeDetails] is the full-width panel under the grid.
@@ -178,10 +211,12 @@ fun LauncherSettingsGrid(
 ) {
     val cells = launcherGridCells(options, workspacePath, isolationLabel, name, showIsolation, showName, nameSpec.label, isolationOn)
     Column(modifier.fillMaxWidth().testTag(LauncherGridTags.Grid), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in launcherGridRows(cells, columns)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (cell in row) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
+        // All cells are siblings, so a change of [columns] only moves them: the keyboard changes it on a wide window while
+        // the Name field is focused, and a cell rebuilt in another row would drop the focus (and the keyboard with it).
+        CellRows(columns.coerceAtLeast(1), 8.dp) {
+            for (cell in cells) {
+                key(cell.kind) {
+                    Box {
                         when (cell.kind) {
                             LauncherCellKind.Name -> NameCell(cell, name, onName, nameSpec)
                             else -> {
@@ -216,7 +251,7 @@ private fun CellLabel(text: String) {
 @Composable
 private fun CellFrame(modifier: Modifier, content: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(t.css.rMd)
     Box(
         modifier
             .fillMaxSize()
@@ -241,8 +276,8 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
     CellFrame(
         Modifier
             .defaultMinSize(minHeight = TetherDimens.touchTargetDp)
-            // Spec section 3: focus = 2dp accent outline, 2dp offset (radius md 12).
-            .focusRing(focused, RoundedCornerShape(12.dp), t.accent)
+            // `.launcher-cell:focus-within`: 2dp accent outline, 2dp offset, on the cell's `--r-md` corner (launcher-frame.css:87-95).
+            .focusRing(focused, RoundedCornerShape(t.css.rMd), t.accent)
             .background(if (pressed) t.pressShade else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = cell.description }
@@ -301,7 +336,7 @@ private fun NameCell(cell: LauncherCell, value: String, onValue: (String) -> Uni
     val focus = remember { FocusRequester() }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(t.css.rMd)
     CellFrame(
         Modifier
             // First: focusing the field reveals the whole cell and its ring, and again when the keyboard opens after it.

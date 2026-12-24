@@ -35,8 +35,8 @@ data class PasskeyOfferState(
         if (quiet) put("quiet", JsonPrimitive(true))
     }
 
-    /** s3j7-2: the state after the server said the account holds [passkeyCount] passkeys: 0 clears [hasPasskey] only, any other count changes nothing. */
-    fun withPasskeyCount(passkeyCount: Int): PasskeyOfferState = if (passkeyCount == 0 && hasPasskey) copy(hasPasskey = false) else this
+    /** s3j7-2: the state after the server said the account holds [passkeyCount] passkeys: 0 clears [hasPasskey] only; any other count, or none (null), changes nothing. */
+    fun withPasskeyCount(passkeyCount: Int?): PasskeyOfferState = if (passkeyCount == 0 && hasPasskey) copy(hasPasskey = false) else this
 
     internal companion object {
         /** `{ origin: state }`, fail-soft: unreadable JSON is no record, an unreadable field its default. */

@@ -27,7 +27,8 @@ import kotlinx.coroutines.CompletableDeferred
  */
 // L6b-1: re-vendored at web 83ac0ea5 (v191); L6b-2/L6b-3 port the remaining fold classes under this same version.
 // AND-122 OCB-A: re-vendored at web 134f24ae (v192, REDUCER_VERSION 12: queued_message_deferred / pendingSteers, removed "not_run").
-const val REDUCER_CORPUS_SHA = "134f24aee0de9e52757ecc4c2924dd19a757d206"
+// AND-124: re-vendored at web 5c8cd6b8 (v194, REDUCER_VERSION 14: session-level requests; 13: proposal cardType / closedBy).
+const val REDUCER_CORPUS_SHA = "5c8cd6b861d7636377b3a6e0bebd82f4ebcaf6d4"
 
 /**
  * delivery A4a: the fold now folds v155's `queued_message_delivered` (steered `user:<turnId>:<queueId>` block), `heldReason` and the queued attachments
@@ -39,7 +40,7 @@ const val REDUCER_CORPUS_SHA = "134f24aee0de9e52757ecc4c2924dd19a757d206"
  * TARGET_PROTOCOL_VERSION stays 143 until ta-d3tj.7. The bump clears the cursors of local checkpoints, which re-base from
  * the server. A change to the fold bumps this, with the corpus.
  */
-const val REDUCER_PROTOCOL_VERSION = 192
+const val REDUCER_PROTOCOL_VERSION = 194
 
 /**
  * L6b-3: the fold revision under the same corpus/protocol. L6b-1 re-vendored 83ac0ea5 with the fold still partly behind (revision 1,

@@ -19,15 +19,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -56,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -100,15 +106,11 @@ import com.tether.app.ui.update.updateRed
 /** The phone bar's one row, topbar.module.css `min-height: 3.375rem` (54px), excluding the status-bar inset. */
 val TopbarHeight: Dp = 54.dp
 
-/** Compact expanded bar row, excluding the status-bar inset and including the bottom rule. */
-val WideTopbarHeight: Dp = 44.dp
+/** The expanded bar on a touch tablet, `min-height: 3rem` with its rule inside, in both looks (v0.2.40 topbar.module.css:14), excluding the status-bar inset. */
+val WideTopbarHeight: Dp = 48.dp
 
-/** The classic flat bar, `min-height: 3rem` with its bottom rule inside (v0.2.40 topbar.module.css:14). */
-val ClassicWideTopbarHeight: Dp = 48.dp
-
-/** The bar's row, excluding the status-bar inset, in the look [t] carries. */
-internal fun topbarHeight(wide: Boolean, t: TetherTokens): Dp =
-    if (!wide) TopbarHeight else if (t.style == VisualStyle.Classic) ClassicWideTopbarHeight else WideTopbarHeight
+/** The bar's row, excluding the status-bar inset. */
+internal fun topbarHeight(wide: Boolean): Dp = if (wide) WideTopbarHeight else TopbarHeight
 
 /** The topbar's link readout (`.connection-state`, topbar.tsx:36-39): its word and whether it spins. */
 enum class LinkReadout(val word: String) {
@@ -117,9 +119,19 @@ enum class LinkReadout(val word: String) {
     Reconnecting("Reconnecting"),
 }
 
-/** The bar's inline padding; the utility menu ends on the same edge. */
+/** The bar's inline padding (the web's 1rem; Liquid Glass adds its pill's 1px border); the utility menu ends on the same edge. */
 internal fun topbarInset(wide: Boolean, t: TetherTokens): Dp =
-    if (!wide) 10.dp else if (t.style == VisualStyle.Classic) 16.dp else 24.dp
+    if (!wide) 10.dp else if (t.style == VisualStyle.Classic) 16.dp else 17.dp
+
+/**
+ * What the bar's row and its menu keep clear on each side: the larger of [topbarInset] and what the display cutout or a side navigation
+ * bar covers (topbar.module.css:15 `max(1rem, env(safe-area-inset-left))`). Only the content moves; the bar's fill runs edge to edge.
+ */
+@Composable
+private fun topbarSides(wide: Boolean, t: TetherTokens): WindowInsets {
+    val own = topbarInset(wide, t)
+    return WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets(left = own, right = own)).only(WindowInsetsSides.Horizontal)
+}
 
 /** Why a top-bar control is unavailable (topbar.tsx `fileBrowserDisabledReason` and the app's own gaps). */
 object TopbarReasons {
@@ -278,7 +290,8 @@ fun TetherTopbar(
             .zIndex(2f) // z-sticky
             // FLAT-BAR (owner 12-19): on the phone the bar is one straight bar, edge to edge, its
             // glass filling the status-bar inset, a 1dp `--line` rule under it (topbar.module.css
-            // `.bar`: `border-bottom: 1px solid var(--line)`). The expanded shell keeps its pill.
+            // `.bar`: `border-bottom: 1px solid var(--line)`). The expanded shell keeps its pill, as wide
+            // as the window (liquid-glass.css:225-228, a coarse pointer: no margin; the web's rect is 0,0 1024x48).
             .then(
                 if (wide && !classic) Modifier else Modifier
                     // Classic: one flat bar edge to edge, the rail's colour when wide, the panel's on the phone (v0.2.40 topbar.module.css:6-20, :549).
@@ -289,7 +302,7 @@ fun TetherTopbar(
                     .drawBehind { drawRect(t.line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) },
             )
             .windowInsetsPadding(WindowInsets.statusBars)
-            .height(topbarHeight(wide, t))
+            .height(topbarHeight(wide))
             .testTag(ShellTags.Topbar),
         contentAlignment = Alignment.Center,
     ) {
@@ -298,12 +311,11 @@ fun TetherTopbar(
                 .fillMaxSize()
                 .then(
                     if (wide && !classic) Modifier
-                        .padding(horizontal = 12.dp, vertical = 2.dp)
                         .liquidGlassSurface(shape = LiquidGlassShapes.pill, elevated = true, refractBackdrop = true)
                     else Modifier,
                 )
-                // `padding-inline: 1.5rem`; narrow `0.625rem`; the classic wide bar 1rem.
-                .padding(horizontal = topbarInset(wide, t)),
+                // `padding-inline: 1rem`; narrow `0.625rem`; more where a cutout reaches further in.
+                .windowInsetsPadding(topbarSides(wide, t)),
             verticalAlignment = Alignment.CenterVertically,
             // `gap: 1rem`; narrow `0.4rem`.
             horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 6.4.dp),
@@ -342,7 +354,8 @@ fun TetherTopbar(
                 // `<nav aria-label="Primary">`: takes the room left between the brand and the
                 // actions (never more), so a tight window cannot push Settings off the bar.
                 FoldingNav(
-                    gap = if (tight) 0.dp else 8.dp,
+                    // `.nav { gap: 0.25rem }`, 0 up to 74rem (topbar.module.css:62, :452-454).
+                    gap = if (tight) 0.dp else 4.dp,
                     fold = fold,
                     items = actions.barItems,
                     modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().semantics { paneTitle = "Primary" },
@@ -359,6 +372,7 @@ fun TetherTopbar(
                         active = destination != null && destination == state.current,
                         host = host,
                         reason = reason,
+                        viewportWidth = state.viewportWidth,
                         // A measuring probe is never placed; it carries no tag and no semantics.
                         modifier = if (probe) Modifier.clearAndSetSemantics { } else Modifier.testTag(tag),
                     )
@@ -455,14 +469,15 @@ fun TopbarMenu(
             Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .offset(x = -topbarInset(wide, t), y = topbarHeight(wide, t) + 6.4.dp)
+                .windowInsetsPadding(topbarSides(wide, t).only(WindowInsetsSides.End))
+                .offset(y = topbarHeight(wide) + 6.4.dp)
                 .widthIn(min = 240.dp, max = (maxWidth - 24.dp).coerceAtLeast(0.dp))
                 .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line), t.css.shadowMenu)
                 .swallowTaps() // T14.2: pointer-only, so the menu items stay separate nodes
                 .semantics { paneTitle = if (session != null) "Session, navigation and tools" else if (wide) "Tools" else "Navigation and tools" }
                 .testTag(ShellTags.ToolsMenu)
-                .heightIn(max = (maxHeight - topbarHeight(wide, t) - 16.dp).coerceAtLeast(120.dp))
+                .heightIn(max = (maxHeight - topbarHeight(wide) - 16.dp).coerceAtLeast(120.dp))
                 .padding(1.dp)
                 // r2: at a large font the menu scrolls rather than run off the screen.
                 .verticalScroll(rememberScrollState())
@@ -638,11 +653,22 @@ private fun BrandLink(wide: Boolean, workspaceLabel: String, onClick: (() -> Uni
     }
 }
 
+/** `.navLink { padding-inline }` on a touch tablet: 0.2rem, 0.5rem from 64rem, 0.85rem from 80rem (topbar.module.css:74, :470, :485-488). */
+internal fun navLinkPadding(viewportWidth: Int): Dp = when {
+    viewportWidth < 1024 -> 3.2.dp
+    viewportWidth < 1280 -> 8.dp
+    else -> 13.6.dp
+}
+
+/** `.navLink { font-size }`: 0.8125rem up to 77rem on a touch tablet, else 0.875rem (topbar.module.css:75, :470). */
+internal fun navLinkFontRem(viewportWidth: Int): Float = if (viewportWidth <= 1232) 0.8125f else 0.875f
+
 /**
- * `.navLink`: 2.75rem tall, `0 0.85rem`, `--muted` 0.875rem / 600; the current destination is
- * `--violet` with a 2px underline seated on the bar's bottom edge (`bottom: -1px`, inset 0.85rem,
- * top corners 2px). `aria-current` is its selected state, so colour is not the only cue. An
- * unavailable one (`aria-disabled`) is at 0.5 opacity and says why.
+ * `.navLink`: the bar's height, [navLinkPadding], `--muted` 600. The current destination is `--ink-strong`. In Liquid Glass it
+ * is a filled pill inside the bar's 1px border (`--glass-active-fill`, 1px `--glass-active-border`, no underline;
+ * liquid-glass.css:230-240); Classic draws a 2px underline seated on the bar's bottom edge (`bottom: -1px`, inset by the
+ * padding, top corners 2px; topbar.module.css:106-115). `aria-current` is its selected state, so colour is not the only cue.
+ * An unavailable one (`aria-disabled`) is at 0.5 opacity and says why.
  */
 @Composable
 private fun RowScope.NavLink(
@@ -650,6 +676,7 @@ private fun RowScope.NavLink(
     active: Boolean,
     host: (() -> Unit)?,
     reason: String,
+    viewportWidth: Int,
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTetherTokens.current
@@ -659,9 +686,10 @@ private fun RowScope.NavLink(
     val focused by interaction.collectIsFocusedAsState()
     val enabled = host != null
     val classic = t.style == VisualStyle.Classic
+    val pill = active && !classic
+    val padding = navLinkPadding(viewportWidth)
     val ink = when {
-        active -> if (classic) t.white else t.violet // classic: `.navLinkActive { color: var(--ink-strong) }`
-        enabled && pressed -> t.white
+        active || (enabled && pressed) -> t.css.inkStrong
         else -> t.muted
     }
     Box(
@@ -672,25 +700,37 @@ private fun RowScope.NavLink(
                 if (active) selected = true
                 if (!enabled) stateDescription = reason
             }
-            .focusRing(focused, RoundedCornerShape(t.radiusSm), t.violet)
+            .focusRing(focused, if (pill) LiquidGlassShapes.pill else RoundedCornerShape(t.radiusSm), t.violet)
             .drawBehind {
                 if (!active) return@drawBehind
-                val inset = 13.6.dp.toPx()
+                if (pill) {
+                    val edge = 1.dp.toPx()
+                    val box = Size(size.width, size.height - 2 * edge)
+                    drawRoundRect(t.css.glassActiveFill, Offset(0f, edge), box, CornerRadius(box.height / 2))
+                    drawRoundRect(
+                        t.css.glassActiveBorder,
+                        Offset(edge / 2, edge * 1.5f),
+                        Size(box.width - edge, box.height - edge),
+                        CornerRadius((box.height - edge) / 2),
+                        style = Stroke(edge),
+                    )
+                    return@drawBehind
+                }
+                val inset = padding.toPx()
                 val h = 2.dp.toPx()
                 val r = CornerRadius(2.dp.toPx())
                 // Classic: the whole 2px shows, on the bar's own rule (`bottom: -1px`).
-                val top = size.height - (if (classic) h else 1.dp.toPx())
-                val rect = RoundRect(inset, top, size.width - inset, top + h, r, r, CornerRadius.Zero, CornerRadius.Zero)
+                val rect = RoundRect(inset, size.height - h, size.width - inset, size.height, r, r, CornerRadius.Zero, CornerRadius.Zero)
                 drawPath(Path().apply { addRoundRect(rect) }, t.violet)
             }
-            .padding(horizontal = 13.6.dp),
+            .padding(horizontal = padding),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = ink,
             maxLines = 1,
-            style = cssText(type.ui, 0.875f, 600),
+            style = cssText(type.ui, navLinkFontRem(viewportWidth), 600),
             modifier = if (enabled) Modifier else Modifier.alpha(0.5f),
         )
     }

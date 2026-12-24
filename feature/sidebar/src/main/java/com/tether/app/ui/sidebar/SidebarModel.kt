@@ -43,6 +43,9 @@ data class SidebarEntry(
     val workspace: String? get() = (js["workspace"] as? JsStr)?.value
     val unread: Boolean get() = truthy(js["unread"])
 
+    /** v194: the server's unseen turn count, when it still holds on this device. */
+    val unseenTurns: Int? get() = (js["unseenTurns"] as? JsNum)?.value?.toInt()
+
     /** T5.3: the content-search context window when the row surfaced by a full-text hit. */
     val snippet: String? get() = (js["snippet"] as? JsStr)?.value?.takeIf { it.isNotEmpty() }
 
@@ -118,7 +121,7 @@ object SidebarModel {
     }
 
     /** One history row's open / seen / unread flags (dashboard.tsx:969 historyRowFlags); shared by the rows and the new-since capture. */
-    class RowFlags(val lastSeenAt: Long, val isOpen: Boolean, val handedOver: Boolean, val unread: Boolean)
+    class RowFlags(val lastSeenAt: Long, val isOpen: Boolean, val handedOver: Boolean, val unread: Boolean, val unseenTurns: Int? = null)
 
     fun rowFlags(
         history: HistorySession,
@@ -141,7 +144,9 @@ object SidebarModel {
             lastSeenAt = lastSeenAt, liveLastMessageAt = live?.lastMessageAt, liveUpdatedAt = live?.updatedAt,
             historyUpdatedAt = history.updatedAt,
         )
-        return RowFlags(lastSeenAt, isOpen, handedOver, unread)
+        // v194: the server's count holds only while this device's mark is not newer than the one it was counted against.
+        val unseenTurns = history.unseenTurns?.takeIf { it > 0 && !handedOver && !isOpen && lastSeenAt <= (history.lastSeenAt ?: 0L) }
+        return RowFlags(lastSeenAt, isOpen, handedOver, unread, unseenTurns)
     }
 
     /** dashboard.tsx:578 — one row per native chat, keeping the most recently active one. */
@@ -220,6 +225,7 @@ object SidebarModel {
                 "history" to historyJs,
                 "digest" to digest?.let { historyJs["digest"] },
                 "unread" to js(unread),
+                "unseenTurns" to flags.unseenTurns?.let(::js),
             )
             entries += SidebarEntry(js, live, history)
         }

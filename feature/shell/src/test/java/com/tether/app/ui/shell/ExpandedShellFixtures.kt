@@ -42,14 +42,14 @@ const val StageFrameTag = "slot-chat-frame"
 
 /**
  * Slot stand-ins for the expanded goldens. The chat slot draws the web's chat SCREEN — the frame
- * the chat (T6) will own: Studio's flat `--graphite` (studio.css 368-369) — so the stage's bay padding reads as it does on the web. The gauge and dial are T4.3's
+ * the chat (T6) will own: the transcript's `--ti-transcript` (studio.css:449) — so the stage's bay padding reads as it does on the web. The gauge and dial are T4.3's
  * real components on a frozen clock; the rail and inspector are empty tagged areas.
  */
 fun expandedSlots(): PhoneShellSlots = PhoneShellSlots(
     drawer = { Box(Modifier.fillMaxSize().testTag(DrawerSlotTag)) },
     chat = {
         val t = LocalTetherTokens.current
-        val frame = Modifier.background(t.graphite)
+        val frame = Modifier.background(t.css.tiTranscript)
         Box(Modifier.fillMaxSize().then(frame).testTag(ChatSlotTag)) { Box(Modifier.testTag(StageFrameTag)) }
     },
     inspector = { Box(Modifier.testTag(InspectorSlotTag)) },

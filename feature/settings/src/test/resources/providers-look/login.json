@@ -1,0 +1,8 @@
+{
+ "ok": true,
+ "status": "awaiting-code",
+ "url": "https://auth.openai.com/codex/device?flow=tether",
+ "userCode": "WDJB-MJHT",
+ "detail": "Enter the code in your browser, then paste the authorization code here.",
+ "error": null
+}

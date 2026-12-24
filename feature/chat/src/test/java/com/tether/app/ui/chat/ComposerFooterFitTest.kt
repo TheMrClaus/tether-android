@@ -142,7 +142,7 @@ class ComposerFooterFitTest(private val windowDp: Int, private val fontScale: Fl
         assertEquals("the readout's left", attach.right + 8 * d, rule.totals(PANE_TAG).rect().left, 0.5f)
         val interrupt = rule.interrupt(PANE_TAG).rect()
         val well = rule.inPane(PANE_TAG, hasTestTag(CHAT_COMPOSER_WELL_TAG)).rect()
-        assertEquals("Interrupt is at the toolbar's right edge (the 0.65rem padding inside the well)", well.right - 10.4f * d, interrupt.right, 0.5f)
+        assertEquals("Interrupt is at the toolbar's right edge (the 0.65rem padding inside the well's 1px border, metrics.json: 11.39)", well.right - 11.4f * d, interrupt.right, 0.5f)
     }
 }
 

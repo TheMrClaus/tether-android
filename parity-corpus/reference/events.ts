@@ -159,7 +159,7 @@ const TURN_INTERRUPT_SOURCE_SET = new Set(TURN_INTERRUPT_SOURCES);
 export const MAX_TURN_INTERRUPTED_NOTICES = 100;
 
 /** The reducer's cache key for boot summaries (engines/boot-summary.ts). A disk-cache key, never a wire version: bump it with any change to this module (2: the error-surface change to the reducer; 3: v183 forkAnchor and message context), which tests/events-purity-source-scan.test.mjs enforces by digest. */
-export const REDUCER_VERSION = 12; // 12: W122 OCB-C R2 (queued_message_deferred is a no-op once the steer's delivered bubble exists: replay is order-independent across the compaction); 11: W122 OCB-C (queued_message_deferred / pendingSteers, queued_message_removed "not_run", delivered clears the pending entry); 10: tth-axpy r2 (a Codex 0.167+ rollout opens a replay turn on its item_completed UserMessage prompt; a later one in that turn is a steer, whose replay-steer: id stays out of removedQueueIds); 9: PAR2 LC8 (Claude system/compact_boundary -> context_compacted); 8: w118d (a limit reset of any distance offers the resume, no five-hour cap); 7: tth-xux (queued_message_added folds held/heldReason); 6: tth-bscv (identity guard tool half: projectedToolIds) and tth-f21e batch fold (createProjectionFold; same projection, pinned by tests/projection-fold.test.mjs); 5: w7 (tth-7ekr.20 replay-N DSH ids, tth-7ekr.18 turn contentVersion); 4: W110 V1 peer `from` on a steered delivery
+export const REDUCER_VERSION = 14; // 14: tth-npv (session-level requests); 13: W124 PROP-K (GH #349: session_proposal folds cardType, an expired proposal folds closedBy); 12: W122 OCB-C R2 (queued_message_deferred is a no-op once the steer's delivered bubble exists: replay is order-independent across the compaction); 11: W122 OCB-C (queued_message_deferred / pendingSteers, queued_message_removed "not_run", delivered clears the pending entry); 10: tth-axpy r2 (a Codex 0.167+ rollout opens a replay turn on its item_completed UserMessage prompt; a later one in that turn is a steer, whose replay-steer: id stays out of removedQueueIds); 9: PAR2 LC8 (Claude system/compact_boundary -> context_compacted); 8: w118d (a limit reset of any distance offers the resume, no five-hour cap); 7: tth-xux (queued_message_added folds held/heldReason); 6: tth-bscv (identity guard tool half: projectedToolIds) and tth-f21e batch fold (createProjectionFold; same projection, pinned by tests/projection-fold.test.mjs); 5: w7 (tth-7ekr.20 replay-N DSH ids, tth-7ekr.18 turn contentVersion); 4: W110 V1 peer `from` on a steered delivery
 
 // The single 1.x -> 2.0 opencode tool-name table (pure data + pure functions; shared with the live adapter/renderers).
 import { canonicalOpencodeToolName, isOpencodeSubagentTool } from "../lib/opencode-tool-names.ts";
@@ -2167,6 +2167,9 @@ type ProposalRefusalCode = NonNullable<ProposalProjection["refusalCode"]>;
 // state change is a session-level `session_proposal_updated`; a terminal state is never left, so a replay and a duplicate are no-ops.
 const PROPOSAL_STATES: ReadonlySet<unknown> = new Set(["pending", "starting", "refused", "started", "here", "dismissed", "expired"]);
 const PROPOSAL_TERMINAL_STATES: ReadonlySet<unknown> = new Set(["started", "here", "dismissed", "expired"]);
+// v194 (GH #349): the agent's card type (absent = a pre-v194 proposal, a choice card) and why an expired choice card closed.
+const PROPOSAL_CARD_TYPES: ReadonlySet<unknown> = new Set(["choice", "independent"]);
+const PROPOSAL_CLOSED_BY: ReadonlySet<unknown> = new Set(["started", "here"]);
 const PROPOSAL_REFUSAL_CODES: ReadonlySet<unknown> = new Set(["invalid_settings", "engine_unavailable", "profile_unavailable", "folder_unavailable", "proposal_closed"]);
 const PROPOSAL_REPLACED_FIELDS: ReadonlySet<unknown> = new Set(["provider", "profileId", "model", "reasoningEffort", "cwd", "worktree", "permissionMode", "sandboxPolicy", "toolApproval", "approvalPolicy", "approvalsReviewer"]);
 const PROPOSAL_PERMISSION_MODES: ReadonlySet<unknown> = new Set(["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"]);
@@ -2205,8 +2208,10 @@ function sanitizeProposalReplaced(value: unknown): ProposalProjection["replaced"
 }
 
 /** The proposal's resolution fields from an event, bounded; only the keys a state carries. */
-function proposalResolution(event: { state?: unknown; refusalCode?: unknown; startedSessionId?: unknown; startedSessionName?: unknown }, state: ProposalState) {
-  const resolution: Partial<Pick<ProposalProjection, "refusalCode" | "startedSessionId" | "startedSessionName">> = {};
+function proposalResolution(event: { state?: unknown; refusalCode?: unknown; startedSessionId?: unknown; startedSessionName?: unknown; closedBy?: unknown }, state: ProposalState) {
+  const resolution: Partial<Pick<ProposalProjection, "refusalCode" | "startedSessionId" | "startedSessionName" | "closedBy">> = {};
+  // v194 (GH #349): an expired choice card says which of the operator's actions on a sibling closed it.
+  if (state === "expired" && PROPOSAL_CLOSED_BY.has(event.closedBy)) resolution.closedBy = event.closedBy as NonNullable<ProposalProjection["closedBy"]>;
   if (state === "refused" && PROPOSAL_REFUSAL_CODES.has(event.refusalCode)) resolution.refusalCode = event.refusalCode as ProposalRefusalCode;
   if (state === "started") {
     const id = boundedIdentifier(event.startedSessionId);
@@ -2528,8 +2533,23 @@ export function reduce(state: Readonly<SessionProjection>, event: ReducerInput):
   // if this event proved the provider moved on (v17/T4), then open or close the
   // current RUN (v38). Kept out of the switch so every content case doesn't have to
   // remember to do them.
-  return syncTurnRun(clearResolvedApiRetry(reduceEvent(state, event), event), event);
+  return withSessionWaiting(syncTurnRun(clearResolvedApiRetry(reduceEvent(state, event), event), event));
 }
+
+// v194 (tth-npv): an open session-level request reads WAITING whatever the turn state (idle, working or just ended). A post-pass, so every
+// case that writes a status (turn_started, turn_end, cancelled, ...) keeps agreeing with it; with no such request the state is returned as is.
+function withSessionWaiting(state: SessionProjection): SessionProjection {
+  if (!state.pendingSessionRequests || state.status === SESSION_STATUS.WAITING) return state;
+  return { ...state, status: SESSION_STATUS.WAITING };
+}
+
+/** The open session-level requests (no turn owns them), oldest first. Accepts a missing state. */
+export function sessionRequests(state: Pick<SessionProjection, "pendingSessionRequests"> | null | undefined) {
+  return Object.values(state?.pendingSessionRequests ?? {});
+}
+
+/** How many answered session-level questions the projection keeps. */
+export const ANSWERED_SESSION_QUESTIONS_LIMIT = 20;
 
 // v38: a RUN is one contiguous stretch of the agent actually working — from when it
 // picks the work up to when it hands control back. It is deliberately NOT the turn:
@@ -3209,6 +3229,7 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
         suggestions: sanitizeProposalSuggestions(event.suggestions),
         replaced: sanitizeProposalReplaced(event.replaced),
         state: proposalState,
+        ...(PROPOSAL_CARD_TYPES.has(event.cardType) ? { cardType: event.cardType as NonNullable<ProposalProjection["cardType"]> } : {}),
         ...proposalResolution(event, proposalState),
       };
       return updateTurn(state, (turn) => ({ ...turn, proposals: [...(turn.proposals ?? []), proposal].slice(-PROVIDER_PROJECTION_LIMITS.proposals) }));
@@ -3785,6 +3806,44 @@ function reduceEvent(state: Readonly<SessionProjection>, event: ReducerInput): S
         return { ...turn, pendingApprovals };
       });
       return { ...next, status: deriveSessionStatus(currentTurn(next)) };
+    }
+
+    case "session_approval_request":
+    case "session_question_request": {
+      if (!event.requestId) return state;
+      const createdAt = nonNegativeFiniteNumber(event.ts);
+      const request = {
+        requestId: event.requestId,
+        ...(event.type === "session_approval_request"
+          ? { kind: "approval" as const, name: event.name, input: event.input }
+          : { kind: "question" as const, questions: event.questions }),
+        ...(createdAt == null ? {} : { createdAt }),
+      };
+      return { ...state, pendingSessionRequests: { ...state.pendingSessionRequests, [event.requestId]: request } };
+    }
+
+    case "session_request_closed": {
+      if (!state.pendingSessionRequests?.[event.requestId]) return state;
+      const pendingSessionRequests = { ...state.pendingSessionRequests };
+      delete pendingSessionRequests[event.requestId];
+      const next: SessionProjection = { ...state, status: deriveSessionStatus(currentTurn(state)) };
+      if (Object.keys(pendingSessionRequests).length > 0) next.pendingSessionRequests = pendingSessionRequests;
+      else delete next.pendingSessionRequests;
+      return next;
+    }
+
+    case "session_question_answered": {
+      const existing = state.answeredSessionQuestions ?? [];
+      if (existing.some((entry) => entry.requestId === event.requestId)) return state;
+      const createdAt = nonNegativeFiniteNumber(event.ts);
+      const entry = {
+        requestId: event.requestId,
+        items: Array.isArray(event.items) ? event.items : [],
+        ...(event.response ? { response: event.response } : {}),
+        ...(createdAt == null ? {} : { createdAt }),
+        afterTurnId: state.turnOrder[state.turnOrder.length - 1] ?? null,
+      };
+      return { ...state, answeredSessionQuestions: [...existing, entry].slice(-ANSWERED_SESSION_QUESTIONS_LIMIT) };
     }
 
     case "cancel_requested": {

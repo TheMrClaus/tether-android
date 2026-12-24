@@ -467,7 +467,7 @@ fun Composer(
             if (keyboardMode()) runCatching { composerInputFocus.requestFocus() }
         }
     }
-    BackHandler(enabled = stopPanelOpen) {
+    BackHandler(enabled = stopPanelOpen && !LocalStageCovered.current) {
         openConfirm = null
         if (keyboardMode()) runCatching { stopKeyFocus.requestFocus() }
     }
@@ -1115,7 +1115,7 @@ fun Composer(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth().background(t.graphite)) {
+    Column(modifier = modifier.fillMaxWidth().background(composerStripColor(t, sideChat != null))) {
         // `.chat-composer { border-top: 1px solid var(--line-strong); box-shadow: inset 0 1px 0
         // var(--seam-lip) }`; Studio's deck has no border (studio.css:383).
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1192,7 +1192,7 @@ fun Composer(
                     // chat-view.tsx:4970: the wide chip has no footer here; it sits directly on the notice (the web's shell is a plain
                     // block, neither has a vertical margin), with the long words (no container).
                     Column {
-                        if (sideChat == null) BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
+                        BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
                         HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
                     }
                 } else if (session?.readOnly == true) {
@@ -1324,7 +1324,7 @@ fun Composer(
                 }
 
                 // Q2 (spec judge): Back inside the side chat first dismisses the slash / @ menu, as Escape does (a later, so winning, handler).
-                BackHandler(enabled = sideChat != null && (liveMenu() != null || liveAtMenu() != null)) {
+                BackHandler(enabled = sideChat != null && (liveMenu() != null || liveAtMenu() != null) && !LocalStageCovered.current) {
                     if (liveMenu() != null) menuDismissed = true else atDismissed = true
                 }
                 // dashboard.tsx seed.seq: a new seed puts the keyboard in the side composer.
@@ -1372,7 +1372,7 @@ fun Composer(
                         metrics = metrics,
                         width = toolbarWidth,
                         // chat-view.tsx:5833: from 48rem the background-work entry is a chip in the footer, before the end group.
-                        chip = if (session != null && sideChat == null && showsBackgroundWorkChip(backgroundWork)) {
+                        chip = if (session != null && showsBackgroundWorkChip(backgroundWork)) {
                             { BackgroundWorkChip(backgroundWork, telemetryOpen, toolbarWidth, onOpenBackgroundBand) }
                         } else {
                             null

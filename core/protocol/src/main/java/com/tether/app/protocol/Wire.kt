@@ -217,6 +217,19 @@ object NullOnBadNumberSerializer : KSerializer<Long?> {
 }
 
 /** [LenientEpochMsSerializer] for an optional field: absent/JSON null stay null. */
+object LenientCountSerializer : KSerializer<Int?> {
+    override val descriptor: SerialDescriptor = Long.serializer().nullable.descriptor
+    /** v194: a count that is not a whole non-negative number reads as absent, never drops the row. */
+    override fun deserialize(decoder: Decoder): Int? {
+        val el = (decoder as? JsonDecoder)?.decodeJsonElement() ?: return decoder.decodeInt()
+        val number = (el as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull() ?: return null
+        return if (number >= 0 && number <= Int.MAX_VALUE && number == kotlin.math.floor(number)) number.toInt() else null
+    }
+    override fun serialize(encoder: Encoder, value: Int?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeInt(value)
+    }
+}
+
 object LenientEpochMsOrNullSerializer : KSerializer<Long?> {
     override val descriptor: SerialDescriptor = Long.serializer().nullable.descriptor
     override fun deserialize(decoder: Decoder): Long? {

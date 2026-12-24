@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,8 +40,16 @@ class BackgroundWorkUi(
     }
 }
 
+/**
+ * ta-b118: inside the side chat, the MAIN session's work (dashboard.tsx:2437: the side ChatView sits in the one
+ * `BackgroundWorkContext`, whose rows are the open session's). Provided by [SideChatHost].
+ */
+internal val LocalSideMainWork = compositionLocalOf { BackgroundWorkUi.None }
+
 @Composable
 fun rememberBackgroundWork(vm: TetherViewModel, session: AgentSession?, state: JsObj?): BackgroundWorkUi {
+    // The side chat never folds rows of its own: one owner, the open session's (a second scope would also reset its Stop states).
+    if (LocalSideChat.current != null) return LocalSideMainWork.current
     val providers by vm.client.providers.collectAsStateWithLifecycle()
     val replies by vm.client.backgroundStopReplies.collectAsStateWithLifecycle()
     val protocol by vm.client.serverProtocolVersion.collectAsStateWithLifecycle()

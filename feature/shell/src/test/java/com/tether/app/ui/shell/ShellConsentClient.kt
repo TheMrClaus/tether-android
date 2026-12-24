@@ -57,6 +57,10 @@ class ShellConsentClient : TetherClient {
     val server = MutableStateFlow<String?>(null)
     override val serverUrl: StateFlow<String?> get() = server
 
+    /** The providers API; none unless a test gives one. */
+    var providerSource: com.tether.app.client.ProviderCliSource = com.tether.app.client.ProviderCliSource.Unavailable
+    override val providerCli: com.tether.app.client.ProviderCliSource get() = providerSource
+
     /** T7.1: what the composer put on the wire path: `send:<text>`, `queue-add:<text>`, … */
     val outbox = java.util.concurrent.CopyOnWriteArrayList<String>()
 

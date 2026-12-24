@@ -85,6 +85,35 @@ class CardStateStore internal constructor(
     private val grantStates = mutableStateMapOf<String, GrantSelection>().apply { putAll(grants) }
     private val questionStates = mutableStateMapOf<String, QuestionSelection>().apply { putAll(questions) }
 
+    // v194: the typed text of a dialog no turn owns, by "<card>/<slot>". Kept whole (a prefill is 8 000 characters and is sent
+    // back untrimmed, so the question cards' 4 000 cut must not touch it); only what fits the budget is saved, the open
+    // prompts' first.
+    private val dialogTexts = mutableStateMapOf<String, String>()
+    private val dialogOrder = LinkedHashSet<String>() // newest last
+    private val openDialogs = HashMap<String, Set<String>>() // by session: the cards whose prompt is open (not saved)
+
+    /** The field's text, or null when the operator has not edited it (the prefill shows). */
+    internal fun dialogText(key: String): String? = dialogTexts[key]
+
+    internal fun setDialogText(key: String, value: String) {
+        dialogOrder.remove(key)
+        dialogOrder.add(key)
+        dialogTexts[key] = value
+    }
+
+    /**
+     * The cards of [sessionId]'s open prompts, from a projection that is there. A card that was open and no longer is has
+     * closed: its typed text goes. A card never seen open here (a restored text, before its first projection) is kept.
+     */
+    internal fun openDialogs(sessionId: String, cards: Set<String>) {
+        val closed = openDialogs.put(sessionId, cards).orEmpty() - cards
+        if (closed.isEmpty()) return
+        dialogOrder.filter { it.substringBeforeLast('/') in closed }.forEach {
+            dialogOrder.remove(it)
+            dialogTexts.remove(it)
+        }
+    }
+
     /** The configured server this store's records belong to (I-2); a different one empties it. */
     internal var boundTo: String? = boundTo
         private set
@@ -159,6 +188,9 @@ class CardStateStore internal constructor(
     internal fun clear() {
         grantStates.clear()
         questionStates.clear()
+        dialogTexts.clear()
+        dialogOrder.clear()
+        openDialogs.clear()
         generations.clear()
         grantOrder.clear()
         questionOrder.clear()
@@ -211,6 +243,18 @@ class CardStateStore internal constructor(
                 )
             }
         })
+        put("t", buildJsonObject {
+            var left = MAX_OTHER_TOTAL
+            val open = openDialogs.values.flatten().toHashSet()
+            // Open prompts first, then the newest written (a stable sort over newest first).
+            dialogOrder.toList().asReversed().sortedBy { it.substringBeforeLast('/') !in open }.forEach { key ->
+                val text = dialogTexts[key] ?: return@forEach
+                if (text.length <= left) {
+                    put(key, JsonPrimitive(text))
+                    left -= text.length
+                }
+            }
+        })
         boundTo?.let { put("b", JsonPrimitive(it)) }
     }.toString()
 
@@ -245,7 +289,10 @@ class CardStateStore internal constructor(
                     }.orEmpty(),
                 )
             }
-            CardStateStore(grants, questions, (o["b"] as? JsonPrimitive)?.content)
+            CardStateStore(grants, questions, (o["b"] as? JsonPrimitive)?.content).also { store ->
+                // Saved most wanted first: written back in reverse, so the order holds.
+                (o["t"] as? JsonObject)?.entries?.toList()?.asReversed()?.forEach { (key, value) -> store.setDialogText(key, value.jsonPrimitive.content) }
+            }
         }.getOrElse { CardStateStore() } // an unreadable record is a fresh (fully ticked, confirm-needing) card
 
         val Saver: Saver<CardStateStore, String> = Saver(save = { it.encode() }, restore = { decode(it) })

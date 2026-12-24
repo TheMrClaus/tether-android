@@ -131,7 +131,10 @@ class BackgroundWorkChipLookTest(private val style: VisualStyle, private val ski
         val px = rule.onNodeWithTag(ComposerTag).captureToImage().toPixelMap()
         assertEquals("the left edge is --line-strong", edge.toArgb(), px[chip.left.toInt() + 1, chip.center.y.toInt()].toArgb())
         // No fill: just inside the edge is the well itself, as just outside it on the same line.
-        assertEquals("no fill", px[chip.left.toInt() - 4, chip.center.y.toInt()].toArgb(), px[chip.left.toInt() + 6, chip.center.y.toInt()].toArgb())
+        // The glass well is a gradient: two pixels 10 apart may differ by one 8-bit step.
+        val beside = px[chip.left.toInt() - 4, chip.center.y.toInt()].toArgb()
+        val inside = px[chip.left.toInt() + 6, chip.center.y.toInt()].toArgb()
+        for (shift in listOf(16, 8, 0)) assertEquals("no fill", ((beside ushr shift) and 0xFF).toFloat(), ((inside ushr shift) and 0xFF).toFloat(), 1f)
     }
 
     @Test fun running() = check(runningWork, "2 running in background")
@@ -266,9 +269,19 @@ class BackgroundWorkChipTest {
         }
     }
 
-    @Test fun theSideChatHasNone() {
+    /** ta-b118: the handed-off notice inside a side chat carries the main session's work too. */
+    @Test fun aHandedOffSourceInASideChatShowsItToo() {
+        rule.hostComposerLook(
+            ComposerFixtures.idle, glass, light, width = 416.dp, work = runningWork,
+            session = ComposerFixtures.session.copy(handedOffTo = "s2"), sideChat = SideChatEnv("release-notes", "side", 1L, "t1", 0L),
+        )
+        rule.onNodeWithTag("handoff-notice-to").assertExists()
+        assertEquals("line to chip", 0 to 1, rule.entries())
+    }
+
+    @Test fun theSideChatShowsTheChipToo() {
         rule.hostComposerLook(ComposerFixtures.idle, glass, light, width = 416.dp, work = runningWork, sideChat = SideChatEnv("release-notes", "side", 1L, "t1", 0L))
-        assertEquals("line to chip", 0 to 0, rule.entries())
+        assertEquals("line to chip", 0 to 1, rule.entries())
     }
 }
 
@@ -285,7 +298,8 @@ class BackgroundWorkChipFontScaleTest {
         val d = rule.density.density
         assertTrue("clear of Send by the 8dp gap", chip.right <= send.left - 8 * d + 0.5f)
         val well = rule.onNodeWithTag(CHAT_COMPOSER_WELL_TAG).fetchSemanticsNode().boundsInRoot
-        assertEquals("Send still ends at the toolbar's right edge", well.right - 10.4f * d, send.right, 1f)
+        // 0.65rem padding inside the well's 1px border (metrics.json `send` / `well`: 11.39).
+        assertEquals("Send still ends at the toolbar's right edge", well.right - 11.4f * d, send.right, 1f)
     }
 }
 

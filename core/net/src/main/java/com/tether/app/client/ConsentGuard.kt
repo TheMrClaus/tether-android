@@ -38,7 +38,8 @@ enum class ConsentResult {
  * run at the one point where an approval or answer can reach the wire (RealTetherClient).
  *
  * A decision is valid only for a request pending in the ACTIVE turn of the current state (the only
- * requests the web shows, chat-view.tsx:1927-1928), and only with what that request offered:
+ * turn requests the web shows, chat-view.tsx:1927-1928) or, v194, one no turn owns
+ * (`pendingSessionRequests`, a Pi extension's prompt), and only with what that request offered:
  * - approval with `choiceId`: one of its normalized `choices`. A `permissionGrant: "exact"` choice
  *   carries exactly the requested permissions, a `"subset"` choice a non-empty subset of them, any
  *   other choice none (chat-view.tsx:1186-1205).
@@ -56,10 +57,25 @@ enum class ConsentResult {
 object ConsentGuard {
 
     /** `turnsById[activeTurnId].pendingApprovals[requestId]` (the map key is the id), or null. */
-    fun pendingApproval(tree: JsObj?, requestId: String): JsObj? = activeTurn(tree)?.let { pendingIn(it, "pendingApprovals", requestId) }
+    fun pendingApproval(tree: JsObj?, requestId: String): JsObj? =
+        activeTurn(tree)?.let { pendingIn(it, "pendingApprovals", requestId) } ?: sessionRequest(tree, requestId, "approval")
 
     /** `turnsById[activeTurnId].pendingQuestions[requestId]`, or null. */
-    fun pendingQuestion(tree: JsObj?, requestId: String): JsObj? = activeTurn(tree)?.let { pendingIn(it, "pendingQuestions", requestId) }
+    fun pendingQuestion(tree: JsObj?, requestId: String): JsObj? =
+        activeTurn(tree)?.let { pendingIn(it, "pendingQuestions", requestId) } ?: sessionRequest(tree, requestId, "question")
+
+    /** The turn id a request no turn owns is bound to, in its fingerprint, identity and ledger entry. */
+    const val SESSION_TURN = ""
+
+    /** v194: `pendingSessionRequests[requestId]`, or null. */
+    fun isSessionRequest(tree: JsObj?, requestId: String): Boolean =
+        sessionRequest(tree, requestId, "approval") != null || sessionRequest(tree, requestId, "question") != null
+
+    private fun sessionRequest(tree: JsObj?, requestId: String, kind: String): JsObj? =
+        ((tree?.get("pendingSessionRequests") as? JsObj)?.get(requestId) as? JsObj)?.takeIf { (it["kind"] as? JsStr)?.value == kind }
+
+    /** The turn a decision on [requestId] is bound to: [SESSION_TURN] for a request no turn owns, else the active turn. */
+    fun consentTurnId(tree: JsObj?, requestId: String): String? = if (isSessionRequest(tree, requestId)) SESSION_TURN else activeTurnId(tree)
 
     /** The tree's `activeTurnId`, or null. */
     fun activeTurnId(tree: JsObj?): String? = (tree?.get("activeTurnId") as? JsStr)?.value
@@ -103,7 +119,8 @@ object ConsentGuard {
      * this device or another): the question is closed even before its `question_resolved` lands.
      */
     fun isAnswered(tree: JsObj?, requestId: String): Boolean =
-        (activeTurn(tree)?.get("answeredQuestions") as? JsArr).orEmpty().any { ((it as? JsObj)?.get("requestId") as? JsStr)?.value == requestId }
+        ((activeTurn(tree)?.get("answeredQuestions") as? JsArr).orEmpty() + (tree?.get("answeredSessionQuestions") as? JsArr).orEmpty())
+            .any { ((it as? JsObj)?.get("requestId") as? JsStr)?.value == requestId }
 
     /**
      * Null when [choiceId] / [decision] / [granted] is a valid decision on [request]. The grant is
@@ -235,6 +252,34 @@ object ConsentGuard {
     }
 
     /**
+     * v194 (lib/session-requests.ts sessionDialogAnswers): the answer to a dialog no turn owns. A dismiss ([skipped] not empty) is
+     * `{answers: {}}`. A list dialog takes exactly one listed option and no other text. A text dialog (no options) sends its field
+     * exactly as typed, "" included, with no length or line rule (the server bounds the frame). Null (refuse) for anything else.
+     */
+    fun sessionReply(request: JsObj, picks: List<QuestionPick>, skipped: Set<Int>): QuestionReply? {
+        if (skipped.isNotEmpty()) return QuestionReply(emptyMap(), null)
+        val slots = questionSlots(request)
+        val bySlot = picks.associateBy { it.slot }
+        if (bySlot.size != picks.size || bySlot.keys.any { it !in slots.texts }) return null
+        val answers = LinkedHashMap<String, String>()
+        var response: String? = null
+        for ((slot, text) in slots.texts) {
+            val labels = slots.labels[slot].orEmpty()
+            val pick = bySlot[slot]
+            if (labels.isEmpty()) {
+                if (pick?.picks?.isNotEmpty() == true) return null
+                val typed = pick?.other.orEmpty()
+                answers[text] = typed
+                if (typed.isNotEmpty()) response = typed
+            } else {
+                if (pick == null || pick.other.isNotEmpty()) return null
+                answers[text] = labels.getOrNull(pick.picks.singleOrNull() ?: return null) ?: return null
+            }
+        }
+        return QuestionReply(answers, response)
+    }
+
+    /**
      * The request's `metadata.requestedPermissions` as the wire type, exactly as the web sends it
      * back for an "exact" grant (`grantedPermissions: requested`), or null when it has none.
      */
@@ -320,6 +365,10 @@ internal class ConsentLedger(private val capacity: Int = DEFAULT_CAPACITY) {
     fun release(entry: Entry) {
         claimed.remove(entry.key)
     }
+
+    /** v194: forget the claims on a request no turn owns that the server refused. True when one was dropped. */
+    fun releaseSessionRequest(origin: String, requestId: String): Boolean =
+        claimed.values.removeAll { it.origin == origin && it.requestId == requestId && it.activeTurnId == ConsentGuard.SESSION_TURN }
 
     val size: Int get() = claimed.size
 

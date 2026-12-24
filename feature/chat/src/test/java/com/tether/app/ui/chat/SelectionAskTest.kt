@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.buildAnnotatedString
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -212,6 +214,65 @@ class SelectionAskTest {
     }
 
     // ---- the pure rules ----
+
+    /** ta-dhvk: the chip's top at one density; [textTop] px down a box that starts [boxTop] px under a [bar] px status bar. */
+    private fun chipTop(density: Float, textTop: Float, textHeight: Float = 60f, boxTop: Float = 0f, bar: Int = 0, boxHeight: Int = 2000): Int? {
+        val d = Density(density)
+        return with(d) {
+            askChipTop(
+                top = textTop, bottom = textTop + textHeight + SELECTION_HANDLE_EXTENT_PX, boxTopInWindow = boxTop, statusBar = bar,
+                chipHeight = 44.dp.roundToPx(), boxHeight = boxHeight, gap = 28.dp.roundToPx(), clear = 56.dp.roundToPx(),
+                toolbar = selectionToolbarHeight(),
+            )
+        }
+    }
+
+    @Test fun theToolbarHeightIsAospsInWholePixels() {
+        assertEquals(128, Density(2f).selectionToolbarHeight())
+        assertEquals(168, Density(2.625f).selectionToolbarHeight())
+        assertEquals(224, Density(3.5f).selectionToolbarHeight())
+    }
+
+    @Test fun withNoRoomAboveTheChipGoesUnderTheToolbar() {
+        // text 0..60, content bottom 160, then the toolbar with its margins.
+        assertEquals(160 + 128, chipTop(2f, 0f))
+        assertEquals(160 + 168, chipTop(2.625f, 0f))
+        assertEquals(160 + 224, chipTop(3.5f, 0f))
+    }
+
+    @Test fun oneMorePixelOfRoomKeepsTheUsualPlace() {
+        for ((density, toolbar, gap) in listOf(Triple(2f, 128, 56), Triple(2.625f, 168, 74), Triple(3.5f, 224, 98))) {
+            val at = toolbar.toFloat()
+            assertEquals("room at $density", toolbar + 60 + gap, chipTop(density, at))
+            assertEquals("a pixel short at $density", toolbar - 1 + 160 + toolbar, chipTop(density, at - 1f))
+        }
+    }
+
+    @Test fun theRoomAboveIsCountedInTheWindowUnderTheStatusBar() {
+        // box 200px down the window, status bar 128px: 72px above text at 0, 168 above text at 96.
+        assertEquals(160 + 168, chipTop(2.625f, 0f, boxTop = 200f, bar = 128))
+        assertEquals(96 + 60 + 74, chipTop(2.625f, 96f, boxTop = 200f, bar = 128))
+        // the same box with no status bar has the room.
+        assertEquals(60 + 74, chipTop(2.625f, 0f, boxTop = 200f))
+    }
+
+    @Test fun underTheToolbarThatDoesNotFitKeepsTheUsualPlace() {
+        // 2.625: chip 116px; under the toolbar needs 160 + 168 + 116 = 444.
+        assertEquals(328, chipTop(2.625f, 0f, boxHeight = 444))
+        assertEquals(60 + 74, chipTop(2.625f, 0f, boxHeight = 443))
+        assertEquals(0 - 147 - 116, chipTop(2.625f, 0f, boxHeight = 200))
+    }
+
+    @Test fun atTheBottomItStillFlipsAbove() {
+        assertEquals(1900 - 147 - 116, chipTop(2.625f, 1900f))
+    }
+
+    @Test fun noChipWithoutSelectedTextInTheBox() {
+        assertNull("text ends at the top edge", chipTop(2.625f, -60f))
+        assertNotNull("one pixel of text left", chipTop(2.625f, -59f))
+        assertNull("text starts at the bottom edge", chipTop(2.625f, 2000f))
+        assertNotNull(chipTop(2.625f, 1999f))
+    }
 
     private fun piece(text: String, tagged: Boolean): AnnotatedString =
         buildAnnotatedString { append(text); if (tagged) addStringAnnotation(MSG_TEXT_TAG, "", 0, text.length) }

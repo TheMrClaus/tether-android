@@ -1,5 +1,6 @@
 package com.tether.app.protocol.model
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -458,6 +459,9 @@ data class HistorySession(
     val profileId: String? = null,
     /** v146 (w3:252): the saved Approvals ("ask" | "auto" | "yolo"). Raw so a malformed value never drops the row; read [toolApprovalValue]. */
     val toolApproval: JsonElement? = null,
+    /** v194 (tth-xl8): the server's count of turns ended since [lastSeenAt], every engine; absent from an older server or when 0. */
+    @Serializable(with = com.tether.app.protocol.LenientCountSerializer::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val unseenTurns: Int? = null,
 ) {
     /** [toolApproval] when it is a JSON string (an unknown value is kept as-is, never defaulted), else null. */
     val toolApprovalValue: String?

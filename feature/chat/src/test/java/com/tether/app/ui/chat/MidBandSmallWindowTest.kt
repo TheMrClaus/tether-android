@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
  * Idle: the composer is its intrinsic height and the transcript takes the 8.4 dp that is left. Approval pending: the
  * composer (233.58) does not fit in 216, the transcript gives way to 0 FIRST, and the overflow (about 17.6) falls only
  * on the composer's bottom padding, so Attach, Browser, Queue and Interrupt stay a full 44 tall, whole and inside the
- * window. The numbers are the web's less C4 (the app's well is 2 dp shorter, MidBandComposerRowsTest.c4).
+ * window. The numbers are the web's.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w780dp-h360dp-420dpi")
@@ -56,7 +56,6 @@ class MidBandSmallWindowTest {
 
     private val d get() = rule.density.density
     private fun dp(px: Float) = px / d
-    private val c4 = 2.0
 
     private fun bounds(tag: String): Rect = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
     private fun boundsOfDescription(text: String): Rect = rule.onNodeWithContentDescription(text).fetchSemanticsNode().boundsInRoot
@@ -106,25 +105,25 @@ class MidBandSmallWindowTest {
         near("swimlane band (44 chip + 2 x space-xs)", SWIMLANE_BAND_DP.toDouble(), dp(bounds("subrun-lane").height) + 8f, 0.5)
         val composer = bounds(CHAT_COMPOSER_TAG)
         val transcript = bounds("chat-transcript")
-        near("composer height (web 207.58 less C4)", 207.58 - c4, dp(composer.height), 1.0)
-        // ta-4vun (R2): the box is max(region, 64): the region is 216 - 207.58 = 8.4 plus C4, under the floor.
-        near("transcript box (the 64 dp floor over the 8.4 + C4 region)", 64.0, dp(transcript.height), 1.0)
+        near("composer height (web 207.58)", 207.58, dp(composer.height), 1.0)
+        // ta-4vun (R2): the box is max(region, 64): the region is 216 - 207.58 = 8.4, under the floor.
+        near("transcript box (the 64 dp floor over the 8.4 region)", 64.0, dp(transcript.height), 1.0)
         val (region, strip, band) = band(transcript, composer)
-        near("region (216 - 207.58 = 8.4, plus C4)", 8.4 + c4, region.toFloat(), 2.0) // D1-30: the swimlane band rounds to 52.19 dp, so the tolerance is 2
+        near("region (216 - 207.58 = 8.4)", 8.4, region.toFloat(), 2.0) // D1-30: the swimlane band rounds to 52.19 dp, so the tolerance is 2
         near("visible band = min(box, region + strip)", minOf(64.0, region + strip), band.toFloat(), 0.01)
         near("trigger height (the 36 pill row)", 36.0, dp(bounds("session-settings-trigger").height), 0.5)
         rule.onNodeWithTag(CHAT_COMPOSER_TAG).captureRoboImage(
             "src/test/screenshots/mid-band/composer-idle-w780dp-h360dp-420dpi.png",
             roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
         )
-        println("W20-MEASURE idle w780h360: composer=${dp(composer.height)} transcript=${dp(transcript.height)} c4=$c4 d=$d")
+        println("W20-MEASURE idle w780h360: composer=${dp(composer.height)} transcript=${dp(transcript.height)} d=$d")
     }
 
     @Test fun approvalAt780x360TheComposerIsNotShrunkAndTheKeysStayWholeInsideTheWindow() {
         host(ApprovalFixtures.write)
         val composer = bounds(CHAT_COMPOSER_TAG)
         val transcript = bounds("chat-transcript")
-        near("composer keeps its intrinsic height (web 233.58 less C4)", 230.86 /* Liquid Glass: Atkinson metrics; was 228.19 on Archivo, 231.58 on Manrope */, dp(composer.height), 1.0)
+        near("composer keeps its intrinsic height (web 233.58)", 232.86 /* Liquid Glass: Atkinson metrics */, dp(composer.height), 1.0)
         // ta-4vun (R2): the region still gives way to 0 first; the box is the 64 dp floor, over the composer's top strip.
         val (region, strip, band) = band(transcript, composer)
         assertTrue("the region gave way to 0 first: $region", region < 1.0)
@@ -157,7 +156,7 @@ class MidBandSmallWindowTest {
     fun idleAt768x1024TheComposerIsTheWebsTwoRows() {
         host(idle)
         val composer = bounds(CHAT_COMPOSER_TAG)
-        near("composer height (web 207.58 less C4)", 207.58 - c4, dp(composer.height), 1.0)
+        near("composer height (web 207.58)", 207.58, dp(composer.height), 1.0)
         near("trigger height", 36.0, dp(bounds("session-settings-trigger").height), 0.5)
         val rail = bounds(TIMELINE_TAG)
         assertTrue("the timeline rail is on the right: ${dp(rail.left)}", dp(rail.right) > 768f - 2f && dp(rail.left) > 768f / 2f)

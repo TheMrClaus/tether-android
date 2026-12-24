@@ -130,7 +130,7 @@ private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, 
 @Composable
 private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
-    val shape = RoundedCornerShape(TetherDimens.radiusMd)
+    val shape = RoundedCornerShape(t.css.rMd) // `.lnc-tile { border-radius: var(--r-md) }`
     val injected = LocalHarnessTileSources.current[tile.id]
     val source = remember(injected) { injected ?: MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -157,7 +157,7 @@ private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> U
                         ringColor,
                         topLeft = Offset(-grow, -grow),
                         size = Size(size.width + grow * 2, size.height + grow * 2),
-                        cornerRadius = CornerRadius(TetherDimens.radiusMd.toPx() + grow),
+                        cornerRadius = CornerRadius(t.css.rMd.toPx() + grow),
                         style = Stroke(2.dp.toPx()),
                     )
                 }

@@ -16,6 +16,7 @@ import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,11 +68,10 @@ class FlatBarGeometryTest {
         edge.forEach { (outer, inner) -> assertEquals("no outline or glint line down the screen edge", inner, outer) }
     }
 
-    @Test fun tabletBarKeepsItsPill() {
-        val c = corners(wide = true, skin = TetherSkin.Studio)
-        assertEquals("pill corner stays uncovered", floor, c[0])
-        assertEquals(floor, c[1])
-        assertEquals("pill has a side inset", floor, c[2])
-        assertEquals(floor, c[3])
+    /** ta-1ra3: the web's touch tablet bar is a pill as wide as the window (rect 0,0 1024x48, radius 9999, no margin). The magenta floor has no green. */
+    @Test fun tabletBarIsAPillFromEdgeToEdge() {
+        val c = corners(wide = true, skin = TetherSkin.Studio).map { android.graphics.Color.green(it) }
+        for (i in listOf(0, 1, 3)) assertTrue("the pill's corner shows the floor (green ${c[i]})", c[i] < 60)
+        assertTrue("no side inset: the pill covers the window's edge (green ${c[2]})", c[2] > 120)
     }
 }

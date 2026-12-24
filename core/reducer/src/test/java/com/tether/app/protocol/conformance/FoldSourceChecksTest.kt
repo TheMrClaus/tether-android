@@ -59,7 +59,7 @@ class FoldSourceChecksTest {
         return (start..end).mapNotNull { label.find(lines[it])?.groupValues?.get(1) }
     }
 
-    /** ta-d3tj.10 (R1): events.mjs became events.ts upstream; the label set is the 887c222 reference's (74) plus delivery L1's `queued_message_delivered` (75, A4a) plus the v156/v175 labels `background_terminals_changed`, `session_proposal`, `session_proposal_updated` (78, L6b-1 at 83ac0ea5) plus v192's `queued_message_deferred` (79, AND-122 at 134f24ae). */
+    /** ta-d3tj.10 (R1): events.mjs became events.ts upstream; the label set is the 887c222 reference's (74) plus delivery L1's `queued_message_delivered` (75, A4a) plus the v156/v175 labels `background_terminals_changed`, `session_proposal`, `session_proposal_updated` (78, L6b-1 at 83ac0ea5) plus v192's `queued_message_deferred` (79, AND-122 at 134f24ae) plus v194's four session-request labels (83, AND-124 at 5c8cd6b8). */
     @Test
     fun theTsReferenceHasTheOldLabelSetPlusTheLaterLabels() {
         val old = setOf(
@@ -85,7 +85,8 @@ class FoldSourceChecksTest {
         )
         assertEquals(74, old.size)
         assertEquals(
-            old + listOf("queued_message_delivered", "background_terminals_changed", "session_proposal", "session_proposal_updated", "queued_message_deferred"),
+            old + listOf("queued_message_delivered", "background_terminals_changed", "session_proposal", "session_proposal_updated", "queued_message_deferred") +
+                listOf("session_approval_request", "session_question_request", "session_request_closed", "session_question_answered"),
             jsLabels().toSet(),
         )
     }
@@ -100,7 +101,7 @@ class FoldSourceChecksTest {
     @Test
     fun reduceKtDispatchesEveryReduceEventLabelExplicitly() {
         val js = jsLabels()
-        assertEquals("reference reduceEvent should have 79 case labels", 79, js.size)
+        assertEquals("reference reduceEvent should have 83 case labels", 83, js.size)
         val dispatch = kotlinDispatch()
         // The three post-v155 labels reach their folds through Reduce.kt's `else -> foldV156` (v156 / v175), not an arm.
         val viaFoldV156 = setOf("background_terminals_changed", "session_proposal", "session_proposal_updated")

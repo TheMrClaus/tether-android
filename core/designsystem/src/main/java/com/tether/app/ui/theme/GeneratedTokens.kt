@@ -1,10 +1,10 @@
 // GENERATED FILE — DO NOT EDIT. PLAN D9 / T3.1.
-// Source: parity-corpus/tokens/design-tokens.json — tether 4e7bd502 (scripts/export-design-tokens.mjs),
-// protocol v191, from app/tokens.css + app/globals.css + app/studio.css.
+// Source: parity-corpus/tokens/design-tokens.json — tether eaeeb7ee (scripts/export-design-tokens.mjs),
+// protocol v193, from app/tokens.css + app/globals.css + app/studio.css.
 // Classic sets: parity-corpus/tokens/design-tokens-classic.json — tether v0.2.40 (eaeeb7ee, tools/parity/export-classic-tokens.mjs).
 // Generator: tools/design-tokens. Regenerate: ./gradlew generateDesignTokens
 // Drift check: ./gradlew verifyDesignTokens (wired into :core:designsystem:check).
-// 2 skins, 192 tokens. Category mapping:
+// 2 skins, 195 tokens. Category mapping:
 //   color      #hex / rgb() / rgba() / transparent -> Color (sRGB ARGB; alpha quantized like Compose's Color(Float...))
 //   rgb_triple bare `r g b` channel triple (read as rgb(var(--x) / a) in CSS) -> opaque Color
 //   length     px / rem length (bare 0 allowed) -> Dp; 1px = 1dp, 1rem = 16dp
@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.TextUnitType
 
 /** Provenance of the token corpus this file was generated from. */
 object DesignTokenSource {
-    const val TETHER_SHA: String = "4e7bd502"
-    const val PROTOCOL_VERSION: Int = 191
+    const val TETHER_SHA: String = "eaeeb7ee"
+    const val PROTOCOL_VERSION: Int = 193
     const val EXPORTER: String = "scripts/export-design-tokens.mjs"
     val SOURCES: List<String> = listOf("app/tokens.css", "app/globals.css", "app/studio.css")
 }
@@ -290,6 +290,9 @@ class SkinTokens internal constructor(private val values: Map<String, Any?>) {
     /** `--glass-card-shadow` (shadow) */
     @Suppress("UNCHECKED_CAST")
     val glassCardShadow: List<CssShadow> = values["--glass-card-shadow"] as List<CssShadow>
+    /** `--glass-control-border` (color) */
+    @Suppress("UNCHECKED_CAST")
+    val glassControlBorder: Color = values["--glass-control-border"] as Color
     /** `--glass-floating-bg` (color) */
     @Suppress("UNCHECKED_CAST")
     val glassFloatingBg: Color = values["--glass-floating-bg"] as Color
@@ -305,6 +308,12 @@ class SkinTokens internal constructor(private val values: Map<String, Any?>) {
     /** `--glass-meniscus` (string) */
     @Suppress("UNCHECKED_CAST")
     val glassMeniscus: String = values["--glass-meniscus"] as String
+    /** `--glass-overlay-bg` (color) */
+    @Suppress("UNCHECKED_CAST")
+    val glassOverlayBg: Color = values["--glass-overlay-bg"] as Color
+    /** `--glass-overlay-optics-bg` (color) */
+    @Suppress("UNCHECKED_CAST")
+    val glassOverlayOpticsBg: Color = values["--glass-overlay-optics-bg"] as Color
     /** `--glass-recessed-bg` (color) */
     @Suppress("UNCHECKED_CAST")
     val glassRecessedBg: Color = values["--glass-recessed-bg"] as Color
@@ -368,12 +377,6 @@ class SkinTokens internal constructor(private val values: Map<String, Any?>) {
     /** `--line-strong` (color) */
     @Suppress("UNCHECKED_CAST")
     val lineStrong: Color = values["--line-strong"] as Color
-    /** `--lx` (percent) */
-    @Suppress("UNCHECKED_CAST")
-    val lx: Float = values["--lx"] as Float
-    /** `--ly` (percent) */
-    @Suppress("UNCHECKED_CAST")
-    val ly: Float = values["--ly"] as Float
     /** `--mineral` (color) */
     @Suppress("UNCHECKED_CAST")
     val mineral: Color = values["--mineral"] as Color
@@ -410,6 +413,12 @@ class SkinTokens internal constructor(private val values: Map<String, Any?>) {
     /** `--r-dialog` (length) */
     @Suppress("UNCHECKED_CAST")
     val rDialog: Dp = values["--r-dialog"] as Dp
+    /** `--r-glass-card` (length) */
+    @Suppress("UNCHECKED_CAST")
+    val rGlassCard: Dp = values["--r-glass-card"] as Dp
+    /** `--r-glass-dialog` (length) */
+    @Suppress("UNCHECKED_CAST")
+    val rGlassDialog: Dp = values["--r-glass-dialog"] as Dp
     /** `--r-lg` (length) */
     @Suppress("UNCHECKED_CAST")
     val rLg: Dp = values["--r-lg"] as Dp
@@ -720,7 +729,7 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--accent-side" to Color(0xFF0369A1),
     "--accent-soft" to Color(0xFFE0F5FE),
     "--accent-wash" to Color(0xFFE0F5FE),
-    "--active" to Color(0xFF0284C7),
+    "--active" to Color(0xFF0369A1),
     "--active-wash" to Color(0xFFE0F5FE),
     "--amber" to Color(0xFF9A4D06),
     "--amber-wash" to Color(0xFFFEF7E5),
@@ -752,7 +761,7 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--chat-bubble-max" to 0.88f,
     "--chat-card-width" to 1f,
     "--chat-clamp" to Dp(256f),
-    "--contact" to Color(0xFF0F172A),
+    "--contact" to Color(0xFF0D1117),
     "--cta-platinum-bg" to Color(0xFF0D1117),
     "--cta-platinum-hover" to Color(0xFF1C2432),
     "--cta-platinum-ink" to Color(0xFFF5F7FA),
@@ -776,34 +785,37 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--focus-glow" to Color(0xFFE0F5FE),
     "--font-mono" to "\"Fira Code Variable\", \"JetBrains Mono Variable\", ui-monospace, monospace",
     "--font-ui" to "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
-    "--glass-active-border" to Color(0x700284C7),
-    "--glass-active-fill" to Color(0x1F0284C7),
-    "--glass-attention-border" to Color(0x5CD97706),
-    "--glass-attention-fill" to Color(0xDBFEF7E5),
+    "--glass-active-border" to Color(0x7A0369A1),
+    "--glass-active-fill" to Color(0x1F0369A1),
+    "--glass-attention-border" to Color(0x6BD97706),
+    "--glass-attention-fill" to Color(0xEBFEF7E5),
     "--glass-blur" to "blur(14px) saturate(190%)",
-    "--glass-border" to Color(0x210F172A),
-    "--glass-border-hover" to Color(0x5C0284C7),
-    "--glass-card-bg" to Color(0xC7FFFFFF),
-    "--glass-card-hover-bg" to Color(0xEBFFFFFF),
+    "--glass-border" to Color(0x3D0369A1),
+    "--glass-border-hover" to Color(0x850369A1),
+    "--glass-card-bg" to Color(0xDBFFFFFF),
+    "--glass-card-hover-bg" to Color(0xF5FFFFFF),
     "--glass-card-shadow" to listOf(
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(0f), spread = Dp(0f), color = Color(0xF0FFFFFF)),
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x140F172A)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(0f), spread = Dp(0f), color = Color(0xF5FFFFFF)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x2E0369A1)),
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x120F172A)),
     ),
-    "--glass-floating-bg" to Color(0xADFFFFFF),
-    "--glass-floating-optics-bg" to Color(0x6BFFFFFF),
-    "--glass-floating-solid-bg" to Color(0xF0FFFFFF),
+    "--glass-control-border" to Color(0xC70369A1),
+    "--glass-floating-bg" to Color(0xC7FFFFFF),
+    "--glass-floating-optics-bg" to Color(0xB8FFFFFF),
+    "--glass-floating-solid-bg" to Color(0xFFFFFFFF),
     "--glass-fresnel-shadow" to listOf(
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0xF0FFFFFF)),
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0x140F172A)),
-        CssShadow(inset = true, offsetX = Dp(1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x8CFFFFFF)),
-        CssShadow(inset = true, offsetX = Dp(-1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x59FFFFFF)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0xF5FFFFFF)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0x2E0369A1)),
+        CssShadow(inset = true, offsetX = Dp(1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0xA6FFFFFF)),
+        CssShadow(inset = true, offsetX = Dp(-1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x1F0369A1)),
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(12f), blur = Dp(32f), spread = Dp(0f), color = Color(0x1A0F172A)),
     ),
-    "--glass-meniscus" to "linear-gradient(180deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.16) 18%, transparent 45%, rgba(2, 132, 199, 0.05) 100%)",
-    "--glass-recessed-bg" to Color(0xBDE8EFF8),
-    "--glass-rim-bottom" to Color(0x140F172A),
-    "--glass-rim-top" to Color(0xF0FFFFFF),
+    "--glass-meniscus" to "linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 18%, rgba(224, 245, 254, 0.10) 58%, rgba(3, 105, 161, 0.08) 100%)",
+    "--glass-overlay-bg" to Color(0xF7FFFFFF),
+    "--glass-overlay-optics-bg" to Color(0xF7FFFFFF),
+    "--glass-recessed-bg" to Color(0xD1E8EFF8),
+    "--glass-rim-bottom" to Color(0x2E0369A1),
+    "--glass-rim-top" to Color(0xF5FFFFFF),
     "--graphite" to Color(0xFFFFFFFF),
     "--graphite-raised" to Color(0xFFF8FAFD),
     "--ink" to Color(0xFF1F2937),
@@ -822,8 +834,6 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--lg-pill" to "url(\"#lg-pill\") blur(1.8px) saturate(155%)",
     "--line" to Color(0xFFD5DFEC),
     "--line-strong" to Color(0xFFB6C4D8),
-    "--lx" to 0.22f,
-    "--ly" to 0.18f,
     "--mineral" to Color(0xFFF4F6FA),
     "--mineral-deep" to Color(0xFFEEF3F9),
     "--muted" to Color(0xFF4B5565),
@@ -831,16 +841,18 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--peer" to Color(0xFF6D28D9),
     "--peer-bg" to Color(0xFFF5F3FF),
     "--peer-border" to Color(0xFFC4B5FD),
-    "--press-shade" to Color(0x3D0F172A),
+    "--press-shade" to Color(0x3D0D1117),
     "--question-bg" to Color(0xFFE0F5FE),
     "--question-border" to Color(0xFF56CCF2),
-    "--question-ink" to Color(0xFF0284C7),
-    "--r-dialog" to Dp(20f),
-    "--r-lg" to Dp(18f),
-    "--r-md" to Dp(14f),
+    "--question-ink" to Color(0xFF0369A1),
+    "--r-dialog" to Dp(12f),
+    "--r-glass-card" to Dp(16f),
+    "--r-glass-dialog" to Dp(20f),
+    "--r-lg" to Dp(10f),
+    "--r-md" to Dp(8f),
     "--r-pill" to Dp(9999f),
-    "--r-sm" to Dp(10f),
-    "--r-xs" to Dp(6f),
+    "--r-sm" to Dp(6f),
+    "--r-xs" to Dp(4f),
     "--radius-key" to Dp(8f),
     "--radius-lg" to Dp(16f),
     "--radius-md" to Dp(12f),
@@ -851,20 +863,20 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--run-border" to Color(0xFF34D399),
     "--running" to Color(0xFF047857),
     "--scene-dim" to Color(0x57141D2E),
-    "--scrim" to Color(0x6B0F172A),
-    "--selection-bg" to Color(0xFF0284C7),
+    "--scrim" to Color(0x6B0D1117),
+    "--selection-bg" to Color(0xFF0369A1),
     "--selection-ink" to Color(0xFFFFFFFF),
     "--shadow-floating" to listOf(
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(12f), blur = Dp(40f), spread = Dp(-12f), color = Color(0x330E1A32)),
     ),
     "--shadow-menu" to listOf(
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x1F0F172A)),
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(4f), spread = Dp(0f), color = Color(0x0F0F172A)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x1F0D1117)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(4f), spread = Dp(0f), color = Color(0x0F0D1117)),
     ),
     "--shadow-menu-a" to 0.12f,
     "--shadow-menu-up" to listOf(
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(-8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x1F0F172A)),
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(2f), blur = Dp(6f), spread = Dp(0f), color = Color(0x0F0F172A)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(-8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x1F0D1117)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(2f), blur = Dp(6f), spread = Dp(0f), color = Color(0x0F0D1117)),
     ),
     "--shadow-modal" to listOf(
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(24f), blur = Dp(90f), spread = Dp(-20f), color = Color(0x4D0E1A32)),
@@ -885,7 +897,7 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--syntax-comment" to Color(0xFF5B697E),
     "--syntax-gutter" to Color(0xFF617189),
     "--syntax-ink" to Color(0xFF0D1117),
-    "--syntax-keyword" to Color(0xFF0284C7),
+    "--syntax-keyword" to Color(0xFF0369A1),
     "--syntax-number" to Color(0xFFBE123C),
     "--syntax-punct" to Color(0xFF1F2937),
     "--syntax-string" to Color(0xFF047857),
@@ -895,12 +907,12 @@ private fun studioTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--ti-from-session" to Color(0xFFF5F3FF),
     "--ti-transcript" to Color(0xFFFFFFFF),
     "--tint-boost" to 1f,
-    "--tint-lg" to Color(0x1A0F172A),
-    "--tint-line" to Color(0x1F0F172A),
-    "--tint-md" to Color(0x0F0F172A),
-    "--tint-rgb" to Color(0xFF0F172A),
-    "--tint-sm" to Color(0x080F172A),
-    "--tint-xs" to Color(0x040F172A),
+    "--tint-lg" to Color(0x1A0D1117),
+    "--tint-line" to Color(0x1F0D1117),
+    "--tint-md" to Color(0x0F0D1117),
+    "--tint-rgb" to Color(0xFF0D1117),
+    "--tint-sm" to Color(0x080D1117),
+    "--tint-xs" to Color(0x040D1117),
     "--toggle-on-bg" to Color(0xFF10B981),
     "--toggle-on-glow" to Color(0x4710B981),
     "--update" to Color(0xFFD92D20),
@@ -940,10 +952,10 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--active" to Color(0xFF56CCF2),
     "--active-wash" to Color(0xFF0E2C3D),
     "--amber" to Color(0xFFFBBF24),
-    "--amber-wash" to Color(0xFF2A200D),
+    "--amber-wash" to Color(0xFF29200E),
     "--ambient-ground" to "radial-gradient(64% 48% at 22% 18%, rgba(14, 75, 107, 0.26), transparent 70%), radial-gradient(56% 46% at 86% 84%, rgba(26, 42, 86, 0.22), transparent 72%), linear-gradient(180deg, #07080b 0%, #070a11 78%, #040507 100%)",
-    "--attention-bg" to Color(0xFF2A200D),
-    "--attention-border" to Color(0xFF6E4E14),
+    "--attention-bg" to Color(0xFF29200E),
+    "--attention-border" to Color(0xFF664C16),
     "--attention-ink" to Color(0xFFFBBF24),
     "--bay-floor" to Color(0xFF07080B),
     "--bg-canvas" to Color(0xFF07080B),
@@ -969,7 +981,7 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--chat-bubble-max" to 0.88f,
     "--chat-card-width" to 1f,
     "--chat-clamp" to Dp(256f),
-    "--contact" to Color(0xFF0A0C10),
+    "--contact" to Color(0xFF07080B),
     "--cta-platinum-bg" to Color(0xFFF5F7FA),
     "--cta-platinum-hover" to Color(0xFFFFFFFF),
     "--cta-platinum-ink" to Color(0xFF07080B),
@@ -995,32 +1007,35 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--font-ui" to "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
     "--glass-active-border" to Color(0x8C56CCF2),
     "--glass-active-fill" to Color(0x2956CCF2),
-    "--glass-attention-border" to Color(0x6BFBBF24),
-    "--glass-attention-fill" to Color(0xA82A200D),
+    "--glass-attention-border" to Color(0x7AFBBF24),
+    "--glass-attention-fill" to Color(0xD62A200D),
     "--glass-blur" to "blur(14px) saturate(190%)",
-    "--glass-border" to Color(0x33F5F7FA),
-    "--glass-border-hover" to Color(0x7056CCF2),
-    "--glass-card-bg" to Color(0x850E1524),
-    "--glass-card-hover-bg" to Color(0xAD141D30),
+    "--glass-border" to Color(0x5C56CCF2),
+    "--glass-border-hover" to Color(0x9E56CCF2),
+    "--glass-card-bg" to Color(0xB80E1524),
+    "--glass-card-hover-bg" to Color(0xD6141D30),
     "--glass-card-shadow" to listOf(
         CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x47FFFFFF)),
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x2456CCF2)),
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(14f), blur = Dp(36f), spread = Dp(0f), color = Color(0x66000000)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x3356CCF2)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(12f), blur = Dp(32f), spread = Dp(0f), color = Color(0x66000000)),
     ),
-    "--glass-floating-bg" to Color(0x9E0B111E),
-    "--glass-floating-optics-bg" to Color(0x520A101C),
-    "--glass-floating-solid-bg" to Color(0xF00B111E),
+    "--glass-control-border" to Color(0x8556CCF2),
+    "--glass-floating-bg" to Color(0xC20E121B),
+    "--glass-floating-optics-bg" to Color(0xAD0E121B),
+    "--glass-floating-solid-bg" to Color(0xFF0E121B),
     "--glass-fresnel-shadow" to listOf(
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0x75FFFFFF)),
-        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0x38D6F4FF)),
-        CssShadow(inset = true, offsetX = Dp(1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x1FFFFFFF)),
-        CssShadow(inset = true, offsetX = Dp(-1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x14FFFFFF)),
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(18f), blur = Dp(44f), spread = Dp(0f), color = Color(0x7A000000)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0x8FFFFFFF)),
+        CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1.5f), blur = Dp(0f), spread = Dp(0f), color = Color(0x5756CCF2)),
+        CssShadow(inset = true, offsetX = Dp(1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x3D56CCF2)),
+        CssShadow(inset = true, offsetX = Dp(-1f), offsetY = Dp(0f), blur = Dp(0f), spread = Dp(0f), color = Color(0x2E56CCF2)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(16f), blur = Dp(40f), spread = Dp(0f), color = Color(0x85000000)),
     ),
-    "--glass-meniscus" to "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.04) 16%, transparent 40%, rgba(86, 204, 242, 0.08) 100%)",
-    "--glass-recessed-bg" to Color(0x94070A12),
-    "--glass-rim-bottom" to Color(0x38D6F4FF),
-    "--glass-rim-top" to Color(0x75FFFFFF),
+    "--glass-meniscus" to "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(42, 69, 102, 0.36) 5%, rgba(18, 34, 56, 0.18) 52%, rgba(86, 204, 242, 0.14) 100%)",
+    "--glass-overlay-bg" to Color(0xF50E121B),
+    "--glass-overlay-optics-bg" to Color(0xF50E121B),
+    "--glass-recessed-bg" to Color(0xC2070A12),
+    "--glass-rim-bottom" to Color(0x5756CCF2),
+    "--glass-rim-top" to Color(0x8FFFFFFF),
     "--graphite" to Color(0xFF0E121B),
     "--graphite-raised" to Color(0xFF141925),
     "--ink" to Color(0xFFD5DCE6),
@@ -1039,8 +1054,6 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--lg-pill" to "url(\"#lg-pill\") blur(1.8px) saturate(155%)",
     "--line" to Color(0xFF1E283B),
     "--line-strong" to Color(0xFF32415C),
-    "--lx" to 0.22f,
-    "--ly" to 0.18f,
     "--mineral" to Color(0xFF07080B),
     "--mineral-deep" to Color(0xFF080C14),
     "--muted" to Color(0xFF98A2B3),
@@ -1048,16 +1061,18 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--peer" to Color(0xFFC4B5FD),
     "--peer-bg" to Color(0xFF1A1730),
     "--peer-border" to Color(0xFF4C3D87),
-    "--press-shade" to Color(0x800A0C10),
+    "--press-shade" to Color(0x8007080B),
     "--question-bg" to Color(0xFF0E2C3D),
     "--question-border" to Color(0xFF1E6C8C),
     "--question-ink" to Color(0xFF56CCF2),
-    "--r-dialog" to Dp(20f),
-    "--r-lg" to Dp(18f),
-    "--r-md" to Dp(14f),
+    "--r-dialog" to Dp(12f),
+    "--r-glass-card" to Dp(16f),
+    "--r-glass-dialog" to Dp(20f),
+    "--r-lg" to Dp(10f),
+    "--r-md" to Dp(8f),
     "--r-pill" to Dp(9999f),
-    "--r-sm" to Dp(10f),
-    "--r-xs" to Dp(6f),
+    "--r-sm" to Dp(6f),
+    "--r-xs" to Dp(4f),
     "--radius-key" to Dp(8f),
     "--radius-lg" to Dp(16f),
     "--radius-md" to Dp(12f),
@@ -1068,20 +1083,20 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--run-border" to Color(0xFF1B6645),
     "--running" to Color(0xFF46ED91),
     "--scene-dim" to Color(0x6B060A14),
-    "--scrim" to Color(0xAD0A0C10),
+    "--scrim" to Color(0xAD07080B),
     "--selection-bg" to Color(0xFF56CCF2),
     "--selection-ink" to Color(0xFF06131A),
     "--shadow-floating" to listOf(
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(12f), blur = Dp(40f), spread = Dp(-12f), color = Color(0x330E1A32)),
     ),
     "--shadow-menu" to listOf(
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x520A0C10)),
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(4f), spread = Dp(0f), color = Color(0x290A0C10)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x5207080B)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(1f), blur = Dp(4f), spread = Dp(0f), color = Color(0x2907080B)),
     ),
     "--shadow-menu-a" to 0.32f,
     "--shadow-menu-up" to listOf(
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(-8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x520A0C10)),
-        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(2f), blur = Dp(6f), spread = Dp(0f), color = Color(0x290A0C10)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(-8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x5207080B)),
+        CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(2f), blur = Dp(6f), spread = Dp(0f), color = Color(0x2907080B)),
     ),
     "--shadow-modal" to listOf(
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(24f), blur = Dp(90f), spread = Dp(-20f), color = Color(0x4D0E1A32)),
@@ -1099,7 +1114,7 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--space-xs" to Dp(4f),
     "--surface-2" to Color(0xFF141925),
     "--syntax-bg" to Color(0xFF080C14),
-    "--syntax-comment" to Color(0xFF848C9C),
+    "--syntax-comment" to Color(0xFF8F98AA),
     "--syntax-gutter" to Color(0xFF727C90),
     "--syntax-ink" to Color(0xFFEEF2F8),
     "--syntax-keyword" to Color(0xFF56CCF2),
@@ -1112,12 +1127,12 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--ti-from-session" to Color(0xFF1A1730),
     "--ti-transcript" to Color(0xFF07080B),
     "--tint-boost" to 1f,
-    "--tint-lg" to Color(0x1AF3F6FB),
-    "--tint-line" to Color(0x1FF3F6FB),
-    "--tint-md" to Color(0x0FF3F6FB),
-    "--tint-rgb" to Color(0xFFF3F6FB),
-    "--tint-sm" to Color(0x08F3F6FB),
-    "--tint-xs" to Color(0x04F3F6FB),
+    "--tint-lg" to Color(0x1AF5F7FA),
+    "--tint-line" to Color(0x1FF5F7FA),
+    "--tint-md" to Color(0x0FF5F7FA),
+    "--tint-rgb" to Color(0xFFF5F7FA),
+    "--tint-sm" to Color(0x08F5F7FA),
+    "--tint-xs" to Color(0x04F5F7FA),
     "--toggle-on-bg" to Color(0xFF46ED91),
     "--toggle-on-glow" to Color(0x5746ED91),
     "--update" to Color(0xFFF04438),
@@ -1133,8 +1148,8 @@ private fun studioDarkTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--violet-strong" to Color(0xFF7AD9F7),
     "--violet-wash" to Color(0xFF0E2C3D),
     "--wait" to Color(0xFFFBBF24),
-    "--wait-bg" to Color(0xFF2A200D),
-    "--wait-border" to Color(0xFF6E4E14),
+    "--wait-bg" to Color(0xFF29200E),
+    "--wait-border" to Color(0xFF664C16),
     "--wait-ink" to Color(0xFF120E02),
     "--wait-solid" to Color(0xFFFBBF24),
     "--warning" to Color(0xFFFBBF24),
@@ -1224,6 +1239,7 @@ private fun studioClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
         CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x2E0369A1)),
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(8f), blur = Dp(24f), spread = Dp(0f), color = Color(0x120F172A)),
     ),
+    "--glass-control-border" to Color(0xC70369A1),
     "--glass-floating-bg" to Color(0xC7FFFFFF),
     "--glass-floating-optics-bg" to Color(0xB8FFFFFF),
     "--glass-floating-solid-bg" to Color(0xFFFFFFFF),
@@ -1235,6 +1251,8 @@ private fun studioClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(12f), blur = Dp(32f), spread = Dp(0f), color = Color(0x1A0F172A)),
     ),
     "--glass-meniscus" to "linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 18%, rgba(224, 245, 254, 0.10) 58%, rgba(3, 105, 161, 0.08) 100%)",
+    "--glass-overlay-bg" to Color(0xF7FFFFFF),
+    "--glass-overlay-optics-bg" to Color(0xF7FFFFFF),
     "--glass-recessed-bg" to Color(0xD1E8EFF8),
     "--glass-rim-bottom" to Color(0x2E0369A1),
     "--glass-rim-top" to Color(0xF5FFFFFF),
@@ -1256,8 +1274,6 @@ private fun studioClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--lg-pill" to "url(\"#lg-pill\") blur(1.8px) saturate(155%)",
     "--line" to Color(0xFFD8DFE9),
     "--line-strong" to Color(0xFFBCC6D6),
-    "--lx" to 0.22f,
-    "--ly" to 0.18f,
     "--mineral" to Color(0xFFEEF1F5),
     "--mineral-deep" to Color(0xFFEEF1F5),
     "--muted" to Color(0xFF4F5F77),
@@ -1270,6 +1286,8 @@ private fun studioClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--question-border" to Color(0xFF7DD3FC),
     "--question-ink" to Color(0xFF0369A1),
     "--r-dialog" to Dp(12f),
+    "--r-glass-card" to Dp(16f),
+    "--r-glass-dialog" to Dp(20f),
     "--r-lg" to Dp(10f),
     "--r-md" to Dp(8f),
     "--r-pill" to Dp(9999f),
@@ -1441,6 +1459,7 @@ private fun studioDarkClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
         CssShadow(inset = true, offsetX = Dp(0f), offsetY = Dp(-1f), blur = Dp(0f), spread = Dp(0f), color = Color(0x3356CCF2)),
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(12f), blur = Dp(32f), spread = Dp(0f), color = Color(0x66000000)),
     ),
+    "--glass-control-border" to Color(0x8556CCF2),
     "--glass-floating-bg" to Color(0xC20E121B),
     "--glass-floating-optics-bg" to Color(0xAD0E121B),
     "--glass-floating-solid-bg" to Color(0xFF0E121B),
@@ -1452,6 +1471,8 @@ private fun studioDarkClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
         CssShadow(inset = false, offsetX = Dp(0f), offsetY = Dp(16f), blur = Dp(40f), spread = Dp(0f), color = Color(0x85000000)),
     ),
     "--glass-meniscus" to "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(42, 69, 102, 0.36) 5%, rgba(18, 34, 56, 0.18) 52%, rgba(86, 204, 242, 0.14) 100%)",
+    "--glass-overlay-bg" to Color(0xF50E121B),
+    "--glass-overlay-optics-bg" to Color(0xF50E121B),
     "--glass-recessed-bg" to Color(0xC2070A12),
     "--glass-rim-bottom" to Color(0x5756CCF2),
     "--glass-rim-top" to Color(0x8FFFFFFF),
@@ -1473,8 +1494,6 @@ private fun studioDarkClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--lg-pill" to "url(\"#lg-pill\") blur(1.8px) saturate(155%)",
     "--line" to Color(0xFF232A38),
     "--line-strong" to Color(0xFF353F54),
-    "--lx" to 0.22f,
-    "--ly" to 0.18f,
     "--mineral" to Color(0xFF0A0C10),
     "--mineral-deep" to Color(0xFF0D1016),
     "--muted" to Color(0xFF8F9BB0),
@@ -1487,6 +1506,8 @@ private fun studioDarkClassicTokens(): SkinTokens = SkinTokens(linkedMapOf(
     "--question-border" to Color(0xFF075985),
     "--question-ink" to Color(0xFF38BDF8),
     "--r-dialog" to Dp(12f),
+    "--r-glass-card" to Dp(16f),
+    "--r-glass-dialog" to Dp(20f),
     "--r-lg" to Dp(10f),
     "--r-md" to Dp(8f),
     "--r-pill" to Dp(9999f),

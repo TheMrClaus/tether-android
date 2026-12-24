@@ -100,6 +100,7 @@ import com.tether.app.ui.components.tetherWell
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.ui.theme.liquidGlassSurface
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -284,6 +285,16 @@ internal fun composerToolbarContentWidth(well: androidx.compose.ui.unit.Dp): and
     well - COMPOSER_WELL_BORDER * 2 - COMPOSER_TOOLBAR_SIDE * 2
 
 /**
+ * What lies behind the composer. Classic paints the strip `--graphite` (studio.css:571). In Liquid Glass `.chat-composer` is transparent
+ * (liquid-glass.css:310), so the transcript's canvas runs on to the bottom edge: `--ti-transcript`, or the side chat's `--bg-panel`.
+ */
+internal fun composerStripColor(t: TetherTokens, sideChat: Boolean): Color = when {
+    t.style == VisualStyle.Classic -> t.graphite
+    sideChat -> t.css.bgPanel
+    else -> chatWellColor(t)
+}
+
+/**
  * `.chat-composer-well`: ONE recessed well holding the text field on top and the key bank
  * seated at its foot. Focus belongs to the well, but only for the text field
  * (`:has(> .chat-input:focus)`): violet-strong border + focus-glow ring. Studio draws a raised
@@ -304,10 +315,12 @@ internal fun ComposerWell(
 ) {
     val t = LocalTetherTokens.current
     val classic = t.style == VisualStyle.Classic
+    // `--r-md`; in Liquid Glass 22 below 48rem (liquid-glass.css:327, :355-358). Command mode keeps the well's own corner.
+    val corner = if (classic || !metrics.phone) RoundedCornerShape(t.css.rMd) else LiquidGlassShapes.dialog
     val surface = if (command) {
         val ring = if (inputFocused) listOf(com.tether.app.ui.theme.CssShadow(false, 0.dp, 0.dp, 0.dp, 3.dp, t.dangerEdge)) else emptyList()
         Modifier.cssSurface(
-            RoundedCornerShape(if (classic) t.css.rMd else 16.dp),
+            corner,
             t.dangerWash,
             CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.danger else t.dangerEdge),
             ring, // `--well` (transparent in Studio) was retired at tether 887c222
@@ -320,17 +333,19 @@ internal fun ComposerWell(
             softShadow(4.dp, 18.dp, Color(20, 35, 65).copy(alpha = 0.14f), spread = (-8).dp)
         }
         Modifier.cssSurface(
-            RoundedCornerShape(t.css.rMd),
+            corner,
             t.graphite,
             CssBorder(COMPOSER_WELL_BORDER, if (inputFocused) t.violet else t.lineStrong),
             listOf(shadow),
         )
     } else {
         Modifier.liquidGlassSurface(
-            shape = LiquidGlassShapes.dialog,
+            shape = corner,
             elevated = true,
-            focused = inputFocused,
+            borderWidth = COMPOSER_WELL_BORDER,
             refractBackdrop = true,
+            // liquid-glass.css:326, :350-353: one even 1px line, `--glass-control-border`, `--accent` while focused.
+            rimColor = if (inputFocused) t.css.accent else t.css.glassControlBorder,
         )
     }
     Column(
@@ -343,7 +358,10 @@ internal fun ComposerWell(
             .then(modifier)
             .fillMaxWidth()
             .testTag(CHAT_COMPOSER_WELL_TAG)
-            .then(surface),
+            .then(surface)
+            // ta-ttud: the web's border takes room (border-box) on all four sides: the rows start 1dp inside the well, so Send ends
+            // 11.4 inside it (0.65rem + 1; metrics.json `send` / `well`). The surface only draws it.
+            .padding(COMPOSER_WELL_BORDER),
     ) { content() }
 }
 
@@ -1298,7 +1316,8 @@ internal fun RestartPanelSlot(
         (tree?.get("spawnedRuns").arr ?: JsArr.EMPTY).count { it.obj?.get("status").str == "running" && it.obj?.get("origin").str == "spawned" }
     }
     val commands = remember(tree) { runningBackgroundCommands(tree).size }
-    val sentence = RestartEngineUi.panelSentence(restart?.dry, force, spawnedRunning, backgroundCommands = commands, queuedRows = if (force) queued.count { !it.held } else 0)
+    val restarted = RestartEngineUi.panelSentence(restart?.dry, force, spawnedRunning, backgroundCommands = commands, queuedRows = if (force) queued.count { !it.held } else 0)
+    val sentence = if (cancelsExtensionPrompt(session)) "$restarted $EXTENSION_PROMPT_CANCEL_LINE" else restarted
     val request = restart?.request ?: 0
     var handled by remember(session?.id) { mutableIntStateOf(request) }
     LaunchedEffect(request) {
@@ -1315,7 +1334,7 @@ internal fun RestartPanelSlot(
     LaunchedEffect(eligible, otherConfirmOpen) { if (open && (!eligible || otherConfirmOpen)) open = false }
     val inputModes = androidx.compose.ui.platform.LocalInputModeManager.current
     LaunchedEffect(panelOpen) { if (panelOpen && inputModes.inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { cancelFocus.requestFocus() } }
-    androidx.activity.compose.BackHandler(enabled = panelOpen) {
+    androidx.activity.compose.BackHandler(enabled = panelOpen && !LocalStageCovered.current) {
         open = false
         restart?.restoreFocus?.invoke()
     }

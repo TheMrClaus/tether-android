@@ -55,6 +55,14 @@ class RowModelUiTest {
         assertFalse("the old cue is replaced by the badge text: $d", d.contains("changed since you last looked"))
     }
 
+    @Test fun aRowWithOnlyAServerCountWearsItsBadge() {
+        val histories = mapOf(F.ROOT to listOf(F.history("h-n", "Counted thread", ago = 30, seenAgo = 1).copy(unseenTurns = 2)))
+        show(F.state(emptyList(), histories = histories))
+        rule.onAllNodesWithText("2 new turns", useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        val d = rowDescription("Counted thread")!!
+        assertTrue(d, d.contains("2 new turns since you left"))
+    }
+
     @Test fun aGroupHeadWearsCurrentAndItsDescriptionSaysSoWithoutSelecting() {
         show(F.state(F.chainSessions, current = F.APP, activeId = "solo"))
         rule.onAllNodesWithText("Current", useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals("two chains, two heads", 2, it.size) }

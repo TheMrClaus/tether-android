@@ -157,19 +157,19 @@ abstract class LauncherDesignBase : LauncherSheetBase() {
     }
 }
 
-/** T-R3-7 (:17): the sheet's colour split in both skins (m06 pixels). */
+/** T-R3-7 (:17), then launcher-frame.css:13: head, body, foot and the boxes are the web's one `--bg-panel`, in both skins. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class LauncherColourSplit412Test : LauncherDesignBase() {
-    private fun check(mode: ThemeMode, skin: TetherSkin, mineral: Int, graphite: Int) {
+    private fun check(mode: ThemeMode, skin: TetherSkin, graphite: Int) {
         val t = skin.tokens
-        assertEquals("the comp's body colour is the mineral token", mineral, t.mineral.toArgb() or 0xFF000000.toInt())
+        assertEquals("the body's colour is the panel token", graphite, t.bgPanel.toArgb() or 0xFF000000.toInt())
         assertEquals("the comp's panel colour is the graphite token", graphite, t.graphite.toArgb() or 0xFF000000.toInt())
         showWith(build(options = LauncherFixtures.gemini()), mode = mode)
         // (a) the 12dp gap between two blocks (Model panel -> grid) is the body.
         val model = bounds(LauncherBlockTags.ModelPanel)
         val grid = bounds(LauncherGridTags.Grid)
-        assertNear("body gap", mineral, argbAt((grid.left + grid.right) / 2, (model.bottom + grid.top) / 2))
+        assertNear("body gap", graphite, argbAt((grid.left + grid.right) / 2, (model.bottom + grid.top) / 2))
         assertEquals("the gap is the 12dp block gap", 12f, (grid.top - model.bottom).value, 0.5f)
         // (b) the header and the footer bars.
         val header = bounds(DraftComposerTags.Header)
@@ -188,9 +188,9 @@ class LauncherColourSplit412Test : LauncherDesignBase() {
         assertNear("settings cell", graphite, argbAt(cell.right - 3.dp, (cell.top + cell.bottom) / 2))
     }
 
-    @Test fun lightSplitsBodyMineralAndBarsGraphite() = check(TetherSkin.Studio.mode, TetherSkin.Studio, 0xFFF4F6FA.toInt(), 0xFFFFFFFF.toInt())
+    @Test fun lightIsOneSurface() = check(TetherSkin.Studio.mode, TetherSkin.Studio, 0xFFFFFFFF.toInt())
 
-    @Test fun darkSplitsBodyMineralAndBarsGraphite() = check(TetherSkin.StudioDark.mode, TetherSkin.StudioDark, 0xFF07080B.toInt(), 0xFF0E121B.toInt())
+    @Test fun darkIsOneSurface() = check(TetherSkin.StudioDark.mode, TetherSkin.StudioDark, 0xFF0E121B.toInt())
 }
 
 /** T-R3-7 (:18): no focus ring of the options is cut by the edge of their scroll (4dp: 2dp offset + 2dp stroke). */

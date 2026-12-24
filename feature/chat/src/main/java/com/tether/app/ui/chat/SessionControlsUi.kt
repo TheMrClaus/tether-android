@@ -858,7 +858,9 @@ internal fun SessionSettingsTrigger(
     val type = LocalTetherTypography.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = if (pill) RoundedCornerShape(percent = 50) else RoundedCornerShape(if (t.style == VisualStyle.Classic) t.radiusKey else 10.dp) // classic: globals.css:11200 `--radius-key`
+    // liquid-glass.css:360-371: the phone key in glass is a recessed pill with a 1px `--glass-control-border`, `--warning` while Auto is on.
+    val glassKey = !pill && t.style != VisualStyle.Classic
+    val shape = if (pill || glassKey) RoundedCornerShape(percent = 50) else RoundedCornerShape(t.radiusKey) // classic: globals.css:11200 `--radius-key`
     val warn = autoOn || unknownMode
     val name = if (hasOtherSettings) {
         "Session settings: $label${if (autoOn) ", Auto approve on" else ""}${if (unknownMode) ", unknown mode" else ""}"
@@ -879,11 +881,11 @@ internal fun SessionSettingsTrigger(
             .graphicsLayer { translationY = if (pressed) 1.dp.toPx() else 0f }
             .cssSurface(
                 shape,
-                t.graphiteRaised,
-                null,
+                if (glassKey) t.css.glassRecessedBg else t.graphiteRaised,
+                if (glassKey) CssBorder(1.dp, if (warn) t.warning else t.css.glassControlBorder) else null,
                 emptyList(),
             )
-            .padding(horizontal = if (pill) 8.dp else t.css.spaceSm),
+            .padding(horizontal = if (pill) 8.dp else if (glassKey) t.css.spaceSm + 1.dp else t.css.spaceSm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (pill) 4.dp else t.css.spaceXs),
     ) {

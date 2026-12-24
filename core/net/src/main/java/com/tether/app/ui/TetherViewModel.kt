@@ -12,7 +12,9 @@ import com.tether.app.client.DraftComposerModel
 import com.tether.app.client.DraftSubmitResult
 import com.tether.app.client.EventLog
 import com.tether.app.client.Handover
+import com.tether.app.client.HandoverInterrupts
 import com.tether.app.client.HandoverRequests
+import com.tether.app.client.HandoverSubmitResult
 import com.tether.app.client.LogoutResult
 import com.tether.app.client.NewSessionChoice
 import com.tether.app.client.TetherClient
@@ -559,8 +561,30 @@ class TetherViewModel(
     fun requestHandover(sessionId: String): Boolean {
         if (sessionId in handoverClaims.requested.value) return false // already asked: a second tap sends nothing
         if (!client.handoverRequest(sessionId)) return false
+        handoverInterrupts.forget(sessionId)
         handoverClaims.add(sessionId)
         return true
+    }
+
+    private val handoverInterrupts = HandoverInterrupts()
+
+    /**
+     * The handover sheet's submit. [interrupt] (ta-dznd, "Interrupt and hand over") sends the same request and remembers
+     * the turn running now, so [HandoverInterrupts] can stop it once the instruction row is waiting. A plain submit
+     * drops an earlier wish: plain Hand over never stops a turn.
+     */
+    fun submitHandover(interrupt: Boolean = false): HandoverSubmitResult {
+        val sourceId = draftComposer.state.value.handover?.sourceId
+        val turnId = sourceId?.let { client.projections.value[it]?.activeTurnId }
+        val origin = client.consentOrigin.value
+        val result = draftComposer.submitHandover()
+        if (result != HandoverSubmitResult.Sent || sourceId == null) return result
+        if (interrupt && turnId != null) {
+            handoverInterrupts.arm(sourceId, turnId, origin, monotonicClock())
+        } else {
+            handoverInterrupts.forget(sourceId)
+        }
+        return result
     }
 
     /** v151: the source ids whose `handover-cancel` this device sent and the server has not echoed ("Stopping handover..."). */
@@ -697,7 +721,11 @@ class TetherViewModel(
                 .collect { (sessions, selected) -> onHandoverState(sessions, selected) }
         }
         viewModelScope.launch {
-            client.handoverRefusals.collect { handoverClaims.onRefusal(client.sessions.value) }
+            client.handoverRefusals.collect {
+                // A refused request queues no row: the wish must not wait for a later plain Hand over's row.
+                handoverInterrupts.clear()
+                handoverClaims.onRefusal(client.sessions.value)
+            }
         }
         viewModelScope.launch {
             client.handoverStopRefusals.collect { id -> clearStopping(listOf(id)) }
@@ -717,7 +745,19 @@ class TetherViewModel(
             }
         }
         viewModelScope.launch {
-            client.configured.collect { configured -> if (!configured) handoverClaims.clear() }
+            client.configured.collect { configured ->
+                if (!configured) {
+                    handoverClaims.clear()
+                    handoverInterrupts.clear()
+                }
+            }
+        }
+        viewModelScope.launch {
+            client.projections.collect { projections ->
+                for (send in handoverInterrupts.step(projections, monotonicClock())) {
+                    client.interrupt(send.sessionId, send.origin, send.turnId, stopBackground = false, queueId = send.queueId)
+                }
+            }
         }
         viewModelScope.launch {
             client.sessions.collect { list -> onSessions(list) }

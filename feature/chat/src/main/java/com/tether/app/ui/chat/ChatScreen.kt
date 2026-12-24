@@ -447,6 +447,7 @@ fun ChatScreen(
         // ta-4vun / ta-lz64 (the web at tether 29537e0, L1 spec section 4): the transcript's box cannot be shorter than its own
         // vertical padding (`.chat-scroll`, 2rem x 2 on the desktop, 1.5rem x 2 on the phone), so where its region shrinks
         // below that it overflows the region downward, painted over the composer's static top strip and under the well.
+        val prompts = rememberSessionPrompts(session, composerTree, cardStates, reviewFocus)
         val transcriptShown = session != null && projection != null && chatHasHistory(projection, tree) && activeRun == null
         val spacingNow = transcriptSpacing(t, com.tether.app.ui.components.currentLayoutClass() == com.tether.app.ui.components.TetherLayoutClass.Phone)
         TranscriptOverComposer(
@@ -501,7 +502,7 @@ fun ChatScreen(
                     showApprovals = showApprovals,
                     focus = runFocus,
                     onFocusShown = { runFocus = null },
-                    reviewFocus = reviewFocus,
+                    reviewFocus = prompts.transcriptReview,
                     onReviewShown = onReviewShown,
                 ) }
 
@@ -538,7 +539,7 @@ fun ChatScreen(
                     richOpencode = isRichOpencodeSession(session.provider, session.engineGeneration),
                     sends = sends,
                     wellBackground = false,
-                    reviewFocus = reviewFocus,
+                    reviewFocus = prompts.transcriptReview,
                     onReviewShown = onReviewShown,
                     handedOffFrom = session.handedOffFrom,
                     handoffPeer = handoffSource,
@@ -554,6 +555,7 @@ fun ChatScreen(
             }
             },
             composer = {
+            ExtensionPromptHost(prompts, consent, reviewFocus, onReviewShown) {
             // The composer deck draws its own top seam (`.chat-composer` border-top + lip, T7.1).
             Composer(
                 modifier = composerModifier,
@@ -618,6 +620,7 @@ fun ChatScreen(
                 forkingHere = forkingHereOf(forkStateNow, session?.id),
                 onForkAgain = if (session != null && com.tether.app.client.forkSupported(chatProtocol)) ({ vm.forkAgain(session.id); Unit }) else null,
             )
+            }
             },
         )
     }
@@ -965,6 +968,7 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
                 vm.client.endSession(drawn.sessionId, drawn.drawnFor)
             },
             onCancel = { confirmEnd = null },
+            extensionPrompt = cancelsExtensionPrompt(session),
         )
     }
 }
@@ -998,9 +1002,17 @@ private fun TranscriptOverComposer(
     composer: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val t = LocalTetherTokens.current
+    val canvas = when {
+        // The side chat's panel is `--bg-panel` in both themes, and its chat is transparent over it (globals.css:11715).
+        LocalSideChat.current != null -> t.css.bgPanel
+        // The web's stage is the same canvas with no conversation in it (empty, connecting, not downloaded, a sub-agent's tab).
+        wellColor == androidx.compose.ui.graphics.Color.Unspecified -> chatWellColor(t)
+        else -> wellColor
+    }
     androidx.compose.ui.layout.Layout(
         content = {
-            if (wellColor != androidx.compose.ui.graphics.Color.Unspecified) Box(Modifier.layoutId(RegionSlot.Well).background(wellColor))
+            Box(Modifier.layoutId(RegionSlot.Well).background(canvas))
             Box(Modifier.layoutId(RegionSlot.Transcript)) { transcript() }
             Box(Modifier.layoutId(RegionSlot.Composer)) { composer() }
         },

@@ -373,6 +373,10 @@ internal fun buildChatItems(
     fun flushBg(ts: Double) {
         while (bgIndex < finishedBg.size && finishedBg[bgIndex].startedAt <= ts) items.add(ChatItem.BgCommand(finishedBg[bgIndex++]))
     }
+    // v194 (chat-view.tsx answeredPrompts): answered dialogs no turn owned: before the first turn, after their turn, or at the end.
+    val answeredSession = answeredSessionQuestions(state)
+    fun sessionRecords(list: List<AnsweredSession>) = list.forEach { items.add(ChatItem.Answered("session", it.view, startsGroup = true)) }
+    if (trimmed == 0) sessionRecords(answeredSession.filter { it.afterTurnId == null })
     projection.turnOrder.forEachIndexed { turnIndex, turnId ->
         if (turnIndex < trimmed) return@forEachIndexed
         val turn = projection.turnsById[turnId] ?: return@forEachIndexed
@@ -503,7 +507,9 @@ internal fun buildChatItems(
         if (turn.outcome != null && turn.outcome != Vocab.OUTCOME_OK) {
             items.add(ChatItem.Outcome(turn, opens(), if (turn.outcome == Vocab.OUTCOME_CANCELLED) interrupts[turnId] else null, outcomeAt(turnObj, turn), turn.errorCause == TETHER_RESTART_TURN_CAUSE && restartMessageFollows(projection, turnId)))
         }
+        sessionRecords(answeredSession.filter { it.afterTurnId == turnId })
     }
+    sessionRecords(answeredSession.filter { it.afterTurnId != null && it.afterTurnId !in projection.turnOrder })
     errors.flush(Double.POSITIVE_INFINITY, drop = false) // errors newer than every turn (chat-view.tsx:3877)
     flushBg(Double.POSITIVE_INFINITY) // any command launched after the last turn
     // L5b (chat-view.tsx:4575-4580): a finished task with no launcher but a summary or an output file, after every turn.

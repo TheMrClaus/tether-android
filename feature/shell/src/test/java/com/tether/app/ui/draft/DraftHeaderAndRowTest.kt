@@ -174,8 +174,8 @@ abstract class DraftHeaderAndRowBase {
             assertTrue("$name right edge ${b.right} within ${sheet.right}", b.right <= sheet.right + 0.1.dp)
         }
         // The footer's own words are whole (the accessible names stay the GitHub copy).
-        assertEquals("Issues", said(GitHubWorkTags.IssuesButton))
-        assertEquals("PRs", said(GitHubWorkTags.PullRequestsButton))
+        assertEquals(if (card) "GitHub issues" else "Issues", said(GitHubWorkTags.IssuesButton))
+        assertEquals(if (card) "Pull requests" else "PRs", said(GitHubWorkTags.PullRequestsButton))
     }
 
     @Test fun rowWithTheDefaultFolderLocal() = assertRow(null, null, null)

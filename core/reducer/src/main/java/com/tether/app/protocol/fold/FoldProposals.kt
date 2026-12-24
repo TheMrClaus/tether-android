@@ -18,6 +18,8 @@ private const val PROPOSAL_PROMPT_CHARS = 65_536
 private const val PROPOSAL_TITLE_CHARS = 80
 private val PROPOSAL_STATES = setOf("pending", "starting", "refused", "started", "here", "dismissed", "expired")
 private val PROPOSAL_TERMINAL = setOf("started", "here", "dismissed", "expired")
+private val PROPOSAL_CARD_TYPES = setOf("choice", "independent")
+private val PROPOSAL_CLOSED_BY = setOf("started", "here")
 private val PROPOSAL_REFUSALS = setOf("invalid_settings", "engine_unavailable", "profile_unavailable", "folder_unavailable", "proposal_closed")
 private val PROPOSAL_REPLACED_FIELDS = setOf(
     "provider", "profileId", "model", "reasoningEffort", "cwd", "worktree", "permissionMode", "sandboxPolicy",
@@ -65,6 +67,8 @@ private fun sanitizeReplaced(value: JsArr?): JsArr {
 /** The resolution keys a state carries: refusalCode only with "refused", the started session only with "started". */
 private fun resolution(event: JsObj, state: String): JsObj {
     var out = JsObj.EMPTY
+    // v194 (GH #349): an expired choice card says which of the operator's actions on a sibling closed it.
+    if (state == "expired" && event["closedBy"].str in PROPOSAL_CLOSED_BY) out = out.put("closedBy", event["closedBy"])
     if (state == "refused" && event["refusalCode"].str in PROPOSAL_REFUSALS) out = out.put("refusalCode", event["refusalCode"])
     if (state == "started") {
         boundedIdentifier(event["startedSessionId"])?.let { out = out.put("startedSessionId", JsStr(it)) }
@@ -93,7 +97,9 @@ private fun foldSessionProposal(state: JsObj, event: JsObj): JsObj {
         "suggestions" to sanitizeSuggestions(event["suggestions"].obj),
         "replaced" to sanitizeReplaced(event["replaced"].arr),
         "state" to JsStr(proposalState),
-    ).spread(resolution(event, proposalState))
+    ).spread(resolution(event, proposalState)).let { card ->
+        if (event["cardType"].str in PROPOSAL_CARD_TYPES) card.put("cardType", event["cardType"]!!) else card
+    }
     return updateTurn(state) { turn ->
         turn.put("proposals", (turn["proposals"].arr ?: JsArr.EMPTY).add(proposal).slice(-PROPOSALS_PER_TURN))
     }

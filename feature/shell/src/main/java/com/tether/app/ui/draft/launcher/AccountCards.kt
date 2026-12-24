@@ -136,7 +136,7 @@ fun AccountCards(
 @Composable
 private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val t = LocalTetherTokens.current
-    val shape = RoundedCornerShape(t.radiusMd)
+    val shape = RoundedCornerShape(t.css.rMd) // `.lnc-card { border-radius: var(--r-md) }`
     val injected = LocalAccountCardSources.current[account.key]
     val source = remember(injected) { injected ?: MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()

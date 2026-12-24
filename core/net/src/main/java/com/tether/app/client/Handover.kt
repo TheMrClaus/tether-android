@@ -26,6 +26,14 @@ object Handover {
      */
     fun v151(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= SETTINGS_PROTOCOL
 
+    /**
+     * ta-dznd: the oldest server whose `interrupt` takes the handover instruction row (web 5127a522, v0.2.40; v0.2.39
+     * speaks 193 too and answers "That message cannot be sent right now.", so the handover waits for the turn end).
+     */
+    const val INTERRUPT_PROTOCOL = 193
+
+    fun interruptSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= INTERRUPT_PROTOCOL
+
     const val GENERIC_REASON = "This session can't hand over right now."
     const val UNDER_WAY = "Handover under way."
     const val DIALOG_TITLE = "Hand this session over to a new session?"
@@ -266,6 +274,9 @@ object Handover {
     const val EXPLAINER_TITLE = "This session writes the first message"
     const val PI_NOTE = "Pi can't hand over yet, so the new session won't be able to pass the run on."
     const val CTA_LABEL = "Hand over"
+    /** ta-dznd (lib/handover-ui.ts HANDOVER_INTERRUPT_CTA_LABEL / _TITLE): the sheet's second action while the source's turn runs. */
+    const val INTERRUPT_CTA_LABEL = "Interrupt and hand over"
+    const val INTERRUPT_CTA_TITLE = "Stop the running turn now, as Stop does, and hand over next with these settings"
     const val PENDING_LABEL = "Handing over\u2026"
     const val NAME_FIELD_LABEL = "Session name"
     const val NAME_PLACEHOLDER = "Leave empty to name it automatically"

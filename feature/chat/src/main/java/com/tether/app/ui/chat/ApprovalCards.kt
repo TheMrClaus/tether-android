@@ -256,12 +256,13 @@ internal fun isObscured(flags: Int): Boolean =
 /** `MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED` (API 29), by value: minSdk is 26. */
 internal const val FLAG_PARTIALLY_OBSCURED = 0x2
 
+/** The settled question is the same `.chat-question` box as the open one: `--r-md` (decision-gate.css:48-52). */
 @Composable
-private fun cardShape(t: TetherTokens): RoundedCornerShape = RoundedCornerShape(14.dp)
+private fun cardShape(t: TetherTokens): RoundedCornerShape = RoundedCornerShape(t.css.rMd)
 
 /** A status line in words (never colour alone), announced politely when it appears. */
 @Composable
-private fun StatusLine(text: String, color: Color, tag: String) {
+internal fun StatusLine(text: String, color: Color, tag: String) {
     Text(
         text,
         style = TextStyle(fontFamily = LocalTetherTypography.current.body.fontFamily, fontSize = rem(0.8f), lineHeight = rem(0.8f) * 1.5f),
@@ -513,7 +514,7 @@ private val CARD_PADDING = 20.dp
  * and clipped to the segment, so the side strokes run on and no horizontal stroke shows at a seam.
  */
 @Composable
-private fun CardSegment(top: Boolean, bottom: Boolean, modifier: Modifier, ring: ReviewRing, content: @Composable ColumnScope.() -> Unit) {
+internal fun CardSegment(top: Boolean, bottom: Boolean, modifier: Modifier, ring: ReviewRing, content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTetherTokens.current
     CompositionLocalProvider(LocalReviewRing provides ring) {
         Column(
@@ -781,7 +782,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
  * breaks when the next child does not fit, and only then the line's spare width is shared equally between its children.
  */
 @Composable
-private fun GrowRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
+internal fun GrowRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
         val g = gap.roundToPx()
         val limit = constraints.maxWidth
@@ -1402,6 +1403,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                             placeholder = "Other (type your own answer)…",
                             singleLine = true,
                             enabled = !frozen,
+                            radius = t.css.rMd, // `.chat-question-other`: 8, as the options above it (globals.css:5889)
                         )
                         if (slots.single[slotOf(question)] == false) {
                             Text("Select all that apply.", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.74f)), color = t.muted)
@@ -1605,7 +1607,7 @@ internal fun cut4k(s: String): String = if (s.length > CARD_TEXT_MAX) com.tether
  * The label is provider content (never uppercased).
  */
 @Composable
-private fun QuestionOption(
+internal fun QuestionOption(
     option: QuestionOptionView,
     active: Boolean,
     multi: Boolean,
@@ -1696,7 +1698,7 @@ internal fun AnsweredQuestionCard(view: AnsweredView, modifier: Modifier = Modif
                     if (item.answer != null) {
                         Text(proseText(item.answer), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontWeight = FontWeight(500)), color = t.white, modifier = value)
                     } else {
-                        Text("(no selection)", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontStyle = FontStyle.Italic), color = t.muted, modifier = value)
+                        Text(view.emptyText, style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.9f), fontStyle = FontStyle.Italic), color = t.muted, modifier = value)
                     }
                 }
             }

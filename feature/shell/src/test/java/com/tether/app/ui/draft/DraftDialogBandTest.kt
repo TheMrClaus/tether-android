@@ -6,6 +6,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsFocused
+import com.tether.app.ui.components.CssBorder
+import com.tether.app.ui.theme.VisualStyle
+import com.tether.app.ui.theme.TetherTokens
+import com.tether.app.ui.theme.LocalTetherTokens
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,49 +42,91 @@ import org.robolectric.annotation.Config
 import kotlin.math.min
 
 /**
- * ta-ny88: `.draft-dialog` has two breakpoints. The frame (docked, top border, no subtitle) is keyed at 40rem
- * (globals.css:8884, 640 dp and under); the inner metrics at 48rem (:11008, under 768). The card above 640 is
- * `min(736, W - 38)` (the UA's `dialog:modal` cap). The frame alone with its defaults, one class per width, in a
- * window of that width (web captures ny88-<W>x1024: 603 / 662 / 729 at 641 / 700 / 767, 730 at 768).
+ * `.draft-dialog` as the web draws it: below 48rem the full window (launcher-frame.css:319), from 768 the centred card
+ * `min(51rem, 100vw - 3rem)` wide, at most `100dvh - 3rem` tall (:9-10), so 816 from 864 up. The frame alone with its
+ * defaults, one class per width, in a window of that width (computed in the web: 752 at 800, 816 at 1024).
+ * The edge: Classic square and bare when full (:326-327), 1dp `--border` and `--r-dialog` as a card (:11-12); Glass 1dp
+ * `--glass-border` and `--r-glass-dialog` (20px) in both (app/liquid-glass.css:425-426).
  */
 abstract class DraftDialogBandBase(private val width: Int) {
     @get:Rule val rule = createComposeRule()
     private val job = Job()
+    private lateinit var tokens: TetherTokens
 
     @After fun stop() = job.cancel()
 
-    @Test fun theFrameFollowsTheTwoBreakpoints() {
-        rule.setContent { TetherTheme { Box(Modifier.fillMaxSize()) { DraftComposerFrame(draftInputs(job), DraftSheetActions()) } } }
+    private fun show(style: VisualStyle, handover: Boolean = false) {
+        rule.setContent {
+            TetherTheme(style = style) {
+                tokens = LocalTetherTokens.current
+                val inputs = if (handover) draftInputs(job, handoverState()) else draftInputs(job)
+                Box(Modifier.fillMaxSize()) { DraftComposerFrame(inputs, DraftSheetActions()) }
+            }
+        }
         rule.waitForIdle()
+    }
+
+    private fun assertFrame() {
         val sheet = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
         val root = rule.onRoot().getBoundsInRoot()
-        if (width <= 640) {
-            assertEquals("docked: the window's foot", root.bottom.value, sheet.bottom.value, 0.5f)
+        if (width < 768) {
+            assertEquals("the window's head", 0f, sheet.top.value, 0.5f)
+            assertEquals("the window's foot", root.bottom.value, sheet.bottom.value, 0.5f)
             assertEquals(0f, sheet.left.value, 0.5f)
             assertEquals("full width", width.toFloat(), sheet.width.value, 0.5f)
-            // D1-24: the subtitle stays on the phone (one line, ellipsized).
-            rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
         } else {
-            val card = min(736, width - 38).toFloat()
-            assertEquals("min(736, W - 38)", card, sheet.width.value, 0.5f)
+            val card = min(816, width - 48).toFloat()
+            assertEquals("min(816, W - 48)", card, sheet.width.value, 0.5f)
             assertEquals("centred", (width - card) / 2f, sheet.left.value, 0.5f)
-            assert(sheet.bottom.value < root.bottom.value - 1f) { "a centred card does not touch the window's foot: $sheet in $root" }
-            rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
+            assert(sheet.height.value <= root.bottom.value - 48f + 0.5f) { "at most 100dvh - 3rem: $sheet in $root" }
+            assertEquals("centred", root.bottom.value - sheet.bottom.value, sheet.top.value, 1f)
         }
-        // The title follows the Close target (spec section 2): bar padding (4 / 12dp, keyed at 48rem) + the 48dp target + a 4dp gap.
+    }
+
+    private fun edge() = rule.onNodeWithTag(DraftComposerTags.Sheet).fetchSemanticsNode().config[DraftSheetEdgeKey]
+
+    @Test fun theFrameIsFullBelow48remAndACardFromThere() {
+        show(VisualStyle.LiquidGlass)
+        assertFrame()
+        rule.onNodeWithText(DRAFT_SUBTITLE).assertExists()
+        // The title follows the Close target (spec section 2): bar padding (11 / 12dp, keyed at 48rem: the key 13 in from the edge) + the 48dp target + a 4dp gap.
+        val sheet = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
         val title = rule.onAllNodesWithText(DRAFT_TITLE)[0].getBoundsInRoot()
-        assertEquals("title inset", if (width < 768) 56f else 64f, title.left.value - sheet.left.value, 0.5f)
+        assertEquals("title inset", if (width < 768) 63f else 64f, title.left.value - sheet.left.value, 0.5f)
+    }
+
+    /** The handover sheet is the same `.draft-dialog` (dashboard.tsx:2952, `is-handover` changes no frame rule). */
+    @Test fun theHandoverSheetTakesTheSameFrame() {
+        show(VisualStyle.LiquidGlass, handover = true)
+        assertFrame()
+    }
+
+    @Test fun glassEdge() {
+        show(VisualStyle.LiquidGlass)
+        // `--glass-border` (app/studio.css:192), the web's value spelled out.
+        val sky = androidx.compose.ui.graphics.Color(0x3D0369A1)
+        assertEquals(DraftSheetEdge(20.dp, CssBorder(1.dp, sky)), edge())
+    }
+
+    @Test fun classicEdge() {
+        show(VisualStyle.Classic)
+        val expected = if (width < 768) DraftSheetEdge(0.dp, null) else DraftSheetEdge(tokens.css.rDialog, CssBorder(1.dp, tokens.css.border))
+        assertEquals(expected, edge())
     }
 }
 
+internal fun handoverState() = com.tether.app.client.HandoverDraftState(sourceId = "s1", sourceName = "Fix the sidebar", hint = "Fix the sidebar 2")
+
+@RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w390dp-h1024dp-mdpi") class DraftDialogBandW390Test : DraftDialogBandBase(390)
 @RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w639dp-h1024dp-mdpi") class DraftDialogBandW639Test : DraftDialogBandBase(639)
 @RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w640dp-h1024dp-mdpi") class DraftDialogBandW640Test : DraftDialogBandBase(640)
 @RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w641dp-h1024dp-mdpi") class DraftDialogBandW641Test : DraftDialogBandBase(641)
 @RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w700dp-h1024dp-mdpi") class DraftDialogBandW700Test : DraftDialogBandBase(700)
 @RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w767dp-h1024dp-mdpi") class DraftDialogBandW767Test : DraftDialogBandBase(767)
 @RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w768dp-h1024dp-mdpi") class DraftDialogBandW768Test : DraftDialogBandBase(768)
-@RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w773dp-h1024dp-mdpi") class DraftDialogBandW773Test : DraftDialogBandBase(773)
-@RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w774dp-h1024dp-mdpi") class DraftDialogBandW774Test : DraftDialogBandBase(774)
+@RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w800dp-h1024dp-mdpi") class DraftDialogBandW800Test : DraftDialogBandBase(800)
+@RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w864dp-h1024dp-mdpi") class DraftDialogBandW864Test : DraftDialogBandBase(864)
+@RunWith(RobolectricTestRunner::class) @Config(qualifiers = "w1024dp-h1024dp-mdpi") class DraftDialogBandW1024Test : DraftDialogBandBase(1024)
 
 /**
  * The docked sheet's keyboard and nav-bar handling is the docked sheet's: with the keyboard up (and a 3-button
@@ -126,9 +175,10 @@ abstract class DraftDockInsetBase(private val keyboard: Dp, private val nav: Dp)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w700dp-h1024dp-mdpi")
 class DraftDockInsets700Test : DraftDockInsetBase(keyboard = 300.dp, nav = 48.dp) {
-    @Test fun theCentredCardKeepsTheWebsPaddingAndWell() {
+    /** 700 is the full window now (launcher-frame.css:319), so it keeps the full form's values, not a card's. */
+    @Test fun theFullFormAt700KeepsItsDockedValues() {
         val (bottomPadding, well) = measure()
-        assertEquals("composer bottom padding (space-md)", 12f, bottomPadding, 0.5f)
+        assertEquals("space-sm over the keyboard", 8f, bottomPadding, 0.5f)
         assertEquals("prompt field: two lines", 48f, well, 0.5f)
     }
 }
@@ -154,15 +204,80 @@ class DraftDockNavInset640Test : DraftDockInsetBase(keyboard = 0.dp, nav = 48.dp
     }
 }
 
-private fun draftInputs(job: Job): DraftSheetInputs {
+/** A low wide window that still takes the card (480 and up): it stays inside `100dvh - 3rem` of what the nav bar leaves. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w844dp-h500dp-mdpi")
+class DraftCardNavInsetTest : DraftDockInsetBase(keyboard = 0.dp, nav = 48.dp) {
+    @Test fun theCardStaysAboveTheNavBar() {
+        measure()
+        val sheet = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
+        assertEquals("100dvh - 3rem", 500f - 48f - 48f, sheet.height.value, 0.5f)
+        assertEquals("24 above the nav bar", 500f - 48f - 24f, sheet.bottom.value, 0.5f)
+    }
+}
+
+/** launcher-frame.css:383 (`data-layout="phone"`, draft-composer.tsx:258): with the keyboard up the card is the full form. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w1280dp-h800dp-mdpi")
+class DraftWideKeyboardTest {
+    @get:Rule val rule = createComposeRule()
+    private val job = Job()
+    private val keyboard = androidx.compose.runtime.mutableStateOf(0.dp)
+
+    @After fun stop() = job.cancel()
+
+    private fun show() {
+        rule.setContent {
+            TetherTheme {
+                CompositionLocalProvider(LocalKeyboardInset provides FixedKeyboardInset(keyboard.value)) {
+                    Box(Modifier.fillMaxSize()) { DraftComposerFrame(draftInputs(job, v151 = true), DraftSheetActions()) }
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun raise() {
+        keyboard.value = 300.dp
+        rule.waitForIdle()
+    }
+
+    @Test fun theKeyboardTurnsTheCardIntoTheFullForm() {
+        show()
+        assertEquals(816f, rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot().width.value, 0.5f)
+        raise()
+        val sheet = rule.onNodeWithTag(DraftComposerTags.Sheet).getBoundsInRoot()
+        assertEquals(1280f, sheet.width.value, 0.5f)
+        assertEquals("on the keyboard", 500f, sheet.bottom.value, 0.5f)
+    }
+
+    /** The change of form must not drop the field that raised the keyboard (it would close it again). */
+    @Test fun thePromptKeepsFocus() = keepsFocus(DraftComposerTags.Input)
+
+    @Test fun theNameFieldKeepsFocus() = keepsFocus(DraftComposerTags.NameField)
+
+    private fun keepsFocus(tag: String) {
+        show()
+        val node = rule.onNodeWithTag(tag, useUnmergedTree = true)
+        // The prompt is pinned under the scroll; the name field lies in it.
+        if (tag == DraftComposerTags.NameField) node.performScrollTo()
+        node.performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag, useUnmergedTree = true).assertIsFocused()
+        raise()
+        rule.onNodeWithTag(tag, useUnmergedTree = true).assertIsFocused()
+    }
+}
+
+internal fun draftInputs(job: Job, handover: com.tether.app.client.HandoverDraftState? = null, v151: Boolean = false, text: String = "Summarize the README."): DraftSheetInputs {
     val model = DraftComposerModel(DraftTestClient(failOnSend = true), InMemoryDraftStore(), CoroutineScope(Dispatchers.Unconfined + job), currentWorkspace = { null })
     model.onOrigin(DraftFixtures.ORIGIN)
     model.refresh()
     model.selectProvider("work")
-    model.setText("Summarize the README.")
-    val state = model.state.value
+    model.setText(text)
+    val state = model.state.value.copy(handover = handover)
     return DraftSheetInputs(
         state, draftBrowserInputs(state, DraftFixtures.catalog, DraftFixtures.providers, com.tether.app.ui.chat.IcuJsCollator.forLocale(java.util.Locale.US), 0L),
-        workspaceQuickPicks(emptyList(), "", DraftFixtures.ROOT, DraftFixtures.ROOT), DraftFixtures.ROOT, model.readiness(),
+        workspaceQuickPicks(emptyList(), "", DraftFixtures.ROOT, DraftFixtures.ROOT), DraftFixtures.ROOT, model.readiness(), v151 = v151,
     )
 }

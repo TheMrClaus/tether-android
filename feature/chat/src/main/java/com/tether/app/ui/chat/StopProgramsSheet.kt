@@ -84,7 +84,7 @@ object StopProgramsTags {
 
 /** The shell's mount (dashboard.tsx:3065): the confirm while a target is open; it lives outside the drawer, which closes on the press. */
 @Composable
-fun StopProgramsHost(controller: StopProgramsController) {
+fun StopProgramsHost(controller: StopProgramsController, cancelsPrompt: (sessionId: String) -> Boolean = { false }) {
     val target by controller.target.collectAsStateWithLifecycle()
     val view by controller.view.collectAsStateWithLifecycle()
     val now by controller.now.collectAsStateWithLifecycle()
@@ -98,6 +98,7 @@ fun StopProgramsHost(controller: StopProgramsController) {
         onCommit = { controller.commit() },
         onCheck = controller::check,
         onClose = { controller.close() },
+        extensionPrompt = cancelsPrompt(open.sessionId),
     )
 }
 
@@ -116,12 +117,14 @@ fun StopProgramsSheet(
     onCommit: () -> Unit,
     onCheck: () -> Unit,
     onClose: () -> Unit,
+    extensionPrompt: Boolean = false,
 ) {
     val stopping = view is View.Stopping
     val dismiss = { if (!stopping) onClose() }
     TetherSheet(onDismiss = dismiss, title = StopProgramsUi.title(view), cardWidth = 560.dp, dialogFamily = true) {
         Column(Modifier.fillMaxWidth().testTag(StopProgramsTags.Sheet)) {
             Body(view, name, restartAvailable, now)
+            if (extensionPrompt) TetherDialogText(EXTENSION_PROMPT_CANCEL_LINE)
             Spacer(Modifier.height(20.dp))
             Footer(view, identity, onCommit, onCheck, dismiss)
         }

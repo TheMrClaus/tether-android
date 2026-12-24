@@ -21,7 +21,7 @@
     "dark",
     "system"
   ],
-  "protocolVersion": 191,
+  "protocolVersion": 193,
   "skinMap": {
     "dark": "studio-dark",
     "light": "studio"
@@ -109,7 +109,7 @@
         },
         "--active": {
           "raw": "var(--violet)",
-          "resolved": "#0284c7"
+          "resolved": "#0369a1"
         },
         "--active-wash": {
           "raw": "var(--violet-wash)",
@@ -124,7 +124,7 @@
           "resolved": "#fef7e5"
         },
         "--ambient-ground": {
-          "raw": "radial-gradient(62% 46% at var(--lx) var(--ly), rgba(86, 204, 242, 0.16), transparent 70%), radial-gradient(52% 44% at 86% 84%, rgba(56, 130, 246, 0.10), transparent 72%), linear-gradient(180deg, #f4f6fa 0%, #edf2f8 100%)",
+          "raw": "radial-gradient(62% 46% at 22% 18%, rgba(86, 204, 242, 0.16), transparent 70%), radial-gradient(52% 44% at 86% 84%, rgba(56, 130, 246, 0.10), transparent 72%), linear-gradient(180deg, #f4f6fa 0%, #edf2f8 100%)",
           "resolved": "radial-gradient(62% 46% at 22% 18%, rgba(86, 204, 242, 0.16), transparent 70%), radial-gradient(52% 44% at 86% 84%, rgba(56, 130, 246, 0.10), transparent 72%), linear-gradient(180deg, #f4f6fa 0%, #edf2f8 100%)"
         },
         "--attention-bg": {
@@ -237,8 +237,8 @@
           "resolved": "16rem"
         },
         "--contact": {
-          "raw": "15 23 42",
-          "resolved": "15 23 42"
+          "raw": "13 17 23",
+          "resolved": "13 17 23"
         },
         "--cta-platinum-bg": {
           "raw": "#0d1117",
@@ -333,76 +333,88 @@
           "resolved": "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
         },
         "--glass-active-border": {
-          "raw": "rgba(2, 132, 199, 0.44)",
-          "resolved": "rgba(2, 132, 199, 0.44)"
+          "raw": "rgba(3, 105, 161, 0.48)",
+          "resolved": "rgba(3, 105, 161, 0.48)"
         },
         "--glass-active-fill": {
-          "raw": "rgba(2, 132, 199, 0.12)",
-          "resolved": "rgba(2, 132, 199, 0.12)"
+          "raw": "rgba(3, 105, 161, 0.12)",
+          "resolved": "rgba(3, 105, 161, 0.12)"
         },
         "--glass-attention-border": {
-          "raw": "rgba(217, 119, 6, 0.36)",
-          "resolved": "rgba(217, 119, 6, 0.36)"
+          "raw": "rgba(217, 119, 6, 0.42)",
+          "resolved": "rgba(217, 119, 6, 0.42)"
         },
         "--glass-attention-fill": {
-          "raw": "rgba(254, 247, 229, 0.86)",
-          "resolved": "rgba(254, 247, 229, 0.86)"
+          "raw": "rgba(254, 247, 229, 0.92)",
+          "resolved": "rgba(254, 247, 229, 0.92)"
         },
         "--glass-blur": {
           "raw": "blur(14px) saturate(190%)",
           "resolved": "blur(14px) saturate(190%)"
         },
         "--glass-border": {
-          "raw": "rgba(15, 23, 42, 0.13)",
-          "resolved": "rgba(15, 23, 42, 0.13)"
+          "raw": "rgba(3, 105, 161, 0.24)",
+          "resolved": "rgba(3, 105, 161, 0.24)"
         },
         "--glass-border-hover": {
-          "raw": "rgba(2, 132, 199, 0.36)",
-          "resolved": "rgba(2, 132, 199, 0.36)"
+          "raw": "rgba(3, 105, 161, 0.52)",
+          "resolved": "rgba(3, 105, 161, 0.52)"
         },
         "--glass-card-bg": {
-          "raw": "rgba(255, 255, 255, 0.78)",
-          "resolved": "rgba(255, 255, 255, 0.78)"
+          "raw": "rgba(255, 255, 255, 0.86)",
+          "resolved": "rgba(255, 255, 255, 0.86)"
         },
         "--glass-card-hover-bg": {
-          "raw": "rgba(255, 255, 255, 0.92)",
-          "resolved": "rgba(255, 255, 255, 0.92)"
+          "raw": "rgba(255, 255, 255, 0.96)",
+          "resolved": "rgba(255, 255, 255, 0.96)"
         },
         "--glass-card-shadow": {
           "raw": "inset 0 1px 0 var(--glass-rim-top), inset 0 -1px 0 var(--glass-rim-bottom), 0 8px 24px rgba(15, 23, 42, 0.07)",
-          "resolved": "inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.07)"
+          "resolved": "inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(3, 105, 161, 0.18), 0 8px 24px rgba(15, 23, 42, 0.07)"
+        },
+        "--glass-control-border": {
+          "raw": "rgba(3, 105, 161, 0.78)",
+          "resolved": "rgba(3, 105, 161, 0.78)"
         },
         "--glass-floating-bg": {
-          "raw": "rgba(255, 255, 255, 0.68)",
-          "resolved": "rgba(255, 255, 255, 0.68)"
+          "raw": "rgba(255, 255, 255, 0.78)",
+          "resolved": "rgba(255, 255, 255, 0.78)"
         },
         "--glass-floating-optics-bg": {
-          "raw": "rgba(255, 255, 255, 0.42)",
-          "resolved": "rgba(255, 255, 255, 0.42)"
+          "raw": "rgba(255, 255, 255, 0.72)",
+          "resolved": "rgba(255, 255, 255, 0.72)"
         },
         "--glass-floating-solid-bg": {
-          "raw": "rgba(255, 255, 255, 0.94)",
-          "resolved": "rgba(255, 255, 255, 0.94)"
+          "raw": "#ffffff",
+          "resolved": "#ffffff"
         },
         "--glass-fresnel-shadow": {
-          "raw": "inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1.5px 0 var(--glass-rim-bottom), inset 1px 0 0 rgba(255, 255, 255, 0.55), inset -1px 0 0 rgba(255, 255, 255, 0.35), 0 12px 32px rgba(15, 23, 42, 0.10)",
-          "resolved": "inset 0 1.5px 0 rgba(255, 255, 255, 0.94), inset 0 -1.5px 0 rgba(15, 23, 42, 0.08), inset 1px 0 0 rgba(255, 255, 255, 0.55), inset -1px 0 0 rgba(255, 255, 255, 0.35), 0 12px 32px rgba(15, 23, 42, 0.10)"
+          "raw": "inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1.5px 0 var(--glass-rim-bottom), inset 1px 0 0 rgba(255, 255, 255, 0.65), inset -1px 0 0 rgba(3, 105, 161, 0.12), 0 12px 32px rgba(15, 23, 42, 0.10)",
+          "resolved": "inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1.5px 0 rgba(3, 105, 161, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.65), inset -1px 0 0 rgba(3, 105, 161, 0.12), 0 12px 32px rgba(15, 23, 42, 0.10)"
         },
         "--glass-meniscus": {
-          "raw": "linear-gradient(180deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.16) 18%, transparent 45%, rgba(2, 132, 199, 0.05) 100%)",
-          "resolved": "linear-gradient(180deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.16) 18%, transparent 45%, rgba(2, 132, 199, 0.05) 100%)"
+          "raw": "linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 18%, rgba(224, 245, 254, 0.10) 58%, rgba(3, 105, 161, 0.08) 100%)",
+          "resolved": "linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 18%, rgba(224, 245, 254, 0.10) 58%, rgba(3, 105, 161, 0.08) 100%)"
+        },
+        "--glass-overlay-bg": {
+          "raw": "rgba(255, 255, 255, 0.97)",
+          "resolved": "rgba(255, 255, 255, 0.97)"
+        },
+        "--glass-overlay-optics-bg": {
+          "raw": "rgba(255, 255, 255, 0.97)",
+          "resolved": "rgba(255, 255, 255, 0.97)"
         },
         "--glass-recessed-bg": {
-          "raw": "rgba(232, 239, 248, 0.74)",
-          "resolved": "rgba(232, 239, 248, 0.74)"
+          "raw": "rgba(232, 239, 248, 0.82)",
+          "resolved": "rgba(232, 239, 248, 0.82)"
         },
         "--glass-rim-bottom": {
-          "raw": "rgba(15, 23, 42, 0.08)",
-          "resolved": "rgba(15, 23, 42, 0.08)"
+          "raw": "rgba(3, 105, 161, 0.18)",
+          "resolved": "rgba(3, 105, 161, 0.18)"
         },
         "--glass-rim-top": {
-          "raw": "rgba(255, 255, 255, 0.94)",
-          "resolved": "rgba(255, 255, 255, 0.94)"
+          "raw": "rgba(255, 255, 255, 0.96)",
+          "resolved": "rgba(255, 255, 255, 0.96)"
         },
         "--graphite": {
           "raw": "var(--bg-panel)",
@@ -476,14 +488,6 @@
           "raw": "var(--border-strong)",
           "resolved": "#b6c4d8"
         },
-        "--lx": {
-          "raw": "22%",
-          "resolved": "22%"
-        },
-        "--ly": {
-          "raw": "18%",
-          "resolved": "18%"
-        },
         "--mineral": {
           "raw": "var(--bg-canvas)",
           "resolved": "#f4f6fa"
@@ -514,7 +518,7 @@
         },
         "--press-shade": {
           "raw": "rgb(var(--contact) / 0.24)",
-          "resolved": "rgb(15 23 42 / 0.24)"
+          "resolved": "rgb(13 17 23 / 0.24)"
         },
         "--question-bg": {
           "raw": "var(--accent-soft)",
@@ -526,31 +530,39 @@
         },
         "--question-ink": {
           "raw": "var(--accent)",
-          "resolved": "#0284c7"
+          "resolved": "#0369a1"
         },
         "--r-dialog": {
+          "raw": "12px",
+          "resolved": "12px"
+        },
+        "--r-glass-card": {
+          "raw": "16px",
+          "resolved": "16px"
+        },
+        "--r-glass-dialog": {
           "raw": "20px",
           "resolved": "20px"
         },
         "--r-lg": {
-          "raw": "18px",
-          "resolved": "18px"
+          "raw": "10px",
+          "resolved": "10px"
         },
         "--r-md": {
-          "raw": "14px",
-          "resolved": "14px"
+          "raw": "8px",
+          "resolved": "8px"
         },
         "--r-pill": {
           "raw": "9999px",
           "resolved": "9999px"
         },
         "--r-sm": {
-          "raw": "10px",
-          "resolved": "10px"
-        },
-        "--r-xs": {
           "raw": "6px",
           "resolved": "6px"
+        },
+        "--r-xs": {
+          "raw": "4px",
+          "resolved": "4px"
         },
         "--radius-key": {
           "raw": "0.5rem",
@@ -594,11 +606,11 @@
         },
         "--scrim": {
           "raw": "rgb(var(--contact) / 0.42)",
-          "resolved": "rgb(15 23 42 / 0.42)"
+          "resolved": "rgb(13 17 23 / 0.42)"
         },
         "--selection-bg": {
           "raw": "var(--accent)",
-          "resolved": "#0284c7"
+          "resolved": "#0369a1"
         },
         "--selection-ink": {
           "raw": "var(--accent-ink)",
@@ -610,7 +622,7 @@
         },
         "--shadow-menu": {
           "raw": "0 8px 24px rgb(var(--contact) / var(--shadow-menu-a)), 0 1px 4px rgb(var(--contact) / calc(var(--shadow-menu-a) * 0.5))",
-          "resolved": "0 8px 24px rgb(15 23 42 / 0.12), 0 1px 4px rgb(15 23 42 / 0.06)"
+          "resolved": "0 8px 24px rgb(13 17 23 / 0.12), 0 1px 4px rgb(13 17 23 / 0.06)"
         },
         "--shadow-menu-a": {
           "raw": "0.12",
@@ -618,7 +630,7 @@
         },
         "--shadow-menu-up": {
           "raw": "0 -8px 24px rgb(var(--contact) / var(--shadow-menu-a)), 0 2px 6px rgb(var(--contact) / calc(var(--shadow-menu-a) * 0.5))",
-          "resolved": "0 -8px 24px rgb(15 23 42 / 0.12), 0 2px 6px rgb(15 23 42 / 0.06)"
+          "resolved": "0 -8px 24px rgb(13 17 23 / 0.12), 0 2px 6px rgb(13 17 23 / 0.06)"
         },
         "--shadow-modal": {
           "raw": "0 24px 90px -20px rgb(14 26 50 / 0.3)",
@@ -681,8 +693,8 @@
           "resolved": "#0d1117"
         },
         "--syntax-keyword": {
-          "raw": "#0284c7",
-          "resolved": "#0284c7"
+          "raw": "#0369a1",
+          "resolved": "#0369a1"
         },
         "--syntax-number": {
           "raw": "#be123c",
@@ -722,27 +734,27 @@
         },
         "--tint-lg": {
           "raw": "rgb(var(--tint-rgb) / calc(0.1 * var(--tint-boost)))",
-          "resolved": "rgb(15 23 42 / 0.1)"
+          "resolved": "rgb(13 17 23 / 0.1)"
         },
         "--tint-line": {
           "raw": "rgb(var(--tint-rgb) / calc(0.12 * var(--tint-boost)))",
-          "resolved": "rgb(15 23 42 / 0.12)"
+          "resolved": "rgb(13 17 23 / 0.12)"
         },
         "--tint-md": {
           "raw": "rgb(var(--tint-rgb) / calc(0.06 * var(--tint-boost)))",
-          "resolved": "rgb(15 23 42 / 0.06)"
+          "resolved": "rgb(13 17 23 / 0.06)"
         },
         "--tint-rgb": {
-          "raw": "15 23 42",
-          "resolved": "15 23 42"
+          "raw": "13 17 23",
+          "resolved": "13 17 23"
         },
         "--tint-sm": {
           "raw": "rgb(var(--tint-rgb) / calc(0.03 * var(--tint-boost)))",
-          "resolved": "rgb(15 23 42 / 0.03)"
+          "resolved": "rgb(13 17 23 / 0.03)"
         },
         "--tint-xs": {
           "raw": "rgb(var(--tint-rgb) / calc(0.015 * var(--tint-boost)))",
-          "resolved": "rgb(15 23 42 / 0.015)"
+          "resolved": "rgb(13 17 23 / 0.015)"
         },
         "--toggle-on-bg": {
           "raw": "#10b981",
@@ -940,19 +952,19 @@
         },
         "--amber-wash": {
           "raw": "var(--wait-bg)",
-          "resolved": "#2a200d"
+          "resolved": "#29200e"
         },
         "--ambient-ground": {
-          "raw": "radial-gradient(64% 48% at var(--lx) var(--ly), rgba(14, 75, 107, 0.26), transparent 70%), radial-gradient(56% 46% at 86% 84%, rgba(26, 42, 86, 0.22), transparent 72%), linear-gradient(180deg, #07080b 0%, #070a11 78%, #040507 100%)",
+          "raw": "radial-gradient(64% 48% at 22% 18%, rgba(14, 75, 107, 0.26), transparent 70%), radial-gradient(56% 46% at 86% 84%, rgba(26, 42, 86, 0.22), transparent 72%), linear-gradient(180deg, #07080b 0%, #070a11 78%, #040507 100%)",
           "resolved": "radial-gradient(64% 48% at 22% 18%, rgba(14, 75, 107, 0.26), transparent 70%), radial-gradient(56% 46% at 86% 84%, rgba(26, 42, 86, 0.22), transparent 72%), linear-gradient(180deg, #07080b 0%, #070a11 78%, #040507 100%)"
         },
         "--attention-bg": {
           "raw": "var(--wait-bg)",
-          "resolved": "#2a200d"
+          "resolved": "#29200e"
         },
         "--attention-border": {
           "raw": "var(--wait-border)",
-          "resolved": "#6e4e14"
+          "resolved": "#664c16"
         },
         "--attention-ink": {
           "raw": "var(--wait)",
@@ -1056,8 +1068,8 @@
           "resolved": "16rem"
         },
         "--contact": {
-          "raw": "10 12 16",
-          "resolved": "10 12 16"
+          "raw": "7 8 11",
+          "resolved": "7 8 11"
         },
         "--cta-platinum-bg": {
           "raw": "#f5f7fa",
@@ -1160,68 +1172,80 @@
           "resolved": "rgba(86, 204, 242, 0.16)"
         },
         "--glass-attention-border": {
-          "raw": "rgba(251, 191, 36, 0.42)",
-          "resolved": "rgba(251, 191, 36, 0.42)"
+          "raw": "rgba(251, 191, 36, 0.48)",
+          "resolved": "rgba(251, 191, 36, 0.48)"
         },
         "--glass-attention-fill": {
-          "raw": "rgba(42, 32, 13, 0.66)",
-          "resolved": "rgba(42, 32, 13, 0.66)"
+          "raw": "rgba(42, 32, 13, 0.84)",
+          "resolved": "rgba(42, 32, 13, 0.84)"
         },
         "--glass-blur": {
           "raw": "blur(14px) saturate(190%)",
           "resolved": "blur(14px) saturate(190%)"
         },
         "--glass-border": {
-          "raw": "rgba(245, 247, 250, 0.20)",
-          "resolved": "rgba(245, 247, 250, 0.20)"
+          "raw": "rgba(86, 204, 242, 0.36)",
+          "resolved": "rgba(86, 204, 242, 0.36)"
         },
         "--glass-border-hover": {
-          "raw": "rgba(86, 204, 242, 0.44)",
-          "resolved": "rgba(86, 204, 242, 0.44)"
+          "raw": "rgba(86, 204, 242, 0.62)",
+          "resolved": "rgba(86, 204, 242, 0.62)"
         },
         "--glass-card-bg": {
-          "raw": "rgba(14, 21, 36, 0.52)",
-          "resolved": "rgba(14, 21, 36, 0.52)"
+          "raw": "rgba(14, 21, 36, 0.72)",
+          "resolved": "rgba(14, 21, 36, 0.72)"
         },
         "--glass-card-hover-bg": {
-          "raw": "rgba(20, 29, 48, 0.68)",
-          "resolved": "rgba(20, 29, 48, 0.68)"
+          "raw": "rgba(20, 29, 48, 0.84)",
+          "resolved": "rgba(20, 29, 48, 0.84)"
         },
         "--glass-card-shadow": {
-          "raw": "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(86, 204, 242, 0.14), 0 14px 36px rgba(0, 0, 0, 0.40)",
-          "resolved": "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(86, 204, 242, 0.14), 0 14px 36px rgba(0, 0, 0, 0.40)"
+          "raw": "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(86, 204, 242, 0.20), 0 12px 32px rgba(0, 0, 0, 0.40)",
+          "resolved": "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(86, 204, 242, 0.20), 0 12px 32px rgba(0, 0, 0, 0.40)"
+        },
+        "--glass-control-border": {
+          "raw": "rgba(86, 204, 242, 0.52)",
+          "resolved": "rgba(86, 204, 242, 0.52)"
         },
         "--glass-floating-bg": {
-          "raw": "rgba(11, 17, 30, 0.62)",
-          "resolved": "rgba(11, 17, 30, 0.62)"
+          "raw": "rgba(14, 18, 27, 0.76)",
+          "resolved": "rgba(14, 18, 27, 0.76)"
         },
         "--glass-floating-optics-bg": {
-          "raw": "rgba(10, 16, 28, 0.32)",
-          "resolved": "rgba(10, 16, 28, 0.32)"
+          "raw": "rgba(14, 18, 27, 0.68)",
+          "resolved": "rgba(14, 18, 27, 0.68)"
         },
         "--glass-floating-solid-bg": {
-          "raw": "rgba(11, 17, 30, 0.94)",
-          "resolved": "rgba(11, 17, 30, 0.94)"
+          "raw": "#0e121b",
+          "resolved": "#0e121b"
         },
         "--glass-fresnel-shadow": {
-          "raw": "inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1.5px 0 var(--glass-rim-bottom), inset 1px 0 0 rgba(255, 255, 255, 0.12), inset -1px 0 0 rgba(255, 255, 255, 0.08), 0 18px 44px rgba(0, 0, 0, 0.48)",
-          "resolved": "inset 0 1.5px 0 rgba(255, 255, 255, 0.46), inset 0 -1.5px 0 rgba(214, 244, 255, 0.22), inset 1px 0 0 rgba(255, 255, 255, 0.12), inset -1px 0 0 rgba(255, 255, 255, 0.08), 0 18px 44px rgba(0, 0, 0, 0.48)"
+          "raw": "inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1.5px 0 var(--glass-rim-bottom), inset 1px 0 0 rgba(86, 204, 242, 0.24), inset -1px 0 0 rgba(86, 204, 242, 0.18), 0 16px 40px rgba(0, 0, 0, 0.52)",
+          "resolved": "inset 0 1.5px 0 rgba(255, 255, 255, 0.56), inset 0 -1.5px 0 rgba(86, 204, 242, 0.34), inset 1px 0 0 rgba(86, 204, 242, 0.24), inset -1px 0 0 rgba(86, 204, 242, 0.18), 0 16px 40px rgba(0, 0, 0, 0.52)"
         },
         "--glass-meniscus": {
-          "raw": "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.04) 16%, transparent 40%, rgba(86, 204, 242, 0.08) 100%)",
-          "resolved": "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.04) 16%, transparent 40%, rgba(86, 204, 242, 0.08) 100%)"
+          "raw": "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(42, 69, 102, 0.36) 5%, rgba(18, 34, 56, 0.18) 52%, rgba(86, 204, 242, 0.14) 100%)",
+          "resolved": "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(42, 69, 102, 0.36) 5%, rgba(18, 34, 56, 0.18) 52%, rgba(86, 204, 242, 0.14) 100%)"
+        },
+        "--glass-overlay-bg": {
+          "raw": "rgba(14, 18, 27, 0.96)",
+          "resolved": "rgba(14, 18, 27, 0.96)"
+        },
+        "--glass-overlay-optics-bg": {
+          "raw": "rgba(14, 18, 27, 0.96)",
+          "resolved": "rgba(14, 18, 27, 0.96)"
         },
         "--glass-recessed-bg": {
-          "raw": "rgba(7, 10, 18, 0.58)",
-          "resolved": "rgba(7, 10, 18, 0.58)"
+          "raw": "rgba(7, 10, 18, 0.76)",
+          "resolved": "rgba(7, 10, 18, 0.76)"
         },
         "--glass-rim-bottom": {
-          "raw": "rgba(214, 244, 255, 0.22)",
-          "resolved": "rgba(214, 244, 255, 0.22)"
+          "raw": "rgba(86, 204, 242, 0.34)",
+          "resolved": "rgba(86, 204, 242, 0.34)"
         },
         "--glass-rim-top": {
-          "raw": "rgba(255, 255, 255, 0.46)",
-          "resolved": "rgba(255, 255, 255, 0.46)"
+          "raw": "rgba(255, 255, 255, 0.56)",
+          "resolved": "rgba(255, 255, 255, 0.56)"
         },
         "--graphite": {
           "raw": "var(--bg-panel)",
@@ -1295,14 +1319,6 @@
           "raw": "var(--border-strong)",
           "resolved": "#32415c"
         },
-        "--lx": {
-          "raw": "22%",
-          "resolved": "22%"
-        },
-        "--ly": {
-          "raw": "18%",
-          "resolved": "18%"
-        },
         "--mineral": {
           "raw": "var(--bg-canvas)",
           "resolved": "#07080b"
@@ -1333,7 +1349,7 @@
         },
         "--press-shade": {
           "raw": "rgb(var(--contact) / 0.5)",
-          "resolved": "rgb(10 12 16 / 0.5)"
+          "resolved": "rgb(7 8 11 / 0.5)"
         },
         "--question-bg": {
           "raw": "var(--accent-soft)",
@@ -1348,28 +1364,36 @@
           "resolved": "#56ccf2"
         },
         "--r-dialog": {
+          "raw": "12px",
+          "resolved": "12px"
+        },
+        "--r-glass-card": {
+          "raw": "16px",
+          "resolved": "16px"
+        },
+        "--r-glass-dialog": {
           "raw": "20px",
           "resolved": "20px"
         },
         "--r-lg": {
-          "raw": "18px",
-          "resolved": "18px"
+          "raw": "10px",
+          "resolved": "10px"
         },
         "--r-md": {
-          "raw": "14px",
-          "resolved": "14px"
+          "raw": "8px",
+          "resolved": "8px"
         },
         "--r-pill": {
           "raw": "9999px",
           "resolved": "9999px"
         },
         "--r-sm": {
-          "raw": "10px",
-          "resolved": "10px"
-        },
-        "--r-xs": {
           "raw": "6px",
           "resolved": "6px"
+        },
+        "--r-xs": {
+          "raw": "4px",
+          "resolved": "4px"
         },
         "--radius-key": {
           "raw": "0.5rem",
@@ -1413,7 +1437,7 @@
         },
         "--scrim": {
           "raw": "rgb(var(--contact) / 0.68)",
-          "resolved": "rgb(10 12 16 / 0.68)"
+          "resolved": "rgb(7 8 11 / 0.68)"
         },
         "--selection-bg": {
           "raw": "var(--accent)",
@@ -1429,7 +1453,7 @@
         },
         "--shadow-menu": {
           "raw": "0 8px 24px rgb(var(--contact) / var(--shadow-menu-a)), 0 1px 4px rgb(var(--contact) / calc(var(--shadow-menu-a) * 0.5))",
-          "resolved": "0 8px 24px rgb(10 12 16 / 0.32), 0 1px 4px rgb(10 12 16 / 0.16)"
+          "resolved": "0 8px 24px rgb(7 8 11 / 0.32), 0 1px 4px rgb(7 8 11 / 0.16)"
         },
         "--shadow-menu-a": {
           "raw": "0.32",
@@ -1437,7 +1461,7 @@
         },
         "--shadow-menu-up": {
           "raw": "0 -8px 24px rgb(var(--contact) / var(--shadow-menu-a)), 0 2px 6px rgb(var(--contact) / calc(var(--shadow-menu-a) * 0.5))",
-          "resolved": "0 -8px 24px rgb(10 12 16 / 0.32), 0 2px 6px rgb(10 12 16 / 0.16)"
+          "resolved": "0 -8px 24px rgb(7 8 11 / 0.32), 0 2px 6px rgb(7 8 11 / 0.16)"
         },
         "--shadow-modal": {
           "raw": "0 24px 90px -20px rgb(14 26 50 / 0.3)",
@@ -1488,8 +1512,8 @@
           "resolved": "#080c14"
         },
         "--syntax-comment": {
-          "raw": "#848c9c",
-          "resolved": "#848c9c"
+          "raw": "#8f98aa",
+          "resolved": "#8f98aa"
         },
         "--syntax-gutter": {
           "raw": "#727c90",
@@ -1541,27 +1565,27 @@
         },
         "--tint-lg": {
           "raw": "rgb(var(--tint-rgb) / calc(0.1 * var(--tint-boost)))",
-          "resolved": "rgb(243 246 251 / 0.1)"
+          "resolved": "rgb(245 247 250 / 0.1)"
         },
         "--tint-line": {
           "raw": "rgb(var(--tint-rgb) / calc(0.12 * var(--tint-boost)))",
-          "resolved": "rgb(243 246 251 / 0.12)"
+          "resolved": "rgb(245 247 250 / 0.12)"
         },
         "--tint-md": {
           "raw": "rgb(var(--tint-rgb) / calc(0.06 * var(--tint-boost)))",
-          "resolved": "rgb(243 246 251 / 0.06)"
+          "resolved": "rgb(245 247 250 / 0.06)"
         },
         "--tint-rgb": {
-          "raw": "243 246 251",
-          "resolved": "243 246 251"
+          "raw": "245 247 250",
+          "resolved": "245 247 250"
         },
         "--tint-sm": {
           "raw": "rgb(var(--tint-rgb) / calc(0.03 * var(--tint-boost)))",
-          "resolved": "rgb(243 246 251 / 0.03)"
+          "resolved": "rgb(245 247 250 / 0.03)"
         },
         "--tint-xs": {
           "raw": "rgb(var(--tint-rgb) / calc(0.015 * var(--tint-boost)))",
-          "resolved": "rgb(243 246 251 / 0.015)"
+          "resolved": "rgb(245 247 250 / 0.015)"
         },
         "--toggle-on-bg": {
           "raw": "#46ed91",
@@ -1624,12 +1648,12 @@
           "resolved": "#fbbf24"
         },
         "--wait-bg": {
-          "raw": "#2a200d",
-          "resolved": "#2a200d"
+          "raw": "#29200e",
+          "resolved": "#29200e"
         },
         "--wait-border": {
-          "raw": "#6e4e14",
-          "resolved": "#6e4e14"
+          "raw": "#664c16",
+          "resolved": "#664c16"
         },
         "--wait-ink": {
           "raw": "#120e02",
@@ -1671,5 +1695,5 @@
     "app/globals.css",
     "app/studio.css"
   ],
-  "tetherSha": "4e7bd502"
+  "tetherSha": "eaeeb7ee"
 }

@@ -43,7 +43,7 @@ enum class LoginPhase { Ready, Checking, Verifying, VerifyingPasskey, Success, E
  * Unknown requirements (still probing, or the probe failed) offer no passkey, like the web.
  */
 fun passkeyReady(requirements: SignInRequirements?, available: Boolean): Boolean =
-    requirements != null && requirements.passkeyCount > 0 && requirements.passkeysUsable && available
+    requirements != null && (requirements.passkeyCount ?: 0) > 0 && requirements.passkeysUsable && available
 
 /**
  * r2 (security F1): a passkey is offered only for an https address (the typed URL as the client
@@ -109,7 +109,7 @@ fun statusLines(hostname: String, requirements: SignInRequirements?, probeFailed
         passkeysUsable = false,
     )
     lines += if (probeFailed) "sign-in requirements · unreachable" else "sign-in requirements · ok"
-    lines += if (probe.passkeyCount > 0) {
+    lines += if ((probe.passkeyCount ?: 0) > 0) {
         "passkeys · ${probe.passkeyCount} registered${if (probe.passkeysUsable) "" else " · needs https"}"
     } else {
         "passkeys · none registered"

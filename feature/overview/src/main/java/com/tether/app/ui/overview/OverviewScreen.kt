@@ -186,8 +186,8 @@ fun OverviewScreen(
     val focusScope = rememberCoroutineScope()
     val focus = remember { OverviewFocus(focusScope) }
 
-    // `.page { background: var(--mineral) }`.
-    BoxWithConstraints(modifier.fillMaxSize().background(t.mineral).testTag(OverviewTags.Root)) {
+    // `.page` paints nothing: the `.workspace` behind it does (studio.css:449, `--ti-transcript`).
+    BoxWithConstraints(modifier.fillMaxSize().background(t.css.tiTranscript).testTag(OverviewTags.Root)) {
         val narrow = maxWidth < 768.dp
         val columns = when {
             maxWidth >= 1280.dp -> 4

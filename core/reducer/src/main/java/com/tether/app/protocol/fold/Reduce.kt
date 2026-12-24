@@ -19,7 +19,13 @@ import com.tether.app.protocol.tree.str
 
 // events.mjs:1463
 fun reduce(state: JsObj, event: JsObj): JsObj =
-    syncTurnRun(clearResolvedApiRetry(reduceEvent(state, event), event), event)
+    withSessionWaiting(syncTurnRun(clearResolvedApiRetry(reduceEvent(state, event), event), event))
+
+// events.ts withSessionWaiting (v194, tth-npv): an open session-level request reads WAITING whatever the turn state.
+private fun withSessionWaiting(state: JsObj): JsObj {
+    if (!truthy(state["pendingSessionRequests"]) || state["status"].str == Limits.SESSION_STATUS.WAITING) return state
+    return state.put("status", js(Limits.SESSION_STATUS.WAITING))
+}
 
 // events.mjs:1609 — every `case` label, explicitly (FoldEventLabelCoverageTest checks this list
 // against the vendored events.mjs). An unknown or non-string type is the JS `default`: a no-op.
@@ -102,6 +108,10 @@ internal fun reduceEvent(state: JsObj, event: JsObj): JsObj {
         "queued_message_removed" -> foldInteraction(state, event, type) // events.mjs:2888
         "queued_message_delivered" -> foldInteraction(state, event, type) // events.ts:3819 (v155)
         "queued_message_deferred" -> foldInteraction(state, event, type) // events.ts:4187 (v192, 134f24ae)
+        "session_approval_request" -> foldSessionRequest(state, event, type) // v194 (tth-npv)
+        "session_question_request" -> foldSessionRequest(state, event, type)
+        "session_request_closed" -> foldSessionRequest(state, event, type)
+        "session_question_answered" -> foldSessionRequest(state, event, type)
         // events.mjs:2899 — background_pending (a journal-only breadcrumb) and any type this
         // reducer does not know.
         // v156 (tether events.ts background_terminals_changed): not an arm above, FoldSourceChecksTest pins the label set of the vendored reference.

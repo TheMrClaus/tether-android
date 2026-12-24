@@ -38,6 +38,9 @@ class OutcomeRowGapTest(private val style: VisualStyle, private val skin: Tether
 
     @Test fun theSessionErrorRow() = assertEquals(29f, wordsStart("The session broke.") { SessionErrorRow("The session broke.") }, 0.6f)
 
+    // `.chat-continuation { gap: var(--space-xs) }` (globals.css:6084-6088): the 12 glyph, the 4 gap.
+    @Test fun theMarkerRow() = assertEquals(16f, wordsStart("continued after background work") { ContinuationMarker() }, 0.6f)
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")

@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -56,6 +58,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
@@ -68,6 +71,7 @@ import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.ProvideTokenScope
 
 /**
@@ -105,6 +109,9 @@ data class RuntimeDeskNavItem(
 
 enum class RuntimeDeskLevel { Destinations, Entities, Detail }
 
+/** [title] and [backLabel] of the phone top bar while the drill-in is open. */
+data class RuntimeDeskDrill(val title: String, val backLabel: String)
+
 @Composable
 fun RuntimeDeskScaffold(
     items: List<RuntimeDeskNavItem>,
@@ -119,6 +126,8 @@ fun RuntimeDeskScaffold(
     entityTrailing: @Composable (String) -> Unit = {},
     banner: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    /** A page opened inside the detail pane of a destination with no entity list (Providers); null: none. */
+    drill: RuntimeDeskDrill? = null,
     detail: @Composable (Dp) -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -141,7 +150,9 @@ fun RuntimeDeskScaffold(
             .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.ime)),
     ) {
         val expanded = maxWidth >= RuntimeDeskStyle.ExpandedBreakpoint
-        BackHandler { if (expanded || level == RuntimeDeskLevel.Destinations) onReturn() else compactBack() }
+        BackHandler {
+            if (drill != null) compactBack() else if (expanded || level == RuntimeDeskLevel.Destinations) onReturn() else compactBack()
+        }
 
         if (expanded) {
             ExpandedRuntimeDesk(
@@ -157,6 +168,7 @@ fun RuntimeDeskScaffold(
                 entityTrailing = entityTrailing,
                 banner = banner,
                 footer = footer,
+                drill = drill,
                 detail = detail,
             )
         } else {
@@ -175,8 +187,21 @@ fun RuntimeDeskScaffold(
                 entityTrailing = entityTrailing,
                 banner = banner,
                 footer = footer,
+                drill = drill,
                 detail = detail,
             )
+        }
+    }
+}
+
+/** Opening or leaving a drill-in starts the pane at its top; other changes keep their own scroll. */
+@Composable
+private fun ScrollTopOnDrill(drill: RuntimeDeskDrill?, scroll: ScrollState) {
+    var last by rememberSaveable { mutableStateOf(drill?.title) }
+    LaunchedEffect(drill?.title) {
+        if (drill?.title != last) {
+            last = drill?.title
+            scroll.scrollTo(0)
         }
     }
 }
@@ -195,11 +220,14 @@ private fun ExpandedRuntimeDesk(
     entityTrailing: @Composable (String) -> Unit,
     banner: (@Composable () -> Unit)?,
     footer: (@Composable () -> Unit)?,
+    drill: RuntimeDeskDrill?,
     detail: @Composable (Dp) -> Unit,
 ) {
     val t = LocalTetherTokens.current
     val detailFocus = remember { FocusRequester() }
-    LaunchedEffect(selected, selectedEntity) { runCatching { detailFocus.requestFocus() } }
+    LaunchedEffect(selected, selectedEntity, drill) { runCatching { detailFocus.requestFocus() } }
+    val detailScroll = rememberScrollState()
+    ScrollTopOnDrill(drill, detailScroll)
     Row(Modifier.fillMaxSize()) {
         ProvideTokenScope(RuntimeDeskRailScope) {
             RuntimeDeskDestinationRail(items, selected, onSelect, onReturn)
@@ -219,11 +247,11 @@ private fun ExpandedRuntimeDesk(
         }
 
         Column(Modifier.weight(1f).fillMaxHeight().background(t.graphite)) {
-            DetailHeader(selectedDestination, selectedDetail, detailFocus)
+            DetailHeader(selectedDestination, drill?.title ?: selectedDetail, detailFocus)
             banner?.invoke()
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val detailWidth = maxWidth
-                UserTouchScope { Box(Modifier.fillMaxSize().then(it).verticalScroll(rememberScrollState())) { detail(detailWidth) } }
+                UserTouchScope { Box(Modifier.fillMaxSize().then(it).verticalScroll(detailScroll)) { detail(detailWidth) } }
             }
             footer?.let {
                 HorizontalRule()
@@ -246,19 +274,41 @@ private fun RuntimeDeskDestinationRail(
             .width(RuntimeDeskStyle.DestinationWidth)
             .fillMaxHeight()
             .background(t.graphite)
-            .padding(RuntimeDeskStyle.PanePadding),
+            .padding(horizontal = RuntimeDeskStyle.PanePadding, vertical = 20.dp),
     ) {
-        TetherKey(
-            onClick = onReturn,
-            classes = KeyClasses.ButtonSecondary,
-            label = "Return to workspace",
-            icon = TetherIcons.PanelLeftOpen,
-            iconSize = 20.dp,
-            contentDescription = "Return to workspace",
-            modifier = Modifier.fillMaxWidth().heightIn(min = RuntimeDeskStyle.TouchTarget),
+        RuntimeDeskReturnRow(onReturn)
+        Text(
+            "Settings",
+            color = t.muted,
+            style = settingsText(LocalTetherTypography.current.ui, 12f, 650, lineHeight = 1.55f, trackingEm = 0.025f),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         )
-        Text("Settings", color = t.muted, style = runtimeDeskSupportingStyle(), modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         RuntimeDeskList(items, selected, onSelect, dark = false, showChevron = false, rail = true)
+    }
+}
+
+/**
+ * `.returnButton` (runtime-desk-scaffold.module.css:51-72): a plain full-width row, not a key: no face or edge, 12dp side
+ * padding, 10.4dp gap, 0.79rem/650 strong ink, 16dp below. The label has no line limit: the web lets it wrap.
+ */
+@Composable
+private fun RuntimeDeskReturnRow(onReturn: () -> Unit) {
+    val t = LocalTetherTokens.current
+    Row(
+        Modifier
+            .padding(bottom = 16.dp)
+            .fillMaxWidth()
+            .heightIn(min = RuntimeDeskStyle.TouchTarget)
+            .clip(RoundedCornerShape(RuntimeDeskStyle.ItemRadius))
+            .clickable(role = Role.Button, onClick = onReturn)
+            .semantics { contentDescription = "Return to workspace" }
+            .testTag(RuntimeDeskTags.Return)
+            .padding(horizontal = 12.dp, vertical = 9.6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.4.dp),
+    ) {
+        Icon(TetherIcons.PanelLeftOpen, contentDescription = null, tint = t.white, modifier = Modifier.size(20.dp))
+        Text("Return to workspace", color = t.white, style = settingsText(LocalTetherTypography.current.ui, 12.64f, 650, lineHeight = 1.45f))
     }
 }
 
@@ -278,6 +328,7 @@ private fun CompactRuntimeDesk(
     entityTrailing: @Composable (String) -> Unit,
     banner: (@Composable () -> Unit)?,
     footer: (@Composable () -> Unit)?,
+    drill: RuntimeDeskDrill?,
     detail: @Composable (Dp) -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -285,13 +336,14 @@ private fun CompactRuntimeDesk(
     val title = when (effectiveLevel) {
         RuntimeDeskLevel.Destinations -> "Settings"
         RuntimeDeskLevel.Entities -> selectedDestination
-        RuntimeDeskLevel.Detail -> selectedDetail
+        RuntimeDeskLevel.Detail -> drill?.title ?: selectedDetail
     }
     val paneFocus = remember { FocusRequester() }
     val detailScroll = rememberScrollState()
     val touches = remember { mutableIntStateOf(0) }
     val touchCounter = Modifier.countUserTouches(touches)
-    LaunchedEffect(effectiveLevel, selected, selectedEntity) { runCatching { paneFocus.requestFocus() } }
+    LaunchedEffect(effectiveLevel, selected, selectedEntity, drill) { runCatching { paneFocus.requestFocus() } }
+    ScrollTopOnDrill(drill, detailScroll)
     LaunchedEffect(effectiveLevel, selected, selectedEntity) {
         if (effectiveLevel == RuntimeDeskLevel.Detail) detailScroll.scrollTo(0)
     }
@@ -299,7 +351,7 @@ private fun CompactRuntimeDesk(
     val barSlot = remember { RuntimeDeskBarSlot() }
     CompositionLocalProvider(LocalRuntimeDeskBarSlot provides barSlot) {
     Column(Modifier.fillMaxSize().background(t.graphite).semantics { paneTitle = title }) {
-        val backLabel = if (effectiveLevel == RuntimeDeskLevel.Detail && entities.isNotEmpty()) selectedDestination else "Settings"
+        val backLabel = drill?.backLabel ?: if (effectiveLevel == RuntimeDeskLevel.Detail && entities.isNotEmpty()) selectedDestination else "Settings"
         RuntimeDeskTopBar(
             title,
             effectiveLevel != RuntimeDeskLevel.Destinations,
