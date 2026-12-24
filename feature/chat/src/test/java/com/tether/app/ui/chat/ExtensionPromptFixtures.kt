@@ -33,5 +33,16 @@ object ExtensionPromptFixtures {
         }
     }
 
+    /** A list longer than a phone's strip. */
+    val longList: AgentEvent = evNullTurn("session_question_request", seq = 6, ts = 6) {
+        put("requestId", "x-long")
+        putJsonArray("questions") {
+            addJsonObject {
+                put("question", "Which branch should be kept?"); put("header", "")
+                putJsonArray("options") { repeat(12) { n -> addJsonObject { put("label", "feature/$n") } } }
+            }
+        }
+    }
+
     fun tree(vararg events: AgentEvent): JsObj = foldTree(freshTree(), *events)
 }

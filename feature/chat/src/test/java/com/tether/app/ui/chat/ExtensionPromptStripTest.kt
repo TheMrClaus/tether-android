@@ -54,6 +54,27 @@ class ExtensionPromptStripTest {
         rule.waitForIdle()
     }
 
+    /** tth-6oil (the web's extension-prompt.spec `submitInView`): unscrolled, a card taller than the strip still shows its keys. */
+    @Test @Config(qualifiers = "w390dp-h500dp-420dpi") fun aQuestionTallerThanTheStripKeepsItsKeysInView() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.longList))
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().let { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+        val strip = rule.onNodeWithTag("extension-prompts").fetchSemanticsNode().boundsInRoot // the visible box
+        assertTrue("the card ${bounds("extension-question")} is taller than the strip $strip", bounds("extension-question").height > strip.height)
+        for (tag in listOf("extension-submit", "extension-dismiss")) {
+            val key = bounds(tag)
+            assertTrue("$tag $key is inside the strip $strip", key.top >= strip.top - 0.5f && key.bottom <= strip.bottom + 0.5f)
+        }
+        rule.onNodeWithTag("extension-dismiss").performClick()
+        rule.waitForIdle()
+        assertEquals("the tap lands on the key drawn there", setOf(0), answers.single().third)
+    }
+
+    @Test fun theActionsRowRisesByItsOverflowAndStopsAtTheCardTop() {
+        assertEquals(0, stickyShift(stripBottom = 500f, top = 300f, height = 100, cardTop = 100f))
+        assertEquals(-150, stickyShift(stripBottom = 250f, top = 300f, height = 100, cardTop = 100f))
+        assertEquals(-200, stickyShift(stripBottom = 50f, top = 300f, height = 100, cardTop = 100f))
+    }
+
     @Test fun denyAnswersTheApprovalAndTwoPromptsAreCounted() {
         show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.approval, ExtensionPromptFixtures.list))
         rule.onNodeWithText("Extension prompt, outside a turn · 2 waiting").assertExists()
