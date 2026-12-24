@@ -198,7 +198,7 @@ class ApprovalCardsFontScaleScreenshotTest(private val shot: ApprovalShot, priva
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = listOf(ApprovalShot.Grants, ApprovalShot.Question, ApprovalShot.Denials).flatMap { s ->
+        fun params(): List<Array<Any>> = listOf(ApprovalShot.Write, ApprovalShot.Grants, ApprovalShot.Question, ApprovalShot.Denials).flatMap { s ->
             listOf(TetherSkin.StudioDark, TetherSkin.Studio).map { arrayOf<Any>(s, it) }
         }
     }

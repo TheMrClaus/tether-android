@@ -48,5 +48,11 @@ class DialogTextStoreTest {
         assertEquals("typed last", twice.dialogText("c/0"))
         assertEquals(half, twice.dialogText("b/0"))
         assertNull(twice.dialogText("a/0"))
+
+        // A new large text after a restore leaves room for one half: the newest of the restored ones, "c", keeps its place.
+        val back = restored(store).apply { setDialogText("d/0", half) }
+        val after = restored(back)
+        assertEquals("typed last", after.dialogText("c/0"))
+        assertNull(after.dialogText("b/0"))
     }
 }

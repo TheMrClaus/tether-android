@@ -107,6 +107,21 @@ class RestartPanelBehaviourTest {
         rule.onNodeWithTag(RESTART_PANEL_TAG).assertDoesNotExist()
     }
 
+    /** v194: a restart cancels an unanswered extension prompt (Pi, waiting), and the panel says so. */
+    @Test fun theRestartPanelNamesTheExtensionPromptItWouldCancel() {
+        host(session = ComposerFixtures.session.copy(provider = "pi", status = "waiting"))
+        open()
+        rule.onNodeWithText(EXTENSION_PROMPT_CANCEL_LINE, substring = true).assertExists()
+    }
+
+    @Test fun onlyAWaitingPiSessionHasAPromptToCancel() {
+        assertTrue(cancelsExtensionPrompt(ComposerFixtures.session.copy(provider = "pi", status = "waiting")))
+        for (other in listOf("pi" to "ready", "claude" to "waiting")) {
+            assertTrue(!cancelsExtensionPrompt(ComposerFixtures.session.copy(provider = other.first, status = other.second)))
+        }
+        assertTrue(!cancelsExtensionPrompt(null))
+    }
+
     @Test fun cancelAndEscapeCloseAndHandFocusBack() {
         host()
         keyboard()

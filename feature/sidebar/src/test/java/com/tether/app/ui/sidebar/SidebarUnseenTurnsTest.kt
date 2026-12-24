@@ -72,6 +72,19 @@ class SidebarUnseenTurnsTest {
         return F.state(sessions, current = F.APP, histories = histories, unreadOnly = unreadOnly)
     }
 
+    /** The Older band (7 days) never takes a row that still has a count, with no digest and no unread flag. */
+    @Test fun aCountAloneKeepsAWeekOldRowOutOfOlder() {
+        val tenDays = 10L * 24 * 60
+        val rows = listOf(
+            F.history("h-new", "New", ago = 30, seenAgo = 1),
+            F.history("h-old", "Old", ago = tenDays, seenAgo = 1),
+            F.history("h-count", "Counted", ago = tenDays, seenAgo = 1).copy(unseenTurns = 2),
+        )
+        val block = SidebarViewModel.view(F.state(emptyList(), current = F.APP, histories = mapOf(F.APP to rows))).blocks.single { it.workspace == F.APP }
+        assertEquals(listOf("history:h-count", "history:h-new"), block.rows.map { it.key }.sorted())
+        assertEquals(1, block.olderCount)
+    }
+
     @Test fun aCountAloneFeedsTheUnreadChipTheFilterAndTheOlderChainFact() {
         assertEquals(listOf(false, false), countOnly().sidebarSessions.filter { it.unseenTurns != null }.map { it.unread })
         val view = SidebarViewModel.view(countOnly())
