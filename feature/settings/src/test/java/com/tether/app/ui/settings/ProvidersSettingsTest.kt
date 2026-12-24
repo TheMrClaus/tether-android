@@ -94,8 +94,9 @@ private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : Provide
     }
     override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> =
         SecurityResult.Ok(start, ORIGIN, null)
+    var polls = 0
     override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> =
-        SecurityResult.Ok(poll, ORIGIN, null)
+        SecurityResult.Ok(poll, ORIGIN, null).also { polls++ }
     var logouts = 0
     var hangAdd = false
     var logout: SecurityResult<ProviderCliActionAck> = ACK
@@ -226,6 +227,7 @@ class ProvidersLoginControllerTest {
 
     @Test fun aSubmitErrorAndTheCodeSurviveThePoll() = runTest {
         val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.setVisible(true)
         c.load()
         runCurrent()
         val form = c.formFor(c.overview!!.providers.single())
@@ -241,6 +243,87 @@ class ProvidersLoginControllerTest {
         advanceTimeBy(2_000)
         runCurrent()
         assertEquals("error", c.logins["codex:work"]?.status)
+    }
+}
+
+/** Web providers-settings.tsx:588-625: the sign-in poll is cleared when the section unmounts. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProvidersLoginPollTest {
+    private val source = ok(overviewOf(accounts = account()))
+
+    private suspend fun kotlinx.coroutines.test.TestScope.signingIn(): Pair<ProviderCliController, ProviderCliForm> {
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.setVisible(true)
+        c.load()
+        runCurrent()
+        val form = c.formFor(c.overview!!.providers.single())
+        c.startLogin("codex", "work")
+        advanceTimeBy(5_000)
+        runCurrent()
+        return c to form
+    }
+
+    @Test fun aStoppedSectionPollsNothingAndReadsAtOnceWhenItIsBack() = runTest {
+        val (c, form) = signingIn()
+        form.codes["work"] = "abc"
+        val shown = source.polls
+        assertTrue("polled while shown: $shown", shown >= 1)
+        c.setVisible(false)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals("polls while stopped", shown, source.polls)
+        c.setVisible(true)
+        runCurrent()
+        assertEquals("one read at once on return", shown + 1, source.polls)
+        assertEquals("awaiting-code", c.logins["codex:work"]?.status)
+        assertEquals("abc", form.codes["work"])
+        source.poll = ProviderCliLoginState(false, "success", null, null, null, null)
+        advanceTimeBy(1_500)
+        runCurrent()
+        assertEquals("success", c.logins["codex:work"]?.status)
+    }
+
+    @Test fun leavingAndComingBackSeveralTimesKeepsOneLoop() = runTest {
+        val (c, _) = signingIn()
+        repeat(4) {
+            c.setVisible(false)
+            advanceTimeBy(10_000)
+            runCurrent()
+            c.setVisible(true)
+            runCurrent()
+        }
+        val start = source.polls
+        advanceTimeBy(15_000)
+        runCurrent()
+        assertEquals("one poll every 1.5 s", 10, source.polls - start)
+    }
+
+    @Test fun cancelWhileStoppedEndsThePoll() = runTest {
+        val (c, _) = signingIn()
+        c.setVisible(false)
+        advanceTimeBy(10_000)
+        runCurrent()
+        c.cancelLogin("codex", "work")
+        runCurrent()
+        val before = source.polls
+        c.setVisible(true)
+        advanceTimeBy(15_000)
+        runCurrent()
+        assertEquals(before, source.polls)
+        assertEquals(null, c.logins["codex:work"])
+    }
+
+    @Test fun aServerSwitchWhileStoppedEndsThePoll() = runTest {
+        val (c, _) = signingIn()
+        c.setVisible(false)
+        advanceTimeBy(10_000)
+        runCurrent()
+        c.close()
+        val before = source.polls
+        c.setVisible(true)
+        advanceTimeBy(15_000)
+        runCurrent()
+        assertEquals(before, source.polls)
     }
 }
 

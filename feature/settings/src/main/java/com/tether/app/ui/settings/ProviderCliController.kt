@@ -131,7 +131,7 @@ class ProviderCliController(
     // Not shown until the section starts: Settings loads the overview on every open, whatever its page.
     private val visible = MutableStateFlow(false)
 
-    /** The section is started: an install is only followed while it is. */
+    /** The section is started: an install or a sign-in is only followed while it is. */
     fun setVisible(value: Boolean) {
         visible.value = value
     }
@@ -461,6 +461,8 @@ class ProviderCliController(
             var wait = PROVIDER_POLL_MS
             while (loginActive(logins[key]?.status)) {
                 delay(wait)
+                // Only while the section is started (web: unmount clears the poll); back from the browser it reads at once.
+                visible.first { it }
                 val res = source.pollLogin(target, provider, accountId)
                 // As the GitHub device poll: 2 s after a failed read.
                 wait = if (res is SecurityResult.Ok) PROVIDER_POLL_MS else LOGIN_RETRY_MS
