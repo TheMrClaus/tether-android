@@ -467,7 +467,7 @@ fun Composer(
             if (keyboardMode()) runCatching { composerInputFocus.requestFocus() }
         }
     }
-    BackHandler(enabled = stopPanelOpen) {
+    BackHandler(enabled = stopPanelOpen && !LocalStageCovered.current) {
         openConfirm = null
         if (keyboardMode()) runCatching { stopKeyFocus.requestFocus() }
     }
@@ -1324,7 +1324,7 @@ fun Composer(
                 }
 
                 // Q2 (spec judge): Back inside the side chat first dismisses the slash / @ menu, as Escape does (a later, so winning, handler).
-                BackHandler(enabled = sideChat != null && (liveMenu() != null || liveAtMenu() != null)) {
+                BackHandler(enabled = sideChat != null && (liveMenu() != null || liveAtMenu() != null) && !LocalStageCovered.current) {
                     if (liveMenu() != null) menuDismissed = true else atDismissed = true
                 }
                 // dashboard.tsx seed.seq: a new seed puts the keyboard in the side composer.

@@ -109,6 +109,13 @@ class SideChatEnv(
 
 val LocalSideChat = staticCompositionLocalOf<SideChatEnv?> { null }
 
+/**
+ * True while the shell draws something over the chat stage whose Back the shell's own handler takes (Telemetry, the drawer, the
+ * `⋯` menu, the links popover). The stage stays composed under it, and a Back handler composed later takes the press first, so
+ * every Back handler in the stage is off while this is true: Back closes what is on top, whatever order the two were mounted in.
+ */
+val LocalStageCovered = androidx.compose.runtime.compositionLocalOf { false }
+
 /** chat-view.tsx :4538-4554: "Conversation up to HH:MM · N turns" (N = the through-turn's place, from 1). */
 internal fun sidePrefixLabel(forkAt: Long?, turns: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
     val time = forkAt?.let { forkTimeLabel(it, zone).substringAfter(", ") }
@@ -165,7 +172,8 @@ sealed interface SideChatBody {
 /**
  * side-chat-panel.tsx :25-131 (phone sheet, globals.css :11644-11663, 11718-11729): the handle, the head (title over "from <source>",
  * Keep as session, Close), the note and the body. Android Back is consumed here and never closes (the web's Escape only dismisses the
- * inner layer it is in: the layers inside are dialogs or inner Back handlers composed after this one, which win).
+ * inner layer it is in: the layers inside are dialogs or inner Back handlers composed after this one, which win). While the shell covers
+ * the stage ([LocalStageCovered]: Telemetry, the drawer, a menu) this handler is off, so Back closes that surface and the sheet stays.
  */
 @Composable
 fun SideChatSheet(
@@ -180,7 +188,8 @@ fun SideChatSheet(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     // Q2: composed BEFORE the content, so an inner BackHandler (a menu, the stop panel) is registered later and takes the press first.
-    BackHandler(enabled = true) { }
+    // Off while the shell covers the stage (Telemetry, the drawer, a menu): the shell's Back closes that surface first.
+    BackHandler(enabled = !LocalStageCovered.current) { }
     val reduced = LocalReducedMotion.current
     val shown = remember { MutableTransitionState(reduced).apply { targetState = true } }
     val density = LocalDensity.current

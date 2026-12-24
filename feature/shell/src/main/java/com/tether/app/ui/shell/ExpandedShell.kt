@@ -347,7 +347,10 @@ private fun WorkspaceColumn(
                         .fillMaxWidth()
                         .padding(start = left, top = edge, end = edge, bottom = edge)
                         .testTag(ShellTags.Stage),
-                ) { slots.chat() }
+                ) {
+                    // The stage's Back handlers yield to the shell's while it has something open over them (the menu, links, the sheet).
+                    androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.chat.LocalStageCovered provides (state.menuOpen || state.linksOpen || sheetShown)) { slots.chat() }
+                }
             } else {
                 // T15.2: the Overview takes the whole workspace when it is showing (no session is).
                 val overview = slots.overview

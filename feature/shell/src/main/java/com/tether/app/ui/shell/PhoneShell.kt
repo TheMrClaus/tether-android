@@ -278,7 +278,7 @@ fun PhoneShell(
                                 // Collapsed: the stage stays composed but leaves the semantics tree.
                                 .then(if (collapsed) Modifier.clearAndSetSemantics { } else Modifier)
                                 .testTag(ShellTags.Stage),
-                        ) { androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.chat.LocalBrowserPaneControl provides browserControl, com.tether.app.ui.chat.LocalBrowserFullscreen provides browserFullscreen) { slots.chat() } }
+                        ) { androidx.compose.runtime.CompositionLocalProvider(com.tether.app.ui.chat.LocalBrowserPaneControl provides browserControl, com.tether.app.ui.chat.LocalBrowserFullscreen provides browserFullscreen, com.tether.app.ui.chat.LocalStageCovered provides state.canHandleBack) { slots.chat() } }
                         if (collapsed) {
                             TelemetrySheet(
                                 onClose = state::closeTelemetry,

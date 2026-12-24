@@ -1334,7 +1334,7 @@ internal fun RestartPanelSlot(
     LaunchedEffect(eligible, otherConfirmOpen) { if (open && (!eligible || otherConfirmOpen)) open = false }
     val inputModes = androidx.compose.ui.platform.LocalInputModeManager.current
     LaunchedEffect(panelOpen) { if (panelOpen && inputModes.inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { cancelFocus.requestFocus() } }
-    androidx.activity.compose.BackHandler(enabled = panelOpen) {
+    androidx.activity.compose.BackHandler(enabled = panelOpen && !LocalStageCovered.current) {
         open = false
         restart?.restoreFocus?.invoke()
     }
