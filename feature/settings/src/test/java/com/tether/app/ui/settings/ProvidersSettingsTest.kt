@@ -465,7 +465,10 @@ class ProvidersSettingsSectionTest {
         assertEquals(0, count(error))
     }
 
-    /** Verifier plant B6: a typed key can be neither copied nor cut (a password field's own rule, [NoCopyScope]). */
+    /**
+     * A typed key can be neither copied nor cut with the hardware keys. Two layers hold it, each enough alone: the password
+     * transformation and [NoCopyScope]. This is red only with both gone; the scope itself is tested in NoCopyGuardTest.
+     */
     @Test @Config(shadows = [DeviceKeyCharacterMap::class]) fun theTypedKeyCannotBeCopiedOrCut() {
         val c = show(ok(overviewOf()))
         typeKey()
