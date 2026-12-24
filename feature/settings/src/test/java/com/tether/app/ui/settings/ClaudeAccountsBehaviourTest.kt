@@ -255,7 +255,7 @@ class ClaudeAccountsBehaviourTest {
     }
 
     /**
-     * Over the real reader and the real changes on a fake server (tether 90fbb9f shapes): Add, Log out
+     * Over the real reader and the real changes on a fake server (tether 90fbb9f shapes): Add, Sign out
      * (sent at once, as on the web), Remove (the web's two taps) and Sync now each send exactly their
      * fixed route, by their own method, with the credential and the web's body, and nothing else leaves.
      * r2: the Sync now result lands while the post-Remove list re-read may still be in flight, and is
@@ -297,9 +297,11 @@ class ClaudeAccountsBehaviourTest {
             compose.onNodeWithTag(ClaudeAccountsTags.AddField, useUnmergedTree = true).performTextReplacement("home")
             tag(ClaudeAccountsTags.AddSubmit).performScrollTo().performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag(ClaudeAccountsTags.AddField, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
-            // Log out goes at once (no confirmation, as on the web); its status re-read follows it.
+            // Sign out is asked first (as on the web); the status re-read follows the confirmed one.
             openAccount("claude-work", "Claude Code (work)")
             tag(ClaudeAccountsTags.logout("claude-work")).performScrollTo().performClick()
+            compose.waitForIdle()
+            tag(ClaudeAccountsTags.logoutConfirm("claude-work")).performScrollTo().performClick()
             compose.waitUntil(5_000) { "GET /api/claude-accounts/claude-work/status" in arrived }
             // Remove: the first tap arms it ("Confirm remove"), the second sends it.
             openAccount("claude-fresh", "Claude Code (fresh)")
