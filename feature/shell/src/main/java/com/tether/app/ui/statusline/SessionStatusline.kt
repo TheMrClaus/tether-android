@@ -175,7 +175,7 @@ private fun RowScope.Segment(segment: StatusSegment, showTrack: Boolean, t: Teth
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(segment.key, style = StatuslineText, color = t.faint, maxLines = 1, softWrap = false)
-        if (segment.percent != null && showTrack) UsageTrack(segment.percent, segment.label)
+        if (segment.percent != null && showTrack) UsageTrack(segment.percent, segment.label, toneOverride = segment.tone, mark = segment.mark)
         Text(
             segment.value,
             style = StatuslineText.copy(fontFeatureSettings = TetherTypography.TABULAR_NUMS),

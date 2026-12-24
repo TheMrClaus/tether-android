@@ -14,6 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -64,10 +67,14 @@ fun UsageTrack(
     label: String,
     modifier: Modifier = Modifier,
     placement: UsageTrackPlacement = UsageTrackPlacement.Statusline,
+    /** tth-9dct: overrides the percent's own tone (the context meter warns against its auto-compact window). */
+    toneOverride: UsageTone? = null,
+    /** tth-9dct: a tick at this point (0-100) of the track, where the auto-compact window ends. */
+    mark: Double? = null,
 ) {
     val t = LocalTetherTokens.current
     val reduced = LocalReducedMotion.current
-    val tone = usageTone(percent)
+    val tone = toneOverride ?: usageTone(percent)
     val panel = placement == UsageTrackPlacement.Panel
     val shape: Shape = if (panel) RoundedCornerShape(percent = 50) else RoundedCornerShape(6.dp)
     val floor = if (panel) t.slate else t.line
@@ -100,6 +107,13 @@ fun UsageTrack(
                     progressBarRangeInfo = ProgressBarRangeInfo(percent.toFloat(), 0f..100f)
                 }
             }
+            // `.usage-track-mark`: 2dp of `--white` with a 1dp `--graphite` edge, over the fill; a point, not a level.
+            .then(if (mark == null) Modifier else Modifier.drawWithContent {
+                drawContent()
+                val x = size.width * (mark / 100.0).toFloat()
+                drawRect(t.graphite, topLeft = Offset(x - 2.dp.toPx(), -1.dp.toPx()), size = Size(4.dp.toPx(), size.height + 2.dp.toPx()))
+                drawRect(t.white, topLeft = Offset(x - 1.dp.toPx(), 0f), size = Size(2.dp.toPx(), size.height))
+            })
             .cssSurface(shape, floor, border, shadows),
     ) {
         if (width > 0f) {

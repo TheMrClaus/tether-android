@@ -313,6 +313,8 @@ data class SessionMetrics(
     val fable: UsageWindow? = null,
     val contextPercent: Double? = null,
     val contextTokens: Long? = null,
+    /** tth-9dct (v195): Claude's auto-compact window, sent only while auto-compact is on and it is smaller than [contextWindow]. */
+    val autoCompactWindow: Long? = null,
     val sessionCostUSD: Double? = null,
     val gitBranch: String? = null,
     val gitAhead: Int? = null,

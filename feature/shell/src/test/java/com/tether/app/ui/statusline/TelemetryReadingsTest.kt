@@ -25,6 +25,49 @@ class TelemetryReadingsTest {
     private val now = 1_790_078_400_000.0 // 2026-09-22T12:00:00Z, the corpus reference clock
     private val env = ReadingEnv(now, Locale.US, ZoneOffset.UTC)
 
+    // ── tth-9dct: the values of the web's rows in tests/telemetry-readings.test.mjs and session-statusline.test.mjs ──
+    private fun oneMillion(tokens: Double, percent: Double) =
+        TelemetryMetrics(contextPercent = percent, contextTokens = tokens, contextWindow = 1_000_000.0, autoCompactWindow = 400_000.0)
+
+    @Test fun anAutoCompactWindowIsNamedMarkedAndWarnedAgainst() {
+        val metrics = TelemetryMetrics.from(
+            SessionMetrics(contextPercent = 34.0, contextTokens = 340_000, contextWindow = 1_000_000, autoCompactWindow = 400_000),
+        )
+        val reading = contextReading(metrics, env)!!
+        assertEquals(34, reading.percent)
+        assertEquals("340K of 1M tokens · auto-compact 400K", reading.caption)
+        assertEquals("Context 34% full · 340K of 1M tokens · auto-compact 400K", reading.detail)
+        assertEquals("auto-compact 400K", reading.autoCompactLabel)
+        assertEquals(40.0, reading.autoCompactMark!!, 1e-9)
+        assertEquals("340k of 400k is 85%", UsageTone.High, reading.tone)
+        assertEquals(UsageTone.Critical, contextReading(oneMillion(370_000.0, 37.0), env)!!.tone)
+        assertEquals(UsageTone.None, contextReading(oneMillion(120_000.0, 12.0), env)!!.tone)
+
+        val segment = buildStatusSegments(metrics, null, env).single()
+        assertEquals(UsageTone.High, segment.effectiveTone)
+        assertEquals(40.0, segment.mark!!, 1e-9)
+        val gauge = gaugeReading(metrics, env)
+        assertEquals(UsageTone.High, gauge.tone)
+        assertEquals(40.0, gauge.mark!!, 1e-9)
+    }
+
+    @Test fun withoutASmallerAutoCompactWindowTheMeterReadsAsBefore() {
+        val plain = contextReading(TelemetryMetrics(contextPercent = 34.0, contextTokens = 340_000.0, contextWindow = 1_000_000.0), env)!!
+        assertEquals("340K of 1M tokens", plain.caption)
+        assertNull(plain.autoCompactMark)
+        assertNull(plain.autoCompactLabel)
+        for (junk in listOf(200_000.0, 300_000.0, 0.0, -5.0, Double.NaN)) {
+            val metrics = TelemetryMetrics(contextPercent = 80.0, contextTokens = 160_000.0, contextWindow = 200_000.0, autoCompactWindow = junk)
+            val reading = contextReading(metrics, env)!!
+            assertNull("$junk", reading.autoCompactMark)
+            assertEquals("160K of 200K tokens", reading.caption)
+            assertEquals(UsageTone.High, reading.tone)
+            val segment = buildStatusSegments(metrics, null, env).single()
+            assertNull(segment.tone)
+            assertNull(segment.mark)
+        }
+    }
+
     // ── usageTone (22-25): thresholds 75 / 90, inclusive ──
     @Test fun usageToneThresholds() {
         assertEquals(UsageTone.None, usageTone(null))

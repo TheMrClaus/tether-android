@@ -196,7 +196,16 @@ data class Attention(
 
 /** One `Gauge` row (label | track | number, caption under); [percent] null draws no bar. */
 @Immutable
-data class GaugeRow(val label: String, val percent: Int?, val value: String, val caption: String)
+data class GaugeRow(
+    val label: String,
+    val percent: Int?,
+    val value: String,
+    val caption: String,
+    /** tth-9dct: the context row's auto-compact tone, tick (0-100) and caption words; all null without that window. */
+    val tone: com.tether.app.ui.statusline.UsageTone? = null,
+    val mark: Double? = null,
+    val nowrap: String? = null,
+)
 
 @Immutable
 data class ContextBand(
@@ -583,7 +592,10 @@ internal fun contextBand(session: AgentSession, metrics: TelemetryMetrics?, env:
     }
     val gauge = when {
         session.metrics == null -> null
-        context != null -> GaugeRow("Used", context.percent, "${context.percent}%", context.caption)
+        context != null -> GaugeRow(
+            "Used", context.percent, "${context.percent}%", context.caption,
+            tone = context.tone.takeIf { context.autoCompactMark != null }, mark = context.autoCompactMark, nowrap = context.autoCompactLabel,
+        )
         snapshot != null -> GaugeRow("Used", null, Format.compactNumber(snapshot.tokens), "Snapshot · ${snapshot.asOf} · window size not reported")
         else -> null
     }

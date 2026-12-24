@@ -539,7 +539,7 @@ private fun Band(title: String, aside: String?, modifier: Modifier = Modifier, d
 private fun Gauge(row: GaugeRow) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val tone = usageTone(row.percent)
+    val tone = row.tone ?: usageTone(row.percent)
     val valueColor = when (tone) {
         UsageTone.High -> t.warning
         UsageTone.Critical -> t.danger
@@ -554,12 +554,13 @@ private fun Gauge(row: GaugeRow) {
                     drawLine(dash, Offset.Zero, Offset(size.width, 0f), strokeWidth = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
                 }
             } else {
-                UsageTrack(row.percent, row.label, Modifier.weight(1f), placement = UsageTrackPlacement.Panel)
+                UsageTrack(row.percent, row.label, Modifier.weight(1f), placement = UsageTrackPlacement.Panel, toneOverride = row.tone, mark = row.mark)
             }
             Text(row.value, style = cssText(type.mono, 0.88f, 620), color = valueColor, textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = Ti.value))
         }
         Text(
-            row.caption,
+            // tth-9dct: "auto-compact 400K" stays on one line (the narrow column would break it at the hyphen).
+            row.nowrap?.let { row.caption.replace(it, it.replace('-', '\u2011').replace(' ', '\u00A0')) } ?: row.caption,
             style = cssText(type.ui, 0.7f, 400, lineHeight = 1.35f),
             color = t.muted,
             modifier = Modifier.padding(start = Ti.label + Ti.gap, end = Ti.value + Ti.gap, top = 2.4.dp),

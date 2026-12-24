@@ -660,4 +660,14 @@ class InspectorModelTest {
         assertTrue(path.length <= MAX_CODE)
         assertTrue(path.endsWith("…"))
     }
+
+    /** tth-9dct: the panel's context row carries the auto-compact tone, tick and no-wrap words. */
+    @Test fun theContextRowCarriesTheAutoCompactWindow() {
+        val metrics = SessionMetrics(contextPercent = 34.0, contextTokens = 340_000, contextWindow = 1_000_000, autoCompactWindow = 400_000)
+        val row = InspectorBoards.model(InspectorBoards.session(metrics = metrics)).context.gauge!!
+        assertEquals("340K of 1M tokens · auto-compact 400K", row.caption)
+        assertEquals(com.tether.app.ui.statusline.UsageTone.High, row.tone)
+        assertEquals(40.0, row.mark!!, 1e-9)
+        assertEquals("auto-compact 400K", row.nowrap)
+    }
 }
