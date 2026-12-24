@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import androidx.compose.ui.graphics.asImageBitmap
 import com.tether.app.ui.video.VideoPhase
 import com.tether.app.client.FilesResult
 import com.tether.app.ui.files.FilesFixtures.ROOT
@@ -37,6 +38,27 @@ class FileBrowserMediaTest {
             cwd = ROOT
             sessionName = FilesFixtures.SESSION
         }
+
+    // --- ta-7qtd: a moving picture's copy -------------------------------------------------------
+
+    @Test fun aMovingPicturesCopyGoesWithItsPreview() = runTest {
+        val s = browser()
+        s.open()
+        advanceUntilIdle()
+        val first = java.io.File.createTempFile("preview-", ".gif")
+        val second = java.io.File.createTempFile("preview-", ".gif")
+        val bitmap = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        platform.image = ImageLoad.Ok(bitmap, first)
+        s.selectFile(file("a.gif", 10))
+        advanceUntilIdle()
+        assertTrue(first.exists())
+        platform.image = ImageLoad.Ok(bitmap, second)
+        s.selectFile(file("b.gif", 10))
+        assertFalse("replaced", first.exists())
+        advanceUntilIdle()
+        s.close()
+        assertFalse("closed", second.exists())
+    }
 
     // --- video ----------------------------------------------------------------------------------
 

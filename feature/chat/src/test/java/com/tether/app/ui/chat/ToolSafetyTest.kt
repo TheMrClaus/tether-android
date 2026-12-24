@@ -83,20 +83,21 @@ class ToolSafetyTest {
         val peak = AtomicInteger()
         val release = CompletableDeferred<Unit>()
         val sinks = mutableListOf<String>()
+        val pictures = (0 until 8).map { png + it.toByte() }.associateBy { url(it, "png") }
         val source = object : ToolMediaSource {
             override suspend fun fetch(url: String, maxBytes: Long, sink: OutputStream): ToolMediaResult {
                 synchronized(sinks) { sinks += sink.javaClass.name }
                 val now = active.incrementAndGet()
                 peak.updateAndGet { maxOf(it, now) }
                 release.await()
-                sink.write(png)
+                sink.write(pictures.getValue(url))
                 active.decrementAndGet()
                 return ToolMediaResult.Ok(png.size.toLong(), "image/png")
             }
         }
-        // Eight distinct pictures (distinct URLs → no cache hits), all requested at once.
+        // Eight distinct pictures (distinct URLs: no cache hit and no shared download), all requested at once.
         val repo = ToolMediaRepository(source, cache, origin)
-        val items = (0 until 8).map { ToolMediaItem("image", "image/png", url(png, "png")) }
+        val items = pictures.keys.map { ToolMediaItem("image", "image/png", it) }
         val loads = (0 until 8).map { i -> async(Dispatchers.Default) { repo.image(items[i], full = i % 2 == 0) } }
         withTimeout(20_000) { while (active.get() < 2) kotlinx.coroutines.delay(10) }
         kotlinx.coroutines.delay(200)
@@ -648,8 +649,9 @@ class ToolSafetyTest {
         assertEquals("refused before its key is hashed", before, ToolMediaRepository.keysComputed.get())
     }
 
-    // ta-daw9: the picture has no end-to-end limit (the web's <img> has none). Virtual time: the source holds the
-    // picture back past the old 60 s limit, and it still completes and shows.
+    // ta-daw9: the picture has no end-to-end limit (the web's <img> has none). Virtual time: the caller waits past
+    // the old 60 s limit, and it still completes and shows. (ta-7qtd ends only a download that gets no byte for
+    // MediaLimits.STALL_MS of real time.)
     @Test fun aPictureSlowerThanAMinuteStillLoads() = kotlinx.coroutines.test.runTest {
         val held = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()

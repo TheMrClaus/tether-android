@@ -46,4 +46,13 @@ class AnimatedPicturesTest {
         assertFalse(animated(gif(2).copyOf(40)))
         assertFalse(animated(ByteArray(0)))
     }
+
+    @Test fun aHugeCanvasIsNotPlayed() {
+        fun gif(width: Int, height: Int) = java.io.File.createTempFile("canvas", ".gif").apply {
+            deleteOnExit()
+            writeBytes("GIF89a".toByteArray() + byteArrayOf(width.toByte(), (width shr 8).toByte(), height.toByte(), (height shr 8).toByte()))
+        }
+        org.junit.Assert.assertTrue(AnimatedPictures.fitsToPlay(gif(640, 533)))
+        org.junit.Assert.assertFalse(AnimatedPictures.fitsToPlay(gif(4000, 4000)))
+    }
 }

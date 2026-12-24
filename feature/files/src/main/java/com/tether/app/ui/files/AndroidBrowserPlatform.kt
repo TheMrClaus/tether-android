@@ -74,7 +74,18 @@ class AndroidBrowserPlatform(
      * disk (no byte limit; a full disk is an I/O failure) and is decoded from there, sampled down to
      * fit the memory bounds ([BoundedImages]) rather than refused. Any failure is "could not be displayed".
      */
-    override suspend fun loadImage(files: WorkspaceFiles, entry: WorkspaceFileEntry): ImageLoad = withContext(Dispatchers.IO) {
+    override suspend fun loadImage(files: WorkspaceFiles, entry: WorkspaceFileEntry): ImageLoad {
+        var kept: File? = null
+        var delivered = false
+        try {
+            return decodeImage(files, entry) { kept = it }.also { delivered = true }
+        } finally {
+            // Cancelled after the decode, the answer is dropped on the way back: its copy goes with it.
+            if (!delivered) kept?.delete()
+        }
+    }
+
+    private suspend fun decodeImage(files: WorkspaceFiles, entry: WorkspaceFileEntry, keeping: (File) -> Unit): ImageLoad = withContext(Dispatchers.IO) {
         var scratch: File? = null
         var moving = false
         try {
@@ -84,7 +95,8 @@ class AndroidBrowserPlatform(
                 is FilesResult.Failed -> ImageLoad.Failed(FileBrowserState.IMAGE_ERROR)
                 is FilesResult.Ok -> when (val decoded = BoundedImages.decode(file)) {
                     is Decoded.Ok -> {
-                        moving = AnimatedPictures.isAnimated(file)
+                        moving = file.length() <= AnimatedPictures.MAX_PLAY_BYTES && AnimatedPictures.isAnimated(file)
+                        if (moving) keeping(file)
                         ImageLoad.Ok(decoded.bitmap.asImageBitmap(), file.takeIf { moving })
                     }
                     Decoded.Failed -> ImageLoad.Failed(FileBrowserState.IMAGE_ERROR)

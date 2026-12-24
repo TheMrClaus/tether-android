@@ -35,6 +35,16 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/**
+ * ta-7qtd: a full-screen viewer counts itself in [count] while it is up; a picture not inside it
+ * ([LocalAbovePictureCover] false) stops moving behind it.
+ */
+object PictureCover {
+    var count by mutableIntStateOf(0)
+}
+
+val LocalAbovePictureCover = staticCompositionLocalOf { false }
+
 /** Opens [file] as a playing picture at [width] x [height] pixels, or null when it cannot. */
 fun interface MotionDecoder {
     suspend fun decode(file: File, width: Int, height: Int): Drawable?
@@ -43,6 +53,7 @@ fun interface MotionDecoder {
 /** The platform's `AnimatedImageDrawable`: it reads frames as it goes and loops as the file says. */
 private val PlatformMotionDecoder = MotionDecoder { file, width, height ->
     withContext(Dispatchers.IO) {
+        if (!AnimatedPictures.fitsToPlay(file)) return@withContext null
         try {
             ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) { decoder, _, _ ->
                 decoder.setTargetSize(width, height)
@@ -83,6 +94,7 @@ fun MovingImage(
     var onScreen by remember { mutableStateOf(false) }
     var drawable by remember(motion, poster) { mutableStateOf<Drawable?>(null) }
     val owner = LocalLifecycleOwner.current
+    val covered = !LocalAbovePictureCover.current && PictureCover.count > 0
     LaunchedEffect(motion, poster, onScreen) {
         if (onScreen && drawable == null) drawable = decoder.decode(motion, poster.width, poster.height)
     }
@@ -101,10 +113,10 @@ fun MovingImage(
         onDispose { painter.detach() }
     }
     // A lifecycle observer, not composed state: recomposition pauses once the app stops.
-    DisposableEffect(current, onScreen, owner) {
+    DisposableEffect(current, onScreen, covered, owner) {
         val animation = current as? Animatable
         val observer = LifecycleEventObserver { _, _ ->
-            if (onScreen && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) animation?.start() else animation?.stop()
+            if (onScreen && !covered && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) animation?.start() else animation?.stop()
         }
         owner.lifecycle.addObserver(observer) // replays the current state at once
         onDispose {

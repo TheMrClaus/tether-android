@@ -70,6 +70,7 @@ class HttpPublicImages(
         if (!response.isSuccessful) return ToolMediaResult.Failed(response.code)
         val declared = response.header("Content-Length")?.toLongOrNull()
         if (declared != null && declared > maxBytes) return ToolMediaResult.TooLarge
+        if (declared != null) (sink as? DeclaredLengthSink)?.declaredLength(declared)
         val input = response.body.byteStream()
         val chunk = ByteArray(COPY_CHUNK)
         var total = 0L

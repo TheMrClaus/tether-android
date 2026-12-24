@@ -261,6 +261,31 @@ class ProseImagesTest {
         rule.onAllNodesWithTag("md-image").assertCountEquals(0)
     }
 
+    @Test fun aTapOnAPictureThatFailedTriesAgain() {
+        var tries = 0
+        val loader = object : ToolMediaLoader by ToolFixtures.FakeLoader() {
+            override suspend fun prose(item: ToolMediaItem, progress: kotlinx.coroutines.flow.MutableStateFlow<MediaProgress?>): MediaImage =
+                if (++tries == 1) MediaImage.Stalled else MediaImage.Ok(ToolFixtures.checker(40, 20))
+        }
+        show("![the shot](/tmp/a.png)", loader)
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image-missing")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("the shot (stopped loading, tap to try again)").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, tries)
+    }
+
+    @Test fun theWaitingBoxSaysHowFarTheDownloadIs() {
+        val loader = object : ToolMediaLoader by ToolFixtures.FakeLoader() {
+            override suspend fun prose(item: ToolMediaItem, progress: kotlinx.coroutines.flow.MutableStateFlow<MediaProgress?>): MediaImage {
+                progress.value = MediaProgress(started = true, received = 2_100_000, total = 7_150_620)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        show("![the shot](/tmp/a.png)", loader)
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Loading picture: 2.1 MB of 7.2 MB").assertExists()
+    }
+
     @Test fun anUnsafeTargetLoadsNothingAndShowsItsAlt() {
         val loader = ToolFixtures.FakeLoader()
         show("![just text](javascript:alert(1)) and ![](data:x)", loader)

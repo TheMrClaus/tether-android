@@ -311,6 +311,7 @@ class FileBrowserState(
         destPicker = null
         pendingShare?.let(platform::discardShare)
         pendingShare = null
+        dropMotion()
         platform.discardUnclaimedShares()
         platform.sweep(SweepMode.Expired)
     }
@@ -396,7 +397,7 @@ class FileBrowserState(
         text = null
         notUtf8 = false
         image = null
-        imageMotion = null
+        dropMotion()
         svg = null
         previewError = ""
         val kind = FileKinds.previewKind(entry)
@@ -440,7 +441,10 @@ class FileBrowserState(
                 }
             } else {
                 val result = platform.loadImage(files, entry)
-                if (previewJob !== self) return@launchLatest
+                if (previewJob !== self) {
+                    (result as? ImageLoad.Ok)?.motion?.delete()
+                    return@launchLatest
+                }
                 when (result) {
                     is ImageLoad.Ok -> {
                         image = result.image
@@ -452,6 +456,12 @@ class FileBrowserState(
             }
             previewLoading = false
         }
+    }
+
+    /** ta-7qtd: a moving picture's copy goes with the picture that played from it. */
+    private fun dropMotion() {
+        imageMotion?.delete()
+        imageMotion = null
     }
 
     /** The SVG [shown] could not be drawn (memory, a hostile file): the web's <img onError> copy, if it is still the one on screen. */

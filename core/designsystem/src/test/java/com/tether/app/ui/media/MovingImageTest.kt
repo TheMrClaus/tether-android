@@ -106,6 +106,20 @@ class MovingImageTest {
         assertTrue(movie.running)
     }
 
+    @Test fun itStopsBehindAFullScreenViewer() {
+        show(File("movie.gif"))
+        scrollTo(380)
+        try {
+            rule.runOnUiThread { PictureCover.count++ }
+            rule.waitForIdle()
+            assertFalse(movie.running)
+        } finally {
+            rule.runOnUiThread { PictureCover.count = 0 }
+        }
+        rule.waitForIdle()
+        assertTrue(movie.running)
+    }
+
     @Test fun aStillPictureOpensNothing() {
         show(null)
         scrollTo(380)

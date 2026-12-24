@@ -204,12 +204,18 @@ class FileViewerState(
         editor = null
         request = null
         image = null
-        imageMotion = null
+        dropMotion()
         svg = null
         imageFailed = false
         copied = false
         notice = ""
         probe = ViewerProbe.Loading
+    }
+
+    /** ta-7qtd: a moving picture's copy goes with the picture that played from it. */
+    private fun dropMotion() {
+        imageMotion?.delete()
+        imageMotion = null
     }
 
     /** Try again (network) and the re-read after the editor closes. */
@@ -220,7 +226,7 @@ class FileViewerState(
         job?.cancel()
         probe = ViewerProbe.Loading
         image = null
-        imageMotion = null
+        dropMotion()
         svg = null
         imageFailed = false
         val wantsText = kind == ViewerKind.Text
@@ -262,6 +268,8 @@ class FileViewerState(
                 is ImageLoad.Ok -> if (request == req) {
                     image = r.image
                     imageMotion = r.motion
+                } else {
+                    r.motion?.delete()
                 }
                 is ImageLoad.Failed -> if (request == req) imageFailed = true
             }
