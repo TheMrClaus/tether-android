@@ -1398,7 +1398,7 @@ fun Composer(
                         },
                         settingsKey = if (liveControls != null && !wideRow) {
                             { mod ->
-                                val hasOther = liveControls.effort != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || liveControls.askFirst != null || handlers.openProviderControls != null
+                                val hasOther = liveControls.effort != null || liveControls.effortNoneHint != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || liveControls.askFirst != null || handlers.openProviderControls != null
                                 SessionSettingsTrigger(
                                     label = liveControls.model?.label?.ifEmpty { null } ?: "Select model",
                                     provider = session!!.provider,

@@ -330,6 +330,21 @@ class SessionControlsPhoneBehaviourTest {
         rule.onAllNodesWithText("Turn on", substring = true).assertCountEquals(0)
     }
 
+    /** tth-r5zv / #306: the Effort row stays for a Claude model known to have none, and a tap on it does nothing. */
+    @Test
+    fun aModelWithNoEffortSettingKeepsTheRowWithItsReason() {
+        h.controls = SessionControlFixtures.claudeControls.copy(
+            models = listOf(com.tether.app.protocol.SessionModelOption("claude-haiku-5", "Haiku", supportsEffort = false)),
+            defaultModel = "claude-haiku-5",
+        )
+        h.show()
+        h.click("session-settings-trigger")
+        rule.onNodeWithContentDescription("Effort: This model has no effort setting").assertExists().assertIsNotEnabled()
+        h.click("sheet-row-Effort")
+        rule.onNodeWithTag("sheet-row-Effort").assertExists()
+        assertTrue("sent ${h.recorder.sent}", h.recorder.sent.isEmpty())
+    }
+
     @Test
     fun effortAndFastSendTheirChoice() {
         h.show()

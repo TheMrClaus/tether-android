@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.tree.JsArr
+import com.tether.app.protocol.helpers.DraftForm
 import com.tether.app.protocol.ModelVariantOption
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.SessionModelOption
@@ -132,6 +134,8 @@ data class ComposerControls(
     val hint: String,
     /** Round 2 (M1): the stored mode / approval policy is one this app does not know. */
     val unknownMode: Boolean = false,
+    /** #292 / #306: the Claude model in force is KNOWN to have no effort setting: the unavailable pill with this hint, no [effort]. */
+    val effortNoneHint: String? = null,
 )
 
 object ComposerControlsModel {
@@ -297,6 +301,7 @@ object ComposerControlsModel {
         var effort: SelectControl? = null
         var mode: SelectControl? = null
         var currentEffortLabel = ""
+        var effortNoneHint: String? = null
         if (codexV2) {
             val snap = codex?.snapshot
             fun placeholder(status: String?) = listOf(
@@ -343,6 +348,23 @@ object ComposerControlsModel {
                         options = if (effortValue.isNotEmpty()) rows else listOf(ControlOption("", "Default", "The model's default reasoning effort")) + rows,
                     )
                     currentEffortLabel = effort.current?.label ?: ""
+                } else {
+                    // chat-view.tsx effortState (tth-r5zv): without levels, the composer's #292 rule decides: a Claude model known to
+                    // have none shows the unavailable pill, one with no signal keeps Default (and the level in force), others show nothing.
+                    val state = DraftForm.draftEffortState(provider, JsArr.of(listOfNotNull(active?.toDraftRow())), active?.value.orEmpty())
+                    if (state == DraftForm.EffortState.None) {
+                        effortNoneHint = DraftForm.EFFORT_NONE_HINT
+                    } else if (state == DraftForm.EffortState.Gap) {
+                        val rows = DraftForm.draftEffortOptions(state, session.reasoningEffort.orEmpty()).map {
+                            if (it.value.isEmpty()) {
+                                ControlOption("", it.label, "The model's default reasoning effort")
+                            } else {
+                                ControlOption(it.value, LabelText.label(it.label).ifEmpty { LabelText.visibleValue(it.value) })
+                            }
+                        }
+                        effort = SelectControl(value = effortValue, options = rows)
+                        currentEffortLabel = effort.current?.label ?: ""
+                    }
                 }
             }
             if (modeProviders) {
@@ -386,6 +408,7 @@ object ComposerControlsModel {
             },
             hint = hint,
             unknownMode = unknown != null,
+            effortNoneHint = if (live) effortNoneHint else null,
         )
     }
 

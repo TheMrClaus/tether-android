@@ -180,7 +180,8 @@ object SessionControlsGuard {
                 if (provider !in EFFORT_PROVIDERS) return ControlResult.NotOffered
                 if (control.value.isEmpty()) return null
                 val variants = ComposerControlsModel.activeModel(session, controls)?.variants.orEmpty()
-                if (variants.any { it.value == control.value }) null else ControlResult.NotOffered
+                // tth-r5zv: a row without levels still offers the level in force (chat-view.tsx effortOptions).
+                if (variants.any { it.value == control.value } || offered.effort?.options.orEmpty().any { it.value == control.value }) null else ControlResult.NotOffered
             }
             is SessionControl.FastMode ->
                 if (provider == "claude" && ComposerControlsModel.activeModel(session, controls)?.supportsFastMode == true) null else ControlResult.NotOffered

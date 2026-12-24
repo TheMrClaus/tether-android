@@ -3,7 +3,9 @@ package com.tether.app.ui.scheduled
 import com.tether.app.protocol.OrNull
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.client.ScheduledAction
+import com.tether.app.client.toDraftEntry
 import com.tether.app.protocol.ScheduledActionInput
+import com.tether.app.protocol.helpers.DraftForm
 import com.tether.app.protocol.helpers.DeepseekPeak
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsStr
@@ -156,7 +158,7 @@ object ScheduledRules {
         providerKey = entry?.key ?: "",
         provider = if (entry == null || entry.provider == "gemini") "claude" else entry.provider,
         profileId = entry?.profileId,
-        model = entry?.defaultModel?.takeIf { it.isNotEmpty() },
+        model = DraftForm.scheduleDefaultModel(entry?.toDraftEntry()),
         cron = DEFAULT_CRON,
         timeZone = zone.id,
     )
@@ -199,7 +201,7 @@ object ScheduledRules {
             providerKey = key,
             provider = entry.provider,
             profileId = entry.profileId,
-            model = entry.defaultModel?.takeIf { it.isNotEmpty() },
+            model = DraftForm.scheduleDefaultModel(entry.toDraftEntry()),
             reasoningEffort = null,
             permissionMode = if (entry.provider != form.provider) null else form.permissionMode,
         )
@@ -227,7 +229,15 @@ object ScheduledRules {
     const val RUN_LIMIT_MIN_MESSAGE = "Value must be greater than or equal to 1."
 
     /** scheduled-actions-view.tsx:280-319 `submit` (after the browser's constraint check). */
-    fun submit(form: ScheduleForm, mode: CadenceMode, onceValue: String, now: Long, zone: ZoneId): SubmitResult {
+    fun submit(
+        form: ScheduleForm,
+        mode: CadenceMode,
+        onceValue: String,
+        now: Long,
+        zone: ZoneId,
+        /** The schedule's OWN catalog entry (`entries.find(key == providerKey)`); null when it is gone, and the effort is then kept. */
+        entry: ProviderCatalogEntry? = null,
+    ): SubmitResult {
         if (mode != CadenceMode.Once && form.maxRuns != null && form.maxRuns < 1) return SubmitResult.Error(RUN_LIMIT_MIN_MESSAGE)
         if (form.name.trim().isEmpty() || form.prompt.trim().isEmpty() || form.cwd.trim().isEmpty()) {
             return SubmitResult.Error("Name, prompt, and workspace are required.")
@@ -245,7 +255,7 @@ object ScheduledRules {
                 provider = form.provider,
                 profileId = form.profileId,
                 model = form.model,
-                reasoningEffort = form.reasoningEffort,
+                reasoningEffort = DraftForm.scheduleEffortToSave(form.provider, entry?.toDraftEntry()?.get("models"), form.model, form.reasoningEffort),
                 permissionMode = form.permissionMode,
                 sandboxPolicy = form.sandboxPolicy,
                 useWorktree = form.useWorktree,
