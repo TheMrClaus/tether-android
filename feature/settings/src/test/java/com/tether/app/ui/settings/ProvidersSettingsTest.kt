@@ -13,11 +13,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -25,11 +29,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import com.tether.app.client.ClaudeLoginLink
 import com.tether.app.client.EngineCard
+import com.tether.app.client.ProviderCliAccountStatus
 import com.tether.app.client.ProviderCliActionAck
 import com.tether.app.client.ProviderCliJson
 import com.tether.app.client.ProviderCliLoginState
@@ -70,8 +76,10 @@ private fun overviewOf(extra: String = "", accounts: String = "", installed: Boo
         ).jsonObject,
     )!!
 
-private fun account(imported: Boolean = false) =
-    """{"id":"work","label":"Work","authKind":"oauth","managed":true,"imported":$imported,"loggedIn":true}"""
+private fun account(imported: Boolean = false, folder: String = "") =
+    """{"id":"work","label":"Work","authKind":"oauth","managed":true,"imported":$imported,"loggedIn":true,"configDir":"$folder"}"""
+
+private val ACK = SecurityResult.Ok(ProviderCliActionAck(true, null), ORIGIN, null)
 
 private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : ProviderCliSource by ProviderCliSource.Unavailable {
     var start = ProviderCliLoginState(true, "awaiting-code", null, null, null, null)
@@ -90,8 +98,18 @@ private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : Provide
         SecurityResult.Ok(poll, ORIGIN, null)
     var logouts = 0
     var hangAdd = false
-    override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> =
-        SecurityResult.Ok(ProviderCliActionAck(true, null), ORIGIN, null).also { logouts++ }
+    var logout: SecurityResult<ProviderCliActionAck> = ACK
+    var removes = 0
+    var remove: SecurityResult<ProviderCliActionAck> = ACK
+    var hangRemove = false
+    var statuses = 0
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String) = logout.also { logouts++ }
+    override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
+        removes++
+        return if (hangRemove) awaitCancellation() else remove
+    }
+    override suspend fun accountStatus(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliAccountStatus> =
+        SecurityResult.Ok(ProviderCliAccountStatus(true, true, null, null, null, null), ORIGIN, null).also { statuses++ }
     override suspend fun addAccount(
         origin: String, provider: String, label: String, authKind: String, apiKey: String?, apiKeyEnvVar: String?, subProvider: String?,
     ) = if (hangAdd) awaitCancellation() else ProviderCliSource.Unavailable.addAccount(origin, provider, label, authKind, apiKey, apiKeyEnvVar, subProvider)
@@ -150,6 +168,50 @@ class ProvidersLoginControllerTest {
         advanceTimeBy(60_000)
         runCurrent()
         assertEquals(1, source.reads)
+    }
+
+    /** Web a5258c3b `runAccountAction`: the server's sentence, else its status, else that it did not answer. */
+    @Test fun aFailedSignOutSaysTheWebsWordsAndReloadsNothing() = runTest {
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        c.load()
+        runCurrent()
+        val owner = SecurityResult.OwnerSignInNeeded(ORIGIN).also { it.message = "This needs an owner sign-in here." }
+        mapOf(
+            SecurityResult.Refused(409, "In use.", ORIGIN) to "In use.",
+            SecurityResult.Refused(500, "", ORIGIN) to "(500)",
+            owner to "This needs an owner sign-in here.",
+            SecurityResult.SignedOut(ORIGIN) to "(401)",
+            SecurityResult.Unavailable(502, ORIGIN) to "(502)",
+            SecurityResult.Unavailable(null, ORIGIN) to "The server did not answer.",
+            SecurityResult.Ok(ProviderCliActionAck(false, "Not that one."), ORIGIN, null) to "Not that one.",
+        ).forEach { (answer, words) ->
+            source.logout = answer
+            c.logoutAccount("codex", "work")
+            runCurrent()
+            assertEquals("Could not sign out. $words", c.rowErrors["codex:work"])
+        }
+        assertEquals("the overview was read again", 1, source.reads)
+        assertEquals("the account was checked", 0, source.statuses)
+        assertEquals(null, c.error)
+        assertEquals(null, c.accountError)
+        source.logout = ACK
+        c.logoutAccount("codex", "work")
+        runCurrent()
+        assertEquals(2, source.reads)
+        assertEquals(1, source.statuses)
+    }
+
+    @Test fun theNextTryClearsTheRowsErrorBeforeItIsAnswered() = runTest {
+        val c = ProviderCliController(source, ORIGIN, backgroundScope)
+        source.remove = SecurityResult.Refused(409, "In use.", ORIGIN)
+        c.removeAccount("codex", "work")
+        runCurrent()
+        assertEquals("Could not remove the account. In use.", c.rowErrors["codex:work"])
+        assertEquals(0, source.reads)
+        source.hangRemove = true
+        c.removeAccount("codex", "work")
+        runCurrent()
+        assertEquals(null, c.rowErrors["codex:work"])
     }
 
     @Test fun aRefusedStartStaysOnScreen() = runTest {
@@ -231,6 +293,10 @@ class ProvidersSettingsSectionTest {
         show(source, provider = null)
         assertEquals(1, count(ProviderCliTags.Retry))
         assertEquals(0, countText("detected"))
+        source.answer = SecurityResult.Unavailable(500, ORIGIN)
+        tag(ProviderCliTags.Retry).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("the web's line names the status", 1, countText("Could not load providers (500)."))
         source.answer = SecurityResult.Ok(overviewOf(), ORIGIN, null)
         tag(ProviderCliTags.Retry).performScrollTo().performClick()
         rule.waitForIdle()
@@ -328,6 +394,91 @@ class ProvidersSettingsSectionTest {
         rule.waitForIdle()
         assertEquals(1, source.logouts)
         assertEquals(0, count(ProviderCliTags.ConfirmSignOut))
+    }
+
+    @Test fun removeAsksFirstAndNamesTheAccountAndItsFolder() {
+        val source = ok(overviewOf(accounts = account(folder = "/srv/work")))
+        show(source)
+        val words = "Remove Work (Codex CLI), folder /srv/work? Its stored login is deleted."
+        fun press() { tag(ProviderCliTags.remove("work")).performScrollTo().performClick(); rule.waitForIdle() }
+        press()
+        assertEquals("sent before Confirm", 0, source.removes)
+        assertEquals(1, countText(words))
+        press()
+        assertEquals("the key again closes it", 0, countText(words))
+        press()
+        key("Cancel").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0, countText(words))
+        assertEquals(0, source.removes)
+        press()
+        key("Confirm removal").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, source.removes)
+        assertEquals(0, countText(words))
+    }
+
+    @Test fun oneQuestionIsOpenAtATimeAndAnotherProviderClosesIt() {
+        show(ok(ProvidersLook.overview("overview")))
+        tag(ProviderCliTags.signOut("default")).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, count(ProviderCliTags.ConfirmSignOut))
+        tag(ProviderCliTags.remove("work")).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0, count(ProviderCliTags.ConfirmSignOut))
+        assertEquals(1, count(ProviderCliTags.ConfirmRemove))
+        open("antigravity")
+        open("codex")
+        assertEquals(0, count(ProviderCliTags.ConfirmRemove))
+    }
+
+    private fun open(provider: String) {
+        rule.runOnUiThread { selected = provider }
+        rule.waitForIdle()
+    }
+
+    @Test fun aRefusedRemovalIsAnnouncedOnItsRowAndGoesWithTheProvider() {
+        val source = ok(ProvidersLook.overview("overview"))
+        source.remove = SecurityResult.Refused(409, "In use \u202E by a session.", ORIGIN)
+        val c = show(source)
+        val error = ProviderCliTags.rowError("work")
+        tag(ProviderCliTags.remove("work")).performScrollTo().performClick()
+        rule.waitForIdle()
+        tag(ProviderCliTags.ConfirmRemove).performScrollTo().performClick()
+        rule.waitForIdle()
+        val node = tag(error).fetchSemanticsNode()
+        val text = node.config[SemanticsProperties.Text].joinToString("") { it.text }
+        assertTrue(text, text.startsWith("Could not remove the account. In use") && text.endsWith("by a session."))
+        assertFalse("raw server text", text.contains('\u202E'))
+        assertTrue("not announced", node.config.contains(SemanticsProperties.LiveRegion))
+        assertEquals("also elsewhere", 1, countText("Could not remove the account."))
+        assertEquals(0, count(ProviderCliTags.AccountError))
+        assertEquals(0, count(ProviderCliTags.rowError("default")))
+        // Under its own account, above the next one.
+        assertTrue(tag(error).getBoundsInRoot().top >= tag(ProviderCliTags.remove("work")).getBoundsInRoot().bottom)
+        assertTrue(tag(error).getBoundsInRoot().bottom <= tag(ProviderCliTags.remove("ci")).getBoundsInRoot().top)
+        rule.runOnUiThread { c.load() }
+        rule.waitForIdle()
+        assertEquals("the overview poll dropped it", 1, count(error))
+        open("antigravity")
+        open("codex")
+        assertEquals(0, count(error))
+    }
+
+    /** Verifier plant B6: a typed key can be neither copied nor cut (a password field's own rule, [NoCopyScope]). */
+    @Test @Config(shadows = [DeviceKeyCharacterMap::class]) fun theTypedKeyCannotBeCopiedOrCut() {
+        val c = show(ok(overviewOf()))
+        typeKey()
+        val field = rule.onNode(hasContentDescription("API key") and androidx.compose.ui.test.hasSetTextAction())
+        field.performClick()
+        rule.waitForIdle()
+        NoCopyProbe.seed()
+        for (keys in ClipKeys.entries) {
+            field.selectAllAndPress(keys)
+            rule.waitForIdle()
+            assertEquals("$keys reached the clipboard", NoCopyProbe.MARKER, NoCopyProbe.clip())
+            assertEquals("$keys deleted the key", "sk-secret", c.formFor(c.overview!!.providers.single()).apiKey)
+        }
     }
 
     @Test fun aGeminiWithoutAProfileNeedsSetup() {
@@ -452,6 +603,59 @@ class ProvidersSettingsSectionTest {
     }
 }
 
+/** look52 B-1: a field that is typed in carries the accent ring the web's fields carry (providers-settings.module.css:79). */
+@RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h1600dp-xhdpi")
+class ProvidersFocusRingTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private var accent = androidx.compose.ui.graphics.Color.Unspecified
+    private var selected by mutableStateOf<String?>(null)
+    private lateinit var controller: ProviderCliController
+    private lateinit var focus: androidx.compose.ui.focus.FocusManager
+
+    private fun accentPixels(): Int {
+        val px = rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toPixelMap()
+        val want = accent.toArgb()
+        return (0 until px.width).sumOf { x -> (0 until px.height).count { y -> px[x, y].toArgb() == want } }
+    }
+
+    private fun assertRing(name: String) {
+        val field = rule.onNode(hasContentDescription(name) and androidx.compose.ui.test.hasSetTextAction())
+        val before = accentPixels()
+        field.performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        val size = field.fetchSemanticsNode().size
+        // Two pixels a dp, a 2dp line: more than one pixel for each of the field's own outline; the cursor alone is far less.
+        val more = accentPixels() - before
+        assertTrue("$name: $more accent pixels more", more > 2 * (size.width + size.height))
+        rule.runOnUiThread { focus.clearFocus(force = true) }
+        rule.waitForIdle()
+    }
+
+    @Test fun theSearchAndTheTextFieldsShowTheirFocus() {
+        controller = controllerFor(ok(overviewOf()))
+        rule.setContent {
+            TetherTheme(ThemeMode.Light, VisualStyle.LiquidGlass) {
+                focus = androidx.compose.ui.platform.LocalFocusManager.current
+                accent = com.tether.app.ui.theme.LocalTetherTokens.current.accent
+                Column {
+                    ProvidersSettingsSection(ProviderCliBinding(controller, serverProtocol = 194), selected, {}, {}, {}, ServerSettingsBinding.None, ClaudeAccountsBinding.None, narrow = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertRing("Search providers")
+        rule.runOnUiThread {
+            selected = "codex"
+            controller.formFor(controller.overview!!.providers.single()).run { adding = true; authKind = "api-key" }
+        }
+        rule.waitForIdle()
+        assertRing("Account name")
+        assertRing("API key")
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1024dp-h768dp-mdpi")
 class ProvidersSettingsFrameTest {
@@ -540,6 +744,47 @@ class ProvidersSettingsFrameTest {
         assertEquals(1, compose.onAllNodes(hasContentDescription("Back to Providers"), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("Codex CLI"), useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
     }
+
+    /** The pane that scrolls [tag], and how far it is scrolled. */
+    private fun scrolled(tag: String) = compose.onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasTestTag(tag)),
+    )
+    private fun offset(tag: String) = scrolled(tag).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+    private fun scrollDown(tag: String) {
+        scrolled(tag).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 120f) }
+        compose.waitForIdle()
+        assertTrue("the pane does not scroll", offset(tag) > 0f)
+    }
+    private fun assertTitleFocused(title: String) =
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText(title)).assertExists()
+
+    /**
+     * P3 2: opening a provider and going back both start at the top with the page's title focused. Claude is the entity the list
+     * already names, so only the drill-in itself changes here.
+     */
+    @Test @Config(qualifiers = "w400dp-h400dp-mdpi") fun openingAProviderAndGoingBackStartAtTheTopOnTheTitle() {
+        val source = ok(ProvidersLook.overview("overview"))
+        show(source, "claude", FakeAccounts().binding(), RuntimeDeskRoute(RuntimeDeskDestinations.Engines, "claude", RuntimeDeskLevel.Entities))
+        scrollDown(ProviderCliTags.List)
+        compose.onNodeWithTag(ProviderCliTags.row("claude")).performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        assertTrue("the list is not scrolled", offset(ProviderCliTags.List) > 0f)
+        compose.onNodeWithTag(ProviderCliTags.row("claude")).performClick()
+        compose.waitForIdle()
+        assertEquals(0f, offset(ProviderCliTags.detail("claude")))
+        assertTitleFocused(source.title("claude"))
+        // Under the page's own "Accounts" heading, not a second one.
+        assertEquals(1, count(ClaudeAccountsTags.Section))
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText(ClaudeAccountsPresentation.TITLE)).fetchSemanticsNodes().size)
+        scrollDown(ProviderCliTags.detail("claude"))
+        compose.onNode(hasContentDescription("Back to Providers")).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(hasContentDescription("Back to Providers")).performClick()
+        compose.waitForIdle()
+        assertEquals(0f, offset(ProviderCliTags.List))
+        assertTitleFocused("Providers")
+    }
+
+    private fun FakeCli.title(id: String) = (answer as SecurityResult.Ok).value.providers.first { it.id == id }.label
 
     @Test fun claudeAccountsAreReadByOneController() {
         val accounts = FakeAccounts()

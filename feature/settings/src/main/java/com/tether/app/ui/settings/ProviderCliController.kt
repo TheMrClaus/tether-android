@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tether.app.client.ProviderCliAccountStatus
+import com.tether.app.client.ProviderCliActionAck
 import com.tether.app.client.ProviderCliEntry
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
@@ -34,6 +35,7 @@ internal fun accountSignInSafe(imported: Boolean, serverProtocol: Int?): Boolean
     !imported || (serverProtocol != null && serverProtocol >= IMPORTED_SIGN_IN_PROTOCOL)
 
 private const val IMPORTED_SIGN_IN_PROTOCOL = 194
+private const val NO_ANSWER = "The server did not answer."
 internal const val LOGIN_GONE = "Sign-in is no longer running."
 
 internal fun loginActive(status: String?): Boolean =
@@ -49,6 +51,11 @@ data class ProviderCliBinding(
     companion object {
         val None = ProviderCliBinding(null)
     }
+}
+
+/** An account action that is asked about before anything is sent (web providers-settings.tsx a5258c3b `confirming`). */
+data class ProviderCliConfirm(val accountId: String, val action: Action) {
+    enum class Action { SignOut, Remove }
 }
 
 /**
@@ -67,8 +74,19 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     var runtimeExpanded by mutableStateOf(false)
     var editingKeyAccountId by mutableStateOf<String?>(null)
     var editingKey by mutableStateOf("")
-    /** The account whose sign-out is being asked about. */
-    var confirmSignOut by mutableStateOf<String?>(null)
+    /** The one sign-out or removal being asked about. */
+    var confirming by mutableStateOf<ProviderCliConfirm?>(null)
+        private set
+
+    /** Asks about [accountId]; the same key again closes the question, another one replaces it. */
+    fun toggleConfirm(accountId: String, action: ProviderCliConfirm.Action) {
+        val asked = ProviderCliConfirm(accountId, action)
+        confirming = if (confirming == asked) null else asked
+    }
+
+    fun closeConfirm() {
+        confirming = null
+    }
     val codes = mutableStateMapOf<String, String>()
 }
 
@@ -122,6 +140,9 @@ class ProviderCliController(
     val checkingAccountStatus = mutableStateMapOf<String, Boolean>()
     val logins = mutableStateMapOf<String, ProviderCliLoginState>()
 
+    /** A refused or unanswered sign-out or removal, by `provider:account`; the server's text is raw. */
+    val rowErrors = mutableStateMapOf<String, String>()
+
     /** The server has no providers API (404): Settings shows the earlier Engines layout instead. */
     var unsupported: Boolean by mutableStateOf(false)
         private set
@@ -140,11 +161,13 @@ class ProviderCliController(
     ).also {
         openForm = it
         accountError = null
+        rowErrors.clear()
     }
 
     fun resetForm() {
         openForm = null
         accountError = null
+        rowErrors.clear()
     }
 
     fun load(forceRefresh: Boolean = false) {
@@ -166,7 +189,8 @@ class ProviderCliController(
             }
             else -> {
                 if (isAbsent(res)) unsupported = true
-                error = errorText(res, "Could not load providers.")
+                val code = (res as? SecurityResult.Unavailable)?.code ?: (res as? SecurityResult.Refused)?.code
+                error = if (code != null) "Could not load providers ($code)." else errorText(res, "Could not load providers.")
             }
         }
         loading = false
@@ -318,17 +342,28 @@ class ProviderCliController(
     fun removeAccount(provider: String, accountId: String) {
         val target = origin ?: return
         accountBusy = true
-        accountError = null
         scope.launch {
-            when (val res = source.removeAccount(target, provider, accountId)) {
-                is SecurityResult.Ok -> {
-                    if (!res.value.ok) accountError = res.value.message ?: "Could not remove account."
-                    reload()
-                }
-                else -> accountError = errorText(res, "Could not remove account.")
-            }
+            if (accountAction("$provider:$accountId", "Could not remove the account.") { source.removeAccount(target, provider, accountId) }) reload()
             accountBusy = false
         }
+    }
+
+    /** A sign-out or removal; a refusal or a lost request is kept on the account's row (web `runAccountAction`). */
+    private suspend fun accountAction(key: String, failure: String, send: suspend () -> SecurityResult<ProviderCliActionAck>): Boolean {
+        rowErrors.remove(key)
+        val res = send()
+        if (res is SecurityResult.Ok && res.value.ok) return true
+        val reason = when (res) {
+            is SecurityResult.Ok -> res.value.message ?: "(200)"
+            is SecurityResult.Refused -> res.message.ifBlank { "(${res.code})" }
+            is SecurityResult.OwnerSignInNeeded -> res.message.ifBlank { "(403)" }
+            // No origin: the app holds no sign-in, so nothing was sent.
+            is SecurityResult.SignedOut -> if (res.origin != null) "(401)" else errorText(res, "")
+            is SecurityResult.Unavailable -> res.code?.let { "($it)" } ?: NO_ANSWER
+            else -> NO_ANSWER
+        }
+        rowErrors[key] = "$failure $reason"
+        return false
     }
 
     fun checkAccountStatus(provider: String, accountId: String) {
@@ -412,7 +447,7 @@ class ProviderCliController(
     fun logoutAccount(provider: String, accountId: String) {
         val target = origin ?: return
         scope.launch {
-            source.logoutAccount(target, provider, accountId)
+            if (!accountAction("$provider:$accountId", "Could not sign out.") { source.logoutAccount(target, provider, accountId) }) return@launch
             load(false)
             checkAccountStatus(provider, accountId)
         }

@@ -2,13 +2,17 @@ package com.tether.app.ui.settings
 
 import com.tether.app.ui.theme.mode
 import com.tether.app.ui.prefs.PreferenceKeys
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.client.ProviderCliAccountStatus
+import com.tether.app.client.ProviderCliActionAck
 import com.tether.app.client.ProviderCliJson
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
@@ -47,6 +51,8 @@ object ProvidersLook {
     )
 
     class Source(private val answer: SecurityResult<ProviderCliOverview>) : ProviderCliSource by ProviderCliSource.Unavailable {
+        override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> =
+            SecurityResult.Refused(409, "Work is used by a running session. End it, then try again.", ServerFixtures.ORIGIN)
         override suspend fun overview(origin: String, forceRefresh: Boolean) = answer
         override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> =
             SecurityResult.Ok(ProviderCliJson.loginState(json("login")), ServerFixtures.ORIGIN, null)
@@ -64,11 +70,16 @@ enum class ProvidersShot(
     val act: ComposeContentTestRule.(ProviderCliController) -> Unit = {},
 ) {
     List("providers-list"),
-    SearchNone("providers-search-none", act = { it.query = "zzz" }),
+    SearchNone("providers-search-none", act = {
+        onNode(hasContentDescription("Search providers")).performSemanticsAction(SemanticsActions.RequestFocus)
+        it.query = "zzz"
+    }),
     Codex("providers-detail-accounts", "codex"),
     Claude("providers-detail-claude", "claude"),
     Gemini("providers-detail-needs-setup", "gemini"),
     SignOut("providers-sign-out", "codex", act = { onNodeWithTag(ProviderCliTags.signOut("default")).performClick() }),
+    Remove("providers-remove", "codex", act = { onNodeWithTag(ProviderCliTags.remove("work")).performClick() }),
+    RowError("providers-row-error", "codex", act = { c -> runOnUiThread { c.removeAccount("codex", "work") } }),
     Login("providers-sign-in", "codex", act = { c -> runOnUiThread { c.startLogin("codex", "work", null) } }),
     AddForm("providers-add-account", "codex", act = { c ->
         onNodeWithTag(ProviderCliTags.addAccount("codex")).performClick()
@@ -142,6 +153,19 @@ class ProvidersTabletScreenshotTest(private val shot: ProvidersShot, private val
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun params(): List<Array<Any>> = ProvidersShot.entries.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+    }
+}
+
+/** Classic on a phone, dark: the removal question and a row's error. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w390dp-h1420dp-xhdpi")
+class ProvidersClassicAccountScreenshotTest(private val shot: ProvidersShot) : SettingsShotBase() {
+    @Test fun classic() = rule.snapProviders(store, shot, TetherSkin.StudioDark, "phone", VisualStyle.Classic, "classic-${shot.id}")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = listOf(ProvidersShot.Remove, ProvidersShot.RowError).map { arrayOf<Any>(it) }
     }
 }
 

@@ -176,7 +176,8 @@ internal class ClaudeAccountsHostScope(
 
     @Composable
     fun Credentials(accountId: String? = null) {
-        ClaudeAccountsSection(controller, view, narrow, opener, accountId = accountId, includeSync = false)
+        // The Providers page has its own "Accounts" heading over this.
+        ClaudeAccountsSection(controller, view, narrow, opener, accountId = accountId, includeSync = false, heading = false)
     }
 
     @Composable
@@ -290,6 +291,7 @@ private fun ClaudeAccountsSection(
     accessDetail: Boolean = false,
     includeRemove: Boolean = true,
     sectionFollows: Boolean = false,
+    heading: Boolean = true,
 ) {
     // ta-0ssx: the web keeps Usage in the card's own section, so the card's 20 is the whole gap to the next rule. Only
     // where the card is what the section ends with: not while loading, not over a section-level line.
@@ -297,6 +299,7 @@ private fun ClaudeAccountsSection(
         view.cards.any { it.id == accountId }
     SettingsSection(
         when {
+            !heading -> ""
             accessDetail -> "Access"
             overviewOnly -> "Provider accounts"
             else -> ClaudeAccountsPresentation.TITLE

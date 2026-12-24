@@ -102,6 +102,7 @@ import com.tether.app.ui.icons.ProviderTile
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.theme.TetherTokens
 
 internal const val LOGIN_STARTING = "Starting sign-in flow…"
 
@@ -118,6 +119,7 @@ object ProviderCliTags {
     const val LinkHost = "provider-login-host"
     const val Integration = "provider-integration"
     const val ConfirmSignOut = "provider-confirm-sign-out"
+    const val ConfirmRemove = "provider-confirm-remove"
     const val InstallOutput = "provider-install-output"
     const val CheckAll = "providers-check-all"
     const val UpdateAll = "providers-update-all"
@@ -129,6 +131,8 @@ object ProviderCliTags {
     fun install(id: String) = "provider-install:$id"
     fun update(id: String) = "provider-update:$id"
     fun signOut(id: String) = "provider-sign-out:$id"
+    fun remove(id: String) = "provider-remove:$id"
+    fun rowError(id: String) = "provider-row-error:$id"
     fun addAccount(id: String) = "provider-add-account:$id"
 }
 
@@ -514,28 +518,25 @@ private fun ProviderCompactRow(
     if (showDivider) Hairline()
 }
 
-/*
- * The web's status tones. `--ok` and `--warn` are not defined in any skin there, so every skin paints the fallbacks written in
- * providers-settings.module.css (measured in all four skins): text #15803d / #b45309 over washes of #16a34a / #d97706.
- */
-private val OkText = Color(0xFF15803D)
-private val OkWash = Color(0xFF16A34A)
-private val WarnText = Color(0xFFB45309)
-private val WarnWash = Color(0xFFD97706)
+internal enum class BadgeTone { Ok, OkStrong, Warn, Muted, Running, Error }
 
-private enum class BadgeTone { Ok, OkStrong, Warn, Muted, Running, Error }
+/** What a badge or a key paints: its wash, its line and its text. */
+internal data class ToneColours(val wash: Color, val edge: Color, val text: Color)
+
+/** `.badge*` (web a5258c3b): `--run` and `--wait`, mixed as the web mixes them. */
+internal fun badgeColours(tone: BadgeTone, t: TetherTokens): ToneColours = when (tone) {
+    BadgeTone.Ok -> ToneColours(t.css.run.copy(alpha = 0.11f), t.css.run.copy(alpha = 0.28f), t.css.run)
+    BadgeTone.OkStrong -> ToneColours(t.css.runBg, t.css.run.copy(alpha = 0.40f), t.css.run)
+    BadgeTone.Warn -> ToneColours(t.css.wait.copy(alpha = 0.15f), t.css.wait.copy(alpha = 0.38f), t.css.wait)
+    BadgeTone.Muted -> ToneColours(t.graphiteRaised, t.line, t.muted)
+    BadgeTone.Running -> ToneColours(t.css.accentSoft, t.accent.copy(alpha = 0.35f), t.accent)
+    BadgeTone.Error -> ToneColours(t.danger.copy(alpha = 0.12f), t.danger.copy(alpha = 0.34f), t.danger)
+}
 
 @Composable
 private fun ProviderBadge(text: String, tone: BadgeTone, icon: ImageVector? = null, spin: Boolean = false, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
-    val (bg, edge, fg) = when (tone) {
-        BadgeTone.Ok -> Triple(OkWash.copy(alpha = 0.11f), OkWash.copy(alpha = 0.28f), OkText)
-        BadgeTone.OkStrong -> Triple(OkWash.copy(alpha = 0.18f), OkWash.copy(alpha = 0.40f), OkText)
-        BadgeTone.Warn -> Triple(WarnWash.copy(alpha = 0.15f), WarnWash.copy(alpha = 0.38f), WarnText)
-        BadgeTone.Muted -> Triple(t.graphiteRaised, t.line, t.muted)
-        BadgeTone.Running -> Triple(t.css.accentSoft, t.accent.copy(alpha = 0.35f), t.accent)
-        BadgeTone.Error -> Triple(t.danger.copy(alpha = 0.12f), t.danger.copy(alpha = 0.34f), t.danger)
-    }
+    val (bg, edge, fg) = badgeColours(tone, t)
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
@@ -579,7 +580,15 @@ private fun ProviderStatusBadge(entry: ProviderCliEntry, modifier: Modifier = Mo
     }
 }
 
-private enum class KeyTone { Plain, Primary, Warn, Danger }
+internal enum class KeyTone { Plain, Primary, Warn, Danger }
+
+/** `.compactBtn` and its tones (web a5258c3b); [lit]: pressed or under a pointer. */
+internal fun keyColours(tone: KeyTone, lit: Boolean, t: TetherTokens): ToneColours = when (tone) {
+    KeyTone.Primary -> ToneColours(if (lit) lerp(t.accent, Color.White, 0.06f) else t.accent, t.accent, t.accentInk)
+    KeyTone.Warn -> ToneColours(if (lit) t.css.waitBg else t.css.wait.copy(alpha = 0.14f), t.css.wait.copy(alpha = 0.45f), t.css.wait)
+    KeyTone.Danger -> ToneColours(if (lit) t.graphiteRaised else t.graphite, t.line, t.danger)
+    KeyTone.Plain -> ToneColours(if (lit) t.graphiteRaised else t.graphite, t.line, t.white)
+}
 
 /** `.compactBtn` and its tones: a flat 7.2dp key, 44dp on phones and 36dp from 768 (the touch area stays larger than the face). */
 @Composable
@@ -602,22 +611,7 @@ private fun ProviderKey(
     val hovered by source.collectIsHoveredAsState()
     val focused by source.collectIsFocusedAsState()
     val lit = enabled && (pressed || hovered)
-    val fg = when (tone) {
-        KeyTone.Plain -> t.white
-        KeyTone.Primary -> Color.White
-        KeyTone.Warn -> WarnText
-        KeyTone.Danger -> t.danger
-    }
-    val bg = when (tone) {
-        KeyTone.Primary -> if (lit) lerp(t.accent, Color.White, 0.06f) else t.accent
-        KeyTone.Warn -> WarnWash.copy(alpha = if (lit) 0.22f else 0.14f)
-        else -> if (lit) t.graphiteRaised else t.graphite
-    }
-    val edge = when (tone) {
-        KeyTone.Primary -> t.accent
-        KeyTone.Warn -> WarnWash.copy(alpha = 0.45f)
-        else -> t.line
-    }
+    val (bg, edge, fg) = keyColours(tone, lit, t)
     Row(
         modifier = modifier
             .focusRing(focused, shape, t.accent)
@@ -1173,7 +1167,7 @@ private fun ProviderAccountItem(
         ProviderKey(onClick = { controller.checkAccountStatus(entry.id, account.id) }, label = "Check", icon = TetherIcons.RefreshCw, spin = checking)
         if (signInSafe && liveLoggedIn == true && !apiKey) {
             ProviderKey(
-                onClick = { form.confirmSignOut = if (form.confirmSignOut == account.id) null else account.id },
+                onClick = { form.toggleConfirm(account.id, ProviderCliConfirm.Action.SignOut) },
                 label = "Sign out",
                 icon = TetherIcons.LogOut,
                 modifier = Modifier.testTag(ProviderCliTags.signOut(account.id)),
@@ -1181,26 +1175,29 @@ private fun ProviderAccountItem(
         }
         if (account.managed) {
             ProviderKey(
-                onClick = { controller.removeAccount(entry.id, account.id) },
+                onClick = { form.toggleConfirm(account.id, ProviderCliConfirm.Action.Remove) },
                 enabled = !busy,
                 tone = KeyTone.Danger,
                 label = null,
                 icon = TetherIcons.Trash2,
                 contentDescription = "Remove $name",
+                modifier = Modifier.testTag(ProviderCliTags.remove(account.id)),
             )
         }
     }
 
-    // Asked first, with the account and its folder named (web :1052-1077).
-    if (form.confirmSignOut == account.id) {
+    // Asked first, with the account and its folder named (web a5258c3b :1165-1212).
+    val asked = form.confirming?.takeIf { it.accountId == account.id }?.action
+    if (asked != null) {
+        val remove = asked == ProviderCliConfirm.Action.Remove
         AccountBand {
             Text(
                 buildAnnotatedString {
-                    append("Sign out of ")
+                    append(if (remove) "Remove " else "Sign out of ")
                     withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(name) }
                     append(" (${SafeText.line(entry.label)}), folder ")
                     withStyle(SpanStyle(fontFamily = type.mono)) { append(SafeText.line(account.configDir).ifEmpty { "the host default" }) }
-                    append("?")
+                    append(if (remove) "? Its stored login is deleted." else "?")
                 },
                 color = t.ink,
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
@@ -1208,17 +1205,26 @@ private fun ProviderAccountItem(
             KeyRow {
                 ProviderKey(
                     onClick = {
-                        form.confirmSignOut = null
-                        controller.logoutAccount(entry.id, account.id)
+                        form.closeConfirm()
+                        if (remove) controller.removeAccount(entry.id, account.id) else controller.logoutAccount(entry.id, account.id)
                     },
+                    enabled = !remove || !busy,
                     tone = KeyTone.Danger,
-                    label = "Confirm sign out",
-                    icon = TetherIcons.LogOut,
-                    modifier = Modifier.testTag(ProviderCliTags.ConfirmSignOut),
+                    label = if (remove) "Confirm removal" else "Confirm sign out",
+                    icon = if (remove) TetherIcons.Trash2 else TetherIcons.LogOut,
+                    modifier = Modifier.testTag(if (remove) ProviderCliTags.ConfirmRemove else ProviderCliTags.ConfirmSignOut),
                 )
-                ProviderKey(onClick = { form.confirmSignOut = null }, label = "Cancel")
+                ProviderKey(onClick = { form.closeConfirm() }, label = "Cancel")
             }
         }
+    }
+
+    // `.rowError`: under the account it is about.
+    controller.rowErrors[key]?.let {
+        ErrorNote(
+            SafeText.line(it),
+            Modifier.fillMaxWidth().padding(start = 14.4.dp, end = 14.4.dp, bottom = 9.6.dp).testTag(ProviderCliTags.rowError(account.id)),
+        )
     }
 
     if (form.editingKeyAccountId == account.id) {
@@ -1347,8 +1353,8 @@ private fun LoginSteps(
     }
     if (login.status == "success") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(TetherIcons.Check, contentDescription = null, tint = OkText, modifier = Modifier.size(13.dp))
-            Text("Signed in successfully.", color = OkText, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
+            Icon(TetherIcons.Check, contentDescription = null, tint = t.css.run, modifier = Modifier.size(13.dp))
+            Text("Signed in successfully.", color = t.css.run, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
         }
     }
     login.error?.let { ErrorNote(SafeText.line(it)) }
@@ -1464,8 +1470,11 @@ private fun ProviderSearchField(value: String, onValueChange: (String) -> Unit, 
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(8.dp)
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
     Row(
         modifier = modifier
+            .focusRing(focused, shape, t.accent, offset = 1.dp)
             .heightIn(min = if (compactWidth()) 44.dp else 40.dp)
             .clip(shape)
             .background(t.graphite)
@@ -1483,6 +1492,7 @@ private fun ProviderSearchField(value: String, onValueChange: (String) -> Unit, 
                 singleLine = true,
                 textStyle = settingsText(type.ui, 13.44f, 400).copy(color = t.ink),
                 cursorBrush = SolidColor(t.accent),
+                interactionSource = source,
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search providers" },
             )
         }
@@ -1507,12 +1517,15 @@ private fun ProviderInput(
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(7.2.dp)
     val compact = compactWidth()
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
     // `.input`'s `font: inherit` comes after `.mono`, so every field is in the UI face.
     val style = settingsText(type.ui, if (compact) 16f else 13.6f, 400)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (showLabel) FieldLabel(label)
         Box(
             modifier = Modifier
+                .focusRing(focused, shape, t.accent)
                 .fillMaxWidth()
                 .heightIn(min = if (compact) 44.dp else 40.dp)
                 .clip(shape)
@@ -1536,6 +1549,7 @@ private fun ProviderInput(
                     },
                     textStyle = style.copy(color = t.ink),
                     cursorBrush = SolidColor(t.accent),
+                    interactionSource = source,
                     modifier = guard.fillMaxWidth().semantics {
                         contentDescription = label
                         if (secret) password()

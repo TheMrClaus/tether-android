@@ -325,7 +325,7 @@ class HttpProviderCli(
                         json?.let(parse)?.let { SecurityResult.Ok(it, out.origin, null) } ?: SecurityResult.Unavailable(out.code, out.origin)
                     out.code == 401 && out.jsonType -> SecurityResult.SignedOut(out.origin)
                     out.code == 403 && error != null && error.startsWith(DeviceSecuritySource.OWNER_REFUSAL_OPENING) ->
-                        SecurityResult.OwnerSignInNeeded(out.origin)
+                        SecurityResult.OwnerSignInNeeded(out.origin).also { it.message = error }
                     json != null -> SecurityResult.Refused(out.code, error.orEmpty(), out.origin)
                     else -> SecurityResult.Unavailable(out.code, out.origin)
                 }

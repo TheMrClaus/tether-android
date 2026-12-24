@@ -129,20 +129,21 @@ internal fun SettingsSection(
                 .padding(horizontal = if (narrow) 20.dp else 28.dp)
                 .padding(top = vertical, bottom = if (endPadding) vertical else 0.dp),
         ) {
-            Text(
+            // No title: the page above has already said what this is.
+            if (title.isNotEmpty()) Text(
                 title,
                 color = t.white,
                 style = settingsText(type.ui, 16f, 700, trackingEm = -0.015f),
                 modifier = Modifier.semantics { heading() },
             )
-            if (caption != null) {
+            if (title.isNotEmpty() && caption != null) {
                 Text(
                     caption,
                     color = t.muted,
                     style = settingsText(type.ui, 13f, 400, lineHeight = 1.65f),
                     modifier = Modifier.padding(top = 7.dp, bottom = 20.dp),
                 )
-            } else {
+            } else if (title.isNotEmpty()) {
                 Box(Modifier.height(20.dp))
             }
             content()
