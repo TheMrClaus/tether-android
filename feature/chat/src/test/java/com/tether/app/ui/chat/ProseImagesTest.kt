@@ -298,6 +298,29 @@ class ProseImagesTest {
 
     private fun item(src: String) = ToolMediaItem(ToolMediaItem.KIND_IMAGE, "image/*", src)
 
+    /** A two-frame 1x1 GIF (ta-7qtd). */
+    private val movingGif: ByteArray = Base64.getDecoder().decode(
+        "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQAGQAAACwAAAAAAQABAAACAkQBACH5BAAZAAAALAAAAAABAAEAAAICTAEAOw==",
+    )
+
+    @Test fun aMovingPictureKeepsItsFileUntilSignOut() = runBlocking {
+        val files = FakeFiles(movingGif)
+        val repository = repo(files)
+        val picture = item("/api/files?path=%2Ftmp%2Fisland.gif")
+        val got = repository.prose(picture) as MediaImage.Ok
+        assertTrue(got.motion!!.readBytes().contentEquals(movingGif))
+        // Swept or evicted: the next ask fetches it again, never an Ok that cannot move.
+        got.motion!!.delete()
+        assertTrue((repository.prose(picture) as MediaImage.Ok).motion!!.exists())
+        assertEquals(2, files.paths.size)
+        ToolMediaCache.sync(rule.activity.cacheDir, signedIn = false, origin = null)
+        assertEquals(false, got.motion!!.exists())
+    }
+
+    @Test fun aStillPictureKeepsNoFile() = runBlocking {
+        assertNull((repo(FakeFiles(png)).prose(item("/api/files?path=%2Ftmp%2Fa.png")) as MediaImage.Ok).motion)
+    }
+
     @Test fun aServedFileIsReadOverApiFilesByItsDecodedPath() = runBlocking {
         val files = FakeFiles(png)
         val got = repo(files).image(item("/api/files?path=%2Ftmp%2Fa%20b%C3%A9.png"))

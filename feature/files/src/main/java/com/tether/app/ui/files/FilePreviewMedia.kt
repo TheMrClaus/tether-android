@@ -1,6 +1,5 @@
 package com.tether.app.ui.files
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.tether.app.ui.media.MovingImage
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.ui.components.Spinner
 import com.tether.app.ui.components.cssSurface
@@ -52,7 +52,7 @@ internal val LocalSvgDispatcher = staticCompositionLocalOf<CoroutineDispatcher> 
  */
 @Composable
 internal fun ImagePreview(state: FileBrowserState, entry: WorkspaceFileEntry) =
-    ImagePreviewOf(state.image, state.svg, entry.name, state.previewLoading, state.previewError.isEmpty(), state::svgDrawFailed)
+    ImagePreviewOf(state.image, state.svg, entry.name, state.previewLoading, state.previewError.isEmpty(), state::svgDrawFailed, state.imageMotion)
 
 /** The image preview over plain values, so the file browser and the viewer sheet draw one picture. */
 @Composable
@@ -63,11 +63,12 @@ internal fun ImagePreviewOf(
     loading: Boolean,
     noError: Boolean,
     onSvgFailed: (ParsedSvg) -> Unit,
+    motion: java.io.File? = null,
 ) {
     when {
         image != null -> BoxWithConstraints {
             val size = PreviewSizing.raster(image.width, image.height, maxWidth.value, maxHeight.value)
-            PreviewPicture(image, name, size)
+            PreviewPicture(image, name, size, motion)
         }
         svg != null -> SvgPreview(svg, name, noError, onSvgFailed)
         loading -> StateBlock(null, "Opening image preview…", spinner = true)
@@ -75,10 +76,11 @@ internal fun ImagePreviewOf(
 }
 
 @Composable
-private fun PreviewPicture(image: ImageBitmap, name: String, size: SizeDp) {
+private fun PreviewPicture(image: ImageBitmap, name: String, size: SizeDp, motion: java.io.File? = null) {
     val t = LocalTetherTokens.current
-    Image(
+    MovingImage(
         image,
+        motion,
         contentDescription = "Preview of ${SafeText.line(name)}",
         contentScale = ContentScale.Fit,
         modifier = Modifier

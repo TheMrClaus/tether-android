@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import com.tether.app.ui.media.AnimatedPictures
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
@@ -75,13 +76,17 @@ class AndroidBrowserPlatform(
      */
     override suspend fun loadImage(files: WorkspaceFiles, entry: WorkspaceFileEntry): ImageLoad = withContext(Dispatchers.IO) {
         var scratch: File? = null
+        var moving = false
         try {
             val file = cache.newScratch().also { scratch = it }
             val result = file.outputStream().use { out -> files.download(entry.path, Long.MAX_VALUE, out) }
             when (result) {
                 is FilesResult.Failed -> ImageLoad.Failed(FileBrowserState.IMAGE_ERROR)
                 is FilesResult.Ok -> when (val decoded = BoundedImages.decode(file)) {
-                    is Decoded.Ok -> ImageLoad.Ok(decoded.bitmap.asImageBitmap())
+                    is Decoded.Ok -> {
+                        moving = AnimatedPictures.isAnimated(file)
+                        ImageLoad.Ok(decoded.bitmap.asImageBitmap(), file.takeIf { moving })
+                    }
                     Decoded.Failed -> ImageLoad.Failed(FileBrowserState.IMAGE_ERROR)
                 }
             }
@@ -92,8 +97,9 @@ class AndroidBrowserPlatform(
         } catch (_: RuntimeException) {
             ImageLoad.Failed(FileBrowserState.IMAGE_ERROR)
         } finally {
-            // The decoded bitmap is all the preview keeps; the copy goes at once.
-            scratch?.delete()
+            // A still picture keeps only its bitmap, so the copy goes at once. A moving one (ta-7qtd) plays
+            // from the copy, which the cache's own sweeps remove.
+            if (!moving) scratch?.delete()
         }
     }
 

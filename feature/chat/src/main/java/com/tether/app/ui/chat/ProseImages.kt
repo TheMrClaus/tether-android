@@ -1,6 +1,5 @@
 package com.tether.app.ui.chat
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.media.MovingImage
 import com.tether.app.ui.text.ProsePlan
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherTokens
@@ -298,8 +298,9 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
             // `max-width: 100%` of the column and `max-height: 320px`, aspect kept.
             val w = state.naturalWidth.dp
             val h = state.naturalHeight.dp
-            Image(
-                bitmap = state.bitmap,
+            MovingImage(
+                poster = state.bitmap,
+                motion = state.motion,
                 contentDescription = image.alt,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier

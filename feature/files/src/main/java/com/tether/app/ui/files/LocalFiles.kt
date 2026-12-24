@@ -31,7 +31,8 @@ class WorkspaceFileProvider : FileProvider(com.tether.app.feature.files.R.xml.wo
  * part of Auto Backup or device transfer (Android excludes `getCacheDir()`; the app's backup
  * rules include nothing from it), and the OS may reclaim it. The browser empties it itself:
  *
- * - scratch copies (image previews, saves in progress) are deleted as soon as they are used;
+ * - scratch copies (image previews, saves in progress) are deleted as soon as they are used (a
+ *   moving picture's copy, ta-7qtd, stays for the sweeps below, since it plays from it);
  * - a shared copy lives for [SHARE_GRACE_MS] after it was handed to the share sheet, so the
  *   receiving app can read it, then any sweep removes it;
  * - a sweep runs at process start ([sweepAtStartup]: every scratch copy, expired shares), when

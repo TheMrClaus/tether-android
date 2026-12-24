@@ -75,7 +75,8 @@ data class ShareReady(val uri: Uri, val mimeType: String, val name: String, val 
 enum class SweepMode { Expired, All }
 
 sealed interface ImageLoad {
-    data class Ok(val image: ImageBitmap) : ImageLoad
+    /** [motion]: ta-7qtd, the animated file of a moving picture ([image] is then its first frame). */
+    data class Ok(val image: ImageBitmap, val motion: java.io.File? = null) : ImageLoad
     data class Failed(val message: String) : ImageLoad
 }
 
@@ -170,6 +171,8 @@ class FileBrowserState(
     var text by mutableStateOf<String?>(null)
         private set
     var image by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var imageMotion by mutableStateOf<java.io.File?>(null)
         private set
 
     /** The selected SVG, parsed; the preview draws it at the size it is shown at. */
@@ -323,6 +326,7 @@ class FileBrowserState(
         selected = null
         text = null
         image = null
+        imageMotion = null
         svg = null
         releaseVideo()
         previewError = ""
@@ -392,6 +396,7 @@ class FileBrowserState(
         text = null
         notUtf8 = false
         image = null
+        imageMotion = null
         svg = null
         previewError = ""
         val kind = FileKinds.previewKind(entry)
@@ -437,7 +442,10 @@ class FileBrowserState(
                 val result = platform.loadImage(files, entry)
                 if (previewJob !== self) return@launchLatest
                 when (result) {
-                    is ImageLoad.Ok -> image = result.image
+                    is ImageLoad.Ok -> {
+                        image = result.image
+                        imageMotion = result.motion
+                    }
                     // The web's <img onError> copy.
                     is ImageLoad.Failed -> previewError = IMAGE_ERROR
                 }
@@ -468,6 +476,7 @@ class FileBrowserState(
         text = null
         notUtf8 = false
         image = null
+        imageMotion = null
         svg = null
         previewError = ""
         previewLoading = false

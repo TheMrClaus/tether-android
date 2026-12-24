@@ -242,7 +242,7 @@ private fun ViewerBody(state: FileViewerState) {
             PhoneState(TetherIcons.FileImage, "This image could not be shown", "The browser could not decode it. Download it to open it elsewhere.", preview = true, iconSize = 30.dp)
         } else {
             Box(Modifier.fillMaxWidth().heightIn(min = 192.dp).padding(12.dp), contentAlignment = Alignment.Center) {
-                ImagePreviewOf(state.image, state.svg, name, loading = true, noError = true, onSvgFailed = state::svgDrawFailed)
+                ImagePreviewOf(state.image, state.svg, name, loading = true, noError = true, onSvgFailed = state::svgDrawFailed, motion = state.imageMotion)
             }
         }
         is ViewerProbe.Text -> CodeView(p.text, name, androidx.compose.runtime.remember { CopyNotices() }, target = state.target)

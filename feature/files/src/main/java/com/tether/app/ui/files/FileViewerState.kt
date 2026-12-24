@@ -163,6 +163,8 @@ class FileViewerState(
         private set
     var image by mutableStateOf<ImageBitmap?>(null)
         private set
+    var imageMotion by mutableStateOf<java.io.File?>(null)
+        private set
     var svg by mutableStateOf<ParsedSvg?>(null)
         private set
     var imageFailed by mutableStateOf(false)
@@ -202,6 +204,7 @@ class FileViewerState(
         editor = null
         request = null
         image = null
+        imageMotion = null
         svg = null
         imageFailed = false
         copied = false
@@ -217,6 +220,7 @@ class FileViewerState(
         job?.cancel()
         probe = ViewerProbe.Loading
         image = null
+        imageMotion = null
         svg = null
         imageFailed = false
         val wantsText = kind == ViewerKind.Text
@@ -255,7 +259,10 @@ class FileViewerState(
             }
         } else {
             when (val r = platform.loadImage(files, entry)) {
-                is ImageLoad.Ok -> if (request == req) image = r.image
+                is ImageLoad.Ok -> if (request == req) {
+                    image = r.image
+                    imageMotion = r.motion
+                }
                 is ImageLoad.Failed -> if (request == req) imageFailed = true
             }
         }

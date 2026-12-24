@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.LruCache
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +68,8 @@ import com.tether.app.client.ToolMediaResult
 import com.tether.app.client.ToolMediaSource
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.media.AnimatedPictures
+import com.tether.app.ui.media.MovingImage
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import java.io.File
@@ -95,8 +96,14 @@ sealed interface MediaImage {
     /**
      * [naturalWidth] x [naturalHeight]: the SOURCE image's real pixel size (the header's, before the
      * bounded decode sampled it down), which is what an inline prose picture is laid out from.
+     * [motion]: ta-7qtd, the animated file of a moving picture ([bitmap] is then its first frame).
      */
-    data class Ok(val bitmap: ImageBitmap, val naturalWidth: Int = bitmap.width, val naturalHeight: Int = bitmap.height) : MediaImage
+    data class Ok(
+        val bitmap: ImageBitmap,
+        val naturalWidth: Int = bitmap.width,
+        val naturalHeight: Int = bitmap.height,
+        val motion: File? = null,
+    ) : MediaImage
     data object TooLarge : MediaImage
 
     /** T6.8: a sign-in gateway answered instead of Tether ([ToolMediaResult.Blocked]). */
@@ -471,7 +478,8 @@ class ToolMediaRepository(
         return try {
             // The key is computed once, off the main thread.
             val key = withContext(Dispatchers.IO) { cacheKey(item.src, tier) }
-            cache.get(key)?.let { return it }
+            // A moving picture whose file was evicted or swept is loaded again.
+            cache.get(key)?.let { if (it.motion?.exists() != false) return it }
             // ta-daw9: no end-to-end limit. The web's <img> has none, so a slow picture keeps loading; only a real
             // failure (an HTTP error, a connect failure, a dropped socket, an undecodable body) ends it as Failed.
             val result = MediaGates.images.withPermit { withContext(Dispatchers.IO) { loadImage(item.src, tier) } }
@@ -510,14 +518,14 @@ class ToolMediaRepository(
                 }
                 if (!fits) return MediaImage.TooLarge
                 if (!MediaMagic.matches(file, type)) return MediaImage.Failed
-                return BoundedMediaDecoder.decode(file, side, bytes)
+                return decodeKeeping(src, file, side, bytes)
             }
             if (src.startsWith("http://", ignoreCase = true) || src.startsWith("https://", ignoreCase = true)) {
-                return proseImage(file, side, bytes) { out -> remote.fetch(src, MediaLimits.MAX_IMAGE_BYTES, out) }
+                return proseImage(src, file, side, bytes) { out -> remote.fetch(src, MediaLimits.MAX_IMAGE_BYTES, out) }
             }
             if (src.startsWith(FILES_ROUTE_PREFIX, ignoreCase = true)) {
                 val path = servedFilePath(src) ?: return MediaImage.Failed
-                return proseImage(file, side, bytes) { out ->
+                return proseImage(src, file, side, bytes) { out ->
                     when (val r = files.download(path, MediaLimits.MAX_IMAGE_BYTES, out)) {
                         is com.tether.app.client.FilesResult.Ok -> ToolMediaResult.Ok(r.value, "")
                         is com.tether.app.client.FilesResult.Failed -> if (r.tooLarge) ToolMediaResult.TooLarge else ToolMediaResult.Failed(r.status)
@@ -536,7 +544,7 @@ class ToolMediaRepository(
                     when {
                         hashed != namedSha256(src) -> MediaImage.Failed
                         !MediaMagic.matches(file, ToolMediaSource.CONTENT_TYPE_BY_EXT.getValue(ext)) -> MediaImage.Failed
-                        else -> BoundedMediaDecoder.decode(file, side, bytes)
+                        else -> decodeKeeping(src, file, side, bytes)
                     }
                 }
                 ToolMediaResult.TooLarge -> MediaImage.TooLarge
@@ -556,6 +564,7 @@ class ToolMediaRepository(
      * by its first bytes (the declared type is not trusted) before the bounded decode.
      */
     private suspend fun proseImage(
+        src: String,
         file: File,
         side: Int,
         bytes: Long,
@@ -567,8 +576,22 @@ class ToolMediaRepository(
             result is ToolMediaResult.Blocked -> MediaImage.Blocked
             result !is ToolMediaResult.Ok -> MediaImage.Failed
             MediaMagic.imageType(file) == null -> MediaImage.Failed
-            else -> BoundedMediaDecoder.decode(file, side, bytes)
+            else -> decodeKeeping(src, file, side, bytes)
         }
+    }
+
+    /**
+     * ta-7qtd: the bounded decode, and for a moving picture its file too: moved into this server's
+     * [ToolMediaCache] directory, so the same size bound and sign-out sweep cover it.
+     */
+    private fun decodeKeeping(src: String, file: File, side: Int, bytes: Long): MediaImage {
+        val decoded = BoundedMediaDecoder.decode(file, side, bytes)
+        if (decoded !is MediaImage.Ok || origin == null || !AnimatedPictures.isAnimated(file)) return decoded
+        val dir = ToolMediaCache.dirFor(cacheDir, origin).apply { mkdirs() }
+        val kept = File(dir, sha256Hex(src.toByteArray(Charsets.UTF_8)) + ".motion")
+        if (!file.renameTo(kept)) return decoded
+        ToolMediaCache.evict(dir)
+        return decoded.copy(motion = kept)
     }
 
     /**
@@ -722,8 +745,9 @@ private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
             // CSS px = dp: a picture shows at its own size, capped at the row width and 320dp.
             val w = state.bitmap.width.dp
             val h = state.bitmap.height.dp
-            Image(
-                bitmap = state.bitmap,
+            MovingImage(
+                poster = state.bitmap,
+                motion = state.motion,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 // `max-width: 100%; max-height: 320px; object-fit: contain` at the picture's own ratio.
@@ -763,8 +787,9 @@ private const val MIN_PICTURE_SIDE = 44f
 @Composable
 private fun BoxWithFrame(item: ToolMediaItem, state: MediaImage.Ok) {
     // A layout modifier (not BoxWithConstraints, see FramedPicture): the frame's fixed constraints cap the natural size.
-    Image(
-        bitmap = state.bitmap,
+    MovingImage(
+        poster = state.bitmap,
+        motion = state.motion,
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = Modifier.layout { measurable, c ->
@@ -935,8 +960,9 @@ internal fun MediaLightbox(
                 } else {
                     val image = rememberMediaImage(item, full = true)
                     when (image) {
-                        is MediaImage.Ok -> Image(
-                            bitmap = image.bitmap,
+                        is MediaImage.Ok -> MovingImage(
+                            poster = image.bitmap,
+                            motion = image.motion,
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
