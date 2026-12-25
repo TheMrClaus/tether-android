@@ -490,16 +490,37 @@ class ProvidersSettingsSectionTest {
         tag(ProviderCliTags.signOut("work")).performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(1, countText("Sign-in to remove"))
-        assertEquals("the account's own sign-in is picked first", 1, rule.onAllNodes(androidx.compose.ui.test.hasText("OpenAI") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(ProviderCliTags.signOutTarget("work"))), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // The trigger clears its Text's semantics (Select.kt), so the picked sign-in is read from the trigger's name.
+        assertEquals("the account's own sign-in is picked first and named", 1, countNamed("Sign-in to remove: OpenAI"))
         tag(ProviderCliTags.signOutTarget("work")).performScrollTo()
         rule.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(ProviderCliTags.signOutTarget("work"))), useUnmergedTree = true).performClick()
         rule.waitForIdle()
         rule.onNode(hasContentDescription("Anthropic") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).performClick()
         rule.waitForIdle()
+        assertEquals("the new pick is named", 1, countNamed("Sign-in to remove: Anthropic"))
         assertEquals(0, source.logouts)
         tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(listOf<String?>("anthropic"), source.logoutTargets)
+    }
+
+    /** W125 PROV r4 (web renderAccountError): a refusal's terminal command is its own line under the row's error, with Copy. */
+    @Test fun aSignOutRefusalShowsItsCommandOnItsOwnLineWithCopy() {
+        val command = "HOME=/srv/tether/gemini gemini"
+        val source = ok(overviewOf(accounts = account()))
+        source.logout = SecurityResult.Ok(ProviderCliActionAck(false, "To sign out, run this in a terminal on the Tether host, then type /auth signout:", command = command), ORIGIN, null)
+        show(source)
+        key("Sign out").performScrollTo().performClick()
+        rule.waitForIdle()
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, count(ProviderCliTags.rowError("work")))
+        val line = tag(ProviderCliTags.rowCommand("work")).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        assertEquals(command, line)
+        key("Copy command").performScrollTo().performClick()
+        rule.waitForIdle()
+        val clipboard = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        assertEquals(command, clipboard.primaryClip!!.getItemAt(0).text.toString())
     }
 
     @Test fun aProviderWithoutSignInsToPickAsksNoneAndSendsNone() {

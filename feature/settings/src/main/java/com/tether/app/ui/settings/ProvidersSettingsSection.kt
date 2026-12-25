@@ -134,6 +134,7 @@ object ProviderCliTags {
     fun signOutTarget(id: String) = "provider-sign-out-target:$id"
     fun remove(id: String) = "provider-remove:$id"
     fun rowError(id: String) = "provider-row-error:$id"
+    fun rowCommand(id: String) = "provider-row-command:$id"
     fun addAccount(id: String) = "provider-add-account:$id"
 }
 
@@ -1211,12 +1212,15 @@ private fun ProviderAccountItem(
             if (!remove && entry.subProviders.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FieldLabel("Sign-in to remove")
+                    val targets = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) }
+                    val picked = targets.firstOrNull { it.value == form.signOutTarget }?.label
                     TetherSelect(
-                        options = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) },
+                        options = targets,
                         selectedValue = form.signOutTarget,
                         onSelect = { form.signOutTarget = it.value },
                         modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.signOutTarget(account.id)),
-                        contentDescription = "Sign-in to remove",
+                        // The trigger's own value is not read out, so the picked sign-in rides in its name (as ClaudeAccountsSection's sync select).
+                        contentDescription = if (picked != null) "Sign-in to remove: $picked" else "Sign-in to remove",
                     )
                 }
             }
@@ -1244,6 +1248,23 @@ private fun ProviderAccountItem(
             SafeText.line(it),
             Modifier.fillMaxWidth().padding(start = 14.4.dp, end = 14.4.dp, bottom = 9.6.dp).testTag(ProviderCliTags.rowError(account.id)),
         )
+        // W125 PROV r4 (web renderAccountError): the terminal command the refusal ended with, on its own wrapping line with Copy.
+        controller.rowCommands[key]?.let { command ->
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(start = 14.4.dp, end = 14.4.dp, bottom = 9.6.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    SafeText.exact(command), // shown exactly as it will paste (no look-alike spaces)
+                    color = t.ink,
+                    style = settingsText(type.mono, 11.52f, 400, lineHeight = 1.45f),
+                    modifier = Modifier.testTag(ProviderCliTags.rowCommand(account.id)),
+                )
+                CopyKey("Copy command", command, onCopy)
+            }
+        }
     }
 
     if (form.editingKeyAccountId == account.id) {

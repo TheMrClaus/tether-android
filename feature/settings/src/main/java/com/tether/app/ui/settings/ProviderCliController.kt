@@ -145,6 +145,9 @@ class ProviderCliController(
     /** A refused or unanswered sign-out or removal, by `provider:account`; the server's text is raw. */
     val rowErrors = mutableStateMapOf<String, String>()
 
+    /** The terminal command a row's refusal ended with (the server's `command`), by the same key: its own line with Copy (web `rowCommands`). */
+    val rowCommands = mutableStateMapOf<String, String>()
+
     /** The server has no providers API (404): Settings shows the earlier Engines layout instead. */
     var unsupported: Boolean by mutableStateOf(false)
         private set
@@ -164,12 +167,14 @@ class ProviderCliController(
         openForm = it
         accountError = null
         rowErrors.clear()
+        rowCommands.clear()
     }
 
     fun resetForm() {
         openForm = null
         accountError = null
         rowErrors.clear()
+        rowCommands.clear()
     }
 
     fun load(forceRefresh: Boolean = false) {
@@ -353,6 +358,7 @@ class ProviderCliController(
     /** A sign-out or removal; a refusal or a lost request is kept on the account's row (web `runAccountAction`). */
     private suspend fun accountAction(key: String, failure: String, send: suspend () -> SecurityResult<ProviderCliActionAck>): Boolean {
         rowErrors.remove(key)
+        rowCommands.remove(key)
         val res = send()
         if (res is SecurityResult.Ok && res.value.ok) return true
         val reason = when (res) {
@@ -365,6 +371,7 @@ class ProviderCliController(
             else -> NO_ANSWER
         }
         rowErrors[key] = "$failure $reason"
+        if (res is SecurityResult.Ok) res.value.command?.let { rowCommands[key] = it }
         return false
     }
 
