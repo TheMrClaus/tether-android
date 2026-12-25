@@ -68,7 +68,7 @@ class SelectionAskScrollTest {
             CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides spy) {
                 ChatHost(TetherSkin.StudioDark) {
                     val actions = MessageActions(onReply = { _, _, _ -> }, replyingTo = null, forkBlocks = emptyMap(), onFork = {})
-                        .withAsk(SelectionAsk(null) {})
+                        .withAsk(SelectionAsk(FORK_WAIT_TEXT) {}) // tth-4gb4: only the waiting chip floats
                     CompositionLocalProvider(LocalMessageActions provides actions) {
                         ChatTranscript(
                             projection = chat.projection, tree = chat.tree, showThinking = true, onFetchTurns = { _, _ -> },

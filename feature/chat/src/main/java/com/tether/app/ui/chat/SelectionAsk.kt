@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.contextmenu.builder.TextContextMenuBuilderScope
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
 import androidx.compose.foundation.text.selection.SelectionState
@@ -70,13 +73,19 @@ import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-// R8 (selection-menu.tsx:17-271, globals.css:11627-11640, chat-view.tsx:4751-4756): the touch "Ask in side chat" chip BELOW a text selection.
-// The OS callout (Copy / Select all) stays the system's; a wrapping LocalTextContextMenuToolbarProvider tells the transcript while that
-// callout is up, and the transcript draws the chip under the selection 300 ms later. Kept out of ChatScreen's body (its flow analysis
-// is at the compiler's limit): the wiring is a field of MessageActions ([SelectionAsk]) and a CompositionLocal.
+// R8 (selection-menu.tsx:17-271, globals.css:11627-11640, chat-view.tsx:4751-4756): "Ask in side chat" for a text selection on touch.
+// tth-4gb4 (web 72615fa5): on a phone nothing floats over the selection any more, the web joins one plain button to the message's own row.
+// The app's counterpart is its own item in the OS selection toolbar, after Copy and Select all ([askMenuItem]). While Ask only waits for
+// the running turn, the toolbar cannot show a disabled item, so the waiting chip still sits under the selection with the reason: a
+// wrapping LocalTextContextMenuToolbarProvider tells the transcript while the callout is up, and the chip shows 300 ms later. Kept out
+// of ChatScreen's body (its flow analysis is at the compiler's limit): the wiring is a field of MessageActions ([SelectionAsk]) and a
+// CompositionLocal.
 
 /** chat-view.tsx:4755 / fork-actions.ts FORK_WAIT_TEXT: Ask while the running turn must end first. */
 internal const val FORK_WAIT_TEXT = "Available when this turn ends"
+
+/** selection-menu.tsx: the action's words. */
+internal const val ASK_IN_SIDE_CHAT = "Ask in side chat"
 
 /** What the chip does and says: [waitText] non-null = shown disabled with that text; [onAsk] = the R7 Ask for this session. */
 @Stable
@@ -228,6 +237,8 @@ internal fun askChipTop(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SelectionAskChipLayer(layer: SelectionAskLayer, ask: SelectionAsk, scroll: () -> Int, modifier: Modifier = Modifier) {
+    // tth-4gb4: a ready Ask is the toolbar's own item; only the waiting chip floats.
+    if (ask.waitText == null) return
     var box by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var offOrigin by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val active = layer.active
@@ -296,7 +307,7 @@ private fun AskChipPlaced(active: ActiveAsk, ask: SelectionAsk, box: LayoutCoord
 internal fun SelectionAskChip(waitText: String?, onPress: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val label = "Ask in side chat"
+    val label = ASK_IN_SIDE_CHAT
     val base = Modifier
         .testTag("selection-ask-chip")
         .cssSurface(RoundedCornerShape(999.dp), background = t.css.bgPanel, border = CssBorder(1.dp, t.line), shadows = t.css.shadowMenu)
@@ -331,8 +342,11 @@ internal fun SelectionAskChip(waitText: String?, onPress: () -> Unit) {
 @Composable
 internal fun AskSelectableRow(layer: SelectionAskLayer, target: AskTarget, clipboard: androidx.compose.ui.platform.Clipboard, content: @Composable () -> Unit) {
     val selection = remember { SelectionState() }
+    val ask by androidx.compose.runtime.rememberUpdatedState(LocalMessageActions.current?.ask)
+    // The inner container's toolbar collects its items from its ancestors, so the item is appended on this outer one.
+    val items = Modifier.appendTextContextMenuComponents { askMenuItem(ask, selection, target) }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboard provides clipboard) {
-        androidx.compose.foundation.text.selection.SelectionContainer(Modifier.focusProperties { canFocus = false }) {
+        androidx.compose.foundation.text.selection.SelectionContainer(Modifier.focusProperties { canFocus = false }.then(items)) {
             val base = androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider.current
             if (base == null) {
                 androidx.compose.foundation.text.selection.SelectionContainer(selection) { content() }
@@ -344,6 +358,27 @@ internal fun AskSelectableRow(layer: SelectionAskLayer, target: AskTarget, clipb
                     androidx.compose.foundation.text.selection.SelectionContainer(selection) { content() }
                 }
             }
+        }
+    }
+}
+
+/** The toolbar item's key (one per menu). */
+private object AskMenuItemKey
+
+/**
+ * tth-4gb4: "Ask in side chat" as the selection toolbar's own item, the web's words, when Ask is ready and the selection is message
+ * text ([selectionAskText]: no code block). Built each time the toolbar is, so it follows the selection. A press closes the toolbar,
+ * ends the selection and asks with the row's ids, as the chip did.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun TextContextMenuBuilderScope.askMenuItem(ask: SelectionAsk?, selection: SelectionState, target: AskTarget) {
+    if (ask == null || ask.waitText != null || selectionAskText(selection.selectedTexts) == null) return
+    item(AskMenuItemKey, ASK_IN_SIDE_CHAT) {
+        val text = selectionAskText(selection.selectedTexts)
+        close()
+        if (text != null) {
+            selection.clear()
+            ask.onAsk(ReplyChip(target.turnId.orEmpty(), target.blockId.orEmpty(), text, ChipKind.Selection))
         }
     }
 }
