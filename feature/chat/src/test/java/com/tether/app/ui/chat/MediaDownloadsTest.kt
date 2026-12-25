@@ -7,6 +7,7 @@ import com.tether.app.client.WorkspaceFiles
 import java.io.File
 import java.io.OutputStream
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -139,6 +140,83 @@ class MediaDownloadsTest {
         val refused = Cut(9, status = 500)
         assertEquals(MediaImage.Failed, repo(refused).prose(item("cut-answered")))
         assertEquals("an answer from the server is not asked again", 1, refused.started)
+    }
+
+    /** Half the bytes, then the app's own file refuses the rest (a full disk); the source says so with no status, as the real ones do. */
+    private inner class DiskFull : WorkspaceFiles by WorkspaceFiles.Unavailable {
+        var started = 0
+        override suspend fun download(path: String, maxBytes: Long, sink: OutputStream): FilesResult<Long> {
+            started++
+            sink.write(png, 0, png.size / 2)
+            sink.close() // the file now refuses every write, as a full disk does
+            return try {
+                sink.write(png, png.size / 2, png.size - png.size / 2)
+                FilesResult.Ok(png.size.toLong())
+            } catch (_: java.io.IOException) {
+                FilesResult.Failed("No space left on device")
+            }
+        }
+    }
+
+    @Test fun aFullDiskIsNotACutConnection() = runBlocking {
+        val full = DiskFull()
+        assertEquals(MediaImage.Failed, withTimeout(10_000) { repo(full).prose(item("disk-full")) })
+        assertEquals("a full disk is not downloaded a second time", 1, full.started)
+        assertTrue("no part file left", File(cache, ToolMediaRepository.TMP_DIR).list().isNullOrEmpty())
+    }
+
+    /** "cut" paths: half the bytes, then [cutGate], then the line drops, once; every other path: the whole picture after [gate]. */
+    private inner class Busy : WorkspaceFiles by WorkspaceFiles.Unavailable {
+        val cuts = AtomicInteger()
+        val others = AtomicInteger()
+        val cutGate = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        override suspend fun download(path: String, maxBytes: Long, sink: OutputStream): FilesResult<Long> {
+            if ("cut" in path) {
+                if (cuts.incrementAndGet() > 1) {
+                    sink.write(png)
+                    return FilesResult.Ok(png.size.toLong())
+                }
+                sink.write(png, 0, png.size / 2)
+                cutGate.await()
+                return FilesResult.Failed("gone", null)
+            }
+            others.incrementAndGet()
+            gate.await()
+            sink.write(png)
+            return FilesResult.Ok(png.size.toLong())
+        }
+    }
+
+    private suspend fun untilTrue(what: () -> Boolean) = withTimeout(10_000) { while (!what()) kotlinx.coroutines.delay(5) }
+
+    @Test fun aRetryNobodyWaitsForIsDropped() = runBlocking {
+        // Scrolled away while it downloads: the cut is not asked for again.
+        val away = Busy()
+        val row = launch(Dispatchers.Default) { repo(away).prose(item("cut-away")) }
+        untilTrue { away.cuts.get() == 1 }
+        row.cancelAndJoin()
+        away.cutGate.complete(Unit)
+        kotlinx.coroutines.delay(MediaLimits.CUT_RETRY_MS + 1_000)
+        assertEquals("nobody waits: no second download", 1, away.cuts.get())
+
+        // Scrolled away while its retry waits for a slot behind two others: the retry is dropped.
+        val busy = Busy()
+        val repository = repo(busy, quietMs = 60_000)
+        val waiting = launch(Dispatchers.Default) { repository.prose(item("cut-queued")) }
+        untilTrue { busy.cuts.get() == 1 }
+        val one = launch(Dispatchers.Default) { repository.prose(item("busy-one")) }
+        untilTrue { busy.others.get() == 1 }
+        val two = launch(Dispatchers.Default) { repository.prose(item("busy-two")) } // queued for the next free slot
+        kotlinx.coroutines.delay(200)
+        busy.cutGate.complete(Unit)
+        untilTrue { busy.others.get() == 2 } // the cut's slot went to the one queued before its retry
+        kotlinx.coroutines.delay(MediaLimits.CUT_RETRY_MS + 300) // the retry now waits for a slot
+        waiting.cancelAndJoin()
+        busy.gate.complete(Unit)
+        withTimeout(10_000) { one.join(); two.join() }
+        kotlinx.coroutines.delay(500)
+        assertEquals("the queued retry nobody waits for never ran", 1, busy.cuts.get())
     }
 
     @Test fun aGapWhileTheAppWasFrozenIsNotSilence() {

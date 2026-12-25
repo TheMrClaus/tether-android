@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import com.tether.app.client.ToolMediaResult
 import com.tether.app.client.DeclaredLengthSink
+import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -81,6 +82,17 @@ internal object MediaFlights {
         }
     }
 
+    /**
+     * A cut flight about to queue for a slot again: false when nobody waits for it any more (it is not asked again);
+     * else it is a queued flight once more, so the last row to leave drops it ([join]) instead of it standing in front
+     * of the one on screen.
+     */
+    fun requeue(flight: MediaFlight): Boolean = synchronized(flights) {
+        if (flight.waiters == 0) return false
+        flight.progress.value = MediaProgress()
+        true
+    }
+
     private fun forget(id: String, flight: MediaFlight) {
         synchronized(flights) { if (flights[id] === flight) flights.remove(id) }
     }
@@ -122,9 +134,20 @@ internal class MediaTransfer(private val flight: MediaFlight, private val releas
         giveSlot()
     }
 
-    /** [result] with no HTTP status after bytes had arrived: the line dropped, the server said nothing. */
+    /** The app's own file refused a write (a full disk): the sources report it as a failure with no status too. */
+    @Volatile var sinkFailed = false
+        private set
+
+    fun noteSinkFailed() {
+        sinkFailed = true
+    }
+
+    /**
+     * [result] with no HTTP status after bytes had arrived: the line dropped, the server said nothing. A write the app's
+     * own file refused is not a cut: asking again would only fill the disk again.
+     */
     fun noteCut(result: ToolMediaResult) {
-        flight.cut = result is ToolMediaResult.Failed && result.code == null && flight.progress.value.received > 0
+        flight.cut = result is ToolMediaResult.Failed && result.code == null && flight.progress.value.received > 0 && !sinkFailed
     }
 
     fun declared(total: Long) {
@@ -158,13 +181,22 @@ internal class ProgressSink(private val out: OutputStream, private val transfer:
     override fun declaredLength(bytes: Long) = transfer.declared(bytes)
 
     override fun write(b: Int) {
-        out.write(b)
+        local { out.write(b) }
         transfer.received(1)
     }
 
     override fun write(b: ByteArray, off: Int, len: Int) {
-        out.write(b, off, len)
+        local { out.write(b, off, len) }
         transfer.received(len)
+    }
+
+    private inline fun local(write: () -> Unit) {
+        try {
+            write()
+        } catch (e: IOException) {
+            transfer.noteSinkFailed()
+            throw e
+        }
     }
 
     override fun flush() = out.flush()

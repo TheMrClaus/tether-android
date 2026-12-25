@@ -550,8 +550,9 @@ class ToolMediaRepository(
     private suspend fun fetchRetryingACut(flight: MediaFlight, src: String, tier: Tier): MediaImage {
         val first = fetch(flight, src, tier)
         if (first != MediaImage.Failed || !flight.cut) return first
+        // Not asked again for nobody; a retry still waiting for its slot is dropped when its last row leaves.
+        if (!MediaFlights.requeue(flight)) return first
         delay(MediaLimits.CUT_RETRY_MS)
-        flight.progress.value = MediaProgress(started = true)
         return fetch(flight, src, tier)
     }
 
