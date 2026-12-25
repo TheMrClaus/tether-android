@@ -104,7 +104,9 @@ private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : Provide
     var remove: SecurityResult<ProviderCliActionAck> = ACK
     var hangRemove = false
     var statuses = 0
-    override suspend fun logoutAccount(origin: String, provider: String, accountId: String) = logout.also { logouts++ }
+    val logoutTargets = mutableListOf<String?>()
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?) =
+        logout.also { logouts++; logoutTargets += subProvider }
     override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
         removes++
         return if (hangRemove) awaitCancellation() else remove
@@ -477,6 +479,38 @@ class ProvidersSettingsSectionTest {
         rule.waitForIdle()
         assertEquals(1, source.logouts)
         assertEquals(0, count(ProviderCliTags.ConfirmSignOut))
+    }
+
+    /** PROV-125: Pi and OpenCode sign out of one named sign-in; the question asks which, as the web's does. */
+    @Test fun aPiSignOutAsksWhichSignInAndSendsIt() {
+        val subs = ""","subProviders":[{"id":"anthropic","label":"Anthropic"},{"id":"openai","label":"OpenAI"}]"""
+        val pi = """{"id":"work","label":"Work","authKind":"oauth","managed":true,"imported":false,"loggedIn":true,"configDir":"","subProvider":"openai"}"""
+        val source = ok(overviewOf(extra = subs, accounts = pi, id = "pi"))
+        show(source, provider = "pi")
+        tag(ProviderCliTags.signOut("work")).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, countText("Sign-in to remove"))
+        assertEquals("the account's own sign-in is picked first", 1, rule.onAllNodes(androidx.compose.ui.test.hasText("OpenAI") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(ProviderCliTags.signOutTarget("work"))), useUnmergedTree = true).fetchSemanticsNodes().size)
+        tag(ProviderCliTags.signOutTarget("work")).performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(ProviderCliTags.signOutTarget("work"))), useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("Anthropic") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).performClick()
+        rule.waitForIdle()
+        assertEquals(0, source.logouts)
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<String?>("anthropic"), source.logoutTargets)
+    }
+
+    @Test fun aProviderWithoutSignInsToPickAsksNoneAndSendsNone() {
+        val source = ok(overviewOf(accounts = account()))
+        show(source)
+        key("Sign out").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0, countText("Sign-in to remove"))
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<String?>(null), source.logoutTargets)
     }
 
     @Test fun removeAsksFirstAndNamesTheAccountAndItsFolder() {

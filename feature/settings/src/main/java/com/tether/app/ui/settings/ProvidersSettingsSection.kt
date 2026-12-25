@@ -131,6 +131,7 @@ object ProviderCliTags {
     fun install(id: String) = "provider-install:$id"
     fun update(id: String) = "provider-update:$id"
     fun signOut(id: String) = "provider-sign-out:$id"
+    fun signOutTarget(id: String) = "provider-sign-out-target:$id"
     fun remove(id: String) = "provider-remove:$id"
     fun rowError(id: String) = "provider-row-error:$id"
     fun addAccount(id: String) = "provider-add-account:$id"
@@ -1167,7 +1168,11 @@ private fun ProviderAccountItem(
         ProviderKey(onClick = { controller.checkAccountStatus(entry.id, account.id) }, label = "Check", icon = TetherIcons.RefreshCw, spin = checking)
         if (signInSafe && liveLoggedIn == true && !apiKey) {
             ProviderKey(
-                onClick = { form.toggleConfirm(account.id, ProviderCliConfirm.Action.SignOut) },
+                onClick = {
+                    // Only a sign-in the list shows is picked first, so Confirm never sends a hidden one (web PROV r3 note 1).
+                    form.signOutTarget = account.subProvider?.takeIf { sp -> entry.subProviders.any { it.id == sp } } ?: entry.subProviders.firstOrNull()?.id.orEmpty()
+                    form.toggleConfirm(account.id, ProviderCliConfirm.Action.SignOut)
+                },
                 label = "Sign out",
                 icon = TetherIcons.LogOut,
                 modifier = Modifier.testTag(ProviderCliTags.signOut(account.id)),
@@ -1202,11 +1207,25 @@ private fun ProviderAccountItem(
                 color = t.ink,
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
             )
+            // Pi and OpenCode sign out of one named sign-in; the web asks which (PROV-125).
+            if (!remove && entry.subProviders.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FieldLabel("Sign-in to remove")
+                    TetherSelect(
+                        options = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) },
+                        selectedValue = form.signOutTarget,
+                        onSelect = { form.signOutTarget = it.value },
+                        modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.signOutTarget(account.id)),
+                        contentDescription = "Sign-in to remove",
+                    )
+                }
+            }
             KeyRow {
                 ProviderKey(
                     onClick = {
                         form.closeConfirm()
-                        if (remove) controller.removeAccount(entry.id, account.id) else controller.logoutAccount(entry.id, account.id)
+                        val target = entry.subProviders.takeIf { it.isNotEmpty() }?.let { list -> form.signOutTarget.takeIf { sp -> list.any { it.id == sp } } ?: list.first().id }
+                        if (remove) controller.removeAccount(entry.id, account.id) else controller.logoutAccount(entry.id, account.id, target)
                     },
                     enabled = !remove || !busy,
                     tone = KeyTone.Danger,

@@ -26,6 +26,26 @@ class ProviderCliHttpTest {
         }
     }
 
+    /** PROV-125: a Pi or OpenCode sign-out names its sign-in, as the web's `{subProvider}`; the others send `{}`. */
+    @Test fun aSignOutSendsTheSignInItRemoves() = runBlocking {
+        val server = MockWebServer()
+        repeat(2) { server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("""{"ok":true}""")) }
+        server.start()
+        try {
+            val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+            val cli = HttpProviderCli(http, authority = { FilesAuthority.Paired(server.url("/")) { it } })
+            val origin = server.url("/").toString().trimEnd('/')
+            cli.logoutAccount(origin, "pi", "work", "anthropic")
+            cli.logoutAccount(origin, "codex", "work")
+            val named = server.takeRequest(5, TimeUnit.SECONDS)!!
+            assertEquals("/api/providers/pi/accounts/work/logout", named.path)
+            assertEquals("""{"subProvider":"anthropic"}""", named.body.readUtf8())
+            assertEquals("{}", server.takeRequest(5, TimeUnit.SECONDS)!!.body.readUtf8())
+        } finally {
+            server.shutdown()
+        }
+    }
+
     /** The server answers a model refresh only when it is done: OkHttp's 10 s read timeout must not cut it. */
     @Test fun aSlowRefreshIsNotAFailure() = runBlocking {
         val server = MockWebServer()

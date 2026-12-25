@@ -158,7 +158,8 @@ interface ProviderCliSource {
     suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState>
     suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck>
     suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
-    suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
+    /** [subProvider]: which Pi or OpenCode sign-in to remove (web `signOutTarget`); the server refuses those two without it. */
+    suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String? = null): SecurityResult<ProviderCliActionAck>
 
     object Unavailable : ProviderCliSource {
         override suspend fun overview(origin: String, forceRefresh: Boolean): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
@@ -174,7 +175,7 @@ interface ProviderCliSource {
         override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> = SecurityResult.SignedOut()
         override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
         override suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
-        override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
     }
 
     companion object {
@@ -295,9 +296,10 @@ class HttpProviderCli(
         return call(origin, FixedRouteHttp.Method.DELETE, "/api/providers/$provider/accounts/$accountId/login", null, null, ProviderCliJson::ack)
     }
 
-    override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliActionAck> {
         if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
-        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/logout", buildJsonObject {}, null, ProviderCliJson::ack)
+        val body = buildJsonObject { if (!subProvider.isNullOrBlank()) put("subProvider", subProvider) }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/logout", body, null, ProviderCliJson::ack)
     }
 
     private suspend fun <T> call(

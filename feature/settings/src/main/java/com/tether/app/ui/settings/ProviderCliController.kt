@@ -77,6 +77,8 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     /** The one sign-out or removal being asked about. */
     var confirming by mutableStateOf<ProviderCliConfirm?>(null)
         private set
+    /** The Pi or OpenCode sign-in the sign-out question will remove (web `signOutTarget`). */
+    var signOutTarget by mutableStateOf("")
 
     /** Asks about [accountId]; the same key again closes the question, another one replaces it. */
     fun toggleConfirm(accountId: String, action: ProviderCliConfirm.Action) {
@@ -444,10 +446,10 @@ class ProviderCliController(
         scope.launch { source.cancelLogin(target, provider, accountId) }
     }
 
-    fun logoutAccount(provider: String, accountId: String) {
+    fun logoutAccount(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
         scope.launch {
-            if (!accountAction("$provider:$accountId", "Could not sign out.") { source.logoutAccount(target, provider, accountId) }) return@launch
+            if (!accountAction("$provider:$accountId", "Could not sign out.") { source.logoutAccount(target, provider, accountId, subProvider) }) return@launch
             load(false)
             checkAccountStatus(provider, accountId)
         }
