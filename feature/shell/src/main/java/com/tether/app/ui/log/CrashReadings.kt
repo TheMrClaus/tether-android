@@ -45,6 +45,11 @@ object CrashReadings {
 
     fun version(crash: CrashRecord): String = "${crash.versionName} (${crash.versionCode})"
 
+    /** The record was written by an earlier version of the app than [appVersionCode], the one running (null: unknown, so no mark). */
+    fun fromOlderVersion(crash: CrashRecord, appVersionCode: Long?): Boolean = appVersionCode != null && crash.versionCode < appVersionCode
+
+    const val OLDER_VERSION = "From an older version of the app."
+
     fun android(crash: CrashRecord): String = "${crash.androidRelease} (API ${crash.androidSdk})"
 
     /** `SimpleName: message`; the simple name alone with no message; `Unknown exception` with no class name. */

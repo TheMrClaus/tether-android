@@ -131,6 +131,7 @@ internal object LogDialogTags {
     const val Crash = "log-crash"
     const val CrashCopy = "log-crash-copy"
     const val CrashClear = "log-crash-clear"
+    const val CrashOlder = "log-crash-older"
     const val CrashMeta = "log-crash-meta"
     const val CrashException = "log-crash-exception"
     const val CrashToggle = "log-crash-toggle"
@@ -154,6 +155,7 @@ fun LogDialog(
     crash: CrashRecord? = null,
     exits: List<ProcessExit> = emptyList(),
     onClearCrash: () -> Unit = {},
+    appVersionCode: Long? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val view = LocalView.current
@@ -168,6 +170,7 @@ fun LogDialog(
             crash = crash,
             exits = exits,
             onClearCrash = onClearCrash,
+            appVersionCode = appVersionCode,
             surfaceModifier = Modifier.graphicsLayer {
                 val p = progress.value
                 alpha = p
@@ -194,6 +197,7 @@ fun LogDialogFrame(
     crash: CrashRecord? = null,
     exits: List<ProcessExit> = emptyList(),
     onClearCrash: () -> Unit = {},
+    appVersionCode: Long? = null,
 ) {
     val t = LocalTetherTokens.current
     BoxWithConstraints(modifier.fillMaxSize().background(dialogScrim(t)), contentAlignment = Alignment.Center) {
@@ -231,6 +235,7 @@ fun LogDialogFrame(
                 crash = crash,
                 exits = exits,
                 onClearCrash = onClearCrash,
+                appVersionCode = appVersionCode,
                 modifier = Modifier.weight(1f, fill = false).heightIn(min = bodyMin),
             )
             LogFooter(narrow, onClose)
@@ -306,6 +311,7 @@ private fun LogBody(
     exits: List<ProcessExit>,
     onClearCrash: () -> Unit,
     modifier: Modifier,
+    appVersionCode: Long?,
 ) {
     val t = LocalTetherTokens.current
     val names = remember(sessions) { LogReadings.namesById(sessions) }
@@ -336,6 +342,7 @@ private fun LogBody(
         // The device's own section, first in the body: a crash record and/or the system's recent exits.
         if (crash != null || exits.isNotEmpty()) {
             crashSection(
+                appVersionCode = appVersionCode,
                 crash = crash,
                 exits = exits,
                 narrow = narrow,

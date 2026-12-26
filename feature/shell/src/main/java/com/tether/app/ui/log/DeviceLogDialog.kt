@@ -43,6 +43,7 @@ fun DeviceLogDialog(
         onDismiss = onDismiss,
         store = remember(context) { CrashRecordStore(CrashRecordHandler.fileIn(context.noBackupFilesDir)) },
         readExits = { ProcessExits.read(context) },
+        appVersionCode = remember(context) { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrNull() },
     )
 }
 
@@ -56,6 +57,7 @@ internal fun DeviceLogDialog(
     store: CrashRecordStore,
     readExits: () -> List<ProcessExit>,
     io: CoroutineContext = Dispatchers.IO,
+    appVersionCode: Long? = null,
 ) {
     var crash by remember { mutableStateOf<CrashRecord?>(null) }
     var exits by remember { mutableStateOf<List<ProcessExit>>(emptyList()) }
@@ -72,6 +74,7 @@ internal fun DeviceLogDialog(
         onRefresh = onRefresh,
         onDismiss = onDismiss,
         crash = crash,
+        appVersionCode = appVersionCode,
         exits = exits,
         onClearCrash = {
             crash = null
