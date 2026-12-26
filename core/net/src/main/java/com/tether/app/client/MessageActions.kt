@@ -169,15 +169,17 @@ object ForkActions {
     fun isForkErrorCode(code: String?): Boolean = code != null && code in REASONS
 
     /** forkErrorText: "Could not fork: <reason>" for a refusal [code], else the server's own words, else a generic reason. */
-    fun errorText(code: String?, serverMessage: String?): String {
-        REASONS[code]?.let { return "Could not fork: $it" }
+    fun errorText(code: String?, serverMessage: String?): String = "Could not fork: ${reason(code, serverMessage)}"
+
+    private fun reason(code: String?, serverMessage: String?): String {
+        REASONS[code]?.let { return it }
         val text = serverMessage?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
-        return "Could not fork: ${text.ifEmpty { "the fork could not be created." }}"
+        return text.ifEmpty { "the fork could not be created." }
     }
 
     /** sideChatErrorText (fork-actions.ts :101-103): a refused side-chat-open, same reasons as a fork. */
     fun sideChatErrorText(code: String?, serverMessage: String?): String =
-        errorText(code, serverMessage).replaceFirst("Could not fork: ", "Could not start the side chat: ")
+        "Could not start the side chat: ${reason(code, serverMessage)}"
 
     /** forkFailedText (fork-actions.ts :106-109): the failed fork's composer notice (the row's forkFailed.reason). */
     fun forkFailedText(reason: String?): String {

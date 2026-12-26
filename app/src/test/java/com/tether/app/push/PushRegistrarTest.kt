@@ -183,7 +183,7 @@ class PushRegistrarTest {
     fun updateReturnsErrorOn404() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"No FCM registration for this device."}"""))
         val result = registrar().update(PushScope.All, emptySet(), emptySet(), syncHints = false)
-        assertTrue(result is PushRegistrarResult.Error)
+        assertEquals(PushRegistrarResult.NotRegistered, result)
     }
 
     @Test
