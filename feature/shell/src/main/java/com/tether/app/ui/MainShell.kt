@@ -175,7 +175,7 @@ internal fun resolvedWorkspaceLabel(
     ?.let(Format::projectName)
     ?: "Workspace"
 
-/** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its cwd (the kept ones, then the current one), else the cwd itself. */
+/** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its list home (the [cwd] passed in) (the kept ones, then the current one), else the cwd itself. */
 internal fun sessionWorkspaceName(
     cwd: String,
     picked: String?,
@@ -1036,7 +1036,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onStartSession = vm::openDraft,
                 current = current,
                 showRail = showRail,
-                sessionWorkspace = { open -> sessionWorkspaceName(open.cwd, pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) },
+                sessionWorkspace = { open -> sessionWorkspaceName(com.tether.app.protocol.helpers.SessionListHome.homes(sessions).of(open), pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) },
             )
         } else {
             PhoneShell(
@@ -1060,8 +1060,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     { com.tether.app.ui.usage.UsageRangeSwitch(usageState) }
                 } else null,
                 sessionWorkspace = { open ->
+                    val home = com.tether.app.protocol.helpers.SessionListHome.homes(sessions).of(open)
                     com.tether.app.ui.util.projectName(
-                        com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(open.cwd, listOfNotNull(workspaceRoot)) ?: open.cwd,
+                        com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(home, listOfNotNull(workspaceRoot)) ?: home,
                     )
                 },
             )

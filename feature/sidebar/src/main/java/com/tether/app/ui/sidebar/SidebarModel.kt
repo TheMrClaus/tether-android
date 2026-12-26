@@ -1,5 +1,6 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.protocol.fold.truthy
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.JsCollator
@@ -112,11 +113,11 @@ object SidebarModel {
         openingHistoryId: String?,
         collator: JsCollator,
         pendingSessionId: String? = null,
+        /** Every session, hidden ones too: a chat's list home is read from all its records (W126). */
+        all: List<AgentSession> = visible,
     ): List<SidebarEntry> {
         val rows = ArrayList<SidebarEntry>()
-        for (workspace in workspaces) {
-            val liveRows = visible.filter { workspaceGroupFor(it.cwd, workspaces) == workspace }
-            val histories = historiesByCwd[workspace].orEmpty().filter { workspaceGroupFor(it.cwd, workspaces) == workspace }
+        for ((workspace, liveRows, histories) in SessionListHome.placeSidebarRows(workspaces, visible, all, historiesByCwd)) {
             rows += buildBlock(workspace, liveRows, histories, lastSeen, sessionOrders[workspace].orEmpty(), sort, activeId, openingHistoryId, pendingSessionId, collator)
         }
         return rows.map { entry -> entry.live?.let { Handover.handedOffDescription(it, visible) }?.let { entry.copy(handedOffDescription = it) } ?: entry }
@@ -266,20 +267,25 @@ object SidebarModel {
         currentWorkspace: String? = null,
         sort: SidebarSort = SidebarSort.Created,
         collator: JsCollator? = null,
+        /** W126: every session, so a hit of a listed chat lands in its list home's block. */
+        sessions: List<AgentSession> = emptyList(),
     ): List<SidebarEntry> {
         val byHarness = if (harness != null) rows.filter { (it.live?.provider ?: it.history?.provider) == harness } else rows
         val q = query.trim().lowercase(Locale.ROOT)
         if (q.isEmpty()) return byHarness
         val contentHits = if (hits.query.trim().lowercase(Locale.ROOT) == q) hits.hits else emptyList()
         val hitByHistory = contentHits.associateBy { it.historyId }
+        val homes = SessionListHome.homes(sessions)
         val merged = ArrayList<SidebarEntry>()
         val seen = HashSet<String>()
         for (entry in byHarness) {
             val name = (entry.live?.name?.takeIf { it.isNotEmpty() } ?: entry.history?.name ?: "").lowercase(Locale.ROOT)
-            val hit = entry.history?.let { hitByHistory[it.historyId] }
+            // A listed session's history is often not discovered (its folder is not watched), so its hit maps to the live row.
+            val historyId = entry.history?.historyId ?: entry.live?.takeIf { !it.listCwd.isNullOrEmpty() }?.historyId
+            val hit = historyId?.let(hitByHistory::get)
             if (name.contains(q) || hit != null) {
                 merged += if (hit != null) entry.withSnippet(hit) else entry
-                entry.history?.let { seen += it.historyId }
+                historyId?.let { seen += it }
             }
         }
         val extra = ArrayList<SidebarEntry>()
@@ -290,7 +296,7 @@ object SidebarModel {
             val history = hit.toHistory()
             val js = JsObj.of(
                 "key" to js("history:${hit.historyId}"),
-                "workspace" to (workspaceGroupFor(hit.cwd, workspaces) ?: currentWorkspace)?.let(::js),
+                "workspace" to (workspaceGroupFor(homes.byHistoryId[hit.historyId] ?: hit.cwd, workspaces) ?: currentWorkspace)?.let(::js),
                 "createdAt" to js(hit.createdAt ?: hit.updatedAt),
                 "updatedAt" to js(hit.updatedAt),
                 "history" to historyJs(history),
@@ -310,9 +316,10 @@ object SidebarModel {
     /** dashboard.tsx:897-910 — from the FULL session list, so a folded block still flags "needs you". */
     fun projectActivity(sessions: List<AgentSession>, workspaces: List<String>, now: Long = System.currentTimeMillis()): Map<String, WorkspaceActivity> {
         val out = LinkedHashMap<String, WorkspaceActivity>()
+        val homes = SessionListHome.homes(sessions)
         for (session in sessions) {
             if (session.status == "exited") continue
-            val workspace = workspaceGroupFor(session.cwd, workspaces) ?: continue
+            val workspace = workspaceGroupFor(homes.of(session), workspaces) ?: continue
             val entry = out[workspace] ?: WorkspaceActivity(0, 0)
             out[workspace] = when (SessionDisplayRule.of(session, now).state) {
                 SessionDisplayRule.State.Waiting -> entry.copy(waiting = entry.waiting + 1)
@@ -327,9 +334,10 @@ object SidebarModel {
     fun rowUpdatedAt(entry: SidebarEntry): Long =
         entry.live?.updatedAt ?: entry.history?.updatedAt ?: entry.live?.startedAt ?: 0L
 
-    /** session-sidebar.tsx:1074-1078 — the sub-path of a row living below its block's top folder. */
-    fun rowLocation(entry: SidebarEntry, workspace: String): String? {
+    /** session-sidebar.tsx:1146 — the real folder of a row that is not its block's own: below it, or elsewhere (W126). */
+    fun rowLocation(entry: SidebarEntry, workspace: String, workspaceRoot: String = ""): String? {
         val cwd = entry.live?.cwd?.takeIf { it.isNotEmpty() } ?: entry.history?.cwd ?: ""
-        return if (cwd.isNotEmpty() && cwd != workspace) Format.compactPath(cwd, workspace) else null
+        if (cwd.isEmpty() || cwd == workspace) return null
+        return Format.compactPath(cwd, if (cwd.startsWith("$workspace/")) workspace else workspaceRoot)
     }
 }

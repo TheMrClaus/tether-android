@@ -1,5 +1,6 @@
 package com.tether.app.ui.search
 
+import com.tether.app.protocol.helpers.SessionListHome
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +106,7 @@ internal fun openGlobalHit(
 ) {
     val live = sessions.firstOrNull { it.historyId == hit.historyId }
     if (live != null) {
-        controller.focusWorkspaceFor(live.cwd, workspaces, current)
+        controller.focusWorkspaceFor(SessionListHome.homes(sessions).of(live), workspaces, current)
         vm.openSearchHit(live.id)
     } else {
         controller.focusWorkspaceFor(hit.cwd, workspaces, current)

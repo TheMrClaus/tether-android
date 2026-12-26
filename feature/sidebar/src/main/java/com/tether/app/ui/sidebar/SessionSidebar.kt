@@ -885,6 +885,7 @@ private fun WorkspaceBlock(
                         SessionRow(
                             entry = e,
                             workspace = block.workspace,
+                            workspaceRoot = state.workspaceRoot,
                             active = SidebarViewModel.isActiveEntry(state, e),
                             now = state.now,
                             // T13.2: offline, the row's status is from a saved list (SYNC_DESIGN §4.2):

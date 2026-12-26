@@ -209,6 +209,8 @@ class DragController internal constructor(
 internal fun SessionRow(
     entry: SidebarEntry,
     workspace: String,
+    /** W126: shortens the path label of a row listed outside its own folder. */
+    workspaceRoot: String = "",
     active: Boolean,
     now: Long,
     /**
@@ -265,7 +267,7 @@ internal fun SessionRow(
     val mode = (Web.sidebarSessionMode(entry.js) as? com.tether.app.protocol.tree.JsStr)?.value
     val endable = live != null && !live.runtimeArchived
     // ta-hmzy: no connection term (web parity): End is live offline too; the client refuses the send with its reconnect notice.
-    val location = SidebarModel.rowLocation(entry, workspace)
+    val location = SidebarModel.rowLocation(entry, workspace, workspaceRoot)
     val unseen = Web.hasUnseenWork(entry.js)
     val digest = entry.history?.digest?.takeIf { entry.js["digest"] != null }
     val swipeEnabled = phone && endable

@@ -1,5 +1,6 @@
 package com.tether.app.ui
 
+import com.tether.app.protocol.helpers.SessionListHome
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -1136,7 +1137,8 @@ class TetherViewModel(
     fun pickIfNothingSelected(sessionsView: Boolean, visible: List<AgentSession>, currentWorkspace: String?) {
         if (!bootViewSeen || !_listLive.value || !sessionsView || visible.isEmpty()) return
         if (_activeId.value != null || _pendingSessionId.value != null || _openingHistoryId.value != null || _bootLinkPending.value) return
-        val preferred = visible.firstOrNull { it.cwd == currentWorkspace } ?: visible.first()
+        val homes = SessionListHome.homes(visible)
+        val preferred = visible.firstOrNull { homes.of(it) == currentWorkspace } ?: visible.first()
         _activeId.value = preferred.id
         loadDraft(preferred.id)
         resolveSelection()

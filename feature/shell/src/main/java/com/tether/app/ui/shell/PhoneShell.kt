@@ -1,5 +1,6 @@
 package com.tether.app.ui.shell
 
+import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -188,7 +189,7 @@ fun PhoneShell(
     /** T15.4: the Sessions rail exists (dashboard.tsx `showRail`): false on the Overview, so no drawer. */
     showRail: Boolean = true,
     /** The workspace name the session bar's status line prints (dashboard.tsx: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */
-    sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(it.cwd) },
+    sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(SessionListHome.homeOf(it)) },
     /** The bar's page slot (topbar.tsx `phoneSlot`): the Usage range switch. */
     phoneSlot: (@Composable () -> Unit)? = null,
 ) {
