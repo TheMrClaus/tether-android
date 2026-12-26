@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.SessionActivity
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsStr
@@ -41,6 +42,14 @@ object SessionDisplayRule {
         if (activity?.state == SessionActivity.RUNNING || agents) return Display(State.Background, working = true)
         return Display(State.Ready)
     }
+
+    /** [display] over a wire session row. */
+    fun of(session: AgentSession, now: Long): Display = display(
+        status = session.status,
+        activity = session.sessionActivity,
+        movedOn = !session.handedOffTo.isNullOrEmpty() || session.runtimeArchived,
+        now = now,
+    )
 
     /** `live.activity` of a sidebar row, read as tolerantly as [SessionActivity.of]. */
     fun activityOf(live: JsValue?): SessionActivity? {

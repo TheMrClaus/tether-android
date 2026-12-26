@@ -5,6 +5,7 @@ import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.JsCollator
 import com.tether.app.protocol.helpers.NewSinceDivider
 import com.tether.app.protocol.helpers.NewSinceTracker
+import com.tether.app.protocol.helpers.SessionDisplayRule
 import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarWorkspaces
 import com.tether.app.protocol.helpers.get
@@ -53,7 +54,7 @@ data class SidebarEntry(
     val matchCount: Int get() = (js["matchCount"] as? JsNum)?.value?.toInt() ?: 0
 }
 
-/** Live `waiting` / `active` counts per workspace block (dashboard.tsx:897-910). */
+/** Live `waiting` / `active` counts per workspace block (dashboard.tsx:897-910); `active` includes sub-agents still working. */
 data class WorkspaceActivity(val waiting: Int, val active: Int)
 
 /**
@@ -306,15 +307,15 @@ object SidebarModel {
         copy(js = js.with("snippet" to js(hit.snippet), "matchCount" to js(hit.matchCount)))
 
     /** dashboard.tsx:897-910 — from the FULL session list, so a folded block still flags "needs you". */
-    fun projectActivity(sessions: List<AgentSession>, workspaces: List<String>): Map<String, WorkspaceActivity> {
+    fun projectActivity(sessions: List<AgentSession>, workspaces: List<String>, now: Long = System.currentTimeMillis()): Map<String, WorkspaceActivity> {
         val out = LinkedHashMap<String, WorkspaceActivity>()
         for (session in sessions) {
             if (session.status == "exited") continue
             val workspace = workspaceGroupFor(session.cwd, workspaces) ?: continue
             val entry = out[workspace] ?: WorkspaceActivity(0, 0)
-            out[workspace] = when (session.status) {
-                "waiting" -> entry.copy(waiting = entry.waiting + 1)
-                "active" -> entry.copy(active = entry.active + 1)
+            out[workspace] = when (SessionDisplayRule.of(session, now).state) {
+                SessionDisplayRule.State.Waiting -> entry.copy(waiting = entry.waiting + 1)
+                SessionDisplayRule.State.Active, SessionDisplayRule.State.Background -> entry.copy(active = entry.active + 1)
                 else -> entry
             }
         }

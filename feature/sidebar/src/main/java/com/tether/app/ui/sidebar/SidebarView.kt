@@ -1,5 +1,6 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.protocol.helpers.SessionDisplayRule
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarRowModel
@@ -145,8 +146,9 @@ object SidebarViewModel {
             state.unreadOnly,
             state.hideAgentRuns,
             state.harness,
+            state.now,
         )
-        val chipCounts = Web.countRailChips(lensed.lensedRows)
+        val chipCounts = Web.countRailChips(lensed.lensedRows, state.now)
         val querying = state.query.trim().isNotEmpty()
         val attentionOn = state.activeOnly || state.unreadOnly
         val filtering = lensed.filtering
@@ -191,8 +193,8 @@ object SidebarViewModel {
                     { row -> SidebarOrder.bandRecencyOf(row, grouping.multiUnitHeadKeys, grouping.olderByHeadKey) },
                 ) { row ->
                     val e = entry(row)
-                    e.live?.pinned == true || Web.hasWorkInProgress(row) || Web.hasUnseenWork(row) || isActiveEntry(state, e) ||
-                        grouping.childrenByKey[e.key].orEmpty().any { Web.hasWorkInProgress(it) || isActiveEntry(state, entry(it)) } ||
+                    e.live?.pinned == true || Web.hasWorkInProgress(row, state.now) || Web.hasUnseenWork(row) || isActiveEntry(state, e) ||
+                        grouping.childrenByKey[e.key].orEmpty().any { Web.hasWorkInProgress(it, state.now) || isActiveEntry(state, entry(it)) } ||
                         chainKeepsRow(state, e.key, grouping, ::entry)
                 }
             } else {
@@ -250,7 +252,7 @@ object SidebarViewModel {
     // unseen work, selected) over every older member and their delegates keeps the group out of the Older band ...
     private fun chainKeepsRow(state: SidebarState, headKey: String, grouping: Web.GroupedRows, entry: (JsValue) -> SidebarEntry): Boolean =
         Web.chainFamily(headKey, grouping).any {
-            entry(it).live?.pinned == true || Web.hasWorkInProgress(it) || Web.hasUnseenWork(it) || isActiveEntry(state, entry(it))
+            entry(it).live?.pinned == true || Web.hasWorkInProgress(it, state.now) || Web.hasUnseenWork(it) || isActiveEntry(state, entry(it))
         }
 
     // ... and a selected member keeps it on the page.
@@ -266,8 +268,11 @@ object SidebarViewModel {
                 SidebarOrder.ChainMemberFacts(
                     key = key,
                     selected = family.any { isActiveEntry(state, entry(it)) },
-                    waiting = family.any { entry(it).live?.status == "waiting" },
-                    active = family.any { entry(it).live?.status == "active" },
+                    waiting = family.any { SessionDisplayRule.of(it["live"], state.now).state == SessionDisplayRule.State.Waiting },
+                    active = family.any {
+                        val shown = SessionDisplayRule.of(it["live"], state.now)
+                        shown.working && shown.state != SessionDisplayRule.State.Waiting
+                    },
                     unread = family.any { Web.hasUnseenWork(it) },
                 )
             }

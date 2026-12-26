@@ -160,7 +160,7 @@ fun SessionDrawer(
         workspaces = workspaces,
         pinned = pinned,
         collapsed = preferences.collapsedWorkspaces,
-        activity = SidebarModel.projectActivity(sessions, workspaces),
+        activity = SidebarModel.projectActivity(sessions, workspaces, now),
         sidebarSessions = rows,
         filteredSessions = SidebarModel.filteredSessions(rows, query, harness, contentHits, workspaces, current, preferences.sidebarSort, collator),
         query = query,

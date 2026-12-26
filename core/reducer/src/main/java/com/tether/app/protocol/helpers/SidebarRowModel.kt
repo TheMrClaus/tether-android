@@ -33,18 +33,33 @@ object SidebarRowModel {
         return "$shown new turn${if (n == 1) "" else "s"}"
     }
 
-    enum class RowStatusKind { Waiting, Active, Handed, Ready, Exited, History }
+    enum class RowStatusKind { Waiting, Active, Background, Failed, Handed, Ready, Exited, History }
 
-    /** The two live fields the status word reads: [status] is the wire word (ready/active/waiting/exited). */
-    data class RowLiveFacts(val status: String, val handedOffTo: String? = null)
+    /** The live fields the status word reads: [status] is the wire word (ready/active/waiting/exited). */
+    data class RowLiveFacts(
+        val status: String,
+        val handedOffTo: String? = null,
+        val activity: com.tether.app.protocol.model.SessionActivity? = null,
+        val runtimeArchived: Boolean = false,
+    )
 
-    /** D-L34-20: Needs you > Active > Handed over > Ready / Ended; a row with no live session is History. */
-    fun rowStatusKind(live: RowLiveFacts?): RowStatusKind {
+    /**
+     * D-L34-20: Needs you > Active > Working in background / Failed ([SessionDisplayRule]) > Handed over > Ready / Ended; a row with
+     * no live session is History.
+     */
+    fun rowStatusKind(live: RowLiveFacts?, now: Long = System.currentTimeMillis()): RowStatusKind {
         if (live == null) return RowStatusKind.History
-        if (live.status == "waiting") return RowStatusKind.Waiting
-        if (live.status == "active") return RowStatusKind.Active
-        if (!live.handedOffTo.isNullOrEmpty()) return RowStatusKind.Handed
-        return if (live.status == "exited") RowStatusKind.Exited else RowStatusKind.Ready
+        val movedOn = !live.handedOffTo.isNullOrEmpty() || live.runtimeArchived
+        val kind = when (SessionDisplayRule.display(live.status, live.activity, movedOn, now).state) {
+            SessionDisplayRule.State.Waiting -> RowStatusKind.Waiting
+            SessionDisplayRule.State.Active -> RowStatusKind.Active
+            SessionDisplayRule.State.Background -> RowStatusKind.Background
+            SessionDisplayRule.State.Failed -> RowStatusKind.Failed
+            SessionDisplayRule.State.Exited -> RowStatusKind.Exited
+            SessionDisplayRule.State.Ready -> RowStatusKind.Ready
+        }
+        val idle = kind == RowStatusKind.Ready || kind == RowStatusKind.Exited
+        return if (idle && !live.handedOffTo.isNullOrEmpty()) RowStatusKind.Handed else kind
     }
 
     const val HANDED_OVER_WORD = "Handed over"

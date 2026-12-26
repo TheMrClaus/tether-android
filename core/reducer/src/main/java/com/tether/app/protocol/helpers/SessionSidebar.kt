@@ -77,11 +77,10 @@ object SessionSidebar {
         else -> false
     }
 
-    // components/session-sidebar.tsx:418 — "Active Only": a turn streaming/executing, or parked on the operator.
-    fun hasWorkInProgress(entry: JsValue?): Boolean {
-        val status = entry["live"]["status"]
-        return status.isStr("active") || status.isStr("waiting")
-    }
+    // components/session-sidebar.tsx:418 — "Active Only": a turn streaming/executing, parked on the operator, or (W126) sub-agents
+    // still working after the reply. A failed session is never work in progress ([SessionDisplayRule]).
+    fun hasWorkInProgress(entry: JsValue?, now: Long = System.currentTimeMillis()): Boolean =
+        SessionDisplayRule.of(entry["live"], now).working
 
     // components/session-sidebar.tsx:429 — the collapsed "Archived" group (a handed-off source stays out).
     fun isArchivedLike(entry: JsValue?): Boolean = truthy(entry["live"]["runtimeArchived"])
@@ -122,8 +121,8 @@ object SessionSidebar {
     }
 
     // components/session-sidebar.tsx:551 — a row must satisfy EVERY enabled attention toggle.
-    fun passesAttention(entry: JsValue?, activeOnly: Boolean, unreadOnly: Boolean): Boolean =
-        (!activeOnly || hasWorkInProgress(entry)) && (!unreadOnly || hasUnseenWork(entry))
+    fun passesAttention(entry: JsValue?, activeOnly: Boolean, unreadOnly: Boolean, now: Long = System.currentTimeMillis()): Boolean =
+        (!activeOnly || hasWorkInProgress(entry, now)) && (!unreadOnly || hasUnseenWork(entry))
 
     /** What the sidebar renders from the harness/query-filtered rows (components/session-sidebar.tsx:549-576). */
     data class SidebarRows(
@@ -143,8 +142,8 @@ object SessionSidebar {
     data class RailChipCounts(val running: Int, val unread: Int)
 
     /** lib/rail-chip-counts.ts countRailChips: each count ignores whether either toggle is on; [rows] are the lensed rows. */
-    fun countRailChips(rows: List<JsValue>): RailChipCounts =
-        RailChipCounts(rows.count { hasWorkInProgress(it) }, rows.count { hasUnseenWork(it) })
+    fun countRailChips(rows: List<JsValue>, now: Long = System.currentTimeMillis()): RailChipCounts =
+        RailChipCounts(rows.count { hasWorkInProgress(it, now) }, rows.count { hasUnseenWork(it) })
 
     /** lib/rail-chip-counts.ts formatChipCount: null below 1, the number up to 99, `99+` from 100. */
     fun formatChipCount(count: Int): String? = if (count < 1) null else if (count >= 100) "99+" else count.toString()
@@ -157,6 +156,7 @@ object SessionSidebar {
         unreadOnly: Boolean,
         hideAgentRuns: Boolean,
         harnessFilter: String?,
+        now: Long = System.currentTimeMillis(),
     ): SidebarRows {
         val querying = jsTrim(sessionQuery).isNotEmpty()
         val attentionOn = activeOnly || unreadOnly
@@ -164,12 +164,12 @@ object SessionSidebar {
             filteredSidebarSessions,
             enabled = hideAgentRuns,
             querying = querying,
-            counts = if (attentionOn) { entry -> passesAttention(entry, activeOnly, unreadOnly) } else { entry -> !isArchivedLike(entry) },
+            counts = if (attentionOn) { entry -> passesAttention(entry, activeOnly, unreadOnly, now) } else { entry -> !isArchivedLike(entry) },
         )
         val lensedRows = lens.rows
         val openRows = lensedRows.filter { !isArchivedLike(it) }
         val archivedRows = lensedRows.filter { isArchivedLike(it) }
-        val visibleRows = if (attentionOn) lensedRows.filter { passesAttention(it, activeOnly, unreadOnly) } else openRows
+        val visibleRows = if (attentionOn) lensedRows.filter { passesAttention(it, activeOnly, unreadOnly, now) } else openRows
         val filtering = attentionOn || querying || harnessFilter != null
         return SidebarRows(visibleRows, archivedRows, lens.hiddenByWorkspace, filtering, lensedRows)
     }
