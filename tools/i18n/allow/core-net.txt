@@ -475,7 +475,6 @@
 "This server asked for a passkey for another address, so none was offered. Sign in with the address the console itself uses."
 "This server can't update itself from the app: it is not running as a service."
 "This server does not support device pairing. Update the server, or connect with the password."
-"This server no longer offers that choice. Nothing was created; pick again from the updated list."
 "This session can't hand over right now."
 "This session can't take changed settings. Hand over as is instead."
 "This session writes the first message"

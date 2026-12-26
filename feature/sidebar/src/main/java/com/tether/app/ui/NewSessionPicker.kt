@@ -72,7 +72,7 @@ import com.tether.app.ui.theme.TetherTypography
 private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 
 /** The live catalog no longer offers the row as drawn (nothing was created). */
-internal const val NEW_SESSION_NOT_OFFERED_COPY = DRAFT_NOT_OFFERED_COPY
+internal val NEW_SESSION_NOT_OFFERED_COPY: String get() = DRAFT_NOT_OFFERED_COPY
 
 /** Shown while this connection's catalog is not in yet (the base providers stand in). */
 internal const val NEW_SESSION_CATALOG_PENDING_COPY = "Loading accounts and profiles…"
