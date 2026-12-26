@@ -40,7 +40,7 @@ class ClaudeYearTokenTest {
     }
 
     @Test fun eachCallUsesItsRouteAndBody() = runBlocking<Unit> {
-        repeat(7) { reply(200, """{"status":"checking"}""") }
+        repeat(8) { reply(200, """{"status":"checking"}""") }
         actions.start(origin, "default")
         sent("POST", "$base/start")
         actions.poll(origin, "default")
@@ -52,7 +52,9 @@ class ClaudeYearTokenTest {
         actions.confirm(origin, "default")
         sent("POST", "$base/confirm")
         actions.cancel(origin, "default")
-        sent("DELETE", "$base/start")
+        assertEquals("", sent("DELETE", "$base/start"))
+        actions.cancel(origin, "default", "f1")
+        assertEquals("""{"flowId":"f1"}""", sent("DELETE", "$base/start"))
         actions.remove(origin, "default")
         sent("DELETE", base)
     }

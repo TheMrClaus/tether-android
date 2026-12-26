@@ -306,11 +306,12 @@ class ClaudeYearTokenController(
     fun cancel(id: String) {
         val o = origin ?: return
         if (id !in flows) return
+        val flowId = flows[id]?.flowId
         stop(id)
         lines = lines - id
         scope.launch {
             try {
-                actions.cancel(o, id)
+                actions.cancel(o, id, flowId)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

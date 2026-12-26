@@ -43,8 +43,9 @@ class ClaudeYearTokenControllerTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
-                calls += "${request.method} ${path.substringAfter("/api/")}"
+                // The body first: a test waits on [calls], then reads it.
                 bodies[path.substringAfterLast('/')] = request.body.readUtf8()
+                calls += "${request.method} ${path.substringAfter("/api/")}"
                 return when {
                     path == "/api/usage/accounts" -> json("""{"ok":true,"generatedAt":1,"codex":[],"claude":[{"id":"claude-work","label":"Work","managed":true}]}""")
                     old -> json("""{"error":"not found"}""", 404)
@@ -208,11 +209,12 @@ class ClaudeYearTokenControllerTest {
 
     @Test fun cancelTellsTheServerAndEndsThePoll() {
         val c = controller()
-        poll = """{"status":"pending-url"}"""
+        poll = """{"status":"pending-url","flowId":"f1"}"""
         on { c.start(id) }
-        until { step(c) == YearTokenStep.PendingUrl }
+        until { c.flows[id]?.flowId == "f1" }
         on { c.cancel(id) }
         until { sent("DELETE $route/start") == 1 }
+        assertEquals("""{"flowId":"f1"}""", bodies["start"])
         assertNull(on { c.flows[id] })
     }
 

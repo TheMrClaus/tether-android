@@ -88,7 +88,8 @@ interface ClaudeYearTokenActions {
 
     /** "Use it anyway" after `confirm-account`. */
     suspend fun confirm(origin: String, accountId: String, flowId: String? = null): SecurityResult<ClaudeYearTokenState>
-    suspend fun cancel(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
+    /** [flowId] names the flow to end, so a stale screen never ends a later one; null = the plain cancel. */
+    suspend fun cancel(origin: String, accountId: String, flowId: String? = null): SecurityResult<ClaudeYearTokenState>
     suspend fun remove(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
 
     object Unavailable : ClaudeYearTokenActions {
@@ -98,7 +99,7 @@ interface ClaudeYearTokenActions {
         override suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode, flowId: String?) = none()
         override suspend fun paste(origin: String, accountId: String, token: ClaudeYearTokenSecret, madeOn: String?) = none()
         override suspend fun confirm(origin: String, accountId: String, flowId: String?) = none()
-        override suspend fun cancel(origin: String, accountId: String) = none()
+        override suspend fun cancel(origin: String, accountId: String, flowId: String?) = none()
         override suspend fun remove(origin: String, accountId: String) = none()
     }
 
@@ -153,8 +154,10 @@ class HttpClaudeYearTokenActions(
             if (flowId != null) put("flowId", flowId)
         })
 
-    override suspend fun cancel(origin: String, accountId: String) =
-        call(origin, accountId, FixedRouteHttp.Method.DELETE, ClaudeYearTokenActions.startPath(accountId), null)
+    override suspend fun cancel(origin: String, accountId: String, flowId: String?) =
+        call(origin, accountId, FixedRouteHttp.Method.DELETE, ClaudeYearTokenActions.startPath(accountId), flowId?.let {
+            buildJsonObject { put("flowId", it) }
+        })
 
     override suspend fun remove(origin: String, accountId: String) =
         call(origin, accountId, FixedRouteHttp.Method.DELETE, ClaudeYearTokenActions.tokenPath(accountId), null)
