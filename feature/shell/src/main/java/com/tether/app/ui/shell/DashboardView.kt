@@ -1,8 +1,20 @@
 package com.tether.app.ui.shell
 
 import com.tether.app.protocol.office.officeTopBarHref
+import com.tether.app.protocol.office.officeSupported
 import com.tether.app.protocol.office.officeTopBarIdle
 import com.tether.app.protocol.office.rememberedViewKey
+
+/** Owner, 2026-12-26: "remove the office from tether, leave the code." (lib/dashboard-view.ts `OFFICE_ENABLED`); set true to bring it back. */
+private const val OFFICE_ENABLED = false
+
+/** What every door to the Office reads. Only the Office's own tests turn it on. */
+internal object OfficeSwitch {
+    var enabled: Boolean = OFFICE_ENABLED
+
+    /** The Office can be opened: switched on, and the server speaks protocol 174 or later. */
+    fun shown(serverProtocol: Int?): Boolean = enabled && officeSupported(serverProtocol)
+}
 
 /**
  * T15.4: the console's top-level views (lib/dashboard-view.mjs `DASHBOARD_VIEWS`,
@@ -17,8 +29,8 @@ enum class DashboardView(val key: String) {
     ;
 
     companion object {
-        /** `normalizeView`: a known view id, else null. */
-        fun of(key: String?): DashboardView? = entries.firstOrNull { it.key == key }
+        /** `normalizeView`: a known, switched-on view id, else null (a stored or saved "office" falls through while the Office is off). */
+        fun of(key: String?): DashboardView? = entries.firstOrNull { it.key == key && (it != Office || OfficeSwitch.enabled) }
     }
 }
 

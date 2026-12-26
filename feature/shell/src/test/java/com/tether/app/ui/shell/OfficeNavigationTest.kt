@@ -10,10 +10,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** L8b R2/R3: Office as a destination and a remembered view, and its route carried per ViewHistory entry (dashboard.tsx:212-252, office-view.ts:499-594). */
 class OfficeNavigationTest {
+    @get:Rule(order = -2) val officeOn = OfficeOn()
     private fun q(href: String) = href.substringAfter('?')
 
     private val whole = ViewHistory(DashboardView.Overview).navigate(DashboardView.Office)

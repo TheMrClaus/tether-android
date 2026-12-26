@@ -176,8 +176,8 @@ data class TopbarActions(
     /** The version row opens the update window (`update.openFrom`). */
     val onOpenUpdate: (() -> Unit)? = null,
 ) {
-    /** The bar's items in order: Office only when this host shows it (a server at protocol 174 or later). */
-    internal val barItems: List<BarItem> get() = BarItem.entries.filter { it != BarItem.Office || DashboardView.Office in views }
+    /** The bar's items in order: Office only when [OfficeSwitch] is on and this host shows it (a server at protocol 174 or later). */
+    internal val barItems: List<BarItem> get() = BarItem.entries.filter { it != BarItem.Office || (OfficeSwitch.enabled && DashboardView.Office in views) }
 
     internal fun hostOf(destination: TopBarDestination): (() -> Unit)? {
         val view = destination.view ?: return onOpenUsageAnalytics
