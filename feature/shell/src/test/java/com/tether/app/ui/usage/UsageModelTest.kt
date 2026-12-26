@@ -1,5 +1,9 @@
 package com.tether.app.ui.usage
 
+import kotlinx.serialization.json.Json
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView.ResetLineKind
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView.ResetLine
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
 import com.tether.app.ui.usage.UsageFixtures.NOW
@@ -172,14 +176,37 @@ class UsageModelTest {
     }
 
     @Test fun theGrantSummaryIsOneRowAndKeepsTheAdvisoryLines() {
+        // The sentences are Portuguese on purpose: the headline is built from the parts, never read out of them.
         val (headline, advisory) = UsageAccountsModel.grantSummary(
-            "1 reset left",
-            listOf("Clears 5 h + weekly", "Expires unused in 15 d", "Usable once a limit is hit"),
+            grant(
+                "resta 1 redefinição", "1",
+                ResetLine(ResetLineKind.Clears, "Limpa 5 h + semanal", windows = listOf("five_hour", "seven_day")),
+                ResetLine(ResetLineKind.ExpiresUnused, "Expira sem uso em 15 d", duration = ClaudeResetGrantsView.ResetDuration("15", null, null)),
+                ResetLine(ResetLineKind.Advisory, "Usable once a limit is hit"),
+            ),
         )
         assertEquals("1 left · Clears 5h + weekly · expires 15d", headline)
         assertEquals(listOf("Usable once a limit is hit"), advisory)
-        assertEquals("3 left", UsageAccountsModel.grantSummary("3 resets left", emptyList()).first)
+        assertEquals("3 left", UsageAccountsModel.grantSummary(grant("3 resets left", "3")).first)
+        assertEquals("2 left · paused", UsageAccountsModel.grantSummary(grant("2 resets left · paused", "2", paused = true)).first)
+        assertEquals("Already used", UsageAccountsModel.grantSummary(grant("Already used", null)).first)
     }
+
+    /** The structure the reducer makes, through to the headline: "45min" and "2d 4h" as before. */
+    @Test fun theGrantHeadlineFromAGrantKeepsTheShortForms() {
+        fun headline(ms: Long) = UsageAccountsModel.grantSummary(
+            ClaudeResetGrantsView.resetGrant(
+                UsageAccountsModel.js(Json.parseToJsonElement("""{"resetsLeft":2,"endsAt":$ms,"clears":["five_hour","seven_day_opus"]}""")),
+                UsageAccountsModel.js(Json.parseToJsonElement("{}")),
+                0.0,
+            ),
+        ).first
+        assertEquals("2 left · Clears 5h + weekly Opus · expires 45min", headline(45 * 60_000L))
+        assertEquals("2 left · Clears 5h + weekly Opus · expires 2d 4h", headline(52 * 3_600_000L))
+    }
+
+    private fun grant(status: String, left: String?, vararg lines: ResetLine, paused: Boolean = false) =
+        ClaudeResetGrantsView.ResetGrant("available", status, left, paused, lines.toList(), next = false)
 
     @Test fun theHeadBadgeFollowsTheUsageToneThresholds() {
         fun entry(five: Int?, weekly: Int?) = UsageFixtures.accounts().claude.first().let { base ->

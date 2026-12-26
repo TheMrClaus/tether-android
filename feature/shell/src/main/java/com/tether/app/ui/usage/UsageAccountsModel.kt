@@ -9,6 +9,7 @@ import com.tether.app.client.AccountUsageFrames
 import com.tether.app.client.AccountWindow
 import com.tether.app.client.AccountsUsage
 import com.tether.app.client.ClaudeResetGrantsReading
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.client.ServiceOpenSource
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
@@ -92,19 +93,35 @@ object UsageAccountsModel {
     }
 
     /** `resetGrantSummary` (claude-reset-grants-view.ts:140): the one-row headline "1 left · Clears 5h+weekly · expires 15d" and the advisory lines. */
-    fun grantSummary(status: String, lines: List<String>): Pair<String, List<String>> {
-        val compact = { text: String -> text.replace(Regex("(\\d) (min|h|d)\\b"), "$1$2") }
-        val parts = mutableListOf(status.replace(Regex("^(\\d+) resets? left"), "$1 left"))
-        val advisory = mutableListOf<String>()
-        lines.forEach { line ->
+    fun grantSummary(grant: ClaudeResetGrantsView.ResetGrant): Pair<String, List<String>> {
+        val count = grant.resetsLeft
+        val parts = mutableListOf(
             when {
-                line.startsWith("Clears ") -> parts += compact(line)
-                line.startsWith("Expires unused in ") -> parts += "expires ${compact(line.removePrefix("Expires unused in "))}"
-                else -> advisory += line
+                count == null -> grant.status
+                grant.paused -> "$count left · paused"
+                else -> "$count left"
+            },
+        )
+        val advisory = mutableListOf<String>()
+        grant.lines.forEach { line ->
+            when (line.kind) {
+                ClaudeResetGrantsView.ResetLineKind.Clears -> parts += "Clears " + line.windows.joinToString(" + ", transform = ::shortWindow)
+                ClaudeResetGrantsView.ResetLineKind.ExpiresUnused -> parts += "expires ${line.duration?.let(::shortDuration).orEmpty()}"
+                ClaudeResetGrantsView.ResetLineKind.Advisory -> advisory += line.text
             }
         }
         return parts.joinToString(" · ") to advisory
     }
+
+    private fun shortWindow(key: String): String = when (key) {
+        "five_hour" -> "5h"
+        "seven_day_opus" -> "weekly Opus"
+        "seven_day_sonnet" -> "weekly Sonnet"
+        else -> "weekly"
+    }
+
+    private fun shortDuration(d: ClaudeResetGrantsView.ResetDuration): String =
+        listOfNotNull(d.days?.let { "${it}d" }, d.hours?.let { "${it}h" }, d.minutes?.let { "${it}min" }).joinToString(" ")
 
     /** The card's rows: 5 hour, Weekly, Fable, then every other window by its duration. */
     fun rows(entry: AccountUsage): List<Pair<String, AccountWindow>> = buildList {
