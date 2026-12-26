@@ -1314,8 +1314,8 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
                         selectedValue = config.primaryAccountId?.takeIf { p -> capable.any { it.id == p } } ?: "",
                         onSelect = { o -> if (o.value.isNotEmpty()) c.saveSync { now -> now.copy(primaryAccountId = o.value) } },
                         enabled = editable,
-                        placeholder = sync.rows.lastOrNull { it.title == "Primary account" }?.value.orEmpty(),
-                        contentDescription = "Primary account for sync: " + sync.rows.lastOrNull { it.title == "Primary account" }?.value.orEmpty(),
+                        placeholder = ClaudeAccountsPresentation.primaryValue(sync.rows),
+                        contentDescription = "Primary account for sync: " + ClaudeAccountsPresentation.primaryValue(sync.rows),
                         modifier = (if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth(0.52f) else m.maxWidthFraction(if (narrow) 0.52f else 0.50f)).testTag(ClaudeAccountsTags.SyncPrimary),
                     )
                 },

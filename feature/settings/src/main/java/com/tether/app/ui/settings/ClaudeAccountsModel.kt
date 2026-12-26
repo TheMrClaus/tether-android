@@ -204,7 +204,13 @@ object ClaudeAccountsPresentation {
     /** The list error row or the blocked notice (settings-dialog.tsx:1666-1670, plus T6.8's native notice). */
     data class Notice(val blocked: Boolean, val text: String, val detail: String? = null)
 
-    data class Value(val title: String, val caption: String, val value: String)
+    data class Value(val title: String, val caption: String, val value: String, val id: RowId)
+
+    /** Which sync row a [Value] is, whatever its title says. */
+    enum class RowId { SyncMode, Categories, PrimaryAccount }
+
+    /** The primary-account row's value ("" without one). */
+    fun primaryValue(rows: List<Value>): String = rows.lastOrNull { it.id == RowId.PrimaryAccount }?.value.orEmpty()
 
     /** ClaudeAccountSyncSection, read only (settings-dialog.tsx:1241-1376). */
     data class SyncView(val rows: List<Value>, val warning: String?, val summary: String, val canRun: Boolean)
@@ -322,11 +328,11 @@ object ClaudeAccountsPresentation {
         val config = sync.config
         val primaryMissing = config.mode != ClaudeSyncMode.None && config.primaryAccountId == null
         val rows = buildList {
-            add(Value("Sync across accounts", "Share plugins, skills, MCP servers, and hooks between your Claude accounts", modeLabel(config.mode)))
+            add(Value("Sync across accounts", "Share plugins, skills, MCP servers, and hooks between your Claude accounts", modeLabel(config.mode), RowId.SyncMode))
             if (config.mode == ClaudeSyncMode.Selected) {
                 val c = config.categories
                 val on = listOfNotNull("Plugins".takeIf { c.plugins }, "Skills".takeIf { c.skills }, "MCP servers".takeIf { c.mcp }, "Hooks".takeIf { c.hooks })
-                add(Value("Categories", "Only these are kept in sync", on.joinToString(", ").ifEmpty { "None" }))
+                add(Value("Categories", "Only these are kept in sync", on.joinToString(", ").ifEmpty { "None" }, RowId.Categories))
             }
             if (config.mode != ClaudeSyncMode.None) {
                 val primary = capable.firstOrNull { it.id == config.primaryAccountId }
@@ -340,7 +346,7 @@ object ClaudeAccountsPresentation {
                     primaryMissing -> "Choose a primary account…"
                     else -> "None"
                 }
-                add(Value("Primary account", "Its plugins/skills/hooks/MCP servers are what the others receive", value))
+                add(Value("Primary account", "Its plugins/skills/hooks/MCP servers are what the others receive", value, RowId.PrimaryAccount))
             }
         }
         return SyncView(

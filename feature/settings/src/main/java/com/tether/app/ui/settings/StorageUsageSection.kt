@@ -66,7 +66,13 @@ object StorageTags {
     const val Refresh = "storage-refresh"
     const val DiskUse = "storage-disk-use"
     fun root(id: String) = "storage-root:$id"
-    fun group(title: String) = "storage-group:$title"
+    fun group(id: String) = "storage-group:$id"
+
+    // The groups' ids, independent of their titles.
+    const val GroupOwn = "Tether’s own files"
+    const val GroupHarness = "Harness folders"
+    const val GroupReclaim = "Could be reclaimed (estimate)"
+    const val GroupRetention = "Transcript retention"
 }
 
 /** The state of the report on screen: [load] runs on every entry to the page; a minute tick re-evaluates "stale". */
@@ -145,7 +151,7 @@ private fun StorageRowText(title: String?, smalls: List<AnnotatedString>, m: Mod
 
 /** `.storage-group` (11sp/700, tracking 0.06em, drawn uppercase; read in its own case), 22dp above and 4dp below. */
 @Composable
-private fun StorageGroup(title: String) {
+internal fun StorageGroup(id: String, title: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Text(
@@ -155,7 +161,7 @@ private fun StorageGroup(title: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 22.dp, bottom = 4.dp)
-            .testTag(StorageTags.group(title))
+            .testTag(StorageTags.group(id))
             .clearAndSetSemantics { text = AnnotatedString(title); heading() },
     )
 }
@@ -247,15 +253,15 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
             text = { m -> StorageRowText(StorageCopy.DISK_USE, smalls, m) },
             control = refresh,
         )
-        StorageGroup(StorageCopy.OWN)
+        StorageGroup(StorageTags.GroupOwn, StorageCopy.OWN)
         owned.forEach { StorageRootRow(it, narrow) }
-        StorageGroup(StorageCopy.HARNESS)
+        StorageGroup(StorageTags.GroupHarness, StorageCopy.HARNESS)
         if (foreign.isNotEmpty()) {
             foreign.forEach { StorageRootRow(it, narrow) }
         } else {
             SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(null, listOf(plain(StorageCopy.NONE_FOUND)), m) })
         }
-        StorageGroup(StorageCopy.RECLAIM)
+        StorageGroup(StorageTags.GroupReclaim, StorageCopy.RECLAIM)
         val type = LocalTetherTypography.current
         Text(StorageCopy.RECLAIM_NOTE, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.5f), modifier = Modifier.padding(bottom = 4.dp))
         SettingsRow(
@@ -271,7 +277,7 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
             else -> "${StorageText.bytes(report.hostCodeBytes)} in ${StorageText.folders(report.hostCodeDirs)} · removed at the next start"
         }
         SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText("Old frozen host code", listOf(plain(hostText)), m) })
-        StorageGroup(StorageCopy.RETENTION)
+        StorageGroup(StorageTags.GroupRetention, StorageCopy.RETENTION)
         report.retention.forEach { row ->
             SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(row.label, listOf(plain(StorageText.retention(row) + StorageCopy.RETENTION_OVERRIDE)), m) })
         }
