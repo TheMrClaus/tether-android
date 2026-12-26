@@ -296,7 +296,13 @@ class FileLifecycleTest {
         rule.runOnIdle { s.open() }
         rule.waitUntil(20_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); s.listing != null }
         rule.runOnIdle { s.share(entry) }
-        rule.waitUntil(20_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); fake.calls.contains("discard share-3") }
+        // The sheet is tried by an effect of the recomposition after pendingShare is set. This condition reads only the
+        // fake, so it delivers that write itself: the process-wide sender that would is shared with earlier tests.
+        rule.waitUntil(20_000) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            fake.calls.contains("discard share-3")
+        }
         assertNull(s.pendingShare)
         assertFalse("never claimed", fake.calls.contains("claim share-3"))
     }
