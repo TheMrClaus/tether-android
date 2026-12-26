@@ -906,7 +906,7 @@ private fun WorkspaceBlock(
                             onArm = onArm,
                             phone = phone,
                             swipedSeed = swipedSeed == e.key,
-                            dragEnabled = view.dragEnabled && draggable && e.key !in view.delegateChildKeys,
+                            dragEnabled = view.dragEnabled && draggable && !block.other && e.key !in view.delegateChildKeys,
                             dragging = draggingKey == e.key,
                             dragController = dragController,
                             rowBounds = rowBounds,
@@ -1154,11 +1154,15 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    Web.workspaceInitial(block.workspace),
-                    style = css(type.ui, 0.6875f, 700, lineHeight = 1f),
-                    color = if (block.isCurrent) t.violet else t.ink,
-                )
+                if (block.other) {
+                    SmallIcon(TetherIcons.FolderOpen, t.ink, 14.dp)
+                } else {
+                    Text(
+                        Web.workspaceInitial(block.workspace),
+                        style = css(type.ui, 0.6875f, 700, lineHeight = 1f),
+                        color = if (block.isCurrent) t.violet else t.ink,
+                    )
+                }
             }
             Column(Modifier.weight(1f, fill = false)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(0.4f.rem)) {
@@ -1179,15 +1183,17 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
             // ta-hkxo: `.project-dot` 0.375rem (studio.css:1661).
             BlockActivityDot(block, offline, withGap = false, dot = 0.375f)
         }
-        HeaderAction(
-            if (block.pinned) FilledStar else TetherIcons.Star,
-            15.dp,
-            if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
-            if (block.pinned) t.violet else t.faint,
-            state = if (block.pinned) "Pinned" else "Not pinned",
-            compact = true,
-        ) { actions.onTogglePinnedProject(block.workspace) }
-        HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true) { actions.onNewSessionIn(block.workspace) }
+        if (!block.other) {
+            HeaderAction(
+                if (block.pinned) FilledStar else TetherIcons.Star,
+                15.dp,
+                if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
+                if (block.pinned) t.violet else t.faint,
+                state = if (block.pinned) "Pinned" else "Not pinned",
+                compact = true,
+            ) { actions.onTogglePinnedProject(block.workspace) }
+            HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true) { actions.onNewSessionIn(block.workspace) }
+        }
     }
 }
 
@@ -1273,11 +1279,15 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    Web.workspaceInitial(block.workspace),
-                    style = css(type.ui, 0.6875f, 700, lineHeight = 1f),
-                    color = if (block.isCurrent) t.violet else t.ink,
-                )
+                if (block.other) {
+                    SmallIcon(TetherIcons.FolderOpen, t.ink, 14.dp)
+                } else {
+                    Text(
+                        Web.workspaceInitial(block.workspace),
+                        style = css(type.ui, 0.6875f, 700, lineHeight = 1f),
+                        color = if (block.isCurrent) t.violet else t.ink,
+                    )
+                }
             }
             Spacer(Modifier.width(8.dp))
             // `.workspace-block-copy` is `flex: 0 1 auto` (studio.css:1651) and the kbd follows with a 0.5rem gap (:1645): the cap sits right after the count (the phone has no cap: its dot keeps the far end).
@@ -1321,18 +1331,20 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
             // Vector m02: the phone header draws no chevron (the whole header still folds the block; its state is in its description).
         }
         // ta-yxik: 15 px glyphs, faint at rest; hover whitens, the pinned star stays violet (session-sidebar.tsx:1526/:1535, studio.css:1736-1739 v0.2.39).
-        HeaderAction(
-            if (block.pinned) FilledStar else TetherIcons.Star,
-            15.dp,
-            if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
-            if (block.pinned) t.violet else t.faint,
-            state = if (block.pinned) "Pinned" else "Not pinned",
-            compact = true,
-            bandHover = true,
-            whitenOnHover = !block.pinned,
-            glyphTag = SidebarTags.railStarGlyph(block.workspace),
-        ) { actions.onTogglePinnedProject(block.workspace) }
-        HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true, bandHover = true, glyphTag = SidebarTags.railPlusGlyph(block.workspace)) { actions.onNewSessionIn(block.workspace) }
+        if (!block.other) {
+            HeaderAction(
+                if (block.pinned) FilledStar else TetherIcons.Star,
+                15.dp,
+                if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
+                if (block.pinned) t.violet else t.faint,
+                state = if (block.pinned) "Pinned" else "Not pinned",
+                compact = true,
+                bandHover = true,
+                whitenOnHover = !block.pinned,
+                glyphTag = SidebarTags.railStarGlyph(block.workspace),
+            ) { actions.onTogglePinnedProject(block.workspace) }
+            HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true, bandHover = true, glyphTag = SidebarTags.railPlusGlyph(block.workspace)) { actions.onNewSessionIn(block.workspace) }
+        }
     }
 }
 

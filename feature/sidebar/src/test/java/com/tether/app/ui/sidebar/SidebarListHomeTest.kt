@@ -47,4 +47,16 @@ class SidebarListHomeTest {
         assertEquals(listOf("live:s"), out.map { it.key })
         assertEquals("needle", out.single().snippet)
     }
+
+    @Test fun aSessionOutsideEveryFolderIsShownAndCountedUnderOtherFolders() {
+        val away = F.live("o", "Elsewhere", cwd = outside, status = "waiting", ago = 1)
+        val state = F.state(listOf(away), pinned = listOf(F.DOCS))
+        val block = SidebarViewModel.view(state).blocks.last()
+        assertEquals("Other folders", block.name)
+        assertNull(block.path)
+        assertEquals(1, block.openCount)
+        assertEquals(1, block.activity?.waiting)
+        assertEquals(listOf("live:o"), block.rows.map { it.key })
+        assertEquals(outside, SidebarModel.rowLocation(block.rows.single(), block.workspace, state.workspaceRoot))
+    }
 }

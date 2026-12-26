@@ -58,4 +58,27 @@ class SessionListHomeTest {
             shape(SessionListHome.placeSidebarRows(kept, listOf(a, b), listOf(a, b), histories)),
         )
     }
+
+    @Test fun sessionsOutsideEveryWorkspaceMakeOneOtherBlockAndLeaveItWhenTheirFolderIsListed() {
+        val other = SessionListHome.OTHER_WORKSPACE
+        val inside = row("in", main)
+        val away = row("out", outside, historyId = "h")
+        val all = listOf(inside, away)
+        val histories = mapOf(outside to listOf(history("h", outside)))
+        assertEquals(listOf(block(main, listOf("in")), block(this.other)), shape(SessionListHome.placeSidebarRows(kept, listOf(inside), listOf(inside), emptyMap())))
+        assertEquals(
+            listOf(block(main, listOf("in")), block(this.other), block(other, listOf("out"), listOf("h"))),
+            shape(SessionListHome.placeSidebarRows(kept, all, all, histories)),
+        )
+        assertEquals(
+            listOf(block(main, listOf("in")), block(this.other), block(outside, listOf("out"), listOf("h"))),
+            shape(SessionListHome.placeSidebarRows(kept + outside, all, all, histories)),
+        )
+    }
+
+    @Test fun hiddenOrArchivedSessionsOutsideMakeNoOtherBlock() {
+        val ended = row("ended", outside)
+        val archived = row("archived", outside, archived = true)
+        assertEquals(listOf(block(main), block(other)), shape(SessionListHome.placeSidebarRows(kept, listOf(archived), listOf(ended, archived), emptyMap())))
+    }
 }

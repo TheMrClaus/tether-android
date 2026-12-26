@@ -281,7 +281,8 @@ object SidebarModel {
         for (entry in byHarness) {
             val name = (entry.live?.name?.takeIf { it.isNotEmpty() } ?: entry.history?.name ?: "").lowercase(Locale.ROOT)
             // A listed session's history is often not discovered (its folder is not watched), so its hit maps to the live row.
-            val historyId = entry.history?.historyId ?: entry.live?.takeIf { !it.listCwd.isNullOrEmpty() }?.historyId
+            val historyId = entry.history?.historyId
+                ?: entry.live?.takeIf { !it.listCwd.isNullOrEmpty() || entry.workspace == SessionListHome.OTHER_WORKSPACE }?.historyId
             val hit = historyId?.let(hitByHistory::get)
             if (name.contains(q) || hit != null) {
                 merged += if (hit != null) entry.withSnippet(hit) else entry
@@ -319,7 +320,7 @@ object SidebarModel {
         val homes = SessionListHome.homes(sessions)
         for (session in sessions) {
             if (session.status == "exited") continue
-            val workspace = workspaceGroupFor(homes.of(session), workspaces) ?: continue
+            val workspace = workspaceGroupFor(homes.of(session), workspaces) ?: SessionListHome.OTHER_WORKSPACE
             val entry = out[workspace] ?: WorkspaceActivity(0, 0)
             out[workspace] = when (SessionDisplayRule.of(session, now).state) {
                 SessionDisplayRule.State.Waiting -> entry.copy(waiting = entry.waiting + 1)

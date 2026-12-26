@@ -1,6 +1,7 @@
 package com.tether.app.ui.sidebar
 
 import com.tether.app.protocol.helpers.SessionDisplayRule
+import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarRowModel
@@ -84,7 +85,10 @@ data class BlockView(
     val olderOpen: Boolean = false,
     /** S3a (D-L34-5/22): every non-archived session of this workspace, whatever the lens, fold, band or page. Shown after the name. */
     val openCount: Int = 0,
-)
+) {
+    /** W126: the "Other folders" block: no pin, no new session, no drag. */
+    val other: Boolean get() = workspace == SessionListHome.OTHER_WORKSPACE
+}
 
 /** One folded chain as C2 draws it. [rootKey] (the last older member) keys the open/seen state, so it survives a new head. */
 data class ChainView(
@@ -167,20 +171,27 @@ object SidebarViewModel {
         val groupedRows = Web.groupedByWorkspace(grouped, filtering, state.sessionOrders)
 
         // S3a: the per-workspace counts and the title are ONE computation, so they always sum (D-L34-22).
+        // W126: the "Other folders" block is last, and exists only while an unarchived row belongs to no listed workspace.
+        val other = SessionListHome.OTHER_WORKSPACE
+        val blockKeys = if (state.sidebarSessions.any { it.workspace == other && it.live?.runtimeArchived != true }) {
+            state.workspaces + other
+        } else {
+            state.workspaces
+        }
         val counts = SidebarRowModel.workspaceOpenCounts(
             state.sidebarSessions.map { SidebarRowModel.CountableRow(it.workspace, it.live?.runtimeArchived == true) },
-            state.workspaces,
+            blockKeys,
         )
         val blocks = ArrayList<BlockView>()
-        state.workspaces.forEachIndexed { index, workspace ->
+        blockKeys.forEachIndexed { index, workspace ->
             val grouping = groupedRows[workspace] ?: Web.GroupedRows(emptyList(), emptyMap())
             val rows = grouping.rows
             val isCurrent = workspace == state.currentWorkspace
             val hiddenRuns = lensed.hiddenByWorkspace[JsStr(workspace)] ?: 0
             if (filtering && rows.isEmpty() && !isCurrent && hiddenRuns == 0) return@forEachIndexed
-            val name = Format.projectName(workspace)
+            val name = if (workspace == other) SessionListHome.OTHER_NAME else Format.projectName(workspace)
             val path = Format.compactPath(workspace, state.workspaceRoot)
-            val showPath = path != "~/$name" && path != "~"
+            val showPath = workspace != other && path != "~/$name" && path != "~"
             // Issue #244 (session-sidebar.tsx:1028-1042): fold rows idle beyond a week. Never while a
             // lens/query is on, and never a pinned / working / waiting / unread / selected row (or a
             // parent with a working / selected delegate child). Expanded, the older rows follow the recent ones.
