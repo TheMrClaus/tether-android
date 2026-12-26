@@ -1,5 +1,6 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.protocol.helpers.SessionListHome
 import android.icu.text.Collator
 import android.icu.util.ULocale
 import com.tether.app.client.TetherClient
@@ -237,7 +238,7 @@ class SidebarController(
         onSelectSession = { id ->
             onSelect(id)
             val target = sessions.firstOrNull { it.id == id }
-            if (target != null) focusWorkspaceFor(target.cwd, workspaces, current)
+            if (target != null) focusWorkspaceFor(SessionListHome.homes(sessions).of(target), workspaces, current)
             // dashboard.tsx:1524 (w105): no mark while that session is mid-turn or waiting.
             if (target == null || seenMarkAllowed(target.status)) markSeen(target?.historyId)
         },

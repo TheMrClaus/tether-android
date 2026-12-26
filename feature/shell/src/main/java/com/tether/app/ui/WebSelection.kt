@@ -1,5 +1,6 @@
 package com.tether.app.ui
 
+import com.tether.app.protocol.helpers.SessionListHome
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +66,8 @@ internal fun WebSelectionEffects(
     val histories = current?.let { historiesByCwd[it] }.orEmpty()
 
     val latestPrefs by rememberUpdatedState(scoped)
+    // W126: rebuilt only when the list changes.
+    val homes = remember(sessions) { SessionListHome.homes(sessions) }
     val controller = remember(vm, prefs, scope) {
         SidebarController(
             client = client,
@@ -110,7 +113,8 @@ internal fun WebSelectionEffects(
     // :1153-1160: a pending target (a link, a live search hit, the remembered chat, a `created`) may
     // live in a project no block owns; once listed, its block (or its own folder) becomes the current
     // workspace, once per pending target (see the once-only guard below).
-    val pendingCwd = pending?.let { id -> sessions.firstOrNull { it.id == id } }?.cwd
+    // W126: the block is the session's list home, not where it runs.
+    val pendingCwd = pending?.let { id -> sessions.firstOrNull { it.id == id } }?.let(homes::of)
     // tth-japi (web d3b6606f): ONCE per pending target. The id stays set until a row is clicked, and
     // `current` is an input, so re-running pulled the workspace back to the open session's block after
     // a "+" (or a project switch) on another block.
@@ -125,9 +129,10 @@ internal fun WebSelectionEffects(
         controller.focusWorkspaceFor(pendingCwd, workspaces, current)
     }
     // :829-835: remember the chat on screen.
-    LaunchedEffect(session?.id, session?.cwd, origin) {
+    val shownHome = session?.let(homes::of)
+    LaunchedEffect(session?.id, shownHome, origin) {
         val shown = session ?: return@LaunchedEffect
-        val opened = LastOpenedSession(shown.cwd, shown.id, shown.historyId)
+        val opened = LastOpenedSession(shownHome ?: shown.cwd, shown.id, shown.historyId)
         scope.launchPreferenceWrite { prefs.updatePreferences { it.rememberOpenedFor(origin, opened) } }
     }
 }

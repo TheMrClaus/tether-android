@@ -143,7 +143,12 @@ class SidebarModelTest {
         val view = SidebarViewModel.view(state)
         assertEquals(setOf("live:g7", "live:g8"), view.archived.map { it.key }.toSet())
         assertTrue(view.blocks.flatMap { it.rows }.none { it.live?.runtimeArchived == true })
-        assertEquals(5, view.openCount)
+        // W126: g6 runs in ROOT, which is not a shown folder here: it is listed and counted under Other folders (DOCS 2, APP 3, Other 1).
+        val other = view.blocks.last()
+        assertEquals("Other folders", other.name)
+        assertEquals(listOf("live:g6"), other.rows.map { it.key })
+        assertEquals(listOf(2, 3, 1), view.blocks.map { it.openCount })
+        assertEquals(6, view.openCount)
     }
 
     @Test fun delegateChildrenGroupUnderTheirParentAndNeverJoinTheDragOrder() {

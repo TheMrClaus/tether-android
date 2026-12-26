@@ -1,5 +1,7 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.protocol.helpers.SessionDisplayRule
+import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarRowModel
@@ -83,7 +85,10 @@ data class BlockView(
     val olderOpen: Boolean = false,
     /** S3a (D-L34-5/22): every non-archived session of this workspace, whatever the lens, fold, band or page. Shown after the name. */
     val openCount: Int = 0,
-)
+) {
+    /** W126: the "Other folders" block: no pin, no new session, no drag. */
+    val other: Boolean get() = workspace == SessionListHome.OTHER_WORKSPACE
+}
 
 /** One folded chain as C2 draws it. [rootKey] (the last older member) keys the open/seen state, so it survives a new head. */
 data class ChainView(
@@ -145,8 +150,9 @@ object SidebarViewModel {
             state.unreadOnly,
             state.hideAgentRuns,
             state.harness,
+            state.now,
         )
-        val chipCounts = Web.countRailChips(lensed.lensedRows)
+        val chipCounts = Web.countRailChips(lensed.lensedRows, state.now)
         val querying = state.query.trim().isNotEmpty()
         val attentionOn = state.activeOnly || state.unreadOnly
         val filtering = lensed.filtering
@@ -165,20 +171,27 @@ object SidebarViewModel {
         val groupedRows = Web.groupedByWorkspace(grouped, filtering, state.sessionOrders)
 
         // S3a: the per-workspace counts and the title are ONE computation, so they always sum (D-L34-22).
+        // W126: the "Other folders" block is last, and exists only while an unarchived row belongs to no listed workspace.
+        val other = SessionListHome.OTHER_WORKSPACE
+        val blockKeys = if (state.sidebarSessions.any { it.workspace == other && it.live?.runtimeArchived != true }) {
+            state.workspaces + other
+        } else {
+            state.workspaces
+        }
         val counts = SidebarRowModel.workspaceOpenCounts(
             state.sidebarSessions.map { SidebarRowModel.CountableRow(it.workspace, it.live?.runtimeArchived == true) },
-            state.workspaces,
+            blockKeys,
         )
         val blocks = ArrayList<BlockView>()
-        state.workspaces.forEachIndexed { index, workspace ->
+        blockKeys.forEachIndexed { index, workspace ->
             val grouping = groupedRows[workspace] ?: Web.GroupedRows(emptyList(), emptyMap())
             val rows = grouping.rows
             val isCurrent = workspace == state.currentWorkspace
             val hiddenRuns = lensed.hiddenByWorkspace[JsStr(workspace)] ?: 0
             if (filtering && rows.isEmpty() && !isCurrent && hiddenRuns == 0) return@forEachIndexed
-            val name = Format.projectName(workspace)
+            val name = if (workspace == other) SessionListHome.OTHER_NAME else Format.projectName(workspace)
             val path = Format.compactPath(workspace, state.workspaceRoot)
-            val showPath = path != "~/$name" && path != "~"
+            val showPath = workspace != other && path != "~/$name" && path != "~"
             // Issue #244 (session-sidebar.tsx:1028-1042): fold rows idle beyond a week. Never while a
             // lens/query is on, and never a pinned / working / waiting / unread / selected row (or a
             // parent with a working / selected delegate child). Expanded, the older rows follow the recent ones.
@@ -191,8 +204,8 @@ object SidebarViewModel {
                     { row -> SidebarOrder.bandRecencyOf(row, grouping.multiUnitHeadKeys, grouping.olderByHeadKey) },
                 ) { row ->
                     val e = entry(row)
-                    e.live?.pinned == true || Web.hasWorkInProgress(row) || Web.hasUnseenWork(row) || isActiveEntry(state, e) ||
-                        grouping.childrenByKey[e.key].orEmpty().any { Web.hasWorkInProgress(it) || isActiveEntry(state, entry(it)) } ||
+                    e.live?.pinned == true || Web.hasWorkInProgress(row, state.now) || Web.hasUnseenWork(row) || isActiveEntry(state, e) ||
+                        grouping.childrenByKey[e.key].orEmpty().any { Web.hasWorkInProgress(it, state.now) || isActiveEntry(state, entry(it)) } ||
                         chainKeepsRow(state, e.key, grouping, ::entry)
                 }
             } else {
@@ -250,7 +263,7 @@ object SidebarViewModel {
     // unseen work, selected) over every older member and their delegates keeps the group out of the Older band ...
     private fun chainKeepsRow(state: SidebarState, headKey: String, grouping: Web.GroupedRows, entry: (JsValue) -> SidebarEntry): Boolean =
         Web.chainFamily(headKey, grouping).any {
-            entry(it).live?.pinned == true || Web.hasWorkInProgress(it) || Web.hasUnseenWork(it) || isActiveEntry(state, entry(it))
+            entry(it).live?.pinned == true || Web.hasWorkInProgress(it, state.now) || Web.hasUnseenWork(it) || isActiveEntry(state, entry(it))
         }
 
     // ... and a selected member keeps it on the page.
@@ -266,8 +279,11 @@ object SidebarViewModel {
                 SidebarOrder.ChainMemberFacts(
                     key = key,
                     selected = family.any { isActiveEntry(state, entry(it)) },
-                    waiting = family.any { entry(it).live?.status == "waiting" },
-                    active = family.any { entry(it).live?.status == "active" },
+                    waiting = family.any { SessionDisplayRule.of(it["live"], state.now).state == SessionDisplayRule.State.Waiting },
+                    active = family.any {
+                        val shown = SessionDisplayRule.of(it["live"], state.now)
+                        shown.working && shown.state != SessionDisplayRule.State.Waiting
+                    },
                     unread = family.any { Web.hasUnseenWork(it) },
                 )
             }

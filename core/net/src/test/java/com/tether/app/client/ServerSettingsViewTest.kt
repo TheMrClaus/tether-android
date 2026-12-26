@@ -167,6 +167,24 @@ class ServerSettingsViewTest {
         assertEquals("", v.numberText(ServerSetting.MaxConcurrentTurns))
     }
 
+    @Test fun idleCloseIsShownInWholeMinutesAndWrittenInMilliseconds() {
+        val s = ServerSetting.WarmIdleEvictionMs
+        val never = view("""{"warmIdleEvictionMs":null}""")
+        assertEquals("", never.wholeUnitsText(s, 60_000))
+        assertEquals(json("""{"warmIdleEvictionMs":900000}"""), ServerSettingsPatch.wholeUnits(never, s, "15", 60_000))
+        assertNull(ServerSettingsPatch.wholeUnits(never, s, "", 60_000))
+        val on = view("""{"warmIdleEvictionMs":900000}""")
+        assertEquals("15", on.wholeUnitsText(s, 60_000))
+        assertNull(ServerSettingsPatch.wholeUnits(on, s, "15", 60_000))
+        assertEquals(json("""{"warmIdleEvictionMs":null}"""), ServerSettingsPatch.wholeUnits(on, s, "", 60_000))
+        for (bad in listOf("0", "-1", "1.5", "1e", "1e300")) {
+            assertEquals(bad, false, ServerSettingsPatch.isWholeUnits(bad, 60_000))
+            assertNull(bad, ServerSettingsPatch.wholeUnits(on, s, bad, 60_000))
+        }
+        // A stored fraction of a minute is shown rounded, never as 0.
+        assertEquals("1", view("""{"warmIdleEvictionMs":1000}""").wholeUnitsText(s, 60_000))
+    }
+
     @Test fun autoArchiveIdleDaysIsANumberSettingThatDefaultsToOffAndRoundTrips() {
         val off = view("""{"autoArchiveIdleDays":0}""")
         assertEquals("0", off.numberText(ServerSetting.AutoArchiveIdleDays))

@@ -95,6 +95,8 @@ data class ServerRow(
     val description: String,
     val tip: String,
     val placeholder: String = "",
+    /** Stored units per shown unit of a number row (60000 = the box shows minutes, the value stays ms). */
+    val unit: Long = 1L,
 )
 
 /** One option of a server select row. */
@@ -132,7 +134,11 @@ object AdvancedRows {
     val claudeTaskTelemetry = ServerRow(ServerSetting.ClaudeTaskTelemetry, "Task telemetry", "Count background tasks from Claude's own task signal", "Uses Claude's background_tasks_changed signal as the count of running background tasks (what Stop reports and what a restart remembers). Idle sessions are never evicted while Claude reports work running, whether this is on or off. Requires restart.")
     val warmMaxSessions = ServerRow(ServerSetting.WarmMaxSessions, "Max warm sessions", "Cap on concurrent warm sessions", "How many Claude sessions can stay warm simultaneously. When the cap is reached, the oldest idle session is evicted. Applies immediately. Default: 8.", "8")
     val maxConcurrentTurns = ServerRow(ServerSetting.MaxConcurrentTurns, "Max concurrent turns", "Cap on simultaneous turns across all sessions (0 = unlimited)", "The maximum number of turns that can run at once across ALL sessions. 0 (the default) = unlimited — Tether never refuses or delays a turn because other sessions are mid-flight. Set a positive number to cap simultaneous turns; when the cap is reached new sends are rejected and queued continuations wait for a slot. Applies immediately. Default: 0 (unlimited).", "0")
-    val warmIdleEvictionMs = ServerRow(ServerSetting.WarmIdleEvictionMs, "Idle eviction (ms)", "Evict idle sessions after this duration", "How long a warm session can sit idle before being evicted. In milliseconds — 900000 = 15 minutes. Applies immediately.", "900000")
+    // W126: empty = never (the server's default); the box is in minutes, the wire in ms.
+    val warmIdleEvictionMs = ServerRow(ServerSetting.WarmIdleEvictionMs, "Close idle sessions after (minutes)", "Empty means never", "Empty: Tether never closes a session because it sat idle (the cap on warm sessions still applies). With a number, a session idle that many minutes is closed, never while its background work (shells, sub-agents, terminals) still runs; the next message opens it again. Applies immediately.", unit = 60_000L)
+    /** W126: a server below 197 did not read an empty field as never, so neither the hint nor the text says so there. */
+    val warmIdleEvictionMsBefore197 = warmIdleEvictionMs.copy(description = "Minutes a session may sit idle before it is closed", tip = "A session idle that many minutes is closed; the next message opens it again. Applies immediately.")
+    const val WHOLE_MINUTES = "Enter whole minutes (1 or more), or leave it empty"
     val warmSweepMs = ServerRow(ServerSetting.WarmSweepMs, "Sweep interval (ms)", "How often the eviction sweeper runs", "How frequently Tether checks for idle or expired warm sessions. Lower values detect idle sessions faster but use more CPU. Requires restart. Default: 60000 (1 min).", "60000")
     val shutdownDrainMs = ServerRow(ServerSetting.ShutdownDrainMs, "Shutdown drain (ms)", "Grace period for background work on shutdown", "How long to wait for background tasks to finish during a graceful server shutdown. Set to 0 to shut down immediately. Requires restart. Default: 0.", "0")
     val restartResumeMessage = ServerRow(ServerSetting.RestartResumeMessage, "Message agents after a restart", "Send one short message to each session a restart cut off so the agent carries on; off only shows a notice", "When on (default), each session whose turn was cut off by a Tether restart gets one short automated message once Tether is back, so the agent checks what already happened and carries on. The cut-off message is never sent again, and a cut turn gets at most one message. Delegated child sessions, and sessions that are archived, read-only, in plan mode, handed over or that already have a message waiting, only get the notice. When off, no new turn starts: the turn shows a notice and you send the next message yourself. Applies at the next restart.")

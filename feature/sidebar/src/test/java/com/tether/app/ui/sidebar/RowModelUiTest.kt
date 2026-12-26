@@ -133,7 +133,9 @@ class RowModelUiTest {
         val base = F.state(F.groupSessions, pinned = listOf(F.DOCS), current = F.APP, histories = mapOf(F.APP to listOf(F.history("h1", "Old thread", ago = 5000, seenAgo = 4000))))
         val all = SidebarViewModel.view(base)
         assertEquals("title = sum of the blocks", all.openCount, all.blocks.sumOf { it.openCount })
-        assertEquals("archived rows are not counted (DOCS 2, APP 3 + 1 history)", 6, all.openCount)
+        // W126: g6 runs in ROOT, which is not a shown folder here: Other folders lists and counts it.
+        assertEquals(listOf("live:g6"), all.blocks.single { it.other }.rows.map { it.key })
+        assertEquals("archived rows are not counted (DOCS 2, APP 3 + 1 history, Other 1)", 7, all.openCount)
         val lenses = listOf(base.copy(activeOnly = true), base.copy(unreadOnly = true), base.copy(query = "docs"), base.copy(hideAgentRuns = false), base.copy(collapsed = listOf(F.DOCS)))
         for (s in lenses) {
             val view = SidebarViewModel.view(s)

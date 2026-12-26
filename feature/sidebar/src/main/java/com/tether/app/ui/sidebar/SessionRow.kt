@@ -68,7 +68,10 @@ import com.tether.app.ui.text.proseDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.helpers.SessionDisplayRule
+import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarRowModel
 import com.tether.app.protocol.fold.truthy
 import androidx.compose.material3.PlainTooltip
@@ -207,6 +210,8 @@ class DragController internal constructor(
 internal fun SessionRow(
     entry: SidebarEntry,
     workspace: String,
+    /** W126: shortens the path label of a row listed outside its own folder. */
+    workspaceRoot: String = "",
     active: Boolean,
     now: Long,
     /**
@@ -258,18 +263,19 @@ internal fun SessionRow(
     // ta-28i: the server's title by the label rule (no bidi control, mark or invisible; cut at a
     // cluster boundary), drawn in its content's direction; it is also what TalkBack reads.
     val name = LabelText.title(Web.sidebarSessionName(entry.js))
-    val updatedAt = SidebarModel.rowUpdatedAt(entry)
+    // W126: the age counts from the instant "Last Active" orders by; both sorts show this one text.
+    val updatedAt = SidebarOrder.stateSince(entry.js)?.toLong() ?: SidebarModel.rowUpdatedAt(entry)
     val mode = (Web.sidebarSessionMode(entry.js) as? com.tether.app.protocol.tree.JsStr)?.value
     val endable = live != null && !live.runtimeArchived
     // ta-hmzy: no connection term (web parity): End is live offline too; the client refuses the send with its reconnect notice.
-    val location = SidebarModel.rowLocation(entry, workspace)
+    val location = SidebarModel.rowLocation(entry, workspace, workspaceRoot)
     val unseen = Web.hasUnseenWork(entry.js)
     val digest = entry.history?.digest?.takeIf { entry.js["digest"] != null }
     val swipeEnabled = phone && endable
     // S3a (SL-spec-3 §a.3/§a.4/§a.1): the SB row model's decisions, ported from the web (core/reducer SidebarRowModel).
     val digestFacts = if (truthy(entry.js["digest"])) SidebarRowModel.RowDigestFacts(digest?.newTurns ?: 0) else null
     val badge = SidebarRowModel.rowBadge(unread = entry.unread, digest = digestFacts, isGroupHead = isGroupHead, unseenTurns = entry.unseenTurns)
-    val statusKind = SidebarRowModel.rowStatusKind(live?.let { SidebarRowModel.RowLiveFacts(it.status, it.handedOffTo) })
+    val statusKind = SidebarRowModel.rowStatusKind(live?.let { SidebarRowModel.RowLiveFacts(it.status, it.handedOffTo, it.sessionActivity, it.runtimeArchived) }, now)
     val handoverAt = if (statusKind == SidebarRowModel.RowStatusKind.Handed) SidebarRowModel.handoverAgeAt(updatedAt, handoverSuccessor?.startedAt) else null
     val rowCwd = live?.cwd?.takeIf { it.isNotEmpty() } ?: entry.history?.cwd.orEmpty()
     val handoverAvailable = activeHandover != com.tether.app.client.Handover.MenuState.Hidden && live != null && activeSessionId != null && live.id == activeSessionId
@@ -377,6 +383,8 @@ internal fun SessionRow(
         ) {
             // .session-drag-handle: the provider cap, a 44dp hit target (2.5rem wide + Compose's
             // minimum touch size) around it.
+            // W126: a row under "Other folders" can never be dragged: a plain tile that offers no move, never a dimmed-looking session.
+            val fixed = workspace == SessionListHome.OTHER_WORKSPACE
             var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
             if (variant != SessionVariant.Top) NestedLead(variant, provider, headProvider, active) else Box(
                 Modifier
@@ -385,7 +393,7 @@ internal fun SessionRow(
                     .onGloballyPositioned { handleCoords = it }
                     .testTag(SidebarTags.handle(entry.key))
                     .semantics {
-                        contentDescription = if (dragEnabled) "Hold and drag to move $name" else "Clear filters to reorder $name"
+                        if (!fixed) contentDescription = if (dragEnabled) "Hold and drag to move $name" else "Clear filters to reorder $name"
                         if (dragEnabled) {
                             customActions = listOf(
                                 CustomAccessibilityAction("Move up") { dragController.moveByOne(entry, -1) },
@@ -436,7 +444,7 @@ internal fun SessionRow(
                 ProviderCap(
                     provider,
                     PhoneLook.Tile,
-                    Modifier.alpha(if (dragEnabled) 1f else 0.72f),
+                    Modifier.alpha(if (dragEnabled || fixed) 1f else 0.72f),
                     selected = active,
                     letterRem = 0.65f,
                     monochrome = PhoneLook.MonochromeProviderTile,
@@ -846,6 +854,13 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
     val style = if (phone) css(type.ui, 0.75f, 500, lineHeight = 1.3333f) else css(type.ui, 0.68f, 500)
     val live = entry.live
     val rel = Format.relativeTime(updatedAt.toDouble(), now.toDouble())
+    // W126: the state the row shows ([SessionDisplayRule]), which `status` alone cannot say.
+    val display = live?.let { SessionDisplayRule.of(it, now) }
+    val shownStatus = live?.let { shownStatus(it, display) }.orEmpty()
+    val inBackground = display?.state == SessionDisplayRule.State.Background
+    val failed = display?.state == SessionDisplayRule.State.Failed
+    val turnError = display != null && SessionDisplayRule.isTurnError(display)
+    val failedColor = if (turnError) t.danger else t.amber
     // T13.2: an offline row carries more (the "was" words and the copy's glyph): its pieces wrap
     // whole at a large font instead of squeezing. A live row keeps its single line.
     StatusFlow(wrap = offline && live != null) {
@@ -853,33 +868,36 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
             // S3a (SL-spec-3 §a.4 + SL1 director fix 1): the phone's words, then ONE shared " · " (faint, no spacer before it) and the age.
             // "Handed over" is the web's word (rowStatusKind); offline it stays "Handed over" with no "was" (a past fact), on a still dot.
             val handed = handoverAt != null
-            val was = if (offline && !handed) com.tether.app.ui.components.FreshnessCopy.qualifiedStatus(live.status, null, now) else null
+            val was = if (offline && !handed) wasWords(shownStatus, inBackground, now) else null
             val color = when {
                 was != null || handed -> t.faint
-                live.status == "active" -> t.running
-                live.status == "waiting" -> t.amber
+                failed -> failedColor
+                shownStatus == "active" || inBackground -> t.running
+                shownStatus == "waiting" -> t.amber
                 else -> t.faint
             }
             val word = when {
                 handed -> SidebarRowModel.HANDED_OVER_WORD
                 was != null -> was
-                else -> Format.statusCopy[live.status] ?: LabelText.label(live.status)
+                else -> display?.let(SessionDisplayRule::words) ?: Format.statusCopy[shownStatus] ?: LabelText.label(shownStatus)
             }
             val wordColor = when {
                 handed -> t.muted
                 was != null -> t.faint
-                live.status != "waiting" -> t.muted
+                failed -> color
+                shownStatus != "waiting" -> t.muted
                 else -> color
             }
             val age = if (handed) Format.relativeTime(handoverAt!!.toDouble(), now.toDouble()) else rel
             val animated = !offline && !handed
             when {
-                animated && live.status == "active" -> SpinnerRing(color, size = 0.65f.rem, stroke = 1.5.dp, modifier = Modifier.flexFloor(3.dp))
-                animated && live.status == "waiting" -> WaitingPingDot(color, dotSize = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
+                failed && !handed -> SmallIcon(TetherIcons.TriangleAlert, color, 12.dp)
+                animated && (shownStatus == "active" || inBackground) -> SpinnerRing(color, size = 0.65f.rem, stroke = 1.5.dp, modifier = Modifier.flexFloor(3.dp))
+                animated && shownStatus == "waiting" -> WaitingPingDot(color, dotSize = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
                 handed -> StatusDot(t.faint, size = 6.dp, modifier = Modifier.flexFloor(0.dp))
                 else -> StatusDot(color, size = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
             }
-            val wordStyle = if (live.status == "waiting" && !handed && was == null) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
+            val wordStyle = if ((shownStatus == "waiting" || turnError) && !handed && was == null) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = wordColor)); append(word); pop()
@@ -892,7 +910,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
             return@StatusFlow
         }
         // r2: offline, "was" whether or not the client has an entry for the row.
-        val was = if (live != null && offline) com.tether.app.ui.components.FreshnessCopy.qualifiedStatus(live.status, null, now) else null
+        val was = if (live != null && offline) wasWords(shownStatus, inBackground, now) else null
         if (live != null && was != null) {
             // T13.2: a saved list never claims the agent is running or waiting on you now: the
             // words say "was", on a faint still dot (no spinner, no violet ping).
@@ -900,22 +918,24 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
             Text(was, style = style, color = t.faint, softWrap = false)
             Text("· $rel", style = style.ltrWords(), color = t.faint, softWrap = false)
         } else if (live != null) {
-            val color = when (live.status) {
-                "active" -> t.running
-                "waiting" -> t.amber
+            val color = when {
+                failed -> failedColor
+                shownStatus == "active" || inBackground -> t.running
+                shownStatus == "waiting" -> t.amber
                 else -> t.faint
             }
             // W39: on the phone the word is `muted` at rest (7.2:1) and a waiting row's word is 600.
-            val wordColor = if (phone && live.status != "waiting") t.muted else color
-            val wordStyle = if (phone && live.status == "waiting") style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
+            val wordColor = if (phone && !failed && shownStatus != "waiting") t.muted else color
+            val wordStyle = if (turnError || (phone && shownStatus == "waiting")) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
             // Flex floors: the dot and the ping shrink to 0, the spinner to its two 1.5dp borders.
-            when (live.status) {
-                "active" -> SpinnerRing(color, size = 0.65f.rem, stroke = 1.5.dp, modifier = Modifier.flexFloor(3.dp))
-                "waiting" -> WaitingPingDot(color, dotSize = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
+            when {
+                failed -> SmallIcon(TetherIcons.TriangleAlert, color, 12.dp)
+                shownStatus == "active" || inBackground -> SpinnerRing(color, size = 0.65f.rem, stroke = 1.5.dp, modifier = Modifier.flexFloor(3.dp))
+                shownStatus == "waiting" -> WaitingPingDot(color, dotSize = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
                 else -> StatusDot(color, size = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
             }
             // ta-28i r2: a status this build does not know is the server's word: the label rule.
-            Text(Format.statusCopy[live.status] ?: LabelText.label(live.status), style = wordStyle, color = wordColor)
+            Text(display?.let(SessionDisplayRule::words) ?: Format.statusCopy[shownStatus] ?: LabelText.label(shownStatus), style = wordStyle, color = wordColor)
             Text("· $rel", style = style.ltrWords(), color = t.faint)
         } else {
             SmallIcon(TetherIcons.History, t.faint, 12.dp)
@@ -925,6 +945,17 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
         if (live != null && sync != null) com.tether.app.ui.components.FreshnessGlyph(sync, now, Modifier.testTag(SidebarTags.freshness(entry.key)))
     }
 }
+
+/** The `status` word the row acts on: an open question or turn in [display] wins over a lagging [AgentSession.status]. */
+private fun shownStatus(live: com.tether.app.protocol.model.AgentSession, display: SessionDisplayRule.Display?): String = when (display?.state) {
+    SessionDisplayRule.State.Waiting -> "waiting"
+    SessionDisplayRule.State.Active -> "active"
+    else -> live.status
+}
+
+/** T13.2: the offline "was" words; a saved list claims neither a running turn nor working sub-agents. A failure is a past fact. */
+private fun wasWords(shownStatus: String, inBackground: Boolean, now: Long): String? =
+    if (inBackground) "Was working in background" else com.tether.app.ui.components.FreshnessCopy.qualifiedStatus(shownStatus, null, now)
 
 /** The ONE separator between a meta line's word and what follows it (status · age, offline, search hits, handed over · age). */
 internal const val META_SEPARATOR = " · "
@@ -976,9 +1007,11 @@ private fun rowDescription(
     }
     val rel = Format.relativeTime(updatedAt.toDouble(), now.toDouble())
     val live = entry.live
-    val was = if (live != null && offline) com.tether.app.ui.components.FreshnessCopy.qualifiedStatus(live.status, null, now) else null
+    val display = live?.let { SessionDisplayRule.of(it, now) }
+    val shownStatus = live?.let { shownStatus(it, display) }.orEmpty()
+    val was = if (live != null && offline) wasWords(shownStatus, display?.state == SessionDisplayRule.State.Background, now) else null
     if (live != null && phone && handoverAt != null) append(", ${SidebarRowModel.HANDED_OVER_WORD}, ${Format.relativeTime(handoverAt.toDouble(), now.toDouble())}")
-    else if (live != null) append(", ${was ?: Format.statusCopy[live.status] ?: LabelText.label(live.status)}, $rel")
+    else if (live != null) append(", ${was ?: display?.let(SessionDisplayRule::words) ?: Format.statusCopy[shownStatus] ?: LabelText.label(shownStatus)}, $rel")
     else append(", ${Format.relativeTimeAgo(updatedAt.toDouble(), now.toDouble())}")
     // T13.2: the full sentence the row's glyph stands for.
     if (live != null) com.tether.app.ui.components.FreshnessCopy.sessionLabel(sync, now)?.let { append(", $it") }

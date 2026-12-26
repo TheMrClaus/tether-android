@@ -170,7 +170,7 @@ class ServerSettingsBehaviourTest {
         tag(ServerSettingsTags.GitHub).assertExists()
         sessions()
         ordered("Metadata generation", "Provider selection", "Session lifecycle", "Session defaults")
-        for (label in listOf("Persistent mode", "Task telemetry", "Max warm sessions", "Max concurrent turns", "Idle eviction (ms)",
+        for (label in listOf("Persistent mode", "Task telemetry", "Max warm sessions", "Max concurrent turns", "Close idle sessions after (minutes)",
             "Sweep interval (ms)", "Shutdown drain (ms)", "Claude model fallback",
             "Auto-archive idle sessions (days)", "Archive on merge", "Default permission mode", "Default sandbox tier", "Default to isolated worktree",
             "Allowed folders", "Spawn extra writable roots", "Detached agent launches")) assertTrue(label, texts().contains(label))
@@ -310,6 +310,32 @@ class ServerSettingsBehaviourTest {
         sessions()
         tag(ServerSettingsTags.input(ServerSetting.AutoArchiveIdleDays)).performScrollTo().assertIsNotEnabled()
         assertEquals(emptyList<Any>(), writer.patches)
+    }
+
+    @Test fun idleCloseShowsMinutesSavesMillisecondsAndEmptyingItWritesNull() {
+        val writer = RecordingWriter()
+        show(ServerFixtures.binding(view = ServerFixtures.view(ServerFixtures.settingsJson()), writer = writer))
+        sessions()
+        val field = tag(ServerSettingsTags.input(ServerSetting.WarmIdleEvictionMs)).performScrollTo()
+        assertTrue(allSemantics().contains("EditableText=15"))
+        field.performTextReplacement("1.5")
+        field.performImeAction()
+        compose.waitForIdle()
+        assertEquals(emptyList<Any>(), writer.patches)
+        assertTrue(texts().contains("Enter whole minutes (1 or more), or leave it empty"))
+        field.performTextReplacement("30")
+        field.performImeAction()
+        compose.waitForIdle()
+        field.performTextReplacement("")
+        field.performImeAction()
+        compose.waitForIdle()
+        assertEquals(
+            listOf(
+                json("""{"type":"set-server-settings","settings":{"warmIdleEvictionMs":1800000}}"""),
+                json("""{"type":"set-server-settings","settings":{"warmIdleEvictionMs":null}}"""),
+            ),
+            writer.frames(),
+        )
     }
 
     /** r2: without a server (signed out) no settings are drawn, even with a frame in hand. */

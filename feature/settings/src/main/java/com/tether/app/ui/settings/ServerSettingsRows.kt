@@ -520,7 +520,7 @@ internal fun ServerTextRow(row: ServerRow, view: ServerSettingsView, binding: Se
 internal fun ServerNumberRow(row: ServerRow, view: ServerSettingsView, binding: ServerSettingsBinding, narrow: Boolean) {
     val s = row.setting
     val forced = view.forced(s)
-    val shown = view.numberText(s)
+    val shown = if (row.unit == 1L) view.numberText(s) else view.wholeUnitsText(s, row.unit)
     SettingsRow(
         kind = RowKind.Server,
         narrow = narrow,
@@ -539,7 +539,13 @@ internal fun ServerNumberRow(row: ServerRow, view: ServerSettingsView, binding: 
                     placeholder = row.placeholder,
                     keyboardType = KeyboardType.Decimal,
                     accept = { typed -> typed.all { it in NUMBER_CHARS } },
-                    onCommit = { serverCommit(ServerSettingsPatch.number(view, s, it), binding::send) },
+                    onCommit = {
+                        when {
+                            row.unit == 1L -> serverCommit(ServerSettingsPatch.number(view, s, it), binding::send)
+                            !ServerSettingsPatch.isWholeUnits(it, row.unit) -> CommitOutcome.Refused(AdvancedRows.WHOLE_MINUTES)
+                            else -> serverCommit(ServerSettingsPatch.wholeUnits(view, s, it, row.unit), binding::send)
+                        }
+                    },
                     modifier = Modifier.widthIn(max = 144.dp).fillMaxWidth(),
                 )
             }

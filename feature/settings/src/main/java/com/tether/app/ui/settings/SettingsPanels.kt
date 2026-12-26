@@ -514,7 +514,7 @@ private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding
             ServerToggleRow(AdvancedRows.claudeTaskTelemetry, view, binding, narrow)
             ServerNumberRow(AdvancedRows.warmMaxSessions, view, binding, narrow)
             ServerNumberRow(AdvancedRows.maxConcurrentTurns, view, binding, narrow)
-            ServerNumberRow(AdvancedRows.warmIdleEvictionMs, view, binding, narrow)
+            ServerNumberRow(if ((binding.serverProtocol ?: 0) >= 197) AdvancedRows.warmIdleEvictionMs else AdvancedRows.warmIdleEvictionMsBefore197, view, binding, narrow)
             ServerNumberRow(AdvancedRows.warmSweepMs, view, binding, narrow)
             ServerNumberRow(AdvancedRows.shutdownDrainMs, view, binding, narrow)
             if (com.tether.app.client.restartResumeSupported(binding.serverProtocol, view)) {

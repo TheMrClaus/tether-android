@@ -850,7 +850,7 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
             // `.status-badge`: dot + printed word in an etched pill (never colour alone).
             // T13.2: offline, "Was running" on a still faint dot (SYNC_DESIGN §4.2).
             val connected = vm.client.connection.collectAsStateWithLifecycle().value == com.tether.app.client.ConnectionState.Connected
-            val (pillLabel, pillTone) = com.tether.app.ui.components.FreshnessCopy.statusPill(session.status, connected, null, 0L)
+            val (pillLabel, pillTone) = sessionStatusPill(session, connected, System.currentTimeMillis())
             TetherStatusPill(
                 label = pillLabel,
                 tone = pillTone,

@@ -80,6 +80,7 @@ fun rememberSidebarHotkeys(
                     openingHistoryId = vm.openingHistoryId.value,
                     collator = sidebarCollator(),
                     pendingSessionId = vm.pendingSessionId.value,
+                    all = latestSessions,
                 )
                 val next = SidebarHotkeyTargets.neighbour(SidebarHotkeyTargets.liveIds(rows), latestSelected, forward) ?: return@step false
                 latestSelect(next)

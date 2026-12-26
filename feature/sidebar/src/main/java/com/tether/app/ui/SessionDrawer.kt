@@ -151,6 +151,7 @@ fun SessionDrawer(
             openingHistoryId = openingHistoryId,
             pendingSessionId = pendingSessionId,
             collator = collator,
+            all = sessions,
         )
     }
     val state = SidebarState(
@@ -160,9 +161,9 @@ fun SessionDrawer(
         workspaces = workspaces,
         pinned = pinned,
         collapsed = preferences.collapsedWorkspaces,
-        activity = SidebarModel.projectActivity(sessions, workspaces),
+        activity = SidebarModel.projectActivity(sessions, workspaces, now),
         sidebarSessions = rows,
-        filteredSessions = SidebarModel.filteredSessions(rows, query, harness, contentHits, workspaces, current, preferences.sidebarSort, collator),
+        filteredSessions = SidebarModel.filteredSessions(rows, query, harness, contentHits, workspaces, current, preferences.sidebarSort, collator, sessions),
         query = query,
         harness = harness,
         activeOnly = preferences.sidebarActiveOnly,
