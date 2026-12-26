@@ -680,7 +680,7 @@ internal fun tokensBand(session: AgentSession, state: SessionView?, runs: List<S
 }
 
 /** subagent-run-model.mjs `modelUsageContributors`: which run(s) an entry's numbers belong to. */
-internal fun modelUsageContributors(entry: JsObj, runs: List<SubagentRun>, mainModel: String?, mainRawModel: String?): List<String> {
+internal fun modelUsageContributors(entry: JsObj, runs: List<SubagentRun>, mainModel: String?, mainRawModel: String?): List<UsageContributor> {
     val model = strOf(entry["model"])
     val canonical = strOf(entry["canonicalModel"])
     fun matches(value: String?): Boolean {
@@ -688,12 +688,15 @@ internal fun modelUsageContributors(entry: JsObj, runs: List<SubagentRun>, mainM
         if (value == model) return true
         return !canonical.isNullOrEmpty() && value == canonical
     }
-    val labels = ArrayList<String>()
-    if (matches(mainRawModel) || matches(mainModel)) labels.add("Main session")
-    for (run in runs) if (matches(strOf(run.usage?.get("model")))) labels.add(run.title)
-    if (labels.isEmpty()) labels.add(if (runs.isEmpty()) "Main session" else "Unidentified sub-agent")
+    val labels = ArrayList<UsageContributor>()
+    if (matches(mainRawModel) || matches(mainModel)) labels.add(UsageContributor("Main session", isApp = true))
+    for (run in runs) if (matches(strOf(run.usage?.get("model")))) labels.add(UsageContributor(run.title, isApp = false))
+    if (labels.isEmpty()) labels.add(UsageContributor(if (runs.isEmpty()) "Main session" else "Unidentified sub-agent", isApp = true))
     return labels
 }
+
+/** One name on a model's usage entry: the app's own words ([isApp]) or a run's title. */
+internal data class UsageContributor(val text: String, val isApp: Boolean)
 
 internal fun modelUsageRow(entry: JsObj, runs: List<SubagentRun>, mainModel: String?, mainRawModel: String?): ModelUsageRow {
     val model = strOf(entry["model"]).orEmpty()
@@ -708,9 +711,7 @@ internal fun modelUsageRow(entry: JsObj, runs: List<SubagentRun>, mainModel: Str
     }
     return ModelUsageRow(
         identity = code(canonical ?: model),
-        contributors = modelUsageContributors(entry, runs, mainModel, mainRawModel).map { name ->
-            if (name == "Main session" || name == "Unidentified sub-agent") app(name) else label(name)
-        },
+        contributors = modelUsageContributors(entry, runs, mainModel, mainRawModel).map { if (it.isApp) app(it.text) else label(it.text) },
         provider = providerLine,
         ledger = listOf(
             LedgerRow("Input", usageNumber(entry["inputTokens"])),

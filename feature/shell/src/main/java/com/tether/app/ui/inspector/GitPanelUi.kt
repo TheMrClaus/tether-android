@@ -619,10 +619,13 @@ internal fun GitNote(slot: GitSlot, modifier: Modifier = Modifier, dot: Boolean 
                     onRetry?.let { GitButton("Try again", it) }
                 }
             }
-            slot.output?.let { GitOutput(slot.outputLabel ?: "Git output", it, startOpen = slot.tone == GitTone.Err && slot.outputLabel == "Hook output") }
+            slot.output?.let { GitOutput(slot.outputLabel ?: "Git output", it, startOpen = gitOutputStartsOpen(slot)) }
         }
     }
 }
+
+/** A failed hook's output opens on its own; Git's own stays folded. */
+internal fun gitOutputStartsOpen(slot: GitSlot): Boolean = slot.tone == GitTone.Err && slot.hookOutput
 
 /** The "Git output" / "Hook output" disclosure: mono, scrolls, ten lines visible. */
 @Composable

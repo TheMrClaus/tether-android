@@ -29,6 +29,8 @@ data class GitSlot(
     val zone: String? = null,
     val output: String? = null,
     val outputLabel: String? = null,
+    /** [output] is a commit hook's, whatever [outputLabel] says. */
+    val hookOutput: Boolean = false,
     val actions: List<GitSlotAction> = emptyList(),
 )
 
@@ -173,6 +175,7 @@ class GitPanelController(
         zone = zone,
         output = reply.output?.takeIf { it.isNotEmpty() },
         outputLabel = if (reply.output.isNullOrEmpty()) null else if (reply.code == "hook_refused") "Hook output" else "Git output",
+        hookOutput = !reply.output.isNullOrEmpty() && reply.code == "hook_refused",
         actions = actions,
     )
 
@@ -233,7 +236,7 @@ class GitPanelController(
                         message = "",
                         slot = GitSlot(
                             GitTone.Ok, gitSuccessText("commit", reply) ?: "Committed.", "commit",
-                            output = reply.output?.takeIf { o -> o.isNotEmpty() }, outputLabel = "Hook output",
+                            output = reply.output?.takeIf { o -> o.isNotEmpty() }, outputLabel = "Hook output", hookOutput = true,
                         ),
                     )
                 }
