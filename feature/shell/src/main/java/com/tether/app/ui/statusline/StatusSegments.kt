@@ -23,8 +23,10 @@ data class StatusSegment(
     val percent: Int? = null,
     /** Takes the leftover width and truncates instead of dropping (the task segment). */
     val elastic: Boolean = false,
-    /** A tone for a segment with no fill level (the wrap-up); only reinforces [value]. */
+    /** An explicit tone (the wrap-up; context with an auto-compact window); only reinforces [value]. */
     val tone: UsageTone? = null,
+    /** tth-9dct: where the auto-compact window ends on the context track (0-100), when one is named. */
+    val mark: Double? = null,
 ) {
     /**
      * session-statusline.tsx:162 `data-tone`: the explicit tone, else the fill level's tone, else
@@ -44,7 +46,12 @@ fun buildStatusSegments(metrics: TelemetryMetrics?, state: SessionView?, env: Re
 
     val context = contextReading(metrics, env)
     if (context != null) {
-        add(StatusSegment("context", "Ctx", "Context", "${context.percent}%", context.detail, percent = context.percent))
+        add(
+            StatusSegment(
+                "context", "Ctx", "Context", "${context.percent}%", context.detail, percent = context.percent,
+                tone = context.tone.takeIf { context.autoCompactMark != null }, mark = context.autoCompactMark,
+            ),
+        )
     } else {
         // issue #164: no live meter, but the transcript's footprint is still a reading — printed
         // with the time it was taken, NOT as a live percentage.
@@ -115,7 +122,7 @@ fun dialReading(startedAt: Double, stoppedAt: Double?, active: Boolean, nowMs: D
  * (title / aria-label — the reading is never carried by colour alone).
  */
 @Immutable
-data class GaugeReading(val percent: Int?, val tone: UsageTone, val text: String) {
+data class GaugeReading(val percent: Int?, val tone: UsageTone, val text: String, val mark: Double? = null) {
     /** The needle's share of the 270° arc (context-gauge.tsx:43); drawn only when > 0. */
     val fillFraction: Float get() = (percent ?: 0) / 100f
     val showsNeedle: Boolean get() = percent != null && percent > 0
@@ -126,5 +133,5 @@ const val GaugeFallbackText: String = "Session telemetry"
 fun gaugeReading(metrics: TelemetryMetrics?, env: ReadingEnv, title: String? = null): GaugeReading {
     val reading = contextReading(metrics, env)
     val percent = reading?.percent
-    return GaugeReading(percent, usageTone(percent), reading?.detail ?: title ?: GaugeFallbackText)
+    return GaugeReading(percent, reading?.tone ?: UsageTone.None, reading?.detail ?: title ?: GaugeFallbackText, reading?.autoCompactMark)
 }

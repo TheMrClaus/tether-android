@@ -222,11 +222,23 @@ object DraftForm {
     }
 
     /**
-     * lib/draft-form.ts:617 draftDefaultModelId (83ac0ea5): the draft's pre-selection for an entry while nothing is picked. A Codex draft
-     * shows its Default row ("") because the server's `defaultModel` is Codex's built-in preset, not what a create with no model runs.
+     * lib/draft-form.ts draftDefaultModelId (83ac0ea5, tth-gg4y): the draft's pre-selection for an entry while nothing is picked. The
+     * plain Codex tile shows its Default row ("") because its `defaultModel` is Codex's built-in preset, not what a create with no model
+     * runs. A Codex ACCOUNT (a profile entry) carries a `defaultModel` only when its profile DECLARES one, so that one is shown and sent.
      */
     fun draftDefaultModelId(entry: JsValue?): String =
-        if (entry["provider"].isStr("codex")) "" else resolveDefaultModelId(entryModels(entry), entry["defaultModel"])
+        if (entry["provider"].isStr("codex") && !truthy(entry["profileId"])) "" else resolveDefaultModelId(entryModels(entry), entry["defaultModel"])
+
+    /** lib/draft-form.ts scheduleDefaultModel (tth-3qvf): a new schedule's model for an entry; null = none sent. Codex follows the draft. */
+    fun scheduleDefaultModel(entry: JsValue?): String? {
+        if (entry == null) return null
+        if (entry["provider"].isStr("codex")) return draftDefaultModelId(entry).ifEmpty { null }
+        return (entry["defaultModel"] as? JsStr)?.value?.ifEmpty { null }
+    }
+
+    /** lib/draft-form.ts scheduleEffortToSave: [effortToSend]'s rule (kept too when [models] is null, the entry being gone); null = none. */
+    fun scheduleEffortToSave(provider: String?, models: JsValue?, modelId: String?, effort: String?): String? =
+        effortToSend(provider, models, modelId.orEmpty(), effort.orEmpty()).ifEmpty { null }
 
     /** lib/draft-form.ts EFFORT_NONE_HINT: the one hint for a Claude model the harness reports as having no effort setting. */
     const val EFFORT_NONE_HINT = "This model has no effort setting"

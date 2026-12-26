@@ -292,6 +292,17 @@ abstract class ScheduledBehaviourBase(private val viewport: Int) {
         assertEquals(listOf("codex", "work", null), listOf(input.provider, input.profileId, input.model))
     }
 
+    /** tth-r5zv / #306: the field stays, with the reason, and the save sends no effort. */
+    @Test fun aModelWithNoEffortSettingShowsTheReason() {
+        val haiku = ProviderCatalogEntry(
+            key = "claude", provider = "claude", status = "ready", label = "Claude", defaultModel = "haiku",
+            models = listOf(com.tether.app.protocol.SessionModelOption("haiku", "Haiku", supportsEffort = false)),
+        )
+        show(entries = listOf(haiku))
+        rule.onNodeWithTag(ScheduledTags.New).performClick()
+        rule.onNode(hasContentDescription("Effort: This model has no effort setting")).assertExists()
+    }
+
     @Test fun runOnceLocksTheLimitAndZoneAndSendsAPinnedCron() {
         show()
         rule.onNodeWithTag(ScheduledTags.New).performClick()

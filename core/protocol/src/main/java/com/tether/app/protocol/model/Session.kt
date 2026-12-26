@@ -1,5 +1,14 @@
 package com.tether.app.protocol.model
 
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.descriptors.nullable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -298,6 +307,19 @@ data class WorktreeInfo(
         get() = (configWarnings as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
 }
 
+/** A whole number, else null: a fraction, a string or an object never drops the row it sits in. */
+internal object TolerantLongSerializer : KSerializer<Long?> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("TolerantLong", PrimitiveKind.LONG).nullable
+
+    override fun deserialize(decoder: Decoder): Long? =
+        ((decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun serialize(encoder: Encoder, value: Long?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeLong(value)
+    }
+}
+
 /** v191 `SessionMetrics.limitsReading` (lib/protocol-schema-w1.ts:290): [id] = the Accounts page's reading id, [at] ms, [source] session | http | probe | transcript. */
 data class LimitsReading(val id: String, val at: Long, val source: String, val rateLimited: Boolean)
 
@@ -313,6 +335,8 @@ data class SessionMetrics(
     val fable: UsageWindow? = null,
     val contextPercent: Double? = null,
     val contextTokens: Long? = null,
+    /** tth-9dct (v195): Claude's auto-compact window, sent only while auto-compact is on and it is smaller than [contextWindow]. */
+    @Serializable(with = TolerantLongSerializer::class) val autoCompactWindow: Long? = null,
     val sessionCostUSD: Double? = null,
     val gitBranch: String? = null,
     val gitAhead: Int? = null,

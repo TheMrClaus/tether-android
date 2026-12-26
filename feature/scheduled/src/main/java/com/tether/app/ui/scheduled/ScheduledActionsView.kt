@@ -340,7 +340,7 @@ fun ScheduledActionsView(
     ui.editor?.let { editor ->
         val close = { ui.setup = null; ui.editor = null }
         val submit = {
-            when (val result = ScheduledRules.submit(editor.form, editor.mode, editor.onceValue, clock(), zone)) {
+            when (val result = ScheduledRules.submit(editor.form, editor.mode, editor.onceValue, clock(), zone, entries.firstOrNull { it.key == editor.form.providerKey })) {
                 is SubmitResult.Error -> ui.editor = editor.copy(error = result.message)
                 is SubmitResult.Ok -> {
                     val id = editor.editingId

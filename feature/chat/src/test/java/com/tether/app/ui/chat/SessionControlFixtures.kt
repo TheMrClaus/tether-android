@@ -37,7 +37,7 @@ object SessionControlFixtures {
         defaultReasoningEffort = "high",
     )
 
-    /** The web fake engine's idle-session shot: no effort levels, so no Effort select. */
+    /** The web fake engine's idle-session shot: no effort levels and no signal, so Effort shows Default (tth-r5zv). */
     val claudeIdleControls = ServerMessage.SessionControls(
         sessionId = ComposerFixtures.SESSION_ID,
         models = listOf(SessionModelOption("claude-opus-5[1m]", "Opus (1M context)"), SessionModelOption("claude-sonnet-5", "Sonnet")),

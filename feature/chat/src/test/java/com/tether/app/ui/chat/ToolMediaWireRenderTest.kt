@@ -16,6 +16,8 @@ import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.theme.TetherSkin
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -45,6 +47,9 @@ class ToolMediaWireRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val server = MockWebServer()
+
+    /** The server's origin as the loader was given it. */
+    private lateinit var loaderOrigin: String
 
     @After fun tearDown() {
         runCatching { server.shutdown() }
@@ -78,7 +83,8 @@ class ToolMediaWireRenderTest {
         val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
         val origin = server.url("/")
         val source = HttpToolMedia(http) { FilesAuthority.Paired(origin) { it.header("Authorization", "Bearer tthr_device") } }
-        val loader = ToolMediaRepository(source, rule.activity.cacheDir, origin.toString().trimEnd('/'))
+        loaderOrigin = origin.toString().trimEnd('/')
+        val loader = ToolMediaRepository(source, rule.activity.cacheDir, loaderOrigin)
         val folded = wire()
         rule.setContent {
             ChatHost(TetherSkin.StudioDark) {
@@ -116,15 +122,22 @@ class ToolMediaWireRenderTest {
     }
 
     @Test fun behindASignInGatewayTheTileSaysSoAndNothingIsFollowed() {
+        // Two rows share one download while it is on its way (ta-7qtd) and ask again once it has failed, so the
+        // answer is held until both have asked: otherwise the request count is the host's speed (1 or 2).
+        val bothAsked = CountDownLatch(1)
         show {
+            bothAsked.await(8, TimeUnit.SECONDS) // under OkHttp's 10 s read timeout
             MockResponse().setResponseCode(302).setHeader("Location", "https://login.example.test/").setHeader("Content-Type", "text/html").setBody("<html>login</html>")
         }
+        rule.waitUntil(20_000) { MediaFlights.waiting(loaderOrigin) == 2 }
+        bothAsked.countDown()
         rule.waitUntil(20_000) { rule.onAllNodes(hasText(MediaCopy.BLOCKED_DETAIL), useUnmergedTree = true).fetchSemanticsNodes().size >= 2 }
         // V2: two rows draw a tile (the screenshot tool's own picture and the Task's sub-agent entry picture), each blocked the same way.
         assertEquals(2, rule.onAllNodes(hasText(MediaCopy.BLOCKED_DETAIL), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue(rule.onAllNodes(hasText(MediaCopy.IMAGE_UNAVAILABLE), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue("nothing from the gateway's answer is shown", rule.onAllNodes(hasText("login", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        assertEquals("one request per tile (two rows draw the picture, V2), the redirect never followed", 2, server.requestCount)
+        assertEquals("one request for the picture both rows draw, the redirect never followed", 1, server.requestCount)
+        assertEquals(url, server.takeRequest().path)
     }
 
     @Test fun anyOtherFailureKeepsTheGenericLine() {

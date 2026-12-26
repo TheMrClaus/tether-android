@@ -1,5 +1,10 @@
 package com.tether.app.ui.scheduled
 
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.client.toDraftEntry
 import com.tether.app.protocol.OrNull
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -416,7 +421,9 @@ private fun EditorFields(
     val form = editor.form
     val set = { next: ScheduleForm -> onChange(editor.copy(form = next)) }
     val selectedEntry = entries.firstOrNull { it.key == form.providerKey } ?: entries.firstOrNull()
-    val selectedModel = selectedEntry?.models?.firstOrNull { it.value == form.model }
+    // tth-r5zv / #306: the composer's #292 rule (draftEffortState) decides what the Effort field shows.
+    val effortState = DraftForm.draftEffortState(selectedEntry?.provider, selectedEntry?.toDraftEntry()?.get("models"), form.model.orEmpty())
+    val effortOptions = DraftForm.draftEffortOptions(effortState, form.reasoningEffort.orEmpty())
     val once = editor.mode == CadenceMode.Once
 
     val nameFocus = remember { FocusRequester() }
@@ -474,14 +481,15 @@ private fun EditorFields(
                 )
             }
         }
-        val variants = selectedModel?.variants.orEmpty()
-        if (variants.isNotEmpty()) add {
+        if (effortState == DraftForm.EffortState.None) add {
+            Field("Effort") { UnavailableField(DraftForm.EFFORT_NONE_HINT, ScheduleEditorTags.Effort, "Effort", layout) }
+        } else if (effortOptions.isNotEmpty()) add {
             Field("Effort") {
                 FieldSelect(
-                    options = listOf(TetherSelectOption("", "Provider default")) + variants.map { TetherSelectOption(it.value, SafeText.line(it.label)) },
+                    options = effortOptions.map { TetherSelectOption(it.value, SafeText.line(it.label)) },
                     selectedValue = form.reasoningEffort.orEmpty(),
                     onSelect = { set(form.copy(reasoningEffort = it.value.ifEmpty { null })) },
-                    tag = ScheduleEditorTags.Effort, label = "Effort", layout = layout, fallbackLabel = "Provider default",
+                    tag = ScheduleEditorTags.Effort, label = "Effort", layout = layout, fallbackLabel = "Default",
                 )
             }
         }
@@ -740,6 +748,28 @@ private fun FieldSelect(
                 onSelect(it)
             }
         }
+    }
+}
+
+/** #292 (`.is-unavailable`): the reason where the value would be; present, never choosable. */
+@Composable
+private fun UnavailableField(hint: String, tag: String, label: String, layout: ScheduledLayout) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .fieldWell(focused = false)
+            .heightIn(min = 42.dp)
+            .clearAndSetSemantics {
+                contentDescription = "$label: $hint"
+                disabled()
+                testTag = tag
+            }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(hint, color = t.muted, style = css(type.ui, if (layout.phone) 16f else 14f, 400, lineHeight = 1.5f))
     }
 }
 

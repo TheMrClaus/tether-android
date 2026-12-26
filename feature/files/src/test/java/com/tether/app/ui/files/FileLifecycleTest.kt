@@ -93,6 +93,28 @@ class FileLifecycleTest {
 
     private fun scratchLeft() = cache.root.listFiles().orEmpty().filter { it.isFile }
 
+    // --- ta-7qtd: a moving picture plays from its scratch copy ---
+
+    @Test fun aMovingPictureKeepsItsScratchCopyAndAStillOneDoesNot() = runBlocking {
+        val gif = java.util.Base64.getDecoder().decode(
+            "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQAGQAAACwAAAAAAQABAAACAkQBACH5BAAZAAAALAAAAAABAAEAAAICTAEAOw==",
+        )
+        val moving = FilesFixtures.file("island.gif", gif.size.toLong())
+        files.downloads[moving.path] = gif
+        val got = platform.loadImage(files, moving) as ImageLoad.Ok
+        assertArrayEquals(gif, got.motion!!.readBytes())
+        cache.sweepAll()
+        assertFalse(got.motion!!.exists())
+
+        val still = FilesFixtures.file("shot.png", 1)
+        val png = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        files.downloads[still.path] = png
+        assertNull((platform.loadImage(files, still) as ImageLoad.Ok).motion)
+        assertTrue(cache.root.listFiles().orEmpty().none { it.name.startsWith("preview-") })
+    }
+
     // --- L1: Save goes through a scratch copy ---
 
     @Test fun aFailedDownloadNeverTouchesAnExistingDocument() = runBlocking {
@@ -274,7 +296,13 @@ class FileLifecycleTest {
         rule.runOnIdle { s.open() }
         rule.waitUntil(20_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); s.listing != null }
         rule.runOnIdle { s.share(entry) }
-        rule.waitUntil(20_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); fake.calls.contains("discard share-3") }
+        // The sheet is tried by an effect of the recomposition after pendingShare is set. This condition reads only the
+        // fake, so it delivers that write itself: the process-wide sender that would is shared with earlier tests.
+        rule.waitUntil(20_000) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            fake.calls.contains("discard share-3")
+        }
         assertNull(s.pendingShare)
         assertFalse("never claimed", fake.calls.contains("claim share-3"))
     }

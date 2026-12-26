@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -291,7 +292,8 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pick one") }
                     }
                 }
-                Text(head, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                // `.proposal-head` is weight 500, so "Pick one" stands out by the same step as on the web.
+                Text(head, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 ProposalStatus(view)
             }
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (state == ProposalState.Started && proposal.startedSessionId != null) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -309,7 +311,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                         val id = proposal.startedSessionId
                         if (id != null) {
                             Text(
-                                "Open “${SafeText.line(proposal.startedSessionName ?: proposal.title)}” →", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                "Open “${SafeText.line(proposal.startedSessionName ?: proposal.title)}” →", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline,
                                 modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clickable(role = Role.Button) { actions.onOpenSession(id) }.testTag("proposal-open"),
                             )
                         }

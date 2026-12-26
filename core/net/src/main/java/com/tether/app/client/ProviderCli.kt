@@ -134,6 +134,8 @@ data class ProviderCliActionAck(
     val ok: Boolean,
     val message: String?,
     val accountId: String? = null,
+    /** The terminal command [message] ended with (the server's `command`), taken off the sentence; shown on its own line with Copy. */
+    val command: String? = null,
 )
 
 interface ProviderCliSource {
@@ -158,7 +160,8 @@ interface ProviderCliSource {
     suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState>
     suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck>
     suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
-    suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck>
+    /** [subProvider]: which Pi or OpenCode sign-in to remove (web `signOutTarget`); the server refuses those two without it. */
+    suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String? = null): SecurityResult<ProviderCliActionAck>
 
     object Unavailable : ProviderCliSource {
         override suspend fun overview(origin: String, forceRefresh: Boolean): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
@@ -174,7 +177,7 @@ interface ProviderCliSource {
         override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> = SecurityResult.SignedOut()
         override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
         override suspend fun cancelLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
-        override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
+        override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
     }
 
     companion object {
@@ -295,9 +298,11 @@ class HttpProviderCli(
         return call(origin, FixedRouteHttp.Method.DELETE, "/api/providers/$provider/accounts/$accountId/login", null, null, ProviderCliJson::ack)
     }
 
-    override suspend fun logoutAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliActionAck> {
         if (!valid(provider) || !valid(accountId)) return SecurityResult.NotSent(origin)
-        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/logout", buildJsonObject {}, null, ProviderCliJson::ack)
+        val body = buildJsonObject { if (!subProvider.isNullOrBlank()) put("subProvider", subProvider) }
+        // A refusal is a 400 with the ack's own body (its sentence and `command`), as the web reads it.
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/accounts/$accountId/logout", body, null, ProviderCliJson::ack, also = setOf(400))
     }
 
     private suspend fun <T> call(
@@ -338,6 +343,8 @@ object ProviderCliJson {
     private const val MAX_TEXT = 400
     private const val MAX_PATH = 1024
     private const val MAX_URL = 2048
+    private const val MAX_COMMAND = 4096
+    private const val MAX_COMMAND_TEXT = MAX_TEXT + MAX_COMMAND
 
     fun overview(o: JsonObject): ProviderCliOverview? {
         val list = (o["providers"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::entry) } ?: return null
@@ -435,10 +442,16 @@ object ProviderCliJson {
 
     fun ack(o: JsonObject): ProviderCliActionAck {
         val accountObj = o["account"] as? JsonObject
+        // W125 PROV r4 (web renderAccountError): a sentence that ends with the server's `command` is split, so the command
+        // is never lost to the sentence's cut; a command the sentence does not end with is not shown.
+        val full = str(o["message"], MAX_COMMAND_TEXT) ?: str(o["error"], MAX_COMMAND_TEXT)
+        val command = str(o["command"], MAX_COMMAND)?.takeIf { it.isNotBlank() && full != null && full.endsWith(it) }
         return ProviderCliActionAck(
             ok = bool(o["ok"]) == true,
-            message = str(o["message"], MAX_TEXT) ?: str(o["error"], MAX_TEXT),
+            message = if (command != null && full != null) TextCut.cut(full.dropLast(command.length).trimEnd(), MAX_TEXT)
+            else str(o["message"], MAX_TEXT) ?: str(o["error"], MAX_TEXT),
             accountId = str(accountObj?.get("id"), MAX_CODE),
+            command = command,
         )
     }
 

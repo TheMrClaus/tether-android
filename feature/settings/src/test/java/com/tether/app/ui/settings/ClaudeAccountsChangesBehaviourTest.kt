@@ -48,7 +48,7 @@ import org.robolectric.shadows.ShadowLog
 /**
  * ta-7rh: the Claude accounts section's CHANGES (settings-dialog.tsx 887c222 :1380-1867, server
  * 90fbb9f), on a phone and on an expanded window: each sends exactly the web's call for the server
- * drawn from, each key busy on its own as the web's; Log out goes at once and Remove is the web's two
+ * drawn from, each key busy on its own as the web's; Sign out is asked first and Remove is the web's two
  * taps within 4 s (r2: no app-only confirmation); the login runs start → poll → link → code → success,
  * ends on Cancel, its deadline or an error (the server then told), and keeps the code only until it
  * is handed over; a server without #236 (its owner-sign-in 403) is said and nothing breaks; answers
@@ -241,8 +241,9 @@ abstract class ClaudeAccountsChangesBehaviourBase(private val layout: TetherLayo
         tag(ClaudeAccountsTags.login("claude-work")).assertIsEnabled()
         tag(ClaudeAccountsTags.remove("claude-work")).assertIsEnabled()
         tag(ClaudeAccountsTags.logout("claude-work")).assertIsEnabled()
-        // So is the same tap twice on Log out: one call.
-        val logout = tag(ClaudeAccountsTags.logout("claude-work")).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        // So is the same tap twice on Confirm sign out: one call.
+        tap(ClaudeAccountsTags.logout("claude-work"))
+        val logout = tag(ClaudeAccountsTags.logoutConfirm("claude-work")).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         compose.runOnUiThread {
             logout()
             logout()
@@ -253,7 +254,7 @@ abstract class ClaudeAccountsChangesBehaviourBase(private val layout: TetherLayo
         waitFor(ClaudeAccountsCopy.LOGGING_OUT)
     }
 
-    // ---- Remove (the web's two taps) and Log out (at once) ---------------------------------------------
+    // ---- Remove (the web's two taps) and Sign out (asked first) -----------------------------------------
 
     /** Every text and description drawn on (or in) the key, so its label and its spoken name are both read. */
     private fun removeKeyText(id: String): String {
@@ -369,17 +370,32 @@ abstract class ClaudeAccountsChangesBehaviourBase(private val layout: TetherLayo
         waitFor(ClaudeAccountsCopy.removed("Host login"))
     }
 
-    /** settings-dialog.tsx `doLogout` (:1541-1555): sent on the tap, nothing asked first; then the status is read again. */
-    @Test fun logOutIsSentAtOnceThenTheStatusIsCheckedAgain() {
+    /** tth-uuee: the web asks in place first; Cancel sends nothing, Confirm sends once, then the status is read again. */
+    @Test fun signOutAsksFirstThenTheStatusIsCheckedAgain() {
         val reads = FakeAccounts()
         val actions = FakeAccountActions()
         show(binding(reads, actions))
         assertTrue("positive control: nothing before the tap", actions.calls.isEmpty())
         tap(ClaudeAccountsTags.logout("claude-work"))
+        assertTrue("asked, not sent", actions.calls.isEmpty())
+        tap(ClaudeAccountsTags.logoutCancel("claude-work"))
+        assertTrue(!exists(ClaudeAccountsTags.logoutConfirm("claude-work")) && actions.calls.isEmpty())
+        tap(ClaudeAccountsTags.logout("claude-work"))
+        tap(ClaudeAccountsTags.logoutConfirm("claude-work"))
         waitForCall(actions, "logout")
         assertEquals("logout($ORIGIN, claude-work)", actions.calls.single().toString())
         actions.answer("logout", SecurityResult.Ok(Unit, ORIGIN, null))
         compose.waitUntil(5_000) { "status:claude-work" in reads.calls }
+    }
+
+    /** Review 5 and 6: the question names the account's own folder, in line, when the card shows none yet. */
+    @Test fun signOutNamesAFolderThatDoesNotExistYet() {
+        val accounts = AccountsFixtures.decode(
+            """{"accounts":[{"id":"claude-work","label":"Claude Code (work)","configDir":"/srv/tether/later","hasConfigDir":false,"managed":true,"imported":false,"syncEligible":true}]}""",
+        )
+        show(binding(FakeAccounts(lists = listOf(com.tether.app.client.ClaudeAccountsResult.Ok(accounts, ORIGIN))), FakeAccountActions()))
+        tap(ClaudeAccountsTags.logout("claude-work"))
+        waitFor("folder \u2066/srv/tether/later\u2069?")
     }
 
     // ---- Log in -------------------------------------------------------------------------------------
@@ -768,8 +784,9 @@ abstract class ClaudeAccountsChangesBehaviourBase(private val layout: TetherLayo
         compose.waitForIdle()
         assertEquals(before, actions.calls.size)
         assertFalse(everything().any { it.contains("FAKE-OLD-SERVER") })
-        // A change now goes to the new server only.
+        // A change now goes to the new server only (tth-uuee: Sign out asks first).
         tap(ClaudeAccountsTags.logout("claude-work"))
+        tap(ClaudeAccountsTags.logoutConfirm("claude-work"))
         waitForCall(actions, "logout")
         assertEquals(OTHER_ORIGIN, actions.calls.last().origin)
     }

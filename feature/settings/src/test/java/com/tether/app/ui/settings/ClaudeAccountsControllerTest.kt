@@ -32,7 +32,7 @@ import org.junit.Test
  * again, and only Cancel telling the server; a Log in or a sync save that sends nothing changes
  * nothing, and two sync toggles in one frame both land; Add needs no list. The code goes on cancel,
  * handover and close; each key is busy on its own; Remove is
- * the web's two taps within 4 s and Log out is sent at once; answers about another server are
+ * the web's two taps within 4 s and Sign out is asked first; answers about another server are
  * dropped; an owner refusal is said and disables nothing; a status answer folds into the state as it
  * is when it lands.
  */
@@ -255,7 +255,7 @@ class ClaudeAccountsControllerTest {
         assertFalse(c.logins.values.any { it.toString().contains("SECRET") })
     }
 
-    // ---- busy keys, Remove's two taps, Log out at once (parity, r2) ------------------------------------------
+    // ---- busy keys, Remove's two taps, Sign out asked first (parity, r2) ------------------------------------------
 
     @Test fun eachKeyIsBusyOnItsOwnAndRemoveIsTheWebsTwoTaps() = runTest {
         val gate = CompletableDeferred<Unit>()
@@ -288,8 +288,16 @@ class ClaudeAccountsControllerTest {
         assertNull(c.armedRemove)
         runCurrent()
         assertEquals(listOf("remove:claude-work:true"), a.calls.filter { it.startsWith("remove") })
-        // Log out: sent on the tap, nothing asked first.
+        // Sign out: the key only asks (a second press closes the question); the confirmed call sends.
+        c.toggleConfirmLogout("claude-work")
+        assertEquals("claude-work", c.confirmLogout)
+        c.toggleConfirmLogout("claude-work")
+        assertNull(c.confirmLogout)
+        c.toggleConfirmLogout("claude-work")
+        runCurrent()
+        assertFalse("logout:claude-work" in a.calls)
         assertTrue(c.logout(work()))
+        assertNull(c.confirmLogout)
         runCurrent()
         assertTrue("logout:claude-work" in a.calls)
         gate.complete(Unit)

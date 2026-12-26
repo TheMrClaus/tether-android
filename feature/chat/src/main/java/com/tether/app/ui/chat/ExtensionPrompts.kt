@@ -1,12 +1,17 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +26,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,6 +36,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -40,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +71,7 @@ import com.tether.app.ui.text.proseText
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTypography
+import kotlin.math.roundToInt
 
 /*
  * v194 (tether tth-npv; chat-view.tsx "chat-extension-prompts", lib/session-requests.ts): the requests a Pi extension raises
@@ -170,6 +181,8 @@ internal fun ExtensionPromptStrip(
     val requester = remember(target) { FocusRequester() }
     val review = remember(target, requester) { target?.let { ReviewFocus(it, requester) } }
     val shown by rememberUpdatedState(onFocusShown)
+    // tth-6oil: where the strip's visible box ends (root px), read at placement by each question card's actions row.
+    val stripBottom = remember { mutableFloatStateOf(Float.MAX_VALUE) }
     LaunchedEffect(target) {
         if (target == null) return@LaunchedEffect
         repeat(5) {
@@ -186,6 +199,7 @@ internal fun ExtensionPromptStrip(
                 modifier
                     .heightIn(max = window * (if (phone) 0.40f else 0.45f))
                     .fillMaxWidth()
+                    .onGloballyPositioned { stripBottom.floatValue = it.positionInRoot().y + it.size.height }
                     .verticalScroll(rememberScrollState())
                     .padding(start = t.css.spaceMd, end = t.css.spaceMd, top = t.css.spaceSm, bottom = t.css.spaceXs)
                     .testTag("extension-prompts"),
@@ -199,13 +213,20 @@ internal fun ExtensionPromptStrip(
                 )
                 prompts.forEach { prompt ->
                     androidx.compose.runtime.key(prompt.contentFp) {
-                        if (prompt.approval) ExtensionApprovalCard(prompt) else ExtensionQuestionCard(prompt)
+                        if (prompt.approval) ExtensionApprovalCard(prompt) else ExtensionQuestionCard(prompt) { stripBottom.floatValue }
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * How far up (px, 0 or negative) a question card's actions row is drawn so it stays inside the strip: by what its bottom
+ * overflows [stripBottom], but not above the card's own top.
+ */
+internal fun stickyShift(stripBottom: Float, top: Float, height: Int, cardTop: Float): Int =
+    (stripBottom - (top + height)).coerceAtMost(0f).coerceAtLeast(minOf(cardTop - top, 0f)).roundToInt()
 
 private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 
@@ -273,7 +294,7 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExtensionQuestionCard(prompt: SessionPromptView) {
+private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> Float) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val consent = LocalConsent.current
@@ -287,6 +308,9 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView) {
     var blockedByOverlay by remember(cfp) { mutableStateOf(false) }
     val blocked = { blockedByOverlay = true }
     val ring = remember { ReviewRing() }
+    var cardTop by remember { mutableFloatStateOf(0f) }
+    var actionsTop by remember { mutableFloatStateOf(0f) }
+    var actionsHeight by remember { mutableIntStateOf(0) }
     val slots = remember(prompt.request) { ConsentGuard.questionSlots(prompt.request) }
     fun textKey(slot: Int) = "$cfp/$slot"
     fun typed(p: DialogPrompt): String = store.dialogText(textKey(p.slot)) ?: p.prefill
@@ -315,6 +339,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView) {
             Modifier
                 .reviewFocusTarget(id, ring)
                 .fillMaxWidth()
+                .onGloballyPositioned { cardTop = it.positionInRoot().y }
                 .cssSurface(RoundedCornerShape(t.css.rMd), background = t.css.bgPanel, border = CssBorder(1.dp, t.css.border), shadows = emptyList())
                 .padding(20.dp)
                 .semantics { paneTitle = "A Pi extension is asking a question" }
@@ -362,28 +387,44 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView) {
                 sent -> StatusLine("Answer sent. Waiting for the agent.", t.muted, "consent-sent")
                 sel.attempted && !prompt.prompts.all(::settled) -> StatusLine(EXTENSION_UNANSWERED, t.ink, "question-validation")
             }
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+            Box(
+                Modifier.fillMaxWidth().onGloballyPositioned {
+                    actionsTop = it.positionInRoot().y
+                    actionsHeight = it.size.height
+                },
             ) {
-                TetherKey(
-                    onClick = ::dismiss,
-                    classes = KeyClasses.ButtonSecondary,
-                    label = "Dismiss",
-                    enabled = armed,
-                    minHeight = 44.dp,
-                    modifier = Modifier.refuseObscuredTouches(blocked).clearsReviewRing().testTag("extension-dismiss"),
-                )
-                TetherKey(
-                    onClick = ::submit,
-                    classes = KeyClasses.ButtonPrimary,
-                    label = if (sent) "Answer sent" else "Submit answer",
-                    icon = TetherIcons.Check,
-                    enabled = armed,
-                    minHeight = 44.dp,
-                    modifier = Modifier.refuseObscuredTouches(blocked).clearsReviewRing().testTag("extension-submit"),
-                )
+                FlowRow(
+                    // tth-6oil (`position: sticky; bottom: 0`): on a card taller than the strip the row is drawn at the strip's
+                    // bottom edge, on the card's own background, never above the card's top; else it rests in place.
+                    Modifier
+                        .fillMaxWidth()
+                        .offset { IntOffset(0, stickyShift(stripBottom(), actionsTop, actionsHeight, cardTop)) }
+                        .background(t.css.bgPanel)
+                        // Drawn over the options: a tap on its empty part stops here, as on the web's sticky div.
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .padding(vertical = t.css.spaceXs)
+                        .testTag("extension-actions"),
+                    horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                ) {
+                    TetherKey(
+                        onClick = ::dismiss,
+                        classes = KeyClasses.ButtonSecondary,
+                        label = "Dismiss",
+                        enabled = armed,
+                        minHeight = 44.dp,
+                        modifier = Modifier.refuseObscuredTouches(blocked).clearsReviewRing().testTag("extension-dismiss"),
+                    )
+                    TetherKey(
+                        onClick = ::submit,
+                        classes = KeyClasses.ButtonPrimary,
+                        label = if (sent) "Answer sent" else "Submit answer",
+                        icon = TetherIcons.Check,
+                        enabled = armed,
+                        minHeight = 44.dp,
+                        modifier = Modifier.refuseObscuredTouches(blocked).clearsReviewRing().testTag("extension-submit"),
+                    )
+                }
             }
         }
     }

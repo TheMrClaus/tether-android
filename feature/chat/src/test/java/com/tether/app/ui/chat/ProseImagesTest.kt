@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
@@ -261,6 +262,31 @@ class ProseImagesTest {
         rule.onAllNodesWithTag("md-image").assertCountEquals(0)
     }
 
+    @Test fun aTapOnAPictureThatFailedTriesAgain() {
+        var tries = 0
+        val loader = object : ToolMediaLoader by ToolFixtures.FakeLoader() {
+            override suspend fun prose(item: ToolMediaItem, progress: kotlinx.coroutines.flow.MutableStateFlow<MediaProgress?>): MediaImage =
+                if (++tries == 1) MediaImage.Stalled else MediaImage.Ok(ToolFixtures.checker(40, 20))
+        }
+        show("![the shot](/tmp/a.png)", loader)
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image-missing")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("the shot (stopped loading, tap to try again)").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, tries)
+    }
+
+    @Test fun theWaitingBoxSaysHowFarTheDownloadIs() {
+        val loader = object : ToolMediaLoader by ToolFixtures.FakeLoader() {
+            override suspend fun prose(item: ToolMediaItem, progress: kotlinx.coroutines.flow.MutableStateFlow<MediaProgress?>): MediaImage {
+                progress.value = MediaProgress(started = true, received = 2_100_000, total = 7_150_620)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        show("![the shot](/tmp/a.png)", loader)
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Loading picture: 2.1 MB of 7.2 MB").assertExists()
+    }
+
     @Test fun anUnsafeTargetLoadsNothingAndShowsItsAlt() {
         val loader = ToolFixtures.FakeLoader()
         show("![just text](javascript:alert(1)) and ![](data:x)", loader)
@@ -297,6 +323,29 @@ class ProseImagesTest {
         ToolMediaRepository(ToolMediaSource.Unavailable, rule.activity.cacheDir, "https://tether.test", files = files, remote = remote)
 
     private fun item(src: String) = ToolMediaItem(ToolMediaItem.KIND_IMAGE, "image/*", src)
+
+    /** A two-frame 1x1 GIF (ta-7qtd). */
+    private val movingGif: ByteArray = Base64.getDecoder().decode(
+        "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQAGQAAACwAAAAAAQABAAACAkQBACH5BAAZAAAALAAAAAABAAEAAAICTAEAOw==",
+    )
+
+    @Test fun aMovingPictureKeepsItsFileUntilSignOut() = runBlocking {
+        val files = FakeFiles(movingGif)
+        val repository = repo(files)
+        val picture = item("/api/files?path=%2Ftmp%2Fisland.gif")
+        val got = repository.prose(picture) as MediaImage.Ok
+        assertTrue(got.motion!!.readBytes().contentEquals(movingGif))
+        // Swept or evicted: the next ask fetches it again, never an Ok that cannot move.
+        got.motion!!.delete()
+        assertTrue((repository.prose(picture) as MediaImage.Ok).motion!!.exists())
+        assertEquals(2, files.paths.size)
+        ToolMediaCache.sync(rule.activity.cacheDir, signedIn = false, origin = null)
+        assertEquals(false, got.motion!!.exists())
+    }
+
+    @Test fun aStillPictureKeepsNoFile() = runBlocking {
+        assertNull((repo(FakeFiles(png)).prose(item("/api/files?path=%2Ftmp%2Fa.png")) as MediaImage.Ok).motion)
+    }
 
     @Test fun aServedFileIsReadOverApiFilesByItsDecodedPath() = runBlocking {
         val files = FakeFiles(png)
@@ -359,5 +408,27 @@ class ProseImagesTest {
         assertEquals(MediaImage.Failed, repo().image(item("/api/files?path=%2Ftmp%2Fa.png")))
         assertEquals(MediaImage.Failed, repo().image(item("https://h.test/a.png")))
         Unit
+    }
+
+
+    /** Review 3: a tool-result picture given up as silent loads again on a tap, framed or not. */
+    @Test fun aTapOnAToolPictureThatStalledTriesAgain() {
+        val tries = HashMap<String, Int>()
+        val loader = object : ToolMediaLoader by ToolFixtures.FakeLoader() {
+            override suspend fun image(item: ToolMediaItem, full: Boolean): MediaImage =
+                if (tries.merge(item.src, 1, Int::plus) == 1) MediaImage.Stalled else MediaImage.Ok(ToolFixtures.checker(40, 20))
+        }
+        val items = listOf(item("/api/tool-media/${"a".repeat(64)}.png"), item("data:image/png;base64,${ComposerAttachmentFixtures.PNG_BASE64}"))
+        rule.setContent {
+            ChatHost(TetherSkin.StudioDark, wellHeight = 800.dp) {
+                CompositionLocalProvider(LocalToolMediaLoader provides loader) { ToolMediaRow(items) }
+            }
+        }
+        for (left in items.size downTo 1) {
+            rule.waitUntil(10_000) { rule.onAllNodesWithText(MediaCopy.IMAGE_UNAVAILABLE).fetchSemanticsNodes().size == left }
+            rule.onAllNodesWithText(MediaCopy.IMAGE_UNAVAILABLE)[0].performClick()
+        }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(MediaCopy.IMAGE_UNAVAILABLE).fetchSemanticsNodes().isEmpty() }
+        assertEquals(items.associate { it.src to 2 }, tries)
     }
 }

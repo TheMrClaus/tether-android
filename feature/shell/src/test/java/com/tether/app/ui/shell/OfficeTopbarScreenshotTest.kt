@@ -54,6 +54,7 @@ private fun ComposeContentTestRule.snapOffice(wide: Boolean, menuOpen: Boolean, 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class OfficeTopbarPhoneScreenshotTest {
+    @get:Rule(order = -2) val officeOn = OfficeOn()
     @get:Rule val rule = createComposeRule()
     @Test fun menuWithOfficeLast() = rule.snapOffice(false, true, "src/test/screenshots/topbar-office-menu/studio-phone.png")
 }
@@ -62,6 +63,7 @@ class OfficeTopbarPhoneScreenshotTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
 class OfficeTopbarTabletScreenshotTest {
+    @get:Rule(order = -2) val officeOn = OfficeOn()
     @get:Rule val rule = createComposeRule()
     @Test fun barWithOfficeAfterAccounts() = rule.snapOffice(true, false, "src/test/screenshots/topbar-office-bar/studio-tablet.png")
 }
@@ -73,6 +75,7 @@ class OfficeTopbarTabletScreenshotTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
 class OfficeWideShellScreenshotTest {
+    @get:Rule(order = -2) val officeOn = OfficeOn()
     @get:Rule val rule = createComposeRule()
 
     @Test fun theWholeOfficeInsideTheExpandedShell() {

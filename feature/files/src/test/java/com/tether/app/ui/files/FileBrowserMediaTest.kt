@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import androidx.compose.ui.graphics.asImageBitmap
 import com.tether.app.ui.video.VideoPhase
 import com.tether.app.client.FilesResult
 import com.tether.app.ui.files.FilesFixtures.ROOT
@@ -18,12 +19,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ta-1u4 in the browser's state: a video opens at once and plays nothing, has no size cap, and its
  * player is released on EVERY way out of the selection. (SVG: FileBrowserSvgTest.)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+// ta-7qtd: the moving-picture test draws a real Bitmap, which the plain JVM's android.jar stubs refuse.
+@RunWith(RobolectricTestRunner::class)
 class FileBrowserMediaTest {
     private val files = FakeFiles().apply {
         listings[ROOT] = FilesResult.Ok(FilesFixtures.listing(entries = listOf(FilesFixtures.docs, file("clip.mp4", 700), file("logo.svg", 90))))
@@ -37,6 +42,37 @@ class FileBrowserMediaTest {
             cwd = ROOT
             sessionName = FilesFixtures.SESSION
         }
+
+    // --- ta-7qtd: a moving picture's copy -------------------------------------------------------
+
+    @Test fun aMovingPicturesCopyGoesWithItsPreview() = runTest {
+        val s = browser()
+        s.open()
+        advanceUntilIdle()
+        val first = java.io.File.createTempFile("preview-", ".gif")
+        val second = java.io.File.createTempFile("preview-", ".gif")
+        val bitmap = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        platform.image = ImageLoad.Ok(bitmap, first)
+        s.selectFile(file("a.gif", 10))
+        advanceUntilIdle()
+        assertTrue(first.exists())
+        platform.image = ImageLoad.Ok(bitmap, second)
+        s.selectFile(file("b.gif", 10))
+        assertFalse("replaced", first.exists())
+        advanceUntilIdle()
+        s.close()
+        assertFalse("closed", second.exists())
+
+        val third = java.io.File.createTempFile("preview-", ".gif")
+        platform.image = ImageLoad.Ok(bitmap, third)
+        s.open()
+        advanceUntilIdle()
+        s.selectFile(file("c.gif", 10))
+        advanceUntilIdle()
+        assertTrue(third.exists())
+        s.loadDirectory("/elsewhere")
+        assertFalse("another folder", third.exists())
+    }
 
     // --- video ----------------------------------------------------------------------------------
 

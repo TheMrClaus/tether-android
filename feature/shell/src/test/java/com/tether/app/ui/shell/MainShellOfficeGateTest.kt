@@ -7,6 +7,7 @@ import com.tether.app.testsupport.runPrefsWrite
 import com.tether.app.ui.office.OfficeTags
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +21,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w1200dp-h1000dp-mdpi")
 @OptIn(ExperimentalTestApi::class)
 class MainShellOfficeGateTest : NavigationBase(1200, 1000) {
+    @get:Rule(order = -2) val officeOn = OfficeOn()
     private fun officeAsked() = client.subscriptions.any { it.filters?.activeWithinMs != null }
     private fun officeNav() = exists(ShellTags.nav(TopBarDestination.Office))
     private fun shows(view: TopBarDestination) = exists(ShellTags.nav(view)) && selected(ShellTags.nav(view))

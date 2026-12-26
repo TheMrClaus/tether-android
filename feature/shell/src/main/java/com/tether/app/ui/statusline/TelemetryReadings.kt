@@ -57,6 +57,7 @@ data class TelemetryMetrics(
     val contextTokens: Double? = null,
     val contextWindow: Double? = null,
     val contextSnapshotAt: Double? = null,
+    val autoCompactWindow: Double? = null,
     val fiveHour: TelemetryWindow? = null,
     val weekly: TelemetryWindow? = null,
     val fable: TelemetryWindow? = null,
@@ -70,6 +71,7 @@ data class TelemetryMetrics(
                 contextTokens = it.contextTokens?.toDouble(),
                 contextWindow = it.contextWindow?.toDouble(),
                 contextSnapshotAt = it.contextSnapshotAt?.toDouble(),
+                autoCompactWindow = it.autoCompactWindow?.toDouble(),
                 fiveHour = TelemetryWindow.from(it.fiveHour),
                 weekly = TelemetryWindow.from(it.weekly),
                 fable = TelemetryWindow.from(it.fable),
@@ -116,7 +118,17 @@ private fun compact(value: Double): String = Format.compactNumber(value)
 
 /** telemetry-readings.tsx:67-74. */
 @Immutable
-data class ContextReading(val percent: Int, val caption: String, val detail: String)
+data class ContextReading(
+    val percent: Int,
+    val caption: String,
+    val detail: String,
+    /** tth-9dct: measured against the auto-compact window when one is named (the warning comes before compaction), else the percent's own. */
+    val tone: UsageTone = usageTone(percent),
+    /** Where the auto-compact window ends on the window's bar (0-100), or null when none is named. */
+    val autoCompactMark: Double? = null,
+    /** The caption's words for that window ("auto-compact 400K"), so a surface can keep them on one line. */
+    val autoCompactLabel: String? = null,
+)
 
 /** telemetry-readings.tsx:80-83: the stamp of a transcript-derived reading, or null when live. */
 fun contextSnapshotAt(metrics: TelemetryMetrics?): Double? = finite(metrics?.contextSnapshotAt)
@@ -155,9 +167,20 @@ fun contextReading(metrics: TelemetryMetrics?, env: ReadingEnv): ContextReading?
         window != null -> "${compact(window)} token window"
         else -> "Window size not reported"
     }
+    // tth-9dct: named only when it is smaller than the model's window; the bar stays the model's window.
+    val autoCompact = finite(metrics?.autoCompactWindow)?.takeIf { window != null && it > 0 && it < window }
+    val label = autoCompact?.let { "auto-compact ${compact(it)}" }
+    val withCompact = if (label != null) "$caption · $label" else caption
     val provenance = contextSnapshotLabel(metrics, env)
-    val withProvenance = if (provenance != null) "$caption · $provenance" else caption
-    return ContextReading(percent, withProvenance, "Context $percent% full · $withProvenance")
+    val withProvenance = if (provenance != null) "$withCompact · $provenance" else withCompact
+    var tone = usageTone(percent)
+    var mark: Double? = null
+    if (autoCompact != null && window != null) {
+        val toward = if (tokens != null) tokens / autoCompact * 100 else percent * window / autoCompact
+        tone = usageTone(percentReading(toward))
+        mark = autoCompact / window * 100
+    }
+    return ContextReading(percent, withProvenance, "Context $percent% full · $withProvenance", tone, mark, label)
 }
 
 /** telemetry-readings.tsx:130-133. */

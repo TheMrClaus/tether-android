@@ -137,6 +137,27 @@ class ScheduledRulesTest {
         assertEquals("paused", ScheduledRules.statusWord(f.schedule(status = "paused")))
     }
 
+    /** tth-gg4y / tth-3qvf: a Codex account sends only its declared default; the plain tile sends no model. */
+    @Test fun aNewCodexScheduleSendsOnlyADeclaredDefault() {
+        val models = listOf(SessionModelOption("gpt-a", "A"), SessionModelOption("gpt-b", "B"))
+        val plain = ProviderCatalogEntry(key = "codex", provider = "codex", status = "ready", defaultModel = "gpt-a", models = models)
+        val work = ProviderCatalogEntry(key = "work", provider = "codex", status = "ready", profileId = "work", defaultModel = "gpt-b", models = models)
+        assertNull(ScheduledRules.emptyForm(plain, "/w", f.UTC).model)
+        assertEquals("gpt-b", ScheduledRules.emptyForm(work, "/w", f.UTC).model)
+        val start = ScheduledRules.emptyForm(f.claude, "/w", f.UTC)
+        assertEquals("gpt-b", ScheduledRules.selectProvider(start, listOf(f.claude, work), "work").model)
+        assertNull(ScheduledRules.selectProvider(start, listOf(f.claude, plain), "codex").model)
+    }
+
+    /** tth-r5zv: the save drops the effort only for a Claude model known to have none, and keeps it when the entry is gone. */
+    @Test fun aSaveDropsTheEffortOfAModelKnownToHaveNone() {
+        val entry = ProviderCatalogEntry(key = "claude", provider = "claude", status = "ready", models = listOf(SessionModelOption("haiku", "Haiku", supportsEffort = false)))
+        val form = ScheduledRules.emptyForm(entry, "/w", f.UTC).copy(name = "n", prompt = "p", model = "haiku", reasoningEffort = "high")
+        fun saved(own: ProviderCatalogEntry?) = (ScheduledRules.submit(form, CadenceMode.Preset, "", f.NOW, f.UTC, own) as SubmitResult.Ok).input.reasoningEffort
+        assertNull(saved(entry))
+        assertEquals("high", saved(null))
+    }
+
     @Test fun theAgentsAScheduleCanRun() {
         assertEquals(listOf("claude", "work"), ScheduledRules.entries(listOf(f.claude, f.gemini, f.loading, f.codexWork)).map { it.key })
     }

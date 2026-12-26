@@ -255,6 +255,11 @@ internal fun ComposerOptionsRow(
                 testTag = "control-effort",
             )
         }
+        controls.effortNoneHint?.let { hint ->
+            // #292 (`.chat-mode-select.is-unavailable`): the reason is the pill's own text.
+            RowIcon(TetherIcons.Brain)
+            ControlPill(label = hint, enabled = true, contentDescription = "Reasoning effort: $hint", onClick = {}, chevron = false, unavailable = true, testTag = "control-effort")
+        }
         controls.mode?.let { mode ->
             RowIcon(TetherIcons.Shield)
             ControlSelect(
@@ -990,6 +995,7 @@ internal fun SessionSettingsSheet(
                     } else {
                         model?.let { HubRow(TetherIcons.Cpu, "Model", it.label.ifEmpty { "Select model" }) { view = SheetView.Model } }
                         controls.effort?.let { HubRow(TetherIcons.Brain, "Effort", it.label.ifEmpty { "Default" }) { view = SheetView.Effort } }
+                        controls.effortNoneHint?.let { UnavailableHubRow(TetherIcons.Brain, "Effort", it) }
                         controls.mode?.let { mode ->
                             val autoOn = controls.auto?.on == true && !controls.codexV2
                             HubRow(TetherIcons.Shield, "Mode", if (autoOn) "Auto" else mode.label, danger = autoOn || mode.current?.danger == true) { view = SheetView.Mode }

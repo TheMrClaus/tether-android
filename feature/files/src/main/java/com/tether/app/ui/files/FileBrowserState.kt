@@ -75,7 +75,8 @@ data class ShareReady(val uri: Uri, val mimeType: String, val name: String, val 
 enum class SweepMode { Expired, All }
 
 sealed interface ImageLoad {
-    data class Ok(val image: ImageBitmap) : ImageLoad
+    /** [motion]: ta-7qtd, the animated file of a moving picture ([image] is then its first frame). */
+    data class Ok(val image: ImageBitmap, val motion: java.io.File? = null) : ImageLoad
     data class Failed(val message: String) : ImageLoad
 }
 
@@ -170,6 +171,8 @@ class FileBrowserState(
     var text by mutableStateOf<String?>(null)
         private set
     var image by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var imageMotion by mutableStateOf<java.io.File?>(null)
         private set
 
     /** The selected SVG, parsed; the preview draws it at the size it is shown at. */
@@ -308,6 +311,7 @@ class FileBrowserState(
         destPicker = null
         pendingShare?.let(platform::discardShare)
         pendingShare = null
+        dropMotion()
         platform.discardUnclaimedShares()
         platform.sweep(SweepMode.Expired)
     }
@@ -323,6 +327,7 @@ class FileBrowserState(
         selected = null
         text = null
         image = null
+        dropMotion()
         svg = null
         releaseVideo()
         previewError = ""
@@ -392,6 +397,7 @@ class FileBrowserState(
         text = null
         notUtf8 = false
         image = null
+        dropMotion()
         svg = null
         previewError = ""
         val kind = FileKinds.previewKind(entry)
@@ -435,15 +441,27 @@ class FileBrowserState(
                 }
             } else {
                 val result = platform.loadImage(files, entry)
-                if (previewJob !== self) return@launchLatest
+                if (previewJob !== self) {
+                    (result as? ImageLoad.Ok)?.motion?.delete()
+                    return@launchLatest
+                }
                 when (result) {
-                    is ImageLoad.Ok -> image = result.image
+                    is ImageLoad.Ok -> {
+                        image = result.image
+                        imageMotion = result.motion
+                    }
                     // The web's <img onError> copy.
                     is ImageLoad.Failed -> previewError = IMAGE_ERROR
                 }
             }
             previewLoading = false
         }
+    }
+
+    /** ta-7qtd: a moving picture's copy goes with the picture that played from it. */
+    private fun dropMotion() {
+        imageMotion?.delete()
+        imageMotion = null
     }
 
     /** The SVG [shown] could not be drawn (memory, a hostile file): the web's <img onError> copy, if it is still the one on screen. */
@@ -468,6 +486,7 @@ class FileBrowserState(
         text = null
         notUtf8 = false
         image = null
+        dropMotion()
         svg = null
         previewError = ""
         previewLoading = false

@@ -1,5 +1,8 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.ui.text.appendSafe
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -118,6 +121,8 @@ object ClaudeAccountsTags {
     fun renameCancel(id: String) = "claude-account-rename-cancel:$id"
     fun login(id: String) = "claude-account-login:$id"
     fun logout(id: String) = "claude-account-logout:$id"
+    fun logoutConfirm(id: String) = "claude-account-logout-confirm:$id"
+    fun logoutCancel(id: String) = "claude-account-logout-cancel:$id"
     fun remove(id: String) = "claude-account-remove:$id"
     fun deleteCredentials(id: String) = "claude-account-delete-credentials:$id"
     fun cardLine(id: String) = "claude-account-line:$id"
@@ -145,7 +150,7 @@ object ClaudeAccountsTags {
  *   Retry and every change read again; one plan re-read [ClaudeAccountsModel.PLAN_RETRY_MS] after a
  *   first paint from the offline snapshot, once per opening (the web's `planRetriedRef`);
  * - Check reads one account's status; the sync state is read once two accounts are listed;
- * - Add, Rename, Log in (link and code), Log out, Remove (the web's two-tap arm) and the sync
+ * - Add, Rename, Log in (link and code), Sign out (asked first), Remove (the web's two-tap arm) and the sync
  *   settings as on the web, with no app-only confirmation (the owner's standing rule);
  * - every answer is bound to [ClaudeAccountsBinding.origin] and every change sent for it only;
  *   changing server or closing the tab cancels what is in flight, ends each login's poll and drops
@@ -697,11 +702,11 @@ private fun AccountCard(
             ) {
                 val loggingOut = c.busy(AccountsAction.Logout, id)
                 ChangeKey(ClaudeAccountsCopy.LOG_IN, TetherIcons.LogIn, "Log in ${card.title}", ClaudeAccountsTags.login(id), enabled = can && login == null) { c.startLogin(account) }
-                // settings-dialog.tsx `doLogout`: sent at once, as on the web.
-                ChangeKey(if (loggingOut) ClaudeAccountsCopy.LOGGING_OUT else ClaudeAccountsCopy.LOG_OUT, TetherIcons.LogOut, "Log out ${card.title}", ClaudeAccountsTags.logout(id), enabled = can && !loggingOut) {
-                    c.logout(account)
+                ChangeKey(if (loggingOut) ClaudeAccountsCopy.LOGGING_OUT else ClaudeAccountsCopy.LOG_OUT, TetherIcons.LogOut, "Sign out ${card.title}", ClaudeAccountsTags.logout(id), enabled = can && !loggingOut) {
+                    c.toggleConfirmLogout(id)
                 }
             }
+            if (c.confirmLogout == id) SignOutConfirm(card, account, c)
             login?.let { LoginRows(card, it, c, narrow, opener) }
             if (includeRemove && !syntheticHostDefault) {
                 CardRow(narrow = narrow, title = "Remove account", caption = AnnotatedString("Deletes the profile entry from Tether")) {
@@ -710,6 +715,44 @@ private fun AccountCard(
             }
             AliasRows(card, c, narrow)
             if (includeRemove && !syntheticHostDefault) c.lines[id]?.let { NoteLine(it, ClaudeAccountsTags.cardLine(id)) }
+        }
+    }
+}
+
+/** The web's in-place question under the Sign-in row, with the same words. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SignOutConfirm(card: ClaudeAccountsPresentation.Card, account: ClaudeAccount, c: ClaudeAccountsController) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val id = card.id
+    val token = tokenStyle(t)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            buildAnnotatedString {
+                append("Sign out of ")
+                withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(card.title) }
+                append(" (Claude Code), folder ")
+                // The account's own folder, shown or not on the card (`hasConfigDir`), as the web's question names it.
+                // Isolated left-to-right and in line: [codeLabel]'s paragraph would break the question in three.
+                val dir = account.configDir
+                if (dir == null) {
+                    append(ClaudeAccountsCopy.HOST_DEFAULT_FOLDER)
+                } else {
+                    append("\u2066")
+                    appendSafe(dir, SafeText.Rule.Line, token)
+                    append("\u2069")
+                }
+                append("?")
+            },
+            color = t.ink,
+            style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChangeKey(ClaudeAccountsCopy.CONFIRM_SIGN_OUT, TetherIcons.LogOut, "${ClaudeAccountsCopy.CONFIRM_SIGN_OUT} ${card.title}", ClaudeAccountsTags.logoutConfirm(id), enabled = c.canChange && account.checkable) {
+                c.logout(account)
+            }
+            TetherKey(onClick = c::cancelLogout, classes = KeyClasses.ButtonSecondary, label = ClaudeAccountsCopy.CANCEL, modifier = Modifier.testTag(ClaudeAccountsTags.logoutCancel(id)))
         }
     }
 }

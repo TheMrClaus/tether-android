@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.helpers.DraftForm
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -119,6 +120,33 @@ class ProviderRefreshTransmissionTest {
         h.await(client.providerCatalogLive) { it }
         assertEquals(ProviderRefreshResult.Sent, client.refreshProviders("codex", now))
         assertEquals(1, refreshes().size)
+    }
+
+    /** Review 4: below protocol 195 a Codex account's `defaultModel` may be the built-in preset. */
+    private fun accountDefaultFrom(protocol: Int): String {
+        val client = h.newClient()
+        h.enqueueConnect()
+        client.start()
+        val ws = h.nextSocket()
+        h.handshake(ws, readyFrame(protocolVersion = protocol))
+        ws.send(
+            """{"type":"providers-snapshot","entries":[""" +
+                """{"key":"work","provider":"codex","profileId":"work","status":"ready","defaultModel":"m2","models":[{"value":"m1"},{"value":"m2"}]}]}""",
+        )
+        h.await(client.providerCatalog) { it.isNotEmpty() }
+        return DraftForm.draftDefaultModelId(client.providerCatalog.value.single().toDraftEntry())
+    }
+
+    @Test
+    fun anOlderServersCodexAccountDefaultIsNotPreselected() = assertEquals("", accountDefaultFrom(194))
+
+    @Test
+    fun aDeclaredCodexAccountDefaultIsPreselected() = assertEquals("m2", accountDefaultFrom(195))
+
+    @Test
+    fun anUnknownProtocolCountsAsOlder() {
+        val account = ProviderCatalogEntry("work", "codex", "ready", emptyList(), "m2", profileId = "work")
+        assertTrue(listOf(account).fromServer(null).single().presetDefault)
     }
 
     @Test

@@ -6,7 +6,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import com.tether.app.client.ConsentGuard
 import com.tether.app.client.ConsentResult
 import com.tether.app.client.consentKey
@@ -52,6 +55,50 @@ class ExtensionPromptStripTest {
     private fun press(tag: String) {
         rule.onNodeWithTag(tag).performScrollTo().performClick()
         rule.waitForIdle()
+    }
+
+    /** tth-6oil (the web's extension-prompt.spec `submitInView`): unscrolled, a card taller than the strip still shows its keys. */
+    @Test @Config(qualifiers = "w390dp-h500dp-420dpi") fun aQuestionTallerThanTheStripKeepsItsKeysInView() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.longList))
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().let { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+        val strip = rule.onNodeWithTag("extension-prompts").fetchSemanticsNode().boundsInRoot // the visible box
+        assertTrue("the card ${bounds("extension-question")} is taller than the strip $strip", bounds("extension-question").height > strip.height)
+        for (tag in listOf("extension-submit", "extension-dismiss")) {
+            val key = bounds(tag)
+            assertTrue("$tag $key is inside the strip $strip", key.top >= strip.top - 0.5f && key.bottom <= strip.bottom + 0.5f)
+        }
+        rule.onNodeWithTag("extension-dismiss").performClick()
+        rule.waitForIdle()
+        assertEquals("the tap lands on the key drawn there", setOf(0), answers.single().third)
+    }
+
+    /** Review 2: the row is drawn over the options; its empty part takes the tap, so no hidden answer is picked. */
+    @Test @Config(qualifiers = "w390dp-h500dp-420dpi") fun aTapOnTheEmptyPartOfTheKeysRowPicksNothing() {
+        show(ExtensionPromptFixtures.tree(ExtensionPromptFixtures.longList))
+        val row = rule.onNodeWithTag("extension-actions")
+        val height = row.fetchSemanticsNode().size.height
+        for (y in 1 until height step 8) row.performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, y.toFloat())) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("extension-submit").performClick()
+        rule.waitForIdle()
+        assertTrue("nothing was picked, so nothing is sent: $answers", answers.isEmpty())
+    }
+
+    @Test fun theActionsRowRisesByItsOverflowAndStopsAtTheCardTop() {
+        assertEquals(0, stickyShift(stripBottom = 500f, top = 300f, height = 100, cardTop = 100f))
+        assertEquals(-150, stickyShift(stripBottom = 250f, top = 300f, height = 100, cardTop = 100f))
+        assertEquals(-200, stickyShift(stripBottom = 50f, top = 300f, height = 100, cardTop = 100f))
+    }
+
+    /** tth-6oil part 2 (the web's extension-prompt.spec: three lines or more): the record reads a multi-line answer as sent. */
+    @Test fun theAnsweredRecordKeepsTheAnswersLineBreaks() {
+        val view = AnsweredView("x-text", "", listOf(AnsweredItemView(null, "Edit the commit message", "chore: tidy up\n\nmove the fixtures")), null)
+        rule.setContent { ChatHost(TetherSkin.Studio) { AnsweredQuestionCard(view) } }
+        rule.waitForIdle()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onNodeWithText("chore: tidy up", substring = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(3, layouts.single().lineCount)
     }
 
     @Test fun denyAnswersTheApprovalAndTwoPromptsAreCounted() {

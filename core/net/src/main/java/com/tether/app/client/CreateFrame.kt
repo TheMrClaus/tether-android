@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.ClientMessage
 import com.tether.app.protocol.OrNull
+import com.tether.app.protocol.SessionModelOption
 import com.tether.app.protocol.WorktreeCreateRequest
 import com.tether.app.protocol.helpers.CodexModePresets
 import com.tether.app.protocol.helpers.DraftForm
@@ -104,6 +105,28 @@ object CreateFrame {
     private fun JsObj.flag(key: String): Boolean = this[key] == JsBool.TRUE
 }
 
+/** One model row as the lib/draft-form.ts helpers read it. */
+internal fun SessionModelOption.toDraftRow(): JsObj = JsObj.of(
+    "value" to JsStr(value),
+    "displayName" to JsStr(displayName),
+    "resolvedModel" to resolvedModel?.let(::JsStr),
+    "supportsEffort" to supportsEffort?.let { JsBool.of(it) },
+    "defaultEffort" to defaultEffort?.let(::JsStr),
+    "supportedEffortLevels" to supportedEffortLevels?.let { ls -> JsArr.of(ls.map(::JsStr)) },
+    "variants" to variants?.let { vs -> JsArr.of(vs.map { v -> JsObj.of("value" to JsStr(v.value), "label" to JsStr(v.label)) }) },
+)
+
+/** The first protocol whose catalog gives a Codex account `defaultModel` only when its profile declares one (web c9ec528a). */
+internal const val CODEX_DECLARED_DEFAULT_PROTOCOL = 195
+
+/** The catalog as a server of [protocol] meant it; an unknown protocol counts as older. */
+internal fun List<ProviderCatalogEntry>.fromServer(protocol: Int?): List<ProviderCatalogEntry> =
+    if (protocol != null && protocol >= CODEX_DECLARED_DEFAULT_PROTOCOL) {
+        this
+    } else {
+        map { if (it.provider == "codex" && it.profileId != null) it.copy(presetDefault = true) else it }
+    }
+
 /**
  * ta-8cv: a catalog row as the lib/draft-form.ts reducer reads one (a `ProviderCatalogEntry` tree:
  * key, provider, status, models with their variants, defaultModel, label, profileId).
@@ -112,20 +135,8 @@ fun ProviderCatalogEntry.toDraftEntry(): JsObj = JsObj.of(
     "key" to JsStr(key),
     "provider" to JsStr(provider),
     "status" to JsStr(status),
-    "models" to JsArr.of(
-        models.map { m ->
-            JsObj.of(
-                "value" to JsStr(m.value),
-                "displayName" to JsStr(m.displayName),
-                "resolvedModel" to m.resolvedModel?.let(::JsStr),
-                "supportsEffort" to m.supportsEffort?.let { JsBool.of(it) },
-                "defaultEffort" to m.defaultEffort?.let(::JsStr),
-                "supportedEffortLevels" to m.supportedEffortLevels?.let { ls -> JsArr.of(ls.map(::JsStr)) },
-                "variants" to m.variants?.let { vs -> JsArr.of(vs.map { v -> JsObj.of("value" to JsStr(v.value), "label" to JsStr(v.label)) }) },
-            )
-        },
-    ),
-    "defaultModel" to defaultModel?.let(::JsStr),
+    "models" to JsArr.of(models.map { it.toDraftRow() }),
+    "defaultModel" to defaultModel?.takeUnless { presetDefault }?.let(::JsStr),
     "label" to label?.let(::JsStr),
     "profileId" to profileId?.let(::JsStr),
 )

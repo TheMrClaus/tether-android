@@ -1,6 +1,5 @@
 package com.tether.app.ui.chat
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,13 +7,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,10 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.media.MovingImage
 import com.tether.app.ui.text.ProsePlan
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.TetherTypography
+import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /*
  * ta-coik.58 (#242): `![alt](src)` in a chat message draws an inline picture, the web's
@@ -54,6 +59,20 @@ import com.tether.app.ui.theme.TetherTypography
 
 /** The web's failure copy: `{alt} (image unavailable)`. */
 internal fun imageUnavailableText(alt: String): String = "$alt (image unavailable)"
+
+/** A download given up for want of bytes. */
+internal fun imageStalledText(alt: String): String = "$alt (stopped loading, tap to try again)"
+
+/** The waiting box's words. */
+internal fun mediaProgressText(p: MediaProgress): String = when {
+    !p.started -> "Waiting to load"
+    p.total != null && p.total > 0 -> "Loading picture: ${mediaSize(p.received)} of ${mediaSize(p.total)}"
+    p.received > 0 -> "Loading picture: ${mediaSize(p.received)}"
+    else -> "Loading picture"
+}
+
+private fun mediaSize(bytes: Long): String =
+    if (bytes < 1_000_000) "${(bytes + 500) / 1000} KB" else String.format(Locale.ROOT, "%.1f MB", bytes / 1e6)
 
 /** One drawn piece of a paragraph, in reading order. */
 internal sealed interface ProsePiece {
@@ -292,14 +311,18 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
     val item = remember(image.src) { ToolMediaItem(ToolMediaItem.KIND_IMAGE, "image/*", image.src) }
     var open by rememberSaveable(image.src) { mutableStateOf(false) }
     val shape = RoundedCornerShape(t.radiusMd)
-    when (val state = rememberMediaImage(item, prose = true)) {
+    var attempt by rememberSaveable(image.src) { mutableIntStateOf(0) }
+    val progress = remember(image.src, attempt) { MutableStateFlow<MediaProgress?>(null) }
+    val far by progress.collectAsState()
+    when (val state = rememberMediaImage(item, prose = true, attempt = attempt, progress = progress)) {
         is MediaImage.Ok -> {
             // CSS px = dp: `.md-img` shows at the SOURCE's natural size (not the sampled decode's),
             // `max-width: 100%` of the column and `max-height: 320px`, aspect kept.
             val w = state.naturalWidth.dp
             val h = state.naturalHeight.dp
-            Image(
-                bitmap = state.bitmap,
+            MovingImage(
+                poster = state.bitmap,
+                motion = state.motion,
                 contentDescription = image.alt,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -312,18 +335,30 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
             )
             if (open) MediaLightbox(listOf(item), 0, onIndexChange = {}, onClose = { open = false })
         }
-        null -> Box(
-            Modifier.clip(shape).size(44.dp).background(t.tintXs).testTag("md-image-loading"),
-            contentAlignment = Alignment.Center,
+        null -> Row(
+            Modifier.clip(shape).heightIn(min = 44.dp).widthIn(min = 44.dp).background(t.tintXs).testTag("md-image-loading"),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp)
+            // ta-7qtd: a big picture on a slow link says how far it is, not only that something spins.
+            far?.let {
+                val words = mediaProgressText(it)
+                Text(words, style = style, color = t.muted, modifier = Modifier.padding(horizontal = 8.dp).testTag("md-image-progress"))
+            }
         }
-        // TooLarge / Blocked / Failed: a labelled line, like the web's broken `<img>` (`.md-img-missing`).
-        else -> MdText(
-            remember(image.alt, t) { buildAnnotatedString { appendMarked(imageUnavailableText(image.alt), null, t, plan = ProsePlan.of(imageUnavailableText(image.alt))) } },
-            style,
-            t.muted,
-            Modifier.testTag("md-image-missing").semantics { contentDescription = imageUnavailableText(image.alt) },
-        )
+        // TooLarge / Blocked / Failed: a labelled line, like the web's broken `<img>` (`.md-img-missing`). A tap
+        // tries again (ta-7qtd).
+        else -> {
+            val words = if (state == MediaImage.Stalled) imageStalledText(image.alt) else imageUnavailableText(image.alt)
+            MdText(
+                remember(words, t) { buildAnnotatedString { appendMarked(words, null, t, plan = ProsePlan.of(words)) } },
+                style,
+                t.muted,
+                Modifier.clickable(role = Role.Button, onClickLabel = "Try again") { attempt++ }
+                    .testTag("md-image-missing")
+                    .semantics { contentDescription = words },
+            )
+        }
     }
 }

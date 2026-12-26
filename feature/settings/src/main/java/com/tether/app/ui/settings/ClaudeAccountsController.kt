@@ -43,8 +43,11 @@ object ClaudeAccountsCopy {
     const val CANCEL = "Cancel"
     const val PLACEHOLDER = "work"
     const val LOG_IN = "Log in"
-    const val LOG_OUT = "Log out"
-    const val LOGGING_OUT = "Logging out…"
+    /** The web's words (tth-uuee): "Sign out", asked first. */
+    const val LOG_OUT = "Sign out"
+    const val LOGGING_OUT = "Signing out…"
+    const val CONFIRM_SIGN_OUT = "Confirm sign out"
+    const val HOST_DEFAULT_FOLDER = "the host default"
     const val REMOVE = "Remove"
     const val REMOVING = "Removing…"
     const val ALSO_DELETE = "Also delete stored login"
@@ -215,8 +218,8 @@ data class LoginPollPace(val first: Long = 500L, val next: Long = 1_500L, val af
  *   re-read, as on the web. Nothing is retried.
  * - Every answer must be about [origin]; any other is dropped. Every change is sent for [origin] only
  *   (the source refuses another server).
- * - Log out is sent at once and Remove is the web's two-tap arm ([armedRemove], 4 s), no app-only
- *   confirmation (the owner's standing rule: the app does what the web does, and asks no more).
+ * - Sign out is asked first in place ([confirmLogout]) and Remove is the web's two-tap arm
+ *   ([armedRemove], 4 s): what the web asks, and no more (the owner's standing rule).
  * - A server without #236 answers a change 403 "needs an owner sign-in": [ownerNeeded] says so, as the
  *   web shows a change's error; nothing is disabled, and the next change clears it.
  * - A login runs a poll loop per account, stopped by its generation (cancel or a fresh start), a
@@ -273,6 +276,9 @@ class ClaudeAccountsController(
     var armedRemove: String? by mutableStateOf(writeSeed?.armedRemove)
         private set
     private var armJob: Job? = null
+    /** The account whose Sign out is waiting for "Confirm sign out" (the web's `confirmLogoutId`). */
+    var confirmLogout: String? by mutableStateOf(null)
+        private set
 
     /** ta-89k: settings-dialog.tsx `aliasOpenId`, `aliases`, `aliasCopiedId` (read-only, so not a change: no busy key, no owner note). */
     var aliasOpen: String? by mutableStateOf(null)
@@ -466,7 +472,7 @@ class ClaudeAccountsController(
         }
     }
 
-    // ---- Remove (the web's two-tap arm) and Log out (sent at once, as on the web) ----------------------
+    // ---- Remove (the web's two-tap arm) and Sign out (asked first, as on the web) ----------------------
 
     fun setDeleteCredentials(id: String, on: Boolean) {
         deleteCredentials = deleteCredentials + (id to on)
@@ -522,8 +528,18 @@ class ClaudeAccountsController(
         }
     }
 
-    /** settings-dialog.tsx `doLogout`: sent at once (the web asks nothing first), then the status is read again. */
+    /** The Sign out key opens its account's confirm, or closes it again. */
+    fun toggleConfirmLogout(id: String) {
+        confirmLogout = if (confirmLogout == id) null else id
+    }
+
+    fun cancelLogout() {
+        confirmLogout = null
+    }
+
+    /** settings-dialog.tsx `doLogout`, from "Confirm sign out": sent, then the status is read again. */
     fun logout(account: ClaudeAccount): Boolean {
+        confirmLogout = null
         if (!account.checkable) return false
         val id = account.id
         return write(AccountsAction.Logout, id) { o ->

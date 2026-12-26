@@ -63,6 +63,36 @@ class ComposerControlsModelTest {
         assertEquals("a dangerous mode shows no caption", "", row.hint)
     }
 
+    /** tth-r5zv (web tests/effort-control-everywhere.test.mjs): without levels, the composer's #292 rule. */
+    @Test
+    fun aClaudeModelKnownToHaveNoEffortShowsTheReasonInsteadOfAControl() {
+        for (haiku in listOf(SessionModelOption("haiku", "Haiku", supportsEffort = false), SessionModelOption("haiku", "Haiku", supportedEffortLevels = emptyList()))) {
+            val row = derive(session("claude").copy(model = "haiku", reasoningEffort = "high"), controls(listOf(opus, haiku)))
+            assertNull(row.effort)
+            assertEquals("This model has no effort setting", row.effortNoneHint)
+        }
+        assertNull("a model with levels keeps its select", derive(session("claude"), claudeControls).effortNoneHint)
+    }
+
+    @Test
+    fun aClaudeModelWithNoLevelDataKeepsDefaultAndTheLevelInForce() {
+        val row = derive(session("claude").copy(model = sonnet.value, reasoningEffort = "high"), claudeControls)
+        assertNull(row.effortNoneHint)
+        assertEquals(listOf("", "high"), row.effort!!.options.map { it.value })
+        assertEquals("high", row.effort!!.value)
+        assertEquals("Default", derive(session("claude").copy(model = sonnet.value), claudeControls).effort!!.label)
+        val inForce = session("claude").copy(model = sonnet.value, reasoningEffort = "high")
+        assertNull("the level in force may be sent again", SessionControlsGuard.check(inForce, claudeControls, null, null, SessionControl.Effort("high")))
+        assertEquals(ControlResult.NotOffered, SessionControlsGuard.check(inForce, claudeControls, null, null, SessionControl.Effort("low")))
+    }
+
+    @Test
+    fun anotherHarnessModelWithoutLevelsStaysHidden() {
+        val row = derive(session("opencode", engine = OPENCODE_V2).copy(model = "x/plain"), controls(listOf(SessionModelOption("x/plain", "Plain", supportsEffort = false))))
+        assertNull(row.effort)
+        assertNull(row.effortNoneHint)
+    }
+
     @Test
     fun anUnknownStoredModeIsShownAsUnknownWithAWarningNeverAsManual() {
         // Round 2 (M1): a removed (dontAsk) or newer mode keeps its value and warns.

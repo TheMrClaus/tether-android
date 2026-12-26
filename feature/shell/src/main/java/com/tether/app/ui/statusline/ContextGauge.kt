@@ -248,6 +248,13 @@ private fun GaugeDial(reading: GaugeReading, t: TetherTokens, modifier: Modifier
         if (reading.showsNeedle) {
             drawArc(needle, startAngle = 135f, sweepAngle = 270f * reading.fillFraction, useCenter = false, topLeft = topLeft, size = box, style = stroke)
         }
+        // tth-9dct `.context-gauge-mark`: a short butt-capped `--white` dash across the arc, 2 units long and 4.5 wide,
+        // centred where the auto-compact window ends and kept inside the arc.
+        reading.mark?.let { mark ->
+            val sweep = (2f / 9f) * (180f / Math.PI.toFloat())
+            val from = (270f * (mark / 100.0).toFloat() - sweep / 2).coerceIn(0f, 270f - sweep)
+            drawArc(t.white, startAngle = 135f + from, sweepAngle = sweep, useCenter = false, topLeft = topLeft, size = box, style = Stroke(width = 4.5f * unit, cap = StrokeCap.Butt))
+        }
     }
 }
 

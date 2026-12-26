@@ -104,7 +104,9 @@ private class FakeCli(var answer: SecurityResult<ProviderCliOverview>) : Provide
     var remove: SecurityResult<ProviderCliActionAck> = ACK
     var hangRemove = false
     var statuses = 0
-    override suspend fun logoutAccount(origin: String, provider: String, accountId: String) = logout.also { logouts++ }
+    val logoutTargets = mutableListOf<String?>()
+    override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?) =
+        logout.also { logouts++; logoutTargets += subProvider }
     override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> {
         removes++
         return if (hangRemove) awaitCancellation() else remove
@@ -477,6 +479,59 @@ class ProvidersSettingsSectionTest {
         rule.waitForIdle()
         assertEquals(1, source.logouts)
         assertEquals(0, count(ProviderCliTags.ConfirmSignOut))
+    }
+
+    /** PROV-125: Pi and OpenCode sign out of one named sign-in; the question asks which, as the web's does. */
+    @Test fun aPiSignOutAsksWhichSignInAndSendsIt() {
+        val subs = ""","subProviders":[{"id":"anthropic","label":"Anthropic"},{"id":"openai","label":"OpenAI"}]"""
+        val pi = """{"id":"work","label":"Work","authKind":"oauth","managed":true,"imported":false,"loggedIn":true,"configDir":"","subProvider":"openai"}"""
+        val source = ok(overviewOf(extra = subs, accounts = pi, id = "pi"))
+        show(source, provider = "pi")
+        tag(ProviderCliTags.signOut("work")).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, countText("Sign-in to remove"))
+        // The trigger clears its Text's semantics (Select.kt), so the picked sign-in is read from the trigger's name.
+        assertEquals("the account's own sign-in is picked first and named", 1, countNamed("Sign-in to remove: OpenAI"))
+        tag(ProviderCliTags.signOutTarget("work")).performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(ProviderCliTags.signOutTarget("work"))), useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("Anthropic") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).performClick()
+        rule.waitForIdle()
+        assertEquals("the new pick is named", 1, countNamed("Sign-in to remove: Anthropic"))
+        assertEquals(0, source.logouts)
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<String?>("anthropic"), source.logoutTargets)
+    }
+
+    /** W125 PROV r4 (web renderAccountError): a refusal's terminal command is its own line under the row's error, with Copy. */
+    @Test fun aSignOutRefusalShowsItsCommandOnItsOwnLineWithCopy() {
+        val command = "HOME=/srv/tether/gemini gemini"
+        val source = ok(overviewOf(accounts = account()))
+        source.logout = SecurityResult.Ok(ProviderCliActionAck(false, "To sign out, run this in a terminal on the Tether host, then type /auth signout:", command = command), ORIGIN, null)
+        show(source)
+        key("Sign out").performScrollTo().performClick()
+        rule.waitForIdle()
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, count(ProviderCliTags.rowError("work")))
+        val line = tag(ProviderCliTags.rowCommand("work")).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        assertEquals(command, line)
+        key("Copy command").performScrollTo().performClick()
+        rule.waitForIdle()
+        val clipboard = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        assertEquals(command, clipboard.primaryClip!!.getItemAt(0).text.toString())
+    }
+
+    @Test fun aProviderWithoutSignInsToPickAsksNoneAndSendsNone() {
+        val source = ok(overviewOf(accounts = account()))
+        show(source)
+        key("Sign out").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0, countText("Sign-in to remove"))
+        tag(ProviderCliTags.ConfirmSignOut).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<String?>(null), source.logoutTargets)
     }
 
     @Test fun removeAsksFirstAndNamesTheAccountAndItsFolder() {

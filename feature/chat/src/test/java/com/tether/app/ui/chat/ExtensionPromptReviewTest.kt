@@ -71,6 +71,18 @@ class ExtensionPromptReviewTest {
         assertNull(store.dialogText(key))
     }
 
+    @Test fun aReviewRequestForAStripPromptIsNotHandedToTheTranscript() {
+        val tree = ChatFixtures.fold(ExtensionPromptFixtures.approval).tree
+        var review by mutableStateOf("x-ok")
+        var left: String? = null
+        rule.setContent { left = rememberSessionPrompts(SubagentFixtures.session, tree, CardStateStore(), review).transcriptReview }
+        rule.waitForIdle()
+        assertNull("the strip lands it", left)
+        rule.runOnIdle { review = "some-transcript-row" }
+        rule.waitForIdle()
+        assertEquals("some-transcript-row", left)
+    }
+
     @Test fun aReviewRequestLandsOnTheStripsCard() {
         val client = ChatTestClient().also { it.show(SubagentFixtures.session, ChatFixtures.fold(ExtensionPromptFixtures.approval)) }
         val vm = TetherViewModel(client)

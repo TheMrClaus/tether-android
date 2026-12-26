@@ -212,6 +212,7 @@ class HttpWorkspaceFiles(
             if (!response.isSuccessful) return@call FilesResult.Failed(fallback, response.code)
             val declared = response.header("Content-Length")?.toLongOrNull()
             if (declared != null && declared > maxBytes) return@call FilesResult.Failed(FilesCopy.DOWNLOAD_TOO_LARGE, response.code, tooLarge = true)
+            if (declared != null) (sink as? DeclaredLengthSink)?.declaredLength(declared)
             val source = response.body.source()
             val chunk = ByteArray(COPY_CHUNK)
             var total = 0L

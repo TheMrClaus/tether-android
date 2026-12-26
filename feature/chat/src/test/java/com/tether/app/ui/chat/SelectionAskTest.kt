@@ -3,6 +3,8 @@ package com.tether.app.ui.chat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
 import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
@@ -119,29 +121,42 @@ class SelectionAskTest {
 
     private fun chips() = rule.onAllNodesWithTag("selection-ask-chip", useUnmergedTree = true)
 
-    @Test fun agentSelectionShowsChipAndPressAsksWithIds() {
-        show(idleChat())
-        selectAndWaitForChip("Alpha bravo")
-        chips().assertCountEquals(1)
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
+    /** tth-4gb4: the toolbar's own "Ask in side chat" item, as the callout's data has it now; null = not offered. */
+    private fun askItem(): TextContextMenuItem? =
+        spy.shown?.data()?.components?.filterIsInstance<TextContextMenuItem>()?.firstOrNull { it.label == ASK_IN_SIDE_CHAT }
+
+    private fun selectAndWaitForAsk(text: String) {
+        select(text)
+        rule.waitUntil(10_000) { askItem() != null }
+    }
+
+    private fun pressAsk() {
+        val item = askItem()!!
+        rule.runOnUiThread { item.onClick(object : TextContextMenuSession { override fun close() {} }) }
         rule.waitForIdle()
+    }
+
+    @Test fun agentSelectionOffersTheToolbarItemAndPressAsksWithIds() {
+        show(idleChat())
+        selectAndWaitForAsk("Alpha bravo")
+        chips().assertCountEquals(0) // tth-4gb4: nothing floats over a ready Ask
+        pressAsk()
         assertEquals(1, asked.size)
         val chip = asked.single()
         assertEquals(ChipKind.Selection, chip.kind)
         assertEquals("t1", chip.turnId)
         assertEquals("t1:m0", chip.blockId)
         assertTrue("the asked words are a word of the message: ${chip.text}", chip.text in listOf("Alpha", "bravo", "bravo."))
-        // the press clears the selection: the callout ends and the chip is gone.
-        chips().assertCountEquals(0)
+        // the press clears the selection: the callout ends.
+        rule.waitUntil(10_000) { spy.shown == null }
     }
 
-    @Test fun theChipPressReachesTheSideChatModelOfTheSessionOnScreen() {
+    @Test fun theItemPressReachesTheSideChatModelOfTheSessionOnScreen() {
         val vm = com.tether.app.ui.TetherViewModel(ChatTestClient())
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         show(idleChat(), viaVm = vm)
-        selectAndWaitForChip("Alpha bravo")
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
-        rule.waitForIdle()
+        selectAndWaitForAsk("Alpha bravo")
+        pressAsk()
         val ui = vm.sideChat.state.value
         assertNotNull("the press opened a side chat", ui)
         assertEquals("s1", ui!!.sourceId)
@@ -151,16 +166,17 @@ class SelectionAskTest {
 
     @Test fun userMessageSelectionCarriesNoIds() {
         show(idleChat())
-        selectAndWaitForChip("Say something")
-        chips().assertCountEquals(1)
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
-        rule.waitForIdle()
+        selectAndWaitForAsk("Say something")
+        pressAsk()
         assertEquals("", asked.single().turnId)
         assertEquals("", asked.single().blockId)
     }
 
+    /** The waiting chip, the one that still floats (tth-4gb4). */
+    private fun showWaiting() = show(runningChat(), ask = SelectionAsk(FORK_WAIT_TEXT) { asked += it })
+
     private fun assertChipTwentyEightDpUnderText() {
-        show(idleChat())
+        showWaiting()
         selectAndWaitForChip("Alpha bravo")
         val text = rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val chip = rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -179,7 +195,7 @@ class SelectionAskTest {
     fun theChipOffsetHoldsAtThreeAndAHalfDensity() = assertChipTwentyEightDpUnderText()
 
     @Test fun chipWaitsThreeHundredMilliseconds() {
-        show(idleChat())
+        showWaiting()
         rule.onNodeWithText("Alpha bravo", substring = true, useUnmergedTree = true).performTouchInput { longClick(centerLeft + Offset(24f, 0f)) }
         rule.waitUntil(20_000) { spy.shown != null }
         rule.mainClock.autoAdvance = false
@@ -193,6 +209,13 @@ class SelectionAskTest {
         show(idleChat())
         select("val secretValue")
         chips().assertCountEquals(0)
+        assertNull("no toolbar item for a code block", askItem())
+    }
+
+    @Test fun aWaitingCodeBlockSelectionShowsNoChip() {
+        showWaiting()
+        select("val secretValue")
+        chips().assertCountEquals(0)
     }
 
     @Test fun notOfferedMeansNoChip() {
@@ -201,6 +224,7 @@ class SelectionAskTest {
         rule.waitUntil(20_000) { spy.shown != null }
         rule.mainClock.advanceTimeBy(500)
         chips().assertCountEquals(0)
+        assertNull(askItem())
     }
 
     @Test fun waitingChipIsDisabledWithTheWaitText() {
@@ -209,6 +233,7 @@ class SelectionAskTest {
         rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         assertTrue("a waiting chip presses nothing", asked.isEmpty())
+        assertNull("the toolbar cannot show it disabled, so it has no item", askItem())
         rule.onNodeWithContentDescription("Ask in side chat: $FORK_WAIT_TEXT", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).assertIsNotEnabled()
     }
@@ -366,23 +391,28 @@ class SelectionAskPlatformToolbarTest {
         return cm.primaryClip!!.getItemAt(0).text.toString()
     }
 
+    private fun selectAndWaitForAsk(text: String) {
+        select(text)
+        rule.waitUntil(10_000) { ASK_IN_SIDE_CHAT in titles() }
+    }
+
     private fun assertToolbarAndChip() {
         show()
-        selectAndWaitForChip("Alpha bravo")
+        selectAndWaitForAsk("Alpha bravo")
         assertEquals("Copy first: ${titles()}", "Copy", titles().first())
         assertTrue("Select all too: ${titles()}", "Select all" in titles())
         assertEquals("no item twice: ${titles()}", titles().distinct(), titles())
-        chips().assertCountEquals(1)
+        chips().assertCountEquals(0) // tth-4gb4: the item, nothing floating
     }
 
-    @Test fun aWordShowsTheOsToolbarWithCopyFirstAndTheChip() = assertToolbarAndChip()
+    @Test fun aWordShowsTheOsToolbarWithCopyFirstAndAskInSideChat() = assertToolbarAndChip()
 
     @Test @Config(qualifiers = "w840dp-h1280dp-240dpi", shadows = [NoMagnifier::class])
     fun tabletWidthShowsBothToo() = assertToolbarAndChip()
 
     @Test fun copyPutsExactlyTheSelectedWordOnTheClipboard() {
         show()
-        selectAndWaitForChip("Alpha bravo")
+        selectAndWaitForAsk("Alpha bravo")
         pressCopy()
         assertEquals("Alpha", clipboardText())
     }
@@ -391,15 +421,17 @@ class SelectionAskPlatformToolbarTest {
         show()
         select("val secretValue")
         assertEquals("Copy", titles().first())
+        assertTrue("no Ask item: ${titles()}", ASK_IN_SIDE_CHAT !in titles())
         chips().assertCountEquals(0)
         pressCopy()
         assertTrue("the clipboard holds a piece of the code: ${clipboardText()}", clipboardText().isNotBlank() && clipboardText() in "val secretValue = 42")
     }
 
-    @Test fun aPressOnTheChipAsksAndEndsTheSelectionAndTheToolbar() {
+    @Test fun aPressOnTheItemAsksAndEndsTheSelectionAndTheToolbar() {
         show()
-        selectAndWaitForChip("Alpha bravo")
-        rule.onNodeWithTag("selection-ask-chip", useUnmergedTree = true).performClick()
+        selectAndWaitForAsk("Alpha bravo")
+        val item = menu().first { it.title.toString() == ASK_IN_SIDE_CHAT }
+        rule.runOnUiThread { mode()!!.menu.performIdentifierAction(item.itemId, 0) }
         rule.waitForIdle()
         assertEquals("Alpha", asked.single().text)
         chips().assertCountEquals(0)
@@ -410,6 +442,7 @@ class SelectionAskPlatformToolbarTest {
         show(SelectionAsk(FORK_WAIT_TEXT) { asked += it }, runningChat())
         selectAndWaitForChip("Alpha bravo")
         assertEquals("Copy first: ${titles()}", "Copy", titles().first())
+        assertTrue("a waiting Ask is the chip, not an item: ${titles()}", ASK_IN_SIDE_CHAT !in titles())
     }
 
     /** The row draws a bidi control as ⟨U+202E⟩; Copy on the Ask row puts the source characters back (SafeCopyClipboard). */
@@ -430,13 +463,14 @@ class SelectionAskPlatformToolbarTest {
         show(ask = null)
         select("Alpha bravo")
         assertEquals("Copy", titles().first())
+        assertTrue(ASK_IN_SIDE_CHAT !in titles())
         chips().assertCountEquals(0)
     }
 }
 
 private val exactAsk = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
 
-/** L4b R8 goldens: the chip under the selected agent text, and its waiting form, phone width, one per skin. */
+/** L4b R8 goldens: the waiting chip under the selected agent text, phone width, one per skin (tth-4gb4: a ready Ask floats nothing). */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", shadows = [NoMagnifier::class])
 class SelectionAskScreenshotTest(private val skin: TetherSkin) {
@@ -466,8 +500,6 @@ class SelectionAskScreenshotTest(private val skin: TetherSkin) {
         rule.waitForIdle()
         rule.onNodeWithTag(WellTag).captureRoboImage("src/test/screenshots/$name/${skin.id}-phone.png", roborazziOptions = exactAsk)
     }
-
-    @Test fun chip() = capture(idleChat(), SelectionAsk(null) {}, "selection-ask-chip")
 
     @Test fun waiting() = capture(runningChat(), SelectionAsk(FORK_WAIT_TEXT) {}, "selection-ask-wait")
 

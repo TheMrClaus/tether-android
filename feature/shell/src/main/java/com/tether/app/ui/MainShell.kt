@@ -541,7 +541,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         val boot = prefs.viewBoot(com.tether.app.client.serverOrigin(vm.client.serverUrl.value))
         if (ViewHistory.decode(viewHistorySaved).current != null) return@LaunchedEffect
         // L8b (judge #4): a remembered Office waits (briefly) for the server's protocol; an older server (or none known) falls through like an unknown key.
-        val protocol = if (boot.storedView == DashboardView.Office.key) {
+        val protocol = if (com.tether.app.ui.shell.OfficeSwitch.enabled && boot.storedView == DashboardView.Office.key) {
             kotlinx.coroutines.withTimeoutOrNull(OFFICE_PROTOCOL_WAIT_MS) { vm.client.serverProtocolVersion.first { it != null } }
         } else null
         if (ViewHistory.decode(viewHistorySaved).current != null) return@LaunchedEffect
@@ -715,7 +715,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     if (next == DashboardView.Sessions) vm.onNavigateToSessions(visibleSessions, rememberedChat.value)
                     navigateTo(next)
                 },
-                views = setOfNotNull(DashboardView.Overview, DashboardView.Sessions, DashboardView.Scheduled, DashboardView.Office.takeIf { officeSupported(serverProtocol) }),
+                views = setOfNotNull(DashboardView.Overview, DashboardView.Sessions, DashboardView.Scheduled, DashboardView.Office.takeIf { com.tether.app.ui.shell.OfficeSwitch.shown(serverProtocol) }),
                 // dashboard.tsx:199 openLog: acknowledge the warnings, open, fetch fresh stats.
                 onOpenLog = {
                     vm.openLog()

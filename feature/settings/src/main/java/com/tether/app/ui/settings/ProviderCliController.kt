@@ -77,6 +77,8 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     /** The one sign-out or removal being asked about. */
     var confirming by mutableStateOf<ProviderCliConfirm?>(null)
         private set
+    /** The Pi or OpenCode sign-in the sign-out question will remove (web `signOutTarget`). */
+    var signOutTarget by mutableStateOf("")
 
     /** Asks about [accountId]; the same key again closes the question, another one replaces it. */
     fun toggleConfirm(accountId: String, action: ProviderCliConfirm.Action) {
@@ -143,6 +145,9 @@ class ProviderCliController(
     /** A refused or unanswered sign-out or removal, by `provider:account`; the server's text is raw. */
     val rowErrors = mutableStateMapOf<String, String>()
 
+    /** The terminal command a row's refusal ended with (the server's `command`), by the same key: its own line with Copy (web `rowCommands`). */
+    val rowCommands = mutableStateMapOf<String, String>()
+
     /** The server has no providers API (404): Settings shows the earlier Engines layout instead. */
     var unsupported: Boolean by mutableStateOf(false)
         private set
@@ -162,12 +167,14 @@ class ProviderCliController(
         openForm = it
         accountError = null
         rowErrors.clear()
+        rowCommands.clear()
     }
 
     fun resetForm() {
         openForm = null
         accountError = null
         rowErrors.clear()
+        rowCommands.clear()
     }
 
     fun load(forceRefresh: Boolean = false) {
@@ -351,6 +358,7 @@ class ProviderCliController(
     /** A sign-out or removal; a refusal or a lost request is kept on the account's row (web `runAccountAction`). */
     private suspend fun accountAction(key: String, failure: String, send: suspend () -> SecurityResult<ProviderCliActionAck>): Boolean {
         rowErrors.remove(key)
+        rowCommands.remove(key)
         val res = send()
         if (res is SecurityResult.Ok && res.value.ok) return true
         val reason = when (res) {
@@ -363,6 +371,7 @@ class ProviderCliController(
             else -> NO_ANSWER
         }
         rowErrors[key] = "$failure $reason"
+        if (res is SecurityResult.Ok) res.value.command?.let { rowCommands[key] = it }
         return false
     }
 
@@ -444,10 +453,10 @@ class ProviderCliController(
         scope.launch { source.cancelLogin(target, provider, accountId) }
     }
 
-    fun logoutAccount(provider: String, accountId: String) {
+    fun logoutAccount(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
         scope.launch {
-            if (!accountAction("$provider:$accountId", "Could not sign out.") { source.logoutAccount(target, provider, accountId) }) return@launch
+            if (!accountAction("$provider:$accountId", "Could not sign out.") { source.logoutAccount(target, provider, accountId, subProvider) }) return@launch
             load(false)
             checkAccountStatus(provider, accountId)
         }
