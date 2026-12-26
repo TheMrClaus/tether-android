@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.FreshnessChip
-import com.tether.app.ui.components.FreshnessCopy
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.components.layoutClassFor
 import com.tether.app.ui.components.windowWidthDp
@@ -246,7 +245,7 @@ fun PhoneShell(
             // line, the gauge pill, the `⋯` menu); the desktop WorkspaceHeader row is not mounted here.
             val freshness = LocalShellFreshness.current
             val sessionBar = session?.let { open ->
-                val (label, tone) = FreshnessCopy.statusPill(open.status, freshness.listLive, null, freshness.now)
+                val (label, tone) = com.tether.app.ui.chat.sessionStatusPill(open, freshness.listLive, freshness.now.takeIf { it > 0 } ?: System.currentTimeMillis())
                 PhoneSessionBar(
                     title = open.name,
                     statusLabel = label,

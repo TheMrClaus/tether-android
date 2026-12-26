@@ -119,7 +119,8 @@ internal fun SessionBlock(session: PhoneSessionBar, modifier: Modifier = Modifie
     val dot = when (session.statusTone) {
         StatusTone.Ready -> t.css.run
         StatusTone.Active -> t.css.accent
-        StatusTone.Waiting -> t.css.wait
+        StatusTone.Waiting, StatusTone.Failed -> t.css.wait
+        StatusTone.Danger -> t.danger
         else -> t.css.inkMuted
     }
     val place = session.workspace + (session.branch?.takeIf { it.isNotEmpty() }?.let { " / $it" } ?: "")
@@ -138,7 +139,11 @@ internal fun SessionBlock(session: PhoneSessionBar, modifier: Modifier = Modifie
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.4.dp),
         ) {
-            Box(Modifier.size(8.dp).cssSurface(CircleShape, dot))
+            if (session.statusTone == StatusTone.Failed || session.statusTone == StatusTone.Danger) {
+                androidx.compose.material3.Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = dot, modifier = Modifier.size(12.dp))
+            } else {
+                Box(Modifier.size(8.dp).cssSurface(CircleShape, dot))
+            }
             val style = cssText(type.mono, 0.75f, 500, lineHeight = 1.2f)
             Text(session.statusLabel, color = t.css.inkMuted, maxLines = 1, softWrap = false, style = style)
             Text(

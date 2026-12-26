@@ -96,7 +96,6 @@ import com.tether.app.ui.components.KeyState
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.components.SpinnerRing
 import com.tether.app.ui.components.FreshnessChip
-import com.tether.app.ui.components.FreshnessCopy
 import com.tether.app.ui.components.TetherStatusPill
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.hardShadow
@@ -296,7 +295,7 @@ fun WorkspaceHeader(
             // T13.2: from a list that is not live the pill says "Was running" on a faint still dot,
             // never the spinner or the violet waiting ping (SYNC_DESIGN §4.2). The age is the
             // freshness chip's, under the row: here it would crowd out the name at a large font.
-            val (pillLabel, pillTone) = FreshnessCopy.statusPill(session.status, freshness.listLive, null, freshness.now)
+            val (pillLabel, pillTone) = com.tether.app.ui.chat.sessionStatusPill(session, freshness.listLive, freshness.now.takeIf { it > 0 } ?: System.currentTimeMillis())
             TetherStatusPill(label = pillLabel, tone = pillTone, modifier = Modifier.testTag(ShellTags.StatusPill))
         },
         badge = badge,

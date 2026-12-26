@@ -89,7 +89,6 @@ import com.tether.app.ui.components.WaitingPingDot
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.originalWords
 import com.tether.app.ui.components.statusColor
-import com.tether.app.ui.components.statusToneOf
 import com.tether.app.ui.icons.ProviderTile
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.shell.cssText
@@ -333,7 +332,7 @@ private fun HeaderBlock(identity: Identity, header: Header) {
 private fun HarnessRow(identity: Identity) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val tone = statusToneOf(identity.status)
+    val tone = identity.tone
     val ink = statusColor(tone)
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag(InspectorTags.Identity),
@@ -358,7 +357,11 @@ private fun HarnessRow(identity: Identity) {
             maxLines = 1,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.6.dp)) {
-            if (identity.status == "waiting") WaitingPingDot(ink, 6.4.dp) else StatusDot(ink, 6.4.dp)
+            when (identity.status) {
+                "waiting" -> WaitingPingDot(ink, 6.4.dp)
+                "failed" -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
+                else -> StatusDot(ink, 6.4.dp)
+            }
             RuledText(listOf(identity.statusText), cssText(type.ui, 0.7f, 500), ink, maxLines = 1)
         }
     }

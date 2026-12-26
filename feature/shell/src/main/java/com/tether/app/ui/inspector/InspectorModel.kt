@@ -1,5 +1,6 @@
 package com.tether.app.ui.inspector
 
+import com.tether.app.protocol.helpers.SessionDisplayRule
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.ChangeRequestReading
 import com.tether.app.client.ConsentGuard
@@ -155,7 +156,14 @@ data class InspectorModel(
 
 /** `.ti-harness`: the provider mark, its label and the session status in words. */
 @Immutable
-data class Identity(val provider: String, val providerLabel: Seg, val status: String, val statusText: Seg)
+data class Identity(
+    val provider: String,
+    val providerLabel: Seg,
+    /** The state shown (W126), as a wire status word; "background" and "failed" are the two `status` cannot say. */
+    val status: String,
+    val statusText: Seg,
+    val tone: com.tether.app.ui.components.StatusTone = com.tether.app.ui.components.statusToneOf(status),
+)
 
 /** `.ti-head` below the harness row. */
 @Immutable
@@ -471,7 +479,7 @@ fun inspectorModel(
     // v138: the declared defaults are Claude's only (inspector.tsx:786, 794).
     val defaults = if (session.provider == "claude") session.metrics?.subagentDefaultMap.orEmpty() else emptyMap()
     return InspectorModel(
-        identity = identity(session, providers),
+        identity = identity(session, providers, env.nowMs.toLong()),
         header = header(session, state),
         attention = attention(session, state, env),
         context = contextBand(session, metrics, env, activeRun != null),
@@ -497,10 +505,21 @@ fun inspectorModel(
     )
 }
 
-internal fun identity(session: AgentSession, providers: List<ProviderInfo>): Identity {
+internal fun identity(session: AgentSession, providers: List<ProviderInfo>, nowMs: Long = System.currentTimeMillis()): Identity {
     val named = providers.firstOrNull { it.id == session.provider }?.label?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
-    val status = Format.statusCopy[session.status]?.let(::app) ?: label(session.status)
-    return Identity(session.provider, named?.let { Seg(it, Rule.Label) } ?: label(session.provider), session.status, status)
+    val display = SessionDisplayRule.of(session, nowMs)
+    val shown = when (display.state) {
+        SessionDisplayRule.State.Waiting -> "waiting"
+        SessionDisplayRule.State.Active -> "active"
+        SessionDisplayRule.State.Background -> "background"
+        SessionDisplayRule.State.Failed -> "failed"
+        else -> session.status
+    }
+    val status = SessionDisplayRule.words(display)?.let(::app) ?: Format.statusCopy[shown]?.let(::app) ?: label(shown)
+    return Identity(
+        session.provider, named?.let { Seg(it, Rule.Label) } ?: label(session.provider), shown, status,
+        com.tether.app.ui.chat.sessionStatusTone(session, nowMs),
+    )
 }
 
 // ---- Header

@@ -187,7 +187,7 @@ const val PingCycleMs: Int = 2000
 val PingSpread: Dp = 7.2.dp
 
 /** A session status as the web names it (`status-${session.status}`, globals.css 1580-1599). */
-enum class StatusTone { Active, Waiting, Ready, Exited, History }
+enum class StatusTone { Active, Waiting, Ready, Exited, History, Failed, Danger }
 
 /** A wire `session.status` string → its [StatusTone] (unknown statuses print faint, like the web). */
 fun statusToneOf(status: String): StatusTone = when (status) {
@@ -235,6 +235,8 @@ fun TetherStatusPill(label: String, tone: StatusTone, modifier: Modifier = Modif
         when (tone) {
             StatusTone.Active -> SpinnerRing(ink, size = 10.4.dp)
             StatusTone.Waiting -> WaitingPingDot(ink)
+            // W126: `.status-failed` carries the warning glyph, never the dot.
+            StatusTone.Failed, StatusTone.Danger -> Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
             else -> StatusDot(ink)
         }
         Text(role.format(label), style = role.style, color = ink, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
@@ -247,7 +249,8 @@ fun statusColor(tone: StatusTone): Color {
     val t = LocalTetherTokens.current
     return when (tone) {
         StatusTone.Active -> t.running
-        StatusTone.Waiting -> t.amber
+        StatusTone.Waiting, StatusTone.Failed -> t.amber
+        StatusTone.Danger -> t.danger
         else -> t.faint
     }
 }
