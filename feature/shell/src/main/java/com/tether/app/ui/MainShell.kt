@@ -1262,6 +1262,9 @@ private fun ShellSettings(
         accounts.data?.deepseek?.accounts.orEmpty().forEachIndexed { index, account ->
             add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("deepseek", account.id), "DeepSeek ${index + 1}", "Usage only"))
         }
+        accounts.data?.antigravity.orEmpty().forEach { account ->
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("antigravity", account.id), "Antigravity", "Usage only"))
+        }
     }
     com.tether.app.ui.settings.SettingsScreen(
         vm.client,

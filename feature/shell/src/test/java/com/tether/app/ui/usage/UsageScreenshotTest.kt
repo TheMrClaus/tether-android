@@ -228,6 +228,53 @@ class UsagePageFullTabletScreenshotTest(private val skin: TetherSkin) {
     }
 }
 
+/** The Antigravity account's card, as its Settings account page draws it (the other goldens' payload has none). */
+private fun ComposeContentTestRule.snapAntigravity(skin: TetherSkin, size: ScreenSize) {
+    mainClock.autoAdvance = false
+    setContent {
+        TetherTheme(choiceFor(skin), VisualStyle.LiquidGlass) {
+            CompositionLocalProvider(LocalReducedMotion provides true, LocalUsageEnv provides UsageFixtures.env) {
+                val scope = rememberCoroutineScope()
+                val source = remember { FakeUsageSource() }
+                val state = remember {
+                    UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(UsageAntigravityFixtures.accounts()) }
+                }
+                UsageAccountsContent(state, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:antigravity:default", accountDetail = true)
+            }
+        }
+    }
+    settle()
+    onRoot().captureRoboImage(goldenPath("runtime-desk-limits-antigravity", skin, size), roborazziOptions = exact())
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class UsageAntigravityPhoneScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapAntigravity(skin, ScreenSize.Phone)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1280dp-h800dp-mdpi")
+class UsageAntigravityTabletScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapAntigravity(skin, ScreenSize.Tablet)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
 /** PLAN §4: 1.3× font scale does not break the page, the dialog or a confirmation. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", fontScale = 1.3f)

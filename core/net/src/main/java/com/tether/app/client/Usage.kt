@@ -12,7 +12,7 @@ import kotlinx.serialization.json.put
 // ─────────────────────────────────────────────────────────────────────────────
 // T9.2: the Usage page and the Accounts dialog (tether server.mjs:7917-8027).
 //   GET  /api/usage[?since=YYYY-MM-DD]          usage-service.mjs `analytics` (usage-analytics.mjs `summarize`)
-//   GET  /api/usage/accounts[?force=all|<id>]   server.mjs `computeAccountsUsage`
+//   GET  /api/usage/accounts[?force=all|<id>|antigravity]   server.mjs `computeAccountsUsage`
 //   POST /api/codex/reset-credits/consume       { creditId?, sessionId? } → { ok, outcome, windows, resetCredits }
 //   POST /api/usage/claude-reset-grants/claim   { accountId, grantId } → { ok, ...claimResetGrant(...) }
 // The two GETs sit behind the ordinary /api/ gate; the two POSTs are `requireOwnerGrade`, which the
@@ -261,12 +261,34 @@ object AccountUsageFrames {
         )
 }
 
+/** `AntigravityGroup`: one quota group. [name] is raw server text (bounded). */
+data class AntigravityGroup(val id: String, val name: String, val windows: AccountWindows)
+
+/**
+ * `AntigravityUsageEntry` (tether stats-accounts.ts `readAntigravityAccount`). [source] is `live` / `signed_out` /
+ * `unavailable` and [reason] `api_key` / `agy_version` / `log_dir`, only ever compared. [label] and [planName] are
+ * raw server text (bounded). [retryAfter] is set when the server's refresh guard held the read.
+ */
+data class AntigravityUsage(
+    val id: String,
+    val label: String,
+    val source: String,
+    val reason: String?,
+    val at: Double,
+    val planName: String?,
+    val credits: Double?,
+    val retryAfter: Double?,
+    val groups: List<AntigravityGroup>,
+)
+
 /** usage-accounts-dialog.tsx `AccountsUsagePayload`. */
 data class AccountsUsage(
     val generatedAt: Double,
     val claude: List<AccountUsage>,
     val codex: List<AccountUsage>,
     val deepseek: DeepSeekUsage?,
+    /** Empty when the server sends no `antigravity` (the engine is off). */
+    val antigravity: List<AntigravityUsage> = emptyList(),
 )
 
 // ---- the two POSTs ---------------------------------------------------------------------------
@@ -465,6 +487,28 @@ object UsageJson {
             claude = rows(claude, ::account),
             codex = rows(obj["codex"], ::account),
             deepseek = (obj["deepseek"] as? JsonObject)?.let(::deepseek),
+            antigravity = rows(obj["antigravity"], ::antigravity),
+        )
+    }
+
+    /** An entry without an id or a source is dropped; so is a group without an id or a name. */
+    private fun antigravity(o: JsonObject): AntigravityUsage? {
+        return AntigravityUsage(
+            id = text(o["id"], MAX_TEXT) ?: return null,
+            label = text(o["label"], MAX_TEXT)?.takeIf { it.isNotEmpty() } ?: "Antigravity",
+            source = text(o["source"], MAX_CODE) ?: return null,
+            reason = text(o["reason"], MAX_CODE),
+            at = num(o["at"]),
+            planName = text(o["planName"], MAX_TEXT)?.takeIf { it.isNotEmpty() },
+            credits = finite(o["credits"]),
+            retryAfter = finite(o["retryAfter"]),
+            groups = rows(o["groups"]) { g ->
+                AntigravityGroup(
+                    id = text(g["id"], MAX_TEXT) ?: return@rows null,
+                    name = text(g["name"], MAX_TEXT) ?: return@rows null,
+                    windows = windows(g["windows"] as? JsonObject ?: JsonObject(emptyMap())),
+                )
+            },
         )
     }
 

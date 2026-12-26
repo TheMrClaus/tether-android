@@ -52,7 +52,7 @@ internal data class AccountEntityParts(val provider: String, val accountId: Stri
 
 internal fun accountEntityParts(entity: String?): AccountEntityParts? {
     if (entity == null) return null
-    val qualified = Regex("^(?:account|usage):(claude|codex|deepseek):(.+)$").matchEntire(entity)
+    val qualified = Regex("^(?:account|usage):(claude|codex|deepseek|antigravity):(.+)$").matchEntire(entity)
     if (qualified != null) return AccountEntityParts(qualified.groupValues[1], qualified.groupValues[2])
     val credential = Regex("^credential:(.+)$").matchEntire(entity)
     return credential?.let { AccountEntityParts("claude", it.groupValues[1]) }
@@ -148,6 +148,7 @@ internal object SettingsAccountProjector {
             val label = when (usage.provider) {
                 "claude" -> safeLabel(usage.label, if (usage.id == "default") "Claude Code (default)" else "Claude account")
                 "codex" -> safeLabel(usage.label, "Codex")
+                "antigravity" -> "Antigravity"
                 else -> "DeepSeek ${usageAccounts.take(index + 1).count { it.provider == "deepseek" }}"
             }
             records.putIfAbsent(id, RuntimeDeskNavItem(id, label, "Usage only", group = "Provider accounts"))
@@ -160,6 +161,7 @@ internal object SettingsAccountProjector {
                 val provider = when (parts?.provider) {
                     "claude" -> "Claude"
                     "codex" -> "Codex"
+                    "antigravity" -> "Antigravity"
                     else -> "DeepSeek"
                 }
                 item.copy(supporting = "$provider · ${parts?.accountId ?: item.id} · ${item.supporting ?: "Provider account"}")

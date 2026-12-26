@@ -4,6 +4,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.tether.app.client.AntigravityUsage
+import com.tether.app.client.AccountWindows
 import com.tether.app.client.AccountUsage
 import com.tether.app.client.AccountUsageFrames
 import com.tether.app.client.AccountWindow
@@ -68,6 +70,7 @@ object UsageAccountsModel {
     fun engineLabel(key: String): String = when (key) {
         "claude" -> "Claude"
         "codex" -> "Codex"
+        "antigravity" -> "Antigravity"
         "deepseek" -> "DeepSeek"
         else -> key
     }
@@ -107,8 +110,9 @@ object UsageAccountsModel {
     }
 
     /** The card's rows: 5 hour, Weekly, Fable, then every other window by its duration. */
-    fun rows(entry: AccountUsage): List<Pair<String, AccountWindow>> = buildList {
-        val w = entry.windows
+    fun rows(entry: AccountUsage): List<Pair<String, AccountWindow>> = rows(entry.windows)
+
+    fun rows(w: AccountWindows?): List<Pair<String, AccountWindow>> = buildList {
         w?.fiveHour?.let { add("5 hour" to it) }
         w?.weekly?.let { add("Weekly" to it) }
         w?.fable?.let { add("Fable" to it) }
@@ -160,6 +164,26 @@ object UsageAccountsModel {
         entry.rateLimited -> "Refresh is rate-limited and no reading is cached yet — try again later."
         else -> fallback
     }
+
+    /** `antigravityMessage` (usage-accounts-dialog.tsx): the card's state line; null for a live reading. */
+    fun antigravityMessage(entry: AntigravityUsage): String? = when (entry.source) {
+        "signed_out" -> "Sign in to Antigravity on the host (agy) to see usage"
+        "unavailable" -> when (entry.reason) {
+            "api_key" -> "Usage limits are not reported for API-key sign-in"
+            "agy_version" -> "Update agy to see usage"
+            else -> "No Antigravity usage available right now — confirm agy is signed in, then retry."
+        }
+        else -> null
+    }
+
+    fun antigravityCredits(entry: AntigravityUsage): String? = entry.credits?.takeIf { it > 0 }?.let { "Credits: ${UsageFormat.js(it)}" }
+
+    /** A held refresh (the web shows it only for a non-zero `retryAfter`). */
+    fun antigravityThrottled(entry: AntigravityUsage, generatedAt: Double): String? =
+        entry.retryAfter?.takeIf { it != 0.0 }?.let { "Asked agy moments ago — try again in ${retrySeconds(it, generatedAt)}s" }
+
+    fun antigravityAge(entry: AntigravityUsage, generatedAt: Double, env: UsageEnv): String? =
+        entry.at.takeIf { it > 0 }?.let { "Last reading ${lastReadingAge(it, generatedAt, env)}" }
 
     private fun retrySeconds(retryAfter: Double?, generatedAt: Double): Long = max(1.0, ceil(((retryAfter ?: 0.0) - generatedAt) / 1000)).toLong()
 
