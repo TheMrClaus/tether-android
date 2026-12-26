@@ -3,6 +3,7 @@ package com.tether.app.protocol.helpers
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.model.SessionActivity
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
@@ -50,19 +51,94 @@ object SidebarOrder {
     // lib/sidebar-order.mjs:32 — newest first; ties by updatedAt desc, then key (localeCompare).
     // The web sorts IN PLACE and returns the same array; the sorted copy is returned here.
     // [collator] is `localeCompare` (see [JsCollator]).
-    fun sortSidebarEntries(entries: JsArr, mode: JsValue?, collator: JsCollator): JsArr {
-        val key = { entry: JsValue -> jsToNumber(if (mode.isStr("last-active")) lastActiveAt(entry) else entry["createdAt"]) }
-        return JsArr.of(
-            entries.sortedWith { left, right ->
-                sortSign(
-                    orNumber(key(right) - key(left)) {
-                        orNumber(jsToNumber(right["updatedAt"]) - jsToNumber(left["updatedAt"])) {
-                            collator.compare((left["key"] as JsStr).value, (right["key"] as JsStr).value).toDouble()
-                        }
-                    },
-                )
-            },
-        )
+    // W126: "last-active" goes on to order by state ([sortByState]); [nameOf] is what its name groups are read from.
+    fun sortSidebarEntries(entries: JsArr, mode: JsValue?, collator: JsCollator, nameOf: (JsValue) -> String? = ::nameField): JsArr {
+        val lastActive = mode.isStr("last-active")
+        val key = { entry: JsValue -> jsToNumber(if (lastActive) lastActiveAt(entry) else entry["createdAt"]) }
+        val sorted = entries.sortedWith { left, right ->
+            sortSign(
+                orNumber(key(right) - key(left)) {
+                    orNumber(jsToNumber(right["updatedAt"]) - jsToNumber(left["updatedAt"])) {
+                        collator.compare((left["key"] as JsStr).value, (right["key"] as JsStr).value).toDouble()
+                    }
+                },
+            )
+        }
+        return JsArr.of(if (lastActive) sortByState(sorted, collator, nameOf) else sorted)
+    }
+
+    /**
+     * W126: when the row's session entered its current state (the server's journaled `activity.since`). The one clock of the
+     * "Last Active" order and of the row's age text. null = no such fact (history row, older server): each keeps its own value.
+     */
+    fun stateSince(entry: JsValue?): Double? {
+        val live = entry["live"]
+        val activity = SessionDisplayRule.activityOf(live) ?: return null
+        // A reopened chat with no turn yet has only the new process's start: opening is not a state change, so the transcript's time stands.
+        val historyAt = (entry["history"]["updatedAt"] as? JsNum)?.value
+        if (historyAt != null && activity.state == SessionActivity.READY && activity.since.toDouble() == (live["startedAt"] as? JsNum)?.value) return historyAt
+        return activity.since.toDouble()
+    }
+
+    private data class Place(val needsYou: Boolean, val at: Double, val updatedAt: Double, val key: String)
+
+    /**
+     * "Last Active" (lib/sidebar-order.ts sortByState): rows that need the operator first, then the newest state change. A group
+     * (handover chain, name group, delegate family) is one unit: its members stay together in the message-recency order [entries]
+     * arrive in, and the unit takes the place of its newest member that needs the operator, else of its newest member.
+     */
+    private fun sortByState(entries: List<JsValue>, collator: JsCollator, nameOf: (JsValue) -> String?): List<JsValue> {
+        val parent = HashMap<String, String>()
+        fun find(key: String): String {
+            val up = parent[key] ?: return key
+            val root = find(up)
+            parent[key] = root
+            return root
+        }
+        fun join(a: String, b: String) {
+            val left = find(a)
+            val right = find(b)
+            if (left != right) parent[left] = right
+        }
+        fun keyOf(entry: JsValue) = (entry["key"] as JsStr).value
+        fun idOf(entry: JsValue, field: String) = (entry["live"][field] as? JsStr)?.value?.takeIf { it.isNotEmpty() }
+        val listed = entries.filter { !truthy(it["live"]["runtimeArchived"]) }
+        val keyByLiveId = HashMap<String, String>()
+        for (entry in listed) idOf(entry, "id")?.let { keyByLiveId[it] = keyOf(entry) }
+        for (entry in listed) {
+            for (field in listOf("handedOffFrom", "parentSessionId")) {
+                idOf(entry, field)?.let { keyByLiveId[it] }?.let { join(keyOf(entry), it) }
+            }
+        }
+        val delegate = { entry: JsValue -> idOf(entry, "parentSessionId")?.let { it in keyByLiveId } == true }
+        for (group in sidebarGroups(listed.filterNot(delegate), nameOf)) {
+            for (member in group.older) join(keyOf(group.head), keyOf(member))
+        }
+        val order = Comparator<Place> { left, right ->
+            sortSign(
+                orNumber((if (right.needsYou) 1.0 else 0.0) - (if (left.needsYou) 1.0 else 0.0)) {
+                    orNumber(right.at - left.at) {
+                        orNumber(right.updatedAt - left.updatedAt) { collator.compare(left.key, right.key).toDouble() }
+                    }
+                },
+            )
+        }
+        val places = HashMap<String, Place>()
+        for (entry in entries) {
+            val status = (entry["live"]["status"] as? JsStr)?.value
+            val own = Place(
+                needsYou = status != null &&
+                    SessionDisplayRule.display(status, SessionDisplayRule.activityOf(entry["live"]), false, 0).state == SessionDisplayRule.State.Waiting,
+                at = stateSince(entry) ?: jsToNumber(lastActiveAt(entry)),
+                updatedAt = jsToNumber(entry["updatedAt"]),
+                key = keyOf(entry),
+            )
+            val unit = find(own.key)
+            val best = places[unit]
+            if (best == null || order.compare(own, best) < 0) places[unit] = own
+        }
+        // Stable: inside a unit the message-recency order stands.
+        return entries.sortedWith { left, right -> order.compare(places.getValue(find(keyOf(left))), places.getValue(find(keyOf(right)))) }
     }
 
     // lib/sidebar-order.mjs:40 — the full explicit order after moving one row before another.

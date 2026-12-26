@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.SessionDisplayRule
+import com.tether.app.protocol.helpers.SidebarOrder
 import com.tether.app.protocol.helpers.SidebarRowModel
 import com.tether.app.protocol.fold.truthy
 import androidx.compose.material3.PlainTooltip
@@ -259,7 +260,8 @@ internal fun SessionRow(
     // ta-28i: the server's title by the label rule (no bidi control, mark or invisible; cut at a
     // cluster boundary), drawn in its content's direction; it is also what TalkBack reads.
     val name = LabelText.title(Web.sidebarSessionName(entry.js))
-    val updatedAt = SidebarModel.rowUpdatedAt(entry)
+    // W126: the age counts from the instant "Last Active" orders by; both sorts show this one text.
+    val updatedAt = SidebarOrder.stateSince(entry.js)?.toLong() ?: SidebarModel.rowUpdatedAt(entry)
     val mode = (Web.sidebarSessionMode(entry.js) as? com.tether.app.protocol.tree.JsStr)?.value
     val endable = live != null && !live.runtimeArchived
     // ta-hmzy: no connection term (web parity): End is live offline too; the client refuses the send with its reconnect notice.

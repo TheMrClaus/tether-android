@@ -24,6 +24,7 @@ import com.tether.app.client.Handover
 import com.tether.app.ui.prefs.SidebarSort
 import kotlinx.serialization.json.Json
 import java.util.Locale
+import com.tether.app.protocol.helpers.SessionSidebar as Web
 import kotlin.math.max
 
 /**
@@ -243,7 +244,7 @@ object SidebarModel {
             entries += SidebarEntry(js, live, null)
         }
         val byKey = entries.associateBy { it.key }
-        val byRecency = SidebarOrder.sortSidebarEntries(JsArr.of(entries.map { it.js }), js(sort.id), collator)
+        val byRecency = SidebarOrder.sortSidebarEntries(JsArr.of(entries.map { it.js }), js(sort.id), collator) { Web.sidebarSessionName(it) }
         val ordered = SidebarOrder.applySidebarOrder(byRecency, if (order.isEmpty()) JsArr.EMPTY else JsArr.of(order.map { JsStr(it) }))
         return ordered.map { byKey.getValue((it["key"] as JsStr).value) }
     }
