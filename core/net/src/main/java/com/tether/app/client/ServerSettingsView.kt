@@ -175,6 +175,9 @@ class ServerSettingsView private constructor(
     /** ServerNumberRow's `displayValue` (:179): `String(numericValue)`, or "" when there is none. */
     fun numberText(setting: ServerSetting): String = number(setting)?.let(JsNumberFormat::toJsString).orEmpty()
 
+    /** lib/whole-unit-input.ts shownWholeUnits: whole units, never 0 (env or an older client can store a fraction of one). */
+    fun wholeUnitsText(setting: ServerSetting, unit: Long): String = number(setting)?.let { maxOf(1L, Math.round(it / unit)).toString() }.orEmpty()
+
     /** ServerToggleRow: `Boolean(settings[field])` (JavaScript truthiness). */
     fun toggle(setting: ServerSetting): Boolean = when (val v = raw[setting.key]) {
         null, is JsonNull -> false
@@ -283,6 +286,26 @@ object ServerSettingsPatch {
         val same = if (parsed == null || shown == null) parsed == null && shown == null else parsed.toDouble() == shown.toDouble()
         if (same) return null
         return patch(setting, if (parsed == null || !parsed.isFinite()) JsonNull else JsCodec.toJson(JsNum(parsed)))
+    }
+
+    /** lib/whole-unit-input.ts readWholeUnits: false = neither empty nor a whole number of units, 1 or more. */
+    fun isWholeUnits(text: String, unit: Long): Boolean {
+        val value = jsTrim(text)
+        return value.isEmpty() || storedUnits(value, unit) != null
+    }
+
+    private fun storedUnits(value: String, unit: Long): Long? {
+        val units = value.takeIf { NUMBER_INPUT.matches(it) }?.toDouble() ?: return null
+        val whole = units.isFinite() && units >= 1 && units == kotlin.math.floor(units)
+        return if (whole && units * unit <= MAX_SAFE_INTEGER) units.toLong() * unit else null
+    }
+
+    private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991.0
+
+    /** [number] for a row shown in units: empty clears (null on the wire), an invalid text sends nothing. */
+    fun wholeUnits(view: ServerSettingsView, setting: ServerSetting, text: String, unit: Long): JsonObject? {
+        if (!isWholeUnits(text, unit)) return null
+        return number(view, setting, storedUnits(jsTrim(text), unit)?.toString().orEmpty())
     }
 
     /** HTML "valid floating-point number" (the only text an `<input type="number">` keeps as its value). */
