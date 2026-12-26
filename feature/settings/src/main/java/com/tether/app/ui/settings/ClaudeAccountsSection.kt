@@ -171,6 +171,9 @@ internal class ClaudeAccountsHostScope(
     val accounts: List<ClaudeAccount> get() = controller.state.accounts.orEmpty()
     val loading: Boolean get() = view.loading
 
+    /** The page is left: a pasted token and its form go. */
+    fun closeDrafts() = yearTokens.closeDrafts()
+
     val entities: List<RuntimeDeskNavItem>
         get() = listOf(
             RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, "Credentials", "API keys and tokens"),

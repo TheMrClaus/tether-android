@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -506,6 +507,8 @@ fun SettingsFrame(
                 RuntimeDeskDestinations.Accounts -> accountEntities
                 else -> emptyList()
             }
+            // Every way of leaving a page is a route change, and a hidden page stays composed: the pasted token goes here.
+            DisposableEffect(route) { onDispose { accountHost.closeDrafts() } }
             val preferenceOrigin = serverOrigin(serverUrl.collectAsStateWithLifecycle().value)
             val detailInputs: (Boolean) -> RuntimeDeskDetailInputs = { isNarrow ->
                 RuntimeDeskDetailInputs(

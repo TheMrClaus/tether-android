@@ -77,7 +77,7 @@ internal fun YearTokenRows(
     DisposableEffect(y, id) { onDispose { y.dismiss(id) } }
     val t = LocalTetherTokens.current
     val reading = y.readings[id]
-    val token = reading?.yearToken
+    val token = if (reading != null) reading.yearToken else y.polled[id]
     val flow = y.flows[id]
     val replacing = y.replacing == id
     val pasting = y.pasting == id

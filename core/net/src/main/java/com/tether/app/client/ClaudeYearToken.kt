@@ -65,24 +65,29 @@ class ClaudeYearTokenSecret(private val value: String) {
 /** The make/paste flow's states; [Unknown] covers no status, `idle` and a word this client does not know. */
 enum class ClaudeYearTokenStatus { PendingUrl, AwaitingCode, Checking, ConfirmAccount, Success, Error, Unknown }
 
-/** `{status, url?, message?}`. [message] is raw server text, bounded; drawn by the label rule. */
+/**
+ * `{status, url?, message?, flowId?, yearToken?}`. [message] is raw server text, bounded; drawn by the label
+ * rule. [flowId] names the open flow and goes back with code and confirm (an older server sends none).
+ */
 data class ClaudeYearTokenState(
     val status: ClaudeYearTokenStatus,
     val link: ClaudeLoginLink? = null,
     val linkRefused: Boolean = false,
     val message: String? = null,
+    val flowId: String? = null,
+    val yearToken: ClaudeYearToken? = null,
 )
 
 interface ClaudeYearTokenActions {
     suspend fun poll(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
     suspend fun start(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
-    suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode): SecurityResult<ClaudeYearTokenState>
+    suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode, flowId: String? = null): SecurityResult<ClaudeYearTokenState>
 
     /** [madeOn]: the day it was made, `yyyy-MM-dd`. */
     suspend fun paste(origin: String, accountId: String, token: ClaudeYearTokenSecret, madeOn: String?): SecurityResult<ClaudeYearTokenState>
 
     /** "Use it anyway" after `confirm-account`. */
-    suspend fun confirm(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
+    suspend fun confirm(origin: String, accountId: String, flowId: String? = null): SecurityResult<ClaudeYearTokenState>
     suspend fun cancel(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
     suspend fun remove(origin: String, accountId: String): SecurityResult<ClaudeYearTokenState>
 
@@ -90,9 +95,9 @@ interface ClaudeYearTokenActions {
         private fun none(): SecurityResult<ClaudeYearTokenState> = SecurityResult.SignedOut()
         override suspend fun poll(origin: String, accountId: String) = none()
         override suspend fun start(origin: String, accountId: String) = none()
-        override suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode) = none()
+        override suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode, flowId: String?) = none()
         override suspend fun paste(origin: String, accountId: String, token: ClaudeYearTokenSecret, madeOn: String?) = none()
-        override suspend fun confirm(origin: String, accountId: String) = none()
+        override suspend fun confirm(origin: String, accountId: String, flowId: String?) = none()
         override suspend fun cancel(origin: String, accountId: String) = none()
         override suspend fun remove(origin: String, accountId: String) = none()
     }
@@ -124,10 +129,13 @@ class HttpClaudeYearTokenActions(
     override suspend fun start(origin: String, accountId: String) =
         call(origin, accountId, FixedRouteHttp.Method.POST, ClaudeYearTokenActions.startPath(accountId), JsonObject(emptyMap()))
 
-    override suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode): SecurityResult<ClaudeYearTokenState> {
+    override suspend fun submitCode(origin: String, accountId: String, code: ClaudeLoginCode, flowId: String?): SecurityResult<ClaudeYearTokenState> {
         val value = code.reveal()
         if (value.isEmpty()) return SecurityResult.NotSent(origin)
-        return call(origin, accountId, FixedRouteHttp.Method.POST, ClaudeYearTokenActions.codePath(accountId), buildJsonObject { put("code", value) })
+        return call(origin, accountId, FixedRouteHttp.Method.POST, ClaudeYearTokenActions.codePath(accountId), buildJsonObject {
+            put("code", value)
+            if (flowId != null) put("flowId", flowId)
+        })
     }
 
     override suspend fun paste(origin: String, accountId: String, token: ClaudeYearTokenSecret, madeOn: String?): SecurityResult<ClaudeYearTokenState> {
@@ -140,8 +148,10 @@ class HttpClaudeYearTokenActions(
         return call(origin, accountId, FixedRouteHttp.Method.POST, ClaudeYearTokenActions.pastePath(accountId), body)
     }
 
-    override suspend fun confirm(origin: String, accountId: String) =
-        call(origin, accountId, FixedRouteHttp.Method.POST, ClaudeYearTokenActions.confirmPath(accountId), JsonObject(emptyMap()))
+    override suspend fun confirm(origin: String, accountId: String, flowId: String?) =
+        call(origin, accountId, FixedRouteHttp.Method.POST, ClaudeYearTokenActions.confirmPath(accountId), buildJsonObject {
+            if (flowId != null) put("flowId", flowId)
+        })
 
     override suspend fun cancel(origin: String, accountId: String) =
         call(origin, accountId, FixedRouteHttp.Method.DELETE, ClaudeYearTokenActions.startPath(accountId), null)
@@ -201,6 +211,8 @@ class HttpClaudeYearTokenActions(
             link,
             linkRefused = raw != null && link == null,
             message = (text(o["message"]) ?: text(o["error"]))?.take(ClaudeYearTokenActions.MAX_MESSAGE),
+            flowId = text(o["flowId"]),
+            yearToken = UsageJson.yearToken(o["yearToken"]),
         )
     }
 

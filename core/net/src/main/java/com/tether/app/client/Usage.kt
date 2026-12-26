@@ -574,7 +574,7 @@ object UsageJson {
     }
 
     /** `yearToken`: without a finite end date there is nothing to say. An unsaid `endsAtKnown` reads as "about". */
-    private fun yearToken(element: JsonElement?): ClaudeYearToken? {
+    internal fun yearToken(element: JsonElement?): ClaudeYearToken? {
         val o = element as? JsonObject ?: return null
         return ClaudeYearToken(
             endsAt = finite(o["endsAt"]) ?: return null,

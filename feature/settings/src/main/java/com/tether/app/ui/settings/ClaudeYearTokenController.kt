@@ -9,6 +9,7 @@ import com.tether.app.client.ClaudeAccount
 import com.tether.app.client.ClaudeAccountsJson
 import com.tether.app.client.ClaudeLoginCode
 import com.tether.app.client.ClaudeLoginLink
+import com.tether.app.client.ClaudeYearToken
 import com.tether.app.client.ClaudeYearTokenActions
 import com.tether.app.client.ClaudeYearTokenSecret
 import com.tether.app.client.ClaudeYearTokenState
@@ -32,6 +33,8 @@ data class YearTokenPanel(
     val link: ClaudeLoginLink? = null,
     val linkRefused: Boolean = false,
     val message: String? = null,
+    /** The server's name for this flow, sent back with code and confirm; null: it sent none. */
+    val flowId: String? = null,
 )
 
 /** The goldens' seam: with it nothing is read or sent on opening. */
@@ -73,6 +76,7 @@ object YearTokenCopy {
     const val TOKEN = "Token"
     const val MADE_ON = "Day it was made (YYYY-MM-DD)"
     const val BAD_DATE = "Use the form YYYY-MM-DD, not later than today."
+    const val OLD_DATE = "The day cannot be more than 365 days back."
     const val REMOVE_FAILED = "The token was not removed."
     fun removeQuestion(title: String) = "Remove the one-year token of $title?"
 }
@@ -108,6 +112,9 @@ class ClaudeYearTokenController(
     var unread: Boolean by mutableStateOf(false)
         private set
     private var answered: Set<String> by mutableStateOf(emptySet())
+    /** The token a flow route's answer named; drawn while there is no usage reading for the account. */
+    var polled: Map<String, ClaudeYearToken> by mutableStateOf(emptyMap())
+        private set
     var flows: Map<String, YearTokenPanel> by mutableStateOf(seed?.flows.orEmpty())
         private set
     var replacing: String? by mutableStateOf(seed?.replacing)
@@ -119,6 +126,7 @@ class ClaudeYearTokenController(
     var pasted: String by mutableStateOf("")
         private set
     var madeOn: String by mutableStateOf("")
+    private var offeredDay = ""
     var codes: Map<String, String> by mutableStateOf(emptyMap())
         private set
     var lines: Map<String, String> by mutableStateOf(emptyMap())
@@ -169,6 +177,7 @@ class ClaudeYearTokenController(
             val r = actions.poll(o, id)
             if (r !is SecurityResult.Ok || !mine(r)) return@launch
             answered = answered + id
+            note(id, r.value)
             val live = when (r.value.status) {
                 ClaudeYearTokenStatus.PendingUrl, ClaudeYearTokenStatus.AwaitingCode,
                 ClaudeYearTokenStatus.Checking, ClaudeYearTokenStatus.ConfirmAccount,
@@ -211,7 +220,8 @@ class ClaudeYearTokenController(
         removing = null
         pasting = id
         pasted = ""
-        madeOn = today()
+        offeredDay = today()
+        madeOn = offeredDay
         lines = lines - id
     }
 
@@ -248,17 +258,24 @@ class ClaudeYearTokenController(
         if (pasting != id || pasted.isBlank() || id in busy) return false
         val day = madeOn.trim()
         val parsed = runCatching { LocalDate.parse(day) }.getOrNull()
-        if (parsed == null || parsed.isAfter(LocalDate.parse(today()))) {
+        val date = LocalDate.parse(today())
+        if (parsed == null || parsed.isAfter(date)) {
             lines = lines + (id to YearTokenCopy.BAD_DATE)
             return false
         }
+        if (parsed.isBefore(date.minusDays(MAX_DAYS_BACK))) {
+            lines = lines + (id to YearTokenCopy.OLD_DATE)
+            return false
+        }
+        // The offered day left as it was (or today) is not a day the operator stated: the server takes its own.
+        val stated = day.takeUnless { it == offeredDay || it == date.toString() }
         val secret = ClaudeYearTokenSecret(pasted)
         stop(id)
         closeDrafts()
         replacing = null
         lines = lines - id
         flows = flows + (id to YearTokenPanel(YearTokenStep.Checking))
-        send(o, id, generations.getValue(id)) { actions.paste(o, id, secret, day) }
+        send(o, id, generations.getValue(id)) { actions.paste(o, id, secret, stated) }
         return true
     }
 
@@ -267,14 +284,22 @@ class ClaudeYearTokenController(
         val text = codes[id]?.trim().orEmpty()
         if (text.isEmpty() || !running(id) || id in busy) return false
         codes = codes - id
-        send(o, id, generations[id] ?: 0, after = YearTokenStep.Checking) { actions.submitCode(o, id, ClaudeLoginCode(text)) }
+        lines = lines - id
+        val flowId = flows[id]?.flowId
+        send(o, id, generations[id] ?: 0, after = YearTokenStep.Checking, keepOn = { true }) {
+            actions.submitCode(o, id, ClaudeLoginCode(text), flowId)
+        }
         return true
     }
 
     fun confirm(id: String): Boolean {
         val o = origin ?: return false
         if (flows[id]?.step != YearTokenStep.ConfirmAccount || id in busy) return false
-        send(o, id, generations[id] ?: 0, after = YearTokenStep.Checking) { actions.confirm(o, id) }
+        lines = lines - id
+        val flowId = flows[id]?.flowId
+        send(o, id, generations[id] ?: 0, after = YearTokenStep.Checking, keepOn = { it.code == 409 }) {
+            actions.confirm(o, id, flowId)
+        }
         return true
     }
 
@@ -282,6 +307,7 @@ class ClaudeYearTokenController(
         val o = origin ?: return
         if (id !in flows) return
         stop(id)
+        lines = lines - id
         scope.launch {
             try {
                 actions.cancel(o, id)
@@ -306,6 +332,7 @@ class ClaudeYearTokenController(
                 if (!mine(r)) return@launch
                 if (r is SecurityResult.Ok) {
                     answered = answered + id
+                    polled = polled - id
                     readings[id]?.let { readings = readings + (id to it.copy(yearToken = null, credentialInUse = null)) }
                     loadUsage()
                 } else {
@@ -341,6 +368,8 @@ class ClaudeYearTokenController(
         id: String,
         gen: Int,
         after: YearTokenStep? = null,
+        /** The refusals that leave the step as it is: the message is shown and the poll says where the flow is. */
+        keepOn: (SecurityResult.Refused) -> Boolean = { false },
         call: suspend () -> SecurityResult<ClaudeYearTokenState>,
     ) {
         busy = busy + id
@@ -352,14 +381,32 @@ class ClaudeYearTokenController(
                     answered = answered + id
                     val now = flows[id] ?: return@launch
                     if (after != null) flows = flows + (id to now.copy(step = after, message = null))
+                    note(id, r.value)
                     apply(id, r.value)
                     if (running(id)) ensurePolling(o, id)
+                } else if (r is SecurityResult.Unavailable) {
+                    // The answer was lost, the server may be going on: the poll says.
+                    ensurePolling(o, id)
+                } else if (r is SecurityResult.Refused && keepOn(r)) {
+                    if (running(id)) {
+                        lines = lines + (id to failure(r, YearTokenCopy.FAILED))
+                        ensurePolling(o, id)
+                    }
                 } else {
                     end(id, failure(r, YearTokenCopy.FAILED))
                 }
             } finally {
                 busy = busy - id
             }
+        }
+    }
+
+    private fun note(id: String, state: ClaudeYearTokenState) {
+        val token = state.yearToken
+        if (token != null) {
+            polled = polled + (id to token)
+        } else if (state.status == ClaudeYearTokenStatus.Unknown) {
+            polled = polled - id
         }
     }
 
@@ -381,10 +428,12 @@ class ClaudeYearTokenController(
                 link = state.link ?: now.link,
                 linkRefused = state.linkRefused || (now.linkRefused && state.link == null),
                 message = state.message?.let(LabelText::error),
+                flowId = state.flowId ?: now.flowId,
             )
             )
         if (step == YearTokenStep.Success) {
             codes = codes - id
+            lines = lines - id
             loadUsage()
         }
     }
@@ -408,14 +457,14 @@ class ClaudeYearTokenController(
                 when (r) {
                     is SecurityResult.Ok -> {
                         wait = pace.next
+                        note(id, r.value)
                         if (r.value.status != ClaudeYearTokenStatus.Unknown) {
                             apply(id, r.value)
-                        } else if (flows[id]?.step == YearTokenStep.Checking) {
-                            // Saved (or gone) with nothing more to say: the reading shows which.
-                            flows = flows - id
-                            loadUsage()
                         } else {
+                            // Saved or lost, the answer does not say: the reading shows which.
+                            val checking = flows[id]?.step == YearTokenStep.Checking
                             end(id, YearTokenCopy.GONE)
+                            if (checking) loadUsage()
                         }
                     }
                     is SecurityResult.Unavailable, SecurityResult.LocalNetworkBlocked -> wait = pace.afterFailure
@@ -435,5 +484,10 @@ class ClaudeYearTokenController(
         is SecurityResult.Blocked -> ClaudeAccountsCopy.blocked(r.code)
         is SecurityResult.NotSent -> if (r.origin != null && r.origin != origin) ClaudeAccountsCopy.NOT_SENT_OTHER else ClaudeAccountsCopy.NOT_SENT
         is SecurityResult.Ok, is SecurityResult.Unavailable -> fallback
+    }
+
+    private companion object {
+        /** The server refuses an older day. */
+        const val MAX_DAYS_BACK = 365L
     }
 }

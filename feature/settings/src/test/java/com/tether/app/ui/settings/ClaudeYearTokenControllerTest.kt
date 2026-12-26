@@ -32,6 +32,10 @@ class ClaudeYearTokenControllerTest {
     @Volatile private var old = false
     @Volatile private var poll = """{"status":"idle"}"""
     @Volatile private var pasteAnswer = """{"status":"checking"}"""
+    @Volatile private var pasteCode = 200
+    @Volatile private var codeAnswer = """{"ok":true}"""
+    @Volatile private var codeCode = 200
+    private val bodies = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun json(body: String, code: Int = 200) = MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
 
@@ -40,11 +44,13 @@ class ClaudeYearTokenControllerTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
                 calls += "${request.method} ${path.substringAfter("/api/")}"
+                bodies[path.substringAfterLast('/')] = request.body.readUtf8()
                 return when {
                     path == "/api/usage/accounts" -> json("""{"ok":true,"generatedAt":1,"codex":[],"claude":[{"id":"claude-work","label":"Work","managed":true}]}""")
                     old -> json("""{"error":"not found"}""", 404)
                     path.endsWith("/poll") -> json(poll)
-                    path.endsWith("/paste") -> json(pasteAnswer)
+                    path.endsWith("/paste") -> json(pasteAnswer, pasteCode)
+                    path.endsWith("/code") -> json(codeAnswer, codeCode)
                     path.endsWith("/start") && request.method == "POST" -> json("""{"status":"pending-url"}""")
                     else -> json("""{"ok":true}""")
                 }
@@ -112,6 +118,84 @@ class ClaudeYearTokenControllerTest {
         on { c.openPaste(id); c.editPaste("tok"); c.madeOn = "2027-01-01"; assertFalse(c.paste(id)) }
         assertEquals(YearTokenCopy.BAD_DATE, on { c.lines[id] })
         assertEquals(0, sent("POST $route/paste"))
+    }
+
+    @Test fun theOfferedDayIsNotStatedAndAChosenOneIs() {
+        val c = controller()
+        on { c.openPaste(id); c.editPaste("tok"); c.paste(id) }
+        until { sent("POST $route/paste") == 1 && !c.busy(id) }
+        assertEquals("""{"token":"tok"}""", bodies["paste"])
+        on { c.openPaste(id); c.editPaste("tok"); c.madeOn = "2025-12-26"; c.paste(id) }
+        until { sent("POST $route/paste") == 2 }
+        assertEquals("""{"token":"tok","madeOn":"2025-12-26"}""", bodies["paste"])
+    }
+
+    @Test fun aDayOver365BackKeepsTheDraft() {
+        val c = controller()
+        on { c.openPaste(id); c.editPaste("tok"); c.madeOn = "2025-12-25"; assertFalse(c.paste(id)) }
+        assertEquals(YearTokenCopy.OLD_DATE, on { c.lines[id] })
+        assertEquals("tok", on { c.pasted })
+        assertEquals(0, sent("POST $route/paste"))
+    }
+
+    @Test fun aLostPasteAnswerKeepsPolling() {
+        val c = controller()
+        pasteCode = 500
+        pasteAnswer = "{}"
+        poll = """{"status":"checking"}"""
+        on { c.openPaste(id); c.editPaste("tok"); c.paste(id) }
+        until { sent("GET $route/poll") >= 2 }
+        assertEquals(YearTokenStep.Checking, on { step(c) })
+        poll = """{"status":"success"}"""
+        until { step(c) == YearTokenStep.Success }
+    }
+
+    @Test fun aRefusedCodeKeepsTheStepAndSaysWhy() {
+        val c = controller()
+        poll = """{"status":"awaiting-code","flowId":"f1"}"""
+        codeCode = 400
+        codeAnswer = """{"error":"That code was not accepted."}"""
+        on { c.start(id) }
+        until { step(c) == YearTokenStep.AwaitingCode }
+        on { c.editCode(id, "abc"); c.submitCode(id) }
+        until { c.lines[id] != null && !c.busy(id) }
+        assertEquals("That code was not accepted.", on { c.lines[id] })
+        assertEquals(YearTokenStep.AwaitingCode, on { step(c) })
+        assertEquals("""{"code":"abc","flowId":"f1"}""", bodies["code"])
+    }
+
+    @Test fun aWrongFlowIdRereadsThePollAndTheNewOneIsSent() {
+        val c = controller()
+        poll = """{"status":"awaiting-code","flowId":"f1"}"""
+        codeCode = 409
+        codeAnswer = """{"error":"Another setup is open."}"""
+        on { c.start(id) }
+        until { step(c) == YearTokenStep.AwaitingCode }
+        poll = """{"status":"awaiting-code","flowId":"f2"}"""
+        on { c.editCode(id, "abc"); c.submitCode(id) }
+        until { c.flows[id]?.flowId == "f2" && !c.busy(id) }
+        assertEquals("Another setup is open.", on { c.lines[id] })
+        on { c.editCode(id, "abc"); c.submitCode(id) }
+        until { sent("POST $route/code") == 2 && !c.busy(id) }
+        assertEquals("""{"code":"abc","flowId":"f2"}""", bodies["code"])
+    }
+
+    @Test fun confirmSendsTheFlowId() {
+        val c = controller()
+        pasteAnswer = """{"status":"confirm-account","flowId":"f1"}"""
+        poll = """{"status":"confirm-account","flowId":"f1"}"""
+        on { c.openPaste(id); c.editPaste("tok"); c.paste(id) }
+        until { step(c) == YearTokenStep.ConfirmAccount && !c.busy(id) }
+        on { c.confirm(id) }
+        until { sent("POST $route/confirm") == 1 }
+        assertEquals("""{"flowId":"f1"}""", bodies["confirm"])
+    }
+
+    @Test fun idleDuringCheckingSaysTheSetupIsGone() {
+        val c = controller()
+        on { c.openPaste(id); c.editPaste("tok"); c.paste(id) }
+        until { step(c) == YearTokenStep.Error }
+        assertEquals(YearTokenCopy.GONE, on { c.flows[id]?.message })
     }
 
     @Test fun anErrorShowsItsMessage() {
