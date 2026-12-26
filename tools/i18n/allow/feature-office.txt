@@ -1,0 +1,12 @@
+# feature-office: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"Back to the whole office"
+"Background work"
+"Jump to a room"
+"Loading the office…"
+"Open session"
+"Rooms, one per account"
+"Rooms, one per workspace"
+"Zoom"
+"Zoom in"
+"Zoom out"
