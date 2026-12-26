@@ -473,3 +473,46 @@ class HeaderWorkspaceNameMainShellTest {
         assertEquals("scratch", drawnWorkspace("/tmp/scratch", "/w/apps/web"))
     }
 }
+
+/** The real MainShell wiring at phone width: the bar's status line names the folder by the same rule as the tablet header. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-mdpi")
+class PhoneBarWorkspaceNameMainShellTest {
+    @get:Rule val rule = createComposeRule()
+
+    private class Client(base: ShellConsentClient, pinned: List<String>) : TetherClient by base {
+        override val workspaceRoot = MutableStateFlow<String?>("/w")
+        override val serverSettings = MutableStateFlow<ServerMessage.ServerSettings?>(
+            ServerMessage.ServerSettings(JsonObject(mapOf("pinnedWorkspaces" to JsonArray(pinned.map(::JsonPrimitive)))), emptyMap(), false, emptyList(), JsonObject(emptyMap())),
+        )
+    }
+
+    /** What the status line reads out: "<status>, <folder>". */
+    private fun barLine(cwd: String, listCwd: String? = null): String {
+        val session = AgentSession(id = "s1", provider = "claude", name = "Wired", cwd = cwd, listCwd = listCwd, status = "ready", startedAt = 1, updatedAt = 1)
+        val base = ShellConsentClient().also { it.show(session, freshTree()) }
+        val vm = TetherViewModel(Client(base, listOf("/w/apps/web")))
+        vm.selectSession("s1")
+        val prefs = UiPrefs(ApplicationProvider.getApplicationContext())
+        val window = object : WindowInfo {
+            override val isWindowFocused: Boolean get() = true
+            override val containerSize: IntSize get() = IntSize(412, 915)
+        }
+        rule.setContent { TetherTheme { CompositionLocalProvider(LocalWindowInfo provides window) { MainShell(vm, prefs) } } }
+        rule.waitForIdle()
+        return rule.onAllNodesWithTag(ShellTags.SessionStatusLine, useUnmergedTree = true).fetchSemanticsNodes().single()
+            .config[SemanticsProperties.ContentDescription].joinToString("")
+    }
+
+    @Test fun aSessionInAPinnedFolderIsNamedByThatFolderNotTheRoot() {
+        assertEquals("web", barLine("/w/apps/web/src").substringAfter(", "))
+    }
+
+    @Test fun aFolderOutsideTheListIsNamedByItself() {
+        assertEquals("scratch", barLine("/tmp/scratch").substringAfter(", "))
+    }
+
+    @Test fun aProposalSessionIsNamedByItsListHome() {
+        assertEquals("web", barLine("/tmp/proposals/p-17", listCwd = "/w/apps/web").substringAfter(", "))
+    }
+}
