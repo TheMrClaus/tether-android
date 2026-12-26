@@ -213,6 +213,22 @@ class WorktreeIsolationTest {
         assertEquals("That folder is not a Git repository, so it cannot host an isolated session.", WorktreeCopy.notARepo(""))
     }
 
+    @Test
+    fun theSetupNotePluralIsExactAtTheEdges() {
+        fun note(setup: Boolean, n: Int) = WorktreeCopy.setupNote(
+            WorktreeSourceInfo(isRepo = true, configPresent = true, hasSetup = setup, declaredScripts = List(n) { WorktreeDeclaredScript("s$it", "script", null) }),
+        )
+        val setup = "Runs this project's setup before the first turn"
+        assertEquals("$setup.", note(true, 0))
+        assertEquals("$setup; 1 script you can run in the session.", note(true, 1))
+        assertEquals("$setup; 2 scripts you can run in the session.", note(true, 2))
+        assertEquals("$setup; 1500 scripts you can run in the session.", note(true, 1500))
+        assertNull(note(false, 0))
+        assertEquals("This project declares 1 script you can run in the session.", note(false, 1))
+        assertEquals("This project declares 2 scripts you can run in the session.", note(false, 2))
+        assertEquals("This project declares 1500 scripts you can run in the session.", note(false, 1500))
+    }
+
     /**
      * ta-coik.11: the note is drawn exactly when the web draws it. The oracle is draft-composer.tsx
      * 90fbb9f:789-795 transcribed: `source?.configPresent && (source.hasSetup ||

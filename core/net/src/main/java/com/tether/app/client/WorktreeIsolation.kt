@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -176,21 +177,24 @@ object WorktreeDraft {
 
 /** draft-composer.tsx WorktreeDetails' words. */
 object WorktreeCopy {
-    const val ROW_LABEL = "Worktree options"
-    const val SELECT_NAME = "Workspace isolation"
-    const val BASE = "Base"
-    const val BRANCH = "Branch"
-    const val PR = "Pull request"
-    const val NEW_BRANCH = "New branch"
-    const val NAME = "Name"
+    val ROW_LABEL: String get() = tr("Worktree options")
+    val SELECT_NAME: String get() = tr("Workspace isolation")
+    val BASE: String get() = tr("Base")
+    val BRANCH: String get() = tr("Branch")
+    val PR: String get() = tr("Pull request")
+    val NEW_BRANCH: String get() = tr("New branch")
+    val NAME: String get() = tr("Name")
     const val BASE_PLACEHOLDER = "origin/main"
     const val BRANCH_PLACEHOLDER = "feature/existing"
     const val PR_PLACEHOLDER = "2186"
     const val NEW_BRANCH_PLACEHOLDER = "tether/<name>"
-    const val NAME_PLACEHOLDER = "auto"
+    val NAME_PLACEHOLDER: String get() = tr("auto")
 
     /** `{form.cwd || "That folder"} is not a Git repository, so it cannot host an isolated session.` */
-    fun notARepo(cwd: String): String = "${cwd.ifEmpty { "That folder" }} is not a Git repository, so it cannot host an isolated session."
+    fun notARepo(cwd: String): String = tr(
+        "{folder} is not a Git repository, so it cannot host an isolated session.",
+        "folder" to cwd.ifEmpty { tr("That folder") },
+    )
 
     /**
      * The setup / scripts note, or null when the web draws none (no committed config, or one with
