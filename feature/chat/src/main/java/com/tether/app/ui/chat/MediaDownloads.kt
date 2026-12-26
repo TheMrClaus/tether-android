@@ -93,6 +93,9 @@ internal object MediaFlights {
         true
     }
 
+    /** Rows waiting for one of [origin]'s pictures (tests: every row has asked before the answer is let go). */
+    internal fun waiting(origin: String?): Int = synchronized(flights) { flights.values.filter { it.origin == origin }.sumOf { it.waiters } }
+
     private fun forget(id: String, flight: MediaFlight) {
         synchronized(flights) { if (flights[id] === flight) flights.remove(id) }
     }
