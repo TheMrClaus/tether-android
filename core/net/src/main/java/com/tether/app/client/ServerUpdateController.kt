@@ -25,6 +25,8 @@ data class ServerUpdateState(
     val starting: Boolean = false,
     /** Why the last Update press did not start (or the stale note), in plain words. */
     val startNote: String? = null,
+    /** [startNote] is the "a newer version came out" note, not a refusal. */
+    val startStale: Boolean = false,
     val readFailed: Boolean = false,
 ) {
     /** What the "available" banner is dismissed by: the version on offer (its sha when it has no name). Null when nothing is on offer. */
@@ -195,20 +197,20 @@ class ServerUpdateController(
         val o = origin() ?: return
         val latest = _state.value.doc?.latestSha
         if (latest == null) {
-            _state.update { it.copy(startNote = ServerUpdateCopy.cantStart("there is no new version to install")) }
+            _state.update { it.copy(startNote = ServerUpdateCopy.cantStart("there is no new version to install"), startStale = false) }
             return
         }
         if (inflightStart) return
         inflightStart = true
         val asked = identity()
         scope.launch {
-            _state.update { it.copy(starting = true, startNote = null) }
+            _state.update { it.copy(starting = true, startNote = null, startStale = false) }
             try {
                 val r = try { source.deploy(o, latest) } catch (e: CancellationException) { throw e } catch (_: Exception) { UpdateReply.Failed(null) }
                 // An answer for the previous server or credential is not this one's.
                 if (identity() != asked) { syncIdentity(); return@launch }
                 val note = startNoteFor(r)
-                _state.update { it.copy(startNote = note) }
+                _state.update { it.copy(startNote = note?.text, startStale = note?.stale == true) }
             } finally {
                 inflightStart = false
                 _state.update { it.copy(starting = false) }
@@ -216,7 +218,9 @@ class ServerUpdateController(
         }
     }
 
-    private fun startNoteFor(r: UpdateReply<DeployAnswer>): String? {
+    private class StartNote(val text: String, val stale: Boolean = false)
+
+    private fun startNoteFor(r: UpdateReply<DeployAnswer>): StartNote? {
         when (r) {
             is UpdateReply.Ok -> {
                 val a = r.value
@@ -234,9 +238,9 @@ class ServerUpdateController(
                         _state.update { it.copy(doc = fresh, view = ServerUpdateRules.derive(fresh, memory, clock())) }
                     }
                     check()
-                    return ServerUpdateCopy.STALE_NOTE
+                    return StartNote(ServerUpdateCopy.STALE_NOTE, stale = true)
                 }
-                return when {
+                return StartNote(when {
                     a.status == 409 && code == "busy" -> { kick.trySend(Unit); ServerUpdateCopy.cantStart("an update is already running") }
                     a.status == 409 && code == "disabled" -> ServerUpdateCopy.cantStart("updates are turned off on this server")
                     a.status == 409 && code == "deploy_unavailable" -> ServerUpdateCopy.cantStart("this server is not running as a service, so it cannot update itself")
@@ -246,13 +250,13 @@ class ServerUpdateController(
                     a.status == 502 -> ServerUpdateCopy.cantStart("the latest version could not be read just now. Try again in a moment")
                     a.status == 500 -> ServerUpdateCopy.cantStart("the server could not start it")
                     else -> ServerUpdateCopy.cantStart("the server answered unexpectedly")
-                }
+                })
             }
             // 403: the server's own refusal text, in plain words: never a silent no-op.
-            is UpdateReply.Refused -> return ServerUpdateCopy.refusedSentence(r.text)
-            UpdateReply.SignedOut -> { _state.update { it.copy(signedOut = true) }; return "Sign in again to update the server." }
-            UpdateReply.Unsupported -> return ServerUpdateCopy.cantStart("this server has no update route")
-            is UpdateReply.Failed -> return ServerUpdateCopy.cantStart("the server did not answer")
+            is UpdateReply.Refused -> return StartNote(ServerUpdateCopy.refusedSentence(r.text))
+            UpdateReply.SignedOut -> { _state.update { it.copy(signedOut = true) }; return StartNote("Sign in again to update the server.") }
+            UpdateReply.Unsupported -> return StartNote(ServerUpdateCopy.cantStart("this server has no update route"))
+            is UpdateReply.Failed -> return StartNote(ServerUpdateCopy.cantStart("the server did not answer"))
         }
     }
 
@@ -268,7 +272,7 @@ class ServerUpdateController(
         recompute()
     }
 
-    fun clearStartNote() { _state.update { it.copy(startNote = null) } }
+    fun clearStartNote() { _state.update { it.copy(startNote = null, startStale = false) } }
 
     companion object {
         const val IDLE_MS = 60_000L

@@ -236,7 +236,7 @@ fun ServerVersionWindow(
         while (model is ServerVersionModel.Running) { tick = now(); kotlinx.coroutines.delay(1_000) }
     }
     val meta = when (model) {
-        is ServerVersionModel.Update -> if (state.startNote == ServerUpdateCopy.STALE_NOTE) "A newer version came out; this is the latest." else ServerUpdateCopy.checked(model.checkedAt, tick)
+        is ServerVersionModel.Update -> if (state.startStale) "A newer version came out; this is the latest." else ServerUpdateCopy.checked(model.checkedAt, tick)
         is ServerVersionModel.Running -> ServerUpdateCopy.RUNNING_META
         is ServerVersionModel.About -> ServerUpdateCopy.checked(state.doc?.checkedAt, tick)
         else -> null
@@ -251,7 +251,7 @@ fun ServerVersionWindow(
                 Column(
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) { ServerVersionBody(model, state.startNote, tick) }
+                ) { ServerVersionBody(model, state.startNote.takeUnless { state.startStale }, tick) }
             }
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp),
@@ -354,7 +354,7 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?, now
                     }
                 }
             }
-            if (startNote != null && startNote != ServerUpdateCopy.STALE_NOTE) Text(startNote, color = t.danger, style = small)
+            if (startNote != null) Text(startNote, color = t.danger, style = small)
         }
         is ServerVersionModel.Running -> {
             val completed = model.index

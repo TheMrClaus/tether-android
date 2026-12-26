@@ -66,7 +66,7 @@ class FilesViewerScreenshotTest(private val shot: ViewerShot, private val skin: 
             mapOf(
                 ts to served(ts, TS), html to served(html, HTML),
                 "$DIR/gone.ts" to FilesResult.Failed("That file is not available.", 404),
-                "$DIR/off.ts" to FilesResult.Failed(FilesCopy.UNREACHABLE),
+                "$DIR/off.ts" to FilesResult.Failed(FilesCopy.UNREACHABLE, unreachable = true),
             ),
             base,
         )

@@ -71,7 +71,7 @@ class FileViewerStateTest {
     }
 
     @Test fun aDeadConnectionIsNetworkAndTryAgainReadsAgain() = runTest {
-        files.ranges["/w/a.ts"] = FilesResult.Failed(FilesCopy.UNREACHABLE)
+        files.ranges["/w/a.ts"] = FilesResult.Failed("Não foi possível alcançar o servidor.", unreachable = true)
         val s = opened("/w/a.ts")
         assertEquals(ViewerProbe.Network, s.probe)
         files.ranges["/w/a.ts"] = ok("x\n".toByteArray())

@@ -205,7 +205,7 @@ sealed interface FilesResult<out T> {
      * operation's fallback. [status] is the HTTP status, null for a local refusal or a transport
      * failure. [tooLarge] marks a size cap (local or the server's 413).
      */
-    data class Failed(val message: String, val status: Int? = null, val tooLarge: Boolean = false) : FilesResult<Nothing>
+    data class Failed(val message: String, val status: Int? = null, val tooLarge: Boolean = false, val unreachable: Boolean = false) : FilesResult<Nothing>
 }
 
 /** An upload body: opened once, read once (the request body is one-shot, never replayed). */
