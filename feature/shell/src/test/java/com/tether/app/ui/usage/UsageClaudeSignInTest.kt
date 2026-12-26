@@ -36,4 +36,14 @@ class UsageClaudeSignInTest {
     @Test fun nothingWithoutTheFact() {
         assertNull(UsageAccountsModel.signInNotice(null, now, UsageFixtures.env))
     }
+    @Test fun aTokensLinesFollowItsEndAndTheCredentialInUse() {
+        val env = UsageFixtures.env
+        val now = UsageFixtures.NOW.toDouble()
+        val token = com.tether.app.client.ClaudeYearToken(now + 3 * 86_400_000.0, endsAtKnown = true, ended = false)
+        val lines = UsageAccountsModel.yearTokenLines(token, com.tether.app.client.ClaudeCredential.YearToken, now, env)
+        org.junit.Assert.assertEquals(2, lines.size)
+        org.junit.Assert.assertEquals(UsageAccountsModel.SignInTone.Soon, lines[0].tone)
+        org.junit.Assert.assertTrue(lines[1].text.startsWith("In use now: the one-year token."))
+        org.junit.Assert.assertTrue(UsageAccountsModel.yearTokenLines(null, com.tether.app.client.ClaudeCredential.Login, now, env).isEmpty())
+    }
 }

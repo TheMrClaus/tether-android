@@ -133,6 +133,7 @@ internal object AccountsTags {
     fun chip(key: String) = "usage-accounts-chip-$key"
     fun badge(id: String) = "usage-account-badge-$id"
     fun signIn(id: String) = "usage-account-signin-$id"
+    fun yearToken(id: String, line: Int) = "usage-account-year-token-$id-$line"
     fun card(id: String) = "usage-account-$id"
     fun update(id: String) = "usage-account-update-$id"
     fun useGrant(grantId: String) = "claude-reset-grant-use-$grantId"
@@ -675,7 +676,9 @@ private fun AccountCard(
                 }
             }
         }
-        UsageAccountsModel.signInNotice(entry.signIn, env.now().toDouble(), env)?.let { SignInLine(entry.id, it) }
+        UsageAccountsModel.signInNotice(entry.signIn, env.now().toDouble(), env, entry.credentialInUse)?.let { SignInLine(AccountsTags.signIn(entry.id), it) }
+        UsageAccountsModel.yearTokenLines(entry.yearToken, entry.credentialInUse, env.now().toDouble(), env)
+            .forEachIndexed { index, line -> SignInLine(AccountsTags.yearToken(entry.id, index), line) }
         if (rows.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 rows.forEach { (rowLabel, window) -> WindowRow(rowLabel, window, env) }
@@ -744,9 +747,9 @@ private fun Note(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(text, color = color, style = cssText(LocalTetherTypography.current.ui, 0.75f, 400, lineHeight = 1.6f), modifier = modifier)
 }
 
-/** When the account's sign-in ends: the words carry it; the icon and the colour only add to them. */
+/** When the account's sign-in or token ends: the words carry it; the icon and the colour only add to them. */
 @Composable
-private fun SignInLine(id: String, notice: UsageAccountsModel.SignInNotice) {
+private fun SignInLine(tag: String, notice: UsageAccountsModel.SignInNotice) {
     val t = LocalTetherTokens.current
     val color = when (notice.tone) {
         UsageAccountsModel.SignInTone.Calm -> t.muted
@@ -754,7 +757,7 @@ private fun SignInLine(id: String, notice: UsageAccountsModel.SignInNotice) {
         UsageAccountsModel.SignInTone.Ended -> t.danger
     }
     Row(
-        Modifier.semantics(mergeDescendants = true) {}.testTag(AccountsTags.signIn(id)),
+        Modifier.semantics(mergeDescendants = true) {}.testTag(tag),
         horizontalArrangement = Arrangement.spacedBy(6.4.dp),
     ) {
         if (notice.tone != UsageAccountsModel.SignInTone.Calm) {

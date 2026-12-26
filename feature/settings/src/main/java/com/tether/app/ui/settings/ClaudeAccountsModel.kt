@@ -7,6 +7,8 @@ import com.tether.app.client.ClaudeAccountRefusal
 import com.tether.app.client.ClaudeAccountStatus
 import com.tether.app.client.ClaudeAccountsResult
 import com.tether.app.client.ClaudeAccountsSource
+import com.tether.app.client.ClaudeYearTokenActions
+import com.tether.app.client.UsageSource
 import com.tether.app.client.ClaudeAccountsSync
 import com.tether.app.client.ClaudeSyncMode
 import com.tether.app.client.ClaudeSyncResult
@@ -36,6 +38,16 @@ data class ClaudeAccountsBinding(
     val writeSeed: AccountsWriteSeed? = null,
     /** ta-7rh: the login poll's pace (a seam for the tests). */
     val pace: LoginPollPace = LoginPollPace(),
+    /** The one-year token routes; [ClaudeYearTokenActions.Unavailable] draws no token part by itself. */
+    val yearTokens: ClaudeYearTokenActions = ClaudeYearTokenActions.Unavailable,
+    /** Where a token's end date and the credential in use are read. */
+    val usage: UsageSource = UsageSource.Unavailable,
+    /** The goldens' seam for the token part. */
+    val yearSeed: YearTokenSeed? = null,
+    /** Today as `yyyy-MM-dd` (the pasted token's default day). */
+    val today: () -> String = { java.time.LocalDate.now().toString() },
+    /** The clock a token's days left are counted from. */
+    val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
         /** No client (previews): nothing is fetched and the section says it is signed out. */

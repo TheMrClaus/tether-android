@@ -184,6 +184,10 @@ data class AccountUsage(
     val cooldownUntil: Double? = null,
     /** When a Claude account's sign-in ends; null = the server says nothing. */
     val signIn: ClaudeSignIn? = null,
+    /** The account's one-year token; null = none, or a server that knows none. */
+    val yearToken: ClaudeYearToken? = null,
+    /** Which credential the server uses now; null = the server says nothing (an older one). */
+    val credentialInUse: ClaudeCredential? = null,
 )
 
 /** `DeepSeekBalanceLine`: decimal strings as sent (raw server text, bounded). */
@@ -549,6 +553,13 @@ object UsageJson {
             resetCredits = (o["resetCredits"] as? JsonObject)?.let(::resetCredits),
             readingId = text(o["readingId"], MAX_TEXT),
             signIn = signIn(o["signIn"]),
+            yearToken = yearToken(o["yearToken"]),
+            credentialInUse = when (text(o["credentialInUse"], MAX_CODE)) {
+                "login" -> ClaudeCredential.Login
+                "year_token" -> ClaudeCredential.YearToken
+                "none" -> ClaudeCredential.None
+                else -> null
+            },
         )
     }
 
@@ -558,6 +569,16 @@ object UsageJson {
         return ClaudeSignIn(
             endsFrom = finite(o["endsFrom"]) ?: return null,
             endsBy = finite(o["endsBy"]) ?: return null,
+            ended = truthy(o["ended"]),
+        )
+    }
+
+    /** `yearToken`: without a finite end date there is nothing to say. An unsaid `endsAtKnown` reads as "about". */
+    private fun yearToken(element: JsonElement?): ClaudeYearToken? {
+        val o = element as? JsonObject ?: return null
+        return ClaudeYearToken(
+            endsAt = finite(o["endsAt"]) ?: return null,
+            endsAtKnown = truthy(o["endsAtKnown"]),
             ended = truthy(o["ended"]),
         )
     }

@@ -5579,6 +5579,16 @@ class RealTetherClient(
         }
     })
 
+    /** The one-year token routes, over the same per-call (server, credential) read as [claudeAccountActions]. */
+    override val claudeYearTokens: ClaudeYearTokenActions = HttpClaudeYearTokenActions(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
     /**
      * ta-coik.21: Settings' GitHub connection, over [authHttp] with the same per-call (server,
      * credential) read as [claudeAccountActions]; each call is made only when that server is the one

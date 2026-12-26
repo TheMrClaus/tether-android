@@ -207,6 +207,8 @@ fun SettingsScreen(
         if (configured) serverOrigin(server) else null,
         actions = client.claudeAccountActions,
         opener = loginOpener,
+        yearTokens = client.claudeYearTokens,
+        usage = client.usage,
     )
     // ta-t7l: Advanced and Metadata, read from the client's per-server frames and written back to
     // the server they were drawn from (the client refuses a write once the socket is another's).
@@ -779,9 +781,9 @@ private fun RuntimeAccountsPanel(
                         null
                     }
                     if (credential != null) {
-                        host.Access(credential.id, sectionFollows = true)
+                        host.Access(credential.id, sectionFollows = true, visible = accountVisible && mountedEntity == canonical)
                     } else if (host.loading && mountedAccount.provider == "claude") {
-                        host.Access(mountedAccount.accountId, sectionFollows = true)
+                        host.Access(mountedAccount.accountId, sectionFollows = true, visible = accountVisible && mountedEntity == canonical)
                     } else {
                         AccountAccessUnavailable(narrow, mountedAccount.provider, accountProfile != null)
                     }

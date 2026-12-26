@@ -5,7 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tether.app.client.AntigravityUsage
+import com.tether.app.client.ClaudeCredential
 import com.tether.app.client.ClaudeSignIn
+import com.tether.app.client.ClaudeYearToken
+import com.tether.app.client.ClaudeYearTokenText
 import com.tether.app.client.AccountWindows
 import com.tether.app.client.AccountUsage
 import com.tether.app.client.AccountUsageFrames
@@ -59,9 +62,13 @@ object UsageAccountsModel {
     data class SignInNotice(val text: String, val tone: SignInTone)
 
     /** The card's sign-in line, counted to `endsFrom` (the earlier of the two end dates); null = the server says nothing. */
-    fun signInNotice(signIn: ClaudeSignIn?, now: Double, env: UsageEnv): SignInNotice? {
+    fun signInNotice(signIn: ClaudeSignIn?, now: Double, env: UsageEnv, credential: ClaudeCredential? = null): SignInNotice? {
         if (signIn == null) return null
-        if (signIn.ended || now >= signIn.endsBy) return SignInNotice("Sign-in ended. Sign in again to use this account.", SignInTone.Ended)
+        if (signIn.ended || now >= signIn.endsBy) {
+            // With the one-year token in use the account still works; the token lines say so.
+            val rest = if (credential == ClaudeCredential.YearToken) "Sign in again." else "Sign in again to use this account."
+            return SignInNotice("Sign-in ended. $rest", SignInTone.Ended)
+        }
         val from = UsageFormat.monthDay(signIn.endsFrom, env)
         if (now >= signIn.endsFrom) {
             return SignInNotice("Sign-in may end any day now (since $from, by ${UsageFormat.monthDay(signIn.endsBy, env)}).", SignInTone.Soon)
@@ -72,6 +79,21 @@ object UsageAccountsModel {
             "Sign-in may end in $days ${if (days == 1L) "day" else "days"}, from $from.",
             if (days <= SIGN_IN_SOON_DAYS) SignInTone.Soon else SignInTone.Calm,
         )
+    }
+
+    /**
+     * The card's token lines: the end date (always, when the account has one) and, for an account that
+     * has one, which credential is in use. Empty without a token.
+     */
+    fun yearTokenLines(token: ClaudeYearToken?, credential: ClaudeCredential?, now: Double, env: UsageEnv): List<SignInNotice> {
+        if (token == null) return emptyList()
+        val ends = ClaudeYearTokenText.ends(token, now, env.zone)
+        val tone = when (ends.tone) {
+            ClaudeYearTokenText.Tone.Calm -> SignInTone.Calm
+            ClaudeYearTokenText.Tone.Soon -> SignInTone.Soon
+            ClaudeYearTokenText.Tone.Ended -> SignInTone.Ended
+        }
+        return listOfNotNull(SignInNotice(ends.text, tone), ClaudeYearTokenText.inUse(credential)?.let { SignInNotice(it, SignInTone.Calm) })
     }
 
     private const val DAY_MS = 86_400_000.0

@@ -907,6 +907,9 @@ interface TetherClient {
      */
     val claudeAccountActions: ClaudeAccountActions get() = ClaudeAccountActions.Unavailable
 
+    /** The Claude accounts' one-year tokens: owner-grade routes, on the server each call names. */
+    val claudeYearTokens: ClaudeYearTokenActions get() = ClaudeYearTokenActions.Unavailable
+
     /**
      * ta-coik.21: Settings' GitHub connection (`/api/github/connection*`: the status, the device-code
      * sign-in, a token saved and verified, disconnect), each call only to the server it names, on a
