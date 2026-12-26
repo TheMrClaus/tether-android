@@ -266,7 +266,7 @@ fun ServerVersionWindow(
                         onClick = onStart,
                         enabled = !state.starting,
                         classes = KeyClasses.ButtonPrimary,
-                        label = if (state.starting) "Starting…" else model.updateLabel,
+                        label = if (state.starting) ServerUpdateCopy.STARTING else model.updateLabel,
                         modifier = Modifier.widthIn(min = FOOT_PRIMARY_MIN).testTag(ServerVersionTags.Update),
                     )
                     model is ServerVersionModel.Done -> TetherKey(onClick = { onFinish(); onDismiss() }, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = Modifier.widthIn(min = FOOT_PRIMARY_MIN).testTag(ServerVersionTags.Update))

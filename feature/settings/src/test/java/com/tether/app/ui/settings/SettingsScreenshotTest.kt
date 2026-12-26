@@ -69,7 +69,6 @@ enum class SettingsShot(
     /** The Tether server update section's seeded state (the controller starts from it and asks for nothing). */
     val serverUpdate: com.tether.app.client.ServerUpdateState? = null,
     /** The one tap of the Confirm shot: the Update key, so the "Update the server?" pair is open. */
-    val pressUpdate: Boolean = false,
     /** D3-08: press "See how to fix it" on the no-visitor-address warning. */
     val pressFix: Boolean = false,
     /** A node to bring to the top of the frame (a shot with no seeded scroll target of its own). */
@@ -165,7 +164,6 @@ enum class SettingsShot(
     AdvancedBrowserInstallFailedLong("settings-advanced-browser-install-failed-long-output", SettingsTab.Advanced, server = ServerShot.Browser, browser = BrowserShot.InstallFailedLong),
     AdvancedBrowserInstallNotFound("settings-advanced-browser-install-not-found", SettingsTab.Advanced, server = ServerShot.Browser, browser = BrowserShot.InstallNotFound),
     AdvancedServerUpdateAvailable("settings-advanced-server-update-available", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.available),
-    AdvancedServerUpdateConfirm("settings-advanced-server-update-confirm", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.available, pressUpdate = true),
     AdvancedServerUpdateRunning("settings-advanced-server-update-running", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.running),
     AdvancedServerUpdateRestarting("settings-advanced-server-update-restarting", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.restarting),
     AdvancedServerUpdateDone("settings-advanced-server-update-done", SettingsTab.Advanced, server = ServerShot.ServerUpdate, serverUpdate = ServerUpdateStates.done),
@@ -738,11 +736,6 @@ fun ComposeContentTestRule.snapSettings(
     }
     mainClock.advanceTimeBy(600)
     waitForIdle()
-    if (shot.pressUpdate) {
-        onNodeWithTag(ServerUpdateTags.Update, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
-        mainClock.advanceTimeBy(600)
-        waitForIdle()
-    }
     shot.pressTag?.let { tag ->
         onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
         mainClock.advanceTimeBy(600)

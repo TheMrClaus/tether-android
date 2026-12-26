@@ -1,5 +1,26 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import com.tether.app.client.DeployAnswer
+import com.tether.app.client.ServerUpdateController
+import com.tether.app.client.ServerUpdateCopy
+import com.tether.app.client.ServerUpdateSource
+import com.tether.app.client.UpdateDoc
+import com.tether.app.client.UpdateReply
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -32,22 +53,26 @@ class ServerUpdateBehaviourTest {
     private var dismissed: String? = null
     private var finished = 0
 
-    private fun show(state: ServerUpdateState, confirming: Boolean = false) {
+    private fun show(state: ServerUpdateState) {
         compose.setContent {
             TetherTheme(ThemeMode.Dark) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowsStack provides false) {
-                    ServerUpdateRows(state, narrow = true, onCheck = { checks++ }, onStart = { starts++ }, onDismiss = { dismissed = it }, onFinish = { finished++ }, confirming = confirming)
+                    ServerUpdateRows(state, narrow = true, onCheck = { checks++ }, onStart = { starts++ }, onDismiss = { dismissed = it }, onFinish = { finished++ })
                 }
             }
         }
         compose.waitForIdle()
     }
 
-    private fun showStacked(state: ServerUpdateState, confirming: Boolean = false) {
+    /** The phone's shape: rows stacked, inside a scrolling screen; a press of Update counts and, as the controller does, turns [starting] on. */
+    private fun showStacked(initial: ServerUpdateState) {
         compose.setContent {
             TetherTheme(ThemeMode.Dark) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowsStack provides true) {
-                    ServerUpdateRows(state, narrow = true, confirming = confirming)
+                    var state by remember { mutableStateOf(initial) }
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        ServerUpdateRows(state, narrow = true, onStart = { starts++; state = state.copy(starting = true) })
+                    }
                 }
             }
         }
@@ -84,19 +109,56 @@ class ServerUpdateBehaviourTest {
         assertTrue(allText(ServerUpdateTags.Status).contains("Update available: v0.2.7"))
     }
 
-    @Test fun theKeyConfirmsFirstAndOnlyTheConfirmStarts() {
-        show(ServerUpdateStates.available)
-        tag(ServerUpdateTags.Update).performClick()
+    private val longNotes = ServerUpdateStates.available.copy(doc = ServerUpdateStates.doc.copy(notes = List(60) { "A change worth a line, number $it." }))
+
+    @Test fun oneTapStartsTheUpdateAndAsksNothingElse() {
+        showStacked(longNotes)
+        tag(ServerUpdateTags.Update).assertIsDisplayed().performClick()
         compose.waitForIdle()
-        assertEquals(0, starts)
-        assertTrue(allText(ServerUpdateTags.Confirm).contains("busy ones restart"))
-        tag(ServerUpdateTags.Cancel).performClick()
-        compose.waitForIdle()
-        assertEquals(0, starts)
-        assertFalse(exists(ServerUpdateTags.Confirm))
-        tag(ServerUpdateTags.Update).performClick()
-        tag(ServerUpdateTags.ConfirmKey).performClick()
         assertEquals(1, starts)
+        assertTrue(allText(ServerUpdateTags.Update).contains("Starting…"))
+        tag(ServerUpdateTags.Update).assertIsNotEnabled()
+        compose.onAllNodesWithText("Update now").assertCountEquals(0)
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
+    }
+
+    @Test fun whatARestartDoesIsReadAtTheTopRowBeforeTheTap() {
+        showStacked(longNotes)
+        assertTrue(allText(ServerUpdateTags.Status).contains(ServerUpdateCopy.RESTART_LINE))
+        tag(ServerUpdateTags.Status).assertIsDisplayed()
+        assertTrue(tag(ServerUpdateTags.Status).getBoundsInRoot().bottom <= tag(ServerUpdateTags.Notes).getBoundsInRoot().top)
+    }
+
+    /** The real controller, so the second tap meets its own guard: both land before the key is redrawn. */
+    @Test fun aDoubleTapSendsOneDeploy() {
+        var deploys = 0
+        val answer = CompletableDeferred<UpdateReply<DeployAnswer>>()
+        val source = object : ServerUpdateSource {
+            override suspend fun document(origin: String): UpdateReply<UpdateDoc> = UpdateReply.Failed(null)
+            override suspend fun check(origin: String): UpdateReply<UpdateDoc> = UpdateReply.Failed(null)
+            override suspend fun deploy(origin: String, expectSha: String): UpdateReply<DeployAnswer> { deploys++; return answer.await() }
+        }
+        val controller = ServerUpdateController(source, { "https://tether.test" }, CoroutineScope(Job() + Dispatchers.Unconfined), seed = ServerUpdateStates.available)
+        compose.setContent {
+            TetherTheme(ThemeMode.Dark) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowsStack provides true, LocalServerUpdate provides controller) {
+                    ServerUpdateSection(narrow = true)
+                }
+            }
+        }
+        compose.waitForIdle()
+        val press = tag(ServerUpdateTags.Update).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { press(); press() }
+        compose.waitForIdle()
+        assertEquals(1, deploys)
+        assertTrue(allText(ServerUpdateTags.Update).contains("Starting…"))
+        tag(ServerUpdateTags.Update).assertIsNotEnabled()
+    }
+
+    @Test fun aRefusedStartShowsAboveTheNotesWithoutScrolling() {
+        showStacked(longNotes.copy(startNote = "Couldn't start the update: an update is already running."))
+        tag(ServerUpdateTags.Note).assertIsDisplayed()
+        assertTrue(tag(ServerUpdateTags.Note).getBoundsInRoot().bottom <= tag(ServerUpdateTags.Notes).getBoundsInRoot().top)
     }
 
     @Test fun aServerThatCannotDeployOffersNoKeyAndSaysWhy() {
@@ -143,17 +205,6 @@ class ServerUpdateBehaviourTest {
     @Test fun theRunningStepBarMarksTheCurrentStepWithTheAccentEdgeNotAmber() {
         show(ServerUpdateStates.running)
         assertTrue(exists(ServerUpdateTags.CurrentStep))
-    }
-
-    @Test fun stackedAtPhoneWidthTheConfirmPairFillsTheRow() {
-        showStacked(ServerUpdateStates.available, confirming = true)
-        val text = tag(ServerUpdateTags.Confirm).getBoundsInRoot()
-        val yes = tag(ServerUpdateTags.ConfirmKey).getBoundsInRoot()
-        val no = tag(ServerUpdateTags.Cancel).getBoundsInRoot()
-        // half each, edge to edge with the row's own text column, 8 dp between
-        assertEquals(yes.width, no.width, 1f)
-        assertEquals(text.right, no.right, 1f)
-        assertEquals(text.left, yes.left, 1f)
     }
 
     @Test fun doneNamesTheNewVersionAndTheKeyAcknowledges() {
