@@ -378,26 +378,63 @@ private fun editTooLarge(name: String, record: JsObj): Boolean {
 
 // --- Tool activity grouping (chat-view.tsx:726-838) --------------------------------------------
 
-/** `toolCategory`: the summary noun for a tool name; null = not summarised. */
-internal fun toolCategory(name: String?): String? {
-    if (name.isNullOrEmpty()) return null
-    return when {
-        name == "Bash" -> "shell command"
-        name == "Read" -> "file read"
-        name == "Edit" || name == "MultiEdit" -> "file edit"
-        name == "Write" || name == "NotebookEdit" -> "file write"
-        name == "Grep" || name == "Glob" -> "search"
-        name == "Agent" || name == "Task" || name == "TaskCreate" -> "agent"
-        name == "WebSearch" || name == "WebFetch" -> "web request"
-        name == "AskUserQuestion" -> null
-        name == "command_execution" -> "shell command"
-        name == "file_change" -> "file change"
-        name == "subagent_activity" -> "agent"
-        name.startsWith("mcp:") -> "MCP tool call"
-        name.startsWith("collaboration:") -> "collaboration"
-        else -> "tool call"
+/** What a tool call counts as in a group's summary. Each kind owns its whole phrases. */
+internal enum class ToolCategory {
+    ShellCommand, FileRead, FileEdit, FileWrite, Search, Agent, WebRequest, FileChange, McpToolCall, Collaboration, ToolCall;
+
+    val noun: String
+        get() = when (this) {
+            ShellCommand -> "shell command"
+            FileRead -> "file read"
+            FileEdit -> "file edit"
+            FileWrite -> "file write"
+            Search -> "search"
+            Agent -> "agent"
+            WebRequest -> "web request"
+            FileChange -> "file change"
+            McpToolCall -> "MCP tool call"
+            Collaboration -> "collaboration"
+            ToolCall -> "tool call"
+        }
+
+    fun counted(n: Int): String = when (this) {
+        ShellCommand -> if (n == 1) "1 shell command" else "$n shell commands"
+        FileRead -> if (n == 1) "1 file read" else "$n file reads"
+        FileEdit -> if (n == 1) "1 file edit" else "$n file edits"
+        FileWrite -> if (n == 1) "1 file write" else "$n file writes"
+        Search -> if (n == 1) "1 search" else "$n searches"
+        Agent -> if (n == 1) "1 agent" else "$n agents"
+        WebRequest -> if (n == 1) "1 web request" else "$n web requests"
+        FileChange -> if (n == 1) "1 file change" else "$n file changes"
+        McpToolCall -> if (n == 1) "1 MCP tool call" else "$n MCP tool calls"
+        Collaboration -> if (n == 1) "1 collaboration" else "$n collaborations"
+        ToolCall -> if (n == 1) "1 tool call" else "$n tool calls"
     }
 }
+
+/** The kind of a tool name; null = not summarised. */
+internal fun toolKind(name: String?): ToolCategory? {
+    if (name.isNullOrEmpty()) return null
+    return when {
+        name == "Bash" -> ToolCategory.ShellCommand
+        name == "Read" -> ToolCategory.FileRead
+        name == "Edit" || name == "MultiEdit" -> ToolCategory.FileEdit
+        name == "Write" || name == "NotebookEdit" -> ToolCategory.FileWrite
+        name == "Grep" || name == "Glob" -> ToolCategory.Search
+        name == "Agent" || name == "Task" || name == "TaskCreate" -> ToolCategory.Agent
+        name == "WebSearch" || name == "WebFetch" -> ToolCategory.WebRequest
+        name == "AskUserQuestion" -> null
+        name == "command_execution" -> ToolCategory.ShellCommand
+        name == "file_change" -> ToolCategory.FileChange
+        name == "subagent_activity" -> ToolCategory.Agent
+        name.startsWith("mcp:") -> ToolCategory.McpToolCall
+        name.startsWith("collaboration:") -> ToolCategory.Collaboration
+        else -> ToolCategory.ToolCall
+    }
+}
+
+/** `toolCategory`: the summary noun for a tool name; null = not summarised. */
+internal fun toolCategory(name: String?): String? = toolKind(name)?.noun
 
 /** `pluralize`: "1 search", "2 searches", "2 shell commands". */
 internal fun pluralize(count: Int, singular: String): String {
@@ -417,14 +454,14 @@ internal fun JsObj.isInterrupted(): Boolean = isTrue("interrupted")
 
 /** `activitySummary`: "Ran 2 shell commands, read 1 file"-style counts, "· N interrupted". */
 internal fun activitySummary(blocks: List<JsObj>): String {
-    val counts = LinkedHashMap<String, Int>()
+    val counts = LinkedHashMap<ToolCategory, Int>()
     for (block in blocks) {
         if (!block.isToolBlock()) continue
-        val cat = toolCategory(block.toolName()) ?: continue
+        val cat = toolKind(block.toolName()) ?: continue
         counts[cat] = (counts[cat] ?: 0) + 1
     }
     if (counts.isEmpty()) return "Ran tools"
-    val parts = counts.map { (cat, count) -> pluralize(count, cat) }
+    val parts = counts.map { (cat, count) -> cat.counted(count) }
     val interrupted = blocks.count { it.isToolBlock() && it.isDone() && it.isInterrupted() }
     return if (interrupted > 0) "${parts.joinToString(", ")} · $interrupted interrupted" else parts.joinToString(", ")
 }

@@ -128,6 +128,7 @@ class TaskRowModelTest {
     @Test fun theCopyActionsAreSummaryThenPathAndNeverTrimmed() {
         assertEquals(listOf("Copy summary" to "Dev server stopped cleanly", "Copy path" to "/tmp/claude/tasks/bsh1.output"), taskCopyActions(task("bsh1")).map { it.label to it.text })
         assertEquals(listOf("summary", "path"), taskCopyActions(task("bsh1")).map { it.noun })
+        assertEquals(listOf("Copied summary", "Copied path"), taskCopyActions(task("bsh1")).map { it.done })
         assertTrue(taskCopyActions(task("bkl1")).isEmpty())
         assertEquals(listOf("Copy summary"), taskCopyActions(task("res1")).map { it.label })
         val padded = TaskFixtures.foldMore(board, TaskFixtures.completed("pad", null, summary = "  keep me \n")).tree["backgroundTasks"].arr!!.map { it.obj!! }.first { it["taskId"].str == "pad" }

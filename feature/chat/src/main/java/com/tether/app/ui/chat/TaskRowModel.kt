@@ -144,12 +144,13 @@ internal fun terminalTask(state: JsObj, taskId: String): JsObj? =
     state["backgroundTasks"].arr.orEmpty().firstNotNullOfOrNull { v -> v.obj?.takeIf { it["taskId"].str == taskId } }?.takeIf(::isTerminalTask)
 
 /** One Copy key of the task sheet. */
-internal data class StepCopyAction(val label: String, val noun: String, val text: String)
+/** [noun] is the key's id (its test tag); [done] is the whole sentence said after a copy. */
+internal data class StepCopyAction(val label: String, val noun: String, val text: String, val done: String)
 
 /** D4 (step-sheet.tsx:129-135): Copy summary, Copy path; each only when its value exists. Text verbatim. */
 internal fun taskCopyActions(task: JsObj): List<StepCopyAction> = buildList {
-    task["summary"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction("Copy summary", "summary", it)) }
-    task["outputFile"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction("Copy path", "path", it)) }
+    task["summary"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction("Copy summary", "summary", it, "Copied summary")) }
+    task["outputFile"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction("Copy path", "path", it, "Copied path")) }
 }
 
 internal enum class TaskFactKind { Plain, Status, Code }

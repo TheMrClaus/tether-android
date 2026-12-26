@@ -288,7 +288,7 @@ internal fun TaskCopyKey(action: StepCopyAction, tagPrefix: String = "task-copy"
                 val ok = copier.copy(action.text)
                 phase = if (ok) CopyPhase.Copied else CopyPhase.Failed
                 press++
-                onResult(if (ok) "Copied ${action.noun}" else "Copy failed")
+                onResult(if (ok) action.done else "Copy failed")
             }
             .clearAndSetSemantics { contentDescription = label }
             .heightIn(min = TaskRowFloor)

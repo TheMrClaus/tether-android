@@ -21,7 +21,7 @@ class HandoverChatModelTest {
 
     @Test fun theSuccessorsFirstBlockFromTheSourceReadsHandoverFromWithTheRealCasing() {
         val a = userMessageAttribution(user("src", "Alpha Lead"), "me", "src", firstUserBlock = true)
-        assertEquals(UserAttribution(UserAttribution.Kind.Prompt, "Handover from Alpha Lead"), a)
+        assertEquals(UserAttribution(UserAttribution.Kind.Prompt, "Handover from Alpha Lead", "Alpha Lead"), a)
         assertEquals("Handover from the previous session", userMessageAttribution(user("src", "  "), "me", "src", true)?.label)
         assertEquals("Handover from the previous session", userMessageAttribution(user("src", null), "me", "src", true)?.label)
     }
