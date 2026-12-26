@@ -16,6 +16,32 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+/** v197 [AgentSession.activity]. `since` is a journaled instant, `agents` counts running sub-agents, `until` ends a failed mark. */
+data class SessionActivity(
+    val state: String,
+    val since: Long,
+    val reason: String? = null,
+    val agents: Int = 0,
+    val until: Long? = null,
+) {
+    companion object {
+        const val NEEDS_YOU = "needs_you"
+        const val RUNNING = "running"
+        const val FAILED = "failed"
+        const val READY = "ready"
+        private val STATES = setOf(NEEDS_YOU, RUNNING, FAILED, READY)
+
+        fun of(raw: JsonElement?): SessionActivity? {
+            val o = raw as? JsonObject ?: return null
+            fun text(key: String) = (o[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            fun number(key: String) = (o[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            val state = text("state")?.takeIf { it in STATES } ?: return null
+            val since = number("since") ?: return null
+            return SessionActivity(state, since.toLong(), text("reason"), number("agents")?.toInt() ?: 0, number("until")?.toLong())
+        }
+    }
+}
+
 /** Wire shape of an AgentSession row (server publicSession()). */
 @Serializable
 data class AgentSession(
@@ -27,6 +53,14 @@ data class AgentSession(
     val runtimeCwd: String? = null,
     val worktree: WorktreeInfo? = null,
     val status: String,
+    /**
+     * v197 (W126, lib/protocol-schema-w3.ts sessionActivitySchema): what the session is doing, `{ state, since, reason?, agents?, until? }`.
+     * Absent (older server) = [status] alone decides. Raw so a malformed value never drops the session row; read it with [sessionActivity].
+     * [status] keeps meaning "a turn is open".
+     */
+    val activity: JsonElement? = null,
+    /** v197: the folder the session list files this session under when it is not [cwd]; absent = [cwd]. Carried only, not read yet. */
+    val listCwd: String? = null,
     val startedAt: Long,
     val updatedAt: Long,
     val endedAt: Long? = null,
@@ -159,6 +193,10 @@ data class AgentSession(
     /** [forkedFrom] decoded tolerantly: null unless `sessionId` and `throughTurnId` are strings and `at` is a number. */
     val forkOrigin: ForkOrigin?
         get() = ForkOrigin.of(forkedFrom)
+
+    /** [activity] decoded tolerantly: null when absent, when the state is not one this build knows, or without a numeric `since`. */
+    val sessionActivity: SessionActivity?
+        get() = SessionActivity.of(activity)
 
     /** [forkFailed] `.reason` when the row carries a failed fork ("" for a reasonless one), else null. */
     val forkFailedReason: String?
