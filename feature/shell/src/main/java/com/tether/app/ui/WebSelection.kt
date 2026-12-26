@@ -66,6 +66,8 @@ internal fun WebSelectionEffects(
     val histories = current?.let { historiesByCwd[it] }.orEmpty()
 
     val latestPrefs by rememberUpdatedState(scoped)
+    // W126: rebuilt only when the list changes.
+    val homes = remember(sessions) { SessionListHome.homes(sessions) }
     val controller = remember(vm, prefs, scope) {
         SidebarController(
             client = client,
@@ -112,7 +114,7 @@ internal fun WebSelectionEffects(
     // live in a project no block owns; once listed, its block (or its own folder) becomes the current
     // workspace, once per pending target (see the once-only guard below).
     // W126: the block is the session's list home, not where it runs.
-    val pendingCwd = pending?.let { id -> sessions.firstOrNull { it.id == id } }?.let { SessionListHome.homes(sessions).of(it) }
+    val pendingCwd = pending?.let { id -> sessions.firstOrNull { it.id == id } }?.let(homes::of)
     // tth-japi (web d3b6606f): ONCE per pending target. The id stays set until a row is clicked, and
     // `current` is an input, so re-running pulled the workspace back to the open session's block after
     // a "+" (or a project switch) on another block.
@@ -127,7 +129,7 @@ internal fun WebSelectionEffects(
         controller.focusWorkspaceFor(pendingCwd, workspaces, current)
     }
     // :829-835: remember the chat on screen.
-    val shownHome = session?.let { SessionListHome.homes(sessions).of(it) }
+    val shownHome = session?.let(homes::of)
     LaunchedEffect(session?.id, shownHome, origin) {
         val shown = session ?: return@LaunchedEffect
         val opened = LastOpenedSession(shownHome ?: shown.cwd, shown.id, shown.historyId)

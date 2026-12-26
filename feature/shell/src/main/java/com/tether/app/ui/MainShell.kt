@@ -244,6 +244,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val projectionTrees = vm.client.projectionTrees.collectAsStateWithLifecycle()
 
     val sessions by vm.displaySessions.collectAsStateWithLifecycle()
+    // W126: where each session is listed, rebuilt only when the list changes.
+    val listHomes = remember(sessions) { com.tether.app.protocol.helpers.SessionListHome.homes(sessions) }
     val projections = vm.client.projections.collectAsStateWithLifecycle()
     val providers by vm.client.providers.collectAsStateWithLifecycle()
     val connection by vm.client.connection.collectAsStateWithLifecycle()
@@ -1036,7 +1038,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onStartSession = vm::openDraft,
                 current = current,
                 showRail = showRail,
-                sessionWorkspace = { open -> sessionWorkspaceName(com.tether.app.protocol.helpers.SessionListHome.homes(sessions).of(open), pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) },
+                sessionWorkspace = { open -> sessionWorkspaceName(listHomes.of(open), pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) },
             )
         } else {
             PhoneShell(
@@ -1060,7 +1062,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                     { com.tether.app.ui.usage.UsageRangeSwitch(usageState) }
                 } else null,
                 sessionWorkspace = { open ->
-                    val home = com.tether.app.protocol.helpers.SessionListHome.homes(sessions).of(open)
+                    val home = listHomes.of(open)
                     com.tether.app.ui.util.projectName(
                         com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(home, listOfNotNull(workspaceRoot)) ?: home,
                     )

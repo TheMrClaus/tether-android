@@ -68,6 +68,7 @@ import com.tether.app.ui.text.proseDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.SessionDisplayRule
 import com.tether.app.protocol.helpers.SidebarOrder
@@ -382,6 +383,8 @@ internal fun SessionRow(
         ) {
             // .session-drag-handle: the provider cap, a 44dp hit target (2.5rem wide + Compose's
             // minimum touch size) around it.
+            // W126: a row under "Other folders" can never be dragged: a plain tile that offers no move, never a dimmed-looking session.
+            val fixed = workspace == SessionListHome.OTHER_WORKSPACE
             var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
             if (variant != SessionVariant.Top) NestedLead(variant, provider, headProvider, active) else Box(
                 Modifier
@@ -390,7 +393,7 @@ internal fun SessionRow(
                     .onGloballyPositioned { handleCoords = it }
                     .testTag(SidebarTags.handle(entry.key))
                     .semantics {
-                        contentDescription = if (dragEnabled) "Hold and drag to move $name" else "Clear filters to reorder $name"
+                        if (!fixed) contentDescription = if (dragEnabled) "Hold and drag to move $name" else "Clear filters to reorder $name"
                         if (dragEnabled) {
                             customActions = listOf(
                                 CustomAccessibilityAction("Move up") { dragController.moveByOne(entry, -1) },
@@ -441,7 +444,7 @@ internal fun SessionRow(
                 ProviderCap(
                     provider,
                     PhoneLook.Tile,
-                    Modifier.alpha(if (dragEnabled) 1f else 0.72f),
+                    Modifier.alpha(if (dragEnabled || fixed) 1f else 0.72f),
                     selected = active,
                     letterRem = 0.65f,
                     monochrome = PhoneLook.MonochromeProviderTile,
@@ -856,7 +859,8 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
     val shownStatus = live?.let { shownStatus(it, display) }.orEmpty()
     val inBackground = display?.state == SessionDisplayRule.State.Background
     val failed = display?.state == SessionDisplayRule.State.Failed
-    val failedColor = if (display != null && SessionDisplayRule.isTurnError(display)) t.danger else t.amber
+    val turnError = display != null && SessionDisplayRule.isTurnError(display)
+    val failedColor = if (turnError) t.danger else t.amber
     // T13.2: an offline row carries more (the "was" words and the copy's glyph): its pieces wrap
     // whole at a large font instead of squeezing. A live row keeps its single line.
     StatusFlow(wrap = offline && live != null) {
@@ -893,7 +897,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
                 handed -> StatusDot(t.faint, size = 6.dp, modifier = Modifier.flexFloor(0.dp))
                 else -> StatusDot(color, size = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
             }
-            val wordStyle = if (shownStatus == "waiting" && !handed && was == null) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
+            val wordStyle = if ((shownStatus == "waiting" || turnError) && !handed && was == null) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = wordColor)); append(word); pop()
@@ -922,7 +926,7 @@ private fun StatusLine(entry: SidebarEntry, now: Long, updatedAt: Long, offline:
             }
             // W39: on the phone the word is `muted` at rest (7.2:1) and a waiting row's word is 600.
             val wordColor = if (phone && !failed && shownStatus != "waiting") t.muted else color
-            val wordStyle = if (phone && shownStatus == "waiting") style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
+            val wordStyle = if (turnError || (phone && shownStatus == "waiting")) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)) else style
             // Flex floors: the dot and the ping shrink to 0, the spinner to its two 1.5dp borders.
             when {
                 failed -> SmallIcon(TetherIcons.TriangleAlert, color, 12.dp)
