@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.SessionModelOption
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -227,6 +228,34 @@ class WorktreeIsolationTest {
         assertEquals("This project declares 1 script you can run in the session.", note(false, 1))
         assertEquals("This project declares 2 scripts you can run in the session.", note(false, 2))
         assertEquals("This project declares 1500 scripts you can run in the session.", note(false, 1500))
+    }
+
+    /** The shipped tables are empty until they are filled, so the test brings its own two entries. */
+    @Test
+    fun theWorktreeWordsFollowTheLanguage() {
+        fun note(n: Int) = WorktreeCopy.setupNote(
+            WorktreeSourceInfo(isRepo = true, configPresent = true, hasSetup = n == 0, declaredScripts = List(n) { WorktreeDeclaredScript("s$it", "script", null) }),
+        )
+        I18n.use(
+            I18n.PT_BR,
+            {
+                text("That folder", "Essa pasta")
+                text("{folder} is not a Git repository, so it cannot host an isolated session.", "{folder} não é um repositório Git.")
+                plural(
+                    "This project declares {n} script you can run in the session.",
+                    "This project declares {n} scripts you can run in the session.",
+                    "{n} script declarado.",
+                    "{n} scripts declarados.",
+                )
+            },
+        ) {
+            assertEquals("Essa pasta não é um repositório Git.", WorktreeCopy.notARepo(""))
+            assertEquals("1 script declarado.", note(1))
+            assertEquals("2 scripts declarados.", note(2))
+            assertEquals("1500 scripts declarados.", note(1500))
+        }
+        assertEquals("That folder is not a Git repository, so it cannot host an isolated session.", WorktreeCopy.notARepo(""))
+        assertEquals("This project declares 2 scripts you can run in the session.", note(2))
     }
 
     /**

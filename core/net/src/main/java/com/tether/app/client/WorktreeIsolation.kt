@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.helpers.DraftForm
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -198,13 +199,24 @@ object WorktreeCopy {
 
     /**
      * The setup / scripts note, or null when the web draws none (no committed config, or one with
-     * neither setup nor scripts). Verbatim, the web's sentence assembly included.
+     * neither setup nor scripts). The web's sentences, verbatim in English.
      */
     fun setupNote(source: WorktreeSourceInfo): String? {
         if (!source.configPresent || (!source.hasSetup && source.declaredScripts.isEmpty())) return null
         val n = source.declaredScripts.size
-        val lead = if (source.hasSetup) "Runs this project's setup before the first turn" else "This project declares"
-        val scripts = if (n > 0) "${if (source.hasSetup) "; " else " "}$n script${if (n == 1) "" else "s"} you can run in the session" else ""
-        return "$lead$scripts."
+        // Whole sentences, so each language orders its own words. n == 0 implies setup (the return above).
+        return when {
+            n == 0 -> tr("Runs this project's setup before the first turn.")
+            source.hasSetup -> trn(
+                n,
+                "Runs this project's setup before the first turn; {n} script you can run in the session.",
+                "Runs this project's setup before the first turn; {n} scripts you can run in the session.",
+            )
+            else -> trn(
+                n,
+                "This project declares {n} script you can run in the session.",
+                "This project declares {n} scripts you can run in the session.",
+            )
+        }
     }
 }
