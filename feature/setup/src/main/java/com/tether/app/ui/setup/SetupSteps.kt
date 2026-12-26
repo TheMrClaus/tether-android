@@ -398,6 +398,30 @@ internal fun StepHarnesses(model: SetupWizardModel, state: com.tether.app.client
     }
 }
 
+/** The state mark of a harness row; the screen compares the state, never [text]. */
+internal enum class EngineFlag {
+    None, Bundled, Detected, Manual, NotFound, Scanning;
+
+    val text: String
+        get() = when (this) {
+            None -> ""
+            Bundled -> "BUNDLED"
+            Detected -> "DETECTED"
+            Manual -> "MANUAL"
+            NotFound -> "NOT FOUND"
+            Scanning -> "SCANNING"
+        }
+}
+
+internal fun engineFlag(useBundled: Boolean, selected: Boolean, det: EngineDetection?, located: String): EngineFlag = when {
+    useBundled -> if (selected) EngineFlag.Bundled else EngineFlag.None
+    // A "bundled" detection found no host install, only Tether's own copy.
+    det?.found == true -> if (det.source == "bundled") EngineFlag.Bundled else EngineFlag.Detected
+    located.isNotEmpty() -> EngineFlag.Manual
+    det != null -> EngineFlag.NotFound
+    else -> EngineFlag.Scanning
+}
+
 @Composable
 private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean) {
     val t = LocalTetherTokens.current
@@ -412,17 +436,7 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
     // A detection whose source is "bundled" found no HOST install but Tether's own npm-installed copy
     // runs with zero configuration (issue #23): flagged honestly as BUNDLED, never DETECTED.
     val bundledFallback = det?.found == true && det.source == "bundled"
-    val flag = if (model.useBundled) {
-        if (selected) "BUNDLED" else ""
-    } else if (det?.found == true) {
-        if (bundledFallback) "BUNDLED" else "DETECTED"
-    } else if (located.isNotEmpty()) {
-        "MANUAL"
-    } else if (det != null) {
-        "NOT FOUND"
-    } else {
-        "SCANNING"
-    }
+    val flag = engineFlag(model.useBundled, selected, det, located)
     val detail: CharSequence = when {
         model.useBundled -> "Runs the version Tether ships."
         bundledFallback -> "No host install found — runs Tether’s bundled v${det?.version ?: "?"}."
@@ -462,14 +476,14 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
                 SetupText(label, 14f, color = t.white, weight = 650, lineHeight = 1.4f)
                 SetupText(detail, 12f, color = t.faint, lineHeight = 1.5f, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (flag.isNotEmpty()) {
+            if (flag != EngineFlag.None) {
                 val tone = when {
                     det?.found == true && !model.useBundled -> t.running
-                    flag == "NOT FOUND" -> t.warning
+                    flag == EngineFlag.NotFound -> t.warning
                     else -> t.muted
                 }
                 SetupText(
-                    flag,
+                    flag.text,
                     11f,
                     Modifier.background(t.mineral, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
                     color = tone,

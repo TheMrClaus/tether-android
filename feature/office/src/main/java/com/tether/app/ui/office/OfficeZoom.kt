@@ -39,14 +39,14 @@ internal fun OfficeZoomGroup(zoom: Int, fixedView: Boolean, onZoom: (Int) -> Uni
     val c = officeZoomControls(zoom, fixedView)
     fun step(action: String) { val next = officeZoomStep(zoom, action, fixedView); if (next != zoom) onZoom(next) }
     Row(modifier.testTag(OfficeTags.ZoomGroup).semantics { contentDescription = "Zoom" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ZoomButton("−", "Zoom out", c.outDisabled, false) { step("out") }
-        ZoomButton("+", "Zoom in", c.inDisabled, false) { step("in") }
-        ZoomButton("Fit", "Fit", c.fitDisabled, c.fitPressed, pressable = true) { step("fit") }
+        ZoomButton("−", "Zoom out", "Zoom out", c.outDisabled, false) { step("out") }
+        ZoomButton("+", "Zoom in", "Zoom in", c.inDisabled, false) { step("in") }
+        ZoomButton("Fit", "Fit", "Fit", c.fitDisabled, c.fitPressed, pressable = true) { step("fit") }
     }
 }
 
 @Composable
-private fun ZoomButton(glyph: String, name: String, disabled: Boolean, pressed: Boolean, pressable: Boolean = false, onClick: () -> Unit) {
+internal fun ZoomButton(glyph: String, id: String, name: String, disabled: Boolean, pressed: Boolean, pressable: Boolean = false, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(t.radiusMd)
@@ -57,7 +57,7 @@ private fun ZoomButton(glyph: String, name: String, disabled: Boolean, pressed: 
             // aria-disabled: still reachable, announced disabled, no action.
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { if (!disabled) onClick() }
             .clearAndSetSemantics {
-                contentDescription = name; role = Role.Button; testTag = "office-zoom-$name"
+                contentDescription = name; role = Role.Button; testTag = "office-zoom-$id"
                 if (disabled) disabled()
                 if (pressable) toggleableState = if (pressed) ToggleableState.On else ToggleableState.Off
             },
