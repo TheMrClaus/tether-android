@@ -156,6 +156,12 @@ data class ClaudeResetGrantsReading(
     val throttledByGuard: Boolean,
 )
 
+/**
+ * A Claude entry's `signIn` (tether lib/claude-signin-expiry.ts `ClaudeSignInEnd`, epoch ms): the sign-in may end
+ * from [endsFrom], is over by [endsBy], and [ended] says it is over now. Absent from an older server.
+ */
+data class ClaudeSignIn(val endsFrom: Double, val endsBy: Double, val ended: Boolean)
+
 /** One account card (`AccountUsageEntry`, Codex's `CodexUsageEntry`). [id] and [label] are raw server text (bounded). */
 data class AccountUsage(
     val id: String,
@@ -176,6 +182,8 @@ data class AccountUsage(
     val readingId: String? = null,
     /** v191 (GH #346): until when the account's 429 cooldown holds (epoch ms), carried from a frame as the web's merge does; null = none. */
     val cooldownUntil: Double? = null,
+    /** When a Claude account's sign-in ends; null = the server says nothing. */
+    val signIn: ClaudeSignIn? = null,
 )
 
 /** `DeepSeekBalanceLine`: decimal strings as sent (raw server text, bounded). */
@@ -540,6 +548,17 @@ object UsageJson {
             },
             resetCredits = (o["resetCredits"] as? JsonObject)?.let(::resetCredits),
             readingId = text(o["readingId"], MAX_TEXT),
+            signIn = signIn(o["signIn"]),
+        )
+    }
+
+    /** `signIn`: both dates must be finite numbers, else there is nothing to say. */
+    private fun signIn(element: JsonElement?): ClaudeSignIn? {
+        val o = element as? JsonObject ?: return null
+        return ClaudeSignIn(
+            endsFrom = finite(o["endsFrom"]) ?: return null,
+            endsBy = finite(o["endsBy"]) ?: return null,
+            ended = truthy(o["ended"]),
         )
     }
 

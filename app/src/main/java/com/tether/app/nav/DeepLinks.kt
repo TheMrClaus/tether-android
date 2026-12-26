@@ -16,6 +16,9 @@ sealed interface Destination {
     /** Open the app on whatever it shows now: a notification tap, or the web's `/`, `/usage`, … */
     data object Home : Destination
 
+    /** Settings at Accounts & limits (the web's `/?panel=accounts`). Only a sign-in notice's tap names it. */
+    data object Accounts : Destination
+
     /** One session, opened like a pick in the sidebar: the web's `/?session=<id>`. */
     data class Session(val id: String) : Destination
 }

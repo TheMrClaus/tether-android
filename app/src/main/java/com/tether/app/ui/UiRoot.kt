@@ -95,6 +95,10 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
                 focusManager.clearFocus(force = true)
                 vm.openSession(effect.sessionId)
             }
+            NavEffect.OpenAccounts -> {
+                focusManager.clearFocus(force = true)
+                vm.openAccountsFromLink()
+            }
             is NavEffect.Notice -> vm.reportLocalError(effect.text)
             null -> Unit
         }

@@ -25,6 +25,9 @@ enum class PushKind(val wire: String) {
     /** A rate limit asks whether to resume when it resets (`resume_choice`). */
     ResumeChoice("resume_choice"),
 
+    /** A Claude account's sign-in is ending or has ended (`claude_signin`). About no session; a tap opens Accounts & limits. */
+    ClaudeSignIn("claude_signin"),
+
     Other("");
 
     companion object {
@@ -79,7 +82,8 @@ sealed interface PushMessage {
  *    back to one shared tag) rather than used as is.
  * 4. `data.url` is not read. The server keeps it id-free (`/`, the FCM privacy
  *    floor), so a session named there could only come from someone else. A tap
- *    just opens the app (T4.4 routes it to nav/DeepLinkIntents as Home). A tap
+ *    just opens the app (T4.4 routes it to nav/DeepLinkIntents as Home, or, by
+ *    kind alone, to Accounts & limits for [PushKind.ClaudeSignIn]). A tap
  *    may only name a session once it has a verified sender; [sessionIdFromUrl]
  *    is kept, unwired, for that, and [SessionIds] is the id rule every link uses.
  */

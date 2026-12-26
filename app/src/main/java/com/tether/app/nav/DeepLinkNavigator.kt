@@ -23,6 +23,9 @@ sealed interface NavEffect {
     /** Open this session (select it, as a sidebar pick does). */
     data class Open(val sessionId: String) : NavEffect
 
+    /** Show Accounts & limits. Signed out, the request waits in the view model until the shell shows. */
+    data object OpenAccounts : NavEffect
+
     /** Tell the user, in the app's toast, why the link went nowhere. */
     data class Notice(val text: String) : NavEffect
 }
@@ -61,6 +64,8 @@ class DeepLinkNavigator {
                 // Opening the app is all a Home link does. A waiting session link stays waiting,
                 // as the web's notification click with url "/" leaves pendingSessionId alone.
                 Destination.Home -> return null
+                // No session: nothing to wait for, and a waiting session link stays waiting.
+                Destination.Accounts -> return NavEffect.OpenAccounts
                 is Destination.Session -> {
                     pending = Pending(destination.id, link.origin ?: context.origin)
                     return step(context)

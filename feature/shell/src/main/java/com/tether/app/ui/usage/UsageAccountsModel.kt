@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tether.app.client.AntigravityUsage
+import com.tether.app.client.ClaudeSignIn
 import com.tether.app.client.AccountWindows
 import com.tether.app.client.AccountUsage
 import com.tether.app.client.AccountUsageFrames
@@ -51,6 +52,30 @@ object UsageAccountsModel {
         if (days < 7) return "${days}d ago"
         return UsageFormat.monthDay(at, env)
     }
+
+    /** How urgent a sign-in's end is: [Soon] from 7 days before the earlier date, [Ended] once it is over. */
+    enum class SignInTone { Calm, Soon, Ended }
+
+    data class SignInNotice(val text: String, val tone: SignInTone)
+
+    /** The card's sign-in line, counted to `endsFrom` (the earlier of the two end dates); null = the server says nothing. */
+    fun signInNotice(signIn: ClaudeSignIn?, now: Double, env: UsageEnv): SignInNotice? {
+        if (signIn == null) return null
+        if (signIn.ended || now >= signIn.endsBy) return SignInNotice("Sign-in ended. Sign in again to use this account.", SignInTone.Ended)
+        val from = UsageFormat.monthDay(signIn.endsFrom, env)
+        if (now >= signIn.endsFrom) {
+            return SignInNotice("Sign-in may end any day now (since $from, by ${UsageFormat.monthDay(signIn.endsBy, env)}).", SignInTone.Soon)
+        }
+        // Rounded up, so "7 days" is the server's 7-day notice (lib/claude-signin-expiry.ts `signInBand`).
+        val days = ceil((signIn.endsFrom - now) / DAY_MS).toLong()
+        return SignInNotice(
+            "Sign-in may end in $days ${if (days == 1L) "day" else "days"}, from $from.",
+            if (days <= SIGN_IN_SOON_DAYS) SignInTone.Soon else SignInTone.Calm,
+        )
+    }
+
+    private const val DAY_MS = 86_400_000.0
+    private const val SIGN_IN_SOON_DAYS = 7L
 
     /** `durationLabel`: a window with no named meter, by its duration ("1 day", "12 hour", "90 min"). */
     fun durationLabel(minutes: Double): String = when {

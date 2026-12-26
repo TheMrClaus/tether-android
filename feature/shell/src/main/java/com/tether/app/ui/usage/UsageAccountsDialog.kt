@@ -132,6 +132,7 @@ internal object AccountsTags {
     const val Chips = "usage-accounts-chips"
     fun chip(key: String) = "usage-accounts-chip-$key"
     fun badge(id: String) = "usage-account-badge-$id"
+    fun signIn(id: String) = "usage-account-signin-$id"
     fun card(id: String) = "usage-account-$id"
     fun update(id: String) = "usage-account-update-$id"
     fun useGrant(grantId: String) = "claude-reset-grant-use-$grantId"
@@ -674,6 +675,7 @@ private fun AccountCard(
                 }
             }
         }
+        UsageAccountsModel.signInNotice(entry.signIn, env.now().toDouble(), env)?.let { SignInLine(entry.id, it) }
         if (rows.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 rows.forEach { (rowLabel, window) -> WindowRow(rowLabel, window, env) }
@@ -740,6 +742,26 @@ private fun AntigravityCard(entry: AntigravityUsage, generatedAt: Double, onRefr
 @Composable
 private fun Note(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(text, color = color, style = cssText(LocalTetherTypography.current.ui, 0.75f, 400, lineHeight = 1.6f), modifier = modifier)
+}
+
+/** When the account's sign-in ends: the words carry it; the icon and the colour only add to them. */
+@Composable
+private fun SignInLine(id: String, notice: UsageAccountsModel.SignInNotice) {
+    val t = LocalTetherTokens.current
+    val color = when (notice.tone) {
+        UsageAccountsModel.SignInTone.Calm -> t.muted
+        UsageAccountsModel.SignInTone.Soon -> t.warning
+        UsageAccountsModel.SignInTone.Ended -> t.danger
+    }
+    Row(
+        Modifier.semantics(mergeDescendants = true) {}.testTag(AccountsTags.signIn(id)),
+        horizontalArrangement = Arrangement.spacedBy(6.4.dp),
+    ) {
+        if (notice.tone != UsageAccountsModel.SignInTone.Calm) {
+            Icon(TetherIcons.ShieldAlert, contentDescription = null, tint = color, modifier = Modifier.padding(top = 2.4.dp).size(12.dp))
+        }
+        Note(notice.text, color, Modifier.weight(1f))
+    }
 }
 
 /** `.badge` (usage-limits.module.css): the "89% 5h" chip, wait colours, danger once critical. */

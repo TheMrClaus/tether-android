@@ -15,7 +15,7 @@ data class PushOpen(val kind: PushKind)
 /**
  * The notification tap → app route (T12.1). Since T4.4 the UI does not call
  * this directly: nav/DeepLinkIntents does, and routes every tap to the app's
- * current screen (Destination.Home) through the one navigator.
+ * current screen (Destination.Home; Accounts for a sign-in notice) through the one navigator.
  *
  * Two intents reach [MainActivity] from a notification:
  * - [ACTION_OPEN]: built by [intentFor] for notifications the app posts. It is

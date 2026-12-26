@@ -275,6 +275,57 @@ class UsageAntigravityTabletScreenshotTest(private val skin: TetherSkin) {
     }
 }
 
+/** A Claude account's card with each state of its sign-in line. */
+private fun ComposeContentTestRule.snapSignIn(state: UsageClaudeSignInFixtures.State, skin: TetherSkin, size: ScreenSize, suffix: String = "") {
+    mainClock.autoAdvance = false
+    setContent {
+        TetherTheme(choiceFor(skin), VisualStyle.LiquidGlass) {
+            CompositionLocalProvider(LocalReducedMotion provides true, LocalUsageEnv provides UsageFixtures.env) {
+                val scope = rememberCoroutineScope()
+                val source = remember { FakeUsageSource() }
+                val usage = remember {
+                    UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(UsageClaudeSignInFixtures.accounts(state)) }
+                }
+                UsageAccountsContent(usage, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:claude:work", accountDetail = true)
+            }
+        }
+    }
+    settle()
+    onRoot().captureRoboImage(goldenPath("runtime-desk-limits-signin-${state.id}$suffix", skin, size), roborazziOptions = exact())
+}
+
+private fun signInShots(states: List<UsageClaudeSignInFixtures.State>): List<Array<Any>> =
+    states.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class UsageSignInPhoneScreenshotTest(private val state: UsageClaudeSignInFixtures.State, private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapSignIn(state, skin, ScreenSize.Phone)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = signInShots(UsageClaudeSignInFixtures.State.entries)
+    }
+}
+
+/** The longest sign-in line wraps at 1.3x. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi", fontScale = 1.3f)
+class UsageSignInFontScaleScreenshotTest(private val state: UsageClaudeSignInFixtures.State, private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapSignIn(state, skin, ScreenSize.Phone, suffix = "-font-1.3x")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = signInShots(listOf(UsageClaudeSignInFixtures.State.AnyDay))
+    }
+}
+
 /** PLAN §4: 1.3× font scale does not break the page, the dialog or a confirmation. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi", fontScale = 1.3f)

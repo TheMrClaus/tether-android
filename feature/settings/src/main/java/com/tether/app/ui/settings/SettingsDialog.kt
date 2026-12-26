@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
@@ -178,6 +179,8 @@ fun SettingsScreen(
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit = {},
     /** #258: raised by the Overview's "See how to fix it"; see [ServerSettingsBinding.clientIpFocus]. */
     clientIpFocus: Int = 0,
+    /** Raised to move an already open Settings to [initialRoute] (a tapped sign-in notice). */
+    routeRequest: Int = 0,
 ) {
     val serverSettings by client.serverSettings.collectAsStateWithLifecycle()
     val connection by client.connection.collectAsStateWithLifecycle()
@@ -185,6 +188,13 @@ fun SettingsScreen(
     val state = rememberSaveable(saver = SettingsDialogState.Saver) {
         val route = initialRoute ?: if (initialTab == SettingsTab.General) RuntimeDeskRoute.Root else RuntimeDeskRoute.fromLegacyTab(initialTab)
         SettingsDialogState(initialTab, route = route)
+    }
+    var routeApplied by rememberSaveable { mutableIntStateOf(routeRequest) }
+    LaunchedEffect(routeRequest) {
+        if (routeRequest != routeApplied) {
+            routeApplied = routeRequest
+            initialRoute?.let { state.route = it }
+        }
     }
     // ta-9q2: Claude accounts are read for the server signed in to, and only for it.
     val server by client.serverUrl.collectAsStateWithLifecycle()
