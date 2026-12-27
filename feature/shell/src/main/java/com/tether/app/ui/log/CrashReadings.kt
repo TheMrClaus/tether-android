@@ -1,5 +1,7 @@
 package com.tether.app.ui.log
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.crash.CrashRecord
 import com.tether.app.crash.ProcessExit
 import com.tether.app.protocol.i18n.tr
@@ -39,7 +41,7 @@ object CrashReadings {
 
     /** `MMM d, yyyy, hh:mm:ss a`: the app's absolute time with the dialog row's seconds, in the dialog's locale and zone. */
     fun crashTime(ts: Long, locale: Locale = Locale.getDefault(), zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern("MMM d, yyyy, hh:mm:ss a", locale).format(Instant.ofEpochMilli(ts).atZone(zone))
+        dateFormatter(DateKind.DayMonthYearTimeSeconds, "MMM d, yyyy, hh:mm:ss a", locale).format(Instant.ofEpochMilli(ts).atZone(zone))
 
     private fun iso(ts: Long, zone: ZoneId): String =
         DateTimeFormatter.ofPattern(ISO, Locale.ROOT).format(Instant.ofEpochMilli(ts).atZone(zone))

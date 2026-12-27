@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.client.SignInActivityEvent
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
@@ -82,7 +84,7 @@ object SignInActivityCopy {
 
     /** lib/format.ts `absoluteTime`: `MMM d, yyyy, hh:mm a` in the device's locale and zone (as the app's other absolute times). */
     fun absoluteTime(ts: Long, locale: java.util.Locale = java.util.Locale.getDefault(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
-        java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy, hh:mm a", locale).format(java.time.Instant.ofEpochMilli(ts).atZone(zone))
+        dateFormatter(DateKind.DayMonthYearTime, "MMM d, yyyy, hh:mm a", locale).format(java.time.Instant.ofEpochMilli(ts).atZone(zone))
 
     fun refused(e: SignInActivityEvent): Boolean = e.result != "success"
 

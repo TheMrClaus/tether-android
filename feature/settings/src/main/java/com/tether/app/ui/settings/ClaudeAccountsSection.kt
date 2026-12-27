@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import java.util.Locale
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.appendSafe
@@ -303,8 +305,15 @@ internal fun ClaudeAccountsHostContent(
     content(host)
 }
 
-/** `new Date(ranAt).toLocaleTimeString()`. */
-internal fun localTime(at: Long): String = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(at))
+/** `new Date(ranAt).toLocaleTimeString()`. The platform's time style follows the phone's 12/24-hour setting; that stays. */
+internal fun localTime(at: Long): String {
+    val format = if (I18n.current == I18n.PT_BR) {
+        DateFormat.getTimeInstance(DateFormat.MEDIUM, I18n.locale(Locale.getDefault()))
+    } else {
+        DateFormat.getTimeInstance(DateFormat.MEDIUM)
+    }
+    return format.format(Date(at))
+}
 
 /** The section over [view] (the reads) and [c] (the changes' state). */
 @Composable

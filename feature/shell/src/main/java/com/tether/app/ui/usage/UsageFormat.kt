@@ -1,5 +1,7 @@
 package com.tether.app.ui.usage
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.Format
@@ -8,7 +10,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The plural form to take for a JS number: its own value when it is a small whole number, else the "other" form. */
@@ -53,22 +54,22 @@ object UsageFormat {
     fun js(n: Double): String = numberToString(n)
 
     /** `toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })` → "09:05 AM". */
-    fun clock(ms: Double, env: UsageEnv): String = pattern("hh:mm a", ms, env)
+    fun clock(ms: Double, env: UsageEnv): String = pattern(DateKind.Time, "hh:mm a", ms, env)
 
     /** `toLocaleTimeString()` → "9:05:12 AM". */
-    fun longClock(ms: Double, env: UsageEnv): String = pattern("h:mm:ss a", ms, env)
+    fun longClock(ms: Double, env: UsageEnv): String = pattern(DateKind.TimeSeconds, "h:mm:ss a", ms, env)
 
     /** `toLocaleString()` → "10/3/2026, 9:05:12 AM". */
-    fun dateTime(ms: Double, env: UsageEnv): String = pattern("M/d/yyyy, h:mm:ss a", ms, env)
+    fun dateTime(ms: Double, env: UsageEnv): String = pattern(DateKind.NumericDateTimeSeconds, "M/d/yyyy, h:mm:ss a", ms, env)
 
     /** `toLocaleDateString(undefined, { month: "short", day: "numeric" })` → "Sep 24". */
-    fun monthDay(ms: Double, env: UsageEnv): String = pattern("MMM d", ms, env)
+    fun monthDay(ms: Double, env: UsageEnv): String = pattern(DateKind.DayMonth, "MMM d", ms, env)
 
     /** claude-reset-grant-dialog.tsx `when()`: "Thu, Sep 24, 9:05 AM". */
-    fun weekdayDateTime(ms: Double, env: UsageEnv): String = pattern("EEE, MMM d, h:mm a", ms, env)
+    fun weekdayDateTime(ms: Double, env: UsageEnv): String = pattern(DateKind.WeekdayDayMonthTime, "EEE, MMM d, h:mm a", ms, env)
 
-    private fun pattern(p: String, ms: Double, env: UsageEnv): String =
-        if (!ms.isFinite()) tr("Invalid Date") else DateTimeFormatter.ofPattern(p, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
+    private fun pattern(kind: DateKind, english: String, ms: Double, env: UsageEnv): String =
+        if (!ms.isFinite()) tr("Invalid Date") else dateFormatter(kind, english, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
 
     private fun safe(n: Double) = if (n.isFinite()) n else 0.0
 

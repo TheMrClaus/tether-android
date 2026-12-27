@@ -1,5 +1,6 @@
 package com.tether.app.ui.usage
 
+import com.tether.app.protocol.i18n.axisDay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1187,7 +1188,7 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
                     val every = kotlin.math.ceil(n / 8.0).toInt().coerceAtLeast(1)
                     points.forEachIndexed { i, p ->
                         if (i % every == 0 || i == n - 1) {
-                            val label = measurer.measure(p.day.drop(5), axis)
+                            val label = measurer.measure(axisDay(p.day), axis)
                             drawText(label, topLeft = Offset(x(i) - label.size.width / 2f, (h - 8f) * s - label.firstBaseline))
                         }
                     }

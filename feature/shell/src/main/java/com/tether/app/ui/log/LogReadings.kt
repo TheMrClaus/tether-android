@@ -1,5 +1,7 @@
 package com.tether.app.ui.log
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.client.LabelText
 
 import androidx.compose.runtime.Stable
@@ -19,7 +21,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.max
@@ -133,7 +134,7 @@ object LogReadings {
      * form "09:05:03 AM" — the same fixed pattern the lib/format.ts port uses for its clock time.
      */
     fun clockTime(ts: Long, locale: Locale = Locale.getDefault(), zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern("hh:mm:ss a", locale).format(Instant.ofEpochMilli(ts).atZone(zone))
+        dateFormatter(DateKind.TimeSeconds, "hh:mm:ss a", locale).format(Instant.ofEpochMilli(ts).atZone(zone))
 
     /** `nameBySid`: sid → session name. */
     fun namesById(sessions: List<AgentSession>): Map<String, String> = sessions.associate { it.id to LabelText.label(it.name) }

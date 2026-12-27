@@ -1,5 +1,7 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -436,7 +438,8 @@ internal fun rateResetLine(reset: String?, windowMins: Long?): String {
 
 /** `Intl.DateTimeFormat("en", {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"UTC", timeZoneName:"short"})`. */
 internal fun formatUtc(ms: Long): String {
-    val fmt = java.text.SimpleDateFormat("MMM d, hh:mm a 'UTC'", I18n.locale(java.util.Locale.ENGLISH))
+    val pattern = portugueseDatePattern(DateKind.DayMonthTime)?.let { "$it 'UTC'" } ?: "MMM d, hh:mm a 'UTC'"
+    val fmt = java.text.SimpleDateFormat(pattern, I18n.locale(java.util.Locale.ENGLISH))
     fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
     return fmt.format(java.util.Date(ms))
 }

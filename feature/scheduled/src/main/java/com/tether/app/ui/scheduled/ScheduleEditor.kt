@@ -1,5 +1,7 @@
 package com.tether.app.ui.scheduled
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -79,7 +81,6 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.client.ScheduledAction
-import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentPanel
@@ -110,7 +111,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Stable hooks for the editor's behaviour tests and goldens. */
@@ -826,7 +826,7 @@ internal fun runAtDisplay(value: String): String {
     val m = Regex("^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$").matchEntire(value) ?: return value
     val (y, mo, d, h, mi) = m.destructured
     return runCatching {
-        LocalDateTime.of(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt()).format(DateTimeFormatter.ofPattern("MM/dd/yyyy, hh:mm a", I18n.locale(Locale.US)))
+        LocalDateTime.of(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt()).format(dateFormatter(DateKind.NumericDateTime, "MM/dd/yyyy, hh:mm a", Locale.US))
     }.getOrDefault(value)
 }
 

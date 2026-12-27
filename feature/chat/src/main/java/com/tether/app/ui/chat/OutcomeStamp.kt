@@ -1,5 +1,7 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.protocol.i18n.I18n
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
@@ -35,7 +37,9 @@ internal fun messageStamp(
     val today = Instant.ofEpochMilli(nowMs).atZone(zone)
     if (date.toLocalDate() == today.toLocalDate()) return clock
     val skeleton = if (date.year == today.year) "MMMd" else "yMMMd"
-    return "${DateTimeFormatter.ofPattern(datePattern(locale, skeleton), locale).format(date)}, $clock"
+    val kind = if (date.year == today.year) DateKind.DayMonth else DateKind.DayMonthYear
+    val pattern = portugueseDatePattern(kind) ?: datePattern(locale, skeleton)
+    return "${DateTimeFormatter.ofPattern(pattern, I18n.locale(locale)).format(date)}, $clock"
 }
 
 /** The clock and locale a stamp reads; the screenshot harness pins both next to the zone. */

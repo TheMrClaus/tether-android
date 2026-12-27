@@ -1,5 +1,8 @@
 package com.tether.app.ui.chat
 
+import java.time.format.DateTimeFormatter
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -180,6 +183,7 @@ internal val LocalForkLineage = staticCompositionLocalOf<ForkLineage?> { null }
 /** forkTimeLabel (fork-actions.ts): "Dec 7, 13:59" in local time. */
 internal fun forkTimeLabel(at: Long, zone: ZoneId = ZoneId.systemDefault()): String {
     val date = Instant.ofEpochMilli(at).atZone(zone)
+    portugueseDatePattern(DateKind.DayMonthTime)?.let { return DateTimeFormatter.ofPattern(it, I18n.locale(Locale.US)).format(date) }
     val month = date.month.getDisplayName(DateTextStyle.SHORT, I18n.locale(Locale.US))
     return "%s %d, %02d:%02d".format(Locale.US, month, date.dayOfMonth, date.hour, date.minute)
 }

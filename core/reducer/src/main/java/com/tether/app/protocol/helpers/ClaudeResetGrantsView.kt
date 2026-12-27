@@ -1,10 +1,11 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
-import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
@@ -15,7 +16,6 @@ import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
 import com.tether.app.protocol.tree.js
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.max
@@ -251,7 +251,7 @@ object ClaudeResetGrantsView {
         // day: "numeric", hour: "numeric", minute: "2-digit" }) → en-US "Thu, Sep 24, 9:05 AM".
         val weekly = if (weeklyAt != null) {
             val date = jsDate(weeklyAt, zone)
-            val text = if (date == null) "Invalid Date" else DateTimeFormatter.ofPattern("EEE, MMM d, h:mm a", I18n.locale(locale)).format(date)
+            val text = if (date == null) "Invalid Date" else dateFormatter(DateKind.WeekdayDayMonthTime, "EEE, MMM d, h:mm a", locale).format(date)
             tr(" Your weekly reset day stays {date}.", "date" to text)
         } else {
             ""

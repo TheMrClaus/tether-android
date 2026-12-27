@@ -1,5 +1,7 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -182,6 +184,12 @@ internal fun limitClockTime(
     val shown = if (zone == java.time.ZoneOffset.UTC) ZoneId.of("UTC") else zone
     val at = Instant.ofEpochMilli(epochMs).atZone(shown)
     val daysAway = java.time.temporal.ChronoUnit.DAYS.between(Instant.ofEpochMilli(nowMs).atZone(shown).toLocalDate(), at.toLocalDate())
+    val kind = when {
+        daysAway <= 0L -> DateKind.TimeZoneName
+        daysAway < 7L -> DateKind.WeekdayTimeZoneName
+        else -> DateKind.WeekdayDayMonthTimeZoneName
+    }
+    portugueseDatePattern(kind)?.let { return DateTimeFormatter.ofPattern(it, I18n.locale(locale)).format(at).replace('\u202F', ' ') }
     val day = when {
         daysAway <= 0L -> ""
         daysAway < 7L -> "EEE, "

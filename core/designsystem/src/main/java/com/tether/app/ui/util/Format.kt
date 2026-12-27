@@ -1,5 +1,7 @@
 package com.tether.app.ui.util
 
+import com.tether.app.protocol.i18n.datePattern
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.protocol.helpers.SpinnerWords
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
@@ -48,7 +50,7 @@ fun relativeTime(timestamp: Long, now: Long): String {
     if (hours < 24) return tr("{hours}h", "hours" to hours)
     val days = hours / 24
     if (days < 7) return tr("{days}d", "days" to days)
-    return SimpleDateFormat("MMM d", I18n.locale(Locale.getDefault())).format(Date(timestamp))
+    return SimpleDateFormat(datePattern(DateKind.DayMonth, "MMM d"), I18n.locale(Locale.getDefault())).format(Date(timestamp))
 }
 
 /** Compact elapsed label: "42s", "3m 7s", then a clock past an hour. */

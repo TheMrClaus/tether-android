@@ -1,5 +1,8 @@
 package com.tether.app.ui.scheduled
 
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.OrNull
 import com.tether.app.client.ProviderCatalogEntry
@@ -307,7 +310,10 @@ object ScheduledRules {
      */
     fun exactTime(timestamp: Long?, zone: ZoneId, locale: Locale = Locale.getDefault()): String? {
         if (timestamp == null || timestamp == 0L) return null
-        val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).withZone(zone)
+        val formatter = (
+            portugueseDatePattern(DateKind.DayMonthYearTime)?.let { DateTimeFormatter.ofPattern(it, I18n.locale(locale)) }
+                ?: DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+            ).withZone(zone)
         return formatter.format(Instant.ofEpochMilli(timestamp)).replace('\u202F', ' ').replace('\u00A0', ' ')
     }
 

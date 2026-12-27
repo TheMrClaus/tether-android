@@ -1,5 +1,8 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -331,6 +334,6 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
 
 /** `new Date(ms).toLocaleString()` analogue: the device locale's ICU skeleton `yMdjms` (en-US reads "12/18/2026, 10:00:20 AM"). */
 internal fun measuredAt(ms: Long, locale: java.util.Locale = java.util.Locale.getDefault(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
-    val pattern = runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, "yMdjms") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "M/d/yyyy, h:mm:ss a"
-    return java.text.SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(java.util.Date(ms))
+    val pattern = portugueseDatePattern(DateKind.NumericDateTimeSeconds) ?: runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, "yMdjms") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "M/d/yyyy, h:mm:ss a"
+    return java.text.SimpleDateFormat(pattern, I18n.locale(locale)).apply { timeZone = zone }.format(java.util.Date(ms))
 }

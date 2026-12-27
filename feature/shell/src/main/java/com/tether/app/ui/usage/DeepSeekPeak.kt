@@ -1,5 +1,8 @@
 package com.tether.app.ui.usage
 
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,17 +135,21 @@ private fun tierLabel(tier: String): String = ((DeepseekPeak.DEEPSEEK_RATES[tier
 internal fun localBoundary(ms: Double, now: Long, env: UsageEnv): String {
     val at = Instant.ofEpochMilli(ms.toLong()).atZone(env.zone)
     val today = Instant.ofEpochMilli(now).atZone(env.zone).toLocalDate()
-    val pattern = if (at.toLocalDate() == today) "hh:mm a z" else "EEE hh:mm a z"
-    return DateTimeFormatter.ofPattern(pattern, env.locale).format(at)
+    val formatter = if (at.toLocalDate() == today) {
+        dateFormatter(DateKind.TimeZoneName, "hh:mm a z", env.locale)
+    } else {
+        dateFormatter(DateKind.WeekdayTimeZoneName, "EEE hh:mm a z", env.locale)
+    }
+    return formatter.format(at)
 }
 
 /** The published UTC windows drawn in the viewer's zone for the instant's UTC day ("03:00 AM–06:00 AM, 08:00 AM–12:00 PM CEST"). */
 internal fun localWindows(now: Long, env: UsageEnv): String {
     val day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate()
-    val time = DateTimeFormatter.ofPattern("hh:mm a", env.locale)
+    val time = dateFormatter(DateKind.Time, "hh:mm a", env.locale)
     fun at(hour: Int) = day.atTime(hour, 0).atZone(ZoneOffset.UTC).withZoneSameInstant(env.zone)
     val ranges = DeepseekPeak.PEAK_WINDOWS_UTC.joinToString(", ") { (start, end) -> "${time.format(at(start))}–${time.format(at(end))}" }
-    val zone = DateTimeFormatter.ofPattern("z", env.locale).format(Instant.ofEpochMilli(now).atZone(env.zone))
+    val zone = DateTimeFormatter.ofPattern("z", I18n.locale(env.locale)).format(Instant.ofEpochMilli(now).atZone(env.zone))
     return "$ranges $zone".trim()
 }
 
