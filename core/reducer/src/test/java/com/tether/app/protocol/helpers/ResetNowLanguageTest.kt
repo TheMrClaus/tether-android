@@ -1,6 +1,6 @@
 package com.tether.app.protocol.helpers
 
-import com.tether.app.protocol.JsNum
+import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.i18n.I18n
 import org.junit.Assert.assertEquals
 import org.junit.Test

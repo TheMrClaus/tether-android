@@ -1,7 +1,7 @@
 package com.tether.app.ui.chat
 
-import com.tether.app.protocol.JsCodec
-import com.tether.app.protocol.JsObj
+import com.tether.app.protocol.tree.JsCodec
+import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.i18n.I18n
 import org.junit.Assert.assertEquals
 import org.junit.Test
