@@ -130,6 +130,9 @@ class FileBrowserRecreationTest {
     private fun waitFor(what: String, condition: () -> Boolean) {
         try {
             compose.waitUntil(WAIT_MS) {
+                // A condition that reads no compose node (the chooser, the cache) must still publish state written
+                // off a frame: without this a finished share sat unnoticed until the wait ran out.
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 shadowOf(android.os.Looper.getMainLooper()).idle()
                 condition()
             }
