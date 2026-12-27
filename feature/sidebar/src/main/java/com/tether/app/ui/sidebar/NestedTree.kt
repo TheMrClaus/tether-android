@@ -276,7 +276,7 @@ internal fun PhoneDelegateToggle(count: Int, open: Boolean, onToggle: () -> Unit
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallIcon(TetherIcons.ChevronRight, t.faint, 16.dp, Modifier.padding(end = 2.dp).rotate(rotation))
-            Text("$count delegate${if (count == 1) "" else "s"}", style = css(type.ui, 0.8125f, 500, lineHeight = 1.3846f).ltrWords(), color = t.muted, maxLines = 1)
+            Text(SidebarWords.delegates(count), style = css(type.ui, 0.8125f, 500, lineHeight = 1.3846f).ltrWords(), color = t.muted, maxLines = 1)
         }
     }
 }

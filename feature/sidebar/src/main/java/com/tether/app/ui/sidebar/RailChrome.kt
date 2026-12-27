@@ -204,7 +204,7 @@ private fun RailLegend(
                 color = t.faint,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.semantics { heading(); contentDescription = tr("Workspaces, {openCount} open", "openCount" to openCount) },
+                modifier = Modifier.semantics { heading(); contentDescription = SidebarWords.workspacesOpen(openCount) },
             )
         }
         Box(Modifier.testTag(RailTags.Toggles)) {

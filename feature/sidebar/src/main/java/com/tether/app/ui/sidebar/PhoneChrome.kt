@@ -221,7 +221,7 @@ internal fun PhoneTitleRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { heading(); contentDescription = tr("Workspaces, {workspaceCount} open", "workspaceCount" to workspaceCount) },
+            Modifier.weight(1f).semantics(mergeDescendants = true) { heading(); contentDescription = SidebarWords.workspacesOpen(workspaceCount) },
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(0.4f.rem),
         ) {
@@ -287,7 +287,7 @@ private fun PhoneToolKey(
                 contentDescription = description
                 if (switchState != null) {
                     role = Role.Switch
-                    stateDescription = (if (on) "On. " else "Off. ") + switchState
+                    stateDescription = SidebarWords.switchState(on, switchState)
                 } else {
                     role = Role.Button
                     if (expanded != null) stateDescription = if (expanded) tr("Menu open") else tr("Menu closed")
@@ -431,7 +431,7 @@ private fun PhoneChip(
                 contentDescription = description
                 if (switchState != null) {
                     role = Role.Switch
-                    stateDescription = (if (on) "On. " else "Off. ") + switchState
+                    stateDescription = SidebarWords.switchState(on, switchState)
                 } else {
                     role = Role.Button
                 }

@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.text.codeLabel
 import com.tether.app.ui.text.proseDirection
@@ -104,6 +105,7 @@ import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.protocol.helpers.SessionSidebar as Web
+import com.tether.app.ui.sidebar.SidebarWords
 
 /**
  * T5.3: the cross-harness global search modal — a line-for-line port of components/global-search.tsx
@@ -141,7 +143,7 @@ object GlobalSearchCopy {
 
     fun noMatches(trimmed: String): String = tr("No conversations matched “{trimmed}”.", "trimmed" to trimmed)
 
-    fun conversations(count: Int): String = if (count == 1) "1 conversation" else "$count conversations"
+    fun conversations(count: Int): String = trn(count, "{n} conversation", "{n} conversations")
 }
 
 object GlobalSearchTags {
@@ -651,7 +653,7 @@ private fun Hit(hit: SearchHit, workspaceRoot: String, now: Long, narrow: Boolea
                     append(", ").append(time)
                     append(", ").append(SafeText.line(path))
                     if (snippet.isNotEmpty()) append(", ").append(snippet)
-                    if (hit.matchCount > 1) append(", ${hit.matchCount} matches")
+                    if (hit.matchCount > 1) append(", " + SidebarWords.matches(hit.matchCount))
                 }
             }
             .padding(horizontal = 14.dp, vertical = 18.dp)
@@ -677,7 +679,7 @@ private fun Hit(hit: SearchHit, workspaceRoot: String, now: Long, narrow: Boolea
             Text(
                 buildAnnotatedString {
                     append(snippet)
-                    if (hit.matchCount > 1) withStyle(SpanStyle(color = t.muted)) { append(" · ${hit.matchCount} matches") }
+                    if (hit.matchCount > 1) withStyle(SpanStyle(color = t.muted)) { append(" · " + SidebarWords.matches(hit.matchCount)) }
                 },
                 style = (css(type.ui, 0.8125f, 400, lineHeight = 1.65f)).copy(textDirection = proseDirection),
                 color = t.slate,

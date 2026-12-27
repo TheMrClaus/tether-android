@@ -320,7 +320,7 @@ private fun MenuSeparator() {
 private fun DigestBlockInMenu(turns: Int, snippet: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val head = if (turns > 0) SidebarRowModel.newTurnsText(turns) + " since you left" else null
+    val head = if (turns > 0) SidebarWords.turnsSinceLeft(turns, if (turns > 99) "99+" else turns.toString()) else null
     Column(
         Modifier
             .fillMaxWidth()

@@ -57,6 +57,7 @@ import com.tether.app.ui.theme.JetBrainsMono
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTypography
+import com.tether.app.ui.sidebar.SidebarWords
 
 // ta-895: the New session picker's provider and profile rows. It lists what the web's
 // draft composer offers: the `providers-snapshot` catalog (model-browser.tsx ModelBrowser's "all"
@@ -202,7 +203,7 @@ internal fun newSessionRowState(row: NewSessionRow): String = when {
     row.status == "unavailable" -> tr("Unavailable")
     // r2 (F2): a row the client refuses whatever its status says (duplicated, malformed, unknown).
     !row.creatable -> tr("Not offered")
-    row.status == "ready" -> row.entry?.let { e -> "${e.models.size} ${if (e.models.size == 1) "model" else "models"}" } ?: ""
+    row.status == "ready" -> row.entry?.let { e -> SidebarWords.models(e.models.size) } ?: ""
     else -> tr("Error")
 }
 

@@ -717,7 +717,7 @@ internal fun RowBadgePill(badge: SidebarRowModel.RowBadge, modifier: Modifier = 
 
 /** The badge's words for TalkBack (web SS:428-437): the count carries "since you left" and its raw number. */
 internal fun badgeDescription(badge: SidebarRowModel.RowBadge): String = when (badge) {
-    is SidebarRowModel.RowBadge.Turns -> "${badge.n} new turn${if (badge.n == 1) "" else "s"} since you left"
+    is SidebarRowModel.RowBadge.Turns -> SidebarWords.turnsSinceLeft(badge.n)
     SidebarRowModel.RowBadge.New -> tr("New — changed since you last looked")
     SidebarRowModel.RowBadge.Current -> tr("Current — latest session in this group")
 }
@@ -1018,7 +1018,7 @@ private fun rowDescription(
     if (live != null) com.tether.app.ui.components.FreshnessCopy.sessionLabel(sync, now)?.let { append(", $it") }
     if (!phone) {
         val turns = entry.unseenTurns ?: entry.history?.digest?.takeIf { entry.js["digest"] != null }?.newTurns ?: 0
-        if (turns > 0) append(", $turns new turn${if (turns == 1) "" else "s"} since you left")
+        if (turns > 0) append(SidebarWords.alsoTurnsSinceLeft(turns))
     }
     location?.let { append(", ").append(SafeText.line(it)) }
     // W39: the phone's tile is a single-ink mark: the provider's name is in words here instead.
@@ -1028,7 +1028,7 @@ private fun rowDescription(
     // T5.3: a content-search hit says where it matched. ta-28i: by the label rule, as drawn.
     entry.snippet?.let { LabelText.hint(it) }?.let { snippet ->
         append(tr(", matched: {snippet}", "snippet" to snippet))
-        if (entry.matchCount > 1) append(", ${entry.matchCount} matches")
+        if (entry.matchCount > 1) append(", " + SidebarWords.matches(entry.matchCount))
     }
     // S3a: the badge's words at their place, then the digest's snippet (it left the row's face; the menu's block also shows it).
     if (phone) {
@@ -1057,7 +1057,7 @@ internal fun SnippetLine(snippet: String, matchCount: Int, phone: Boolean) {
         Text(snippet, style = style.copy(textDirection = proseDirection), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (matchCount > 1) {
             // The phone shares the status line's " · " (no spacer before it); the rail keeps its non-breaking form.
-            Text(if (phone) "$META_SEPARATOR$matchCount matches" else "·\u00A0$matchCount matches", style = style.ltrWords(), color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0.8f))
+            Text((if (phone) META_SEPARATOR else "·\u00A0") + SidebarWords.matches(matchCount), style = style.ltrWords(), color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0.8f))
         }
     }
 }

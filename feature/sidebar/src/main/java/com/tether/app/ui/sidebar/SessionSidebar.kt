@@ -743,7 +743,7 @@ private fun BankKey(
                     contentDescription = description
                     if (switch) {
                         role = Role.Switch
-                        stateDescription = (if (on) "On. " else "Off. ") + (stateText ?: "")
+                        stateDescription = SidebarWords.switchState(on, stateText ?: "")
                     } else {
                         role = Role.Button
                         if (expanded != null) stateDescription = if (expanded) tr("Menu open") else tr("Menu closed")
@@ -767,7 +767,7 @@ private fun BankKey(
                 contentDescription = description
                 if (switch) {
                     role = Role.Switch
-                    stateDescription = (if (on) "On. " else "Off. ") + (stateText ?: "")
+                    stateDescription = SidebarWords.switchState(on, stateText ?: "")
                 } else {
                     role = Role.Button
                     if (expanded != null) stateDescription = if (expanded) tr("Menu open") else tr("Menu closed")
@@ -1081,7 +1081,7 @@ private fun OlderRunsRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    (if (both) "· " else "") + "$hiddenRuns background CLI run${if (hiddenRuns == 1) "" else "s"}",
+                    (if (both) "· " else "") + SidebarWords.hiddenRuns(hiddenRuns),
                     style = style, color = t.muted, maxLines = 2, modifier = Modifier.weight(1f),
                 )
                 Text(tr("Show"), style = css(type.ui, 0.875f, 700), color = t.violet, maxLines = 1, softWrap = false)
@@ -1129,12 +1129,7 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
                         append(if (block.collapsed) tr("Collapsed") else tr("Expanded"))
                         if (block.isCurrent) append(tr(", current workspace"))
                         block.activity?.let { a ->
-                            when {
-                                offline && a.waiting > 0 -> append(", ${a.waiting} ${if (a.waiting == 1) "was" else "were"} waiting")
-                                offline && a.active > 0 -> append(", ${a.active} ${if (a.active == 1) "was" else "were"} active")
-                                a.waiting > 0 -> append(", ${a.waiting} waiting")
-                                a.active > 0 -> append(", ${a.active} active")
-                            }
+                            SidebarWords.activity(a.waiting, a.active, offline)?.let { append(it) }
                         }
                     }
                 }
@@ -1174,7 +1169,7 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
                         color = t.faint,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.semantics { contentDescription = "${block.openCount} session${if (block.openCount == 1) "" else "s"}" }.testTag(SidebarTags.workspaceCount(block.workspace)),
+                        modifier = Modifier.semantics { contentDescription = SidebarWords.sessions(block.openCount) }.testTag(SidebarTags.workspaceCount(block.workspace)),
                     )
                 }
                 block.path?.let {
@@ -1248,12 +1243,7 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         if (block.isCurrent) append(tr(", current workspace"))
                         block.activity?.let { a ->
                             // T13.2 r2: from a saved list the counts are what WAS, never "waiting" now.
-                            when {
-                                offline && a.waiting > 0 -> append(", ${a.waiting} ${if (a.waiting == 1) "was" else "were"} waiting")
-                                offline && a.active > 0 -> append(", ${a.active} ${if (a.active == 1) "was" else "were"} active")
-                                a.waiting > 0 -> append(", ${a.waiting} waiting")
-                                a.active > 0 -> append(", ${a.active} active")
-                            }
+                            SidebarWords.activity(a.waiting, a.active, offline)?.let { append(it) }
                         }
                     }
                 }
@@ -1306,7 +1296,7 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                         maxLines = 1,
                         softWrap = false,
                         // The web's visually hidden " sessions", agreeing with its count (web d07c853f: "1 session").
-                        modifier = Modifier.alignByBaseline().semantics { contentDescription = "${block.openCount} session${if (block.openCount == 1) "" else "s"}" }.testTag(SidebarTags.workspaceCount(block.workspace)),
+                        modifier = Modifier.alignByBaseline().semantics { contentDescription = SidebarWords.sessions(block.openCount) }.testTag(SidebarTags.workspaceCount(block.workspace)),
                     )
                 }
                 block.path?.let {
@@ -1524,7 +1514,7 @@ private fun DelegateToggle(count: Int, open: Boolean, compact: Boolean, onToggle
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
         SmallIcon(TetherIcons.ChevronDown, t.faint, 12.dp, Modifier.rotate(if (open) 180f else 0f))
-        Text("$count delegate${if (count == 1) "" else "s"}", style = css(type.ui, 0.72f, 400), color = t.faint)
+        Text(SidebarWords.delegates(count), style = css(type.ui, 0.72f, 400), color = t.faint)
     }
 }
 
