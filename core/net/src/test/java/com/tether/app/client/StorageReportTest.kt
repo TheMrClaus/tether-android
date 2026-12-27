@@ -33,7 +33,9 @@ class StorageReportTest {
         com.tether.app.protocol.i18n.I18n.use("pt-BR") {
             assertEquals("1,5 KB", StorageText.bytes(1536))
             assertEquals("1023 B", StorageText.bytes(1023))
+            assertEquals("4.120 arquivos", StorageText.files(4120))
         }
+        assertEquals("4120 files", StorageText.files(4120))
     }
 
     @Test fun errnoUnavailableAndPlurals() {

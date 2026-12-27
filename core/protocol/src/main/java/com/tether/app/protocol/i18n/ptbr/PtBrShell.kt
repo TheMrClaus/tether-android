@@ -686,6 +686,7 @@ private fun PtTable.ptBrShell2() {
     text("{lead} — it stays {time} (in {duration}).", "{lead} — continua sendo {time} (em {duration}).")
     text("{lead} — it stays {time}.", "{lead} — continua sendo {time}.")
     text("{lead}.", "{lead}.")
+    text("{minutes}min", "{minutes} min")
     text("{min}m ago", "há {min} min")
     text("{miss} input (cache miss), {hit} input (cache hit), {output} output", "{miss} de entrada (falha de cache), {hit} de entrada (acerto de cache), {output} de saída")
     text("{name} is checked out in another worktree ({checkedOutAt}). Git allows a branch in one worktree at a time.", "{name} está em checkout em outro worktree ({checkedOutAt}). O Git só permite uma branch em um worktree por vez.")

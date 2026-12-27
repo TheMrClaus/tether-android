@@ -219,14 +219,16 @@ object DeepseekPeak {
         val d = (ms as? JsNum)?.value
         if (d == null || !d.isFinite() || d <= 0) return ""
         val totalMinutes = floor(d / 60_000)
-        if (totalMinutes < 1) return "<1m"
+        if (totalMinutes < 1) return tr("<1m")
         val days = floor(totalMinutes / (60 * 24))
         val hours = floor((totalMinutes % (60 * 24)) / 60)
         val minutes = totalMinutes % 60
         val n = { d: Double -> com.tether.app.protocol.fold.numberToString(d) }
-        if (days > 0) return "${n(days)}d ${n(hours)}h ${n(minutes)}m"
-        if (hours > 0) return "${n(hours)}h ${n(minutes)}m"
-        return "${n(minutes)}m"
+        val m = tr("{minutes}m", "minutes" to n(minutes))
+        val h = tr("{hours}h", "hours" to n(hours))
+        if (days > 0) return "${tr("{days}d", "days" to n(days))} $h $m"
+        if (hours > 0) return "$h $m"
+        return m
     }
 
     // lib/deepseek-peak.mjs:442

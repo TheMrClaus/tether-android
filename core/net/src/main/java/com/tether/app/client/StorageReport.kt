@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import java.text.NumberFormat
+import java.util.Locale
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
@@ -154,8 +156,14 @@ object StorageText {
     ) }
 
     fun errno(code: String): String = ERRNO[code]?.let { "$it ($code)" } ?: code
-    fun files(n: Long): String = trn(selector(n), "{n} file", "{n} files", "n" to n)
-    fun folders(n: Long): String = trn(selector(n), "{n} folder", "{n} folders", "n" to n)
+    fun files(n: Long): String = trn(selector(n), "{n} file", "{n} files", "n" to count(n))
+    fun folders(n: Long): String = trn(selector(n), "{n} folder", "{n} folders", "n" to count(n))
+
+    /** A whole count as written: bare in English, as the web's ICU `#` groups it in Portuguese (4.120). */
+    private fun count(n: Long): String {
+        val locale = I18n.locale(Locale.US)
+        return if (locale == Locale.US) n.toString() else NumberFormat.getIntegerInstance(locale).format(n)
+    }
 
     /** A count as the plural selector; the text keeps the whole number. */
     private fun selector(n: Long): Int = n.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
