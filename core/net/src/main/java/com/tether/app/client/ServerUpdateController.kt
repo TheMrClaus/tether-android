@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -254,7 +255,7 @@ class ServerUpdateController(
             }
             // 403: the server's own refusal text, in plain words: never a silent no-op.
             is UpdateReply.Refused -> return StartNote(ServerUpdateCopy.refusedSentence(r.text))
-            UpdateReply.SignedOut -> { _state.update { it.copy(signedOut = true) }; return StartNote("Sign in again to update the server.") }
+            UpdateReply.SignedOut -> { _state.update { it.copy(signedOut = true) }; return StartNote(tr("Sign in again to update the server.")) }
             UpdateReply.Unsupported -> return StartNote(ServerUpdateCopy.cantStart("this server has no update route"))
             is UpdateReply.Failed -> return StartNote(ServerUpdateCopy.cantStart("the server did not answer"))
         }
