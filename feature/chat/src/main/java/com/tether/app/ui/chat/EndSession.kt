@@ -150,7 +150,7 @@ object TeardownConfirmCopy {
     val CHANGED: String get() = tr("The checkout has changed since it was approved (new commits, edits or new files).")
     val UNKNOWN: String get() = tr("The checkout may have changed since it was approved: Tether could not check it, so treat it as changed.")
     val NO_TEARDOWN: String get() = tr("This session's teardown will not run.")
-    const val CANCEL = "Cancel"
+    val CANCEL: String get() = tr("Cancel")
     val SKIP: String get() = tr("End without teardown")
     val RUN: String get() = tr("Run teardown and end")
 }
