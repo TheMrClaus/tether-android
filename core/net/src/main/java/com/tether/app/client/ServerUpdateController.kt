@@ -198,7 +198,7 @@ class ServerUpdateController(
         val o = origin() ?: return
         val latest = _state.value.doc?.latestSha
         if (latest == null) {
-            _state.update { it.copy(startNote = ServerUpdateCopy.cantStart("there is no new version to install"), startStale = false) }
+            _state.update { it.copy(startNote = tr("Couldn't start the update: there is no new version to install."), startStale = false) }
             return
         }
         if (inflightStart) return
@@ -242,22 +242,22 @@ class ServerUpdateController(
                     return StartNote(ServerUpdateCopy.STALE_NOTE, stale = true)
                 }
                 return StartNote(when {
-                    a.status == 409 && code == "busy" -> { kick.trySend(Unit); ServerUpdateCopy.cantStart("an update is already running") }
-                    a.status == 409 && code == "disabled" -> ServerUpdateCopy.cantStart("updates are turned off on this server")
-                    a.status == 409 && code == "deploy_unavailable" -> ServerUpdateCopy.cantStart("this server is not running as a service, so it cannot update itself")
-                    a.status == 409 && code == "untagged-install" -> ServerUpdateCopy.cantStart("this install runs code that is not a release, so it cannot be replaced by one")
-                    a.status == 409 && code == "not-ahead" -> { check(); ServerUpdateCopy.cantStart("this install is already up to date") }
-                    a.status == 400 || a.status == 413 -> ServerUpdateCopy.cantStart("the request was not valid")
-                    a.status == 502 -> ServerUpdateCopy.cantStart("the latest version could not be read just now. Try again in a moment")
-                    a.status == 500 -> ServerUpdateCopy.cantStart("the server could not start it")
-                    else -> ServerUpdateCopy.cantStart("the server answered unexpectedly")
+                    a.status == 409 && code == "busy" -> { kick.trySend(Unit); tr("Couldn't start the update: an update is already running.") }
+                    a.status == 409 && code == "disabled" -> tr("Couldn't start the update: updates are turned off on this server.")
+                    a.status == 409 && code == "deploy_unavailable" -> tr("Couldn't start the update: this server is not running as a service, so it cannot update itself.")
+                    a.status == 409 && code == "untagged-install" -> tr("Couldn't start the update: this install runs code that is not a release, so it cannot be replaced by one.")
+                    a.status == 409 && code == "not-ahead" -> { check(); tr("Couldn't start the update: this install is already up to date.") }
+                    a.status == 400 || a.status == 413 -> tr("Couldn't start the update: the request was not valid.")
+                    a.status == 502 -> tr("Couldn't start the update: the latest version could not be read just now. Try again in a moment.")
+                    a.status == 500 -> tr("Couldn't start the update: the server could not start it.")
+                    else -> tr("Couldn't start the update: the server answered unexpectedly.")
                 })
             }
             // 403: the server's own refusal text, in plain words: never a silent no-op.
             is UpdateReply.Refused -> return StartNote(ServerUpdateCopy.refusedSentence(r.text))
             UpdateReply.SignedOut -> { _state.update { it.copy(signedOut = true) }; return StartNote(tr("Sign in again to update the server.")) }
-            UpdateReply.Unsupported -> return StartNote(ServerUpdateCopy.cantStart("this server has no update route"))
-            is UpdateReply.Failed -> return StartNote(ServerUpdateCopy.cantStart("the server did not answer"))
+            UpdateReply.Unsupported -> return StartNote(tr("Couldn't start the update: this server has no update route."))
+            is UpdateReply.Failed -> return StartNote(tr("Couldn't start the update: the server did not answer."))
         }
     }
 

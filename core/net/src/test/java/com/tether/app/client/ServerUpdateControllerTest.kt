@@ -313,6 +313,24 @@ class ServerUpdateControllerTest {
         assertEquals(notes.size, notes.toSet().size)
     }
 
+    @Test fun everyRefusalSentenceIsPinned() = runTest {
+        val head = "Couldn't start the update: "
+        val pins = listOf(
+            ans(409, "disabled") to head + "updates are turned off on this server.",
+            ans(409, "deploy_unavailable") to head + "this server is not running as a service, so it cannot update itself.",
+            ans(409, "busy") to head + "an update is already running.",
+            ans(409, "untagged-install") to head + "this install runs code that is not a release, so it cannot be replaced by one.",
+            ans(409, "not-ahead") to head + "this install is already up to date.",
+            ans(400, "bad_request") to head + "the request was not valid.",
+            ans(502, "check_failed") to head + "the latest version could not be read just now. Try again in a moment.",
+            ans(500, "launch_failed") to head + "the server could not start it.",
+            ans(418) to head + "the server answered unexpectedly.",
+            UpdateReply.Unsupported to head + "this server has no update route.",
+            UpdateReply.Failed(null) to head + "the server did not answer.",
+        )
+        for ((reply, text) in pins) assertEquals(text, startWith(reply).first.state.value.startNote)
+    }
+
     @Test fun aStaleAnswerShowsTheNewTargetAndNothingStarts() = runTest {
         val (c, _) = startWith(ans(409, "stale", sha = "c".repeat(40), ver = "v0.2.8"), checkReply = ok(ServerUpdateFixtures.doc(latest = "v0.2.8")))
         assertEquals("v0.2.8", c.state.value.doc!!.latestVersion)

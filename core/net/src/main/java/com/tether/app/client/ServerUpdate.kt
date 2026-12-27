@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import java.time.Instant
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -144,7 +145,8 @@ object ServerUpdateRules {
             if (now - launched.at < LAUNCH_SILENT_MS) {
                 return UpdateView.Running(0, UpdatePhases.COUNT, "preparing", launched.at, null, null, doc.latestVersion, launched.id)
             }
-            return UpdateView.Failed("Update failed", "The update did not report back. Nothing changed${old?.let { "; still on $it" }.orEmpty()}.", launched.id)
+            val line = if (old != null) tr("The update did not report back. Nothing changed; still on {version}.", "version" to old) else tr("The update did not report back. Nothing changed.")
+            return UpdateView.Failed(tr("Update failed"), line, launched.id)
         }
         if (d != null && d.state != DeployState.Running) {
             if (d.state == DeployState.Refused && d.reason == "not-ancestor" && doc.latestSha != null && d.toSha == doc.latestSha && pending) return UpdateView.Pending(true)
@@ -154,9 +156,17 @@ object ServerUpdateRules {
                     return UpdateView.Done(d.version, took, d.id)
                 }
                 val message = sentence(clean(d.message))
-                val nothing = if (d.state == DeployState.RolledBack || d.productionTouched) "" else " Nothing changed${old?.let { "; still on $it" }.orEmpty()}."
-                val title = if (d.state == DeployState.RolledBack) "Update failed, rolled back to ${old ?: "the previous version"}" else tr("Update failed")
-                return UpdateView.Failed(title, "$message$nothing".trim(), d.id)
+                val nothing = when {
+                    d.state == DeployState.RolledBack || d.productionTouched -> ""
+                    old != null -> tr("Nothing changed; still on {version}.", "version" to old)
+                    else -> tr("Nothing changed.")
+                }
+                val title = when {
+                    d.state != DeployState.RolledBack -> tr("Update failed")
+                    old != null -> tr("Update failed, rolled back to {version}", "version" to old)
+                    else -> tr("Update failed, rolled back to the previous version")
+                }
+                return UpdateView.Failed(title, "$message $nothing".trim(), d.id)
             }
         }
         return if (pending) UpdateView.Pending(false) else UpdateView.Idle
@@ -198,7 +208,7 @@ object ServerUpdateCopy {
     fun updateKey(latest: String?) = if (latest != null) tr("Update server to {latest}", "latest" to latest) else tr("Update server")
     fun upToDate(current: String?) = if (current != null) tr("Up to date: {current}.", "current" to current) else tr("Up to date.")
     fun youHave(current: String?) = if (current != null) tr("The server is on {current}.", "current" to current) else ""
-    fun updated(version: String?) = "Updated to ${version ?: "the new version"}"
+    fun updated(version: String?) = if (version != null) tr("Updated to {version}", "version" to version) else tr("Updated to the new version")
     fun nowOn(version: String?) = if (version != null) tr("The server is now on {version}.", "version" to version) else tr("The server restarted on the new version.")
     val REFUSED_TITLE: String get() = tr("Needs an owner sign-in")
     val BANNER_DISMISS_A11Y: String get() = tr("Dismiss server update notice")
@@ -208,9 +218,11 @@ object ServerUpdateCopy {
 
     /** The banner's own titles: never the app-update banner's "Update available" / "Update failed". */
     fun bannerAvailable(latest: String?) = if (latest != null) tr("Server update available: {latest}", "latest" to latest) else tr("Server update available")
-    fun bannerFailed(rolledBack: Boolean, old: String? = null) =
-        if (rolledBack) "Server update failed, rolled back to ${old ?: "the previous version"}" else tr("Server update failed")
-    fun cantStart(reason: String) = tr("Couldn't start the update: {reason}.", "reason" to reason)
+    fun bannerFailed(rolledBack: Boolean, old: String? = null) = when {
+        !rolledBack -> tr("Server update failed")
+        old != null -> tr("Server update failed, rolled back to {version}", "version" to old)
+        else -> tr("Server update failed, rolled back to the previous version")
+    }
 
     /** lib/update-view.ts `formatChecked`. */
     fun checked(checkedAt: Long?, now: Long): String? {
@@ -233,8 +245,8 @@ object ServerUpdateCopy {
         0 -> tr("Checking this install and the new version.")
         1 -> if (v.version != null) tr("Building {version} next to the running version.", "version" to v.version) else tr("Building the new version next to the running one.")
         2 -> if (v.drainInFlight != null) {
-            "${v.drainInFlight} busy ${if (v.drainInFlight == 1) "session is" else "sessions are"} finishing background work." +
-                (v.drainDeadline?.let { tr(" Waits until {clock} at most.", "clock" to clock(it)) } ?: "")
+            trn(v.drainInFlight, "{n} busy session is finishing background work.", "{n} busy sessions are finishing background work.") +
+                (v.drainDeadline?.let { " " + tr("Waits until {clock} at most.", "clock" to clock(it)) } ?: "")
         } else {
             tr("Waiting for busy sessions to finish background work.")
         }
