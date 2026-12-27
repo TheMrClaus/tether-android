@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -458,10 +459,10 @@ fun ChatScreen(
             CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence, LocalMessageActions provides messageActions, LocalForkLineage provides forkLineage) {
             when {
                 session == null -> EmptyCentered(
-                    title = "No session selected",
-                    hint = "Open the menu to pick or create a session.",
+                    title = tr("No session selected"),
+                    hint = tr("Open the menu to pick or create a session."),
                 ) {
-                    TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = "Sessions")
+                    TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = tr("Sessions"))
                 }
 
                 // T13.2: offline with nothing on the device: say so, not "Connecting…". r2: only while
@@ -477,7 +478,7 @@ fun ChatScreen(
                     SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Connecting to the session…",
+                        tr("Connecting to the session…"),
                         color = t.muted,
                         fontFamily = Manrope,
                         fontWeight = TetherWeights.body,
@@ -487,9 +488,9 @@ fun ChatScreen(
 
                 !chatHasHistory(projection, tree) -> WithSendBubbles(sends) {
                     EmptyCentered(
-                        label = "Headless agent",
-                        title = "Send a message to start the conversation.",
-                        hint = "Tools that need permission will surface an approval here before they run.",
+                        label = tr("Headless agent"),
+                        title = tr("Send a message to start the conversation."),
+                        hint = tr("Tools that need permission will surface an approval here before they run."),
                     )
                 }
 
@@ -857,7 +858,7 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
                 modifier = Modifier.padding(horizontal = 6.dp),
             )
             IconButton(onClick = { showTelemetry = true }, modifier = Modifier.size(TetherDimens.touchTargetDp)) {
-                Icon(TetherIcons.Gauge, contentDescription = "Telemetry", tint = t.muted, modifier = Modifier.size(16.dp))
+                Icon(TetherIcons.Gauge, contentDescription = tr("Telemetry"), tint = t.muted, modifier = Modifier.size(16.dp))
             }
             IconButton(onClick = { vm.client.pin(session.id, !session.pinned) }, modifier = Modifier.size(TetherDimens.touchTargetDp)) {
                 Icon(
@@ -878,7 +879,7 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
                     classes = KeyClasses.EndSession,
                     icon = TetherIcons.CircleStop,
                     iconSize = 16.dp,
-                    contentDescription = "End session",
+                    contentDescription = tr("End session"),
                 )
             }
         }
@@ -922,7 +923,7 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
     }
 
     if (showTelemetry) {
-        TetherDialog(onDismiss = { showTelemetry = false }, title = "Telemetry") {
+        TetherDialog(onDismiss = { showTelemetry = false }, title = tr("Telemetry")) {
             val rows = buildList {
                 add("Provider" to session.provider)
                 session.model?.let { add("Model" to it) }
