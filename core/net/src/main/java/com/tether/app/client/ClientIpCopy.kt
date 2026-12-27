@@ -76,7 +76,8 @@ object ClientIpCopy {
     /** client-ip-copy.ts:68-71: the one formatter of the status line and the Settings description. */
     fun formatSignInLimits(perVisitor: Boolean?, label: String?): String = when {
         perVisitor == null -> tr("checking…")
-        perVisitor -> tr("per visitor") + (if (!label.isNullOrEmpty()) " ($label)" else "")
+        perVisitor && !label.isNullOrEmpty() -> tr("per visitor ({label})", "label" to label)
+        perVisitor -> tr("per visitor")
         else -> tr("shared by all visitors")
     }
 
