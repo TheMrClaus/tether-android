@@ -201,9 +201,9 @@ internal fun ChatFindBar(
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag(ChatFindTags.Count),
         )
-        FindKey(TetherIcons.ChevronUp, "Previous match", canStep, ChatFindTags.Previous) { onStep(-1) }
-        FindKey(TetherIcons.ChevronDown, "Next match", canStep, ChatFindTags.Next) { onStep(1) }
-        FindKey(TetherIcons.X, "Close find", true, ChatFindTags.Close, onClose)
+        FindKey(TetherIcons.ChevronUp, tr("Previous match"), canStep, ChatFindTags.Previous) { onStep(-1) }
+        FindKey(TetherIcons.ChevronDown, tr("Next match"), canStep, ChatFindTags.Next) { onStep(1) }
+        FindKey(TetherIcons.X, tr("Close find"), true, ChatFindTags.Close, onClose)
     }
 }
 
