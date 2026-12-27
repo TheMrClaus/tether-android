@@ -11,6 +11,7 @@ import com.tether.app.client.BrowserRuntimeSource
 import com.tether.app.client.BrowserRuntimeStatus
 import com.tether.app.client.LabelText
 import com.tether.app.client.SecurityResult
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -22,45 +23,45 @@ import kotlinx.coroutines.launch
 
 /** The Browser section's words (settings-dialog.tsx, BrowserRuntimeSection and BrowserRuntimeStatusRows, the web's own). */
 object BrowserCopy {
-    const val TITLE = "Browser"
-    const val CAPTION = "Whether the in-console browser can open on this server. This only reads the status; nothing is installed from here."
+    val TITLE: String get() = tr("Browser")
+    val CAPTION: String get() = tr("Whether the in-console browser can open on this server. This only reads the status; nothing is installed from here.")
 
     /** The web's caption (settings-dialog.tsx BrowserRuntimeSection), used when the server can install from here (it reports `canInstall`). */
-    const val CAPTION_INSTALLABLE = "Whether the in-console browser can open on this server. Chromium installs only when you press Install Chromium."
-    const val STATUS = "Status"
-    const val CHECKING = "Checking the browser…"
-    const val FAILED = "Could not read the browser status."
-    const val REFRESH = "Refresh"
-    const val REFRESHING = "Checking…"
-    const val READY = "Ready: Playwright and its Chromium are installed."
-    const val CHROMIUM_MISSING = "Not ready: the browser (Chromium) is missing."
-    const val PLAYWRIGHT_MISSING = "Not ready: the Playwright package could not be loaded."
+    val CAPTION_INSTALLABLE: String get() = tr("Whether the in-console browser can open on this server. Chromium installs only when you press Install Chromium.")
+    val STATUS: String get() = tr("Status")
+    val CHECKING: String get() = tr("Checking the browser…")
+    val FAILED: String get() = tr("Could not read the browser status.")
+    val REFRESH: String get() = tr("Refresh")
+    val REFRESHING: String get() = tr("Checking…")
+    val READY: String get() = tr("Ready: Playwright and its Chromium are installed.")
+    val CHROMIUM_MISSING: String get() = tr("Not ready: the browser (Chromium) is missing.")
+    val PLAYWRIGHT_MISSING: String get() = tr("Not ready: the Playwright package could not be loaded.")
     const val PLAYWRIGHT = "Playwright"
     const val CHROMIUM = "Chromium"
-    const val TO_INSTALL = "To install"
-    const val INSTALL_CAPTION = "Run this in the Tether install directory, then open the browser again: "
-    const val COPY = "Copy command"
-    const val COPIED = "Copied"
+    val TO_INSTALL: String get() = tr("To install")
+    val INSTALL_CAPTION: String get() = tr("Run this in the Tether install directory, then open the browser again: ")
+    val COPY: String get() = tr("Copy command")
+    val COPIED: String get() = tr("Copied")
 
     // The Install Chromium row (settings-dialog.tsx BrowserRuntimeStatusRows).
-    const val INSTALL = "Install Chromium"
-    const val INSTALL_IDLE = "Downloads Chromium into Tether's state folder, as the service user. Nothing installs until you press this."
-    const val INSTALLING_CAPTION = "Installing Chromium on the server. This can take a few minutes; you can leave this page open."
-    const val INSTALLING = "Installing…"
-    const val INSTALL_FAILED = "Install failed"
-    const val INSTALL_DID_NOT_FINISH = "The install did not finish."
-    const val TRY_AGAIN = "Try again"
-    const val BY_HAND = "Or install by hand"
-    const val NOT_STARTED = "The install could not start."
+    val INSTALL: String get() = tr("Install Chromium")
+    val INSTALL_IDLE: String get() = tr("Downloads Chromium into Tether's state folder, as the service user. Nothing installs until you press this.")
+    val INSTALLING_CAPTION: String get() = tr("Installing Chromium on the server. This can take a few minutes; you can leave this page open.")
+    val INSTALLING: String get() = tr("Installing…")
+    val INSTALL_FAILED: String get() = tr("Install failed")
+    val INSTALL_DID_NOT_FINISH: String get() = tr("The install did not finish.")
+    val TRY_AGAIN: String get() = tr("Try again")
+    val BY_HAND: String get() = tr("Or install by hand")
+    val NOT_STARTED: String get() = tr("The install could not start.")
     const val OUTPUT_LINES = 12
 
     /** The web's suffix on the Chromium row when the binary Tether installed itself is the one found (`location === "state"`). */
-    const val INSTALLED_BY_TETHER = " · installed by Tether"
+    val INSTALLED_BY_TETHER: String get() = tr(" · installed by Tether")
 
     /** The most leading columns of a stack line's indent that are kept (a tab counts four). */
     const val MAX_INDENT = 16
 
-    fun notStarted(code: Int?): String = if (code == null) NOT_STARTED else "The install could not start (HTTP $code)."
+    fun notStarted(code: Int?): String = if (code == null) NOT_STARTED else tr("The install could not start (HTTP {code}).", "code" to code)
 
     /** `The install finished, but Chromium was still not found` + ` at <path>`. */
     fun stillMissing(s: BrowserRuntimeStatus): String = "The install finished, but Chromium was still not found" + (path(s)?.let { " at $it" } ?: "") + "."
@@ -92,7 +93,7 @@ object BrowserCopy {
     }
 
     // Native: what the web has no words for (no credential, a sign-in gateway in front of Tether).
-    const val SIGNED_OUT = "Signed out — sign in again to see the browser status."
+    val SIGNED_OUT: String get() = tr("Signed out — sign in again to see the browser status.")
 
     /** `status.usable ? … : status.playwrightImportable ? … : …`. */
     fun headline(s: BrowserRuntimeStatus): String = when {
@@ -116,8 +117,8 @@ object BrowserCopy {
     /** `Revision X expected` / `Revision unknown`, then ` · found at ` / ` · not found at ` when a path is known (the path itself is drawn apart, in the mono face). */
     fun chromiumLine(s: BrowserRuntimeStatus): String {
         val rev = s.chromiumRevision?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
-        val head = if (rev != null) "Revision $rev expected" else "Revision unknown"
-        return if (path(s) != null) head + " · " + (if (s.binaryPresent) "found" else "not found") + " at " else head
+        val head = if (rev != null) "Revision $rev expected" else tr("Revision unknown")
+        return if (path(s) != null) head + " · " + (if (s.binaryPresent) "found" else tr("not found")) + " at " else head
     }
 
     fun path(s: BrowserRuntimeStatus): String? = s.executablePath?.let { LabelText.clean(it, LabelText.MAX_HINT) }?.takeIf { it.isNotEmpty() }
