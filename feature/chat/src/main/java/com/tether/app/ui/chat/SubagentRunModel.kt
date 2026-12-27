@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -669,8 +670,8 @@ internal fun subagentRunEntries(run: SubagentRun?, showThinking: Boolean): List<
 
 // --- Labels (subagent-runs.tsx) --------------------------------------------------------------
 
-val STATUS_TEXT = mapOf(RUN_RUNNING to "running", RUN_STOPPED to "stopped", RUN_ERROR to "error", RUN_DONE to "done")
-internal const val UNCONFIRMED_STATUS_TEXT = "running (unconfirmed)"
+val STATUS_TEXT by perLanguage { mapOf(RUN_RUNNING to tr("running"), RUN_STOPPED to tr("stopped"), RUN_ERROR to tr("error"), RUN_DONE to tr("done")) }
+internal val UNCONFIRMED_STATUS_TEXT: String get() = tr("running (unconfirmed)")
 
 /** `statusLabel`: an unconfirmed running run says so in words (never by colour or icon alone). */
 fun statusLabel(run: SubagentRun): String =
