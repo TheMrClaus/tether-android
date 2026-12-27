@@ -65,6 +65,7 @@ import com.tether.app.client.ProvidersWriteStatus
 import com.tether.app.client.jsTrim
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.ProviderTile
 import kotlinx.coroutines.delay
 import com.tether.app.ui.components.CssBorder
@@ -214,12 +215,12 @@ internal fun ProfilesSection(
     }
     val caption = AnnotatedString(
         if (mode == ProfilesSectionMode.AccountOverrides) {
-            "Adjust how this account launches. Changes apply immediately to future launches."
+            tr("Adjust how this account launches. Changes apply immediately to future launches.")
         } else {
-            "Create alternate ways to run an engine with different homes, commands, environment values, or model lists. Use Provider accounts when you want to connect another login. Changes apply immediately to future launches."
+            tr("Create alternate ways to run an engine with different homes, commands, environment values, or model lists. Use Provider accounts when you want to connect another login. Changes apply immediately to future launches.")
         },
     )
-    val title = if (mode == ProfilesSectionMode.AccountOverrides) "Advanced profile settings" else ProfileRows.TITLE
+    val title = if (mode == ProfilesSectionMode.AccountOverrides) tr("Advanced profile settings") else ProfileRows.TITLE
     SettingsSection(title, caption, narrow, modifier = Modifier.testTag(ProfileTags.Section), last = last) {
         if (list == null) {
             RowRule()
@@ -236,7 +237,7 @@ internal fun ProfilesSection(
         if (shownProfiles.isEmpty()) {
             // `.telemetry-empty`: the muted line.
             Text(
-                if (mode == ProfilesSectionMode.AccountOverrides) "No execution overrides are configured for this account." else ProfileRows.EMPTY,
+                if (mode == ProfilesSectionMode.AccountOverrides) tr("No execution overrides are configured for this account.") else ProfileRows.EMPTY,
                 color = t.muted,
                 style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f),
                 modifier = Modifier.testTag(ProfileTags.Empty).padding(bottom = 16.dp),
@@ -438,12 +439,12 @@ private fun ProfileCard(
                 withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.DROP_ENV_EXAMPLE) }
                 append(ProfileRows.DROP_ENV_CAPTION_2)
             }
-            ProfileTextRow(p, ProfileTags.DROP_ENV, ProfileRows.DROP_ENV, dropCaption, p.dropEnv.joinToString(","), true, narrow, placeholder = ProfileRows.DROP_ENV_EXAMPLE, label = "drop env prefixes") {
+            ProfileTextRow(p, ProfileTags.DROP_ENV, ProfileRows.DROP_ENV, dropCaption, p.dropEnv.joinToString(","), true, narrow, placeholder = ProfileRows.DROP_ENV_EXAMPLE, label = tr("drop env prefixes")) {
                 ProfileRows.outcome(latest.send(p.id, ProfileEdit.DropEnv(p.id, it), quiet = true))
             }
             ProfileTextRow(
                 p, ProfileTags.TOOLS, ProfileRows.TOOLS, AnnotatedString(ProfileRows.toolsCaption(p.extends)), p.disallowedTools.joinToString(","),
-                p.extends == "claude", narrow, placeholder = ProfileRows.TOOLS_PLACEHOLDER, label = "disallowed tools",
+                p.extends == "claude", narrow, placeholder = ProfileRows.TOOLS_PLACEHOLDER, label = tr("disallowed tools"),
             ) {
                 ProfileRows.outcome(latest.send(p.id, ProfileEdit.DisallowedTools(p.id, it), quiet = true))
             }
@@ -456,7 +457,7 @@ private fun ProfileCard(
                     withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.VERIFIED_CAPTION_CODE) }
                     append(ProfileRows.VERIFIED_CAPTION_2)
                 }
-                ProfileTextRow(p, ProfileTags.VERIFIED, ProfileRows.VERIFIED, verified, p.verifiedThrough.orEmpty(), true, narrow, placeholder = ProfileRows.VERIFIED_PLACEHOLDER, label = "verified through") {
+                ProfileTextRow(p, ProfileTags.VERIFIED, ProfileRows.VERIFIED, verified, p.verifiedThrough.orEmpty(), true, narrow, placeholder = ProfileRows.VERIFIED_PLACEHOLDER, label = tr("verified through")) {
                     ProfileRows.outcome(latest.send(p.id, ProfileEdit.VerifiedThrough(p.id, it), quiet = true))
                 }
             }
