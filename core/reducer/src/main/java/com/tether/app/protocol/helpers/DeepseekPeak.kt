@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.jsToString
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
@@ -247,7 +248,7 @@ object DeepseekPeak {
         val why = when {
             reason == "holiday" && holiday != null ->
                 "${jsToString(holiday["name"])} (${jsToString(holiday["zh"])}) — Chinese public holiday, off-peak all day"
-            reason == "weekend" -> "Weekend — off-peak all day"
+            reason == "weekend" -> tr("Weekend — off-peak all day")
             else -> ""
         }
         return JsObj.of(

@@ -1,5 +1,7 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.tr
+
 /**
  * ta-z0k0 (S3a): the pure decisions behind the redesigned sidebar rows, ported from tether ac67c5e4 lib/sidebar-row-model.ts
  * (rowBadge, newTurnsText, rowStatusKind, handoverAgeAt, workspaceOpenCounts, rowMenuGroups). No Compose, no I/O, no clock.
@@ -62,7 +64,7 @@ object SidebarRowModel {
         return if (idle && !live.handedOffTo.isNullOrEmpty()) RowStatusKind.Handed else kind
     }
 
-    const val HANDED_OVER_WORD = "Handed over"
+    val HANDED_OVER_WORD: String get() = tr("Handed over")
 
     /** The instant "Handed over · age" counts from: the successor's start, else the source's last update. */
     fun handoverAgeAt(sourceUpdatedAt: Long, successorStartedAt: Long? = null): Long = successorStartedAt ?: sourceUpdatedAt

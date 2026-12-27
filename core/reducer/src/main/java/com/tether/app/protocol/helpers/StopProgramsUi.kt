@@ -3,6 +3,7 @@ package com.tether.app.protocol.helpers
 import com.tether.app.protocol.ServerMessage.StopSessionProgramsResult
 import com.tether.app.protocol.StopProgram
 import com.tether.app.protocol.StopProgramId
+import com.tether.app.protocol.i18n.tr
 
 /**
  * W122 DMN-4A (AND-122): the pure copy + state rules of "Stop programs this session started…", ported from tether lib/stop-programs-ui.ts
@@ -22,36 +23,36 @@ object StopProgramsUi {
     /** The server lists at most this many programs; the rest are counted in `total`. */
     const val STOP_PROGRAMS_SHOWN_MAX = 100
 
-    const val ROW_LABEL = "Stop programs this session started…"
-    const val ROW_LINE = "Shows each one before anything stops."
-    const val TITLE = "Stop programs this session started?"
-    const val TITLE_EMPTY = "Nothing to stop"
-    const val TITLE_CUSTOM_LAUNCH = "Can’t list these programs yet"
-    const val TITLE_DONE = "Programs stopped"
-    const val TITLE_PARTIAL = "Some programs are still running"
-    const val TITLE_ERROR = "Couldn’t check what’s running"
-    const val TITLE_BUSY = "Busy with another stop"
-    const val TITLE_STOP_FAILED = "Couldn’t finish stopping"
-    const val CHECKING = "Checking what’s running…"
-    const val ENGINE_LINE = "The agent’s engine closes first. Your next message starts it again."
-    const val TURN_LINE = "A turn is running. Stopping ends the turn first; it is not sent again."
-    const val TURN_STARTED_LINE = "A turn started. Stopping now ends it too."
-    const val EMPTY_BODY = "Nothing this session started is still running."
-    const val EMPTY_RESTART_HINT = "To restart the agent’s engine, use Restart engine."
-    const val CUSTOM_LAUNCH_BODY = "This session was started by a custom launch command, so Tether can’t list the programs it started yet. Nothing was stopped."
+    val ROW_LABEL: String get() = tr("Stop programs this session started…")
+    val ROW_LINE: String get() = tr("Shows each one before anything stops.")
+    val TITLE: String get() = tr("Stop programs this session started?")
+    val TITLE_EMPTY: String get() = tr("Nothing to stop")
+    val TITLE_CUSTOM_LAUNCH: String get() = tr("Can’t list these programs yet")
+    val TITLE_DONE: String get() = tr("Programs stopped")
+    val TITLE_PARTIAL: String get() = tr("Some programs are still running")
+    val TITLE_ERROR: String get() = tr("Couldn’t check what’s running")
+    val TITLE_BUSY: String get() = tr("Busy with another stop")
+    val TITLE_STOP_FAILED: String get() = tr("Couldn’t finish stopping")
+    val CHECKING: String get() = tr("Checking what’s running…")
+    val ENGINE_LINE: String get() = tr("The agent’s engine closes first. Your next message starts it again.")
+    val TURN_LINE: String get() = tr("A turn is running. Stopping ends the turn first; it is not sent again.")
+    val TURN_STARTED_LINE: String get() = tr("A turn started. Stopping now ends it too.")
+    val EMPTY_BODY: String get() = tr("Nothing this session started is still running.")
+    val EMPTY_RESTART_HINT: String get() = tr("To restart the agent’s engine, use Restart engine.")
+    val CUSTOM_LAUNCH_BODY: String get() = tr("This session was started by a custom launch command, so Tether can’t list the programs it started yet. Nothing was stopped.")
     const val CANCEL = "Cancel"
     const val CLOSE = "Close"
     const val DONE_KEY = "Done"
-    const val RECHECK_KEY = "Check again"
-    const val RETRY_KEY = "Try again"
+    val RECHECK_KEY: String get() = tr("Check again")
+    val RETRY_KEY: String get() = tr("Try again")
     const val COMMIT_LIVE = "Stopping…"
-    const val COMMIT_IDLE = "Stop programs"
-    const val ERROR_BODY = "Tether couldn’t read this session’s programs. Nothing was stopped."
-    const val NO_REPLY = "Got no reply. If it went through, Check again shows what is left."
-    const val REFUSED_OWNER = "Only the owner of this console can stop a session’s programs."
-    const val UNAVAILABLE = "This server can’t list a session’s programs (it needs Linux with systemd)."
-    const val BUSY = "This session is still busy with another stop or a restart, so nothing new was stopped. Check again in a moment to see what is left."
-    const val STOP_FAILED_BODY = "Something went wrong while stopping. Some programs may have stopped; Check again shows what is left."
+    val COMMIT_IDLE: String get() = tr("Stop programs")
+    val ERROR_BODY: String get() = tr("Tether couldn’t read this session’s programs. Nothing was stopped.")
+    val NO_REPLY: String get() = tr("Got no reply. If it went through, Check again shows what is left.")
+    val REFUSED_OWNER: String get() = tr("Only the owner of this console can stop a session’s programs.")
+    val UNAVAILABLE: String get() = tr("This server can’t list a session’s programs (it needs Linux with systemd).")
+    val BUSY: String get() = tr("This session is still busy with another stop or a restart, so nothing new was stopped. Check again in a moment to see what is left.")
+    val STOP_FAILED_BODY: String get() = tr("Something went wrong while stopping. Some programs may have stopped; Check again shows what is left.")
 
     /** The server lines the confirm may show as they are (Tether's own words); any other `error` text is replaced by the standard body. */
     val SERVER_LINES: Set<String> = setOf("Nothing was listed to stop.")
@@ -146,14 +147,14 @@ object StopProgramsUi {
 
     fun commitLabel(n: Int, turn: Turn): String {
         val items = plural(n, "program", "programs")
-        return if (turn == Turn.None) "Stop $items" else "Stop turn and $items"
+        return if (turn == Turn.None) "Stop $items" else tr("Stop turn and {items}", "items" to items)
     }
 
-    fun lead(name: String): String = "$name started these programs and they are still running. Stopping ends each one now; anything it had not saved is lost."
+    fun lead(name: String): String = tr("{name} started these programs and they are still running. Stopping ends each one now; anything it had not saved is lost.", "name" to name)
 
-    fun listLabel(total: Int): String = "Programs that will stop ($total)"
+    fun listLabel(total: Int): String = tr("Programs that will stop ({total})", "total" to total)
 
-    fun moreRow(n: Int): String = "…and $n more, also stopped"
+    fun moreRow(n: Int): String = tr("…and {n} more, also stopped", "n" to n)
 
     fun countSentence(total: Int): String = "${plural(total, "program", "programs")} will stop."
 
@@ -163,11 +164,11 @@ object StopProgramsUi {
     fun doneBody(stopped: Int, engineWarm: Boolean): String =
         "Stopped ${plural(stopped, "program", "programs")}.${if (engineWarm) " The agent’s engine is closed; your next message starts it again." else ""}"
 
-    fun partialBody(stopped: Int, total: Int): String = "Stopped $stopped of $total. These are still running:"
+    fun partialBody(stopped: Int, total: Int): String = tr("Stopped {stopped} of {total}. These are still running:", "stopped" to stopped, "total" to total)
 
     fun newSinceLine(n: Int): String =
-        if (n == 1) "1 program started after the list was shown and kept running. Check again to see it."
-        else "$n programs started after the list was shown and kept running. Check again to see them."
+        if (n == 1) tr("1 program started after the list was shown and kept running. Check again to see it.")
+        else tr("{n} programs started after the list was shown and kept running. Check again to see them.", "n" to n)
 
     fun emptyBody(customLaunch: Boolean, engineWarm: Boolean, restartAvailable: Boolean): String {
         if (customLaunch) return CUSTOM_LAUNCH_BODY
@@ -224,11 +225,11 @@ object StopProgramsUi {
 
     private fun ago(ms: Long): String {
         val minutes = maxOf(0L, ms) / 60_000L
-        if (minutes < 1) return "just now"
-        if (minutes < 60) return "$minutes min ago"
+        if (minutes < 1) return tr("just now")
+        if (minutes < 60) return tr("{minutes} min ago", "minutes" to minutes)
         val hours = minutes / 60
-        if (hours < 48) return "$hours h ago"
-        return "${hours / 24} days ago"
+        if (hours < 48) return tr("{hours} h ago", "hours" to hours)
+        return tr("{days} days ago", "days" to (hours / 24))
     }
 
     /** The program name (the first word) and the rest of a command, for the heavier first-word span. Blank first word: no split. */

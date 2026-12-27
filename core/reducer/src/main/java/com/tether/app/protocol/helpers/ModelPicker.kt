@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
@@ -239,12 +240,12 @@ object ModelPicker {
         options.add(
             JsObj.of(
                 "value" to JsStr(""),
-                "displayName" to JsStr(if (defaultLabel.isNotEmpty()) "CLI Default ($defaultLabel)" else "CLI Default"),
+                "displayName" to JsStr(if (defaultLabel.isNotEmpty()) tr("CLI Default ({defaultLabel})", "defaultLabel" to defaultLabel) else tr("CLI Default")),
                 "description" to JsStr(
                     if (pinnedId.isNotEmpty()) {
-                        "The model pinned in the opencode config"
+                        tr("The model pinned in the opencode config")
                     } else {
-                        "The CLI's own default model (pin `model` in opencode.jsonc to name it here)"
+                        tr("The CLI's own default model (pin `model` in opencode.jsonc to name it here)")
                     },
                 ),
                 "resolvedModel" to (if (pinnedId.isNotEmpty()) JsStr(pinnedId) else null),
@@ -503,9 +504,9 @@ object ModelPicker {
             "lastServed" to JsStr(modelReadingLabel(servedModel)),
             "note" to JsStr(
                 if (truthy(message)) {
-                    "The CLI switched models: ${jsToString(message)}"
+                    tr("The CLI switched models: {message}", "message" to jsToString(message))
                 } else {
-                    "Configured ${jsToString(configuredModel)}; the last turn was served by ${jsToString(servedModel)}."
+                    tr("Configured {configured}; the last turn was served by {served}.", "configured" to jsToString(configuredModel), "served" to jsToString(servedModel))
                 },
             ),
         )

@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
@@ -241,7 +242,7 @@ object DraftForm {
         effortToSend(provider, models, modelId.orEmpty(), effort.orEmpty()).ifEmpty { null }
 
     /** lib/draft-form.ts EFFORT_NONE_HINT: the one hint for a Claude model the harness reports as having no effort setting. */
-    const val EFFORT_NONE_HINT = "This model has no effort setting"
+    val EFFORT_NONE_HINT: String get() = tr("This model has no effort setting")
 
     /**
      * lib/draft-form.ts DraftEffortState (#292, owner ruling D2): what the Effort control shows for the selected model.

@@ -1,21 +1,23 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.tr
+
 /** Line-for-line port of lib/restart-engine-ui.ts (tether 83ac0ea5): the words and rules of the "Restart engine…" UI. Pure. */
 object RestartEngineUi {
     const val RESTART_ENGINE_MIN_PROTOCOL = 158
     const val RESTART_NOTICE_CODE = "engine_restarted"
-    const val RESTART_ROW_LABEL = "Restart engine…"
-    const val RESTART_PANEL_HEADING = "Restart this session’s engine?"
+    val RESTART_ROW_LABEL: String get() = tr("Restart engine…")
+    val RESTART_PANEL_HEADING: String get() = tr("Restart this session’s engine?")
     const val RESTART_CANCEL_LABEL = "Cancel"
-    const val RESTART_COMMIT_LABEL = "Restart engine"
-    const val RESTART_COMMIT_FORCE_LABEL = "Stop turn and restart"
-    const val RESTART_REFUSAL_LINE = "A turn started. Restarting now stops it."
-    const val RESTART_LIVE_LABEL = "Restarting engine…"
-    const val RESTART_LIVE_FORCE_LABEL = "Stopping the turn, then restarting the engine…"
-    const val RESTART_NO_REPLY_FLASH = "Restart engine got no reply. If it went through, a notice appears here."
-    const val RESTART_NOT_RUNNING_FLASH = "The engine had already stopped. Your next message starts it."
-    const val RESTART_BUSY_FLASH = "The engine is starting or stopping. Try Restart engine again in a moment."
-    const val RESTART_UNSUPPORTED_FLASH = "Restart engine isn’t available on this server."
+    val RESTART_COMMIT_LABEL: String get() = tr("Restart engine")
+    val RESTART_COMMIT_FORCE_LABEL: String get() = tr("Stop turn and restart")
+    val RESTART_REFUSAL_LINE: String get() = tr("A turn started. Restarting now stops it.")
+    val RESTART_LIVE_LABEL: String get() = tr("Restarting engine…")
+    val RESTART_LIVE_FORCE_LABEL: String get() = tr("Stopping the turn, then restarting the engine…")
+    val RESTART_NO_REPLY_FLASH: String get() = tr("Restart engine got no reply. If it went through, a notice appears here.")
+    val RESTART_NOT_RUNNING_FLASH: String get() = tr("The engine had already stopped. Your next message starts it.")
+    val RESTART_BUSY_FLASH: String get() = tr("The engine is starting or stopping. Try Restart engine again in a moment.")
+    val RESTART_UNSUPPORTED_FLASH: String get() = tr("Restart engine isn’t available on this server.")
     const val RESTART_DRY_TIMEOUT_MS = 5000L
     const val RESTART_COMMIT_TIMEOUT_MS = 30000L
     const val RESTART_RECHECK_DEBOUNCE_MS = 250L
@@ -76,18 +78,18 @@ object RestartEngineUi {
 
     fun menuLine(dry: DryView?, pending: Boolean = false): String {
         if (pending) return "Restarting…"
-        if (dry == null || dry is DryView.Checking) return "Checking what’s running…"
-        if (dry is DryView.Unknown) return "Couldn’t check what’s running."
+        if (dry == null || dry is DryView.Checking) return tr("Checking what’s running…")
+        if (dry is DryView.Unknown) return tr("Couldn’t check what’s running.")
         val ready = dry as DryView.Ready
         when (dryBlocked(dry)) {
-            "not running" -> return "Not running. Your next message starts it."
-            "busy" -> return "Starting or stopping. Try again in a moment."
+            "not running" -> return tr("Not running. Your next message starts it.")
+            "busy" -> return tr("Starting or stopping. Try again in a moment.")
         }
         val items = restartItems(ready.reply.counts)
         return if (ready.reply.turnActive) {
-            if (items.isNotEmpty()) "Stops the running turn and $items." else "A turn is running; restarting stops it."
+            if (items.isNotEmpty()) tr("Stops the running turn and {items}.", "items" to items) else tr("A turn is running; restarting stops it.")
         } else {
-            if (items.isNotEmpty()) "Stops $items." else "No turn or background work running."
+            if (items.isNotEmpty()) "Stops $items." else tr("No turn or background work running.")
         }
     }
 
@@ -96,7 +98,7 @@ object RestartEngineUi {
     fun commitLabel(force: Boolean): String = if (force) RESTART_COMMIT_FORCE_LABEL else RESTART_COMMIT_LABEL
 
     fun panelSentence(dry: DryView?, busy: Boolean, spawnedRunning: Int, backgroundCommands: Int = 0, queuedRows: Int = 0): String {
-        if (dry == null || dry is DryView.Checking) return "Checking what’s running…"
+        if (dry == null || dry is DryView.Checking) return tr("Checking what’s running…")
         val turn = needsForce(dry, busy)
         val parts = ArrayList<String>()
         if (turn) parts += "Stops the running turn first; it is not sent again. If it hasn’t stopped within 10 seconds, the engine closes anyway."
@@ -108,9 +110,9 @@ object RestartEngineUi {
             else if (!turn) parts += "No turn or background work is running."
         }
         if (num(backgroundCommands) > 0) parts += "Your background commands keep running."
-        if (num(queuedRows) > 0) parts += if (num(queuedRows) == 1) "Your queued message goes after the restart." else "Your queued messages go after the restart."
+        if (num(queuedRows) > 0) parts += if (num(queuedRows) == 1) tr("Your queued message goes after the restart.") else tr("Your queued messages go after the restart.")
         val spawned = num(spawnedRunning)
-        if (spawned > 0) parts += if (spawned == 1) "1 spawned agent keeps running." else "$spawned spawned agents keep running."
+        if (spawned > 0) parts += if (spawned == 1) tr("1 spawned agent keeps running.") else tr("{spawned} spawned agents keep running.", "spawned" to spawned)
         parts += "Same session and history; your next message reopens the engine."
         return parts.joinToString(" ")
     }
@@ -133,7 +135,7 @@ object RestartEngineUi {
         if (reply.reason == "turn active") return null
         if (reply.reason == "not running") return RESTART_NOT_RUNNING_FLASH
         if (reply.reason == "busy") return RESTART_BUSY_FLASH
-        val error = reply.error?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: "the engine did not close."
-        return "Restart engine failed: $error"
+        val error = reply.error?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: tr("the engine did not close.")
+        return tr("Restart engine failed: {error}", "error" to error)
     }
 }

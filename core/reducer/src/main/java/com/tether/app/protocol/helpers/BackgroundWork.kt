@@ -3,6 +3,7 @@ package com.tether.app.protocol.helpers
 import com.tether.app.protocol.BackgroundStopTarget
 import com.tether.app.protocol.fold.backgroundTerminalCount
 import com.tether.app.protocol.fold.stoppableBackgroundTaskIds
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -76,9 +77,9 @@ object BackgroundWork {
 
     /** The stop key's name: one whole sentence per kind of task, the kinds of [backgroundTaskLabel]. */
     private fun stopTaskName(taskType: String, label: String): String = when (taskType) {
-        "local_bash" -> "Stop background shell: $label"
-        "local_agent", "subagent" -> "Stop background agent: $label"
-        else -> "Stop background task: $label"
+        "local_bash" -> tr("Stop background shell: {label}", "label" to label)
+        "local_agent", "subagent" -> tr("Stop background agent: {label}", "label" to label)
+        else -> tr("Stop background task: {label}", "label" to label)
     }
 
     /** queue-wait.ts:382-397. */
@@ -140,9 +141,9 @@ object BackgroundWork {
                     labelIsCode = l.labelIsCode,
                     stopName = stopTaskName(taskType, l.label),
                     nextWords = when {
-                        short -> "Stops this task."
-                        provider == "opencode" || provider == "antigravity" -> "Stops this task. The agent is told it stopped and may reply right away."
-                        else -> "Stops this task. Claude is told it stopped and may reply right away."
+                        short -> tr("Stops this task.")
+                        provider == "opencode" || provider == "antigravity" -> tr("Stops this task. The agent is told it stopped and may reply right away.")
+                        else -> tr("Stops this task. Claude is told it stopped and may reply right away.")
                     },
                     record = "${task["status"].str ?: "undefined"}|${if (task["live"] == JsBool.TRUE) "live" else "idle"}",
                     launcherToolId = task["toolUseId"].str?.takeIf { it.isNotEmpty() },
@@ -152,7 +153,7 @@ object BackgroundWork {
         }
         val terminals = if (provider == "codex" && engineGeneration == "codex-app-server-v2") backgroundTerminalCount(state) else 0
         if (terminals > 0) {
-            val first = "Stops every background terminal, like /stop in Codex."
+            val first = tr("Stops every background terminal, like /stop in Codex.")
             val label = plural(terminals, "background terminal", "background terminals")
             out += BackgroundWorkRow(
                 key = "terminals",
@@ -162,8 +163,8 @@ object BackgroundWork {
                 label = label,
                 fullLabel = label,
                 labelIsCode = false,
-                stopName = if (terminals == 1) "Stop the background terminal" else "Stop all $terminals background terminals",
-                nextWords = if (wound) first else "$first The agent is told with your next message.",
+                stopName = if (terminals == 1) tr("Stop the background terminal") else tr("Stop all {terminals} background terminals", "terminals" to terminals),
+                nextWords = if (wound) first else tr("{first} The agent is told with your next message.", "first" to first),
                 record = terminals.toString(),
                 launcherToolId = null,
             )
@@ -182,7 +183,7 @@ object BackgroundWork {
                 fullLabel = title,
                 labelIsCode = false,
                 stopName = "Stop spawned agent: $title",
-                nextWords = if (wound) "Stops this spawned agent." else "Stops this spawned agent. The agent is told with your next message.",
+                nextWords = if (wound) tr("Stops this spawned agent.") else tr("Stops this spawned agent. The agent is told with your next message."),
                 record = "running",
                 launcherToolId = null,
                 startedAt = (run["startedAt"] as? JsNum)?.value?.takeIf { it.isFinite() },
@@ -229,8 +230,8 @@ object BackgroundWork {
         val failed = rows.count { states[it.key]?.phase == BgStopState.Phase.Failed }
         val n = rows.size
         return ChipWords(
-            long = if (failed > 0) "$n running · $failed could not be stopped" else "$n running in background",
-            compact = if (failed > 0) "$n in background · $failed not stopped" else "$n in background",
+            long = if (failed > 0) tr("{n} running · {failed} could not be stopped", "n" to n, "failed" to failed) else tr("{n} running in background", "n" to n),
+            compact = if (failed > 0) tr("{n} in background · {failed} not stopped", "n" to n, "failed" to failed) else tr("{n} in background", "n" to n),
             failed = failed,
         )
     }

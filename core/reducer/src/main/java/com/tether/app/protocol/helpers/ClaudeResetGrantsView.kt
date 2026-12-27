@@ -4,6 +4,7 @@ import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
@@ -103,10 +104,10 @@ object ClaudeResetGrantsView {
         val status: String
         if (expired) {
             tone = "expired"
-            status = if (left > 0) "Expired unused" else "Expired"
+            status = if (left > 0) tr("Expired unused") else "Expired"
         } else if (left <= 0) {
             tone = "spent"
-            status = "Already used"
+            status = tr("Already used")
         } else if (truthy(grant["paused"])) {
             tone = "paused"
             paused = true
@@ -129,7 +130,7 @@ object ClaudeResetGrantsView {
             if (walled) {
                 advisory(
                     "At the limit now${if (exhausted.isNotEmpty()) " ($exhausted)" else ""}" +
-                        (if (weekly != null) " · weekly resets naturally in $weekly" else ""),
+                        (if (weekly != null) tr(" · weekly resets naturally in {weekly}", "weekly" to weekly) else ""),
                 )
             } else if (weekly != null) {
                 advisory("Not at a limit · weekly resets naturally in $weekly — wait unless you need it within $weekly")
@@ -156,23 +157,23 @@ object ClaudeResetGrantsView {
             val endsAt = grant["endsAt"].finite
             jsToNumber(grant["resetsLeft"]) > 0 && !(endsAt != null && endsAt <= nowMs)
         }
-        if (live.isEmpty()) return "All resets used"
+        if (live.isEmpty()) return tr("All resets used")
         val left = live.fold(0.0) { sum, grant -> sum + jsToNumber(grant["resetsLeft"]) }
         val soonest = live.mapNotNull { it["endsAt"].finite }.sorted().firstOrNull()
-        val expires = if (soonest != null && soonest != 0.0) " · expires in ${durationLabel(soonest - nowMs)}" else ""
+        val expires = if (soonest != null && soonest != 0.0) tr(" · expires in {duration}", "duration" to durationLabel(soonest - nowMs)) else ""
         return "${n(left)} ${if (left == 1.0) "reset" else "resets"} left$expires"
     }
 
     // lib/claude-reset-grants-view.mjs:120
     fun ineligibleReasonLabel(reason: JsValue?): String = when ((reason as? JsStr)?.value) {
-        "surface" -> "the request was not recognised as Claude Code — Tether could not read this account's resets"
-        "cli_version" -> "this Claude Code version is too old for limit resets"
-        "tier" -> "not offered on this plan"
-        "tenure" -> "not offered to this account yet"
-        "no_weekly_limit" -> "this plan has no weekly limit to reset"
-        "extra_usage" -> "not offered while extra usage is on"
-        "unavailable" -> "limit resets are unavailable right now"
-        else -> "no limit resets offered to this account"
+        "surface" -> tr("the request was not recognised as Claude Code — Tether could not read this account's resets")
+        "cli_version" -> tr("this Claude Code version is too old for limit resets")
+        "tier" -> tr("not offered on this plan")
+        "tenure" -> tr("not offered to this account yet")
+        "no_weekly_limit" -> tr("this plan has no weekly limit to reset")
+        "extra_usage" -> tr("not offered while extra usage is on")
+        "unavailable" -> tr("limit resets are unavailable right now")
+        else -> tr("no limit resets offered to this account")
     }
 
     // lib/claude-reset-grants-view.mjs:136
@@ -235,7 +236,7 @@ object ClaudeResetGrantsView {
         }
         fun retryIn(at: JsValue?): String {
             val ms = at.finite
-            return if (ms != null && ms > nowMs) " Try again in ${durationLabel(ms - nowMs)}." else ""
+            return if (ms != null && ms > nowMs) tr(" Try again in {duration}.", "duration" to durationLabel(ms - nowMs)) else ""
         }
         val notSent = response["sent"] == JsBool.FALSE
         return when ((outcome as? JsStr)?.value) {
@@ -261,9 +262,9 @@ object ClaudeResetGrantsView {
                 false,
                 false,
                 if (notSent) {
-                    "Not sent — this account's token has expired. Run any Claude Code command on it, then try again."
+                    tr("Not sent — this account's token has expired. Run any Claude Code command on it, then try again.")
                 } else {
-                    "Not applied — Anthropic refused this account's token (401). Run any Claude Code command on it, then try again."
+                    tr("Not applied — Anthropic refused this account's token (401). Run any Claude Code command on it, then try again.")
                 },
             )
             "no_organization" -> copy(true, false, "Not sent — this account has no OAuth organization on file, so there is nothing to claim against.")

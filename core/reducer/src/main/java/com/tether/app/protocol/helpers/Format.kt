@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.numberToString
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNull
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsStr
@@ -79,7 +80,7 @@ object Format {
         locale: Locale = Locale.getDefault(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return "just now"
+        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return tr("just now")
         return if (unit == 'D') shortDate(timestamp, locale, zone) else "${numberToString(n)}$unit ago"
     }
 
@@ -103,10 +104,10 @@ object Format {
         val ts = (timestamp as? JsNum)?.value
         if (ts == null || !ts.isFinite()) return ""
         val minutes = max(0.0, ceil((ts - nowMs) / 60_000))
-        if (minutes < 60) return "resets in ${numberToString(minutes)}m"
+        if (minutes < 60) return tr("resets in {minutes}m", "minutes" to numberToString(minutes))
         val hours = floor(minutes / 60)
-        if (hours < 24) return "resets in ${numberToString(hours)}h ${numberToString(minutes % 60)}m"
-        return "resets in ${numberToString(floor(hours / 24))}d ${numberToString(hours % 24)}h"
+        if (hours < 24) return tr("resets in {hours}h {minutes}m", "hours" to numberToString(hours), "minutes" to numberToString(minutes % 60))
+        return tr("resets in {days}d {hours}h", "days" to numberToString(floor(hours / 24)), "hours" to numberToString(hours % 24))
     }
 
     // lib/format.ts:59 — the finite branch is host-locale formatted on the web (corpus-uncovered).

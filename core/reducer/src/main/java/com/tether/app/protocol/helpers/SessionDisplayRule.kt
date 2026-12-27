@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.SessionActivity
 import com.tether.app.protocol.tree.JsNum
@@ -18,7 +19,7 @@ object SessionDisplayRule {
     /** [reason] is set on [State.Failed] only. [working] = what the Active filter keeps; never on Failed. */
     data class Display(val state: State, val reason: String? = null, val working: Boolean = false)
 
-    const val BACKGROUND_WORD = "Working in background"
+    val BACKGROUND_WORD: String get() = tr("Working in background")
     const val FAILED_WORD = "Failed"
 
     /** The web's `navigation.overviewCard.*` words. A plain turn error has none: it is just "Failed". */

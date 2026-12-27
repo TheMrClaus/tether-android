@@ -1,5 +1,6 @@
 package com.tether.app.protocol.office
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.Serializable
 
 // Port of lib/office-view.ts (andpar-ref 83ac0ea5): the Office view's pure half. The overview cards and the provider catalog in, the view model out.
@@ -81,7 +82,7 @@ data class OfficeView(
 fun nameplateText(state: String, characters: List<OfficeCharacter>): String {
     fun n(status: String) = characters.count { it.status == status }
     return when (state) {
-        "no sessions" -> "No sessions"
+        "no sessions" -> tr("No sessions")
         "waiting" -> "${n("waiting")} waiting on you"
         "attention" -> "${n("attention")} needs attention"
         "working" -> if (n("running") > 0) "${n("running")} working" else "Working"
@@ -158,7 +159,7 @@ data class LeadsNotDrawn(val visible: String, val full: String)
 /** office-view.ts:223 */
 fun leadsNotDrawnLabel(n: Int, scale: Double): LeadsNotDrawn? {
     val full = leadsNotDrawnTag(n) ?: return null
-    return LeadsNotDrawn(if (scale <= 1) "+$n not drawn" else full, full)
+    return LeadsNotDrawn(if (scale <= 1) tr("+{n} not drawn", "n" to n) else full, full)
 }
 
 /** office-view.ts:229: the summary chips, counted over EVERY room. */
@@ -170,7 +171,7 @@ fun officeChips(rooms: List<ChipRoom>): List<OfficeChip> {
     val none = rooms.filter { it.state == "empty" || it.state == "no sessions" }.map { it.label }
     val quiet = listOf(
         if (idle.isNotEmpty() || none.isEmpty()) "${idle.size} Idle${if (idle.isNotEmpty()) ": ${idle.joinToString(", ")}" else ""}" else "",
-        if (none.isNotEmpty()) "${none.size} No sessions: ${none.joinToString(", ")}" else "",
+        if (none.isNotEmpty()) tr("{count} No sessions: {rooms}", "count" to none.size, "rooms" to none.joinToString(", ")) else "",
     ).filter { it != "" }
     val drawn = rooms.sumOf { r -> r.characters.count { it.role != "lead" } }
     val notDrawn = rooms.sumOf { it.extraRunning ?: 0 }
@@ -336,7 +337,7 @@ fun buildOfficeView(input: OfficeViewInput): OfficeView {
     }
     return OfficeView(
         rooms,
-        if (scene.incomplete) "Not all sessions are shown: ${input.cards.size} of ${input.totalCards}." else null,
+        if (scene.incomplete) tr("Not all sessions are shown: {shown} of {total}.", "shown" to input.cards.size, "total" to input.totalCards) else null,
         scene.orphans.size, colours,
         workspace?.accounts, if (workspace == null) null else rooms.mapNotNull { it.workspaceKey },
     )
@@ -362,7 +363,7 @@ fun overflowHeading(states: List<String>): String? {
     var working = 0; var idle = 0; var none = 0
     for (s in states) if (s == "empty" || s == "no sessions") none++ else if (s == "idle") idle++ else working++
     val parts = listOf(
-        if (working > 0) "$working working" else "", if (idle > 0) "$idle Idle" else "", if (none > 0) "$none No sessions" else "",
+        if (working > 0) "$working working" else "", if (idle > 0) "$idle Idle" else "", if (none > 0) tr("{none} No sessions", "none" to none) else "",
     ).filter { it != "" }
     return "${states.size} more room${if (states.size == 1) "" else "s"} · ${parts.joinToString(", ")}"
 }
@@ -516,7 +517,7 @@ fun backgroundRows(card: OfficeCard, now: Double, durations: DurationFormats = O
             val n = w.count ?: 1
             OfficeBackgroundRow(w.kind, "$n ${if (n == 1) "terminal" else "terminals"}", "")
         } else {
-            OfficeBackgroundRow(w.kind, w.label, if (w.kind == "task") "Background task" else "Spawned agent", w.startedAt?.let { durations.formatDuration(maxOf(0.0, now - it)) })
+            OfficeBackgroundRow(w.kind, w.label, if (w.kind == "task") tr("Background task") else tr("Spawned agent"), w.startedAt?.let { durations.formatDuration(maxOf(0.0, now - it)) })
         }
     }
 
