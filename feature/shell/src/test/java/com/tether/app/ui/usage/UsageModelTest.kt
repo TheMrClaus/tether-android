@@ -17,6 +17,18 @@ import org.junit.Test
 /** T9.2: the Usage surfaces' words and numbers, each against the web's own (file:line in each test). */
 class UsageModelTest {
     // usage-dashboard.tsx:52-58
+    /** W127-A8: Intl "pt-BR", as the web shows a Portuguese console. */
+    @Test fun numbersTakeThePortugueseForm() {
+        com.tether.app.protocol.i18n.I18n.use("pt-BR") {
+            assertEquals("28,4\u00a0mi", UsageFormat.compact(28_400_000.0))
+            assertEquals("1.260", UsageFormat.whole(1260.0))
+            assertEquals("0,5", UsageFormat.whole(0.5))
+            assertEquals("US$\u00a01.235", UsageFormat.money(1234.5))
+            assertEquals("US$\u00a061,40", UsageFormat.money2(61.4))
+            assertEquals("96,2", UsageFormat.js(96.2))
+        }
+    }
+
     @Test fun numbersFormatAsTheWebsIntlFormatters() {
         assertEquals("28.4M", UsageFormat.compact(28_400_000.0))
         assertEquals("0", UsageFormat.compact(0.0))

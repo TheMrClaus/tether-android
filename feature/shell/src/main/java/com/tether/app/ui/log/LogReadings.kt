@@ -118,12 +118,12 @@ object LogReadings {
     /** `uptime`: 45s, 12m, 3h 7m, 2d 5h. */
     fun uptime(ms: Long): String {
         val seconds = max(0L, floor(ms / 1000.0).toLong())
-        if (seconds < 60) return "${seconds}s"
+        if (seconds < 60) return tr("{seconds}s", "seconds" to seconds)
         val minutes = seconds / 60
-        if (minutes < 60) return "${minutes}m"
+        if (minutes < 60) return tr("{minutes}m", "minutes" to minutes)
         val hours = minutes / 60
-        if (hours < 24) return "${hours}h ${minutes % 60}m"
-        return "${hours / 24}d ${hours % 24}h"
+        if (hours < 24) return "${tr("{hours}h", "hours" to hours)} ${tr("{minutes}m", "minutes" to minutes % 60)}"
+        return "${tr("{days}d", "days" to hours / 24)} ${tr("{hours}h", "hours" to hours % 24)}"
     }
 
     /** `mib`: `Math.round(bytes / 2^20)` MB. */

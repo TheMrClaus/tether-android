@@ -1,5 +1,9 @@
 package com.tether.app.ui.overview
 
+import org.junit.Assert.assertNotEquals
+import kotlinx.serialization.json.Json
+import com.tether.app.protocol.model.OverviewActivity
+import com.tether.app.protocol.i18n.I18n
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -88,4 +92,52 @@ class OverviewPhrasesTest {
         assertEquals("branch main", OverviewPhrases.branch("main"))
         assertEquals("1–24 of 30 · page 1 of 2", OverviewPhrases.pageLine(1, 24, 30, 1, 2))
     }
+
+    /** W127-A8: each code draws the server's own English, and Portuguese; anything else is `text` as sent. */
+    @Test
+    fun activityPhrasesDrawTheServersSentences() {
+        fun record(json: String, text: String = "as sent") = OverviewActivity(id = "a", text = text, phrase = Json.parseToJsonElement(json))
+        val cases = listOf(
+            """{"code":"approval_requested","name":"Bash","detail":"ls"}""" to "Approval requested: Bash — ls",
+            """{"code":"approval_requested","name":"Bash"}""" to "Approval requested: Bash",
+            """{"code":"approval_requested","detail":"ls"}""" to "Approval requested: tool — ls",
+            """{"code":"approval_requested"}""" to "Approval requested: tool",
+            """{"code":"question","detail":"Which one?"}""" to "Question: Which one?",
+            """{"code":"question"}""" to "Question: input requested",
+            """{"code":"tool_error","name":"Bash"}""" to "Bash reported an error",
+            """{"code":"tool_error"}""" to "Tool reported an error",
+            """{"code":"turn_completed","detail":"Done."}""" to "Completed: Done.",
+            """{"code":"turn_completed"}""" to "Turn completed",
+            """{"code":"account_signed_out"}""" to "Account signed out",
+            """{"code":"usage_limit"}""" to "Usage limit reached",
+            """{"code":"turn_failed","detail":"boom"}""" to "Turn failed: boom",
+            """{"code":"turn_failed"}""" to "Turn failed",
+            """{"code":"restart_unknown"}""" to "Outcome unknown — an engine restart ended the turn",
+            """{"code":"outcome_unknown"}""" to "Outcome unknown — the server restarted mid-turn",
+            """{"code":"rate_limit"}""" to "Rate limit reached",
+        )
+        for ((json, english) in cases) assertEquals(english, OverviewPhrases.activity(record(json)))
+        for (json in listOf("""{"code":"new_code","detail":"x"}""", """{"name":"Bash"}""", "\"usage_limit\"", "null")) {
+            assertEquals("as sent", OverviewPhrases.activity(record(json)))
+        }
+        assertEquals("Question:", OverviewPhrases.activity(record("""{"code":"question","detail":""}""")))
+        assertEquals("Completed:", OverviewPhrases.activity(record("""{"code":"turn_completed","detail":""}""")))
+        val long = OverviewPhrases.activity(record("""{"code":"tool_error","name":"${"n".repeat(200)}"}"""))
+        assertEquals("n".repeat(159) + "…", long)
+        assertEquals("Turn failed: old", OverviewPhrases.activity(OverviewActivity(id = "a", text = "Turn failed: old")))
+        I18n.use("pt-BR") {
+            for ((json, english) in cases) assertNotEquals(english, OverviewPhrases.activity(record(json)))
+            assertEquals("as sent", OverviewPhrases.activity(record("""{"code":"new_code"}""")))
+        }
+    }
+
+    /** The field is read off the wire, and a shape this app does not know keeps the row. */
+    @Test
+    fun activityDecodesWithAnyPhrase() {
+        val json = Json { ignoreUnknownKeys = true }
+        for (phrase in listOf("""{"code":"rate_limit","extra":1}""", "7", "[1]")) {
+            assertEquals("t", json.decodeFromString<OverviewActivity>("""{"id":"a","text":"t","phrase":$phrase}""").text)
+        }
+    }
+
 }

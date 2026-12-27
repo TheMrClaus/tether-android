@@ -5,6 +5,7 @@ import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -45,13 +46,13 @@ object UsageFormat {
     }
 
     /** `money.format(n)`: USD, no fraction digits ("$1,235"). */
-    fun money(n: Double): String = sign(n) + "$" + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(0, RoundingMode.HALF_UP))
+    fun money(n: Double): String = sign(n) + dollar() + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(0, RoundingMode.HALF_UP))
 
     /** `money2.format(n)`: USD, two fraction digits ("$12.35"). */
-    fun money2(n: Double): String = sign(n) + "$" + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(2, RoundingMode.HALF_UP))
+    fun money2(n: Double): String = sign(n) + dollar() + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(2, RoundingMode.HALF_UP))
 
     /** A JS number's own text (`${pct}%`, `${sharePct}%`). */
-    fun js(n: Double): String = numberToString(n)
+    fun js(n: Double): String = I18n.decimalText(numberToString(n))
 
     /** `toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })` → "09:05 AM". */
     fun clock(ms: Double, env: UsageEnv): String = pattern(DateKind.Time, "hh:mm a", ms, env)
@@ -75,11 +76,16 @@ object UsageFormat {
 
     private fun sign(n: Double) = if (n < 0) "-" else ""
 
+    /** Intl's US dollar sign: "$" in English, "US$" and a no-break space in Portuguese. */
+    private fun dollar() = if (portuguese()) "US$\u00a0" else "$"
+
+    private fun portuguese() = I18n.locale(Locale.US) != Locale.US
+
     private fun group(value: BigDecimal): String {
         val plain = value.toPlainString()
         val integer = plain.substringBefore('.')
-        val grouped = integer.reversed().chunked(3).joinToString(",").reversed()
-        return grouped + plain.substring(integer.length)
+        val grouped = integer.reversed().chunked(3).joinToString(if (portuguese()) "." else ",").reversed()
+        return grouped + I18n.decimalText(plain.substring(integer.length))
     }
 
     /** usage-dashboard.tsx `shortPath`: "—", the path itself, or "…/<last two>". */

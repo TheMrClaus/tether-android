@@ -18,6 +18,7 @@ internal fun PtTable.ptBrReducer() {
     text("2× rate", "tarifa 2×")
     text("5-hour limit", "limite de 5 horas")
     text("50% cheaper", "50% mais barato")
+    text("<1m", "<1 min")
     text("A claim for this account is already in progress.", "Já há um resgate em andamento para esta conta.")
     text("A turn is running. Stopping ends the turn first; it is not sent again.", "Há um turno em execução. Parar encerra o turno primeiro; ele não é enviado de novo.")
     text("A turn is running; restarting stops it.", "Há um turno em execução; reiniciar vai pará-lo.")

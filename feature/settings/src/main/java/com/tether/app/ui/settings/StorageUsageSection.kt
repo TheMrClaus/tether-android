@@ -208,6 +208,44 @@ internal fun unreadFolders(incomplete: Int) = trn(
     "{n} folders could not be fully read; those figures are incomplete.",
 )
 
+/**
+ * components/storage-usage-section.tsx `rootLabel`: the server names each folder in English and its id
+ * picks our words; an id the app does not know shows as sent.
+ */
+internal fun rootLabel(root: StorageRoot): String {
+    if (root.id.startsWith("account:")) {
+        val account = root.label.removePrefix("Claude account: ")
+        val name = when (account) {
+            "Claude Code (default)" -> tr("Claude Code (default)")
+            "Host default" -> tr("Host default")
+            else -> account
+        }
+        return tr("Claude account: {label}", "label" to name)
+    }
+    return when (root.id) {
+        "pictures" -> tr("Pictures")
+        "pictures-trash" -> tr("Picture trash")
+        "journals" -> tr("Session journals")
+        "session-manifests" -> tr("Session records")
+        "host-code" -> tr("Frozen host code")
+        "host-records" -> tr("Host records")
+        "worktrees" -> tr("Isolated worktrees")
+        "headless-other" -> tr("Other session files")
+        "attachments" -> tr("Attachments")
+        "browsers" -> tr("Browser runtime")
+        "browser-profiles" -> tr("Browser profiles")
+        "releases" -> tr("Release notes")
+        "account-sync" -> tr("Shared plugins and skills")
+        "accounts-other" -> tr("Other account files")
+        "codex" -> tr("Codex home")
+        "opencode" -> tr("OpenCode home")
+        "reasonix" -> tr("Reasonix home")
+        "pi" -> tr("Pi home")
+        "state-other" -> tr("Other Tether state")
+        else -> root.label
+    }
+}
+
 @Composable
 private fun StorageRootRow(root: StorageRoot, narrow: Boolean) {
     val type = LocalTetherTypography.current
@@ -233,7 +271,7 @@ private fun StorageRootRow(root: StorageRoot, narrow: Boolean) {
             )
         }
     }
-    SettingsRow(kind = RowKind.Server, narrow = narrow, modifier = Modifier.testTag(StorageTags.root(root.id)), text = { m -> StorageRowText(root.label, smalls, m) })
+    SettingsRow(kind = RowKind.Server, narrow = narrow, modifier = Modifier.testTag(StorageTags.root(root.id)), text = { m -> StorageRowText(rootLabel(root), smalls, m) })
 }
 
 /** components/storage-usage-section.tsx:45-142 `StorageUsageRows`: pure, so a golden or a test hands it a report. */

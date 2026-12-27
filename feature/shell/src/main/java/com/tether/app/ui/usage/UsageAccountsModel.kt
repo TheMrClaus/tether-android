@@ -178,7 +178,11 @@ object UsageAccountsModel {
     }
 
     private fun shortDuration(d: ClaudeResetGrantsView.ResetDuration): String =
-        listOfNotNull(d.days?.let { "${it}d" }, d.hours?.let { "${it}h" }, d.minutes?.let { "${it}min" }).joinToString(" ")
+        listOfNotNull(
+            d.days?.let { tr("{days}d", "days" to it) },
+            d.hours?.let { tr("{hours}h", "hours" to it) },
+            d.minutes?.let { tr("{minutes}min", "minutes" to it) },
+        ).joinToString(" ")
 
     /** The card's rows: 5 hour, Weekly, Fable, then every other window by its duration. */
     fun rows(entry: AccountUsage): List<Pair<String, AccountWindow>> = rows(entry.windows)

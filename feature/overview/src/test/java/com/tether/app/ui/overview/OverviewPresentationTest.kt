@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.model.OverviewAttention
 import com.tether.app.protocol.model.OverviewCard
 import com.tether.app.protocol.model.OverviewCounts
@@ -221,4 +222,16 @@ class OverviewPresentationTest {
         assertEquals(false, OverviewPresentation.reviewStillPending(tree(), "r1"))
         assertEquals("a closed turn holds no live request", false, OverviewPresentation.reviewStillPending(tree(approvals = mapOf("r1" to request), active = null), "r1"))
     }
+
+    /** W127-A8: the glossary's units in Portuguese; the English above is the web's. */
+    @Test
+    fun durationsTakeThePortugueseUnits() {
+        I18n.use("pt-BR") {
+            assertEquals("<1 min", OverviewFormat.duration(59_999))
+            assertEquals("4 min", OverviewFormat.duration(4 * 60_000L))
+            assertEquals("2 h 14 min", OverviewFormat.duration((2 * 60 + 14) * 60_000L))
+            assertEquals("26 d", OverviewFormat.duration(26 * 86_400_000L))
+        }
+    }
+
 }

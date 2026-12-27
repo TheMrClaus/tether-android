@@ -13,12 +13,13 @@ interface DurationFormats {
 object OfficeDurations : DurationFormats {
     /** Compact elapsed time: "<1m", "4m", "2h 14m", "3d". */
     override fun formatDuration(ms: Double): String {
-        if (!ms.isFinite() || ms < 60_000) return "<1m"
+        if (!ms.isFinite() || ms < 60_000) return tr("<1m")
         val minutes = Math.floor(ms / 60_000).toLong()
-        if (minutes < 60) return "${minutes}m"
+        if (minutes < 60) return tr("{minutes}m", "minutes" to minutes)
         val hours = minutes / 60
-        if (hours < 24) return if (minutes % 60 != 0L) "${hours}h ${minutes % 60}m" else "${hours}h"
-        return "${hours / 24}d"
+        val wholeHours = tr("{hours}h", "hours" to hours)
+        if (hours < 24) return if (minutes % 60 != 0L) "$wholeHours ${tr("{minutes}m", "minutes" to minutes % 60)}" else wholeHours
+        return tr("{days}d", "days" to hours / 24)
     }
 
     /** Spoken form of [formatDuration], for screen readers and titles. */

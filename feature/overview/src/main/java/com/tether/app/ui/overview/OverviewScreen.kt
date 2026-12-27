@@ -1,5 +1,7 @@
 package com.tether.app.ui.overview
 
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -123,6 +125,7 @@ object OverviewTags {
     fun tabCount(tab: StatusTab) = "overview-tab-count:${tab.key}"
     const val Title = "overview-title"
     const val Counts = "overview-counts"
+    const val CountsSeparator = "overview-counts-separator"
     const val PendingHeading = "overview-pending-heading"
 }
 
@@ -299,14 +302,12 @@ private fun Header(
             )
             FlowRow(
                 Modifier.testTag(OverviewTags.Counts),
-                horizontalArrangement = Arrangement.spacedBy(3.2.dp),
                 verticalArrangement = Arrangement.spacedBy(7.2.dp),
             ) {
                 val style = css(type.ui, if (narrow) 0.9f else 0.92f, 400).copy(fontFeatureSettings = "tnum")
                 parts.forEachIndexed { index, part ->
-                    // Each unit is unbreakable: its "· " lead and its words wrap together.
+                    // Each unit is unbreakable and carries the "·" after it, so a wrapped line never starts with one.
                     Row(verticalAlignment = Alignment.Bottom) {
-                        if (index > 0 && counts != null) Text("· ", style = style, color = t.faint, modifier = Modifier.clearAndSetSemantics { })
                         Text(
                             part.text,
                             style = if (part.waiting) style.copy(fontWeight = FontWeight(700)) else style,
@@ -314,9 +315,13 @@ private fun Header(
                             maxLines = 1,
                             softWrap = false,
                         )
+                        if (index < parts.lastIndex && counts != null) {
+                            Spacer(Modifier.width(3.2.dp))
+                            Text("· ", style = style, color = t.faint, modifier = Modifier.clearAndSetSemantics { testTag = OverviewTags.CountsSeparator })
+                        }
                     }
                 }
-                if (choice.filtered && counts != null) Text("(filtered)", style = css(type.ui, 0.85f, 400), color = t.faint)
+                if (choice.filtered && counts != null) Text("(filtered)", style = css(type.ui, 0.85f, 400), color = t.faint, modifier = Modifier.padding(start = 3.2.dp))
             }
         }
         TetherKey(
@@ -1199,7 +1204,7 @@ private fun ActivityRow(record: OverviewActivity, onOpen: (String) -> Unit) {
     val failure = record.kind == "failure"
     val rowTitle = title(record.title)
     val workspace = record.workspace?.takeIf { it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.LABEL_CHARS) }
-    val text = prose(record.text)
+    val text = prose(OverviewPhrases.activity(record))
     Row(
         Modifier
             .fillMaxWidth()

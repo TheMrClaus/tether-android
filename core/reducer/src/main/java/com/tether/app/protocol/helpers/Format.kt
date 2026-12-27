@@ -162,6 +162,9 @@ object Format {
     // half-expand to one fraction digit, and re-bucketed when rounding carries it to 1000 of a unit.
     private val SUFFIXES = listOf("", "K", "M", "B", "T")
 
+    /** Intl "pt-BR" compact's units, each after a no-break space: 1,3 mil; 28,4 mi. */
+    private val PT_SUFFIXES = listOf("", "\u00a0mil", "\u00a0mi", "\u00a0bi", "\u00a0tri")
+
     private fun compactEn(value: Double): String {
         val decimal = BigDecimal(numberToString(kotlin.math.abs(value))) // shortest digits, as ICU sees them
         var unit = if (decimal.signum() == 0) 0 else ((decimal.precision() - decimal.scale() - 1) / 3).coerceIn(0, SUFFIXES.size - 1)
@@ -174,10 +177,11 @@ object Format {
         // Compact notation groups with ICU's "min2" strategy: a separator only once the integer part
         // has 5+ digits, so "1000T" but "10,000T" (only the T range can get there).
         val integer = plain.substringBefore('.')
-        val grouped = if (integer.length >= 5) integer.reversed().chunked(3).joinToString(",").reversed() else integer
-        val digits = grouped + plain.substring(integer.length)
+        val portuguese = I18n.locale(Locale.US) != Locale.US
+        val grouped = if (integer.length >= 5) integer.reversed().chunked(3).joinToString(if (portuguese) "." else ",").reversed() else integer
+        val digits = grouped + I18n.decimalText(plain.substring(integer.length))
         // ECMA-402 signDisplay "auto": a sign for every negative number, negative zero included.
         val sign = if (value < 0 || (value == 0.0 && 1 / value < 0)) "-" else ""
-        return sign + digits + SUFFIXES[unit]
+        return sign + digits + (if (portuguese) PT_SUFFIXES else SUFFIXES)[unit]
     }
 }

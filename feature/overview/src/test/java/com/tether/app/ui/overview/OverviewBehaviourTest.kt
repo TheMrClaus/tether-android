@@ -1,5 +1,7 @@
 package com.tether.app.ui.overview
 
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -96,6 +98,20 @@ class OverviewBehaviourTest {
         rule.setContent { OverviewUnderTest(TetherSkin.Studio, OverviewFixtures.populated, choice = choice, onChoice = { choice = it }) }
         rule.onNodeWithTag(OverviewTags.tab(StatusTab.Waiting)).performClick()
         assertEquals(OverviewChoice(status = StatusTab.Waiting), choice)
+    }
+
+    /** W127-A8: the longer Portuguese counts wrap on a phone; no line may start with the "·" separator. */
+    @Test
+    fun aWrappedCountsLineNeverStartsWithTheSeparator() {
+        com.tether.app.protocol.i18n.I18n.use("pt-BR") {
+            rule.setContent { OverviewUnderTest(TetherSkin.Studio, OverviewFixtures.populated) }
+            rule.waitForIdle()
+            val line = rule.onNodeWithTag(OverviewTags.Counts, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val dots = rule.onAllNodesWithTag(OverviewTags.CountsSeparator, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            assertEquals(2, dots.size)
+            assertTrue("the counts must wrap for this to prove anything", line.height > dots.first().height * 1.5f)
+            for (dot in dots) assertTrue("a line starts with the separator: $dot in $line", dot.left > line.left)
+        }
     }
 
     private class Owner : LifecycleOwner {
