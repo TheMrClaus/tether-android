@@ -174,7 +174,7 @@ internal fun resolvedWorkspaceLabel(
     workspaceRoot: String?,
 ): String = com.tether.app.ui.sidebar.SidebarController.resolveCurrentWorkspace(picked, preferences, workspaceRoot)
     ?.let(Format::projectName)
-    ?: "Workspace"
+    ?: tr("Workspace")
 
 /** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its list home (the [cwd] passed in) (the kept ones, then the current one), else the cwd itself. */
 internal fun sessionWorkspaceName(
@@ -1264,18 +1264,18 @@ private fun ShellSettings(
                 com.tether.app.ui.settings.RuntimeDeskNavItem(
                     com.tether.app.ui.settings.RuntimeDeskEntities.usage("claude", account.id),
                     com.tether.app.client.LabelText.label(account.label).ifEmpty { if (account.id == "default") tr("Claude Code (default)") else tr("Claude account") },
-                    "Usage only",
+                    tr("Usage only"),
                 ),
             )
         }
         accounts.data?.codex.orEmpty().forEach { account ->
-            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("codex", account.id), com.tether.app.client.LabelText.label(account.label).ifEmpty { "Codex" }, "Usage only"))
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("codex", account.id), com.tether.app.client.LabelText.label(account.label).ifEmpty { "Codex" }, tr("Usage only")))
         }
         accounts.data?.deepseek?.accounts.orEmpty().forEachIndexed { index, account ->
-            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("deepseek", account.id), "DeepSeek ${index + 1}", "Usage only"))
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("deepseek", account.id), "DeepSeek ${index + 1}", tr("Usage only")))
         }
         accounts.data?.antigravity.orEmpty().forEach { account ->
-            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("antigravity", account.id), "Antigravity", "Usage only"))
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("antigravity", account.id), "Antigravity", tr("Usage only")))
         }
     }
     com.tether.app.ui.settings.SettingsScreen(
@@ -1365,7 +1365,7 @@ fun ErrorToast(message: String, onClose: () -> Unit, modifier: Modifier = Modifi
             Modifier
                 .weight(1f)
                 .clearAndSetSemantics {
-                    contentDescription = if (fromServer) tr("Server error: {text}", "text" to drawn.text) else "Error: ${drawn.text}"
+                    contentDescription = if (fromServer) tr("Server error: {text}", "text" to drawn.text) else tr("Error: {text}", "text" to drawn.text)
                     liveRegion = LiveRegionMode.Assertive
                 },
             verticalArrangement = Arrangement.spacedBy(2.dp),
