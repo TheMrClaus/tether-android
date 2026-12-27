@@ -8,6 +8,7 @@ import com.tether.app.client.PairResult
 import com.tether.app.client.SignInRequirements
 import com.tether.app.client.SignedOutReason
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.prefs.LoginVariant
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -110,12 +111,13 @@ fun statusLines(hostname: String, requirements: SignInRequirements?, probeFailed
         passkeysUsable = false,
     )
     lines += if (probeFailed) tr("sign-in requirements · unreachable") else tr("sign-in requirements · ok")
-    lines += if ((probe.passkeyCount ?: 0) > 0) {
-        "passkeys · ${probe.passkeyCount} registered${if (probe.passkeysUsable) "" else " · needs https"}"
-    } else {
-        tr("passkeys · none registered")
+    val passkeys = probe.passkeyCount ?: 0
+    lines += when {
+        passkeys <= 0 -> tr("passkeys · none registered")
+        probe.passkeysUsable -> trn(passkeys, "passkeys · {n} registered", "passkeys · {n} registered")
+        else -> trn(passkeys, "passkeys · {n} registered · needs https", "passkeys · {n} registered · needs https")
     }
-    lines += "password sign-in · ${if (probe.passwordLoginEnabled) "on" else "off"}"
+    lines += if (probe.passwordLoginEnabled) tr("password sign-in · on") else tr("password sign-in · off")
     return lines
 }
 
@@ -183,12 +185,29 @@ fun loginErrorCopy(result: LoginResult, usernameHint: Boolean = false): String? 
  * A 401 from something in front of Tether, never worded as a wrong password (ta-s4r): the
  * credentials were not checked by Tether at all, so retyping them cannot help.
  */
-fun gatewayRefusedCopy(result: LoginResult.GatewayRefused): String =
-    "The server refused the sign-in before Tether checked the password (HTTP ${result.status}" +
-        (result.server?.let { ", from $it" } ?: "") +
-        (result.scheme?.let { tr(", asking for {value} authentication", "value" to it) } ?: "") + "). " +
+fun gatewayRefusedCopy(result: LoginResult.GatewayRefused): String {
+    val server = result.server
+    val scheme = result.scheme
+    val refused = when {
+        server != null && scheme != null -> tr(
+            "The server refused the sign-in before Tether checked the password (HTTP {status}, from {server}, asking for {scheme} authentication).",
+            "status" to result.status, "server" to server, "scheme" to scheme,
+        )
+        server != null -> tr(
+            "The server refused the sign-in before Tether checked the password (HTTP {status}, from {server}).",
+            "status" to result.status, "server" to server,
+        )
+        scheme != null -> tr(
+            "The server refused the sign-in before Tether checked the password (HTTP {status}, asking for {scheme} authentication).",
+            "status" to result.status, "scheme" to scheme,
+        )
+        else -> tr("The server refused the sign-in before Tether checked the password (HTTP {status}).", "status" to result.status)
+    }
+    return refused + " " + tr(
         "A sign-in gateway (SSO or a proxy) guards the password login, so the app cannot use it here. " +
-        "Pair this device with a code from the browser instead."
+            "Pair this device with a code from the browser instead.",
+    )
+}
 
 /** Error line for a pairing attempt; null = success or the local-network flow takes over. */
 fun pairErrorCopy(result: PairResult): String? = when (result) {
@@ -229,7 +248,7 @@ fun validateAttempt(
     baseUrl.isBlank() -> tr("Enter the server URL.")
     mode == AuthMode.Pairing && code.isBlank() -> tr("Enter the pairing code from your browser.")
     mode == AuthMode.Password && requirements?.passwordLoginEnabled == false ->
-        tr("Password sign-in is turned off for this console. {PAIR_INSTEAD}", "PAIR_INSTEAD" to PAIR_INSTEAD)
+        tr("Password sign-in is turned off for this console. {pairInstead}", "pairInstead" to PAIR_INSTEAD)
     mode == AuthMode.Password && requirements?.usernameRequired == true && username.isBlank() -> tr("Enter your username.")
     mode == AuthMode.Password && password.isEmpty() -> tr("Enter the password.")
     else -> null
