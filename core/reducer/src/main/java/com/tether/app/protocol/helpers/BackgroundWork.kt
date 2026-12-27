@@ -4,6 +4,7 @@ import com.tether.app.protocol.BackgroundStopTarget
 import com.tether.app.protocol.fold.backgroundTerminalCount
 import com.tether.app.protocol.fold.stoppableBackgroundTaskIds
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -60,7 +61,6 @@ object BackgroundWork {
         return if (collapsed.length > LABEL_CHARS) collapsed.take(LABEL_CHARS) + "…" else collapsed
     }
 
-    private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
     private fun launcherInput(state: JsObj, toolUseId: String?): JsObj? {
         if (toolUseId.isNullOrEmpty()) return null
@@ -96,7 +96,7 @@ object BackgroundWork {
         val description = collapse(input?.get("description").str ?: "")
         val command = collapse((input?.get("command").str ?: "").substringBefore('\n'))
         val subagentType = task["subagentType"].str?.takeIf { it.isNotEmpty() }
-        val fullLabel = description.ifEmpty { command.ifEmpty { subagentType ?: "task ${taskId.take(8)}" } }
+        val fullLabel = description.ifEmpty { command.ifEmpty { subagentType ?: tr("task {id}", "id" to taskId.take(8)) } }
         val labelIsCode = description.isEmpty() && (command.isNotEmpty() || subagentType == null)
         val label = if (description.isNotEmpty() || command.isNotEmpty()) bound(fullLabel) else fullLabel
         return TaskLabel(noun, glyph, label, fullLabel, labelIsCode)
@@ -153,8 +153,7 @@ object BackgroundWork {
         }
         val terminals = if (provider == "codex" && engineGeneration == "codex-app-server-v2") backgroundTerminalCount(state) else 0
         if (terminals > 0) {
-            val first = tr("Stops every background terminal, like /stop in Codex.")
-            val label = plural(terminals, "background terminal", "background terminals")
+            val label = trn(terminals, "{n} background terminal", "{n} background terminals")
             out += BackgroundWorkRow(
                 key = "terminals",
                 target = BackgroundStopTarget.Terminals,
@@ -163,8 +162,9 @@ object BackgroundWork {
                 label = label,
                 fullLabel = label,
                 labelIsCode = false,
-                stopName = if (terminals == 1) tr("Stop the background terminal") else tr("Stop all {terminals} background terminals", "terminals" to terminals),
-                nextWords = if (wound) first else tr("{first} The agent is told with your next message.", "first" to first),
+                stopName = trn(terminals, "Stop the background terminal", "Stop all {n} background terminals"),
+                nextWords = if (wound) tr("Stops every background terminal, like /stop in Codex.")
+                else tr("Stops every background terminal, like /stop in Codex. The agent is told with your next message."),
                 record = terminals.toString(),
                 launcherToolId = null,
             )
@@ -173,7 +173,7 @@ object BackgroundWork {
             val run = value.obj ?: continue
             val runId = run["runId"].str ?: continue
             if (run["status"].str != "running" || run["origin"].str != "spawned") continue
-            val title = runTitles?.get(runId) ?: run["title"].str?.takeIf { it.isNotEmpty() } ?: "Spawned ${run["provider"].str?.takeIf { it.isNotEmpty() } ?: "agent"}"
+            val title = runTitles?.get(runId) ?: run["title"].str?.takeIf { it.isNotEmpty() } ?: run["provider"].str?.takeIf { it.isNotEmpty() }?.let { tr("Spawned {provider}", "provider" to it) } ?: tr("Spawned agent")
             out += BackgroundWorkRow(
                 key = "run:$runId",
                 target = BackgroundStopTarget.Run(runId),

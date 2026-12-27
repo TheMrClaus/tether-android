@@ -246,13 +246,17 @@ object DeepseekPeak {
         val countdown = if (remaining == null) "" else deepSeekCountdown(JsNum(remaining))
         val label = if (isPeak) tr("Peak") else tr("Off-peak")
         val detail = if (isPeak) tr("2× rate") else tr("50% cheaper")
-        val next = if (countdown.isNotEmpty()) "${if (isPeak) "Off-peak" else "Peak"} in $countdown" else ""
+        val next = when {
+            countdown.isEmpty() -> ""
+            isPeak -> tr("Off-peak in {countdown}", "countdown" to countdown)
+            else -> tr("Peak in {countdown}", "countdown" to countdown)
+        }
         val imminent = isPeak || (remaining != null && remaining <= DEEPSEEK_PEAK_IMMINENT_MS)
         val reason = (reading["reason"] as JsStr).value
         val holiday = reading["holiday"] as? JsObj
         val why = when {
             reason == "holiday" && holiday != null ->
-                "${jsToString(holiday["name"])} (${jsToString(holiday["zh"])}) — Chinese public holiday, off-peak all day"
+                tr("{name} ({zh}) — Chinese public holiday, off-peak all day", "name" to jsToString(holiday["name"]), "zh" to jsToString(holiday["zh"]))
             reason == "weekend" -> tr("Weekend — off-peak all day")
             else -> ""
         }

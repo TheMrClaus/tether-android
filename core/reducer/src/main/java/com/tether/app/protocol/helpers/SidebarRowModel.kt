@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 
 /**
  * ta-z0k0 (S3a): the pure decisions behind the redesigned sidebar rows, ported from tether ac67c5e4 lib/sidebar-row-model.ts
@@ -32,7 +33,7 @@ object SidebarRowModel {
     /** `1 new turn` / `N new turns` / `99+ new turns` (the visible text). */
     fun newTurnsText(n: Int): String {
         val shown = if (n > 99) "99+" else n.toString()
-        return "$shown new turn${if (n == 1) "" else "s"}"
+        return trn(n, "{n} new turn", "{n} new turns", "n" to shown)
     }
 
     enum class RowStatusKind { Waiting, Active, Background, Failed, Handed, Ready, Exited, History }
