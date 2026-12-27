@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -93,10 +94,10 @@ data class EngineDetection(
 
         /** settings-dialog.tsx:82-89 `detectionSourceLabel`. */
         fun sourceLabel(source: String?): String = when (source) {
-            "host install" -> "host install"
-            "user PATH" -> "user PATH"
-            "bundled" -> "bundled"
-            else -> "not found"
+            "host install" -> tr("host install")
+            "user PATH" -> tr("user PATH")
+            "bundled" -> tr("bundled")
+            else -> tr("not found")
         }
     }
 }

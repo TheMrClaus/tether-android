@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -195,12 +196,12 @@ interface ClaudeAccountActions {
  * its own fallback). Any other refusal shows Tether's sentence by the label rule.
  */
 object ClaudeAccountActionCopy {
-    const val ALREADY_IN_PROGRESS = "A login is already in progress."
-    const val NO_SUCH_ACCOUNT = "No such Claude account."
-    const val NOT_A_CLAUDE_ACCOUNT = "That profile is not a Claude account."
-    const val NO_ACTIVE_LOGIN = "No login is waiting for a code. Start the login again."
-    const val EMPTY_CODE = "Paste the code first."
-    const val CODE_NOT_DELIVERED = "The code could not be handed to the login. Start the login again."
+    val ALREADY_IN_PROGRESS: String get() = tr("A login is already in progress.")
+    val NO_SUCH_ACCOUNT: String get() = tr("No such Claude account.")
+    val NOT_A_CLAUDE_ACCOUNT: String get() = tr("That profile is not a Claude account.")
+    val NO_ACTIVE_LOGIN: String get() = tr("No login is waiting for a code. Start the login again.")
+    val EMPTY_CODE: String get() = tr("Paste the code first.")
+    val CODE_NOT_DELIVERED: String get() = tr("The code could not be handed to the login. Start the login again.")
 
     fun forCode(code: String?): String? = when (code) {
         "already-in-progress" -> ALREADY_IN_PROGRESS

@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.serialization.json.JsonArray
@@ -144,10 +146,10 @@ object StorageText {
         return BigDecimal(value).setScale(digits, RoundingMode.HALF_UP).toPlainString() + " " + units[unit]
     }
 
-    private val ERRNO = mapOf(
-        "EACCES" to "permission denied", "EPERM" to "not permitted", "ENOENT" to "not found", "ENOTDIR" to "not a folder",
-        "EIO" to "read error", "EMFILE" to "too many open files", "ELOOP" to "too many links",
-    )
+    private val ERRNO by perLanguage { mapOf(
+        "EACCES" to tr("permission denied"), "EPERM" to tr("not permitted"), "ENOENT" to tr("not found"), "ENOTDIR" to tr("not a folder"),
+        "EIO" to tr("read error"), "EMFILE" to tr("too many open files"), "ELOOP" to tr("too many links"),
+    ) }
 
     fun errno(code: String): String = ERRNO[code]?.let { "$it ($code)" } ?: code
     fun files(n: Long): String = "$n ${if (n == 1L) "file" else "files"}"
@@ -160,11 +162,11 @@ object StorageText {
 
     /** :39-43 `retentionText`. */
     fun retention(r: StorageRetention): String {
-        if (r.source == "unknown") return "Unknown" + (r.detail?.let { " ($it)" } ?: "")
+        if (r.source == "unknown") return tr("Unknown") + (r.detail?.let { " ($it)" } ?: "")
         val where = when (r.source) {
-            "own-setting" -> "own setting"
-            "managed" -> "managed setting, overrides the account's own"
-            else -> "CLI default, not set"
+            "own-setting" -> tr("own setting")
+            "managed" -> tr("managed setting, overrides the account's own")
+            else -> tr("CLI default, not set")
         }
         return "${r.days} days · $where"
     }
