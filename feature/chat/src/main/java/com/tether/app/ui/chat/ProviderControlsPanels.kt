@@ -43,6 +43,7 @@ import com.tether.app.client.ProviderControlsState
 import com.tether.app.client.ReviewTarget
 import com.tether.app.client.SessionControl
 import com.tether.app.client.SessionControlsGuard
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.SelectTriggerStyle
 import com.tether.app.ui.components.TetherInputWell
@@ -68,7 +69,7 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
     Column(Modifier.fillMaxWidth().testTag("codex-controls"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelTitle("Codex")
         if (snapshot == null) {
-            PanelStatus(if (busy) "Loading bounded provider catalogs…" else "Send a message to open this Codex session, then reopen this panel.")
+            PanelStatus(if (busy) tr("Loading bounded provider catalogs…") else tr("Send a message to open this Codex session, then reopen this panel."))
             return@Column
         }
         PanelSection("Model, effort & mode", TetherIcons.Sparkles) {
@@ -78,9 +79,9 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
             if (snapshot.reviewStatus != "ready" || snapshot.compactionStatus != "ready") {
                 PanelStatus(
                     if (snapshot.reviewStatus == "unsupported" && snapshot.compactionStatus == "unsupported") {
-                        "Review and compaction were not advertised by this Codex session."
+                        tr("Review and compaction were not advertised by this Codex session.")
                     } else {
-                        "Review or compaction is unavailable while the Codex engine is offline."
+                        tr("Review or compaction is unavailable while the Codex engine is offline.")
                     },
                 )
             }
@@ -120,7 +121,7 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
                 snapshot.apps.items.forEach { app ->
                     ItemCopy(
                         app.name,
-                        app.description.ifEmpty { "No description provided" },
+                        app.description.ifEmpty { tr("No description provided") },
                         "${if (app.enabled) "Enabled" else "Disabled"} · ${if (app.accessible) "Accessible" else "Access required"}" +
                             if (app.plugins.isNotEmpty()) "\nPlugins · ${app.plugins.joinToString(", ")}" else "",
                     )
@@ -158,7 +159,7 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
                 EmptyCatalog(snapshot.rateLimits, "No rate-limit data reported.")
             }
         }
-        Feedback(if (busy) "Applying operator action…" else state.message)
+        Feedback(if (busy) tr("Applying operator action…") else state.message)
     }
 }
 
@@ -187,10 +188,10 @@ private fun ReviewForm(snapshot: CodexSnapshot, enabled: Boolean, onControl: (Se
         onSelect = { kind = it.value; value = "" },
         style = SelectTriggerStyle.Field,
         enabled = enabled,
-        contentDescription = "Review target",
+        contentDescription = tr("Review target"),
     )
     if (kind != "uncommittedChanges") {
-        FieldLabel(when (kind) { "baseBranch" -> "Branch"; "commit" -> "Commit SHA"; else -> "Instructions" })
+        FieldLabel(when (kind) { "baseBranch" -> "Branch"; "commit" -> tr("Commit SHA"); else -> "Instructions" })
         val max = if (kind == "custom") 4096 else 200
         TetherInputWell(
             value = value,
@@ -207,7 +208,7 @@ private fun ReviewForm(snapshot: CodexSnapshot, enabled: Boolean, onControl: (Se
         onSelect = { delivery = it.value },
         style = SelectTriggerStyle.Field,
         enabled = enabled,
-        contentDescription = "Review delivery",
+        contentDescription = tr("Review delivery"),
     )
     ArmedPanelKey(snapshot.revision, "review", "Start review", enabled = enabled && ready, tag = "codex-start-review") {
         if (ready) onControl(SessionControl.CodexReview(target, delivery, snapshot.revision))
@@ -235,7 +236,7 @@ internal fun OpencodeControlsPanel(
     Column(Modifier.fillMaxWidth().testTag("opencode-controls"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelTitle("opencode")
         if (snapshot == null) {
-            PanelStatus(if (busy) "Loading bounded provider catalogs…" else "Send a message to open this opencode session, then reopen this panel.")
+            PanelStatus(if (busy) tr("Loading bounded provider catalogs…") else tr("Send a message to open this opencode session, then reopen this panel."))
             return@Column
         }
         val seed = listOf(selectedModel, selectedVariant, selectedMode, snapshot.revision)
@@ -255,7 +256,7 @@ internal fun OpencodeControlsPanel(
                     onSelect = { modelDraft = it.value; variantDraft = "" },
                     style = SelectTriggerStyle.Field,
                     enabled = !busy && !locked,
-                    contentDescription = "opencode model",
+                    contentDescription = tr("opencode model"),
                 )
                 FieldLabel("Reasoning effort (--variant)")
                 TetherSelect(
@@ -268,7 +269,7 @@ internal fun OpencodeControlsPanel(
                     onSelect = { variantDraft = it.value },
                     style = SelectTriggerStyle.Field,
                     enabled = !busy && !locked && variants.isNotEmpty(),
-                    contentDescription = "opencode reasoning-effort variant",
+                    contentDescription = tr("opencode reasoning-effort variant"),
                 )
                 ArmedPanelKey(snapshot.revision, "apply-model", "Apply model settings", enabled = !busy && !locked && modelDraft.isNotEmpty(), tag = "opencode-apply-model") {
                     onControl(SessionControl.OpencodeModelSelection(modelDraft, if (variants.isNotEmpty() && variantDraft.isNotEmpty()) variantDraft else null, snapshot.revision))
@@ -293,7 +294,7 @@ internal fun OpencodeControlsPanel(
                     onSelect = { modeDraft = it.value },
                     style = SelectTriggerStyle.Field,
                     enabled = !busy && !locked,
-                    contentDescription = "opencode agent/mode",
+                    contentDescription = tr("opencode agent/mode"),
                 )
                 ArmedPanelKey(snapshot.revision, "apply-mode", "Apply agent / mode", enabled = !busy && !locked && modeDraft.isNotEmpty(), tag = "opencode-apply-mode") {
                     // opencode-serve-controls.tsx:132-139: any agent, a danger one too, applies on the tap.
@@ -301,7 +302,7 @@ internal fun OpencodeControlsPanel(
                 }
             }
         }
-        Feedback(if (busy) "Applying operator action…" else state.message)
+        Feedback(if (busy) tr("Applying operator action…") else state.message)
     }
 }
 
@@ -340,8 +341,8 @@ private fun PanelTitle(provider: String) {
     val t = LocalTetherTokens.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(provider.uppercase(), style = body(10.4.sp, 700).copy(letterSpacing = 0.08.em), color = t.faint, modifier = Modifier.clearAndSetSemantics { contentDescription = provider })
-        Text("Provider controls", style = body(15.2.sp, 650), color = t.white, modifier = Modifier.semantics { heading() })
-        Text("Changes apply only after an explicit action.", style = body(11.2.sp, 400), color = t.muted)
+        Text(tr("Provider controls"), style = body(15.2.sp, 650), color = t.white, modifier = Modifier.semantics { heading() })
+        Text(tr("Changes apply only after an explicit action."), style = body(11.2.sp, 400), color = t.muted)
     }
 }
 
@@ -412,7 +413,7 @@ private fun RateWindow(limitName: String, label: String, window: CodexRateWindow
         }
         Text("$shown% used", style = body(12.sp, 650), color = t.ink)
         Text(
-            (if (reset != null) "Resets $reset" else "Reset time unavailable") + (window.windowDurationMins?.let { " · $it minute window" } ?: ""),
+            (if (reset != null) "Resets $reset" else tr("Reset time unavailable")) + (window.windowDurationMins?.let { tr(" · {value} minute window", "value" to it) } ?: ""),
             style = body(11.sp, 400),
             color = t.faint,
         )
@@ -429,8 +430,8 @@ internal fun formatUtc(ms: Long): String {
 @Composable
 private fun EmptyCatalog(catalog: CodexCatalog<*>, empty: String) = PanelNote(
     when (catalog.status) {
-        "unsupported" -> "Not advertised by this Codex session."
-        "unavailable" -> "Unavailable while the Codex engine is offline."
+        "unsupported" -> tr("Not advertised by this Codex session.")
+        "unavailable" -> tr("Unavailable while the Codex engine is offline.")
         else -> empty
     },
 )
@@ -438,9 +439,9 @@ private fun EmptyCatalog(catalog: CodexCatalog<*>, empty: String) = PanelNote(
 @Composable
 private fun OpencodeEmpty(catalog: OpencodeCatalog<*>, empty: String) = PanelNote(
     when (catalog.status) {
-        "unsupported" -> "Not advertised by this opencode-serve session."
-        "unavailable" -> "Unavailable while the opencode-serve engine is offline."
-        "error" -> catalog.error ?: "The opencode provider list could not be read."
+        "unsupported" -> tr("Not advertised by this opencode-serve session.")
+        "unavailable" -> tr("Unavailable while the opencode-serve engine is offline.")
+        "error" -> catalog.error ?: tr("The opencode provider list could not be read.")
         else -> empty
     },
 )
