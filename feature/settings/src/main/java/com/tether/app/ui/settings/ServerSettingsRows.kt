@@ -71,6 +71,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonObject
 import com.tether.app.client.LabelText
 import com.tether.app.client.ServerSetting
@@ -253,7 +254,7 @@ sealed interface CommitOutcome {
     data class Refused(val message: String) : CommitOutcome
 
     companion object {
-        const val NOT_CONNECTED = "Not saved: not connected to the server. Try again."
+        val NOT_CONNECTED: String get() = tr("Not saved: not connected to the server. Try again.")
     }
 }
 
@@ -404,7 +405,7 @@ internal val NoCopyGuard: Modifier = Modifier
 /** The words of the guard. */
 internal object NoCopyGuardCopy {
     /** The name TalkBack gives a secret field's (inert) Copy and Cut actions. */
-    const val ACTION_LABEL = "Copying is off for this field"
+    val ACTION_LABEL: String get() = tr("Copying is off for this field")
 }
 
 /** The new text menu's items a secret field keeps: none of them reads the text. */
@@ -659,7 +660,7 @@ internal fun ServerRootsRow(row: AdvancedRows.RootsRow, view: ServerSettingsView
                                 classes = KeyClasses.IconButton,
                                 icon = TetherIcons.X,
                                 iconSize = 14.dp,
-                                contentDescription = "Remove ${LabelText.visibleValue(path)}",
+                                contentDescription = tr("Remove {visibleValue}", "visibleValue" to LabelText.visibleValue(path)),
                                 modifier = Modifier.testTag(ServerSettingsTags.remove(s, path)),
                             )
                         }
@@ -678,7 +679,7 @@ internal fun ServerRootsRow(row: AdvancedRows.RootsRow, view: ServerSettingsView
                         TetherKey(
                             onClick = add,
                             classes = KeyClasses.ButtonSecondary,
-                            label = "Add",
+                            label = tr("Add"),
                             contentDescription = row.addLabel,
                             modifier = Modifier.testTag(ServerSettingsTags.add(s)),
                         )
