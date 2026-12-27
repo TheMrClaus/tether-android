@@ -509,9 +509,9 @@ internal fun subagentView(block: JsObj): SubagentActivityView {
 
 /** `statusText` (codex-rich-renderers.tsx:43). */
 internal fun richStatusText(running: Boolean, failed: Boolean, status: String? = null): String = when {
-    running -> "running"
-    failed -> status?.ifEmpty { null } ?: "failed"
-    else -> status?.ifEmpty { null } ?: "completed"
+    running -> tr("running")
+    failed -> status?.ifEmpty { null } ?: tr("failed")
+    else -> status?.ifEmpty { null } ?: tr("completed")
 }
 
 /** `formatDuration`: "420 ms", "4.2 s", "12 s" (`toFixed` rounds half away from zero). */
