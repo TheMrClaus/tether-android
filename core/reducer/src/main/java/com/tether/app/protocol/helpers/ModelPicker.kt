@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -76,15 +77,17 @@ object ModelPicker {
     }
 
     // lib/model-picker.mjs:95
-    val CLAUDE_EFFORT_LABELS = mapOf(
-        "off" to "Off",
-        "low" to "Low",
-        "medium" to "Medium",
-        "high" to "High",
-        "xhigh" to "Extra high",
-        "max" to "Max",
-        "ultracode" to "Ultra code",
-    )
+    val CLAUDE_EFFORT_LABELS by perLanguage {
+        mapOf(
+            "off" to tr("Off"),
+            "low" to tr("Low"),
+            "medium" to tr("Medium"),
+            "high" to tr("High"),
+            "xhigh" to tr("Extra high"),
+            "max" to tr("Max"),
+            "ultracode" to tr("Ultra code"),
+        )
+    }
 
     // lib/model-picker.mjs:123 — effortVariants + the "off" / "ultracode" rows and friendly labels.
     fun claudeEffortVariants(levels: JsValue?, claudeEffortLevels: JsValue?): JsObj {
@@ -182,7 +185,7 @@ object ModelPicker {
             val suffix = claudeVersionSuffix(row["value"]).ifEmpty { claudeVersionSuffix(row["resolvedModel"]) }
             if (suffix.isNotEmpty()) name = "$name $suffix"
         }
-        return name.ifEmpty { row["value"].nonEmptyStr ?: "Model" }
+        return name.ifEmpty { row["value"].nonEmptyStr ?: tr("Model") }
     }
 
     // lib/model-picker.mjs:255
@@ -271,7 +274,7 @@ object ModelPicker {
                 JsObj.of(
                     "value" to selectedModel,
                     "displayName" to JsStr(modelDisplayName(JsObj.of("value" to selectedModel), source)),
-                    "description" to JsStr("Currently selected"),
+                    "description" to JsStr(tr("Currently selected")),
                     "current" to JsBool.TRUE,
                 ),
             )
@@ -291,45 +294,47 @@ object ModelPicker {
 
     // lib/model-picker.ts:458 (web 19c56e25; Opus 4.5 retiresOn 2027-01-22 at 83ac0ea5, L6b-1) — SOURCE OF TRUTH for every date: the model-deprecations page.
     // Retired entries are kept to document why an id is absent.
-    val CLAUDE_MODEL_CATALOG: List<CatalogModel> = listOf(
-        CatalogModel("claude-fable-5-1", "Fable 5.1", "Most capable · hardest, longest-running tasks · 1M context", aliases = listOf("fable", "best"), reviewAfter = "2027-09-01"),
-        CatalogModel("claude-fable-5", "Fable 5", "Most capable · hardest, longest-running tasks · 1M context", reviewAfter = "2027-06-09"),
-        // Mythos 5.1: in the CLI 2.1.291 model config (family "mythos", display_name "Mythos 5.1",
-        // first_party id claude-mythos-5-1) and Active on model-deprecations (read 2026-10-06, "Not
-        // sooner than September 1, 2027"). It is invite-only, so supportedModels never lists it for an
-        // ordinary account — this row is how a Glasswing operator can pick it. Same underlying model as Fable 5.1.
-        CatalogModel("claude-mythos-5-1", "Mythos 5.1", "Fable 5.1-class · invitation-only (Project Glasswing) · 1M context", reviewAfter = "2027-09-01"),
-        CatalogModel("claude-mythos-5", "Mythos 5", "Fable-class · invitation-only (Project Glasswing)", reviewAfter = "2027-06-09"),
-        // opusplan: in the CLI it resolves to opus in plan mode and sonnet otherwise; Tether lists it under Opus because that is its plan-mode model.
-        CatalogModel("claude-opus-5-5", "Opus 5.5", "Opus 5.5 · complex agentic coding · 1M context", aliases = listOf("opus", "opusplan"), reviewAfter = "2027-09-22"),
-        CatalogModel("claude-opus-5", "Opus 5", "Opus 5 · complex agentic coding · 1M context", reviewAfter = "2027-07-24"),
-        CatalogModel("claude-opus-4-8", "Opus 4.8", "Previous-generation Opus · 1M context", reviewAfter = "2027-05-28"),
-        CatalogModel("claude-opus-4-7", "Opus 4.7", "Opus 4.7 · 1M context", reviewAfter = "2027-04-16"),
-        CatalogModel("claude-opus-4-6", "Opus 4.6", "Opus 4.6 · 1M context", reviewAfter = "2027-02-05"),
-        CatalogModel("claude-opus-4-5", "Opus 4.5", "Opus 4.5 · legacy", retiresOn = "2027-01-22"),
-        CatalogModel("claude-sonnet-5-5", "Sonnet 5.5", "Sonnet 5.5 · near-Opus coding at Sonnet cost · 1M context", aliases = listOf("sonnet"), reviewAfter = "2027-09-28"),
-        CatalogModel("claude-sonnet-5", "Sonnet 5", "Sonnet 5 · near-Opus coding at Sonnet cost · 1M context", reviewAfter = "2027-06-30"),
-        CatalogModel("claude-sonnet-4-6", "Sonnet 4.6", "Previous-generation Sonnet · 1M context", reviewAfter = "2027-02-17"),
-        CatalogModel("claude-sonnet-4-5", "Sonnet 4.5", "Sonnet 4.5 · legacy", retiresOn = "2026-11-30"),
-        // Haiku 5.5: CLI 2.1.295 supportedModels reports alias "haiku" -> resolvedModel claude-haiku-5-5
-        // ("Haiku 5.5 · Fastest for quick answers"; no context window reported). No reviewAfter and no
-        // price on purpose: neither was read from a source (usage-analytics falls back to costPartial).
-        CatalogModel("claude-haiku-5-5", "Haiku 5.5", "Haiku 5.5 · Fastest for quick answers", aliases = listOf("haiku")),
-        // Haiku 4.5: model-deprecations (read 2026-10-15) lists claude-haiku-4-5-20251001 Active with
-        // "Not sooner than October 15, 2026" - the same date this row carried, i.e. no NEW date was published.
-        // No reviewAfter on purpose (as Haiku 5.5): re-using today's date would fail the canary forever and
-        // a made-up one would be invented. Add one when the page publishes a later tentative date.
-        CatalogModel("claude-haiku-4-5", "Haiku 4.5", "Fastest · quick answers · 200K context"),
-        // --- Retired: filtered out by date, listed so the absence is explained. ---
-        CatalogModel("claude-opus-4-1", "Opus 4.1", "Retired", retiresOn = "2026-08-05"),
-        CatalogModel("claude-opus-4-0", "Opus 4", "Retired", retiresOn = "2026-06-15"),
-        CatalogModel("claude-sonnet-4-0", "Sonnet 4", "Retired", retiresOn = "2026-06-15"),
-        CatalogModel("claude-3-haiku-20240307", "Haiku 3", "Retired", retiresOn = "2026-04-20"),
-        CatalogModel("claude-3-7-sonnet-20250219", "Sonnet 3.7", "Retired", retiresOn = "2026-02-19"),
-        CatalogModel("claude-3-5-haiku-20241022", "Haiku 3.5", "Retired", retiresOn = "2026-02-19"),
-        CatalogModel("claude-3-opus-20240229", "Opus 3", "Retired", retiresOn = "2026-01-05"),
-        CatalogModel("claude-3-5-sonnet-20241022", "Sonnet 3.5", "Retired", retiresOn = "2025-10-28"),
-    )
+    val CLAUDE_MODEL_CATALOG: List<CatalogModel> by perLanguage {
+        listOf(
+            CatalogModel("claude-fable-5-1", "Fable 5.1", tr("Most capable · hardest, longest-running tasks · 1M context"), aliases = listOf("fable", "best"), reviewAfter = "2027-09-01"),
+            CatalogModel("claude-fable-5", "Fable 5", tr("Most capable · hardest, longest-running tasks · 1M context"), reviewAfter = "2027-06-09"),
+            // Mythos 5.1: in the CLI 2.1.291 model config (family "mythos", display_name "Mythos 5.1",
+            // first_party id claude-mythos-5-1) and Active on model-deprecations (read 2026-10-06, "Not
+            // sooner than September 1, 2027"). It is invite-only, so supportedModels never lists it for an
+            // ordinary account — this row is how a Glasswing operator can pick it. Same underlying model as Fable 5.1.
+            CatalogModel("claude-mythos-5-1", "Mythos 5.1", tr("Fable 5.1-class · invitation-only (Project Glasswing) · 1M context"), reviewAfter = "2027-09-01"),
+            CatalogModel("claude-mythos-5", "Mythos 5", tr("Fable-class · invitation-only (Project Glasswing)"), reviewAfter = "2027-06-09"),
+            // opusplan: in the CLI it resolves to opus in plan mode and sonnet otherwise; Tether lists it under Opus because that is its plan-mode model.
+            CatalogModel("claude-opus-5-5", "Opus 5.5", tr("Opus 5.5 · complex agentic coding · 1M context"), aliases = listOf("opus", "opusplan"), reviewAfter = "2027-09-22"),
+            CatalogModel("claude-opus-5", "Opus 5", tr("Opus 5 · complex agentic coding · 1M context"), reviewAfter = "2027-07-24"),
+            CatalogModel("claude-opus-4-8", "Opus 4.8", tr("Previous-generation Opus · 1M context"), reviewAfter = "2027-05-28"),
+            CatalogModel("claude-opus-4-7", "Opus 4.7", tr("Opus 4.7 · 1M context"), reviewAfter = "2027-04-16"),
+            CatalogModel("claude-opus-4-6", "Opus 4.6", tr("Opus 4.6 · 1M context"), reviewAfter = "2027-02-05"),
+            CatalogModel("claude-opus-4-5", "Opus 4.5", tr("Opus 4.5 · legacy"), retiresOn = "2027-01-22"),
+            CatalogModel("claude-sonnet-5-5", "Sonnet 5.5", tr("Sonnet 5.5 · near-Opus coding at Sonnet cost · 1M context"), aliases = listOf("sonnet"), reviewAfter = "2027-09-28"),
+            CatalogModel("claude-sonnet-5", "Sonnet 5", tr("Sonnet 5 · near-Opus coding at Sonnet cost · 1M context"), reviewAfter = "2027-06-30"),
+            CatalogModel("claude-sonnet-4-6", "Sonnet 4.6", tr("Previous-generation Sonnet · 1M context"), reviewAfter = "2027-02-17"),
+            CatalogModel("claude-sonnet-4-5", "Sonnet 4.5", tr("Sonnet 4.5 · legacy"), retiresOn = "2026-11-30"),
+            // Haiku 5.5: CLI 2.1.295 supportedModels reports alias "haiku" -> resolvedModel claude-haiku-5-5
+            // ("Haiku 5.5 · Fastest for quick answers"; no context window reported). No reviewAfter and no
+            // price on purpose: neither was read from a source (usage-analytics falls back to costPartial).
+            CatalogModel("claude-haiku-5-5", "Haiku 5.5", tr("Haiku 5.5 · Fastest for quick answers"), aliases = listOf("haiku")),
+            // Haiku 4.5: model-deprecations (read 2026-10-15) lists claude-haiku-4-5-20251001 Active with
+            // "Not sooner than October 15, 2026" - the same date this row carried, i.e. no NEW date was published.
+            // No reviewAfter on purpose (as Haiku 5.5): re-using today's date would fail the canary forever and
+            // a made-up one would be invented. Add one when the page publishes a later tentative date.
+            CatalogModel("claude-haiku-4-5", "Haiku 4.5", tr("Fastest · quick answers · 200K context")),
+            // --- Retired: filtered out by date, listed so the absence is explained. ---
+            CatalogModel("claude-opus-4-1", "Opus 4.1", tr("Retired"), retiresOn = "2026-08-05"),
+            CatalogModel("claude-opus-4-0", "Opus 4", tr("Retired"), retiresOn = "2026-06-15"),
+            CatalogModel("claude-sonnet-4-0", "Sonnet 4", tr("Retired"), retiresOn = "2026-06-15"),
+            CatalogModel("claude-3-haiku-20240307", "Haiku 3", tr("Retired"), retiresOn = "2026-04-20"),
+            CatalogModel("claude-3-7-sonnet-20250219", "Sonnet 3.7", tr("Retired"), retiresOn = "2026-02-19"),
+            CatalogModel("claude-3-5-haiku-20241022", "Haiku 3.5", tr("Retired"), retiresOn = "2026-02-19"),
+            CatalogModel("claude-3-opus-20240229", "Opus 3", tr("Retired"), retiresOn = "2026-01-05"),
+            CatalogModel("claude-3-5-sonnet-20241022", "Sonnet 3.5", tr("Retired"), retiresOn = "2025-10-28"),
+        )
+    }
 
     private val BRACKET_SUFFIX = Regex("\\[[^\\]]*]\\z")
 
@@ -377,7 +382,7 @@ object ModelPicker {
         fun pinned(model: JsValue) = pinSet.any { strictEquals(it, model["value"]) }
         fun toOption(model: JsValue, extra: Pair<String, JsValue>? = null): JsObj {
             val description = model["description"].let { d ->
-                if (!isNullish(d)) d else if (model["value"].isStr("") || model["value"].isStr("default")) JsStr("The CLI's default model") else null
+                if (!isNullish(d)) d else if (model["value"].isStr("") || model["value"].isStr("default")) JsStr(tr("The CLI's default model")) else null
             }
             var option = JsObj.of(
                 "value" to model["value"],
@@ -397,12 +402,14 @@ object ModelPicker {
         result.add(
             JsObj.of(
                 "value" to JsStr(LEGACY_GROUP_VALUE),
-                "label" to JsStr("Legacy models"),
+                "label" to JsStr(tr("Legacy models")),
                 "description" to JsStr("${unpinned.size} older model${if (unpinned.size == 1) "" else "s"} the CLI still accepts"),
                 "submenu" to JsArr.of(unpinned),
                 "submenuNote" to JsStr(
-                    "Not advertised by your CLI, so this list can be out of date and may include " +
-                        "models your account cannot use — the CLI validates on the next turn.",
+                    tr(
+                        "Not advertised by your CLI, so this list can be out of date and may include " +
+                            "models your account cannot use — the CLI validates on the next turn.",
+                    ),
                 ),
             ),
         )
