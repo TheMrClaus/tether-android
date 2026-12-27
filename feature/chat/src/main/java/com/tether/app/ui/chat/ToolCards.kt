@@ -165,11 +165,11 @@ internal fun ToolFrame(state: ToolState, modifier: Modifier = Modifier, nested: 
 internal fun toolStatusText(block: JsObj): String = when (toolStateOf(block)) {
     ToolState.Running -> {
         val elapsed = Elapsed.elapsedLabel(block["elapsedSeconds"])
-        if (elapsed.isNotEmpty()) "running · $elapsed" else "running"
+        if (elapsed.isNotEmpty()) tr("running · {elapsed}", "elapsed" to elapsed) else tr("running")
     }
-    ToolState.Interrupted -> "interrupted"
-    ToolState.Error -> "error"
-    ToolState.Done -> "done"
+    ToolState.Interrupted -> tr("interrupted")
+    ToolState.Error -> tr("error")
+    ToolState.Done -> tr("done")
 }
 
 /**
