@@ -19,9 +19,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** github-work-dialog.tsx `Tab` / `TABS`. */
-enum class GitHubWorkTab(val label: String) {
-    Issues(GitHubWorkCopy.TAB_ISSUES),
-    PullRequests(GitHubWorkCopy.TAB_PULL_REQUESTS),
+enum class GitHubWorkTab {
+    Issues,
+    PullRequests,
+    ;
+
+    val label: String
+        get() = when (this) {
+            Issues -> GitHubWorkCopy.TAB_ISSUES
+            PullRequests -> GitHubWorkCopy.TAB_PULL_REQUESTS
+        }
 }
 
 /** github-work-dialog.tsx `TabState<T>`, plus the folder the answer is for ([cwd]). */

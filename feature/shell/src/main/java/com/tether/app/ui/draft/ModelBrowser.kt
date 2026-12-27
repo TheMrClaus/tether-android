@@ -374,7 +374,7 @@ fun ModelSelectorChip(
         active = open,
         chevron = chevron,
         maxWidth = 260.dp,
-        stateDescription = if (open) "Expanded" else "Collapsed",
+        stateDescription = if (open) tr("Expanded") else tr("Collapsed"),
         testTag = ModelBrowserTags.Chip,
     )
 }
@@ -524,7 +524,7 @@ private fun SearchField(value: String, onValue: (String) -> Unit, placeholder: S
 private fun ColumnScope.AllView(inputs: ModelBrowserInputs, state: ModelBrowserState, actions: ModelBrowserActions) {
     val t = LocalTetherTokens.current
     Header {
-        Title("Models", Modifier.widthIn45())
+        Title(tr("Models"), Modifier.widthIn45())
         SearchField(state.search, { state.search = it }, "Search all models…", "Search all models", ModelBrowserTags.SearchAll, Modifier.weight(1f))
     }
     val query = normalizeQuery(state.search)
@@ -532,7 +532,7 @@ private fun ColumnScope.AllView(inputs: ModelBrowserInputs, state: ModelBrowserS
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = t.css.spaceXs)) {
         when ((all["kind"] as? JsStr)?.value) {
             "browse" -> if (inputs.rows.isEmpty() && !inputs.catalogPending) {
-                EmptyState(TetherIcons.Search, "No models available")
+                EmptyState(TetherIcons.Search, tr("No models available"))
             } else {
                 Column(Modifier.fillMaxWidth().padding(horizontal = t.css.spaceSm)) {
                     NewSessionPickerBody(
@@ -546,7 +546,7 @@ private fun ColumnScope.AllView(inputs: ModelBrowserInputs, state: ModelBrowserS
                     )
                 }
             }
-            "noSearchMatches" -> EmptyState(TetherIcons.Search, "No matches")
+            "noSearchMatches" -> EmptyState(TetherIcons.Search, tr("No matches"))
             else -> ModelRowList(browserRows(all["rows"] as? JsArr ?: JsArr.EMPTY), inputs, actions, showProviderLabel = true)
         }
     }
@@ -554,7 +554,7 @@ private fun ColumnScope.AllView(inputs: ModelBrowserInputs, state: ModelBrowserS
 
 /**
  * ta-xki: session-settings-sheet.tsx's hub search (`view === "root" && search.trim()`): the "all"
- * view's results for [query] alone, every provider's matching models (or "No matches"). Nothing while
+ * view's results for [query] alone, every provider's matching models (or tr("No matches")). Nothing while
  * the query is blank (the hub's rows show instead).
  */
 @Composable
@@ -564,7 +564,7 @@ internal fun ModelSearchResults(inputs: ModelBrowserInputs, query: String, actio
     val all = ModelBrowserView.resolveModelBrowserAllView(entriesJs(inputs.entries), JsStr(q), inputs.collator)
     when ((all["kind"] as? JsStr)?.value) {
         "browse" -> Unit
-        "noSearchMatches" -> EmptyState(TetherIcons.Search, "No matches")
+        "noSearchMatches" -> EmptyState(TetherIcons.Search, tr("No matches"))
         else -> ModelRowList(browserRows(all["rows"] as? JsArr ?: JsArr.EMPTY), inputs, actions, showProviderLabel = true)
     }
 }
@@ -574,7 +574,7 @@ internal fun ModelSearchResults(inputs: ModelBrowserInputs, query: String, actio
 private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBrowserState, actions: ModelBrowserActions, entry: ProviderCatalogEntry?) {
     val t = LocalTetherTokens.current
     if (entry == null) {
-        EmptyState(TetherIcons.Search, "No matches")
+        EmptyState(TetherIcons.Search, tr("No matches"))
         return
     }
     Header {
@@ -596,7 +596,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
             state.search,
             { state.search = it },
             if (state.settingsOpen) tr("Search this provider…") else tr("Search models…"),
-            "Search models",
+            tr("Search models"),
             ModelBrowserTags.Search,
             Modifier.weight(1f),
         )
@@ -614,7 +614,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
     val query = normalizeQuery(state.search)
     when {
         state.settingsOpen -> ProviderSettingsPanel(inputs, state, actions, entry, query)
-        entry.status == "loading" -> EmptyState(TetherIcons.Loader, "Loading…")
+        entry.status == "loading" -> EmptyState(TetherIcons.Loader, tr("Loading…"))
         entry.status == "error" || entry.status == "unavailable" -> Column(
             Modifier
                 .fillMaxWidth()
@@ -657,7 +657,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
         else -> {
             val rows = providerRows(entry, query, inputs.collator)
             if (rows.isEmpty()) {
-                EmptyState(TetherIcons.Search, "No matches")
+                EmptyState(TetherIcons.Search, tr("No matches"))
             } else {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = t.css.spaceXs)) {
                     ModelRowList(rows, inputs, actions)
@@ -697,21 +697,21 @@ private fun ColumnScope.ProviderSettingsPanel(
     Column(Modifier.fillMaxWidth().weight(1f, fill = false).testTag(ModelBrowserTags.settingsPanel(entry.key))) {
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = t.css.spaceXs, bottom = t.css.spaceSm)) {
             when {
-                loading && empty -> EmptyState(TetherIcons.Loader, "Loading…")
+                loading && empty -> EmptyState(TetherIcons.Loader, tr("Loading…"))
                 errored && empty -> SettingsNote(
                     TetherIcons.TriangleAlert,
                     if (entry.status == "unavailable") tr("This provider is not available.") else LabelText.error(entry.error).ifEmpty { tr("Failed to load models.") },
                 )
                 else -> {
                     if (discovered.isNotEmpty()) {
-                        SectionHead("Discovered", discovered.size)
+                        SectionHead(tr("Discovered"), discovered.size)
                         discovered.forEach { SettingsModelRow(entry.key, it, onDelete = null) }
                     }
                     if (custom.isNotEmpty()) {
-                        SectionHead("Custom", custom.size)
+                        SectionHead(tr("Custom"), custom.size)
                         custom.forEach { row -> SettingsModelRow(entry.key, row, onDelete = { actions.onRemoveModel(entry.key, row.modelId) }) }
                     }
-                    if (empty) SettingsNote(null, if (query.isNotEmpty()) tr("No matches") else tr("No models discovered yet — Refresh or add one below."))
+                    if (empty) SettingsNote(null, if (query.isNotEmpty()) tr(tr("No matches")) else tr("No models discovered yet — Refresh or add one below."))
                 }
             }
         }
@@ -755,11 +755,11 @@ private fun ColumnScope.ProviderSettingsPanel(
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (updated.isNotEmpty()) "Updated $updated" else "", color = t.faint, style = type.body.copy(fontSize = 10.88.sp))
+                Text(if (updated.isNotEmpty()) tr("Updated {time}", "time" to updated) else "", color = t.faint, style = type.body.copy(fontSize = 10.88.sp))
                 TetherKey(
                     onClick = { actions.onRetry(entry.key) },
                     classes = KeyClasses.ButtonSecondary,
-                    label = if (loading) "Refreshing…" else "Refresh",
+                    label = if (loading) tr("Refreshing…") else tr("Refresh"),
                     icon = if (loading) TetherIcons.Loader else TetherIcons.RotateCw,
                     iconSize = 13.dp,
                     enabled = !loading,
@@ -831,7 +831,7 @@ private fun SectionHead(title: String, count: Int) {
 private fun SettingsModelRow(entryKey: String, row: BrowserRow, onDelete: (() -> Unit)?) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val label = shownLabel(row.modelLabel, row.modelId.ifEmpty { "Default" })
+    val label = shownLabel(row.modelLabel, row.modelId.ifEmpty { tr("Default") })
     val description = row.description?.takeIf { it.isNotEmpty() && it != row.modelId }?.let { LabelText.hint(it) }?.takeIf { it.isNotEmpty() }
     Row(
         Modifier
@@ -884,7 +884,7 @@ private fun ModelRow(row: BrowserRow, inputs: ModelBrowserInputs, actions: Model
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val selected = row.entryKey == inputs.selectedKey && row.modelId == inputs.selectedModel
-    val label = shownLabel(row.modelLabel, row.modelId.ifEmpty { "Default" })
+    val label = shownLabel(row.modelLabel, row.modelId.ifEmpty { tr("Default") })
     val description = row.description?.takeIf { it.isNotEmpty() }?.let {
         val providerLabel = shownLabel(row.providerLabel, row.provider)
         val desc = LabelText.hint(it)
@@ -902,7 +902,7 @@ private fun ModelRow(row: BrowserRow, inputs: ModelBrowserInputs, actions: Model
                 role = Role.Button
                 contentDescription = spoken
                 this.selected = selected
-                onClick("Use this model") { pick(); true }
+                onClick(tr("Use this model")) { pick(); true }
                 testTagProperty = ModelBrowserTags.row(row.entryKey, row.modelId)
             }
             .then(if (last) Modifier else Modifier.drawBehind { drawRect(t.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) })

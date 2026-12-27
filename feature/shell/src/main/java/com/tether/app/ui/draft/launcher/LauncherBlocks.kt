@@ -163,7 +163,7 @@ internal fun LauncherModelPanel(
             .testTag(LauncherBlockTags.ModelPanel)
             .then(panel),
     ) {
-        LauncherBlockHead("$number · Model", caption = {
+        LauncherBlockHead(tr("{number} · Model", "number" to number), caption = {
             Text("$accountLabel catalog", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
         })
         Spacer(Modifier.height(6.dp))
@@ -179,7 +179,7 @@ internal fun LauncherModelPanel(
                 .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpenBrowser)
                 .semantics {
                     contentDescription = tr("Choose provider and model, {modelLabel}", "modelLabel" to modelLabel)
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .testTag(triggerTag)
                 .padding(horizontal = 12.dp),

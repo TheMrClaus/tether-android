@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.draft.launcher.ringRoom
 import androidx.compose.foundation.text.KeyboardActions
@@ -336,7 +337,7 @@ private fun SuggestionList(values: List<String>, onPick: (String) -> Unit) {
                     .clearAndSetSemantics {
                         role = Role.Button
                         contentDescription = shown.text
-                        onClick("Use this name") { onPick(value); true }
+                        onClick(tr("Use this name")) { onPick(value); true }
                         testTagProperty = WorktreeTags.suggestion(value)
                     }
                     .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),

@@ -350,7 +350,7 @@ fun workspaceQuickPicks(pinned: List<String>, defaultWorkspace: String?, current
 
 /** dashboard.tsx draftProviderLabel: the row's label, else its engine's, else the engine id; "agent" with none. */
 fun draftProviderLabel(row: NewSessionRow?, providers: List<ProviderInfo>): String {
-    if (row == null) return "agent"
+    if (row == null) return tr("agent")
     val entryLabel = row.label?.let { com.tether.app.client.LabelText.label(it) }?.takeIf { it.isNotEmpty() }
     return entryLabel ?: providers.firstOrNull { it.id == row.choice.provider }?.label?.let { com.tether.app.client.LabelText.label(it) }?.takeIf { it.isNotEmpty() } ?: row.choice.provider
 }
@@ -953,7 +953,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // 1 · Harness
         Column {
             // harness-strip.tsx:26,41 `lnc-block-caption`: "N configured".
-            LauncherBlockHead("1 · Harness", caption = if (harnesses.isEmpty()) null else ({
+            LauncherBlockHead(tr("1 · Harness"), caption = if (harnesses.isEmpty()) null else ({
                 Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.testTag(DraftComposerTags.HarnessCaption))
             }))
             Box(Modifier.height(2.dp))
@@ -975,7 +975,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // 2 · {Harness} account
         if (selected != null && showCards) {
             Column {
-                LauncherBlockHead("2 · ${selected.label} account", caption = { AccountsCaption(selected) })
+                LauncherBlockHead(tr("2 · {label} account", "label" to selected.label), caption = { AccountsCaption(selected) })
                 Box(Modifier.height(6.dp))
                 AccountCards(
                     harness = selected,
@@ -988,7 +988,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // N · Model (with Effort)
         LauncherModelPanel(
             number = if (showCards) 3 else 2,
-            accountLabel = selected?.accounts?.firstOrNull { it.key == key }?.label ?: "Default",
+            accountLabel = selected?.accounts?.firstOrNull { it.key == key }?.label ?: tr("Default"),
             modelLabel = modelSelectorLabel(inputs.browser.entries, inputs.browser.selectedKey, inputs.browser.selectedModel).ifEmpty { tr("Select model") },
             open = inputs.browserOpen,
             onOpenBrowser = actions.onModelChip,
@@ -1087,8 +1087,8 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
     val handover = draft.handover
     val pending = handover?.pending == true
     val options = inputs.options
-    val isoLabel = WorktreeModes.control(draft.form).let { it.current?.label ?: it.options.firstOrNull()?.label ?: "Local" }
-    val workspace = compactPath(draft.cwd(), inputs.workspaceRoot).ifEmpty { "Folder" }
+    val isoLabel = WorktreeModes.control(draft.form).let { it.current?.label ?: it.options.firstOrNull()?.label ?: tr("Local") }
+    val workspace = compactPath(draft.cwd(), inputs.workspaceRoot).ifEmpty { tr("Folder") }
     val hint = handover?.let { com.tether.app.client.Handover.nameHintView(draft.name, it.hint) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LauncherSettingsGrid(
@@ -1146,7 +1146,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
                 LauncherCellKind.Approvals -> options.approvals?.let { approvals ->
                     ControlSelect(
                         control = approvals.select,
-                        name = "Approvals",
+                        name = tr("Approvals"),
                         enabled = !draft.creating,
                         lockCopy = null,
                         onSelect = { actions.onSelectToolApproval(it, options.provider) },
@@ -1217,10 +1217,10 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
             )
         }
         val label = when {
-            draft.creating -> "Creating…"
-            draft.setupChecking -> "Checking…"
+            draft.creating -> tr("Creating…")
+            draft.setupChecking -> tr("Checking…")
             expanded -> tr("Launch session")
-            else -> "Launch"
+            else -> tr("Launch")
         }
         val description = if (draft.creating) tr("Creating session…") else if (draft.setupChecking) tr("Checking the project's setup…") else tr("Launch session — start session and send")
         if (disabled) {
@@ -1265,8 +1265,8 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
 }
 
 /** The footer's short labels (spec §7); the buttons' accessible names stay the GitHub copy. */
-private const val FOOTER_ISSUES = "Issues"
-private const val FOOTER_PULL_REQUESTS = "PRs"
+private val FOOTER_ISSUES: String get() = tr("Issues")
+private val FOOTER_PULL_REQUESTS: String get() = tr("PRs")
 
 /** `.section-label`: mono 0.62rem / 650, tracked, uppercase, `--faint`. */
 @Composable
@@ -1318,7 +1318,7 @@ internal fun WorkspaceSelector(
     trigger: (@Composable (label: String, open: Boolean, onToggle: () -> Unit) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown = compactPath(cwd, root).ifEmpty { "Folder" }
+    val shown = compactPath(cwd, root).ifEmpty { tr("Folder") }
     Box {
         if (trigger != null) trigger(shown, open) { open = !open } else ControlPill(
             label = SafeText.line(shown),
@@ -1330,7 +1330,7 @@ internal fun WorkspaceSelector(
             maxWidth = ROW_WS_MAX,
             // ta-y3dw: a squeezed path keeps its leaf folder (the end), as the compacted path reads.
             labelOverflow = TextOverflow.StartEllipsis,
-            stateDescription = if (open) "Expanded" else "Collapsed",
+            stateDescription = if (open) tr("Expanded") else tr("Collapsed"),
             testTag = DraftComposerTags.WorkspaceChip,
         )
         if (open) {
@@ -1373,7 +1373,7 @@ internal fun WorkspacePopover(cwd: String, quickPicks: List<WorkspaceQuickPick>,
             .semantics { paneTitle = tr("Session working folder") }
             .testTag(DraftComposerTags.WorkspacePopover),
     ) {
-        Box(Modifier.padding(start = t.css.spaceMd, end = t.css.spaceMd, top = t.css.spaceMd)) { SectionLabel("Working folder") }
+        Box(Modifier.padding(start = t.css.spaceMd, end = t.css.spaceMd, top = t.css.spaceMd)) { SectionLabel(tr("Working folder")) }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             quickPicks.forEach { pick ->
                 val selected = pick.path == cwd
@@ -1388,7 +1388,7 @@ internal fun WorkspacePopover(cwd: String, quickPicks: List<WorkspaceQuickPick>,
                             role = Role.RadioButton
                             contentDescription = label
                             this.selected = selected
-                            onClick("Use this folder") { onPick(pick.path); true }
+                            onClick(tr("Use this folder")) { onPick(pick.path); true }
                             testTagProperty = DraftComposerTags.quickPick(pick.path)
                         }
                         .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -1408,7 +1408,7 @@ internal fun WorkspacePopover(cwd: String, quickPicks: List<WorkspaceQuickPick>,
                 .fillMaxWidth()
                 .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
                 .heightIn(min = 44.dp)
-                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Browse for another folder", onClick = onBrowse)
+                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = tr("Browse for another folder"), onClick = onBrowse)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
                 .testTag(DraftComposerTags.Browse),
             verticalAlignment = Alignment.CenterVertically,

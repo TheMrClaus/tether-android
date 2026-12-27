@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.icons.ProviderBrand
 import com.tether.app.ui.icons.ProviderTile
@@ -73,8 +74,8 @@ fun harnessLogoTag(provider: String) = "launcher-harness-logo-$provider"
 
 /** What the tile says to TalkBack: "Claude, 3 accounts" / "Gemini, unavailable" (spec §8). */
 fun harnessTileDescription(tile: HarnessTileUi): String = when {
-    !tile.available -> "${tile.label}, unavailable"
-    tile.accountCount > 1 -> "${tile.label}, ${tile.accountCount} accounts"
+    !tile.available -> tr("{label}, unavailable", "label" to tile.label)
+    tile.accountCount > 1 -> trn(tile.accountCount, "{label}, {n} account", "{label}, {n} accounts", "label" to tile.label)
     else -> tile.label
 }
 
@@ -189,7 +190,7 @@ private fun HarnessTile(tile: HarnessTileUi, selected: Boolean, onClick: () -> U
             fontWeight = FontWeight(650),
         )
         val count = when {
-            !tile.available -> "Unavailable"
+            !tile.available -> tr("Unavailable")
             tile.accountCount > 1 -> "· ${tile.accountCount}"
             else -> null
         }

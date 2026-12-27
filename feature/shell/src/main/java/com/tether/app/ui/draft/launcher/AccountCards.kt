@@ -175,7 +175,7 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
                     Text(account.identity, style = TextStyle(fontFamily = FiraCode, fontSize = 12.sp, color = if (enabled) t.muted else t.faint))
                 }
             }
-            val labelW = textWidth("Weekly")
+            val labelW = textWidth(tr("Weekly"))
             val valueW = textWidth("100%")
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ReadoutRow(WindowKind.FiveHour, account.fiveHour.takeUnless { loading }, account.stale, enabled, labelW, valueW)

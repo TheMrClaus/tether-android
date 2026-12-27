@@ -74,7 +74,7 @@ fun SegmentedEffort(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             // `.lnc-block-label` is uppercase (components/launcher/segmented-effort.tsx:26), like "2 · MODEL".
-            "Effort".uppercase(),
+            tr("Effort").uppercase(),
             style = launcherLabelStyle(),
             onTextLayout = { sink?.invoke("effort", it.layoutInput.style) },
             modifier = Modifier.semantics { invisibleToUser() },

@@ -167,7 +167,7 @@ private fun OptionRow(row: ProposalRow, label: String, inputs: ProposalRowsInput
             )
         }
         if (replaced != null) {
-            val using = display.ifEmpty { "default" }
+            val using = display.ifEmpty { tr("default") }
             Text(
                 ProposalCopy.replacedLine(row, SafeText.line(replaced.suggested), SafeText.line(using)), color = t.warning, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(bottom = 6.dp).testTag(ProposalOptionTags.Replaced),
@@ -184,34 +184,34 @@ internal fun ProposalOptionRowsFrame(inputs: ProposalRowsInputs, actions: Propos
     val options: DraftSessionOptions = DraftSessionOptionsModel.of(draft)
     val cwd = JsStrOf(draft.form, "cwd")
     Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("New session options") }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        OptionRow(ProposalRow.Folder, "Folder", inputs, compactPath(cwd, inputs.workspaceRoot)) { WorkspaceSelector(cwd, inputs.quickPicks, inputs.workspaceRoot, actions.onFolder, actions.onBrowseFolder) }
-        OptionRow(ProposalRow.Worktree, "Worktree", inputs, WorktreeModes.control(draft.form).label) { WorktreeSelect(draft.form, actions.onIsolation) }
+        OptionRow(ProposalRow.Folder, tr("Folder"), inputs, compactPath(cwd, inputs.workspaceRoot)) { WorkspaceSelector(cwd, inputs.quickPicks, inputs.workspaceRoot, actions.onFolder, actions.onBrowseFolder) }
+        OptionRow(ProposalRow.Worktree, tr("Worktree"), inputs, WorktreeModes.control(draft.form).label) { WorktreeSelect(draft.form, actions.onIsolation) }
         HorizontalDivider(color = t.line, modifier = Modifier.padding(vertical = 2.dp))
-        OptionRow(ProposalRow.Harness, "Harness", inputs, SafeText.line(inputs.providerLabel)) {
+        OptionRow(ProposalRow.Harness, tr("Harness"), inputs, SafeText.line(inputs.providerLabel)) {
             ControlPill(
-                label = SafeText.line(inputs.providerLabel).ifEmpty { "Select" }, enabled = inputs.enabled, contentDescription = tr("Harness, {providerLabel}", "providerLabel" to inputs.providerLabel),
+                label = SafeText.line(inputs.providerLabel).ifEmpty { tr("Select") }, enabled = inputs.enabled, contentDescription = tr("Harness, {providerLabel}", "providerLabel" to inputs.providerLabel),
                 onClick = actions.onHarness, glyphProvider = inputs.browser.entries.firstOrNull { it.key == inputs.browser.selectedKey }?.provider,
                 glyphTile = true, active = inputs.browserOpen, testTag = "proposal-harness",
             )
         }
-        OptionRow(ProposalRow.Account, "Account", inputs, SafeText.line(inputs.accountLabel)) {
+        OptionRow(ProposalRow.Account, tr("Account"), inputs, SafeText.line(inputs.accountLabel)) {
             ControlPill(
                 label = SafeText.line(inputs.accountLabel), enabled = inputs.enabled && inputs.accountChoosable, contentDescription = tr("Account, {accountLabel}", "accountLabel" to inputs.accountLabel),
                 onClick = actions.onAccount, chevron = inputs.accountChoosable, testTag = "proposal-account",
             )
         }
-        OptionRow(ProposalRow.Model, "Model", inputs, modelSelectorLabel(inputs.browser.entries, inputs.browser.selectedKey, inputs.browser.selectedModel)) { ModelSelectorChip(inputs.browser, inputs.browserOpen, actions.onModelChip) }
+        OptionRow(ProposalRow.Model, tr("Model"), inputs, modelSelectorLabel(inputs.browser.entries, inputs.browser.selectedKey, inputs.browser.selectedModel)) { ModelSelectorChip(inputs.browser, inputs.browserOpen, actions.onModelChip) }
         options.effort?.let { effort ->
-            OptionRow(ProposalRow.Effort, "Effort", inputs, effort.label) {
-                ControlSelect(control = effort, name = "Reasoning effort", enabled = inputs.enabled, lockCopy = null, onSelect = actions.onEffort, emptyLabel = EFFORT_DEFAULT, testTag = DraftOptionsTags.Effort)
+            OptionRow(ProposalRow.Effort, tr("Effort"), inputs, effort.label) {
+                ControlSelect(control = effort, name = tr("Reasoning effort"), enabled = inputs.enabled, lockCopy = null, onSelect = actions.onEffort, emptyLabel = EFFORT_DEFAULT, testTag = DraftOptionsTags.Effort)
             }
         } ?: options.effortNoneHint?.let { hint ->
-            OptionRow(ProposalRow.Effort, "Effort", inputs, hint) {
+            OptionRow(ProposalRow.Effort, tr("Effort"), inputs, hint) {
                 ControlPill(label = hint, enabled = true, contentDescription = tr("Reasoning effort: {hint}", "hint" to hint), onClick = {}, chevron = false, unavailable = true, testTag = DraftOptionsTags.Effort)
             }
         }
         options.mode?.let { mode ->
-            OptionRow(ProposalRow.Mode, "Mode", inputs, mode.label) {
+            OptionRow(ProposalRow.Mode, tr("Mode"), inputs, mode.label) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     ControlSelect(
                         control = mode, name = options.modeAriaLabel, enabled = inputs.enabled, lockCopy = null,
@@ -222,7 +222,7 @@ internal fun ProposalOptionRowsFrame(inputs: ProposalRowsInputs, actions: Propos
             }
         }
         options.approvals?.let { approvals ->
-            OptionRow(ProposalRow.Approvals, "Approvals", inputs, approvals.select.label) {
+            OptionRow(ProposalRow.Approvals, tr("Approvals"), inputs, approvals.select.label) {
                 ApprovalsPill(approvals, enabled = inputs.enabled, onSelect = { actions.onApprovals(it, options.provider) })
             }
         }
@@ -301,7 +301,7 @@ internal fun ProposalOptionRows(vm: TetherViewModel, prefs: UiPrefs, model: Draf
         quickPicks = workspaceQuickPicks(preferences.pinnedProjects, preferences.defaultWorkspace, SidebarController.resolveCurrentWorkspace(picked, preferences, root), root),
         workspaceRoot = root.orEmpty(),
         providerLabel = providerLabel,
-        accountLabel = entry?.profileId?.takeIf { it.isNotEmpty() }?.let { LabelText.label(entry.label ?: it) } ?: "Default",
+        accountLabel = entry?.profileId?.takeIf { it.isNotEmpty() }?.let { LabelText.label(entry.label ?: it) } ?: tr("Default"),
         accountChoosable = sameHarness.size > 1,
     )
     val cwd = JsStrOf(draft.form, "cwd")
