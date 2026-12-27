@@ -49,4 +49,17 @@ class ServerSentenceTest {
             }
         }
     }
+
+    /** W127 design findings 5 and 6: the sign-in limits card and the New session refusal. */
+    @Test
+    fun theSentencesTheWebWordsItselfAreLookedUpToo() {
+        I18n.use(I18n.ENGLISH) { APP_SERVER_SENTENCES.forEach { assertEquals(it, serverSentence(it)) } }
+        I18n.use(I18n.PT_BR) {
+            APP_SERVER_SENTENCES.forEach { assertNotEquals(it, serverSentence(it)) }
+            assertEquals(
+                "Pular aprovações de ferramentas exige o login do proprietário.",
+                serverSentence("Skipping tool approvals needs an owner sign-in."),
+            )
+        }
+    }
 }

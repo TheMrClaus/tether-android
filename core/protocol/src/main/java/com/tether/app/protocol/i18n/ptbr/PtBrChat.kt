@@ -427,9 +427,11 @@ private fun PtTable.ptBrChat2() {
     text("Not sent: this session was handed off. Send it again in the new session, then remove it here.", "Não enviada: esta sessão foi transferida. Envie de novo na nova sessão e remova daqui.")
     text("Nothing was sent.", "Nada foi enviado.")
     text("Nothing was sent: the app is now signed in to another server.", "Nada foi enviado: agora o app está conectado a outro servidor.")
+    text("Off", "Desativada", ctx = "auto-continue")
     text("Off: OpenCode’s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed.", "Desativado: as regras de permissão do próprio OpenCode decidem quando ele pergunta, como na CLI do opencode. Ativado: o OpenCode pergunta antes de comandos e edições que você ainda não permitiu.")
     text("Off: OpenCode’s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed. A change applies when this turn ends.", "Desativado: as regras de permissão do próprio OpenCode decidem quando ele pergunta, como na CLI do opencode. Ativado: o OpenCode pergunta antes de comandos e edições que você ainda não permitiu. A mudança vale quando este turno terminar.")
     text("On", "Ativado")
+    text("On", "Ativada", ctx = "auto-continue")
     text("On — runs tools without asking", "Ativado — executa ferramentas sem perguntar")
     text("Open GitHub issues", "Issues abertas do GitHub")
     text("Open GitHub pull requests", "Pull requests abertos do GitHub")
@@ -811,11 +813,11 @@ private fun PtTable.ptBrChat2() {
     text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
-    text("Zoom in", "Aumentar zoom")
-    text("Zoom out", "Diminuir zoom")
 }
 
 private fun PtTable.ptBrChat3() {
+    text("Zoom in", "Aumentar zoom")
+    text("Zoom out", "Diminuir zoom")
     text("a billing problem was reported", "um problema de cobrança foi informado")
     text("agent", "agente")
     text("all matches", "todas as ocorrências")

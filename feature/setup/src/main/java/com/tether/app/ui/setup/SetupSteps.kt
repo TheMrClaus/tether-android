@@ -126,10 +126,13 @@ object SetupWords {
         tr("Nothing has been written yet. Apply to save this configuration and start your console — you will restart Tether by hand.")
     }
 
+    /** The server's runtime name; only "native" is a word, the others are product names. */
+    private fun runtimeWord(runtime: String) = if (runtime == "native") tr("native", ctx = "runtime") else runtime
+
     fun runtimeLine(runtime: String): String = if (runtime == "container") {
-        tr("{runtime} · restarts automatically", "runtime" to runtime)
+        tr("{runtime} · restarts automatically", "runtime" to runtimeWord(runtime))
     } else {
-        tr("{runtime} · manual restart", "runtime" to runtime)
+        tr("{runtime} · manual restart", "runtime" to runtimeWord(runtime))
     }
 
     fun gitHubLogin(account: String, details: String): String =

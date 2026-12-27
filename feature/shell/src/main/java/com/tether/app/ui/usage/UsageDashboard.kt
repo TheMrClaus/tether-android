@@ -631,7 +631,7 @@ internal enum class UsageTab(val key: String) {
         get() = when (this) {
             Harness -> tr("Harness")
             Agents -> tr("Agents")
-            Heatmap -> tr("Heatmap")
+            Heatmap -> tr("Heatmap", ctx = "tab")
             Sessions -> tr("Sessions")
         }
 }

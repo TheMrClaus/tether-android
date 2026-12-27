@@ -32,7 +32,7 @@ enum class StatusTab(val key: String, val statuses: List<String>?) {
     Ready("ready", listOf("ready"));
 
     val label: String get() = when (this) {
-        Active -> tr("Active")
+        Active -> tr("Active", ctx = "filter")
         Waiting -> tr("Waiting")
         Running -> tr("Running", ctx = "state")
         Attention -> tr("Needs attention")

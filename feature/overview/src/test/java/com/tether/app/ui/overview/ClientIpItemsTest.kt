@@ -276,6 +276,14 @@ class ClientIpItemsTest {
         assertEquals("Needs your attention: 1 request", name)
     }
 
+    /** W127 design finding 5: the server's own headline is drawn in the reader's language. */
+    @Test fun theWarningHeadlineIsDrawnInPortuguese() {
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.PT_BR) {
+            show(ClientIpFixtures.withConsole(ClientIpFixtures.warning.copy(summary = "Your proxy isn't sending the visitor's address, so limits are shared.")))
+            rule.onNodeWithText("Seu proxy não está enviando o endereço do visitante, então os limites são compartilhados.").assertExists()
+        }
+    }
+
     @Test fun theWarningNamesItsSourceAndOpensSettings() {
         show(ClientIpFixtures.withConsole(ClientIpFixtures.warning))
         rule.onNodeWithTag(ClientIpTags.Source).performScrollTo().assertCodeText("nginx")

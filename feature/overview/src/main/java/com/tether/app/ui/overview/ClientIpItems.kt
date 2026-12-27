@@ -44,6 +44,7 @@ import com.composables.icons.lucide.Users
 import com.tether.app.client.ClientIpCopy
 import com.tether.app.client.ClientIpModel
 import com.tether.app.client.NodeRegistryRules
+import com.tether.app.protocol.serverSentence
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.OverviewConsoleItem
 import com.tether.app.ui.components.CssBorder
@@ -306,5 +307,5 @@ private fun ConsoleMeta(warning: Boolean, since: Long?, now: Long) {
 private fun ConsoleSummary(summary: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Text(OverviewPresentation.prose(summary), style = css(type.ui, 0.98f, 680), color = t.white, modifier = Modifier.padding(top = 5.6.dp))
+    Text(OverviewPresentation.prose(serverSentence(summary)), style = css(type.ui, 0.98f, 680), color = t.white, modifier = Modifier.padding(top = 5.6.dp))
 }

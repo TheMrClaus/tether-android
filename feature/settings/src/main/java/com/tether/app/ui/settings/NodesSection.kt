@@ -55,7 +55,6 @@ import com.tether.app.ui.text.appendSafe
 import com.tether.app.ui.text.tokenStyle
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
-import com.tether.app.ui.util.relativeTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -535,7 +534,7 @@ private fun NodeRow(node: NodeSummary, binding: NodesBinding, actions: NodesActi
         append(" · ")
         appendSafe(NodeText.url(node), SafeText.Rule.Line, tokenStyle(t))
         NodeText.version(node)?.let { append(" · v$it") }
-        if (node.lastSeenAt > 0) append(" · " + NodesCopy.lastSeen(relativeTime(node.lastSeenAt, binding.now())))
+        if (node.lastSeenAt > 0) append(" · " + NodesCopy.lastSeen(DevicesCopy.since(node.lastSeenAt, binding.now())))
     }
     SettingsRow(
         kind = RowKind.Device,

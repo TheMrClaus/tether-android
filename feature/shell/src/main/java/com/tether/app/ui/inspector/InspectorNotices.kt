@@ -114,7 +114,7 @@ data class McpServerView(val name: String, val status: String, val error: String
 /** mcp-health-card.tsx HEALTH_COPY. */
 fun mcpStatusCopy(status: String): String = when (status) {
     "starting" -> tr("Starting")
-    "ready" -> tr("Ready")
+    "ready" -> tr("Ready", ctx = "server-status")
     "failed" -> tr("Failed")
     "cancelled" -> tr("Cancelled")
     "needs-auth" -> tr("Needs authentication")

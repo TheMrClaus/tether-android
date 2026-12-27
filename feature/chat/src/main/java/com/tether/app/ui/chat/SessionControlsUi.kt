@@ -1031,7 +1031,7 @@ internal fun SessionSettingsSheet(
                             HubRow(TetherIcons.Zap, SheetRowIds.Fast, tr("Fast"), value) { view = SheetView.Fast }
                         }
                         controls.autoContinue?.let { ac ->
-                            HubRow(TetherIcons.Clock, SheetRowIds.AutoContinue, tr("Auto-continue"), if (ac.on) tr("On") else tr("Off")) { view = SheetView.AutoContinue }
+                            HubRow(TetherIcons.Clock, SheetRowIds.AutoContinue, tr("Auto-continue"), if (ac.on) tr("On", ctx = "auto-continue") else tr("Off", ctx = "auto-continue")) { view = SheetView.AutoContinue }
                         }
                         controls.promptSuggestions?.let { ps ->
                             HubRow(TetherIcons.TextQuote, SheetRowIds.SuggestedMessage, PromptSuggestionCopy.SESSION_ROW, if (ps.on) tr("On") else tr("Off")) { view = SheetView.PromptSuggestions }

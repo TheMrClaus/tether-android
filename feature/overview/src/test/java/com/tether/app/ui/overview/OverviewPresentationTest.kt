@@ -221,4 +221,10 @@ class OverviewPresentationTest {
         assertEquals(false, OverviewPresentation.reviewStillPending(tree(), "r1"))
         assertEquals("a closed turn holds no live request", false, OverviewPresentation.reviewStillPending(tree(approvals = mapOf("r1" to request), active = null), "r1"))
     }
+
+    /** W127 design finding 7: the tab counts sessions, so it is plural. */
+    @Test fun theActiveTabIsPluralInPortuguese() {
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.ENGLISH) { assertEquals("Active", StatusTab.Active.label) }
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.PT_BR) { assertEquals("Ativas", StatusTab.Active.label) }
+    }
 }

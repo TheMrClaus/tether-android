@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.ui.util.relativeTime
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.StorageRoot
 import com.tether.app.client.StorageText
 import org.junit.Assert.assertEquals
@@ -128,5 +130,23 @@ class SettingsSentencesTest {
         assertEquals("The install finished, but Chromium was still not found at ${s.executablePath}.", BrowserCopy.stillMissing(s))
         assertEquals("The install finished, but Chromium was still not found.", BrowserCopy.stillMissing(s.copy(executablePath = null)))
         assertEquals("Revision unknown · found at ", BrowserCopy.chromiumLine(BrowserFixtures.FOUND.copy(chromiumRevision = null)))
+    }
+
+    /** W127 design finding 3: a past time says it is past; English stays the bare time. */
+    @Test fun pastTimes() {
+        val now = 1_790_000_000_000L
+        val fiveMinutes = now - 5 * 60_000L
+        val month = now - 30 * 86_400_000L
+        I18n.use(I18n.ENGLISH) {
+            assertEquals("5m", DevicesCopy.since(fiveMinutes, now))
+            assertEquals("now", DevicesCopy.since(now, now))
+            assertEquals(relativeTime(month, now), DevicesCopy.since(month, now))
+        }
+        I18n.use(I18n.PT_BR) {
+            assertEquals("há 5 min", DevicesCopy.since(fiveMinutes, now))
+            assertEquals("agora", DevicesCopy.since(now, now))
+            assertEquals("em " + relativeTime(month, now), DevicesCopy.since(month, now))
+            assertEquals("visto há 5 min", NodesCopy.lastSeen(DevicesCopy.since(fiveMinutes, now)))
+        }
     }
 }
