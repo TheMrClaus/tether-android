@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsCodec
@@ -334,7 +335,7 @@ internal fun toolInputModel(name: String?, input: JsValue?): ToolInputModel {
             val newStr = asString(record["new_string"])
             if (oldStr != null && newStr != null && oldStr.length.toLong() + newStr.length <= EDIT_DIFF_MAX_CHARS) {
                 val (rows, total) = lineDiffBounded(oldStr, newStr, MAX_DIFF_ROWS)
-                return ToolInputModel.Edit(filePath, if (record["replace_all"].jsTruthy()) "all matches" else null, listOf(rows), listOf(total))
+                return ToolInputModel.Edit(filePath, if (record["replace_all"].jsTruthy()) tr("all matches") else null, listOf(rows), listOf(total))
             }
         }
         val edits = record["edits"]
@@ -358,7 +359,7 @@ internal fun toolInputModel(name: String?, input: JsValue?): ToolInputModel {
 }
 
 /** The note a refused Edit / MultiEdit shows over its raw input. */
-internal const val TOO_LARGE_TO_DIFF = "Too large to diff"
+internal val TOO_LARGE_TO_DIFF: String get() = tr("Too large to diff")
 
 /** Whether a well-formed Edit / MultiEdit fell back to raw only because of [EDIT_DIFF_MAX_CHARS]. */
 private fun editTooLarge(name: String, record: JsObj): Boolean {
@@ -384,31 +385,31 @@ internal enum class ToolCategory {
 
     val noun: String
         get() = when (this) {
-            ShellCommand -> "shell command"
-            FileRead -> "file read"
-            FileEdit -> "file edit"
-            FileWrite -> "file write"
+            ShellCommand -> tr("shell command")
+            FileRead -> tr("file read")
+            FileEdit -> tr("file edit")
+            FileWrite -> tr("file write")
             Search -> "search"
             Agent -> "agent"
-            WebRequest -> "web request"
-            FileChange -> "file change"
-            McpToolCall -> "MCP tool call"
+            WebRequest -> tr("web request")
+            FileChange -> tr("file change")
+            McpToolCall -> tr("MCP tool call")
             Collaboration -> "collaboration"
-            ToolCall -> "tool call"
+            ToolCall -> tr("tool call")
         }
 
     fun counted(n: Int): String = when (this) {
-        ShellCommand -> if (n == 1) "1 shell command" else "$n shell commands"
-        FileRead -> if (n == 1) "1 file read" else "$n file reads"
-        FileEdit -> if (n == 1) "1 file edit" else "$n file edits"
-        FileWrite -> if (n == 1) "1 file write" else "$n file writes"
+        ShellCommand -> if (n == 1) tr("1 shell command") else tr("{n} shell commands", "n" to n)
+        FileRead -> if (n == 1) tr("1 file read") else tr("{n} file reads", "n" to n)
+        FileEdit -> if (n == 1) tr("1 file edit") else tr("{n} file edits", "n" to n)
+        FileWrite -> if (n == 1) tr("1 file write") else tr("{n} file writes", "n" to n)
         Search -> if (n == 1) "1 search" else "$n searches"
         Agent -> if (n == 1) "1 agent" else "$n agents"
-        WebRequest -> if (n == 1) "1 web request" else "$n web requests"
-        FileChange -> if (n == 1) "1 file change" else "$n file changes"
-        McpToolCall -> if (n == 1) "1 MCP tool call" else "$n MCP tool calls"
+        WebRequest -> if (n == 1) tr("1 web request") else tr("{n} web requests", "n" to n)
+        FileChange -> if (n == 1) tr("1 file change") else tr("{n} file changes", "n" to n)
+        McpToolCall -> if (n == 1) tr("1 MCP tool call") else tr("{n} MCP tool calls", "n" to n)
         Collaboration -> if (n == 1) "1 collaboration" else "$n collaborations"
-        ToolCall -> if (n == 1) "1 tool call" else "$n tool calls"
+        ToolCall -> if (n == 1) tr("1 tool call") else tr("{n} tool calls", "n" to n)
     }
 }
 
@@ -460,7 +461,7 @@ internal fun activitySummary(blocks: List<JsObj>): String {
         val cat = toolKind(block.toolName()) ?: continue
         counts[cat] = (counts[cat] ?: 0) + 1
     }
-    if (counts.isEmpty()) return "Ran tools"
+    if (counts.isEmpty()) return tr("Ran tools")
     val parts = counts.map { (cat, count) -> cat.counted(count) }
     val interrupted = blocks.count { it.isToolBlock() && it.isDone() && it.isInterrupted() }
     return if (interrupted > 0) "${parts.joinToString(", ")} · $interrupted interrupted" else parts.joinToString(", ")
