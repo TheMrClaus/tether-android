@@ -392,9 +392,7 @@ private fun ProfileCard(
             }
             if (p.extends != "claude") {
                 val caption = buildAnnotatedString {
-                    append(ProfileRows.COMMAND_CAPTION_1)
-                    withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.COMMAND_EXAMPLE) }
-                    append(ProfileRows.COMMAND_CAPTION_2)
+                    appendSlots(ProfileRows.COMMAND_CAPTION, "example" to { withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.COMMAND_EXAMPLE) } })
                 }
                 // :713-717: split at whitespace.
                 ProfileTextRow(p, ProfileTags.COMMAND, ProfileRows.COMMAND, caption, ProfileRows.commandText(p), true, narrow, placeholder = ProfileRows.COMMAND_EXAMPLE) {
@@ -435,9 +433,7 @@ private fun ProfileCard(
                 control = { m -> EnvEditor(p, actions, narrow, m) },
             )
             val dropCaption = buildAnnotatedString {
-                append(ProfileRows.DROP_ENV_CAPTION_1)
-                withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.DROP_ENV_EXAMPLE) }
-                append(ProfileRows.DROP_ENV_CAPTION_2)
+                appendSlots(ProfileRows.DROP_ENV_CAPTION, "example" to { withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.DROP_ENV_EXAMPLE) } })
             }
             ProfileTextRow(p, ProfileTags.DROP_ENV, ProfileRows.DROP_ENV, dropCaption, p.dropEnv.joinToString(","), true, narrow, placeholder = ProfileRows.DROP_ENV_EXAMPLE, label = tr("drop env prefixes")) {
                 ProfileRows.outcome(latest.send(p.id, ProfileEdit.DropEnv(p.id, it), quiet = true))
@@ -453,9 +449,7 @@ private fun ProfileCard(
             }
             if (p.extends == "acp") {
                 val verified = buildAnnotatedString {
-                    append(ProfileRows.VERIFIED_CAPTION_1)
-                    withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.VERIFIED_CAPTION_CODE) }
-                    append(ProfileRows.VERIFIED_CAPTION_2)
+                    appendSlots(ProfileRows.VERIFIED_CAPTION, "command" to { withStyle(SpanStyle(fontFamily = type.mono)) { append(ProfileRows.VERIFIED_CAPTION_CODE) } })
                 }
                 ProfileTextRow(p, ProfileTags.VERIFIED, ProfileRows.VERIFIED, verified, p.verifiedThrough.orEmpty(), true, narrow, placeholder = ProfileRows.VERIFIED_PLACEHOLDER, label = tr("verified through")) {
                     ProfileRows.outcome(latest.send(p.id, ProfileEdit.VerifiedThrough(p.id, it), quiet = true))

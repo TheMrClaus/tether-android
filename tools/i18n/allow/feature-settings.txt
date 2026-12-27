@@ -25,8 +25,6 @@
 "Add a node"
 "Add node"
 "Add, probe, and remove nodes; check status, versions, and credentials"
-"Adjust how this account launches. Changes apply immediately to future launches."
-"Advanced profile settings"
 "All sessions"
 "Alternate homes, commands, and models"
 "At least 12 characters."
@@ -51,7 +49,6 @@
 "Close"
 "Close"
 "Close"
-"Comma-separated tool names denied before you are asked. "
 "Confirm before ending"
 "Confirm new password"
 "Connect accounts"
@@ -66,7 +63,6 @@
 "Couldn’t load this folder — the secure link is reconnecting. It will load automatically."
 "Couldn’t open this workspace yet — the secure link is reconnecting. It will open automatically."
 "Create a new folder"
-"Create alternate ways to run an engine with different homes, commands, environment values, or model lists. Use Provider accounts when you want to connect another login. Changes apply immediately to future launches."
 "Create profile"
 "Credential bundle"
 "Credential bundle from the other host"
@@ -131,7 +127,6 @@
 "New profile name"
 "New token"
 "No credential counterpart is available for this provider reading."
-"No execution overrides are configured for this account."
 "No folders are available here."
 "No login password is set. Set TETHER_PASSWORD and restart to manage it here."
 "No nodes yet. Registering another host lets this console reach the accounts and project "
@@ -160,8 +155,6 @@
 "Open the server version"
 "Or install by hand"
 "Other Tether installs you can see from this console. Mint a credential on the other host ("
-"Paired device"
-"Paired device"
 "Parent folder"
 "Password changed. Every other session was signed out."
 "Passwords do not match yet."
@@ -288,14 +281,12 @@
 "You're on $it"
 "Your reverse proxy must send this exact value in its auth header. Takes effect after a restart."
 "^Claude Code \\((.*)\\)$"	regex that reads the server label
-"disallowed tools"
-"drop env prefixes"
 "folders that live there — a private network (e.g. WireGuard) or a shared SSO host is the recommended way to connect them."
 "host install"	wire value compared with the server's detection source
 "host install (auto)"	wire value compared with the server's effectiveSource
 "last seen $relative"
 "not found"
+"npm run gate:profile-approval"	a command, typed as is
 "tether-control-token mint --kind node"
 "the new version"
 "user PATH"	wire value compared with the server's detection source
-"verified through"

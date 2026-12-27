@@ -30,4 +30,16 @@ class SettingsSentencesTest {
         assertEquals("started May 1 · active now", DevicesCopy.sessionLine("May 1", "now"))
         assertEquals("Pairing code A B 1", DevicesCopy.codeSpoken("AB1"))
     }
+
+    @Test fun profileSentences() {
+        assertEquals(
+            "Comma-separated tool names denied before you are asked. UX policy, not a sandbox — the model could still act via another tool or path.",
+            ProfileRows.toolsCaption("claude"),
+        )
+        assertEquals(
+            "Comma-separated tool names denied before you are asked. Not yet supported on this engine — the field is disabled for acp profiles.",
+            ProfileRows.toolsCaption("acp"),
+        )
+        assertEquals("Remove opus", ProfileRows.removeLabel("opus"))
+    }
 }

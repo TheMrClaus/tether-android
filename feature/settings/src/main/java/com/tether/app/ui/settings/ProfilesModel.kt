@@ -116,9 +116,8 @@ object ProfileRows {
     val EXTENDS: String get() = tr("Engine")
     val EXTENDS_CAPTION: String get() = tr("Which built-in engine this profile runs on")
     val COMMAND: String get() = tr("Command and arguments")
-    const val COMMAND_CAPTION_1 = "Binary + arguments (space-separated), e.g. "
+    val COMMAND_CAPTION: String get() = tr("Binary + arguments (space-separated), e.g. {example}. Claude uses the SDK-bundled CLI path — no command.")
     const val COMMAND_EXAMPLE = "gemini --acp"
-    val COMMAND_CAPTION_2: String get() = tr(". Claude uses the SDK-bundled CLI path — no command.")
     val HOME: String get() = tr("Home directory")
     val HOME_ACP: String get() = tr("Required — the profile's dedicated credential home")
     val HOME_OPTIONAL: String get() = tr("Optional — defaults to the engine's dedicated home")
@@ -132,17 +131,15 @@ object ProfileRows {
     val ENV_NEW_VALUE: String get() = tr("New environment variable value")
     val ADD_ENV: String get() = tr("Add")
     val DROP_ENV: String get() = tr("Removed environment prefixes")
-    val DROP_ENV_CAPTION_1: String get() = tr("Comma-separated variable-name prefixes removed from the inherited environment (e.g. ")
+    val DROP_ENV_CAPTION: String get() = tr("Comma-separated variable-name prefixes removed from the inherited environment (e.g. {example} strips your shell's ANTHROPIC_API_KEY)")
     const val DROP_ENV_EXAMPLE = "ANTHROPIC"
-    val DROP_ENV_CAPTION_2: String get() = tr(" strips your shell's ANTHROPIC_API_KEY)")
     val TOOLS: String get() = tr("Blocked tools")
     val TOOLS_PLACEHOLDER: String get() = tr("WebSearch, Task")
     val ORDER: String get() = tr("Sort order")
     val ORDER_CAPTION: String get() = tr("New-session picker sorts ascending; empty sorts last")
     val VERIFIED: String get() = tr("Verified through version")
-    val VERIFIED_CAPTION_1: String get() = tr("Approval-gate watermark — the build ")
-    val VERIFIED_CAPTION_CODE: String get() = tr("npm run gate:profile-approval")
-    val VERIFIED_CAPTION_2: String get() = tr(" last passed at")
+    val VERIFIED_CAPTION: String get() = tr("Approval-gate watermark — the build {command} last passed at")
+    const val VERIFIED_CAPTION_CODE = "npm run gate:profile-approval"
     const val VERIFIED_PLACEHOLDER = "0.43.0"
     val MODELS: String get() = tr("Models")
     val MODELS_CAPTION: String get() = tr("Replaces the engine's live-discovered list entirely for this profile. Empty = inherit live discovery + legacy catalog.")
@@ -157,8 +154,12 @@ object ProfileRows {
     val ADD_MODEL: String get() = tr("Add model")
 
     /** :794 the disallowed tools' caption, by engine. */
-    fun toolsCaption(extends: String) = "Comma-separated tool names denied before you are asked. " +
-        if (extends == "claude") tr("UX policy, not a sandbox — the model could still act via another tool or path.") else tr("Not yet supported on this engine — the field is disabled for {extends} profiles.", "extends" to extends)
+    fun toolsCaption(extends: String) =
+        if (extends == "claude") {
+            tr("Comma-separated tool names denied before you are asked. UX policy, not a sandbox — the model could still act via another tool or path.")
+        } else {
+            tr("Comma-separated tool names denied before you are asked. Not yet supported on this engine — the field is disabled for {extends} profiles.", "extends" to extends)
+        }
 
     /** The card's name (:651 `profile.label || profile.id`), by the label rule. */
     fun name(p: Profile): String = LabelText.label(p.label.ifEmpty { p.id }).ifEmpty { LabelText.visibleValue(p.id) }
@@ -166,9 +167,9 @@ object ProfileRows {
     /** A field's accessible name (the web's `aria-label`, `${profile.id} label`). */
     fun field(p: Profile, what: String) = "${LabelText.visibleValue(p.id)} $what"
 
-    fun switchLabel(p: Profile) = "Enable ${name(p)}"
+    fun switchLabel(p: Profile) = tr("Enable {name}", "name" to name(p))
     fun valueLabel(key: String) = tr("Value for {visibleValue}", "visibleValue" to LabelText.visibleValue(key))
-    fun removeLabel(what: String) = "Remove ${LabelText.visibleValue(what)}"
+    fun removeLabel(what: String) = tr("Remove {what}", "what" to LabelText.visibleValue(what))
     fun defaultLabel(rowId: String) = tr("{visibleValue} is default", "visibleValue" to LabelText.visibleValue(rowId))
     fun labelFor(rowId: String) = tr("Label for {visibleValue}", "visibleValue" to LabelText.visibleValue(rowId))
 
