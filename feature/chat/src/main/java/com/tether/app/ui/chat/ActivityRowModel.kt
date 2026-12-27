@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import com.tether.app.protocol.helpers.Elapsed
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
@@ -193,13 +194,15 @@ private fun subagentSteps(block: JsObj, showThinking: Boolean): Int {
 }
 
 /** step-row-model.ts:198-204 `COLLAB_VERBS` (done, running). */
-private val COLLAB_VERBS = mapOf(
-    "spawnAgent" to ("Started agent" to "Starting agent"),
-    "sendInput" to ("Messaged agent" to "Messaging agent"),
-    "wait" to ("Waited for agents" to "Waiting for agents"),
-    "closeAgent" to ("Closed agent" to "Closing agent"),
-    "resumeAgent" to ("Resumed agent" to "Resuming agent"),
-)
+private val COLLAB_VERBS by perLanguage {
+    mapOf(
+        "spawnAgent" to (tr("Started agent") to tr("Starting agent")),
+        "sendInput" to (tr("Messaged agent") to tr("Messaging agent")),
+        "wait" to (tr("Waited for agents") to tr("Waiting for agents")),
+        "closeAgent" to (tr("Closed agent") to tr("Closing agent")),
+        "resumeAgent" to (tr("Resumed agent") to tr("Resuming agent")),
+    )
+}
 
 private class Classified(val kind: StepKind, val glyph: StepGlyph, val done: String, val running: String, val arg: Arg, val meta: String)
 
@@ -211,7 +214,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
     val input = record(block["input"])
     val cwd = ctx.cwd
     when (name) {
-        "Bash", "command_execution", "shell", "bash" -> return mk(StepKind.Shell, StepGlyph.Terminal, "Ran", "Running", lineArg(str(input["command"])))
+        "Bash", "command_execution", "shell", "bash" -> return mk(StepKind.Shell, StepGlyph.Terminal, tr("Ran"), tr("Running"), lineArg(str(input["command"])))
         "Read", "read", "NotebookRead" -> {
             val offset = num(input["offset"])
             val limit = num(input["limit"])
@@ -220,46 +223,46 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
                 offset != null -> tr("from L{numText}", "numText" to numText(offset))
                 else -> ""
             }
-            return mk(StepKind.Read, StepGlyph.FileText, "Read", "Reading", pathArg(firstPath(input), cwd), meta)
+            return mk(StepKind.Read, StepGlyph.FileText, tr("Read"), tr("Reading"), pathArg(firstPath(input), cwd), meta)
         }
-        "image_view" -> return mk(StepKind.Read, StepGlyph.Image, "Viewed", "Viewing", pathArg(firstPath(input), cwd))
+        "image_view" -> return mk(StepKind.Read, StepGlyph.Image, tr("Viewed"), tr("Viewing"), pathArg(firstPath(input), cwd))
         "Edit", "MultiEdit", "NotebookEdit", "edit", "patch", "apply_patch" ->
-            return mk(StepKind.Edit, StepGlyph.FilePen, "Edited", "Editing", pathArg(firstPath(input), cwd), editStat(input))
-        "Write", "write" -> return mk(StepKind.Write, StepGlyph.FilePlus, "Wrote", "Writing", pathArg(firstPath(input), cwd), writeMeta(input["content"]))
+            return mk(StepKind.Edit, StepGlyph.FilePen, tr("Edited"), tr("Editing"), pathArg(firstPath(input), cwd), editStat(input))
+        "Write", "write" -> return mk(StepKind.Write, StepGlyph.FilePlus, tr("Wrote"), tr("Writing"), pathArg(firstPath(input), cwd), writeMeta(input["content"]))
         "Grep", "grep" -> {
             val where = str(input["path"]).ifEmpty { str(input["glob"]) }
             return mk(
-                StepKind.Search, StepGlyph.TextSearch, "Searched", "Searching",
+                StepKind.Search, StepGlyph.TextSearch, tr("Searched"), tr("Searching"),
                 Arg(oneLine(str(input["pattern"])), title = str(input["pattern"]).trim()),
-                if (where.isNotEmpty()) "in ${relativePath(where, cwd)}" else "",
+                if (where.isNotEmpty()) tr("in {relativePath}", "relativePath" to relativePath(where, cwd)) else "",
             )
         }
         "Glob", "glob", "LS", "ls", "list", "find" -> {
             val pattern = str(input["pattern"])
             val path = str(input["path"])
             if (pattern.isNotEmpty()) {
-                return mk(StepKind.List, StepGlyph.FolderSearch, "Listed", "Listing", Arg(oneLine(pattern), title = pattern.trim()), if (path.isNotEmpty()) "in ${relativePath(path, cwd)}" else "")
+                return mk(StepKind.List, StepGlyph.FolderSearch, tr("Listed"), tr("Listing"), Arg(oneLine(pattern), title = pattern.trim()), if (path.isNotEmpty()) tr("in {relativePath}", "relativePath" to relativePath(path, cwd)) else "")
             }
-            return mk(StepKind.List, StepGlyph.FolderSearch, "Listed", "Listing", pathArg(path, cwd))
+            return mk(StepKind.List, StepGlyph.FolderSearch, tr("Listed"), tr("Listing"), pathArg(path, cwd))
         }
         "WebFetch", "webfetch" -> {
             val url = str(input["url"]).trim().replace(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://"), "").replace(Regex("^www\\.", RegexOption.IGNORE_CASE), "")
-            return mk(StepKind.Fetch, StepGlyph.Globe, "Fetched", "Fetching", if (url.isNotEmpty()) Arg(url, title = str(input["url"]).trim()) else Arg(""))
+            return mk(StepKind.Fetch, StepGlyph.Globe, tr("Fetched"), tr("Fetching"), if (url.isNotEmpty()) Arg(url, title = str(input["url"]).trim()) else Arg(""))
         }
-        "WebSearch", "websearch", "web_search" -> return mk(StepKind.WebSearch, StepGlyph.Globe, "Searched web", "Searching web", lineArg(str(input["query"])))
+        "WebSearch", "websearch", "web_search" -> return mk(StepKind.WebSearch, StepGlyph.Globe, tr("Searched web"), tr("Searching web"), lineArg(str(input["query"])))
         "TodoWrite", "todowrite" -> {
             val todos = input["todos"] as? JsArr
-            val text = if (todos != null) "${todos.count { str(record(it)["status"]) == "completed" }} of ${todos.size} done" else ""
-            return mk(StepKind.Todos, StepGlyph.ListChecks, "Updated todos", "Updating todos", Arg(text))
+            val text = if (todos != null) tr("{completed} of {size} done", "completed" to todos.count { str(record(it)["status"]) == "completed" }, "size" to todos.size) else ""
+            return mk(StepKind.Todos, StepGlyph.ListChecks, tr("Updated todos"), tr("Updating todos"), Arg(text))
         }
         "image_generation" -> {
             val saved = str(input["savedPath"]).trim()
-            return mk(StepKind.ImageGen, StepGlyph.Image, "Generated image", "Generating image", if (saved.isNotEmpty()) Arg(saved.substring(saved.lastIndexOf('/') + 1), title = saved) else Arg(""))
+            return mk(StepKind.ImageGen, StepGlyph.Image, tr("Generated image"), tr("Generating image"), if (saved.isNotEmpty()) Arg(saved.substring(saved.lastIndexOf('/') + 1), title = saved) else Arg(""))
         }
         "Agent", "Task" -> {
             val arg = lineArg(str(input["description"]).ifEmpty { str(input["prompt"]) }, prose = true)
             val steps = subagentSteps(block, ctx.showThinking)
-            return mk(StepKind.Subagent, StepGlyph.Bot, "Delegated", "Delegating", arg, if (steps > 0) plural(steps, "step", "steps") else "")
+            return mk(StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), arg, if (steps > 0) plural(steps, "step", "steps") else "")
         }
     }
 
@@ -268,7 +271,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
         val view = taskView(block)
         val steps = subagentSteps(block, ctx.showThinking)
         return mk(
-            StepKind.Subagent, StepGlyph.Bot, "Delegated", "Delegating", lineArg(view.description ?: view.prompt ?: "", prose = true),
+            StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), lineArg(view.description ?: view.prompt ?: "", prose = true),
             if (steps > 0) plural(steps, "step", "steps") else view.subagentType ?: "",
         )
     }
@@ -277,7 +280,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
         val cut = rest.indexOf("__")
         val server = if (cut == -1) rest else rest.substring(0, cut)
         val tool = if (cut == -1) "" else rest.substring(cut + 2)
-        return mk(StepKind.Mcp, StepGlyph.Plug, "Called", "Calling", Arg(if (tool.isNotEmpty()) "$server \u00b7 $tool" else server))
+        return mk(StepKind.Mcp, StepGlyph.Plug, tr("Called"), tr("Calling"), Arg(if (tool.isNotEmpty()) "$server \u00b7 $tool" else server))
     }
     if (ctx.richCodex) {
         if (name == "file_change") {
@@ -285,11 +288,11 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
             val parts = ArrayList<String>()
             unifiedStat(view.changes.map { it.diff }).takeIf { it.isNotEmpty() }?.let { parts += it }
             if (view.changes.size > 1) parts += "${view.changes.size} files"
-            return mk(StepKind.Edit, StepGlyph.FilePen, "Changed", "Changing", pathArg(view.changes.firstOrNull()?.path ?: "", cwd), parts.joinToString(" \u00b7 "))
+            return mk(StepKind.Edit, StepGlyph.FilePen, tr("Changed"), tr("Changing"), pathArg(view.changes.firstOrNull()?.path ?: "", cwd), parts.joinToString(" \u00b7 "))
         }
         if (name.startsWith("mcp:")) {
             val view = mcpView(block)
-            return mk(StepKind.Mcp, StepGlyph.Plug, "Called", "Calling", Arg("${view.server} \u00b7 ${view.tool}"))
+            return mk(StepKind.Mcp, StepGlyph.Plug, tr("Called"), tr("Calling"), Arg("${view.server} \u00b7 ${view.tool}"))
         }
         if (name.startsWith("collaboration:")) {
             val view = collaborationView(block)
@@ -302,15 +305,15 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
             }
             return mk(
                 StepKind.Subagent, StepGlyph.Bot,
-                verbs?.first ?: "Coordinated ${view.action}", verbs?.second ?: "Coordinating ${view.action}", arg, view.model ?: "",
+                verbs?.first ?: tr("Coordinated {action}", "action" to view.action), verbs?.second ?: tr("Coordinating {action}", "action" to view.action), arg, view.model ?: "",
             )
         }
         // A Codex poll of a still-running command (empty-stdin terminalInteraction): tool `wait`, input {command, target}.
         if (name == "wait" && input["command"] is JsStr && input["target"] is JsStr) {
-            return mk(StepKind.Shell, StepGlyph.Terminal, "Waited on", "Waiting on", lineArg(str(input["command"]).ifEmpty { str(input["target"]) }))
+            return mk(StepKind.Shell, StepGlyph.Terminal, tr("Waited on"), tr("Waiting on"), lineArg(str(input["command"]).ifEmpty { str(input["target"]) }))
         }
         if (name == "subagent_activity") {
-            return mk(StepKind.Subagent, StepGlyph.Bot, "Subagent", "Subagent", Arg(subagentView(block).kind, prose = true))
+            return mk(StepKind.Subagent, StepGlyph.Bot, tr("Subagent"), tr("Subagent"), Arg(subagentView(block).kind, prose = true))
         }
     }
     // K13: the name, then the first string-valued input field in key order.
@@ -319,7 +322,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
         val line = (input[key] as? JsStr)?.value?.let { oneLine(it) }.orEmpty()
         if (line.isNotEmpty()) { first = line; break }
     }
-    return mk(StepKind.Generic, StepGlyph.Wrench, "Used", "Using", Arg(if (first.isNotEmpty()) "$name \u00b7 $first" else name))
+    return mk(StepKind.Generic, StepGlyph.Wrench, tr("Used"), tr("Using"), Arg(if (first.isNotEmpty()) "$name \u00b7 $first" else name))
 }
 
 private const val AGY_TETHER_PREFIX = "mcp_tether_"
@@ -327,16 +330,16 @@ private const val AGY_TETHER_PREFIX = "mcp_tether_"
 /** step-row-model.ts:328-350: Antigravity names its tools itself; each row is gated on the name AND agy's own arg key. */
 private fun antigravityRow(block: JsObj, name: String, input: JsObj, ctx: StepRowContext): Classified? {
     if (name.startsWith(AGY_TETHER_PREFIX) && name.length > AGY_TETHER_PREFIX.length) {
-        return mk(StepKind.Mcp, StepGlyph.Plug, "Called", "Calling", Arg("tether \u00b7 ${name.substring(AGY_TETHER_PREFIX.length)}"))
+        return mk(StepKind.Mcp, StepGlyph.Plug, tr("Called"), tr("Calling"), Arg("tether \u00b7 ${name.substring(AGY_TETHER_PREFIX.length)}"))
     }
     return when (name) {
-        "run_command" -> if (input["CommandLine"] is JsStr) mk(StepKind.Shell, StepGlyph.Terminal, "Ran", "Running", lineArg(str(input["CommandLine"]))) else null
-        "read_file" -> if (input["Path"] is JsStr) mk(StepKind.Read, StepGlyph.FileText, "Read", "Reading", pathArg(str(input["Path"]), ctx.cwd)) else null
-        "write_file" -> if (input["Path"] is JsStr) mk(StepKind.Write, StepGlyph.FilePlus, "Wrote", "Writing", pathArg(str(input["Path"]), ctx.cwd), writeMeta(input["Content"])) else null
+        "run_command" -> if (input["CommandLine"] is JsStr) mk(StepKind.Shell, StepGlyph.Terminal, tr("Ran"), tr("Running"), lineArg(str(input["CommandLine"]))) else null
+        "read_file" -> if (input["Path"] is JsStr) mk(StepKind.Read, StepGlyph.FileText, tr("Read"), tr("Reading"), pathArg(str(input["Path"]), ctx.cwd)) else null
+        "write_file" -> if (input["Path"] is JsStr) mk(StepKind.Write, StepGlyph.FilePlus, tr("Wrote"), tr("Writing"), pathArg(str(input["Path"]), ctx.cwd), writeMeta(input["Content"])) else null
         "invoke_subagent" -> {
             if (input["Prompt"] !is JsStr && input["Role"] !is JsStr) return null
             val steps = subagentSteps(block, ctx.showThinking)
-            mk(StepKind.Subagent, StepGlyph.Bot, "Delegated", "Delegating", lineArg(str(input["Prompt"]), prose = true), if (steps > 0) plural(steps, "step", "steps") else str(input["Role"]).trim())
+            mk(StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), lineArg(str(input["Prompt"]), prose = true), if (steps > 0) plural(steps, "step", "steps") else str(input["Role"]).trim())
         }
         else -> null
     }
@@ -385,7 +388,7 @@ internal fun thinkingStepView(block: TurnBlock, ctx: StepRowContext = StepRowCon
     val text = block.text.orEmpty()
     val arg = buildArg(Arg(thinkingLine(text), prose = true, title = text.trim()))
     return StepRowView(
-        kind = StepKind.Thinking, glyph = StepGlyph.Brain, verb = if (running) "Thinking" else "Thought",
+        kind = StepKind.Thinking, glyph = StepGlyph.Brain, verb = if (running) tr("Thinking") else tr("Thought"),
         head = arg.head, tail = arg.tail, prose = true, meta = "",
         state = if (running) ToolState.Running else ToolState.Done,
         stateWord = if (running) "running" else "done",
