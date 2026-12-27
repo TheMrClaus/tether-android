@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.components.sheetScrim
@@ -292,7 +293,7 @@ class CommandActions internal constructor(
     val onStop: (commandId: String) -> com.tether.app.client.StopCommandResult,
 ) {
     companion object {
-        val Unavailable = CommandActions("Connect to stop it. This is a saved copy.", {}, { com.tether.app.client.StopCommandResult.NotConnected })
+        val Unavailable by perLanguage { CommandActions(tr("Connect to stop it. This is a saved copy."), {}, { com.tether.app.client.StopCommandResult.NotConnected }) }
     }
 }
 
@@ -344,7 +345,7 @@ private fun RunningCommandRow(command: BackgroundCommandView, actions: CommandAc
             Icon(TetherIcons.Terminal, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp))
             Text(label, style = small.copy(fontFamily = type.mono), color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 11.dp)
-            Text("running", style = small, color = t.muted)
+            Text(tr("running"), style = small, color = t.muted)
         }
         StopKey(command, actions, compact = true)
     }
