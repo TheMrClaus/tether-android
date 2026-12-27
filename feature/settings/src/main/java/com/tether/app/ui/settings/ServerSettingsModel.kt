@@ -11,6 +11,7 @@ import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -174,13 +175,13 @@ object AdvancedRows {
         tr("Allowed folders"),
         tr("Opt-in folder containment for the session picker and create path. When empty, sessions can open any folder the server process can read (the default). When set, sessions may only be created inside these folders. NOT a security sandbox — authentication is the boundary. Requires restart."),
         tr("Add allowed folder"),
-    ) { count -> if (count == 0) "Unrestricted — the picker can open any readable folder" else "$count allowed folder${if (count == 1) "" else "s"}" }
+    ) { count -> if (count == 0) tr("Unrestricted — the picker can open any readable folder") else trn(count, "{n} allowed folder", "{n} allowed folders") }
     val spawnExtraWritableRoots: RootsRow get() = RootsRow(
         ServerSetting.SpawnExtraWritableRoots,
         tr("Spawn extra writable roots"),
         tr("Extra directories an agent may name in a spawned CLI child's writableRoots (spawn_agent) — beyond the child's own session folder, the repo's other worktrees, a root the repo declares in its committed tether.json (spawn.writableRoots), and codex's generated_images cache. Use it for a project's out-of-repo deliverable directory (e.g. a game's art/output folder). Absolute paths only. This widens what YOU allow; the child still has to name the path explicitly, and a path outside every declared root is refused. Applies immediately — no restart."),
         tr("Add spawn writable root"),
-    ) { count -> if (count == 0) "None — spawned children stay inside their session folder (and codex's image cache)" else "$count extra root${if (count == 1) "" else "s"} a spawned child may name" }
+    ) { count -> if (count == 0) tr("None — spawned children stay inside their session folder (and codex's image cache)") else trn(count, "{n} extra root a spawned child may name", "{n} extra roots a spawned child may name") }
     const val ROOT_PLACEHOLDER = "/absolute/path"
 
     // lib/protocol.ts option lists as the Settings rows map them (settings-dialog.tsx 90fbb9f :2354-2355
@@ -404,14 +405,11 @@ object EngineRows {
     }
 
     /** A field's label (`aria-label`, :2178 / :2210 / :2227). */
-    fun fieldLabel(engine: EngineCard, setting: ServerSetting): String =
-        if (setting == ServerSetting.ClaudeWrapperLogPath) tr("Claude wrapper log") else "${engine.label} ${what(engine, setting)}"
-
-    /** What [setting] is on [engine]'s card, in lower case. */
-    fun what(engine: EngineCard, setting: ServerSetting): String = when (setting) {
-        engine.home -> "home"
-        engine.launch -> tr("launch command")
-        else -> "command"
+    fun fieldLabel(engine: EngineCard, setting: ServerSetting): String = when {
+        setting == ServerSetting.ClaudeWrapperLogPath -> tr("Claude wrapper log")
+        setting == engine.home -> tr("{engine} home", "engine" to engine.label)
+        setting == engine.launch -> tr("{engine} launch command", "engine" to engine.label)
+        else -> tr("{engine} command", "engine" to engine.label)
     }
 }
 
