@@ -75,6 +75,7 @@ import com.tether.app.client.ServiceOpenSource
 import com.tether.app.client.gitPanelSupported
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.ui.chat.CustomTabLinkOpener
 import com.tether.app.ui.chat.GitChangesCard
@@ -734,7 +735,7 @@ private fun SubagentsBandView(band: SubagentsBand, onSelect: (String?) -> Unit, 
         if (band.rest.isNotEmpty()) {
             var open by rememberSaveable(band.moreOpen) { mutableStateOf(band.moreOpen) }
             TiDisclosure(
-                summary = tr("Show {size} more", "size" to band.rest.size),
+                summary = showMoreRuns(band.rest.size),
                 open = open,
                 onToggle = { open = !open },
                 modifier = Modifier.testTag(InspectorTags.RunsMore),
@@ -1119,7 +1120,7 @@ internal fun RepositoryPanel(
         val changes = if (panel != null) repo.changes?.let { it.copy(uncommitted = emptyList()) } else repo.changes
         changes?.let { diff ->
             var open by rememberSaveable { mutableStateOf(false) }
-            val count = if (panel != null) "${diff.committed.size} ${if (diff.committed.size == 1) "file" else "files"}" else repo.changesCount
+            val count = if (panel != null) committedFileCount(diff.committed.size) else repo.changesCount
             TiDisclosure(if (panel != null) tr("Committed on this branch") else tr("Changes"), open, { open = !open }, Modifier.testTag(InspectorTags.Changes), count = count, rule = t.line) {
                 Spacer(Modifier.padding(top = t.css.spaceXs))
                 GitChangesCard(diff, fileDiffs, onRequestFile = onRequestFileDiff)
@@ -1516,3 +1517,7 @@ private fun AcpCapabilities(rows: List<Pair<String, Boolean>>) {
         Specs(rows.map { (label, on) -> SpecRow(label, listOf(app(if (on) tr("yes") else tr("no"))), capitalize = true) })
     }
 }
+
+internal fun committedFileCount(n: Int): String = trn(n, "{n} file", "{n} files")
+
+internal fun showMoreRuns(n: Int): String = trn(n, "Show {n} more", "Show {n} more")

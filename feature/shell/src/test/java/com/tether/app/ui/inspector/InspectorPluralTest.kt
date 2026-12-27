@@ -47,4 +47,10 @@ class InspectorPluralTest {
         assertEquals("From main, then switch to it", gitCreateFrom("main", null))
         assertEquals("From main (3f2a9c1), then switch to it", gitCreateFrom("main", "3f2a9c1"))
     }
+
+    @Test
+    fun panelCounts() {
+        each(listOf("0 files", "1 file", "2 files", "1500 files")) { committedFileCount(it) }
+        each(listOf("Show 0 more", "Show 1 more", "Show 2 more", "Show 1500 more")) { showMoreRuns(it) }
+    }
 }
