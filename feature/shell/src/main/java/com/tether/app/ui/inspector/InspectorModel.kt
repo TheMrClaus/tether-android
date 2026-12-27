@@ -1,5 +1,6 @@
 package com.tether.app.ui.inspector
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.helpers.SessionDisplayRule
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.ChangeRequestReading
@@ -655,10 +656,10 @@ internal fun latestTurn(state: SessionView?): Pair<String, JsObj>? {
 private fun finiteOf(value: JsValue?): Double? = (value as? JsNum)?.value?.takeIf { it.isFinite() }
 private fun strOf(value: JsValue?): String? = (value as? JsStr)?.value
 
-/** inspector.tsx:224-226: `Intl.NumberFormat("en")` (grouped, up to 3 fraction digits), "—" when not finite. */
+/** inspector.tsx:224-226: `Intl.NumberFormat(pinnedLocale("en"))` (grouped, up to 3 fraction digits), "—" when not finite. */
 internal fun usageNumber(value: JsValue?): String {
     val d = finiteOf(value) ?: return "—"
-    val format = DecimalFormat("#,##0.###", DecimalFormatSymbols(Locale.US)).apply { roundingMode = RoundingMode.HALF_UP }
+    val format = DecimalFormat("#,##0.###", DecimalFormatSymbols(I18n.locale(Locale.US))).apply { roundingMode = RoundingMode.HALF_UP }
     return format.format(d)
 }
 

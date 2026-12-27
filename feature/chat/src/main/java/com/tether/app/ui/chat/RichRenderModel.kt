@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.I18n
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
@@ -521,7 +522,7 @@ internal fun formatDuration(durationMs: Double?): String? {
     if (durationMs < 1_000) return "${jsRound(durationMs).let { com.tether.app.protocol.tree.JsNumberFormat.toJsString(it) }} ms"
     val seconds = durationMs / 1_000
     val digits = if (durationMs < 10_000) 1 else 0
-    return "${toFixed(seconds, digits)} s"
+    return "${I18n.decimalText(toFixed(seconds, digits))} s"
 }
 
 /** `Math.round`: half toward +∞. */

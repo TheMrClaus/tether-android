@@ -1,5 +1,6 @@
 package com.tether.app.ui.log
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.dateFormatter
 import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.client.LabelText
@@ -97,7 +98,7 @@ object LogReadings {
         val parts = mutableListOf<String>()
         if (entry.event == "turn.end") {
             entry.outcome?.let(parts::add)
-            entry.durationMs?.let { parts.add("${toFixed1(it / 1000)}s") }
+            entry.durationMs?.let { parts.add("${I18n.decimalText(toFixed1(it / 1000))}s") }
             if (entry.continuation) parts.add(tr("continuation"))
         } else if (entry.event == "turn.start" && entry.continuation) {
             parts.add(tr("continuation"))

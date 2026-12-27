@@ -51,7 +51,7 @@ internal object OverviewPhrases {
 
     /** A pending request's one-line summary: an approval's name or the question's own words. */
     fun pendingSummary(kind: String, summary: String): String = when {
-        kind == "approval" -> if (summary == "Tool approval") tr("Tool approval") else serverSentence(summary)
+        kind == "approval" -> if (summary == TOOL_APPROVAL) tr("Tool approval") else serverSentence(summary)
         summary == "Question for you" -> tr("Question for you")
         else -> summary
     }
@@ -97,7 +97,13 @@ internal object OverviewPhrases {
                 } else {
                     rest
                 }
-                serverCut(tr("Approve {request}", "request" to request), OverviewPresentation.EXCERPT_CHARS)
+                // The server's own "Tool approval" is one whole sentence: its words would read doubled after "Approve".
+                val line = if (first.summary == TOOL_APPROVAL && rest.startsWith(TOOL_APPROVAL)) {
+                    tr("Approve Tool approval{detail}", "detail" to rest.removePrefix(TOOL_APPROVAL))
+                } else {
+                    tr("Approve {request}", "request" to request)
+                }
+                serverCut(line, OverviewPresentation.EXCERPT_CHARS)
             }
             "error" -> if (card.status == "ready" && text.startsWith(LAST_TURN_FAILED)) {
                 tr("Last turn failed: {detail}", "detail" to serverSentence(text.removePrefix(LAST_TURN_FAILED)))
@@ -113,6 +119,7 @@ internal object OverviewPhrases {
     private const val APPROVAL_NEEDED = "Approval needed: "
     private const val TURN_FAILED = "Turn failed: "
     private const val APPROVE = "Approve "
+    private const val TOOL_APPROVAL = "Tool approval"
     private const val LAST_TURN_FAILED = "Last turn failed: "
 
     /** A rebuilt line, folded and cut where the server's capText cuts the line it replaces. */

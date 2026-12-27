@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.HostMetrics
 import com.tether.app.client.HostReading
 import com.tether.app.client.LabelText
@@ -249,7 +250,7 @@ object HostUsagePresentation {
     /** overview-format.ts `formatGigabytes`: one decimal under 100 GB ("12.6"), whole above. */
     fun gigabytes(bytes: Double): String {
         val value = bytes / GB
-        return if (value >= 100) toFixed(value, 0) else toFixed(value, 1)
+        return if (value >= 100) toFixed(value, 0) else I18n.decimalText(toFixed(value, 1))
     }
 
     /** overview-format.ts `formatTokens`: "912", "48.2K", "1.28M", "3.10B". */
@@ -257,9 +258,9 @@ object HostUsagePresentation {
         if (!value.isFinite()) return "—"
         val abs = kotlin.math.abs(value)
         return when {
-            abs >= 1e9 -> "${toFixed(value / 1e9, 2)}B"
-            abs >= 1e6 -> "${toFixed(value / 1e6, 2)}M"
-            abs >= 1e3 -> "${toFixed(value / 1e3, 1)}K"
+            abs >= 1e9 -> "${I18n.decimalText(toFixed(value / 1e9, 2))}B"
+            abs >= 1e6 -> "${I18n.decimalText(toFixed(value / 1e6, 2))}M"
+            abs >= 1e3 -> "${I18n.decimalText(toFixed(value / 1e3, 1))}K"
             else -> jsRound(value).toString()
         }
     }

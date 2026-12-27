@@ -68,7 +68,7 @@ object FileFormat {
             unit = UNITS[index]
             index += 1
         }
-        return "${if (value >= 10) jsToFixed(value, 0) else jsToFixed(value, 1)} $unit"
+        return "${if (value >= 10) jsToFixed(value, 0) else I18n.decimalText(jsToFixed(value, 1))} $unit"
     }
 
     /**

@@ -321,7 +321,7 @@ private fun Header(
                         }
                     }
                 }
-                if (choice.filtered && counts != null) Text("(filtered)", style = css(type.ui, 0.85f, 400), color = t.faint, modifier = Modifier.padding(start = 3.2.dp))
+                if (choice.filtered && counts != null) Text(tr("(filtered)"), style = css(type.ui, 0.85f, 400), color = t.faint, modifier = Modifier.padding(start = 3.2.dp))
             }
         }
         TetherKey(

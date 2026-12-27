@@ -1,5 +1,6 @@
 package com.tether.app.ui.util
 
+import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.i18n.datePattern
 import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.protocol.helpers.SpinnerWords
@@ -71,6 +72,8 @@ fun elapsedLabel(seconds: Long?): String {
 /** Intl compact-notation equivalent: 950 -> "950", 1234 -> "1.2K", 2_400_000 -> "2.4M". */
 fun compactNumber(value: Long?): String {
     if (value == null) return "—"
+    // Another language takes the reducer's compact form ("1,5 mil"). English keeps this one, which rounds down.
+    if (I18n.locale(Locale.US) != Locale.US) return Format.compactNumber(value.toDouble())
     val abs = if (value < 0) -value else value
     if (abs < 1000) return value.toString()
     val units = listOf(1_000_000_000L to "B", 1_000_000L to "M", 1_000L to "K")
