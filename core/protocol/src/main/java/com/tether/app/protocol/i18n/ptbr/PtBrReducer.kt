@@ -235,6 +235,7 @@ internal fun PtTable.ptBrReducer() {
     text("weekly limit (overage included)", "limite semanal (excedente incluído)")
     text("{days}d", "{days} d")
     text("{days}d ago", "há {days} d")
+    text("{harness} session", "Sessão do {harness}")
     text("{hours}h", "{hours} h")
     text("{hours}h ago", "há {hours} h")
     text("{minutes}m", "{minutes} min")
