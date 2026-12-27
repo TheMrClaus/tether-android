@@ -31,10 +31,11 @@ OPERATORS = ("?.", "?:", "::", "->", "==", "!=", "&&", "||", "+=", "-=", "++", "
 
 
 class Token:
-    __slots__ = ("kind", "value", "line", "newline", "parts")
+    __slots__ = ("kind", "value", "line", "newline", "parts", "start", "end")
 
     def __init__(self, kind, value, line, newline, parts=None):
         self.kind, self.value, self.line, self.newline, self.parts = kind, value, line, newline, parts
+        self.start = self.end = 0  # source offsets, for wrap.py
 
     def __repr__(self):
         return "%s(%r)" % (self.kind, self.value)
@@ -66,6 +67,7 @@ class Lexer:
             if src.startswith("/*", self.pos):
                 self._block_comment()
                 continue
+            begin, count = self.pos, len(out)
             if c == '"':
                 out.append(self._string(newline))
             elif c == "'":
@@ -97,6 +99,8 @@ class Lexer:
                         depth -= 1
                 self.pos += len(op)
                 out.append(Token("p", op, self.line, newline))
+            if len(out) > count:
+                out[-1].start, out[-1].end = begin, self.pos
             newline = False
         return out
 
@@ -148,7 +152,9 @@ class Lexer:
                 first = self.pos
                 while self.pos < len(src) and (src[self.pos].isalnum() or src[self.pos] == "_"):
                     self.pos += 1
-                parts.append(("e", [Token("id", src[first:self.pos], self.line, False)]))
+                name = Token("id", src[first:self.pos], self.line, False)
+                name.start, name.end = first, self.pos
+                parts.append(("e", [name]))
                 text = self.pos
                 continue
             if c == "\n":
