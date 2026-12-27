@@ -82,6 +82,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.client.ScheduledAction
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentPanel
 import com.tether.app.ui.components.ConsentText
@@ -611,7 +612,7 @@ private fun EditorFields(
         }
     }
     if (editor.error.isNotEmpty()) {
-        Text(editor.error, color = t.danger, style = css(type.ui, 13f, 400), modifier = Modifier.alertRegion().testTag(ScheduleEditorTags.Error))
+        Text(serverSentence(editor.error), color = t.danger, style = css(type.ui, 13f, 400), modifier = Modifier.alertRegion().testTag(ScheduleEditorTags.Error))
     }
 }
 

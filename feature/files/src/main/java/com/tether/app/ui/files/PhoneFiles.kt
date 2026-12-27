@@ -84,6 +84,7 @@ import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.Spinner
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.text.CopyNoticeHost
@@ -242,7 +243,7 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
             Rule(t.css.border)
         }
         if (state.mutationError.isNotEmpty()) {
-            FbBanner(proseText(state.mutationError), danger = true, modifier = Modifier.testTag(FileBrowserTags.MutationBanner))
+            FbBanner(proseText(serverSentence(state.mutationError)), danger = true, modifier = Modifier.testTag(FileBrowserTags.MutationBanner))
         } else if (state.notice != null) {
             val notice = state.notice!!
             val tokens = com.tether.app.ui.text.tokenStyle(t)
@@ -602,7 +603,7 @@ internal fun PhoneState(
         if (title != null) {
             Text(title, color = t.css.inkStrong, style = fbText(14f, 650, 1.3f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
         }
-        Text(proseText(message), color = t.css.inkMuted, style = fbText(13f, 400, 1.55f), textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 544.dp))
+        Text(proseText(serverSentence(message)), color = t.css.inkMuted, style = fbText(13f, 400, 1.55f), textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 544.dp))
         action?.invoke()
     }
 }
@@ -740,7 +741,7 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
             PreviewBody(state, entry, kind, notices)
             CopyNoticeHost(notices, Modifier.align(Alignment.BottomCenter).padding(8.dp))
         }
-        if (state.previewError.isNotEmpty()) FbBanner(proseText(state.previewError), danger = true, modifier = Modifier.testTag(FileBrowserTags.PreviewError))
+        if (state.previewError.isNotEmpty()) FbBanner(proseText(serverSentence(state.previewError)), danger = true, modifier = Modifier.testTag(FileBrowserTags.PreviewError))
         if (!full) {
             Column(Modifier.testTag(PhoneFileTags.Footer).fillMaxWidth().background(t.css.bgPanel)) {
                 Rule(t.css.border)

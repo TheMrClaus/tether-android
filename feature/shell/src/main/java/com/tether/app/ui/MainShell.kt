@@ -1,6 +1,7 @@
 package com.tether.app.ui
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.util.RecompositionProbe
 import android.content.Context
 import androidx.compose.foundation.border
@@ -1337,7 +1338,7 @@ fun ErrorToast(message: String, onClose: () -> Unit, modifier: Modifier = Modifi
     val t = LocalTetherTokens.current
     // ta-28i r2: the words (a server's, often) are prose: every explicit bidi control a token, drawn
     // and read alike, laid out in their content's direction.
-    val drawn = proseText(message)
+    val drawn = proseText(serverSentence(message))
     Row(
         modifier = modifier
             .widthIn(max = 480.dp)

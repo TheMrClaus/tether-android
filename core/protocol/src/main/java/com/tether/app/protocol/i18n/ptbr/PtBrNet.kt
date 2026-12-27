@@ -192,7 +192,6 @@ private fun PtTable.ptBrNet1() {
     text("No passkey provider on this phone can sign in. Turn one on in Android Settings, or sign in another way.", "Nenhum provedor de chaves de acesso neste celular consegue entrar. Ative um nas Configurações do Android ou entre de outra forma.")
     text("No proxy", "Sem proxy")
     text("No reply from the server — the change may not have been saved. Reopen Settings to check.", "O servidor não respondeu — a alteração talvez não tenha sido salva. Reabra as Configurações para verificar.")
-    text("No such Claude account.", "Essa conta do Claude não existe.")
     text("Not connected — reconnecting. Try the command again in a moment.", "Sem conexão — reconectando. Tente o comando de novo daqui a pouco.")
     text("Not connected — the message and its attachments were not sent.", "Sem conexão — a mensagem e os anexos não foram enviados.")
     text("Not fetched yet", "Ainda sem fetch")
@@ -409,10 +408,10 @@ private fun PtTable.ptBrNet1() {
     text("This device was unpaired from the server. Pair it again to reconnect.", "Este dispositivo foi despareado do servidor. Pareie de novo para reconectar.")
     text("This engine can't hand over yet.", "Esta engine ainda não consegue transferir.")
     text("This file could not be opened.", "Não foi possível abrir este arquivo.")
+    text("This file is too large to open here.", "Este arquivo é grande demais para abrir aqui.")
 }
 
 private fun PtTable.ptBrNet2() {
-    text("This file is too large to open here.", "Este arquivo é grande demais para abrir aqui.")
     text("This folder could not be opened.", "Não foi possível abrir esta pasta.")
     text("This fork could not be made.", "Não foi possível criar este fork.")
     text("This fork could not be made: {why}", "Não foi possível criar este fork: {why}")
@@ -475,7 +474,6 @@ private fun PtTable.ptBrNet2() {
     text("Update to {latest}", "Atualizar para {latest}")
     text("Updated to the new version", "Atualizado para a nova versão")
     text("Updated to {version}", "Atualizado para a {version}")
-    text("Uploads are limited to 512 MB.", "O limite para upload é de 512 MB.")
     text("Usage not available", "Uso indisponível")
     text("Use suggestion", "Usar sugestão")
     text("Used · 5h / Weekly", "Usado · 5 h / Semana")

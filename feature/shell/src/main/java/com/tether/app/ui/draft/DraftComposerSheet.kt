@@ -109,6 +109,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.chat.GitHubWorkCopy
 import com.tether.app.ui.components.focusRing
 import androidx.compose.foundation.focusable
@@ -1049,9 +1050,9 @@ private fun DraftComposerStatus(inputs: DraftSheetInputs) {
     // W34 (dc:584-592): the source changed while choosing (polite), then the refusal (ASSERTIVE in this mode).
     handover?.blockedLine?.let { StatusLine(TetherIcons.TriangleAlert, it, DraftComposerTags.Blocked, topAligned = true) }
     if (draft.error.isNotEmpty()) {
-        StatusLine(TetherIcons.TriangleAlert, draft.error, DraftComposerTags.Error, assertive = handover != null, topAligned = inputs.v151 || handover != null)
+        StatusLine(TetherIcons.TriangleAlert, serverSentence(draft.error), DraftComposerTags.Error, assertive = handover != null, topAligned = inputs.v151 || handover != null)
     } else if (inputs.notice != null) {
-        StatusLine(TetherIcons.Paperclip, inputs.notice, DraftComposerTags.Notice)
+        StatusLine(TetherIcons.Paperclip, serverSentence(inputs.notice), DraftComposerTags.Notice)
     }
     if (worktreeNotRepo(inputs)) {
         WorktreeNoteLine(WorktreeCopy.notARepo((draft.form["cwd"] as? JsStr)?.value.orEmpty()))

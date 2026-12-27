@@ -78,6 +78,7 @@ import com.tether.app.client.TextCut
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.StudioDialog
@@ -590,7 +591,7 @@ private fun iconFor(entry: WorkspaceFileEntry): ImageVector = when {
 
 /** `.file-browser-preview-error` (also the mutation banner); neutral for a native notice. */
 @Composable
-private fun Banner(message: String, danger: Boolean, modifier: Modifier = Modifier) = Banner(proseText(message), danger, modifier)
+private fun Banner(message: String, danger: Boolean, modifier: Modifier = Modifier) = Banner(proseText(serverSentence(message)), danger, modifier)
 
 /** [Banner] over an already drawn line (a server's error by the prose rule, a notice with a coded name). */
 @Composable
@@ -650,7 +651,7 @@ internal fun StateBlock(
             )
         }
         Text(
-            proseText(message),
+            proseText(serverSentence(message)),
             color = t.faint,
             style = ui(13f, lineHeight = 1.55f),
             textAlign = TextAlign.Center,
@@ -1120,7 +1121,7 @@ private fun ColumnScope.AlertText(message: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(TetherIcons.CircleAlert, contentDescription = tr("Error"), tint = t.muted, modifier = Modifier.padding(top = 3.dp).size(14.dp))
-        TetherDialogText(proseText(message))
+        TetherDialogText(proseText(serverSentence(message)))
     }
 }
 

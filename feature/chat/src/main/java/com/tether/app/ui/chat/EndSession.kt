@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.tether.app.client.EndConfirmation
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentText
 import com.tether.app.ui.components.ConsentWarning
@@ -199,7 +200,7 @@ fun TeardownConfirmDialog(
                 approval.stopsSessionsNotice?.let { ConsentWarning(it, tag = TeardownConfirmTags.Stops) }
                 CommandList(TeardownConfirmCopy.COMMANDS_LABEL, approval.commands, tagPrefix = "teardown-command")
             } else {
-                ConsentText(confirmation.message ?: TeardownConfirmCopy.NO_TEARDOWN, tag = TeardownConfirmTags.Message)
+                ConsentText(confirmation.message?.let(::serverSentence) ?: TeardownConfirmCopy.NO_TEARDOWN, tag = TeardownConfirmTags.Message)
             }
             // The three keys wrap under each other on a narrow screen: a long legend is shown whole, never cut to its verb.
             FlowRow(

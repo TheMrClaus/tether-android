@@ -218,6 +218,16 @@ def is_tr_call(tokens, i):
         is_id(tokens, i - 1, "fun") or is_p(tokens, i - 1, "."))
 
 
+# The markers of ServerSentence.kt and the ctx their keys carry.
+SERVER_MARKERS = {"serverSent": None, "serverStatus": "server-status"}
+
+
+def is_server_sent(tokens, i):
+    """serverSent("..") / serverStatus(".."): a table key kept as data, so it may sit in an initializer."""
+    return is_id(tokens, i, *SERVER_MARKERS) and is_p(tokens, i + 1, "(") and not (
+        is_id(tokens, i - 1, "fun") or is_p(tokens, i - 1, "."))
+
+
 def tr_parts(tokens, i):
     """(templates, ctx, names) of the tr/trn call at i, each a list of index ranges or indexes."""
     positional, ctx, names = [], None, []
@@ -366,6 +376,12 @@ def scan(tokens, deferred, found, problems):
 
     exempt = set()
     for i in range(len(tokens)):
+        if is_server_sent(tokens, i):
+            args = call_args(tokens, i + 1)
+            if len(args) == 1 and literal_chain(tokens, *args[0]):
+                exempt.update(range(*args[0]))
+            else:
+                problems.append((tokens[i].line, "%s( needs a literal template" % tokens[i].value))
         if not is_tr_call(tokens, i):
             continue
         templates, ctx, names = tr_parts(tokens, i)

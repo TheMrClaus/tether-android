@@ -4,6 +4,7 @@ package com.tether.app.ui.settings
 
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.windowWidthDp
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
@@ -706,7 +707,7 @@ private fun InfoNote(text: String, modifier: Modifier = Modifier) = Text(
 
 @Composable
 private fun ErrorNote(text: String, modifier: Modifier = Modifier) = Text(
-    text,
+    serverSentence(text),
     color = LocalTetherTokens.current.danger,
     style = settingsText(LocalTetherTypography.current.ui, 12.16f, 400, lineHeight = 1.4f),
     modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },

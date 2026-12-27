@@ -220,6 +220,13 @@ private fun List<Token>.callArgs(open: Int): List<IntRange> {
 private fun List<Token>.isTrCall(i: Int) =
     isId(i, "tr", "trn") && isP(i + 1, "(") && !isId(i - 1, "fun") && !isP(i - 1, ".")
 
+/** The markers of ServerSentence.kt and the ctx their keys carry. */
+private val SERVER_MARKERS = mapOf("serverSent" to null, "serverStatus" to "server-status")
+
+/** serverSent("..") / serverStatus(".."): a table key kept as data, so it may sit in an initializer. */
+private fun List<Token>.isServerSent(i: Int) =
+    isId(i) && this[i].value in SERVER_MARKERS && isP(i + 1, "(") && !isId(i - 1, "fun") && !isP(i - 1, ".")
+
 private class TrParts(val templates: List<IntRange>, val ctx: IntRange?, val argNames: List<Int>)
 
 private fun List<Token>.trParts(i: Int): TrParts {
@@ -394,6 +401,16 @@ private fun scan(tokens: List<Token>, inherited: Boolean?, out: Scan) {
 
     val exempt = HashSet<Int>()
     for (i in tokens.indices) {
+        if (tokens.isServerSent(i)) {
+            val args = tokens.callArgs(i + 1)
+            val template = args.singleOrNull()?.let { tokens.literal(it) }
+            if (template == null) {
+                out.problems.add("${tokens[i].value}( needs a literal template" to tokens[i].line)
+            } else {
+                args[0].forEach(exempt::add)
+                out.keys.add(UsedKey.Text(template, SERVER_MARKERS[tokens[i].value]))
+            }
+        }
         if (!tokens.isTrCall(i)) continue
         val call = tokens.trParts(i)
         val name = tokens[i].value

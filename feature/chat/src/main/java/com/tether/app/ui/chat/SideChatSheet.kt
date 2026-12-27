@@ -65,6 +65,7 @@ import com.tether.app.client.ReplyChip
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.SpinningIcon
@@ -284,7 +285,7 @@ fun SideChatSheet(
                         Text(SIDE_CHAT_STARTING, color = t.muted, style = type.body.copy(fontSize = 14.sp))
                     }
                     is SideChatBody.Error -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(body.text, color = t.danger, style = type.body.copy(fontSize = 14.sp, fontWeight = FontWeight(600)), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                        Text(serverSentence(body.text), color = t.danger, style = type.body.copy(fontSize = 14.sp, fontWeight = FontWeight(600)), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                         Box(
                             Modifier
                                 .heightIn(min = TetherDimens.touchTargetDp)

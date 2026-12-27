@@ -4,6 +4,7 @@ import java.util.Locale
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.text.appendSafe
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
@@ -848,7 +849,7 @@ private fun LoginRows(card: ClaudeAccountsPresentation.Card, login: LoginPanel, 
     var unopened by remember(login.link) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag(ClaudeAccountsTags.loginPanel(id))) {
         val status = when {
-            login.error != null && login.status == ClaudeLoginStatus.Error -> login.error
+            login.error != null && login.status == ClaudeLoginStatus.Error -> serverSentence(login.error)
             login.starting -> ClaudeAccountsCopy.LOGIN_STARTING
             login.status == ClaudeLoginStatus.PendingUrl -> ClaudeAccountsCopy.LOGIN_WAITING
             login.status == ClaudeLoginStatus.AwaitingCode -> ClaudeAccountsCopy.LOGIN_PASTE
@@ -1187,7 +1188,7 @@ internal fun NoteLine(line: AccountsLine, tag: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(if (line.error) TetherIcons.TriangleAlert else TetherIcons.Check, contentDescription = null, tint = if (line.error) t.warning else t.muted, modifier = Modifier.padding(top = 2.dp).size(13.dp))
-        Text(line.text, color = if (line.error) t.warning else t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
+        Text(serverSentence(line.text), color = if (line.error) t.warning else t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
     }
 }
 

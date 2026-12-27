@@ -48,6 +48,7 @@ import com.tether.app.client.SessionControlsGuard
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.serverStatusWord
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.SelectTriggerStyle
 import com.tether.app.ui.components.TetherInputWell
@@ -385,7 +386,7 @@ private fun StatusWord(label: String, problem: Boolean) {
     val t = LocalTetherTokens.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(if (problem) TetherIcons.CircleAlert else TetherIcons.Check, contentDescription = null, tint = if (problem) t.warning else t.muted, modifier = Modifier.size(14.dp))
-        Text(label, style = body(11.5.sp, 600), color = if (problem) t.warning else t.muted)
+        Text(serverStatusWord(label), style = body(11.5.sp, 600), color = if (problem) t.warning else t.muted)
     }
 }
 

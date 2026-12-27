@@ -14,6 +14,7 @@ import com.tether.app.client.ClaudeSyncMode
 import com.tether.app.client.ClaudeSyncResult
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 
 /**
  * What the Engines tab needs for Claude accounts: the client's read-only source, its changes
@@ -288,13 +289,13 @@ object ClaudeAccountsPresentation {
     fun statusCopy(status: AccountStatusState?): String = when (status) {
         null -> tr("Status unknown")
         AccountStatusState.Checking -> tr("Checking…")
-        is AccountStatusState.Failed -> tr("Status unknown — {statusError}", "statusError" to statusError(status.fault))
+        is AccountStatusState.Failed -> tr("Status unknown — {statusError}", "statusError" to serverSentence(statusError(status.fault)))
         is AccountStatusState.Known -> {
             val s = status.status
             val error = s.error?.let(LabelText::error)?.takeIf { it.isNotEmpty() }
             val email = s.email?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
             when {
-                error != null -> tr("Status unknown — {error}", "error" to error)
+                error != null -> tr("Status unknown — {error}", "error" to serverSentence(error))
                 s.loggedIn -> if (email != null) tr("Logged in — {email}", "email" to email) else tr("Logged in")
                 else -> tr("Not logged in")
             }

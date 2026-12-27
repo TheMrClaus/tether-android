@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.tether.app.client.ServerSetting
 import com.tether.app.client.ServerSettingsView
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.Spinner
@@ -326,7 +327,7 @@ private fun ErrorBox(message: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.padding(top = 3.dp).size(15.dp))
-        Text(message, color = t.attentionInk, style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f))
+        Text(serverSentence(message), color = t.attentionInk, style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f))
     }
 }
 

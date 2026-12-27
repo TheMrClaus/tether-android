@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.semantics.Role
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.components.dialogScrim
@@ -234,7 +235,7 @@ private fun ViewerBody(state: FileViewerState) {
             TetherIcons.FileX2, tr("Tether could not open this file"),
             buildString {
                 p.status?.let { append(it).append(' ') }
-                append(p.message)
+                append(serverSentence(p.message))
                 if (state.request?.relative == true) append(tr("\nThis link assumed the file sits under the session folder."))
             },
             preview = true, iconSize = 30.dp, alert = true,
