@@ -863,7 +863,7 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
             IconButton(onClick = { vm.client.pin(session.id, !session.pinned) }, modifier = Modifier.size(TetherDimens.touchTargetDp)) {
                 Icon(
                     TetherIcons.Pin,
-                    contentDescription = if (session.pinned) "Unpin" else "Pin",
+                    contentDescription = if (session.pinned) tr("Unpin") else tr("Pin"),
                     tint = if (session.pinned) t.violet else t.muted,
                     modifier = Modifier.size(16.dp),
                 )
@@ -925,13 +925,13 @@ private fun WorkspaceHeader(vm: TetherViewModel, session: AgentSession, workspac
     if (showTelemetry) {
         TetherDialog(onDismiss = { showTelemetry = false }, title = tr("Telemetry")) {
             val rows = buildList {
-                add("Provider" to session.provider)
-                session.model?.let { add("Model" to it) }
-                session.metrics?.effort?.let { add("Effort" to it) }
-                session.metrics?.totalTokens?.let { add("Total tokens" to compactNumber(it)) }
-                session.metrics?.contextPercent?.let { add("Context" to "${it.toInt()}%") }
-                session.metrics?.gitBranch?.let { add("Branch" to it) }
-                add("Directory" to session.cwd)
+                add(tr("Provider") to session.provider)
+                session.model?.let { add(tr("Model") to it) }
+                session.metrics?.effort?.let { add(tr("Effort") to it) }
+                session.metrics?.totalTokens?.let { add(tr("Total tokens") to compactNumber(it)) }
+                session.metrics?.contextPercent?.let { add(tr("Context") to "${it.toInt()}%") }
+                session.metrics?.gitBranch?.let { add(tr("Branch") to it) }
+                add(tr("Directory") to session.cwd)
             }
             rows.forEach { (label, value) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
