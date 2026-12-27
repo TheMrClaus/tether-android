@@ -166,7 +166,7 @@ fun providerNotices(list: JsValue?, providerLabel: String, v151: Boolean = false
             // codex-rich-renderers.tsx:420-432: no heading, no code, the message (fallback words), the rotate icon, its own dismiss words.
             return@mapNotNull ProviderNoticeView(
                 id, level, "", message.ifEmpty { ENGINE_RESTART_FALLBACK }, dismissKeyOf(o["dismissKey"]),
-                restart = true, dismissLabel = ENGINE_RESTART_DISMISS_LABEL,
+                restart = true, dismissName = ENGINE_RESTART_DISMISS_LABEL,
             )
         }
         if (o["code"].str() == PEER_MESSAGE_RECEIPT_CODE && message.isNotEmpty()) {
