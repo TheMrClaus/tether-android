@@ -253,7 +253,7 @@ fun ColumnScope.Inspector(
         model.services?.let { ServicesCard(it, serviceOpener, serviceOpen, onWorktreeScript, onWorktreeLogs) }
         if (model.codexNotices.isNotEmpty()) {
             Column(
-                Modifier.fillMaxWidth().padding(top = LocalTetherTokens.current.css.spaceLg).semantics { contentDescription = "Codex notices" }.testTag(InspectorTags.CodexNotices),
+                Modifier.fillMaxWidth().padding(top = LocalTetherTokens.current.css.spaceLg).semantics { contentDescription = tr("Codex notices") }.testTag(InspectorTags.CodexNotices),
                 verticalArrangement = Arrangement.spacedBy(LocalTetherTokens.current.css.spaceSm),
             ) { model.codexNotices.forEach { ProviderNoticeRow(it) } }
         }
@@ -382,13 +382,13 @@ private fun IdentityBox(header: Header) {
             .padding(1.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            IdentityCell("Model", Modifier.weight(1f)) {
+            IdentityCell(tr("Model"), Modifier.weight(1f)) {
                 Text(
                     buildAnnotatedString {
                         header.model.forEach { appendSeg(it, t) }
                         header.lastServed?.let {
                             withStyle(SpanStyle(color = t.muted, fontSize = (0.66f * 16).sp, fontWeight = FontWeight(500))) {
-                                append(" · last served ")
+                                append(tr(" · last served "))
                                 appendSeg(it, t)
                             }
                         }
@@ -400,13 +400,13 @@ private fun IdentityBox(header: Header) {
                 )
             }
             Box(Modifier.width(1.dp).fillMaxHeight().background(line))
-            IdentityCell("Effort", Modifier, end = true) {
+            IdentityCell(tr("Effort"), Modifier, end = true) {
                 RuledText(listOf(header.effort), reading, t.white, maxLines = 1)
             }
         }
         header.account?.let { account ->
             Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-            IdentityCell("Account", Modifier.fillMaxWidth()) {
+            IdentityCell(tr("Account"), Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // The email takes the row; the organisation keeps its own width at the end.
                     RuledText(listOf(account), cssText(type.mono, 0.74f, 400), t.white, Modifier.weight(1f), maxLines = 1)
@@ -417,7 +417,7 @@ private fun IdentityBox(header: Header) {
         // v173 (inspector.tsx:725-730): the plan tier, its own row under the identity.
         header.plan?.let { plan ->
             Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-            IdentityCell("Plan", Modifier.fillMaxWidth()) {
+            IdentityCell(tr("Plan"), Modifier.fillMaxWidth()) {
                 RuledText(listOf(plan), cssText(type.ui, 0.7f, 620), t.ink, maxLines = 1)
             }
         }
@@ -442,7 +442,7 @@ private fun NowRow(task: Seg, progress: String?) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("NOW", style = capsStyle(0.6f), color = t.muted, modifier = Modifier.padding(top = 2.dp).originalWords("Now"))
+        Text(tr("NOW"), style = capsStyle(0.6f), color = t.muted, modifier = Modifier.padding(top = 2.dp).originalWords(tr("Now")))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.4.dp)) {
             RuledText(listOf(task), cssText(type.ui, 0.76f, 400, lineHeight = 1.4f), t.white)
             progress?.let { Text(it, style = cssText(type.mono, 0.66f, 400), color = t.muted) }
@@ -456,7 +456,7 @@ private fun NowRow(task: Seg, progress: String?) {
 @Composable
 internal fun AttentionStrip(attention: Attention) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 14.dp).semantics { contentDescription = "Needs attention" }.testTag(InspectorTags.Attention),
+        Modifier.fillMaxWidth().padding(top = 14.dp).semantics { contentDescription = tr("Needs attention") }.testTag(InspectorTags.Attention),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val wrapUp = attention.wrapUp
@@ -473,12 +473,12 @@ internal fun AttentionStrip(attention: Attention) {
         }
         attention.mcpProblem?.let { problem ->
             Alert(danger = false, icon = true, status = false) {
-                Text("MCP servers: $problem — details under MCP health", style = alertText(), color = LocalTetherTokens.current.ink)
+                Text(tr("MCP servers: {problem} — details under MCP health", "problem" to problem), style = alertText(), color = LocalTetherTokens.current.ink)
             }
         }
         if (attention.setupFailed) {
             Alert(danger = false, icon = true, status = false) {
-                Text("Worktree setup did not finish — the checkout is still usable", style = alertText(), color = LocalTetherTokens.current.ink)
+                Text(tr("Worktree setup did not finish — the checkout is still usable"), style = alertText(), color = LocalTetherTokens.current.ink)
             }
         }
     }
@@ -650,12 +650,12 @@ private fun TiRow(label: String, value: String, note: String?) {
 private fun ContextBandView(band: ContextBand) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Band("Context", band.aside, Modifier.testTag(InspectorTags.Context)) {
+    Band(tr("Context"), band.aside, Modifier.testTag(InspectorTags.Context)) {
         if (band.awaiting) {
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-                Text("Telemetry appears after the agent completes its first response.", style = cssText(type.ui, 0.8f, 400, lineHeight = 1.45f), color = t.ink)
+                Text(tr("Telemetry appears after the agent completes its first response."), style = cssText(type.ui, 0.8f, 400, lineHeight = 1.45f), color = t.ink)
                 Text(
-                    "Context, account limits and token use are measured here once it does — nothing is estimated before then.",
+                    tr("Context, account limits and token use are measured here once it does — nothing is estimated before then."),
                     style = cssText(type.ui, 0.68f, 400, lineHeight = 1.45f),
                     color = t.muted,
                     modifier = Modifier.padding(top = 6.dp),
@@ -663,33 +663,33 @@ private fun ContextBandView(band: ContextBand) {
             }
         }
         band.gauge?.let { Gauge(it) }
-        if (band.noWindow) TiNote("This engine has not reported a context window.")
+        if (band.noWindow) TiNote(tr("This engine has not reported a context window."))
     }
 }
 
 @Composable
 private fun LimitsBand(limits: LimitsSection, onUseCodexReset: (() -> Unit)?) {
-    Band("Limits", "This account", Modifier.testTag(InspectorTags.Limits), description = "Account limits") {
+    Band(tr("Limits"), tr("This account"), Modifier.testTag(InspectorTags.Limits), description = tr("Account limits")) {
         limits.gauges.forEach { Gauge(it) }
-        limits.resetGrants?.let { (headline, note) -> TiRow("Limit resets", headline, note) }
+        limits.resetGrants?.let { (headline, note) -> TiRow(tr("Limit resets"), headline, note) }
         // `.ti-row.codex-reset-credit-row-inline` (inspector.tsx:755-770): the count, then "Use reset",
         // which opens the shared Codex confirmation with this session's id, as the web's does.
         limits.bankedResets?.let { count ->
             if (onUseCodexReset == null) {
-                TiRow("Banked resets", count, null)
+                TiRow(tr("Banked resets"), count, null)
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Ti.gap)) {
-                    Box(Modifier.weight(1f)) { TiRow("Banked resets", count, null) }
+                    Box(Modifier.weight(1f)) { TiRow(tr("Banked resets"), count, null) }
                     com.tether.app.ui.components.TetherKey(
                         onClick = onUseCodexReset,
                         classes = com.tether.app.ui.components.KeyClasses.ButtonSecondary,
-                        label = "Use reset",
+                        label = tr("Use reset"),
                         modifier = Modifier.testTag(InspectorTags.UseCodexReset),
                     )
                 }
             }
         }
-        if (limits.noReading) TiNote("No current 5-hour or weekly reading for this account.")
+        if (limits.noReading) TiNote(tr("No current 5-hour or weekly reading for this account."))
     }
 }
 
@@ -716,7 +716,7 @@ private fun SubagentsBandView(band: SubagentsBand, onSelect: (String?) -> Unit, 
         .focusRequester(heading)
         .focusable()
         .testTag(InspectorTags.BandHeading)
-    Band("Background & sub-agents", band.aside, Modifier.testTag(InspectorTags.Subagents), headingModifier = headingModifier) {
+    Band(tr("Background & sub-agents"), band.aside, Modifier.testTag(InspectorTags.Subagents), headingModifier = headingModifier) {
         if (band.unmatched.isNotEmpty()) {
             Column(Modifier.fillMaxWidth()) {
                 band.unmatched.forEach { row ->
@@ -734,7 +734,7 @@ private fun SubagentsBandView(band: SubagentsBand, onSelect: (String?) -> Unit, 
         if (band.rest.isNotEmpty()) {
             var open by rememberSaveable(band.moreOpen) { mutableStateOf(band.moreOpen) }
             TiDisclosure(
-                summary = "Show ${band.rest.size} more",
+                summary = tr("Show {size} more", "size" to band.rest.size),
                 open = open,
                 onToggle = { open = !open },
                 modifier = Modifier.testTag(InspectorTags.RunsMore),
@@ -788,7 +788,7 @@ private fun RunRowView(row: RunRow, statusBelow: Boolean, onClick: () -> Unit) {
                     if (row.tokens != null) {
                         withStyle(SpanStyle(fontFamily = type.mono)) { append(row.tokens) }
                     } else {
-                        withStyle(SpanStyle(color = t.faint)) { append("no usage") }
+                        withStyle(SpanStyle(color = t.faint)) { append(tr("no usage")) }
                     }
                 },
                 style = cssText(type.ui, 0.66f, 400),
@@ -818,7 +818,7 @@ private fun RunRowView(row: RunRow, statusBelow: Boolean, onClick: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.4.dp)) {
-                if (row.nested) Icon(TetherIcons.CornerDownRight, contentDescription = "Nested run", tint = t.muted, modifier = Modifier.size(11.dp))
+                if (row.nested) Icon(TetherIcons.CornerDownRight, contentDescription = tr("Nested run"), tint = t.muted, modifier = Modifier.size(11.dp))
                 val glyphTint = if (row.error) t.danger else t.muted
                 when (row.status) {
                     RUN_RUNNING -> SpinningIcon(TetherIcons.Loader, glyphTint, 12.dp)
@@ -845,9 +845,9 @@ private fun RunRowView(row: RunRow, statusBelow: Boolean, onClick: () -> Unit) {
                         appendSeg(s.text, t)
                         if (s.note.isNotEmpty() || (alwaysNote && s.note.isNotEmpty())) withStyle(noteStyle) { append(" ${s.note}") }
                     }
-                    setting(row.model, "model not captured", false)
+                    setting(row.model, tr("model not captured"), false)
                     append(" · ")
-                    setting(row.effort, "effort not set", true)
+                    setting(row.effort, tr("effort not set"), true)
                 },
                 style = cssText(type.mono, 0.72f, 400),
                 color = t.ink,
@@ -877,7 +877,7 @@ private fun RunRowView(row: RunRow, statusBelow: Boolean, onClick: () -> Unit) {
 private fun RunUsageBand(usage: RunUsage, onShowSession: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Band("Sub-agent", usage.status, Modifier.testTag(InspectorTags.RunUsage)) {
+    Band(tr("Sub-agent"), usage.status, Modifier.testTag(InspectorTags.RunUsage)) {
         Row(
             Modifier.fillMaxWidth().padding(bottom = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
@@ -893,7 +893,7 @@ private fun RunUsageBand(usage: RunUsage, onShowSession: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "Show session",
+                    tr("Show session"),
                     style = cssText(type.ui, 0.68f, 400),
                     color = t.muted,
                     modifier = Modifier.border(1.dp, t.line, RoundedCornerShape(t.radiusSm)).padding(horizontal = 7.2.dp, vertical = 2.4.dp),
@@ -914,7 +914,7 @@ private fun RunUsageBand(usage: RunUsage, onShowSession: () -> Unit) {
 private fun SessionDivider() {
     val t = LocalTetherTokens.current
     Text(
-        "Session",
+        tr("Session"),
         style = cssText(LocalTetherTypography.current.ui, 0.75f, 720),
         color = t.faint,
         modifier = Modifier.padding(top = Ti.bandGap).semantics { heading() }.testTag(InspectorTags.SessionDivider),
@@ -926,11 +926,11 @@ private fun SessionDivider() {
 @Composable
 private fun TokensBandView(band: TokensBand) {
     val t = LocalTetherTokens.current
-    Band("Tokens", "This session", Modifier.testTag(InspectorTags.Tokens)) {
+    Band(tr("Tokens"), tr("This session"), Modifier.testTag(InspectorTags.Tokens)) {
         Ledger(band.rows)
         if (band.perModel.isNotEmpty()) {
             var open by rememberSaveable { mutableStateOf(false) }
-            TiDisclosure("By model, last turn", open, { open = !open }, Modifier.testTag(InspectorTags.PerModel), count = band.perModelCount) {
+            TiDisclosure(tr("By model, last turn"), open, { open = !open }, Modifier.testTag(InspectorTags.PerModel), count = band.perModelCount) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     band.perModel.forEach { ModelUsageItem(it) }
                 }
@@ -1003,10 +1003,10 @@ private fun SpecItem(row: SpecRow) {
                         Modifier
                             .heightIn(min = Ti.target)
                             .clickable(role = Role.Button) { open = !open }
-                            .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                            .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                             .testTag(InspectorTags.Names),
                         verticalAlignment = Alignment.CenterVertically,
-                    ) { Text("Names", style = cssText(type.ui, 0.68f, 650), color = t.ink) }
+                    ) { Text(tr("Names"), style = cssText(type.ui, 0.68f, 650), color = t.ink) }
                     if (open) row.names.forEach { RuledText(it, noteStyle, t.muted, Modifier.padding(top = 4.dp)) }
                 }
             }
@@ -1056,7 +1056,7 @@ private fun TiDisclosure(
                 .fillMaxWidth()
                 .heightIn(min = Ti.target)
                 .clickable(role = Role.Button, onClick = onToggle)
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                 .padding(start = summaryStart),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1096,11 +1096,11 @@ internal fun RepositoryPanel(
             .padding(top = Ti.bandGap)
             .topRule(t.line)
             .padding(top = Ti.bandGap)
-            .semantics { contentDescription = "Repository" }
+            .semantics { contentDescription = tr("Repository") }
             .testTag(InspectorTags.Repository),
     ) {
         val legacyHead: @Composable () -> Unit = {
-            Text("REPOSITORY", style = capsStyle(0.66f), color = t.muted, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() }.originalWords("Repository"))
+            Text(tr("REPOSITORY"), style = capsStyle(0.66f), color = t.muted, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() }.originalWords(tr("Repository")))
             repo.branch?.let { branch ->
                 RepoLine(TetherIcons.GitBranch, listOf(branch), repo.divergence, code = true)
             }
@@ -1120,7 +1120,7 @@ internal fun RepositoryPanel(
         changes?.let { diff ->
             var open by rememberSaveable { mutableStateOf(false) }
             val count = if (panel != null) "${diff.committed.size} ${if (diff.committed.size == 1) "file" else "files"}" else repo.changesCount
-            TiDisclosure(if (panel != null) "Committed on this branch" else "Changes", open, { open = !open }, Modifier.testTag(InspectorTags.Changes), count = count, rule = t.line) {
+            TiDisclosure(if (panel != null) tr("Committed on this branch") else tr("Changes"), open, { open = !open }, Modifier.testTag(InspectorTags.Changes), count = count, rule = t.line) {
                 Spacer(Modifier.padding(top = t.css.spaceXs))
                 GitChangesCard(diff, fileDiffs, onRequestFile = onRequestFileDiff)
             }
@@ -1157,7 +1157,7 @@ private fun PullRequestRow(pr: PullRequestLine, onRefresh: () -> Unit) {
                     style = style.copy(textDecoration = TextDecoration.Underline),
                     color = t.ink,
                     modifier = Modifier
-                        .clickable(role = Role.Button, onClickLabel = "Open in browser") {
+                        .clickable(role = Role.Button, onClickLabel = tr("Open in browser")) {
                             unopened = !openPullRequestLink(context, opener, url, t.graphite)
                         }
                         .testTag(InspectorTags.PullRequestLink),
@@ -1167,7 +1167,7 @@ private fun PullRequestRow(pr: PullRequestLine, onRefresh: () -> Unit) {
             }
             pr.state?.let { Text(it, style = cssText(type.ui, 0.65f, 400), color = t.muted, modifier = Modifier.padding(top = t.css.spaceXs)) }
         }
-        IconKey(TetherIcons.RefreshCw, "Refresh pull request status", Modifier.testTag(InspectorTags.RefreshPullRequest), onRefresh)
+        IconKey(TetherIcons.RefreshCw, tr("Refresh pull request status"), Modifier.testTag(InspectorTags.RefreshPullRequest), onRefresh)
     }
     if (unopened) {
         Text(
@@ -1194,16 +1194,16 @@ private fun DraftActions(onRequestDraft: (String) -> Unit, commitMessage: Boolea
         modifier
             .fillMaxWidth()
             .padding(bottom = t.css.spaceMd)
-            .semantics { contentDescription = "Generate a draft" }
+            .semantics { contentDescription = tr("Generate a draft") }
             .testTag(InspectorTags.DraftActions),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
         if (commitMessage) {
-            DraftKey(TetherIcons.GitCommitHorizontal, "Draft commit message", "From staged changes", Modifier.testTag(InspectorTags.DraftCommitMessage)) {
+            DraftKey(TetherIcons.GitCommitHorizontal, tr("Draft commit message"), tr("From staged changes"), Modifier.testTag(InspectorTags.DraftCommitMessage)) {
                 onRequestDraft("commitMessage")
             }
         }
-        DraftKey(TetherIcons.GitPullRequest, "Draft pull request", "Title and description to review", Modifier.testTag(InspectorTags.DraftPullRequest)) {
+        DraftKey(TetherIcons.GitPullRequest, tr("Draft pull request"), tr("Title and description to review"), Modifier.testTag(InspectorTags.DraftPullRequest)) {
             onRequestDraft("pullRequest")
         }
     }
@@ -1296,7 +1296,7 @@ private fun ServicesCard(
             .padding(top = t.css.spaceLg)
             .cssSurface(shape, background = t.mineralDeep, border = CssBorder(1.dp, t.line))
             .padding(1.dp)
-            .semantics { contentDescription = "Worktree scripts and services" }
+            .semantics { contentDescription = tr("Worktree scripts and services") }
             .testTag(InspectorTags.Services),
     ) {
         Row(
@@ -1305,7 +1305,7 @@ private fun ServicesCard(
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Icon(TetherIcons.Terminal, contentDescription = null, tint = t.muted, modifier = Modifier.size(15.dp))
-            Text("Services", style = cssText(type.mono, 0.78f, 650), color = t.ink, modifier = Modifier.weight(1f))
+            Text(tr("Services"), style = cssText(type.mono, 0.78f, 650), color = t.ink, modifier = Modifier.weight(1f))
             Text(services.count.uppercase(), style = cssText(type.mono, 0.68f, 650, trackingEm = 0.04f), color = t.muted, textAlign = TextAlign.End, modifier = Modifier.originalWords(services.count))
         }
         val setupStyle = cssText(type.ui, 0.76f, 400, lineHeight = 1.45f)
@@ -1394,28 +1394,28 @@ private fun ServiceItem(
             val label = row.name.text
             Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
                 if (row.running) {
-                    IconKey(TetherIcons.RotateCcw, "Restart $label") { onControl("restart") }
-                    IconKey(TetherIcons.Square, "Stop $label") { onControl("stop") }
+                    IconKey(TetherIcons.RotateCcw, tr("Restart {label}", "label" to label)) { onControl("restart") }
+                    IconKey(TetherIcons.Square, tr("Stop {label}", "label" to label)) { onControl("stop") }
                 } else {
-                    IconKey(TetherIcons.Play, "Run $label") { onControl("start") }
+                    IconKey(TetherIcons.Play, tr("Run {label}", "label" to label)) { onControl("start") }
                 }
                 IconKey(
                     TetherIcons.Terminal,
-                    "Output of $label",
-                    Modifier.semantics { stateDescription = if (logOpen) "Expanded" else "Collapsed" },
+                    tr("Output of {label}", "label" to label),
+                    Modifier.semantics { stateDescription = if (logOpen) tr("Expanded") else tr("Collapsed") },
                     onToggleLog,
                 )
             }
         }
         RuledText(listOf(row.command), mono, t.muted)
-        row.address?.let { RuledText(listOf(app("Own address "), it), mono, t.ink) }
+        row.address?.let { RuledText(listOf(app(tr("Own address ")), it), mono, t.ink) }
         if (row.open != null || row.local != null) ServiceLinks(row.open, row.local, opener, serviceOpen)
         row.unavailable?.let { Text(it, style = mono, color = t.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         row.error?.let { RuledText(listOf(it), mono, t.warning, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         // `.log`: at most 12rem tall, scrolled within, from the top; the web's copy when there is nothing.
         if (logOpen) {
             Box(Modifier.fillMaxWidth().padding(top = 3.2.dp).heightIn(max = 192.dp).verticalScroll(rememberScrollState()).testTag(InspectorTags.ScriptLog)) {
-                RuledText(listOf(log ?: app("No output yet.")), cssText(type.mono, 0.68f, 400, lineHeight = 1.5f), t.muted)
+                RuledText(listOf(log ?: app(tr("No output yet."))), cssText(type.mono, 0.68f, 400, lineHeight = 1.5f), t.muted)
             }
         }
     }
@@ -1441,7 +1441,7 @@ private fun ServiceLinks(open: ServiceOpen?, local: ServiceLocal?, opener: LinkO
     var refusal by remember(open?.url) { mutableStateOf<String?>(null) }
     Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceMd), verticalAlignment = Alignment.CenterVertically) {
         open?.let { link ->
-            ServiceLinkKey("Open", InspectorTags.ServiceOpen) {
+            ServiceLinkKey(tr("Open"), InspectorTags.ServiceOpen) {
                 if (busy) return@ServiceLinkKey
                 busy = true
                 refusal = null
@@ -1457,7 +1457,7 @@ private fun ServiceLinks(open: ServiceOpen?, local: ServiceLocal?, opener: LinkO
                 }
             }
         }
-        local?.let { link -> ServiceLinkKey("On this machine", InspectorTags.ServiceLocal) { opener.open(context, link.url, t.graphite) } }
+        local?.let { link -> ServiceLinkKey(tr("On this machine"), InspectorTags.ServiceLocal) { opener.open(context, link.url, t.graphite) } }
     }
     refusal?.let {
         Text(
@@ -1477,7 +1477,7 @@ private fun ServiceLinkKey(label: String, tag: String, onClick: () -> Unit) {
         Modifier
             .heightIn(min = 44.dp)
             .widthIn(min = 44.dp)
-            .clickable(role = Role.Button, onClickLabel = "Open in browser", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = tr("Open in browser"), onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
@@ -1496,7 +1496,7 @@ private fun RuntimeDisclosure(runtime: RuntimeSection) {
     val t = LocalTetherTokens.current
     var open by rememberSaveable { mutableStateOf(false) }
     TiDisclosure(
-        "Runtime",
+        tr("Runtime"),
         open,
         { open = !open },
         Modifier.testTag(InspectorTags.Runtime),
@@ -1512,7 +1512,7 @@ private fun RuntimeDisclosure(runtime: RuntimeSection) {
 
 @Composable
 private fun AcpCapabilities(rows: List<Pair<String, Boolean>>) {
-    Band("Capabilities", "advertised", Modifier.testTag(InspectorTags.Capabilities), description = "ACP agent capabilities") {
-        Specs(rows.map { (label, on) -> SpecRow(label, listOf(app(if (on) "yes" else "no")), capitalize = true) })
+    Band(tr("Capabilities"), tr("advertised"), Modifier.testTag(InspectorTags.Capabilities), description = tr("ACP agent capabilities")) {
+        Specs(rows.map { (label, on) -> SpecRow(label, listOf(app(if (on) tr("yes") else tr("no"))), capitalize = true) })
     }
 }
