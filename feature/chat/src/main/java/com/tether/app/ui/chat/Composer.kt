@@ -488,12 +488,12 @@ fun Composer(
             return
         }
         if (picked.isNotEmpty()) {
-            flash("Command mode can’t include attachments — remove them to run a command.")
+            flash(tr("Command mode can’t include attachments — remove them to run a command."))
             return
         }
         val command = field.text.trim().drop(1).trim() // the leading "!"
         if (command.isEmpty()) {
-            flash("Type a command after “!” to run it.")
+            flash(tr("Type a command after “!” to run it."))
             return
         }
         if (command.toByteArray(Charsets.UTF_8).size > CommandGuard.COMMAND_MAX_BYTES) {
@@ -501,7 +501,7 @@ fun Composer(
             return
         }
         if (!background && busy) {
-            flash("Wait for the current turn to finish, or use “Send to background”.")
+            flash(tr("Wait for the current turn to finish, or use “Send to background”."))
             return
         }
         commandLock?.let {
@@ -622,7 +622,7 @@ fun Composer(
     val collator = remember { IcuJsCollator.forLocale() }
     val commands = remember(projection?.cliInventory, controls, session?.provider, codexCompactReady, collator) {
         if (session?.provider == "codex") {
-            if (codexCompactReady) listOf(SessionCommandOption("compact", "Summarize conversation to prevent hitting the context limit", "", supported = true)) else emptyList()
+            if (codexCompactReady) listOf(SessionCommandOption("compact", tr("Summarize conversation to prevent hitting the context limit"), "", supported = true)) else emptyList()
         } else {
             composerCommandList(projection?.cliInventory?.commands, controls?.commands ?: emptyList(), collator)
         }.filter(::offerableCommand)
@@ -708,7 +708,7 @@ fun Composer(
             if (model != null && !effort.isNullOrEmpty() && model.variants.orEmpty().none { it.value == effort }) {
                 // Round 3 (I-d): a refused clear is said, not swallowed.
                 val cleared = controlActions.onControl(SessionControl.Effort(""))
-                if (cleared != ControlResult.Sent) effortRefusal = "The model changed, but its reasoning effort was not reset: " + (controlRefusalCopy(cleared) ?: "")
+                if (cleared != ControlResult.Sent) effortRefusal = tr("The model changed, but its reasoning effort was not reset: {reason}", "reason" to (controlRefusalCopy(cleared) ?: ""))
             }
             val isDefaultChoice = value.isEmpty() || value == "default"
             flash(
@@ -824,7 +824,7 @@ fun Composer(
             chooseModel(arg, unlisted = true)
             return
         }
-        flash("“${LabelText.label(arg)}” doesn’t look like a model id. Try /model to see what the CLI offers.")
+        flash(tr("“{name}” doesn’t look like a model id. Try /model to see what the CLI offers.", "name" to LabelText.label(arg)))
     }
 
     /**
@@ -859,12 +859,12 @@ fun Composer(
             return true
         }
         if (canonical in TETHER_BLOCKED_COMMANDS || info?.supported == false) {
-            flash("/${LabelText.label(canonical)} would end this session — run it from a terminal instead.")
+            flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to LabelText.label(canonical)))
             setDraft("")
             return true
         }
         if (canonical in TETHER_DESYNC_COMMANDS) {
-            flash("/${LabelText.label(canonical)} changes what the model has in context — the transcript above is kept, but no longer matches it.")
+            flash(tr("/{name} changes what the model has in context — the transcript above is kept, but no longer matches it.", "name" to LabelText.label(canonical)))
         }
         return false
     }
@@ -873,7 +873,7 @@ fun Composer(
     fun acceptCommand(command: SessionCommandOption) {
         menuDismissed = true
         if (!command.supported) {
-            flash("/${LabelText.label(command.name)} would end this session — run it from a terminal instead.")
+            flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to LabelText.label(command.name)))
             setDraft("")
             return
         }
@@ -914,7 +914,7 @@ fun Composer(
                 return
             }
             if (busy) {
-                flash("Wait for the current turn to finish before sending selected elements.")
+                flash(tr("Wait for the current turn to finish before sending selected elements."))
                 return
             }
             val block = com.tether.app.client.BrowserPicks.formatDescriptorBlock(pickItems.map { it.descriptor }, browserPicks.pageUrl)
@@ -939,7 +939,7 @@ fun Composer(
         // P2.4 (chat-view.tsx:3145-3167): a delegation rides an idle send only, never the queue.
         delegateMention?.let { mention ->
             if (text.isEmpty()) {
-                flash("Describe what the delegated agent should do — the text goes to it as its prompt.")
+                flash(tr("Describe what the delegated agent should do — the text goes to it as its prompt."))
                 return
             }
             if (handoverHolding) {
@@ -947,7 +947,7 @@ fun Composer(
                 return
             }
             if (busy) {
-                flash("Wait for the current turn to finish before delegating.")
+                flash(tr("Wait for the current turn to finish before delegating."))
                 return
             }
             if (hasAttachments) {
@@ -965,7 +965,7 @@ fun Composer(
                 setDraft("")
                 delegateMention = null
             } else {
-                flash("That agent isn’t offered for this session any more — nothing was sent.")
+                flash(tr("That agent isn’t offered for this session any more — nothing was sent."))
             }
             return
         }
@@ -1135,8 +1135,8 @@ fun Composer(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // chat-view.tsx:4818-4823: two separate lines, the approval first; both show when both are pending, 8 apart.
-                if (hasApproval) WaitingLine(TetherIcons.TriangleAlert, "Waiting for your approval before the turn can continue.")
-                if (hasQuestion) WaitingLine(TetherIcons.CircleHelp, "Answer the agent's question above to continue.")
+                if (hasApproval) WaitingLine(TetherIcons.TriangleAlert, tr("Waiting for your approval before the turn can continue."))
+                if (hasQuestion) WaitingLine(TetherIcons.CircleHelp, tr("Answer the agent's question above to continue."))
 
                 // ta-coik.19 (chat-view.tsx 90fbb9f :3754-3768): the operator never watches an idle-looking
                 // chat while a send is unresolved.
@@ -1697,13 +1697,13 @@ private fun RowScope.ComposerActions(
     if (busy && commandRunning && interruptTurnId != null) {
         // chat-view.tsx:4462-4476: a foreground command runs — Background (the touch Ctrl+B) + Stop.
         val drawnFor = interruptTurnId
-        CommandKey(Triple("background", sessionId, drawnFor), "Background", TetherIcons.SendToBack, "Send this command to the background", true, BACKGROUND_KEY_TAG) { onBackground(drawnFor) }
+        CommandKey(Triple("background", sessionId, drawnFor), tr("Background"), TetherIcons.SendToBack, tr("Send this command to the background"), true, BACKGROUND_KEY_TAG) { onBackground(drawnFor) }
         // ta-coik.13: the first tap stops it, as on the web (chat-view.tsx 90fbb9f :4566-4573).
         StaleTapGuard(Triple("interrupt", sessionId, drawnFor)) { guard ->
             TetherKey(
                 onClick = { if (interruptLock == null) onInterrupt(drawnFor) },
                 classes = KeyClasses.ChatInterrupt,
-                label = if (labelled) "Stop" else null,
+                label = if (labelled) tr("Stop") else null,
                 // AW.3.2: while the panel is open the glyph is `t.danger` (§4.4); at rest it is unchanged.
                 icon = if (stopPanelOpen) null else TetherIcons.CircleStop,
                 leading = if (stopPanelOpen) {
@@ -1729,7 +1729,7 @@ private fun RowScope.ComposerActions(
             TetherKey(
                 onClick = onSubmit,
                 classes = KeyClasses.ChatSend,
-                label = if (labelled) "Queue" else null,
+                label = if (labelled) tr("Queue") else null,
                 icon = TetherIcons.Send,
                 iconSize = 18.dp,
                 fontSize = fontSize,
@@ -1757,7 +1757,7 @@ private fun RowScope.ComposerActions(
                     }
                 },
                 classes = KeyClasses.ChatInterrupt,
-                label = if (labelled) "Stop" else null,
+                label = if (labelled) tr("Stop") else null,
                 // AW.3.2: while the panel is open the glyph is `t.danger` (§4.4); at rest it is unchanged.
                 icon = if (stopPanelOpen) null else TetherIcons.CircleStop,
                 leading = if (stopPanelOpen) {
@@ -1778,7 +1778,7 @@ private fun RowScope.ComposerActions(
                         // The web's aria-describedby: the name stays `Stop the current turn`, the cost + line ride alongside.
                         // AW.3.4: eligible and closed `Collapsed. {cost} {line}`, open `Expanded` (Expandable.kt's literals), else `{cost} {line}`.
                         if (stopPanelEligible) {
-                            stateDescription = if (stopPanelOpen) "Expanded" else if (stopCopy.isNotEmpty()) "Collapsed. $stopCopy" else "Collapsed"
+                            stateDescription = if (stopPanelOpen) tr("Expanded") else if (stopCopy.isNotEmpty()) tr("Collapsed. {copy}", "copy" to stopCopy) else tr("Collapsed")
                         } else if (stopCopy.isNotEmpty()) {
                             stateDescription = stopCopy
                         }
@@ -1791,13 +1791,13 @@ private fun RowScope.ComposerActions(
         }
     } else if (commandMode) {
         // chat-view.tsx:4479-4499: run in the foreground (Enter) or detached.
-        CommandKey(Pair("run", sessionId), "Send to agent", TetherIcons.Terminal, "Run command and send output to the agent", canRun, RUN_KEY_TAG) { onRun(false) }
-        CommandKey(Pair("run-background", sessionId), "Background", TetherIcons.SendToBack, "Run command in the background", canRun, RUN_BACKGROUND_KEY_TAG) { onRun(true) }
+        CommandKey(Pair("run", sessionId), tr("Send to agent"), TetherIcons.Terminal, tr("Run command and send output to the agent"), canRun, RUN_KEY_TAG) { onRun(false) }
+        CommandKey(Pair("run-background", sessionId), tr("Background"), TetherIcons.SendToBack, tr("Run command in the background"), canRun, RUN_BACKGROUND_KEY_TAG) { onRun(true) }
     } else {
         TetherKey(
             onClick = onSubmit,
             classes = KeyClasses.ChatSend,
-            label = if (labelled) "Send" else null,
+            label = if (labelled) tr("Send") else null,
             icon = TetherIcons.Send,
             iconSize = 18.dp,
             fontSize = fontSize,
@@ -1907,8 +1907,8 @@ fun TurnActivity(
             val runSeconds = if (rawElapsed < 0) null else rawElapsed / 1000
             val runTokens = activeTurn.liveTokens?.let { max(0L, it - run.tokensStart) }
             val verb = when {
-                activeTurn.status == Vocab.TURN_CANCELLING -> "Interrupting"
-                activeTurn.apiRetry != null -> "Retrying"
+                activeTurn.status == Vocab.TURN_CANCELLING -> tr("Interrupting")
+                activeTurn.apiRetry != null -> tr("Retrying")
                 else -> spinnerWordFor(activeTurn.turnId, run.index)
             }
             Row(
@@ -1956,7 +1956,7 @@ fun TurnActivity(
                 fontWeight = TetherWeights.strong,
                 fontSize = 9.9.sp,
                 letterSpacing = 0.06.em,
-                modifier = Modifier.originalWords("Session total"),
+                modifier = Modifier.originalWords(tr("Session total")),
             )
             Text(
                 elapsedLabel(totalActiveMs / 1000).ifEmpty { "0s" },
@@ -2001,7 +2001,7 @@ private fun ComposerTotals(totalActiveMs: Long, totalTokens: Long?) {
             fontSize = 10.4.sp,
             letterSpacing = 0.em,
             maxLines = 1,
-            modifier = Modifier.semanticsLabel("Session"),
+            modifier = Modifier.semanticsLabel(tr("Session")),
         )
         val values = buildList {
             add(elapsedLabel(totalActiveMs / 1000).ifEmpty { "0s" })
