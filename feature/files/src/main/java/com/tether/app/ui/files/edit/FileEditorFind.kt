@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -476,7 +477,7 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    if (result == null) tr("{name} · Comparing…", "name" to state.name) else "${state.name} · ${grouped(result.changedLines)} ${if (result.changedLines == 1) "line differs" else "lines differ"}",
+                    if (result == null) tr("{name} · Comparing…", "name" to state.name) else FilesPhrases.linesDiffer(state.name, result.changedLines, grouped(result.changedLines)),
                     color = t.faint,
                     maxLines = 1,
                     style = TextStyle(fontFamily = type.ui, fontSize = 13.sp),
@@ -486,9 +487,9 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append("disk −") }
+                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append(tr("disk −")) }
                 append(tr(" the file on disk now · "))
-                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append("yours +") }
+                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append(tr("yours +")) }
                 append(tr(" your unsaved edits · Unchanged lines are plain."))
             },
             color = t.faint,
@@ -531,10 +532,10 @@ private fun DiffRow(row: CompareRow) {
     val bg: androidx.compose.ui.graphics.Color
     val ink: androidx.compose.ui.graphics.Color
     when (row) {
-        is CompareRow.Del -> { word = "disk −"; text = row.text; bg = t.css.dangerBg; ink = t.danger }
-        is CompareRow.Add -> { word = "yours +"; text = row.text; bg = t.css.runBg; ink = t.css.run }
+        is CompareRow.Del -> { word = tr("disk −"); text = row.text; bg = t.css.dangerBg; ink = t.danger }
+        is CompareRow.Add -> { word = tr("yours +"); text = row.text; bg = t.css.runBg; ink = t.css.run }
         is CompareRow.Ctx -> { word = ""; text = row.text; bg = androidx.compose.ui.graphics.Color.Transparent; ink = t.white }
-        is CompareRow.More -> { word = "…"; text = "${grouped(row.count)} unchanged ${if (row.count == 1) "line" else "lines"}"; bg = androidx.compose.ui.graphics.Color.Transparent; ink = t.faint }
+        is CompareRow.More -> { word = "…"; text = FilesPhrases.unchangedLines(row.count, grouped(row.count)); bg = androidx.compose.ui.graphics.Color.Transparent; ink = t.faint }
     }
     Row(Modifier.fillMaxWidth().background(bg).height(IntrinsicSize.Min).heightIn(min = 22.dp).semantics(mergeDescendants = true) {}) {
         Box(Modifier.width(64.dp).padding(end = 8.dp).align(Alignment.Top), contentAlignment = Alignment.TopEnd) {

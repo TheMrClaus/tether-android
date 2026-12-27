@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,16 +90,12 @@ internal fun errorBody(sentence: String, network: String = FileEditCopy.NETWORK)
     // [network] already says so in its own words; the literal below is for the server's text.
     if (sentence == network || sentence.contains("Your edits are still here")) sentence else tr("{sentence} Your edits are still here.", "sentence" to sentence)
 
-private fun conflictBody(c: EditSave.Conflict): String {
-    val reason = when (c.reason) {
-        com.tether.app.client.EditViewOnly.TooLarge -> tr(" The file on disk is now larger than 5 MB, so the two versions cannot be compared here.")
-        com.tether.app.client.EditViewOnly.NotUtf8 -> tr(" The file on disk is now not UTF-8 text, so the two versions cannot be compared here.")
-        else -> ""
-    }
+private fun conflictBody(c: EditSave.Conflict): String = FilesPhrases.conflict(
     // components/file-edit-panel.tsx:411: Compare is offered only when the disk's text came with the conflict.
-    val choice = if (c.text != null) tr("Compare the two versions, or choose which one to keep.") else tr("Choose which version to keep.")
-    return tr("Your edits are still here and nothing was saved. {choice}{reason}", "choice" to choice, "reason" to reason)
-}
+    compare = c.text != null,
+    tooLarge = c.reason == com.tether.app.client.EditViewOnly.TooLarge,
+    notUtf8 = c.reason == com.tether.app.client.EditViewOnly.NotUtf8,
+)
 
 /** The band slot under the top bar: the unresolved save answer as one row, and the mixed-endings notice. */
 @Composable

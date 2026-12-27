@@ -430,7 +430,7 @@ private fun ListPane(
                     if (!compactToolbar) Text(tr("Parent folder"), color = t.muted, style = ui(13f, 630), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Text("${listing?.entries?.size ?: 0} items", color = t.faint, style = ui(12f), maxLines = 1)
+            Text(FilesPhrases.items(listing?.entries?.size ?: 0), color = t.faint, style = ui(12f), maxLines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
                 val ready = listing != null
                 IconKey(TetherIcons.FolderPlus, tr("New folder"), t.faint, { state.openNamePrompt(NamePromptMode.NewFolder) }, enabled = ready)
@@ -1179,14 +1179,13 @@ fun DestinationPickerFrame(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceLg),
             ) {
                 Column(Modifier.weight(1f)) {
-                    val mode = if (picker.mode == DestinationMode.Move) tr("Move") else tr("Copy")
                     Text(
                         codeLabel(picker.entry.name),
                         color = t.white,
                         style = ui(if (studioPhone) 20f else 22f, 700, -0.025f, 1.3f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { heading(); contentDescription = "$mode ${SafeText.line(picker.entry.name)}" },
+                        modifier = Modifier.semantics { heading(); contentDescription = FilesPhrases.destination(picker.mode == DestinationMode.Move, SafeText.line(picker.entry.name)) },
                     )
                 }
                 IconKey(TetherIcons.X, tr("Close"), t.ink, onClose, iconSize = 19.dp)

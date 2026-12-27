@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -195,7 +196,7 @@ internal fun metaLine(state: FileEditorState): String {
     parts += languageOf(state.name)
     val empty = doc.length == 0
     val lines = if (empty) 0 else doc.lineCount - if (doc.endsWithNewline()) 1 else 0
-    parts += if (empty) tr("empty") else "${grouped(lines)} ${if (lines == 1) "line" else "lines"}"
+    parts += if (empty) tr("empty") else FilesPhrases.lines(lines, grouped(lines))
     parts += if (state.read?.bom == true) tr("UTF-8 with BOM") else "UTF-8"
     parts += when (doc.eol) {
         "crlf" -> "CRLF"
@@ -215,7 +216,7 @@ internal fun metaLine(state: FileEditorState): String {
  */
 internal fun statusLine(state: FileEditorState, changed: Int?): String = when {
     state.saving -> tr("Saving…")
-    state.dirty -> if (changed == null || (state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) tr("Unsaved changes") else "${grouped(changed)} ${if (changed == 1) "line" else "lines"} changed"
+    state.dirty -> if (changed == null || (state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) tr("Unsaved changes") else FilesPhrases.linesChanged(changed, grouped(changed))
     state.isNew -> tr("Created {name} · nothing to save yet", "name" to state.name)
     else -> tr("No changes")
 }
@@ -588,7 +589,7 @@ private fun BlockRow(
                 .testTag(FileEditorTags.block(i))
                 .semantics {
                     contentDescription = tr("Edit {name}", "name" to state.name)
-                    stateDescription = "lines ${first + 1} to ${last + 1}"
+                    stateDescription = tr("lines {first} to {last}", "first" to first + 1, "last" to last + 1)
                 }
                 .drawBehind {
                     val l = layout ?: return@drawBehind

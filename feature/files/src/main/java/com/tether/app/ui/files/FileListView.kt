@@ -98,7 +98,7 @@ object FileListView {
     fun footerCounts(entries: List<WorkspaceFileEntry>): String {
         val folders = entries.count { it.isDirectory }
         val files = entries.size - folders
-        return "$folders ${if (folders == 1) "folder" else "folders"} · $files ${if (files == 1) "file" else "files"}"
+        return "${FilesPhrases.folders(folders)} · ${FilesPhrases.files(files)}"
     }
 
     /** The footer path cut at its START ("…p/work/l0-plain": the web's `direction: rtl` ellipsis): the longest tail that [fits]. */

@@ -203,7 +203,7 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
                 Text(tr("Workspace files"), color = t.css.inkStrong, style = fbText(20f, 700, 1.2f, -0.02f), modifier = Modifier.semantics { heading() })
                 val folder = FileListView.folderName(listing?.current ?: state.cwd)
                 Text(
-                    codeLabel("$folder · ${listing?.entries?.size ?: 0} items"),
+                    codeLabel(FilesPhrases.folderItems(folder, listing?.entries?.size ?: 0)),
                     color = t.css.inkMuted,
                     style = fbText(12f, 400, 1.4f, mono = true),
                     maxLines = 1,
@@ -683,7 +683,7 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
                 val lines = state.text?.let { FileListView.lineCount(it) }
                 val meta = buildString {
                     append(FileListView.typeLabel(entry)).append(" · ").append(FileFormat.size(entry.size))
-                    if (kind == PreviewKind.Text && lines != null) append(" · ").append(FileListView.grouped(lines)).append(if (lines == 1) " line" else " lines")
+                    if (kind == PreviewKind.Text && lines != null) append(" · ").append(FilesPhrases.lines(lines, FileListView.grouped(lines)))
                 }
                 Text(meta, color = t.css.inkMuted, style = fbText(12f, 400, 1.33f, mono = true), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

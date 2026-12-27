@@ -114,7 +114,7 @@ object FileViewerRules {
         if (probe is ViewerProbe.Empty) meta += " · 0 B"
         if (probe is ViewerProbe.Image && dims != null) meta += " · ${dims.first} × ${dims.second}"
         if (probe is ViewerProbe.Text) {
-            if (!probe.truncated) meta += " · ${lineCount(probe.text)} lines"
+            if (!probe.truncated) meta += " · ${FilesPhrases.metaLines(lineCount(probe.text))}"
             lineLabel(req)?.let { meta += " · $it" }
         }
         return meta
@@ -320,12 +320,12 @@ class FileViewerState(
             val p = probe
             val req = request
             if (p is ViewerProbe.Text && p.truncated) {
-                out += tr("Showing the first 1 MB of {size}. Download the file to see all of it.", "size" to FileFormat.size(p.size)) + if (canEdit) tr(" Edit opens the whole file.") else ""
+                out += FilesPhrases.truncated(FileFormat.size(p.size), canEdit)
             }
             if (p is ViewerProbe.Text && req?.line != null) {
                 val shownLines = FileViewerRules.lineCount(p.text)
                 if (p.truncated && req.line > shownLines) out += tr("Line {line} is past the first 1 MB shown.", "line" to req.line)
-                else if (!p.truncated && req.line > shownLines) out += tr("Line {line} is past the end of this file ({shownLines} lines).", "line" to req.line, "shownLines" to shownLines)
+                else if (!p.truncated && req.line > shownLines) out += FilesPhrases.pastEnd(req.line, shownLines)
             }
             if (notice.isNotEmpty()) out += notice
             return out
