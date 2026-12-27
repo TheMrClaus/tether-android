@@ -176,11 +176,7 @@ internal fun StepGitHub(model: SetupGitHubModel, phone: Boolean) {
     StepColumn(phone, Modifier.testTag(SetupTags.GitHub)) {
         StepTitle(AccountCopy.GITHUB_TITLE, phone)
         SetupCopy(
-            withCode(
-                "Tether reads issues and pull requests through the ",
-                "gh",
-                " CLI. Reusing an existing host login needs no setup; otherwise connect here, paste a token, or skip — you can finish this later from Settings.",
-            ),
+            withCode("gh", SetupWords::githubLead),
         )
         val status = model.status
         when {

@@ -115,6 +115,28 @@ object SetupWords {
     val APPLYING: String get() = tr("Applying…")
     val GITHUB_FOOT: String get() = tr("Optional — skip and set up later from Settings if you prefer.")
     val CLAUDE_FOOT: String get() = tr("Optional — skip and add accounts later from Settings if you prefer.")
+
+    fun browseFor(bin: String): String = tr("Browse to the folder that contains the {bin} executable.", "bin" to bin)
+
+    fun workspaceForced(folder: String): String = tr("The workspace folder is set by the environment (TETHER_WORKSPACE_ROOT): {folder}", "folder" to folder)
+
+    fun reviewLead(runtime: String): String = if (runtime == "container") {
+        tr("Nothing has been written yet. Apply to save this configuration and start your console — the server restarts itself.")
+    } else {
+        tr("Nothing has been written yet. Apply to save this configuration and start your console — you will restart Tether by hand.")
+    }
+
+    fun runtimeLine(runtime: String): String = if (runtime == "container") {
+        tr("{runtime} · restarts automatically", "runtime" to runtime)
+    } else {
+        tr("{runtime} · manual restart", "runtime" to runtime)
+    }
+
+    fun githubLead(tool: String): String = tr(
+        "Tether reads issues and pull requests through the {tool} CLI. Reusing an existing host login needs no setup; " +
+            "otherwise connect here, paste a token, or skip — you can finish this later from Settings.",
+        "tool" to tool,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -502,7 +524,7 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
                     .padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SetupCopy(withCode("Browse to the folder that contains the ", meta.bin, " executable."))
+                SetupCopy(withCode(meta.bin, SetupWords::browseFor))
                 TetherKey(
                     onClick = { model.openPicker(PickerTarget.Locate(engine), model.state?.defaultFolder) },
                     classes = KeyClasses.ButtonSecondary,
@@ -548,7 +570,7 @@ internal fun StepWorkspace(model: SetupWizardModel, state: com.tether.app.client
         if (model.forced("workspaceRoot")) {
             SetupNote(
                 TetherIcons.Lock,
-                withCode("The workspace folder is set by the environment (TETHER_WORKSPACE_ROOT): ", model.workspaceRoot.ifEmpty { state.defaultFolder }),
+                withCode(model.workspaceRoot.ifEmpty { state.defaultFolder }, SetupWords::workspaceForced),
             )
             return@StepColumn
         }
@@ -606,8 +628,7 @@ internal fun StepReview(model: SetupWizardModel, state: com.tether.app.client.Se
     StepColumn(phone) {
         StepTitle(tr("Review and switch on."), phone)
         SetupCopy(
-            "Nothing has been written yet. Apply to save this configuration and start your console" +
-                (if (state.runtime == "container") tr(" — the server restarts itself") else tr(" — you will restart Tether by hand")) + ".",
+            SetupWords.reviewLead(state.runtime),
         )
         Column(Modifier.fillMaxWidth().testTag(SetupTags.Plate)) {
             PlateRow(tr("Operator"), phone, first = true) {
@@ -662,7 +683,7 @@ internal fun StepReview(model: SetupWizardModel, state: com.tether.app.client.Se
             }
             PlateRow(tr("Runtime"), phone) {
                 SetupText(
-                    state.runtime + if (state.runtime == "container") tr(" · restarts automatically") else tr(" · manual restart"),
+                    SetupWords.runtimeLine(state.runtime),
                     14f,
                     color = t.ink,
                     lineHeight = 1.6f,
