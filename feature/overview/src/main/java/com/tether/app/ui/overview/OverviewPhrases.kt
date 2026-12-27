@@ -1,11 +1,16 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.OverviewActivity
+import com.tether.app.protocol.model.OverviewCard
+import com.tether.app.protocol.model.OverviewExcerpt
 import com.tether.app.protocol.serverSentence
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.text.NumberFormat
+import java.util.Locale
 
 /** The counted and composed sentences of the overview: one template per case, so a translation words each whole. */
 internal object OverviewPhrases {
@@ -37,8 +42,82 @@ internal object OverviewPhrases {
             "rate_limit" -> tr("Rate limit reached")
             else -> return record.text
         }
-        return OverviewPresentation.capped(line.replace(WHITESPACE, " ").trim(), ACTIVITY_CHARS)
+        return serverCut(line, ACTIVITY_CHARS)
     }
+
+    // The card and pending rows carry no code, so only the server's fixed sentences are matched, by the row's
+    // kind (the web's pendingSummary / attentionText / excerptText). Anything else is drawn as it came. Draw
+    // time only: the record keeps what arrived, and every comparison reads that.
+
+    /** A pending request's one-line summary: an approval's name or the question's own words. */
+    fun pendingSummary(kind: String, summary: String): String = when {
+        kind == "approval" -> if (summary == "Tool approval") tr("Tool approval") else serverSentence(summary)
+        summary == "Question for you" -> tr("Question for you")
+        else -> summary
+    }
+
+    /** The card's attention label (lib/session-activity.ts attentionFor, buildOverviewCard). */
+    fun attention(kind: String, label: String): String = when (label) {
+        "Question waiting for your answer" -> tr("Question waiting for your answer")
+        "Account signed out — log in again from Settings" -> tr("Account signed out — log in again from Settings")
+        "Rate limit reached — choose how to continue" -> tr("Rate limit reached — choose how to continue")
+        "Rate limited — continues automatically at reset" -> tr("Rate limited — continues automatically at reset")
+        "Rate limit reached" -> tr("Rate limit reached")
+        "Usage limit reached" -> tr("Usage limit reached")
+        "Outcome unknown — an engine restart ended the turn" -> tr("Outcome unknown — an engine restart ended the turn")
+        "Outcome unknown — the server restarted mid-turn" -> tr("Outcome unknown — the server restarted mid-turn")
+        "Interrupted by the watchdog" -> tr("Interrupted by the watchdog")
+        "Interrupted by shutdown" -> tr("Interrupted by shutdown")
+        "Turn failed" -> tr("Turn failed")
+        else -> when {
+            kind == "approval" && label.startsWith(APPROVAL_NEEDED) -> serverCut(
+                tr("Approval needed: {name}", "name" to pendingSummary(kind, label.removePrefix(APPROVAL_NEEDED))),
+                OverviewPresentation.LABEL_CHARS,
+            )
+            kind == "error" && label.startsWith(TURN_FAILED) -> serverCut(
+                tr("Turn failed: {detail}", "detail" to serverSentence(label.removePrefix(TURN_FAILED))),
+                OverviewPresentation.LABEL_CHARS,
+            )
+            else -> label
+        }
+    }
+
+    /** The card's excerpt line (lib/overview-model.ts excerptFor). */
+    fun excerpt(card: OverviewCard, excerpt: OverviewExcerpt): String {
+        val text = excerpt.text
+        return when (excerpt.kind) {
+            "request" -> {
+                val first = card.pending.firstOrNull() ?: return text
+                if (first.kind == "question") return pendingSummary(first.kind, text)
+                if (!text.startsWith(APPROVE)) return text
+                val rest = text.removePrefix(APPROVE)
+                // The name ends where the pending row's does; a line cut inside the name stays as it came.
+                val request = if (rest.startsWith(first.summary)) {
+                    pendingSummary(first.kind, first.summary) + rest.removePrefix(first.summary)
+                } else {
+                    rest
+                }
+                serverCut(tr("Approve {request}", "request" to request), OverviewPresentation.EXCERPT_CHARS)
+            }
+            "error" -> if (card.status == "ready" && text.startsWith(LAST_TURN_FAILED)) {
+                tr("Last turn failed: {detail}", "detail" to serverSentence(text.removePrefix(LAST_TURN_FAILED)))
+            } else {
+                serverSentence(text)
+            }
+            "tool" -> if (text == "Tool") tr("Tool") else serverSentence(text)
+            else -> text
+        }
+    }
+
+    // The server's prefixes, matched as sent.
+    private const val APPROVAL_NEEDED = "Approval needed: "
+    private const val TURN_FAILED = "Turn failed: "
+    private const val APPROVE = "Approve "
+    private const val LAST_TURN_FAILED = "Last turn failed: "
+
+    /** A rebuilt line, folded and cut where the server's capText cuts the line it replaces. */
+    private fun serverCut(line: String, max: Int): String =
+        OverviewPresentation.capped(line.replace(WHITESPACE, " ").trim(), max)
 
     /** lib/overview-model.ts OVERVIEW_LIMITS.activityChars. */
     private const val ACTIVITY_CHARS = 160
@@ -51,7 +130,13 @@ internal object OverviewPhrases {
 
     fun ready(n: Int): String = trn(n, "{n} ready", "{n} ready")
 
-    fun activeWorkspaces(n: Int): String = trn(n, "{n} active workspace", "{n} active workspaces")
+    fun activeWorkspaces(n: Int): String = trn(n, "{n} active workspace", "{n} active workspaces", "n" to whole(n))
+
+    /** A whole count as the other counts are written: bare in English, grouped in Portuguese (1.500). */
+    private fun whole(n: Int): String {
+        val locale = I18n.locale(Locale.US)
+        return if (locale == Locale.US) n.toString() else NumberFormat.getIntegerInstance(locale).format(n)
+    }
 
     fun sessionsReady(n: Int): String = trn(n, "{n} session is ready.", "{n} sessions are ready.")
 

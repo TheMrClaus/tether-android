@@ -938,10 +938,11 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
         }
         Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(5.6.dp)) {
             val bodyStyle = css(type.ui, 0.92f, 400, lineHeight = 1.5f)
-            val detail = status.detail?.takeIf { card.status != "running" }?.let(::prose)?.takeIf { it.isNotEmpty() }
+            val detail = card.attention?.takeIf { card.status != "running" && status.detail != null }
+                ?.let { prose(OverviewPhrases.attention(it.kind, it.label)) }?.takeIf { it.isNotEmpty() }
             detail?.let { Text(it, style = bodyStyle, color = t.ink, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             excerpt?.let { shown ->
-                val e = shown.copy(text = OverviewPresentation.capped(shown.text, OverviewPresentation.EXCERPT_CHARS))
+                val e = shown.copy(text = OverviewPresentation.capped(OverviewPhrases.excerpt(card, shown), OverviewPresentation.EXCERPT_CHARS))
                 val lines = if (detail != null) 2 else 3
                 if (e.kind == "tool" || e.kind == "request") {
                     Text(codeText(e.text), style = css(type.mono, 0.8f, 500), color = t.muted, maxLines = lines, overflow = TextOverflow.Ellipsis)

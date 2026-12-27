@@ -264,7 +264,7 @@ object OverviewPresentation {
 
     /** overview-panels.tsx — a pending request's summary as the panel draws it. */
     fun requestSummary(item: OverviewPending): String =
-        prose(item.summary).ifEmpty { if (item.kind == "approval") tr("Tool approval") else tr("A question") }
+        prose(OverviewPhrases.pendingSummary(item.kind, item.summary)).ifEmpty { if (item.kind == "approval") tr("Tool approval") else tr("A question") }
 
     /**
      * overview-panels.tsx:41 `item.createdAt ? Math.max(0, now - item.createdAt) : undefined`: a

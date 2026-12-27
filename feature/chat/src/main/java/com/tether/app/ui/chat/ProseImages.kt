@@ -38,6 +38,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
@@ -73,7 +74,7 @@ internal fun mediaProgressText(p: MediaProgress): String = when {
 }
 
 private fun mediaSize(bytes: Long): String =
-    if (bytes < 1_000_000) "${(bytes + 500) / 1000} KB" else String.format(Locale.ROOT, "%.1f MB", bytes / 1e6)
+    if (bytes < 1_000_000) "${(bytes + 500) / 1000} KB" else I18n.decimalText(String.format(Locale.ROOT, "%.1f MB", bytes / 1e6))
 
 /** One drawn piece of a paragraph, in reading order. */
 internal sealed interface ProsePiece {
