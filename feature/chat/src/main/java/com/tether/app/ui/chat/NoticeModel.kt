@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.tree.JsArr
@@ -35,9 +36,11 @@ data class ProviderNoticeView(
     val dismissKey: String?,
     /** The engine-restart line (GH #287): the web's RotateCcw icon, no heading. */
     val restart: Boolean = false,
+    private val dismissName: String? = null,
+) {
     /** The dismiss button's accessible name. */
-    val dismissLabel: String = "Dismiss notice",
-)
+    val dismissLabel: String get() = dismissName ?: tr("Dismiss notice")
+}
 
 /** A Codex `context_compacted` record of one turn. */
 @Immutable
@@ -75,12 +78,14 @@ internal fun providerNoticeHeading(providerLabel: String, code: String?): String
     return "$providerLabel · ${title ?: shown}"
 }
 
-private val REASONIX_NOTICE_TITLES = mapOf(
-    "reasonix_approval_reported" to "Approvals not reported",
-    "reasonix_approval_mismatch" to "Approvals differ",
-    "reasonix_approval_changed" to "Approvals changed",
-    "reasonix_mode_changed" to "Mode changed",
-)
+private val REASONIX_NOTICE_TITLES by perLanguage {
+    mapOf(
+        "reasonix_approval_reported" to tr("Approvals not reported"),
+        "reasonix_approval_mismatch" to tr("Approvals differ"),
+        "reasonix_approval_changed" to tr("Approvals changed"),
+        "reasonix_mode_changed" to tr("Mode changed"),
+    )
+}
 private val REASONIX_NOT_APPLIED = Regex("^reasonix_.+_not_applied$")
 
 /** lib/reasonix-notice-titles.ts, verbatim: human titles for Reasonix notice codes; unmapped codes are null. */
@@ -95,12 +100,14 @@ internal fun reasonixNoticeTitle(code: String?): String? {
 internal const val HANDOVER_NOTICE_HEADING = "Tether"
 
 private val HANDOVER_NOTICE_QUIET = setOf("handover_scheduled", "handover_done", "handover_from")
-private val HANDOVER_NOTICE_WORDS = mapOf(
-    "handover_cancelled" to "The handover did not complete. Nothing more will be sent automatically.",
-    "handover_not_delivered" to "The handover prompt was not delivered to the new session.",
-    "handover_prompt_failed" to "The handover prompt could not be started.",
-    "handover_row_not_moved" to "A queued message could not be moved to the new session.",
-)
+private val HANDOVER_NOTICE_WORDS by perLanguage {
+    mapOf(
+        "handover_cancelled" to tr("The handover did not complete. Nothing more will be sent automatically."),
+        "handover_not_delivered" to tr("The handover prompt was not delivered to the new session."),
+        "handover_prompt_failed" to tr("The handover prompt could not be started."),
+        "handover_row_not_moved" to tr("A queued message could not be moved to the new session."),
+    )
+}
 internal val HANDOVER_NOTICE_GENERIC: String get() = tr("The handover did not complete as planned.")
 
 /**
@@ -108,10 +115,12 @@ internal val HANDOVER_NOTICE_GENERIC: String get() = tr("The handover did not co
  * An operator's Stop is its own notice code, and a held row now flushes on the source after any end, so "nothing more will be
  * sent" would be false. Keyed on the code alone, never the level. Below 151 the W33 words above stay byte for byte.
  */
-private val HANDOVER_NOTICE_WORDS_V151 = mapOf(
-    "handover_cancelled" to "The handover could not continue and has ended. Nothing was sent to a new session; waiting messages run here.",
-    "handover_operator_stopped" to "You stopped the handover. Nothing was sent.",
-)
+private val HANDOVER_NOTICE_WORDS_V151 by perLanguage {
+    mapOf(
+        "handover_cancelled" to tr("The handover could not continue and has ended. Nothing was sent to a new session; waiting messages run here."),
+        "handover_operator_stopped" to tr("You stopped the handover. Nothing was sent."),
+    )
+}
 
 /**
  * lib/handover-ui.mjs handoverNoticeView: null for a notice that is not a handover one (render as usual); the quiet
@@ -226,7 +235,7 @@ internal fun sessionNoticeProviderLabel(provider: String?): String = when (provi
     "antigravity" -> "Antigravity"
     "acp" -> "ACP"
     "gemini" -> "Gemini"
-    else -> "Agent"
+    else -> tr("Agent")
 }
 
 /**
@@ -253,7 +262,7 @@ internal fun sessionNotices(tree: JsObj?): List<SessionNoticeView> =
                     kind,
                     "$count $plural advanced outside Tether (resumed in a terminal or another editor) — the latest $plural above $verb that external activity.",
                     dismissKeyOf(o["dismissKey"]),
-                    "Dismiss external-advancement notice",
+                    tr("Dismiss external-advancement notice"),
                 )
             }
             "background_interrupted", "background_abandoned" -> {
@@ -268,7 +277,7 @@ internal fun sessionNotices(tree: JsObj?): List<SessionNoticeView> =
                     kind,
                     "A background task $reason and won’t report back$plural — re-run it if you still need the result.",
                     dismissKeyOf(o["dismissKey"]),
-                    "Dismiss background-loss notice",
+                    tr("Dismiss background-loss notice"),
                 )
             }
             else -> null
@@ -305,14 +314,16 @@ private fun wholeCount(value: JsValue?): Int {
     return d.coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).toInt()
 }
 
-private val INTERRUPTED_BY_COPY = mapOf(
-    "message-send" to "by your message",
-    "operator-stop" to "by Stop",
-    "control-api" to "by a Control API client",
-    "parent-cancel" to "by its parent session",
-    "watchdog" to "by the watchdog (no output for too long)",
-    "teardown" to "when the session was ended",
-)
+private val INTERRUPTED_BY_COPY by perLanguage {
+    mapOf(
+        "message-send" to tr("by your message"),
+        "operator-stop" to tr("by Stop"),
+        "control-api" to tr("by a Control API client"),
+        "parent-cancel" to tr("by its parent session"),
+        "watchdog" to tr("by the watchdog (no output for too long)"),
+        "teardown" to tr("when the session was ended"),
+    )
+}
 
 /**
  * lib/interrupt-notice.mjs interruptedNoticeCopy: "Interrupted at 09:58:53 by your message · 1 tool
@@ -351,11 +362,13 @@ internal const val RESTART_OUTCOME_MESSAGE_COPY = "Outcome unknown — a Tether 
 internal const val RESTART_OUTCOME_NOTICE_COPY = "$RESTART_OUTCOME_MESSAGE_COPY. Send a message to continue."
 
 /** chat-view.tsx OUTCOME_COPY. */
-internal val OUTCOME_COPY = mapOf(
-    "cancelled" to "Turn interrupted",
-    "error" to "Turn ended with an error",
-    "outcome_unknown" to "Outcome unknown — the turn was interrupted before it finished (it may have partially applied)",
-)
+internal val OUTCOME_COPY by perLanguage {
+    mapOf(
+        "cancelled" to tr("Turn interrupted"),
+        "error" to tr("Turn ended with an error"),
+        "outcome_unknown" to tr("Outcome unknown — the turn was interrupted before it finished (it may have partially applied)"),
+    )
+}
 
 /**
  * v167 (lib/interrupt-notice.ts restartMessageFollows): whether the one automated message of a restart-cut turn went out, a waiting
@@ -386,18 +399,20 @@ internal fun outcomeText(outcome: String, error: String?, interrupt: InterruptNo
 }
 
 /** chat-view.tsx API_RETRY_COPY: the SDK's coarse retry reason as a sentence fragment. */
-private val API_RETRY_COPY = mapOf(
-    "overloaded" to "the model is overloaded",
-    "rate_limit" to "rate limited",
-    "server_error" to "the provider had a server error",
-    "authentication_failed" to "authentication failed",
-    "oauth_org_not_allowed" to "this organisation is not allowed",
-    "billing_error" to "a billing problem was reported",
-    "invalid_request" to "the request was rejected as invalid",
-    "model_not_found" to "the model was not found",
-    "max_output_tokens" to "the response hit the output-token limit",
-    "unknown" to "the provider call failed",
-)
+private val API_RETRY_COPY by perLanguage {
+    mapOf(
+        "overloaded" to tr("the model is overloaded"),
+        "rate_limit" to tr("rate limited"),
+        "server_error" to tr("the provider had a server error"),
+        "authentication_failed" to tr("authentication failed"),
+        "oauth_org_not_allowed" to tr("this organisation is not allowed"),
+        "billing_error" to tr("a billing problem was reported"),
+        "invalid_request" to tr("the request was rejected as invalid"),
+        "model_not_found" to tr("the model was not found"),
+        "max_output_tokens" to tr("the response hit the output-token limit"),
+        "unknown" to tr("the provider call failed"),
+    )
+}
 
 /** chat-view.tsx:3459-3460: "<why> — retrying (attempt N[ of M])". */
 internal fun apiRetryText(error: String?, attempt: Int, maxRetries: Int?): String {
