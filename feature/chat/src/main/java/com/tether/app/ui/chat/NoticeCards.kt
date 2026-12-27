@@ -264,9 +264,9 @@ fun ProviderNoticeRow(view: ProviderNoticeView, modifier: Modifier = Modifier) {
         else -> t.muted
     }
     val levelWord = when (view.level) {
-        "info" -> "Info"
-        "error" -> "Error"
-        else -> "Warning"
+        "info" -> tr("Info")
+        "error" -> tr("Error")
+        else -> tr("Warning")
     }
     NoticeBox(edge, modifier.testTag("provider-notice")) {
         Icon(
@@ -303,14 +303,14 @@ internal fun CompactionRow(view: CompactionView, modifier: Modifier = Modifier, 
             Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy((0.12f * TetherTypography.SP_PER_REM).dp),
         ) {
-            NoticeHeading("Context compacted")
+            NoticeHeading(tr("Context compacted"))
             Text(
                 compactionSentence(providerLabel),
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f), lineHeight = rem(0.78f) * 1.45f),
                 color = t.muted,
             )
         }
-        view.dismissKey?.let { NoticeDismissButton(it, "Dismiss context-compacted notice") }
+        view.dismissKey?.let { NoticeDismissButton(it, tr("Dismiss context-compacted notice")) }
     }
 }
 
@@ -456,9 +456,9 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
             )
             Text(
                 buildAnnotatedString {
-                    append("Schedule auto-continue to ask the agent to resume actual work at ")
+                    append(tr("Schedule auto-continue to ask the agent to resume actual work at "))
                     withStyle(SpanStyle(color = t.ink)) { append(resumeClock) }
-                    append(" — two minutes after the reset.")
+                    append(tr(" — two minutes after the reset."))
                 },
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f), lineHeight = rem(0.8f) * 1.5f),
                 color = t.muted,
