@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,7 +45,7 @@ object ClientIpModel {
     }
 
     /** cic:62-64. */
-    fun primaryLabel(variant: Variant): String = if (variant == Variant.Confirm) "Yes, that's right" else "Save"
+    fun primaryLabel(variant: Variant): String = if (variant == Variant.Confirm) tr("Yes, that's right") else tr("Save")
 
     /** cic:68-75: the first answer to preselect. */
     fun initialChoice(detection: Detection): String? {
@@ -57,7 +58,7 @@ object ClientIpModel {
 
     /** The confirm intro's label (cic:185): the choice's proxy name, "a proxy" for an unlisted source. */
     fun proxyLabel(suggestedSource: String?, choices: List<ClientIpCopy.Choice> = ClientIpCopy.CHOICES): String =
-        choices.firstOrNull { it.value == suggestedSource }?.proxyName ?: "a proxy"
+        choices.firstOrNull { it.value == suggestedSource }?.proxyName ?: tr("a proxy")
 
     /** client-ip-items.tsx:107-112 `save`: the source, the TRIMMED header when custom, and confirmed, in ONE frame. */
     fun savePatch(answer: Answer): JsonObject? {

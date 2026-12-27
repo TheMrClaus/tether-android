@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,59 +25,59 @@ object ClientIpCopy {
     const val NGINX_REAL_IP_LINE = "proxy_set_header X-Real-IP \$remote_addr;"
 
     /** client-ip-copy.ts:94. */
-    const val NO_VISITOR_ADDRESS = "Your proxy isn't sending the visitor's address, so limits are shared."
+    val NO_VISITOR_ADDRESS: String get() = tr("Your proxy isn't sending the visitor's address, so limits are shared.")
 
     /** client-ip-copy.ts:37-38. */
-    const val TOOLTIP =
-        "Where Tether reads each visitor's address for sign-in limits. A forwarded address is only accepted from a proxy on this machine or network, never from a visitor connecting directly. Applies immediately. TETHER_TRUSTED_PROXY overrides it."
+    val TOOLTIP: String get() = tr(
+        "Where Tether reads each visitor's address for sign-in limits. A forwarded address is only accepted from a proxy on this machine or network, never from a visitor connecting directly. Applies immediately. TETHER_TRUSTED_PROXY overrides it.")
 
     /** [proxyName] is the proxy's own name inside a sentence, where [label] names the row. */
     class Choice(val value: String, val label: String, val instruction: String, val proxyName: String = label)
 
     /** client-ip-copy.ts:15-23: the dialog's rows, in order ("auto" is not a row). */
-    val CHOICES: List<Choice> = listOf(
-        Choice("cloudflare", "Cloudflare Tunnel", "Nothing to do. Cloudflare passes on each visitor's address.", proxyName = "Cloudflare"),
-        Choice("traefik", "Traefik", "Nothing to do. Traefik passes it on by default."),
-        Choice("caddy", "Caddy", "Nothing to do. Caddy passes it on by default."),
-        Choice("nginx", "nginx", "Needs one line in your nginx config. It's under Technical details."),
-        Choice("apache", "Apache", "Nothing to do when Apache proxies to Tether."),
-        Choice("custom", "Something else", "Your proxy must pass on each visitor's address. Name how below."),
-        Choice("none", "Nothing — Tether is reached directly", "Nothing to do. Tether sees each visitor itself."),
-    )
+    val CHOICES: List<Choice> by perLanguage { listOf(
+        Choice("cloudflare", "Cloudflare Tunnel", tr("Nothing to do. Cloudflare passes on each visitor's address."), proxyName = "Cloudflare"),
+        Choice("traefik", "Traefik", tr("Nothing to do. Traefik passes it on by default.")),
+        Choice("caddy", "Caddy", tr("Nothing to do. Caddy passes it on by default.")),
+        Choice("nginx", "nginx", tr("Needs one line in your nginx config. It's under Technical details.")),
+        Choice("apache", "Apache", tr("Nothing to do when Apache proxies to Tether.")),
+        Choice("custom", tr("Something else"), tr("Your proxy must pass on each visitor's address. Name how below.")),
+        Choice("none", tr("Nothing — Tether is reached directly"), tr("Nothing to do. Tether sees each visitor itself.")),
+    ) }
 
     class Option(val value: String, val label: String)
 
     /** client-ip-copy.ts:26-35: Settings' select (none reads "No proxy"). */
-    val SETTINGS_OPTIONS: List<Option> = listOf(
-        Option("auto", "Auto (recommended)"),
+    val SETTINGS_OPTIONS: List<Option> by perLanguage { listOf(
+        Option("auto", tr("Auto (recommended)")),
         Option("cloudflare", "Cloudflare Tunnel"),
         Option("traefik", "Traefik"),
         Option("caddy", "Caddy"),
         Option("nginx", "nginx"),
         Option("apache", "Apache"),
-        Option("custom", "Something else"),
-        Option("none", "No proxy"),
-    )
+        Option("custom", tr("Something else")),
+        Option("none", tr("No proxy")),
+    ) }
 
     /** client-ip-copy.ts:41-49: the instruction line; the settings surface carries nginx's line inline (backtick = code). */
     fun instruction(source: String?, settings: Boolean = false): String {
-        if (settings && source == "nginx") return "Needs one line in your nginx config: `$NGINX_REAL_IP_LINE`"
+        if (settings && source == "nginx") return tr("Needs one line in your nginx config: `{line}`", "line" to NGINX_REAL_IP_LINE)
         return CHOICES.firstOrNull { it.value == source }?.instruction.orEmpty()
     }
 
-    private val SOURCE_LABELS = mapOf(
+    private val SOURCE_LABELS by perLanguage { mapOf(
         "cloudflare" to "Cloudflare", "traefik" to "Traefik", "caddy" to "Caddy", "nginx" to "nginx",
-        "apache" to "Apache", "custom" to "your proxy", "none" to "direct",
-    )
+        "apache" to "Apache", "custom" to tr("your proxy"), "none" to tr("direct"),
+    ) }
 
     /** client-ip-copy.ts:52-65. */
-    fun sourceLabel(source: String?): String = if (source == "auto") "Auto" else SOURCE_LABELS[source] ?: "Auto"
+    fun sourceLabel(source: String?): String = if (source == "auto") tr("Auto") else SOURCE_LABELS[source] ?: tr("Auto")
 
     /** client-ip-copy.ts:68-71: the one formatter of the status line and the Settings description. */
     fun formatSignInLimits(perVisitor: Boolean?, label: String?): String = when {
-        perVisitor == null -> "checking…"
-        perVisitor -> "per visitor" + (if (!label.isNullOrEmpty()) " ($label)" else "")
-        else -> "shared by all visitors"
+        perVisitor == null -> tr("checking…")
+        perVisitor -> tr("per visitor") + (if (!label.isNullOrEmpty()) " ($label)" else "")
+        else -> tr("shared by all visitors")
     }
 
     private val LEAD = Regex("^Sign-in limits:\\s*", RegexOption.IGNORE_CASE)
@@ -89,22 +91,22 @@ object ClientIpCopy {
 
     /** client-ip-copy.ts:97-114: the fix line per chosen option ([mode] is `ClientIpStatus.mode`; backtick = code). */
     fun fix(mode: String?): String = when (mode) {
-        "cloudflare" -> "Point the tunnel straight at Tether so nothing in between replaces Cloudflare's address field."
-        "nginx" -> "Add `$NGINX_REAL_IP_LINE` to the block that proxies Tether, then reload nginx."
-        "traefik", "caddy", "apache" -> "Check that nothing in your proxy config strips the forwarded address."
-        "custom" -> "Make your proxy add the header you named, set to the visitor's address."
-        "override" -> "Check that the proxy named by TETHER_TRUSTED_PROXY adds the visitor's address."
-        else -> "Pick your proxy under Client IP source."
+        "cloudflare" -> tr("Point the tunnel straight at Tether so nothing in between replaces Cloudflare's address field.")
+        "nginx" -> tr("Add `{line}` to the block that proxies Tether, then reload nginx.", "line" to NGINX_REAL_IP_LINE)
+        "traefik", "caddy", "apache" -> tr("Check that nothing in your proxy config strips the forwarded address.")
+        "custom" -> tr("Make your proxy add the header you named, set to the visitor's address.")
+        "override" -> tr("Check that the proxy named by TETHER_TRUSTED_PROXY adds the visitor's address.")
+        else -> tr("Pick your proxy under Client IP source.")
     }
 
     /** client-ip-copy.ts:117-128: the header(s) each choice reads, for the technical details only. */
     fun preferredHeaders(source: String?, header: String): String = when (source) {
         "cloudflare" -> "CF-Connecting-IP"
-        "traefik" -> "X-Forwarded-For (right-most), then X-Real-IP"
-        "caddy", "apache" -> "X-Forwarded-For (right-most)"
-        "nginx" -> "X-Real-IP, then X-Forwarded-For"
-        "custom" -> header.ifEmpty { "(name the header)" }
-        "none" -> "none — the connecting address is the visitor"
+        "traefik" -> tr("X-Forwarded-For (right-most), then X-Real-IP")
+        "caddy", "apache" -> tr("X-Forwarded-For (right-most)")
+        "nginx" -> tr("X-Real-IP, then X-Forwarded-For")
+        "custom" -> header.ifEmpty { tr("(name the header)") }
+        "none" -> tr("none — the connecting address is the visitor")
         else -> ""
     }
 
