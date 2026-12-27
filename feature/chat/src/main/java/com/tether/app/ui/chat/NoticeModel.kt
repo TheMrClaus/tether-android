@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNum
@@ -86,7 +87,7 @@ private val REASONIX_NOT_APPLIED = Regex("^reasonix_.+_not_applied$")
 internal fun reasonixNoticeTitle(code: String?): String? {
     if (code.isNullOrEmpty()) return null
     REASONIX_NOTICE_TITLES[code]?.let { return it }
-    if (REASONIX_NOT_APPLIED.matches(code)) return "Setting not applied"
+    if (REASONIX_NOT_APPLIED.matches(code)) return tr("Setting not applied")
     return null
 }
 
@@ -100,7 +101,7 @@ private val HANDOVER_NOTICE_WORDS = mapOf(
     "handover_prompt_failed" to "The handover prompt could not be started.",
     "handover_row_not_moved" to "A queued message could not be moved to the new session.",
 )
-internal const val HANDOVER_NOTICE_GENERIC = "The handover did not complete as planned."
+internal val HANDOVER_NOTICE_GENERIC: String get() = tr("The handover did not complete as planned.")
 
 /**
  * v151 (hu:292-309, ta-9wdf §4.4): the words that CHANGE on a server at protocol >= 151 ([com.tether.app.client.Handover.v151]).
@@ -133,8 +134,8 @@ private const val PEER_MESSAGE_RECEIPT_CODE = "peer_message_receipt"
 
 /** GH #287: the restart result notice; lib/restart-engine-ui.ts RESTART_NOTICE_CODE / RESTART_DISMISS_LABEL / restartNoticeView. */
 private const val ENGINE_RESTARTED_CODE = "engine_restarted"
-internal const val ENGINE_RESTART_DISMISS_LABEL = "Dismiss engine-restart notice"
-internal const val ENGINE_RESTART_FALLBACK = "Engine restarted"
+internal val ENGINE_RESTART_DISMISS_LABEL: String get() = tr("Dismiss engine-restart notice")
+internal val ENGINE_RESTART_FALLBACK: String get() = tr("Engine restarted")
 
 /** A `providerNotices` list (session- or turn-scoped), in order; rows without an id or message are skipped.
  *
@@ -259,9 +260,9 @@ internal fun sessionNotices(tree: JsObj?): List<SessionNoticeView> =
                 val outstanding = o["outstanding"].num() ?: 0.0
                 val plural = if (outstanding > 1) " (${jsCount(outstanding)} tasks)" else ""
                 val reason = when {
-                    kind == "background_interrupted" -> "was interrupted by a restart"
-                    o["reason"].str() == "engine_died" -> "was dropped because the agent process terminated unexpectedly"
-                    else -> "was dropped when its idle session was recycled"
+                    kind == "background_interrupted" -> tr("was interrupted by a restart")
+                    o["reason"].str() == "engine_died" -> tr("was dropped because the agent process terminated unexpectedly")
+                    else -> tr("was dropped when its idle session was recycled")
                 }
                 SessionNoticeView(
                     kind,
@@ -336,9 +337,9 @@ internal fun interruptedNoticeCopy(notice: InterruptNoticeView?, zone: ZoneId = 
 
 /** tth-5i8m (D7 1, lib/restart-engine-ui.ts): the requested-restart words; the cause is `turn.errorCause` / `turn_end.cause`. */
 internal const val RESTART_TURN_CAUSE = "engine_restart"
-internal const val RESTART_TURN_BY = "by an engine restart"
-internal const val RESTART_TURN_STOPPED_COPY = "Interrupted by an engine restart"
-internal const val RESTART_TURN_UNKNOWN_COPY = "Outcome unknown — an engine restart ended the turn before it finished (it may have partially applied)"
+internal val RESTART_TURN_BY: String get() = tr("by an engine restart")
+internal val RESTART_TURN_STOPPED_COPY: String get() = tr("Interrupted by an engine restart")
+internal val RESTART_TURN_UNKNOWN_COPY: String get() = tr("Outcome unknown — an engine restart ended the turn before it finished (it may have partially applied)")
 
 /** v167 (lib/restart-resume.ts): a turn the boot reconcile ended as cut off by a Tether restart. */
 internal const val TETHER_RESTART_TURN_CAUSE = "tether_restart"
@@ -400,7 +401,7 @@ private val API_RETRY_COPY = mapOf(
 
 /** chat-view.tsx:3459-3460: "<why> — retrying (attempt N[ of M])". */
 internal fun apiRetryText(error: String?, attempt: Int, maxRetries: Int?): String {
-    val why = API_RETRY_COPY[error ?: ""] ?: "the provider call failed"
+    val why = API_RETRY_COPY[error ?: ""] ?: tr("the provider call failed")
     val of = if (maxRetries != null && maxRetries != 0) " of $maxRetries" else ""
     return "$why — retrying (attempt $attempt$of)"
 }
