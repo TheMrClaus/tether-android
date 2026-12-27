@@ -42,4 +42,17 @@ class SettingsSentencesTest {
         )
         assertEquals("Remove opus", ProfileRows.removeLabel("opus"))
     }
+
+    @Test fun storageCounts() {
+        assertEquals(listOf("; and 0 more", "; and 1 more", "; and 2 more", "; and 1500 more"), counts.map(::moreUnread))
+        assertEquals(
+            listOf(
+                "0 folders could not be fully read; those figures are incomplete.",
+                "One folder could not be fully read; those figures are incomplete.",
+                "2 folders could not be fully read; those figures are incomplete.",
+                "1500 folders could not be fully read; those figures are incomplete.",
+            ),
+            counts.map(::unreadFolders),
+        )
+    }
 }

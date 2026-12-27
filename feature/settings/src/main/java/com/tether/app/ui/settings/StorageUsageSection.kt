@@ -34,6 +34,7 @@ import com.tether.app.client.StorageReport
 import com.tether.app.client.StorageRoot
 import com.tether.app.client.StorageText
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -169,28 +170,47 @@ internal fun StorageGroup(id: String, title: String) {
 
 private fun plain(s: String) = AnnotatedString(s)
 
+/** A root row's figures line, with its notes. */
+internal fun rootLine(root: StorageRoot): String {
+    var line = tr(
+        "{used} used · {disk} on disk · {files}",
+        "used" to StorageText.bytes(root.apparentBytes), "disk" to StorageText.bytes(root.allocatedBytes), "files" to StorageText.files(root.fileCount),
+    )
+    if (root.incomplete) line = tr("Incomplete: {line}", "line" to line)
+    if (root.reclaimable != null) line = tr("{line} · purged automatically", "line" to line)
+    if (root.sharedWith.isNotEmpty()) line = tr("{line} · also used by {names}", "line" to line, "names" to root.sharedWith.joinToString(", "))
+    return line
+}
+
+internal fun moreUnread(more: Int) = trn(more, "; and {n} more", "; and {n} more")
+
+internal fun unreadFolders(incomplete: Int) = trn(
+    incomplete,
+    "One folder could not be fully read; those figures are incomplete.",
+    "{n} folders could not be fully read; those figures are incomplete.",
+)
+
 @Composable
 private fun StorageRootRow(root: StorageRoot, narrow: Boolean) {
     val type = LocalTetherTypography.current
-    val first = buildString {
-        if (root.incomplete) append("Incomplete: ")
-        append("${StorageText.bytes(root.apparentBytes)} used · ${StorageText.bytes(root.allocatedBytes)} on disk · ${StorageText.files(root.fileCount)}")
-        if (root.reclaimable != null) append(" · purged automatically")
-        if (root.sharedWith.isNotEmpty()) append(" · also used by ${root.sharedWith.joinToString(", ")}")
-    }
+    val first = rootLine(root)
     val smalls = buildList {
         add(plain(first))
         add(buildAnnotatedString { withStyle(SpanStyle(fontFamily = type.mono)) { append(root.path) } })
         if (root.unreadableCount > 0) {
             add(
                 buildAnnotatedString {
-                    append("Could not read: ")
-                    root.unreadable.take(5).forEachIndexed { i, (path, code) ->
-                        if (i > 0) append("; ")
-                        withStyle(SpanStyle(fontFamily = type.mono)) { append(path) }
-                        append(": ${StorageText.errno(code)}")
-                    }
-                    if (root.unreadableCount > 5) append("; and ${root.unreadableCount - 5} more")
+                    appendSlots(
+                        tr("Could not read: {folders}"),
+                        "folders" to {
+                            root.unreadable.take(5).forEachIndexed { i, (path, code) ->
+                                if (i > 0) append("; ")
+                                withStyle(SpanStyle(fontFamily = type.mono)) { append(path) }
+                                append(": ${StorageText.errno(code)}")
+                            }
+                            if (root.unreadableCount > 5) append(moreUnread(root.unreadableCount - 5))
+                        },
+                    )
                 },
             )
         }
@@ -229,23 +249,25 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
         val foreign = report.roots.filter { !it.owned && it.present }
         val t = LocalTetherTokens.current
         val smalls = buildList {
-            add(plain("Tether’s own files: ${StorageText.bytes(report.owned.apparentBytes)} used, ${StorageText.bytes(report.owned.allocatedBytes)} on disk."))
-            add(plain("Harness folders (read-only): ${StorageText.bytes(report.foreign.apparentBytes)} used, ${StorageText.bytes(report.foreign.allocatedBytes)} on disk."))
+            add(plain(tr("Tether’s own files: {used} used, {disk} on disk.", "used" to StorageText.bytes(report.owned.apparentBytes), "disk" to StorageText.bytes(report.owned.allocatedBytes))))
+            add(plain(tr("Harness folders (read-only): {used} used, {disk} on disk.", "used" to StorageText.bytes(report.foreign.apparentBytes), "disk" to StorageText.bytes(report.foreign.allocatedBytes))))
             add(
                 buildAnnotatedString {
                     if (stale) {
-                        withStyle(SpanStyle(fontWeight = FontWeight(650), color = t.warning)) { append(StorageCopy.STALE) }
-                        append(": measured ")
+                        appendSlots(
+                            tr("{stale}: measured {time}. Refresh to measure again."),
+                            "stale" to { withStyle(SpanStyle(fontWeight = FontWeight(650), color = t.warning)) { append(StorageCopy.STALE) } },
+                            "time" to { append(measuredAt(report.computedAt)) },
+                        )
                     } else {
-                        append("Measured ")
+                        append(tr("Measured {time}.", "time" to measuredAt(report.computedAt)))
                     }
-                    append(measuredAt(report.computedAt))
-                    append(if (stale) tr(". Refresh to measure again.") else ".")
-                    append(" A file reachable twice is counted once.")
+                    append(" ")
+                    append(tr("A file reachable twice is counted once."))
                     if (error.isNotEmpty()) append(" $error")
                 },
             )
-            if (incomplete > 0) add(plain("${if (incomplete == 1) "One folder" else "$incomplete folders"} could not be fully read; those figures are incomplete."))
+            if (incomplete > 0) add(plain(unreadFolders(incomplete)))
         }
         SettingsRow(
             kind = RowKind.Server,
@@ -269,7 +291,7 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
             kind = RowKind.Server,
             narrow = narrow,
             text = { m ->
-                StorageRowText(tr("Picture trash"), listOf(plain("${StorageText.bytes(report.pictureTrashBytes)} in ${StorageText.files(report.pictureTrashFiles)} · purged automatically")), m)
+                StorageRowText(tr("Picture trash"), listOf(plain(tr("{bytes} in {files} · purged automatically", "bytes" to StorageText.bytes(report.pictureTrashBytes), "files" to StorageText.files(report.pictureTrashFiles)))), m)
             },
         )
         val hostText = when {
