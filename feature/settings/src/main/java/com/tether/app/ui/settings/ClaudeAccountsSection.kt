@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.appendSafe
 import androidx.compose.ui.text.font.FontWeight
@@ -177,9 +178,9 @@ internal class ClaudeAccountsHostScope(
 
     val entities: List<RuntimeDeskNavItem>
         get() = listOf(
-            RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, "Credentials", "API keys and tokens"),
-            RuntimeDeskNavItem(RuntimeDeskEntities.AccountSync, "Account sync", "Sync from configured providers"),
-            RuntimeDeskNavItem(RuntimeDeskEntities.LimitsBalance, "Limits & balance", "Usage, quotas, and balances"),
+            RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, tr("Credentials"), tr("API keys and tokens")),
+            RuntimeDeskNavItem(RuntimeDeskEntities.AccountSync, tr("Account sync"), tr("Sync from configured providers")),
+            RuntimeDeskNavItem(RuntimeDeskEntities.LimitsBalance, tr("Limits & balance"), tr("Usage, quotas, and balances")),
         ) + view.cards.map { card ->
             RuntimeDeskNavItem(RuntimeDeskEntities.credential(card.id), card.title, card.status, card.planTag)
         }
@@ -328,14 +329,14 @@ private fun ClaudeAccountsSection(
     SettingsSection(
         when {
             !heading -> ""
-            accessDetail -> "Access"
-            overviewOnly -> "Provider accounts"
+            accessDetail -> tr("Access")
+            overviewOnly -> tr("Provider accounts")
             else -> ClaudeAccountsPresentation.TITLE
         },
         AnnotatedString(
             when {
-                accessDetail -> "Sign-in state, credential home, account actions, and terminal access for this provider account."
-                overviewOnly -> "Connect and manage the provider accounts Tether uses, then review their limits and balances."
+                accessDetail -> tr("Sign-in state, credential home, account actions, and terminal access for this provider account.")
+                overviewOnly -> tr("Connect and manage the provider accounts Tether uses, then review their limits and balances.")
                 else -> ClaudeAccountsPresentation.INTRO
             },
         ),
@@ -360,7 +361,7 @@ private fun ClaudeAccountsSection(
                 // 78px min height, 17px padding, and `.settings-body section > p`'s 13px / 1.65 muted text with its 20px bottom margin.
                 RowRule()
                 Text(
-                    if (view.cards.isEmpty()) "No provider accounts connected." else "Choose an account from the Accounts list to manage its access and usage together.",
+                    if (view.cards.isEmpty()) tr("No provider accounts connected.") else tr("Choose an account from the Accounts list to manage its access and usage together."),
                     color = LocalTetherTokens.current.muted,
                     style = settingsText(LocalTetherTypography.current.ui, 13f, 400, lineHeight = 1.65f),
                     modifier = Modifier.testTag(ClaudeAccountsTags.OverviewNote).fillMaxWidth().heightIn(min = 78.dp).padding(top = 17.dp, bottom = 17.dp),
@@ -390,8 +391,8 @@ private fun ClaudeAccountRemovalSection(
     val account = c.state.accounts.orEmpty().firstOrNull { it.id == accountId } ?: return
     val card = view.cards.firstOrNull { it.id == accountId } ?: return
     SettingsSection(
-        "Remove account",
-        AnnotatedString("Deletes the profile entry from Tether."),
+        tr("Remove account"),
+        AnnotatedString(tr("Deletes the profile entry from Tether.")),
         narrow,
         last = true,
     ) {
@@ -403,8 +404,8 @@ private fun ClaudeAccountRemovalSection(
 @Composable
 private fun ClaudeAccountsSyncSection(c: ClaudeAccountsController, view: ClaudeAccountsPresentation.View, narrow: Boolean) {
     SettingsSection(
-        "Account sync",
-        AnnotatedString("Share selected Claude configuration across the accounts already connected to Tether."),
+        tr("Account sync"),
+        AnnotatedString(tr("Share selected Claude configuration across the accounts already connected to Tether.")),
         narrow,
         last = true,
     ) {
@@ -474,7 +475,7 @@ private fun ListNotice(notice: ClaudeAccountsPresentation.Notice, narrow: Boolea
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         text = { m ->
             if (!notice.blocked) {
-                SettingsRowText("Status", AnnotatedString(notice.text), m.testTag(ClaudeAccountsTags.Notice))
+                SettingsRowText(tr("Status"), AnnotatedString(notice.text), m.testTag(ClaudeAccountsTags.Notice))
             } else {
                 Row(m.testTag(ClaudeAccountsTags.Notice).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(TetherIcons.ShieldAlert, contentDescription = null, tint = t.muted, modifier = Modifier.padding(top = 3.dp).size(14.dp))
@@ -489,7 +490,7 @@ private fun ListNotice(notice: ClaudeAccountsPresentation.Notice, narrow: Boolea
             TetherKey(
                 onClick = onRetry,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Retry",
+                label = tr("Retry"),
                 icon = TetherIcons.RefreshCw,
                 iconSize = 14.dp,
                 modifier = m.testTag(ClaudeAccountsTags.Retry),
@@ -602,10 +603,10 @@ private fun AccountCard(
                     onClick = { if (renaming) c.cancelRename() else c.startRename(account) },
                     enabled = renaming || can,
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Rename",
+                    label = tr("Rename"),
                     icon = TetherIcons.Pencil,
                     iconSize = 14.dp,
-                    contentDescription = "Rename ${card.title}",
+                    contentDescription = tr("Rename {title}", "title" to card.title),
                     modifier = Modifier.testTag(ClaudeAccountsTags.rename(id)),
                 )
             }
@@ -613,10 +614,10 @@ private fun AccountCard(
                 onClick = { c.check(id) },
                 enabled = card.canCheck,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Check",
+                label = tr("Check"),
                 icon = if (card.checking) TetherIcons.Loader else TetherIcons.RefreshCw,
                 iconSize = 14.dp,
-                contentDescription = "Check ${card.title}",
+                contentDescription = tr("Check {title}", "title" to card.title),
                 modifier = Modifier.testTag(ClaudeAccountsTags.check(id)),
             )
         }
@@ -665,7 +666,7 @@ private fun AccountCard(
                         color = t.faint,
                         modifier = Modifier
                             .testTag(ClaudeAccountsTags.id(id))
-                            .semantics { contentDescription = "profile ${LabelText.visibleValue(card.idLine)}" },
+                            .semantics { contentDescription = tr("profile {id}", "id" to LabelText.visibleValue(card.idLine)) },
                     )
                 }
                 WholeWordText(
@@ -699,7 +700,7 @@ private fun AccountCard(
                         value = c.renameText,
                         onChange = c::editRename,
                         placeholder = ClaudeAccountsCopy.PLACEHOLDER,
-                        description = "New nickname for ${card.title}",
+                        description = tr("New nickname for {title}", "title" to card.title),
                         tag = ClaudeAccountsTags.renameField(id),
                         narrow = narrow,
                         enabled = !saving,
@@ -719,14 +720,14 @@ private fun AccountCard(
             }
             CardRow(
                 narrow = narrow,
-                title = "Sign-in",
+                title = tr("Sign-in"),
                 caption = card.configDir?.let { codeLabel(it) } ?: AnnotatedString(ClaudeAccountsPresentation.NO_HOME),
                 captionTag = ClaudeAccountsTags.path(id),
                 first = !renaming,
             ) {
                 val loggingOut = c.busy(AccountsAction.Logout, id)
-                ChangeKey(ClaudeAccountsCopy.LOG_IN, TetherIcons.LogIn, "Log in ${card.title}", ClaudeAccountsTags.login(id), enabled = can && login == null) { c.startLogin(account) }
-                ChangeKey(if (loggingOut) ClaudeAccountsCopy.LOGGING_OUT else ClaudeAccountsCopy.LOG_OUT, TetherIcons.LogOut, "Sign out ${card.title}", ClaudeAccountsTags.logout(id), enabled = can && !loggingOut) {
+                ChangeKey(ClaudeAccountsCopy.LOG_IN, TetherIcons.LogIn, tr("Log in {title}", "title" to card.title), ClaudeAccountsTags.login(id), enabled = can && login == null) { c.startLogin(account) }
+                ChangeKey(if (loggingOut) ClaudeAccountsCopy.LOGGING_OUT else ClaudeAccountsCopy.LOG_OUT, TetherIcons.LogOut, tr("Sign out {title}", "title" to card.title), ClaudeAccountsTags.logout(id), enabled = can && !loggingOut) {
                     c.toggleConfirmLogout(id)
                 }
             }
@@ -734,7 +735,7 @@ private fun AccountCard(
             login?.let { LoginRows(card, it, c, narrow, opener) }
             if (account.checkable) YearTokenRows(account, card.title, yearTokens, narrow, opener)
             if (includeRemove && !syntheticHostDefault) {
-                CardRow(narrow = narrow, title = "Remove account", caption = AnnotatedString("Deletes the profile entry from Tether")) {
+                CardRow(narrow = narrow, title = tr("Remove account"), caption = AnnotatedString(tr("Deletes the profile entry from Tether"))) {
                     AccountRemoveControls(card, account, c, narrow)
                 }
             }
@@ -799,7 +800,7 @@ private fun AccountRemoveControls(
             label = ClaudeAccountsCopy.ALSO_DELETE,
             checked = c.deleteCredentials[id] == true,
             enabled = can,
-            description = "Also delete stored login for ${card.title}",
+            description = tr("Also delete stored login for {title}", "title" to card.title),
             tag = ClaudeAccountsTags.deleteCredentials(id),
             onChange = { c.setDeleteCredentials(id, it) },
         )
@@ -811,7 +812,7 @@ private fun AccountRemoveControls(
                 else -> ClaudeAccountsCopy.REMOVE
             },
             TetherIcons.Trash2,
-            if (armed) ClaudeAccountsCopy.confirmRemoveLabel(card.title, card.idLine) else "Remove ${card.title}",
+            if (armed) ClaudeAccountsCopy.confirmRemoveLabel(card.title, card.idLine) else tr("Remove {title}", "title" to card.title),
             ClaudeAccountsTags.remove(id),
             enabled = can && !removing,
             modifier = Modifier.heightIn(min = 48.dp),
@@ -849,7 +850,7 @@ private fun LoginRows(card: ClaudeAccountsPresentation.Card, login: LoginPanel, 
             else -> ClaudeAccountsCopy.LOGIN_STARTING
         }
         CardRow(narrow = narrow, title = ClaudeAccountsCopy.LOGIN_TITLE, caption = AnnotatedString(status), captionTag = ClaudeAccountsTags.loginStatus(id), live = true) {
-            TetherKey(onClick = { c.cancelLogin(id) }, classes = KeyClasses.ButtonSecondary, label = ClaudeAccountsCopy.CANCEL, contentDescription = "Cancel login for ${card.title}", modifier = cardKeyFill().testTag(ClaudeAccountsTags.loginCancel(id)))
+            TetherKey(onClick = { c.cancelLogin(id) }, classes = KeyClasses.ButtonSecondary, label = ClaudeAccountsCopy.CANCEL, contentDescription = tr("Cancel login for {title}", "title" to card.title), modifier = cardKeyFill().testTag(ClaudeAccountsTags.loginCancel(id)))
         }
         login.link?.let { link ->
             val caption = if (link.web) ClaudeAccountsCopy.openCaption(link.shownHost) else ClaudeAccountsCopy.OPEN_CAPTION_WEB
@@ -860,7 +861,7 @@ private fun LoginRows(card: ClaudeAccountsPresentation.Card, login: LoginPanel, 
                     label = ClaudeAccountsCopy.OPEN,
                     icon = TetherIcons.ExternalLink,
                     iconSize = 14.dp,
-                    contentDescription = "Open the sign-in link in the browser",
+                    contentDescription = tr("Open the sign-in link in the browser"),
                     modifier = cardKeyFill().testTag(ClaudeAccountsTags.loginOpen(id)),
                 )
             }
@@ -879,7 +880,7 @@ private fun LoginRows(card: ClaudeAccountsPresentation.Card, login: LoginPanel, 
                     value = code,
                     onChange = { c.editCode(id, it) },
                     placeholder = ClaudeAccountsCopy.CODE_PLACEHOLDER,
-                    description = "${card.title} authorization code",
+                    description = tr("{title} authorization code", "title" to card.title),
                     tag = ClaudeAccountsTags.code(id),
                     narrow = narrow,
                     enabled = !submitting,
@@ -918,7 +919,7 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
             label = if (open) ClaudeAccountsCopy.ALIAS_HIDE else ClaudeAccountsCopy.ALIAS_SHOW,
             icon = if (open) TetherIcons.ChevronDown else TetherIcons.ChevronRight,
             iconSize = 14.dp,
-            contentDescription = "${if (open) ClaudeAccountsCopy.ALIAS_HIDE else ClaudeAccountsCopy.ALIAS_SHOW} the terminal alias for ${card.title}",
+            contentDescription = tr("{ALIAS_SHOW} the terminal alias for {title}", "ALIAS_SHOW" to (if (open) ClaudeAccountsCopy.ALIAS_HIDE else ClaudeAccountsCopy.ALIAS_SHOW), "title" to card.title),
             modifier = cardKeyFill().testTag(ClaudeAccountsTags.alias(id)),
         )
     }
@@ -960,7 +961,7 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
                     label = if (c.aliasCopied == id) ClaudeAccountsCopy.COPIED else ClaudeAccountsCopy.COPY,
                     icon = TetherIcons.Copy,
                     iconSize = 14.dp,
-                    contentDescription = "Copy the terminal alias for ${card.title}",
+                    contentDescription = tr("Copy the terminal alias for {title}", "title" to card.title),
                     modifier = m.testTag(ClaudeAccountsTags.aliasCopy(id)),
                 )
             }
@@ -1239,7 +1240,9 @@ internal fun CardRow(
     }
 }
 
-private val SYNC_CATEGORIES = listOf("plugins" to "Plugins", "skills" to "Skills", "mcp" to "MCP servers", "hooks" to "Hooks")
+private val SYNC_CATEGORIES by perLanguage {
+    listOf("plugins" to tr("Plugins"), "skills" to tr("Skills"), "mcp" to tr("MCP servers"), "hooks" to tr("Hooks"))
+}
 
 /**
  * ClaudeAccountSyncSection (settings-dialog.tsx:1241-1376): the mode, the categories when it is
@@ -1259,7 +1262,7 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
         SettingsRow(
             kind = RowKind.Server,
             narrow = narrow,
-            text = { m -> SettingsRowText("Sync across accounts", AnnotatedString("Share plugins, skills, MCP servers, and hooks between your Claude accounts"), m) },
+            text = { m -> SettingsRowText(tr("Sync across accounts"), AnnotatedString(tr("Share plugins, skills, MCP servers, and hooks between your Claude accounts")), m) },
             control = { m ->
                 val modes = listOf(ClaudeSyncMode.All, ClaudeSyncMode.Selected, ClaudeSyncMode.None)
                 TetherSelect(
@@ -1269,7 +1272,7 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
                     enabled = editable,
                     placeholder = ClaudeAccountsPresentation.modeLabel(config.mode),
                     // The chosen value is said with the row's name (the trigger's own label is not read out).
-                    contentDescription = "Sync across accounts: ${ClaudeAccountsPresentation.modeLabel(config.mode)}",
+                    contentDescription = tr("Sync across accounts: {modeLabel}", "modeLabel" to ClaudeAccountsPresentation.modeLabel(config.mode)),
                     modifier = (if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth(0.52f) else m.maxWidthFraction(if (narrow) 0.52f else 0.50f)).testTag(ClaudeAccountsTags.SyncMode),
                 )
             },
@@ -1278,7 +1281,7 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
             SettingsRow(
                 kind = RowKind.Server,
                 narrow = narrow,
-                text = { m -> SettingsRowText("Categories", AnnotatedString("Only these are kept in sync"), m) },
+                text = { m -> SettingsRowText(tr("Categories"), AnnotatedString(tr("Only these are kept in sync")), m) },
                 control = { m ->
                     androidx.compose.foundation.layout.FlowRow(m, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         SYNC_CATEGORIES.forEach { (key, label) ->
@@ -1292,7 +1295,7 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
                                 label = label,
                                 checked = on,
                                 enabled = editable,
-                                description = "Sync $label",
+                                description = tr("Sync {label}", "label" to label),
                                 tag = ClaudeAccountsTags.syncCategory(key),
                                 onChange = { v ->
                                     // r3 (security F2): built on the config as it is at the tap, not as drawn.
@@ -1326,10 +1329,10 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
             SettingsRow(
                 kind = RowKind.Server,
                 narrow = narrow,
-                text = { m -> SettingsRowText("Primary account", AnnotatedString("Its plugins/skills/hooks/MCP servers are what the others receive"), m) },
+                text = { m -> SettingsRowText(tr("Primary account"), AnnotatedString(tr("Its plugins/skills/hooks/MCP servers are what the others receive")), m) },
                 control = { m ->
                     TetherSelect(
-                        options = listOf(TetherSelectOption("", if (primaryMissing) "Choose a primary account…" else "None", disabled = true)) +
+                        options = listOf(TetherSelectOption("", if (primaryMissing) tr("Choose a primary account…") else tr("None"), disabled = true)) +
                             capable.map { TetherSelectOption(it.id, label(it)) },
                         selectedValue = config.primaryAccountId?.takeIf { p -> capable.any { it.id == p } } ?: "",
                         onSelect = { o -> if (o.value.isNotEmpty()) c.saveSync { now -> now.copy(primaryAccountId = o.value) } },
@@ -1350,7 +1353,7 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
             narrow = narrow,
             text = { m ->
                 val summary = if (c.syncSaves > 0) ClaudeAccountsCopy.SAVING else sync.summary
-                SettingsRowText("Sync status", AnnotatedString(summary), m.semantics { liveRegion = LiveRegionMode.Polite })
+                SettingsRowText(tr("Sync status"), AnnotatedString(summary), m.semantics { liveRegion = LiveRegionMode.Polite })
             },
             control = { m ->
                 val running = c.busy(AccountsAction.SyncRun)
