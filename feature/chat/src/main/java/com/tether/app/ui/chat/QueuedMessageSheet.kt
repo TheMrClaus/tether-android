@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.helpers.QueueWait
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.QueuedMessage
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.TetherLayoutClass
@@ -65,9 +66,9 @@ internal const val QUEUE_SHEET_TEXT_TAG = "queue-sheet-text"
 internal const val QUEUE_SHEET_EDIT_TAG = "queue-sheet-edit"
 internal const val QUEUE_SHEET_WAIT_TAG = "queue-sheet-wait"
 internal const val QUEUE_SHEET_META_TAG = "queue-sheet-meta"
-internal const val QUEUE_SHEET_WITHDRAW_LABEL = "Withdraw message"
+internal val QUEUE_SHEET_WITHDRAW_LABEL: String get() = tr("Withdraw message")
 internal const val QUEUE_SHEET_REMOVE_LABEL = "Remove"
-internal const val QUEUE_SHEET_SEND_AGAIN_LABEL = "Send again"
+internal val QUEUE_SHEET_SEND_AGAIN_LABEL: String get() = tr("Send again")
 
 /** The sheet's edit buffer: [value] is what the field shows, [dirty] says the operator typed since the server text last mirrored in. */
 @Stable
@@ -239,7 +240,7 @@ private fun ColumnScope.QueuedMessageSheetBody(
                             queueRowKey(event, focusManager) { edit.revert(message.text) }
                         }
                     }
-                    .semantics { contentDescription = "Edit queued message" }
+                    .semantics { contentDescription = tr("Edit queued message") }
                     .testTag(QUEUE_SHEET_EDIT_TAG)
                     .padding(horizontal = t.css.spaceSm, vertical = t.css.spaceSm),
                 textStyle = type.body.copy(color = t.ink, fontSize = 16.sp, lineHeight = 24.sp),
