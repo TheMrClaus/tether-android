@@ -5,6 +5,7 @@ import com.tether.app.client.ConsentGuard
 import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -388,7 +389,7 @@ internal fun pickFor(
 }
 
 /** chat-view.tsx 90fbb9f :1278, the confirmation's words. */
-internal const val EXACT_CONFIRM_COPY = "Confirm the complete permission expansion shown above."
+internal val EXACT_CONFIRM_COPY: String get() = tr("Confirm the complete permission expansion shown above.")
 
 // --- Questions --------------------------------------------------------------------------------------
 
@@ -532,10 +533,10 @@ internal fun tabKeyTarget(key: TabKey, index: Int, total: Int): Int? = when {
 internal enum class TabKey { Left, Right, Home, End }
 
 internal fun unansweredMessage(labels: List<String>): String =
-    if (labels.size == 1) "Still unanswered: ${labels[0]}. Answer it, or choose Skip to leave it unanswered."
-    else "Still unanswered: ${labels.joinToString(", ")}. Answer each one, or choose Skip to leave it unanswered."
+    if (labels.size == 1) tr("Still unanswered: {labels}. Answer it, or choose Skip to leave it unanswered.", "labels" to labels[0])
+    else tr("Still unanswered: {labels}. Answer each one, or choose Skip to leave it unanswered.", "labels" to labels.joinToString(", "))
 
-internal const val SINGLE_UNANSWERED_MESSAGE = "Answer each highlighted question, or choose Skip to leave it unanswered."
+internal val SINGLE_UNANSWERED_MESSAGE: String get() = tr("Answer each highlighted question, or choose Skip to leave it unanswered.")
 
 internal fun moveAnnouncement(index: Int, total: Int, label: String, status: QuestionStatus): String {
     val suffix = when (status) { QuestionStatus.Answered -> ", answered"; QuestionStatus.Skipped -> ", skipped"; else -> "" }
@@ -545,8 +546,8 @@ internal fun moveAnnouncement(index: Int, total: Int, label: String, status: Que
 internal fun statusWords(status: QuestionStatus): String = when (status) {
     QuestionStatus.Answered -> ", answered"
     QuestionStatus.Skipped -> ", skipped"
-    QuestionStatus.NeedsAnswer -> ", needs an answer"
-    QuestionStatus.Unanswered -> ", not answered"
+    QuestionStatus.NeedsAnswer -> tr(", needs an answer")
+    QuestionStatus.Unanswered -> tr(", not answered")
 }
 
 @Immutable
@@ -617,7 +618,7 @@ internal val DENIAL_COPY: Map<String, String> = mapOf(
 /** chat-view.tsx:424-441 denialCopy. */
 internal fun denialCopy(d: DenialView): String {
     if (d.reason == "unknown" && !d.error.isNullOrEmpty()) return cut(d.error)
-    if (d.reason == "unknown" && d.reasonCode.isNullOrEmpty()) return "A permission rule or PreToolUse hook refused this call."
+    if (d.reason == "unknown" && d.reasonCode.isNullOrEmpty()) return tr("A permission rule or PreToolUse hook refused this call.")
     return DENIAL_COPY[d.reason] ?: DENIAL_COPY.getValue("unknown")
 }
 
