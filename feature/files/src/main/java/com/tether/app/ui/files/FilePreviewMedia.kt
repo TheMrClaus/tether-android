@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.media.MovingImage
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.ui.components.Spinner
@@ -71,7 +72,7 @@ internal fun ImagePreviewOf(
             PreviewPicture(image, name, size, motion)
         }
         svg != null -> SvgPreview(svg, name, noError, onSvgFailed)
-        loading -> StateBlock(null, "Opening image preview…", spinner = true)
+        loading -> StateBlock(null, tr("Opening image preview…"), spinner = true)
     }
 }
 
@@ -81,7 +82,7 @@ private fun PreviewPicture(image: ImageBitmap, name: String, size: SizeDp, motio
     MovingImage(
         image,
         motion,
-        contentDescription = "Preview of ${SafeText.line(name)}",
+        contentDescription = tr("Preview of {line}", "line" to SafeText.line(name)),
         contentScale = ContentScale.Fit,
         modifier = Modifier
             .testTag(FileBrowserTags.Image)
@@ -113,7 +114,7 @@ private fun SvgPreview(svg: ParsedSvg, name: String, noError: Boolean, onSvgFail
         if (shown != null) {
             PreviewPicture(shown, name, size)
         } else if (noError) {
-            StateBlock(null, "Opening image preview…", spinner = true)
+            StateBlock(null, tr("Opening image preview…"), spinner = true)
         }
     }
 }
@@ -139,12 +140,12 @@ internal fun VideoPreview(player: VideoPlayer, name: String) {
                 .height(box.height.dp)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, null, t.css.shadowRaised)
                 .clip(RoundedCornerShape(t.radiusMd))
-                .semantics { contentDescription = "Preview of ${SafeText.line(name)}" },
+                .semantics { contentDescription = tr("Preview of {line}", "line" to SafeText.line(name)) },
             contentAlignment = Alignment.Center,
         ) {
             if (phase !is VideoPhase.Failed && LocalVideoSurfaceEnabled.current) VideoSurface(player, box.videoWidth.dp, box.videoHeight.dp, Modifier.fillMaxSize())
             if (phase is VideoPhase.Opening) {
-                Box(Modifier.align(Alignment.Center).semantics { contentDescription = "Loading video" }) { Spinner(22.dp, t.faint) }
+                Box(Modifier.align(Alignment.Center).semantics { contentDescription = tr("Loading video") }) { Spinner(22.dp, t.faint) }
             }
         }
     }
