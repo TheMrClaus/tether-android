@@ -328,7 +328,7 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .clip(shape)
-                    .clickable(role = Role.Button, onClickLabel = "View image full size") { open = true }
+                    .clickable(role = Role.Button, onClickLabel = tr("View image full size")) { open = true }
                     .widthIn(max = w)
                     .heightIn(max = 320.dp)
                     .aspectRatio(w.value / h.value)
@@ -356,7 +356,7 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
                 remember(words, t) { buildAnnotatedString { appendMarked(words, null, t, plan = ProsePlan.of(words)) } },
                 style,
                 t.muted,
-                Modifier.clickable(role = Role.Button, onClickLabel = "Try again") { attempt++ }
+                Modifier.clickable(role = Role.Button, onClickLabel = tr("Try again")) { attempt++ }
                     .testTag("md-image-missing")
                     .semantics { contentDescription = words },
             )
