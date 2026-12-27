@@ -418,7 +418,6 @@ private fun PtTable.ptBrNet2() {
     text("This fork could not be made: {why}", "Não foi possível criar este fork: {why}")
     text("This install runs unreleased code, so it can't update from here.", "Esta instalação executa código não lançado, então não dá para atualizá-la por aqui.")
     text("This message could not be delivered and was not sent: \"{preview}\"", "Não foi possível entregar esta mensagem, e ela não foi enviada: \"{preview}\"")
-    text("This needs an owner sign-in", "Exige login de dono")
     text("This phone has no passkey for this console. Add one in Settings → Devices, or sign in another way.", "Este celular não tem chave de acesso para este console. Adicione uma em Configurações → Dispositivos ou entre de outra forma.")
     text("This preview could not be opened.", "Não foi possível abrir esta prévia.")
     text("This project's setup and teardown did not run.", "O setup e o teardown deste projeto não foram executados.")
