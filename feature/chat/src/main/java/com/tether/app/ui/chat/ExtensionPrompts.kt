@@ -157,7 +157,7 @@ internal data class AnsweredSession(val afterTurnId: String?, val view: Answered
 internal fun answeredSessionQuestions(tree: JsObj?): List<AnsweredSession> =
     (tree?.get("answeredSessionQuestions") as? JsArr).orEmpty().mapNotNull { value ->
         val entry = value as? JsObj ?: return@mapNotNull null
-        AnsweredSession(entry.text("afterTurnId"), answeredView(entry).copy(emptyText = "(empty)"))
+        AnsweredSession(entry.text("afterTurnId"), answeredView(entry).copy(answeredEmpty = true))
     }
 
 /**
@@ -260,7 +260,7 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
                 consent.lock != null && !sent -> StatusLine(consent.lock.copy, t.muted, "consent-lock")
                 blockedByOverlay && !sent -> StatusLine(OVERLAY_COPY, t.ink, "consent-overlay")
                 sent && consent.isUnconfirmed(prompt.requestId, fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
-                sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
+                sent -> StatusLine(tr("Decision sent. Waiting for the agent."), t.muted, "consent-sent")
             }
             val keys: @Composable () -> Unit = {
                 TetherKey(
@@ -385,7 +385,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                 consent.lock != null && !sent -> StatusLine(consent.lock.copy, t.ink, "consent-lock")
                 blockedByOverlay && !sent -> StatusLine(OVERLAY_COPY, t.ink, "consent-overlay")
                 sent && consent.isUnconfirmed(id, fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
-                sent -> StatusLine("Answer sent. Waiting for the agent.", t.muted, "consent-sent")
+                sent -> StatusLine(tr("Answer sent. Waiting for the agent."), t.muted, "consent-sent")
                 sel.attempted && !prompt.prompts.all(::settled) -> StatusLine(EXTENSION_UNANSWERED, t.ink, "question-validation")
             }
             Box(
