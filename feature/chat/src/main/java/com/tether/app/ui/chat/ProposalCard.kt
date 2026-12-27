@@ -78,6 +78,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.tether.app.client.ProposalLocalState
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.SpinnerRing
@@ -274,7 +275,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
     Box(
         modifier.fillMaxWidth().border(1.dp, t.line, shape).background(t.graphite, shape)
             .onGloballyPositioned { cardBounds = it.boundsInWindow() }
-            .semantics { contentDescription = "New session: $title" }
+            .semantics { contentDescription = tr("New session: {title}", "title" to title) }
             .testTag("proposal-card"),
     ) {
         Column(Modifier.fillMaxWidth()) {
@@ -307,22 +308,22 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                 )
                 when (state) {
                     ProposalState.Started -> {
-                        Text("Running in a new session.", color = t.muted, fontSize = 13.sp)
+                        Text(tr("Running in a new session."), color = t.muted, fontSize = 13.sp)
                         val id = proposal.startedSessionId
                         if (id != null) {
                             Text(
-                                "Open “${SafeText.line(proposal.startedSessionName ?: proposal.title)}” →", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline,
+                                tr("Open “{title}” →", "title" to SafeText.line(proposal.startedSessionName ?: proposal.title)), color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline,
                                 modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clickable(role = Role.Button) { actions.onOpenSession(id) }.testTag("proposal-open"),
                             )
                         }
                     }
-                    ProposalState.Here -> Text("The prompt was sent to this session.", color = t.muted, fontSize = 13.sp)
-                    ProposalState.Expired -> Text(view.closedNote ?: "This proposal can no longer be started.", color = t.muted, fontSize = 13.sp)
+                    ProposalState.Here -> Text(tr("The prompt was sent to this session."), color = t.muted, fontSize = 13.sp)
+                    ProposalState.Expired -> Text(view.closedNote ?: tr("This proposal can no longer be started."), color = t.muted, fontSize = 13.sp)
                     else -> Unit
                 }
                 if (!state.resolved && refusalText != null) {
                     Text(
-                        "Couldn’t start. $refusalText", color = t.danger, fontSize = 13.sp,
+                        tr("Couldn’t start. {refusalText}", "refusalText" to refusalText), color = t.danger, fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth().background(t.dangerWash, RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, t.dangerEdge), RoundedCornerShape(8.dp)).padding(8.dp)
                             .semantics { liveRegion = LiveRegionMode.Assertive }.testTag("proposal-error"),
                     )
@@ -358,7 +359,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
             // The X sits level with the title's first line: a 48dp hit box over the card, so it adds no height to the title row.
             Box(
                 Modifier.align(Alignment.TopEnd).offset(y = headerHeight + 8.dp + 10.dp - 24.dp).size(48.dp)
-                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = "Dismiss") { actions.onDismiss(proposal.proposalId) }.semantics { contentDescription = "Dismiss" }.testTag("proposal-dismiss"),
+                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = "Dismiss") { actions.onDismiss(proposal.proposalId) }.semantics { contentDescription = tr("Dismiss") }.testTag("proposal-dismiss"),
                 contentAlignment = Alignment.Center,
             ) { Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
         }
@@ -493,10 +494,10 @@ internal fun ProposalPreviewContent(proposal: ProposalView, onClose: () -> Unit)
         Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 Text(SafeText.line(proposal.title), color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Prompt for the new session · read only", color = t.muted, fontSize = 12.sp)
+                Text(tr("Prompt for the new session · read only"), color = t.muted, fontSize = 12.sp)
             }
             Box(
-                Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Close preview", onClick = onClose).semantics { contentDescription = "Close preview" }.testTag("proposal-preview-x"),
+                Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Close preview", onClick = onClose).semantics { contentDescription = tr("Close preview") }.testTag("proposal-preview-x"),
                 contentAlignment = Alignment.Center,
             ) { Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
         }
@@ -507,7 +508,7 @@ internal fun ProposalPreviewContent(proposal: ProposalView, onClose: () -> Unit)
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProposalButton(
-                if (copied) "Copied" else "Copy prompt", primary = false, enabled = true, tag = "proposal-copy", modifier = Modifier.weight(1f),
+                if (copied) "Copied" else tr("Copy prompt"), primary = false, enabled = true, tag = "proposal-copy", modifier = Modifier.weight(1f),
                 leading = { Icon(TetherIcons.Copy, contentDescription = null, tint = t.ink, modifier = Modifier.padding(end = 6.dp).size(14.dp)) },
             ) {
                 val cm = context.getSystemService(android.content.ClipboardManager::class.java)
