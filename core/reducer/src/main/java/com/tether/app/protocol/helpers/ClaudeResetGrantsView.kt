@@ -7,6 +7,7 @@ import com.tether.app.protocol.fold.truthy
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
@@ -116,10 +117,10 @@ object ClaudeResetGrantsView {
             tone = "paused"
             paused = true
             counted = n(left)
-            status = "${n(left)} ${if (left == 1.0) "reset" else "resets"} left · paused"
+            status = trn(form(left), "{n} reset left · paused", "{n} resets left · paused", "n" to n(left))
         } else {
             counted = n(left)
-            status = "${n(left)} ${if (left == 1.0) "reset" else "resets"} left"
+            status = trn(form(left), "{n} reset left", "{n} resets left", "n" to n(left))
         }
         if (clears.isNotEmpty()) lines.add(ResetLine(ResetLineKind.Clears, tr("Clears {clears}", "clears" to clears), windows = windowKeys(grant["clears"])))
 
@@ -133,8 +134,16 @@ object ClaudeResetGrantsView {
             val weekly = if (weeklyAt != null && weeklyAt > nowMs) durationLabel(weeklyAt - nowMs) else null
             if (walled) {
                 advisory(
-                    tr("At the limit now{exhausted}", "exhausted" to if (exhausted.isNotEmpty()) " ($exhausted)" else "") +
-                        (if (weekly != null) tr(" · weekly resets naturally in {weekly}", "weekly" to weekly) else ""),
+                    when {
+                        weekly == null && exhausted.isEmpty() -> tr("At the limit now")
+                        weekly == null -> tr("At the limit now ({windows})", "windows" to exhausted)
+                        exhausted.isEmpty() -> tr("At the limit now · weekly resets naturally in {weekly}", "weekly" to weekly)
+                        else -> tr(
+                            "At the limit now ({windows}) · weekly resets naturally in {weekly}",
+                            "windows" to exhausted,
+                            "weekly" to weekly,
+                        )
+                    },
                 )
             } else if (weekly != null) {
                 advisory(tr("Not at a limit · weekly resets naturally in {weekly} — wait unless you need it within {weekly}", "weekly" to weekly))
@@ -164,8 +173,14 @@ object ClaudeResetGrantsView {
         if (live.isEmpty()) return tr("All resets used")
         val left = live.fold(0.0) { sum, grant -> sum + jsToNumber(grant["resetsLeft"]) }
         val soonest = live.mapNotNull { it["endsAt"].finite }.sorted().firstOrNull()
-        val expires = if (soonest != null && soonest != 0.0) tr(" · expires in {duration}", "duration" to durationLabel(soonest - nowMs)) else ""
-        return "${n(left)} ${if (left == 1.0) "reset" else "resets"} left$expires"
+        if (soonest == null || soonest == 0.0) return trn(form(left), "{n} reset left", "{n} resets left", "n" to n(left))
+        return trn(
+            form(left),
+            "{n} reset left · expires in {duration}",
+            "{n} resets left · expires in {duration}",
+            "n" to n(left),
+            "duration" to durationLabel(soonest - nowMs),
+        )
     }
 
     // lib/claude-reset-grants-view.mjs:120
@@ -229,9 +244,8 @@ object ClaudeResetGrantsView {
     ): JsObj {
         val outcome = response["outcome"]
         val resetsLeft = response["resetsLeft"].finite
-        val left = if (resetsLeft != null) " ${n(resetsLeft)} ${if (resetsLeft == 1.0) "reset" else "resets"} left." else ""
+        val left = if (resetsLeft != null) trn(form(resetsLeft), " {n} reset left.", " {n} resets left.", "n" to n(resetsLeft)) else ""
         val reason = claimReasonLabel(response["reason"])
-        val because = if (reason != null) " — $reason" else ""
         val weeklyAt = response["weeklyResetsAt"].finite
         // Host-locale on the web: toLocaleString(undefined, { weekday: "short", month: "short",
         // day: "numeric", hour: "numeric", minute: "2-digit" }) → en-US "Thu, Sep 24, 9:05 AM".
@@ -250,18 +264,37 @@ object ClaudeResetGrantsView {
         return when ((outcome as? JsStr)?.value) {
             "reset" -> {
                 val cleared = claimClearsList(response["cleared"]).joinToString(", ") { (it["label"] as JsStr).value }
-                copy(true, true, tr(
-                    "Reset applied{refilled}.{weekly}{left}",
-                    "refilled" to if (cleared.isNotEmpty()) tr(" — refilled your {cleared}", "cleared" to cleared) else "",
-                    "weekly" to weekly,
-                    "left" to left,
-                ))
+                copy(
+                    true,
+                    true,
+                    if (cleared.isEmpty()) {
+                        tr("Reset applied.{weekly}{left}", "weekly" to weekly, "left" to left)
+                    } else {
+                        tr("Reset applied — refilled your {cleared}.{weekly}{left}", "cleared" to cleared, "weekly" to weekly, "left" to left)
+                    },
+                )
             }
             "already_used" -> copy(true, false, tr("Already used — nothing changed just now.{left}", "left" to left))
             "not_limited" -> copy(true, false, tr("Not applied — the account is not at a limit.{left}", "left" to left))
             "cooldown" -> copy(true, false, tr("Not applied — resets are cooling down.{retry}{left}", "retry" to retryIn(response["cooldownUntil"]), "left" to left))
-            "ineligible" -> copy(true, false, tr("Not applied — not eligible{because}.{left}", "because" to because, "left" to left))
-            "unavailable" -> copy(true, false, tr("Not applied — limit resets are unavailable right now{because}.{left}", "because" to because, "left" to left))
+            "ineligible" -> copy(
+                true,
+                false,
+                if (reason == null) {
+                    tr("Not applied — not eligible.{left}", "left" to left)
+                } else {
+                    tr("Not applied — not eligible — {reason}.{left}", "reason" to reason, "left" to left)
+                },
+            )
+            "unavailable" -> copy(
+                true,
+                false,
+                if (reason == null) {
+                    tr("Not applied — limit resets are unavailable right now.{left}", "left" to left)
+                } else {
+                    tr("Not applied — limit resets are unavailable right now — {reason}.{left}", "reason" to reason, "left" to left)
+                },
+            )
             "rate_limited" -> copy(
                 false,
                 false,
@@ -300,4 +333,7 @@ object ClaudeResetGrantsView {
     }
 
     private fun n(d: Double) = numberToString(d)
+
+    /** The plural form for a JS count: singular only for exactly 1. The text prints [n] of the count. */
+    private fun form(count: Double) = if (count == 1.0) 1 else 2
 }
