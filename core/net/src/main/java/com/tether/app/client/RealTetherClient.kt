@@ -138,12 +138,20 @@ internal enum class ConsentRefusal(val resyncs: Boolean) {
     Decided(false),
     ;
 
-    fun line(noun: String): String = when (this) {
-        Answered -> tr("That question was already answered. Your answer was not sent.")
-        NoTurn -> tr("This device has no running turn. Your {noun} was not sent.", "noun" to noun)
-        NotOpen -> tr("That request is no longer open here. Your {noun} was not sent.", "noun" to noun)
-        Drift -> tr("The request on screen is out of date. Your {noun} was not sent. Check it and try again.", "noun" to noun)
-        Decided -> tr("Your earlier {noun} was already sent. This one was not sent.", "noun" to noun)
+    /** [noun] is "decision" (an approval) or "answer" (a question). */
+    fun line(noun: String): String {
+        val decision = noun == "decision"
+        return when (this) {
+            Answered -> tr("That question was already answered. Your answer was not sent.")
+            NoTurn -> if (decision) tr("This device has no running turn. Your decision was not sent.") else tr("This device has no running turn. Your answer was not sent.")
+            NotOpen -> if (decision) tr("That request is no longer open here. Your decision was not sent.") else tr("That request is no longer open here. Your answer was not sent.")
+            Drift -> if (decision) {
+                tr("The request on screen is out of date. Your decision was not sent. Check it and try again.")
+            } else {
+                tr("The request on screen is out of date. Your answer was not sent. Check it and try again.")
+            }
+            Decided -> if (decision) tr("Your earlier decision was already sent. This one was not sent.") else tr("Your earlier answer was already sent. This one was not sent.")
+        }
     }
 }
 
@@ -1903,18 +1911,11 @@ class RealTetherClient(
             persistSetAside(write)
             val count = write.store.records.size
             if (count > 0) {
-                emitError(
-                    "$count unsent message${if (count == 1) " was" else "s were"} not sent to this server. " +
-                        "${if (count == 1) "It was" else "They were"} kept for ${displayHost(write.origin, versus = switch.target)} " +
-                        "and will only go there if you sign in to it again.",
-                )
+                emitError(setAsideNotice(count, displayHost(write.origin, versus = switch.target)))
             }
         }
         if (switch.discarded > 0) {
-            emitError(
-                "${switch.discarded} unsent message${if (switch.discarded == 1) " was" else "s were"} discarded: " +
-                    "the server ${if (switch.discarded == 1) "it was" else "they were"} written for is not known.",
-            )
+            emitError(unknownServerDiscardedNotice(switch.discarded))
         }
     }
 
@@ -2005,9 +2006,7 @@ class RealTetherClient(
     private fun unattributedMessage(records: List<PendingRecord>): String {
         val first = records.first().text
         val preview = if (first.length > 120) first.take(120) + "…" else first
-        val n = records.size
-        return "$n unsent message${if (n == 1) "" else "s"} saved by an earlier version could not be matched to a " +
-            "server and ${if (n == 1) "was" else "were"} not sent. The first was: \"$preview\""
+        return unattributedNotice(records.size, preview)
     }
 
     /**
@@ -2050,11 +2049,7 @@ class RealTetherClient(
                         val n = expiry.unsent.size
                         val first = expiry.unsent.first().text
                         val preview = if (first.length > 120) first.take(120) + "…" else first
-                        val delivered = deliverNotice(
-                            "$n unsent message${if (n == 1) "" else "s"} for ${displayHost(origin)} expired before you " +
-                                "signed in there again and ${if (n == 1) "was" else "were"} dropped. " +
-                                "The first was: \"$preview\"",
-                        )
+                        val delivered = deliverNotice(expiredNotice(n, displayHost(origin), preview))
                         if (!delivered) continue // kept until someone can be told
                     }
                     try {
@@ -2588,7 +2583,7 @@ class RealTetherClient(
             detachSocketLocked() to dropped
         }.let { (socketGone, dropped) ->
             if (dropped > 0) {
-                emitError("$dropped unsent message${if (dropped == 1) " was" else "s were"} discarded when you signed out.")
+                emitError(signOutDroppedNotice(dropped))
             }
             socketGone
         }
@@ -4726,7 +4721,7 @@ class RealTetherClient(
             pendingStore = marked
             AttachmentSendResult.Sent
         }
-        if (evicted.records.isNotEmpty()) emitError("${evicted.records.size} unsent message(s) were dropped — too many are waiting to send.")
+        if (evicted.records.isNotEmpty()) emitError(queueFullNotice(evicted.records.size))
         // ta-coik.19 (use-tether.ts 90fbb9f :648): surfaced as failed bubbles, not dropped silently.
         recordFailed(evicted)
         if (result == AttachmentSendResult.Sent || result == AttachmentSendResult.NotConnected) persistPending()
@@ -4835,7 +4830,7 @@ class RealTetherClient(
     /** The outside-the-lock half of a record: the eviction notice, the persist, one drain. */
     private fun afterRecord(evicted: GivenUp) {
         if (evicted.records.isNotEmpty()) {
-            emitError("${evicted.records.size} unsent message(s) were dropped — too many are waiting to send.")
+            emitError(queueFullNotice(evicted.records.size))
         }
         // ta-coik.19 (use-tether.ts 90fbb9f :648): surfaced as failed bubbles, not dropped silently.
         recordFailed(evicted)
@@ -5261,14 +5256,9 @@ class RealTetherClient(
         // carries the attachment count, use-tether.ts recordFailed).
         val files = first.attachments?.size ?: 0
         if (unsent.size == 1 && files > 0) {
-            val noun = if (files == 1) "1 attachment" else "$files attachments"
-            return tr("This message and its {noun} could not be delivered and were not sent: \"{preview}\"", "noun" to noun, "preview" to preview)
+            return undeliveredWithFilesNotice(files, preview)
         }
-        return if (unsent.size == 1) {
-            tr("This message could not be delivered and was not sent: \"{preview}\"", "preview" to preview)
-        } else {
-            tr("{size} messages could not be delivered. The first was: \"{preview}\"", "size" to unsent.size, "preview" to preview)
-        }
+        return undeliveredNotice(unsent.size, preview)
     }
 
     /**
@@ -6314,7 +6304,7 @@ class RealTetherClient(
             if (why.resyncs) {
                 val resyncWs = synchronized(lock) { claimFullResyncLocked(sessionId) }
                 if (resyncWs != null) sendFrameOn(resyncWs, ClientMessage.Attach(sessionId, null))
-                emitError(why.line(noun) + if (resyncWs != null) " Refreshing this session." else "")
+                emitError(why.line(noun) + if (resyncWs != null) " " + tr("Refreshing this session.") else "")
             } else {
                 emitError(why.line(noun))
             }
