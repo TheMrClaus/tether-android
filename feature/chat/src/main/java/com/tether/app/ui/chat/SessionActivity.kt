@@ -138,7 +138,7 @@ internal fun TodoBar(progress: ProgressView, sessionKey: String?) {
                     role = Role.Button
                     // ta-blf r2: the agent's words, prose-ruled for TalkBack too.
                     contentDescription = tr("{prose}, {completed} of {total} tasks complete", "prose" to SafeText.prose(summary), "completed" to progress.completed, "total" to progress.total)
-                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
                     onClick(if (expanded) tr("Collapse task list") else tr("Expand task list")) { toggle(); true }
                     testTag = "todo-bar-head"
                 }
@@ -335,7 +335,7 @@ private fun RunningCommandRow(command: BackgroundCommandView, actions: CommandAc
             Modifier
                 .weight(1f)
                 .heightIn(min = 44.dp)
-                .clickable(role = Role.Button, onClickLabel = "View live output") { actions.onOpen(command.commandId) }
+                .clickable(role = Role.Button, onClickLabel = tr("View live output")) { actions.onOpen(command.commandId) }
                 .semantics(mergeDescendants = true) { contentDescription = tr("View live output of {label}, running", "label" to label) }
                 .testTag("bg-command-open"),
             verticalAlignment = Alignment.CenterVertically,
@@ -384,11 +384,11 @@ private fun StopKey(command: BackgroundCommandView, actions: CommandActions, com
                 .clearAndSetSemantics {
                     role = Role.Button
                     contentDescription = when {
-                        lock != null -> "Stop $name, unavailable: $lock"
-                        else -> "Stop $name"
+                        lock != null -> tr("Stop {name}, unavailable: {lock}", "name" to name, "lock" to lock)
+                        else -> tr("Stop {name}", "name" to name)
                     }
                     if (!actionable) disabled()
-                    if (actionable) onClick("Stop") { stop(); true }
+                    if (actionable) onClick(tr("Stop")) { stop(); true }
                     testTag = "bg-command-stop"
                 },
             contentAlignment = Alignment.Center,
@@ -432,7 +432,7 @@ internal fun BackgroundCommandChip(command: BackgroundCommandView, onOpen: () ->
             .background(t.mineralDeep)
             .border(1.dp, t.line, shape)
             .drawBehind { drawRect(edge, size = Size(2.dp.toPx(), size.height)) }
-            .clickable(role = Role.Button, onClickLabel = "View output", onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = tr("View output"), onClick = onOpen)
             .semantics(mergeDescendants = true) { contentDescription = tr("View output of {label}, {status}", "label" to label, "status" to status) }
             .heightIn(min = 44.dp)
             .padding(start = t.css.spaceSm + 1.dp, end = t.css.spaceSm, top = 5.6.dp, bottom = 5.6.dp)
@@ -581,7 +581,7 @@ internal fun CommandOutputSurface(command: BackgroundCommandView, actions: Comma
                     Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(t.radiusSm))
-                        .clickable(role = Role.Button, onClickLabel = "Close", onClick = onClose)
+                        .clickable(role = Role.Button, onClickLabel = tr("Close"), onClick = onClose)
                         .semantics { contentDescription = tr("Close") }
                         .testTag("command-output-close"),
                     contentAlignment = Alignment.Center,
