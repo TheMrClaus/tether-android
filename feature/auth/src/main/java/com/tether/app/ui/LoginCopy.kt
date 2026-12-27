@@ -56,7 +56,7 @@ fun passkeyAddressAllowed(rawUrl: String): Boolean {
     return withScheme.toHttpUrlOrNull()?.isHttps == true
 }
 
-const val PASSKEY_NEEDS_HTTPS = com.tether.app.client.PasskeyLoginCopy.NEEDS_HTTPS
+val PASSKEY_NEEDS_HTTPS: String get() = com.tether.app.client.PasskeyLoginCopy.NEEDS_HTTPS
 
 /** r2: retro-login.tsx:213, the password line's accessible name while a passkey is ready. */
 const val RETRO_PASSWORD_WITH_PASSKEY = "Dashboard password — or press Enter alone to use a passkey"
