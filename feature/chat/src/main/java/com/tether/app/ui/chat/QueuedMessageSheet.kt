@@ -67,7 +67,7 @@ internal const val QUEUE_SHEET_EDIT_TAG = "queue-sheet-edit"
 internal const val QUEUE_SHEET_WAIT_TAG = "queue-sheet-wait"
 internal const val QUEUE_SHEET_META_TAG = "queue-sheet-meta"
 internal val QUEUE_SHEET_WITHDRAW_LABEL: String get() = tr("Withdraw message")
-internal const val QUEUE_SHEET_REMOVE_LABEL = "Remove"
+internal val QUEUE_SHEET_REMOVE_LABEL: String get() = tr("Remove")
 internal val QUEUE_SHEET_SEND_AGAIN_LABEL: String get() = tr("Send again")
 
 /** The sheet's edit buffer: [value] is what the field shows, [dirty] says the operator typed since the server text last mirrored in. */
