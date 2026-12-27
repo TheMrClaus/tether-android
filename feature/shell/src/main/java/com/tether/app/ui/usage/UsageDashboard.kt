@@ -82,6 +82,10 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.UsageAnalytics
 import com.tether.app.client.UsageDay
 import com.tether.app.client.UsageSource
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.focusRing
@@ -133,19 +137,19 @@ internal object UsageTags {
 
 /** The stable part of each card's test tag, independent of its title. */
 object UsageCardIds {
-    const val TokensPerDay = "Tokens per day"
-    const val TokensByHarness = "Tokens by harness"
-    const val SessionsByHarness = "Sessions by harness"
-    const val TurnsByHarness = "Turns by harness"
-    const val TokensByProvider = "Tokens by provider"
-    const val TokensByModel = "Tokens by model"
-    const val MostUsedAgents = "Most-used agents"
-    const val TokenComposition = "Token composition"
-    const val MostUsedTools = "Most-used tools"
-    const val TopProjects = "Top projects"
-    const val EffortMix = "Effort mix"
-    const val TopSessions = "Top sessions"
-    const val ActivityByHourUTC = "Activity by hour (UTC)"
+    val TokensPerDay: String get() = tr("Tokens per day")
+    val TokensByHarness: String get() = tr("Tokens by harness")
+    val SessionsByHarness: String get() = tr("Sessions by harness")
+    val TurnsByHarness: String get() = tr("Turns by harness")
+    val TokensByProvider: String get() = tr("Tokens by provider")
+    val TokensByModel: String get() = tr("Tokens by model")
+    val MostUsedAgents: String get() = tr("Most-used agents")
+    val TokenComposition: String get() = tr("Token composition")
+    val MostUsedTools: String get() = tr("Most-used tools")
+    val TopProjects: String get() = tr("Top projects")
+    val EffortMix: String get() = tr("Effort mix")
+    val TopSessions: String get() = tr("Top sessions")
+    val ActivityByHourUTC: String get() = tr("Activity by hour (UTC)")
 }
 
 /** The dataviz palette and ramps (usage-dashboard.module.css:11-58): light steps, dark under Studio dark. */
@@ -259,7 +263,7 @@ fun UsageDashboard(state: UsageDashboardState, onOpenConsole: () -> Unit, modifi
                     EmptyRange(layout, onOpenConsole)
                 } else if (data != null) {
                     Column(
-                        Modifier.fillMaxWidth().semantics { if (state.loading) stateDescription = "Updating" }.testTag(UsageTags.Readings),
+                        Modifier.fillMaxWidth().semantics { if (state.loading) stateDescription = tr("Updating") }.testTag(UsageTags.Readings),
                         verticalArrangement = Arrangement.spacedBy(if (layout.compact) 24.dp else 28.dp),
                     ) { Readings(data, layout, env) }
                 }
@@ -293,7 +297,7 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout, rangeInBar: 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.4.dp)) {
                 Icon(TetherIcons.ChartColumn, contentDescription = null, tint = t.violetStrong, modifier = Modifier.size(22.dp))
                 Text(
-                    "Usage analytics",
+                    tr("Usage analytics"),
                     color = t.white,
                     style = px(type.ui, 32f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
                     modifier = Modifier.semantics { heading() },
@@ -318,7 +322,7 @@ private fun CompactHeading(state: UsageDashboardState, modifier: Modifier) {
     val type = LocalTetherTypography.current
     Column(modifier.widthIn(min = 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            "Usage analytics",
+            tr("Usage analytics"),
             color = t.white,
             style = px(type.ui, 24f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
             modifier = Modifier.semantics { heading() },
@@ -352,7 +356,7 @@ private fun HeaderActions(state: UsageDashboardState, layout: UsageLayout, range
         PageKey(
             onClick = state::refreshNow,
             icon = TetherIcons.RefreshCw,
-            contentDescription = "Refresh usage",
+            contentDescription = tr("Refresh usage"),
             modifier = Modifier.testTag(UsageTags.Refresh),
         )
     }
@@ -377,7 +381,7 @@ internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (Usa
             .cssSurface(RoundedCornerShape(8.dp), t.css.bgRaised, CssBorder(1.dp, t.css.borderControl))
             .padding(1.dp)
             .padding(if (layout.compact) 1.dp else 2.dp)
-            .semantics { paneTitle = "Time range" }
+            .semantics { paneTitle = tr("Time range") }
             .testTag(UsageTags.Range),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -401,7 +405,7 @@ internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (Usa
                     .clearAndSetSemantics {
                         contentDescription = r.description
                         selected = active
-                        stateDescription = if (active) "Selected" else "Not selected"
+                        stateDescription = if (active) tr("Selected") else tr("Not selected")
                     }
                     .padding(horizontal = if (layout.compact) 10.6.dp else 12.2.dp),
                 contentAlignment = Alignment.Center,
@@ -507,7 +511,7 @@ private fun ErrorBanner(error: String, hasData: Boolean, layout: UsageLayout, on
             // The error may carry a server's words (prose rule).
             Text(com.tether.app.ui.text.proseText(text), color = t.danger, style = px(type.ui, 13f, 400, lineHeight = 1.6f), modifier = Modifier.weight(1f))
         }
-        PageKey(onClick = onTryAgain, label = "Try again", modifier = Modifier.testTag(UsageTags.TryAgain))
+        PageKey(onClick = onTryAgain, label = tr("Try again"), modifier = Modifier.testTag(UsageTags.TryAgain))
     }
 }
 
@@ -522,15 +526,15 @@ private fun EmptyRange(layout: UsageLayout, onOpenConsole: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Icon(TetherIcons.ChartColumn, contentDescription = null, tint = t.muted, modifier = Modifier.size(32.dp))
-        Text("No usage in this range", color = t.white, textAlign = TextAlign.Center, style = px(type.ui, 26f, 700, trackingEm = -0.025f), modifier = Modifier.semantics { heading() })
+        Text(tr("No usage in this range"), color = t.white, textAlign = TextAlign.Center, style = px(type.ui, 26f, 700, trackingEm = -0.025f), modifier = Modifier.semantics { heading() })
         Text(
-            "Choose a wider range, or start a session to see its activity here.",
+            tr("Choose a wider range, or start a session to see its activity here."),
             color = t.muted,
             textAlign = TextAlign.Center,
             style = px(type.ui, 14f, 400, lineHeight = 1.75f),
             modifier = Modifier.widthIn(max = 360.dp),
         )
-        PageKey(onClick = onOpenConsole, label = "Open console", trailingIcon = TetherIcons.ArrowLeft, modifier = Modifier.testTag(UsageTags.OpenConsole))
+        PageKey(onClick = onOpenConsole, label = tr("Open console"), trailingIcon = TetherIcons.ArrowLeft, modifier = Modifier.testTag(UsageTags.OpenConsole))
     }
 }
 
@@ -547,7 +551,7 @@ private fun ColumnScope.Readings(data: UsageAnalytics, layout: UsageLayout, env:
     } else DesktopReadings(data, layout, palette)
 
     Text(
-        "Generated ${UsageFormat.dateTime(data.generatedAt, env)} · Cost estimates cover known models. ${if (tt.costPartial) "Some models are unpriced." else ""}",
+        usageFootnote(UsageFormat.dateTime(data.generatedAt, env), tt.costPartial),
         color = t.muted,
         style = px(LocalTetherTypography.current.ui, 12f, 400, lineHeight = 1.7f),
         modifier = Modifier.testTag(UsageTags.Footnote),
@@ -563,40 +567,40 @@ private fun ColumnScope.DesktopReadings(data: UsageAnalytics, layout: UsageLayou
     TileBank(
         layout,
         listOf(
-            TileSpec(TetherIcons.Coins, "Total tokens", fmt(tt.tokens), sub = { SplitSub(data) }),
-            TileSpec(TetherIcons.Percent, "Cache efficiency", "${UsageFormat.js(tt.cacheEfficiencyPct)}%", subText = "cache reads ÷ all input"),
-            TileSpec(TetherIcons.Coins, "Est. cost", UsageFormat.money(tt.costUSD), subText = "known models only", badge = if (tt.costPartial) "partial" else null),
-            TileSpec(TetherIcons.Layers, "Avg / session", fmt(tt.avgTokensPerSession), subText = "${fmt(tt.subagentTokens)} via subagents"),
+            TileSpec(TetherIcons.Coins, tr("Total tokens"), fmt(tt.tokens), sub = { SplitSub(data) }),
+            TileSpec(TetherIcons.Percent, tr("Cache efficiency"), "${UsageFormat.js(tt.cacheEfficiencyPct)}%", subText = tr("cache reads ÷ all input")),
+            TileSpec(TetherIcons.Coins, tr("Est. cost"), UsageFormat.money(tt.costUSD), subText = tr("known models only"), badge = if (tt.costPartial) tr("partial") else null),
+            TileSpec(TetherIcons.Layers, tr("Avg / session"), fmt(tt.avgTokensPerSession), subText = tr("{tokens} via subagents", "tokens" to fmt(tt.subagentTokens))),
         ),
     )
     Leaders(
         layout,
         listOf(
-            TileSpec(TetherIcons.Server, "Top harness", mu.harness?.key ?: "—", subText = mu.harness?.let { "${UsageFormat.js(it.sharePct)}% of tokens" }),
-            TileSpec(TetherIcons.Cpu, "Top provider", mu.provider?.key ?: "—", subText = mu.provider?.let { "${UsageFormat.js(it.sharePct)}% of tokens" }),
-            TileSpec(TetherIcons.Bot, "Top agent", mu.agent?.key ?: "—", subText = mu.agent?.let { "${int(it.value)} runs · ${UsageFormat.js(it.sharePct)}%" }),
-            TileSpec(TetherIcons.Boxes, "Top model", mu.model?.key ?: "—", subText = mu.model?.let { "${UsageFormat.js(it.sharePct)}% of tokens" }),
+            TileSpec(TetherIcons.Server, tr("Top harness"), mu.harness?.key ?: "—", subText = mu.harness?.let { tr("{js}% of tokens", "js" to UsageFormat.js(it.sharePct)) }),
+            TileSpec(TetherIcons.Cpu, tr("Top provider"), mu.provider?.key ?: "—", subText = mu.provider?.let { tr("{js}% of tokens", "js" to UsageFormat.js(it.sharePct)) }),
+            TileSpec(TetherIcons.Bot, tr("Top agent"), mu.agent?.key ?: "—", subText = mu.agent?.let { agentRuns(it.value, it.sharePct) }),
+            TileSpec(TetherIcons.Boxes, tr("Top model"), mu.model?.key ?: "—", subText = mu.model?.let { tr("{js}% of tokens", "js" to UsageFormat.js(it.sharePct)) }),
         ),
     )
 
-    Card(UsageCardIds.TokensPerDay, "Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) { AreaChart(data.byDay, palette) }
+    Card(UsageCardIds.TokensPerDay, tr("Tokens per day"), daysStacked(data.byDay.size), layout, icon = TetherIcons.Activity) { AreaChart(data.byDay, palette) }
 
     CardGrid(layout) {
         listOf<@Composable () -> Unit>(
-            { Card(UsageCardIds.TokensByHarness, "Tokens by harness", null, layout) { BarList("Tokens by harness", data.byHarness.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
-            { Card(UsageCardIds.SessionsByHarness, "Sessions by harness", null, layout) { BarList("Sessions by harness", data.byHarness.map { it.key to it.sessions }, palette, byIndex = true, fmt = int) } },
-            { Card(UsageCardIds.TurnsByHarness, "Turns by harness", null, layout) { BarList("Turns by harness", data.byHarness.map { it.key to it.turns }, palette, byIndex = true, fmt = int) } },
-            { Card(UsageCardIds.TokensByProvider, "Tokens by provider", null, layout) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
-            { Card(UsageCardIds.TokensByModel, "Tokens by model", null, layout) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) } },
-            { Card(UsageCardIds.MostUsedAgents, "Most-used agents", "subagent runs", layout) { BarList("Most-used agents", data.byAgent.take(8).map { it.key to it.count }, palette, color = palette.s(7), fmt = int) } },
+            { Card(UsageCardIds.TokensByHarness, tr("Tokens by harness"), null, layout) { BarList("Tokens by harness", data.byHarness.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
+            { Card(UsageCardIds.SessionsByHarness, tr("Sessions by harness"), null, layout) { BarList("Sessions by harness", data.byHarness.map { it.key to it.sessions }, palette, byIndex = true, fmt = int) } },
+            { Card(UsageCardIds.TurnsByHarness, tr("Turns by harness"), null, layout) { BarList("Turns by harness", data.byHarness.map { it.key to it.turns }, palette, byIndex = true, fmt = int) } },
+            { Card(UsageCardIds.TokensByProvider, tr("Tokens by provider"), null, layout) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
+            { Card(UsageCardIds.TokensByModel, tr("Tokens by model"), null, layout) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) } },
+            { Card(UsageCardIds.MostUsedAgents, tr("Most-used agents"), tr("subagent runs"), layout) { BarList("Most-used agents", data.byAgent.take(8).map { it.key to it.count }, palette, color = palette.s(7), fmt = int) } },
         )
     }
 
-    Card(UsageCardIds.TokenComposition, "Token composition", "what the tokens were", layout) { Composition(data, palette, layout.compact) }
+    Card(UsageCardIds.TokenComposition, tr("Token composition"), tr("what the tokens were"), layout) { Composition(data, palette, layout.compact) }
 
     Card(
         UsageCardIds.ActivityByHourUTC,
-        "Activity by hour (UTC)",
+        tr("Activity by hour (UTC)"),
         null,
         layout,
         aside = { HeatLegend(palette) },
@@ -604,22 +608,31 @@ private fun ColumnScope.DesktopReadings(data: UsageAnalytics, layout: UsageLayou
 
     CardGrid(layout) {
         listOf<@Composable () -> Unit>(
-            { Card(UsageCardIds.MostUsedTools, "Most-used tools", "tool calls", layout) { BarList("Most-used tools", data.byTool.take(8).map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) } },
-            { Card(UsageCardIds.TopProjects, "Top projects", "by tokens", layout) { BarList("Top projects", data.byProject.take(8).map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) } },
+            { Card(UsageCardIds.MostUsedTools, tr("Most-used tools"), tr("tool calls"), layout) { BarList("Most-used tools", data.byTool.take(8).map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) } },
+            { Card(UsageCardIds.TopProjects, tr("Top projects"), tr("by tokens"), layout) { BarList("Top projects", data.byProject.take(8).map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) } },
             {
-                Card(UsageCardIds.EffortMix, "Effort mix", "assistant turns", layout) {
+                Card(UsageCardIds.EffortMix, tr("Effort mix"), tr("assistant turns"), layout) {
                     BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int)
                 }
             },
         )
     }
 
-    Card(UsageCardIds.TopSessions, "Top sessions", "by tokens", layout) { TopSessionsTable(data, layout) }
+    Card(UsageCardIds.TopSessions, tr("Top sessions"), tr("by tokens"), layout) { TopSessionsTable(data, layout) }
 }
 
 /** The phone tabs (usage-dashboard.tsx PHONE_TABS): one breakdown panel shows at a time. */
-internal enum class UsageTab(val key: String, val label: String) {
-    Harness("harness", "Harness"), Agents("agents", "Agents"), Heatmap("heatmap", "Heatmap"), Sessions("sessions", "Sessions"),
+internal enum class UsageTab(val key: String) {
+    Harness("harness"), Agents("agents"), Heatmap("heatmap"), Sessions("sessions"),
+    ;
+
+    val label: String
+        get() = when (this) {
+            Harness -> tr("Harness")
+            Agents -> tr("Agents")
+            Heatmap -> tr("Heatmap")
+            Sessions -> tr("Sessions")
+        }
 }
 
 /** m04 on a phone (usage-dashboard.tsx PhoneBody): the leaders line inside the tile bank, the trend card, then the tabbed breakdown. */
@@ -630,14 +643,14 @@ private fun ColumnScope.PhoneReadings(data: UsageAnalytics, layout: UsageLayout,
     TileBank(
         layout,
         listOf(
-            TileSpec(TetherIcons.Coins, "Total tokens", fmt(tt.tokens), sub = { SplitSub(data) }),
-            TileSpec(TetherIcons.Percent, "Cache efficiency", "${UsageFormat.js(tt.cacheEfficiencyPct)}%", subText = "cache reads ÷ all input", compactLabel = "Cache eff."),
-            TileSpec(TetherIcons.Coins, "Est. cost", UsageFormat.money(tt.costUSD), subText = "known models only", badge = if (tt.costPartial) "partial" else null),
-            TileSpec(TetherIcons.Layers, "Avg / session", fmt(tt.avgTokensPerSession), subText = "${fmt(tt.subagentTokens)} via subagents"),
+            TileSpec(TetherIcons.Coins, tr("Total tokens"), fmt(tt.tokens), sub = { SplitSub(data) }),
+            TileSpec(TetherIcons.Percent, tr("Cache efficiency"), "${UsageFormat.js(tt.cacheEfficiencyPct)}%", subText = tr("cache reads ÷ all input"), compactLabel = tr("Cache eff.")),
+            TileSpec(TetherIcons.Coins, tr("Est. cost"), UsageFormat.money(tt.costUSD), subText = tr("known models only"), badge = if (tt.costPartial) tr("partial") else null),
+            TileSpec(TetherIcons.Layers, tr("Avg / session"), fmt(tt.avgTokensPerSession), subText = tr("{tokens} via subagents", "tokens" to fmt(tt.subagentTokens))),
         ),
         footer = { PhoneLeaders(data) },
     )
-    Card(UsageCardIds.TokensPerDay, "Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) {
+    Card(UsageCardIds.TokensPerDay, tr("Tokens per day"), daysStacked(data.byDay.size), layout, icon = TetherIcons.Activity) {
         AreaChart(data.byDay, palette)
         Composition(data, palette, layout.compact)
     }
@@ -651,10 +664,10 @@ private fun PhoneLeaders(data: UsageAnalytics) {
     val type = LocalTetherTypography.current
     val mu = data.mostUsed
     val items = listOf(
-        Triple("Harness", mu.harness?.key, mu.harness?.let { "${UsageFormat.js(it.sharePct)}%" }),
-        Triple("Model", mu.model?.key?.removePrefix("claude-"), mu.model?.let { "${UsageFormat.js(it.sharePct)}%" }),
-        Triple("Agent", mu.agent?.key, mu.agent?.let { "(${UsageFormat.whole(it.value)})" }),
-        Triple("Provider", mu.provider?.key, mu.provider?.let { "${UsageFormat.js(it.sharePct)}%" }),
+        Triple(tr("Harness"), mu.harness?.key, mu.harness?.let { "${UsageFormat.js(it.sharePct)}%" }),
+        Triple(tr("Model"), mu.model?.key?.removePrefix("claude-"), mu.model?.let { "${UsageFormat.js(it.sharePct)}%" }),
+        Triple(tr("Agent"), mu.agent?.key, mu.agent?.let { "(${UsageFormat.whole(it.value)})" }),
+        Triple(tr("Provider"), mu.provider?.key, mu.provider?.let { "${UsageFormat.js(it.sharePct)}%" }),
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(UsageTags.Leaders), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.chunked(2).forEach { row ->
@@ -696,7 +709,7 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         FlowRow(
-            Modifier.fillMaxWidth().selectableGroup().semantics { paneTitle = "Breakdown" }.testTag(UsageTags.Tabs),
+            Modifier.fillMaxWidth().selectableGroup().semantics { paneTitle = tr("Breakdown") }.testTag(UsageTags.Tabs),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -725,30 +738,30 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
         Column(Modifier.fillMaxWidth().semantics { paneTitle = tab.label }.testTag(UsageTags.TabPanel), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             when (tab) {
                 UsageTab.Harness -> {
-                    Cell(UsageCardIds.TokensByHarness, "Tokens by harness", "tokens · sessions · turns") {
+                    Cell(UsageCardIds.TokensByHarness, tr("Tokens by harness"), tr("tokens · sessions · turns")) {
                         BarList(
                             "Tokens by harness",
                             data.byHarness.map { it.key to it.tokens },
                             palette,
                             byIndex = true,
                             fmt = fmt,
-                            texts = data.byHarness.map { "${fmt(it.tokens)} · ${int(it.sessions)} sess · ${int(it.turns)} turns" },
+                            texts = data.byHarness.map { "${fmt(it.tokens)} · ${UsageDashboardModel.sessionCount(it.sessions, short = true)} · ${UsageDashboardModel.turnCount(it.turns, short = false)}" },
                         )
                     }
-                    Cell(UsageCardIds.TokensByProvider, "Tokens by provider", null) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) }
-                    Cell(UsageCardIds.TokensByModel, "Tokens by model", null) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) }
+                    Cell(UsageCardIds.TokensByProvider, tr("Tokens by provider"), null) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) }
+                    Cell(UsageCardIds.TokensByModel, tr("Tokens by model"), null) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) }
                 }
                 UsageTab.Agents -> {
-                    Cell(UsageCardIds.MostUsedAgents, "Most-used agents", "subagent runs") { BarList("Most-used agents", data.byAgent.map { it.key to it.count }, palette, color = palette.s(7), fmt = int) }
-                    Cell(UsageCardIds.MostUsedTools, "Most-used tools", "tool calls") { BarList("Most-used tools", data.byTool.map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) }
-                    Cell(UsageCardIds.TopProjects, "Top projects", "by tokens") { BarList("Top projects", data.byProject.map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) }
-                    Cell(UsageCardIds.EffortMix, "Effort mix", "assistant turns") { BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int) }
+                    Cell(UsageCardIds.MostUsedAgents, tr("Most-used agents"), tr("subagent runs")) { BarList("Most-used agents", data.byAgent.map { it.key to it.count }, palette, color = palette.s(7), fmt = int) }
+                    Cell(UsageCardIds.MostUsedTools, tr("Most-used tools"), tr("tool calls")) { BarList("Most-used tools", data.byTool.map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) }
+                    Cell(UsageCardIds.TopProjects, tr("Top projects"), tr("by tokens")) { BarList("Top projects", data.byProject.map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) }
+                    Cell(UsageCardIds.EffortMix, tr("Effort mix"), tr("assistant turns")) { BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int) }
                 }
                 UsageTab.Heatmap -> {
-                    Cell(UsageCardIds.ActivityByHourUTC, "Activity by hour (UTC)", null, aside = { HeatLegend(palette) }) { Heatmap(data.heat, palette, layout.compact) }
+                    Cell(UsageCardIds.ActivityByHourUTC, tr("Activity by hour (UTC)"), null, aside = { HeatLegend(palette) }) { Heatmap(data.heat, palette, layout.compact) }
                 }
                 UsageTab.Sessions -> {
-                    Cell(UsageCardIds.TopSessions, "Top sessions", "by tokens") { TopSessionsTable(data, layout) }
+                    Cell(UsageCardIds.TopSessions, tr("Top sessions"), tr("by tokens")) { TopSessionsTable(data, layout) }
                 }
             }
         }
@@ -789,11 +802,11 @@ private fun SplitSub(data: UsageAnalytics) {
     val tt = data.totals
     Text(
         buildAnnotatedString {
-            append("output ")
+            append(tr("output "))
             withStyle(b) { append(UsageFormat.compact(tt.output)) }
-            append(" · cache read ")
+            append(tr(" · cache read "))
             withStyle(b) { append(UsageFormat.compact(tt.cacheRead)) }
-            append(" · cache write ")
+            append(tr(" · cache write "))
             withStyle(b) { append(UsageFormat.compact(tt.cacheCreation)) }
         },
         color = t.muted,
@@ -994,7 +1007,7 @@ private fun BarList(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     if (rows.isEmpty()) {
-        Text("No data", color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
+        Text(tr("No data"), color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
         return
     }
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
@@ -1032,11 +1045,11 @@ private fun BarList(
                     .heightIn(min = 44.dp)
                     .cssSurface(RoundedCornerShape(7.dp), t.mineral)
                     .clickable(interaction, indication = null, role = Role.Button) { expanded = !expanded }
-                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                    .semantics { stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") }
                     .testTag(UsageTags.showMore(id)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (expanded) "Show fewer" else "Show all ${rows.size}", color = t.ink, style = px(type.ui, 12f, 400))
+                Text(if (expanded) tr("Show fewer") else tr("Show all {size}", "size" to rows.size), color = t.ink, style = px(type.ui, 12f, 400))
             }
         }
     }
@@ -1077,10 +1090,10 @@ private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Bool
     val t = LocalTetherTokens.current
     val c = data.tokenComposition
     val parts = listOf(
-        Triple("Cache read", c.cacheRead, palette.s(1)),
-        Triple("Cache write", c.cacheCreation, palette.s(2)),
-        Triple("Output", c.output, palette.s(3)),
-        Triple("Input", c.input, palette.s(4)),
+        Triple(tr("Cache read"), c.cacheRead, palette.s(1)),
+        Triple(tr("Cache write"), c.cacheCreation, palette.s(2)),
+        Triple(tr("Output"), c.output, palette.s(3)),
+        Triple(tr("Input"), c.input, palette.s(4)),
     )
     val total = maxOf(1.0, parts.sumOf { it.second })
     Column(verticalArrangement = Arrangement.spacedBy(5.6.dp)) {
@@ -1093,7 +1106,7 @@ private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Bool
                 // usage-dashboard.module.css:156 `.stack` border-radius 5px + overflow hidden: the end segments clip round.
                 .clip(RoundedCornerShape(5.dp))
                 .clearAndSetSemantics {
-                    contentDescription = parts.joinToString(", ") { (k, v, _) -> "$k ${UsageFormat.compact(v)} (${String.format(java.util.Locale.US, "%.1f", v / total * 100)}%)" }
+                    contentDescription = parts.joinToString(", ") { (k, v, _) -> "$k ${UsageFormat.compact(v)} (${String.format(I18n.locale(java.util.Locale.US), "%.1f", v / total * 100)}%)" }
                 },
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -1108,7 +1121,7 @@ private fun Composition(data: UsageAnalytics, palette: VizPalette, compact: Bool
 }
 
 /** Stacking order, bottom → top (usage-dashboard.tsx:322-327): cache read at the base. */
-private val COMP_SERIES = listOf("Cache read", "Cache write", "Output", "Input")
+private val COMP_SERIES by perLanguage { listOf(tr("Cache read"), tr("Cache write"), tr("Output"), tr("Input")) }
 
 private fun UsageDay.component(i: Int): Double = when (i) {
     0 -> cacheRead
@@ -1127,7 +1140,7 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     if (points.isEmpty()) {
-        Text("No data", color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
+        Text(tr("No data"), color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
         return
     }
     val measurer = rememberTextMeasurer()
@@ -1142,8 +1155,8 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
                         .width(width)
                         .height(height)
                         .semantics {
-                            contentDescription = "Tokens per day by component"
-                            stateDescription = "${points.size} days, peak ${UsageFormat.compact(points.maxOf { it.tokens })} tokens"
+                            contentDescription = tr("Tokens per day by component")
+                            stateDescription = tr("{size} days, peak {compact} tokens", "size" to points.size, "compact" to UsageFormat.compact(points.maxOf { it.tokens }))
                         }
                         .testTag(UsageTags.Chart),
                 ) {
@@ -1184,7 +1197,7 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
     }
 }
 
-private val DOW = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private val DOW by perLanguage { listOf(tr("Sun"), tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat")) }
 
 /** `.heatLegend`: Less ▢▢▢ More. */
 @Composable
@@ -1192,9 +1205,9 @@ private fun HeatLegend(palette: VizPalette) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics { }) {
-        Text("Less", color = t.muted, style = px(type.ui, 11f, 400))
+        Text(tr("Less"), color = t.muted, style = px(type.ui, 11f, 400))
         listOf(0, 2, 5).forEach { Box(Modifier.size(10.4.dp).cssSurface(RoundedCornerShape(2.dp), palette.seq[it])) }
-        Text("More", color = t.muted, style = px(type.ui, 11f, 400))
+        Text(tr("More"), color = t.muted, style = px(type.ui, 11f, 400))
     }
 }
 
@@ -1224,7 +1237,7 @@ private fun Heatmap(heat: List<Double>, palette: VizPalette, compact: Boolean) {
             Modifier
                 .fillMaxWidth()
                 .let { if (compact) it else it.horizontalScroll(rememberScrollState()) }
-                .semantics { contentDescription = "Hourly token activity, Sunday through Saturday, UTC" }
+                .semantics { contentDescription = tr("Hourly token activity, Sunday through Saturday, UTC") }
                 .testTag(UsageTags.Heatmap),
         ) {
             Column(Modifier.width(width).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1273,7 +1286,7 @@ private fun TopSessionsTable(data: UsageAnalytics, layout: UsageLayout) {
     val cellStyle = px(type.ui, 13f, 400)
     val monoStyle = px(type.mono, 12f, 400)
     val numStyle = px(type.mono, 13f, 400).tabularNums()
-    val heads = listOf("Session", "Model", "Project", "Turns", "Output", "Cache read", "Cache write", "Tokens", "Est. cost")
+    val heads = listOf(tr("Session"), tr("Model"), tr("Project"), tr("Turns"), tr("Output"), tr("Cache read"), tr("Cache write"), tr("Tokens"), tr("Est. cost"))
     val numeric = setOf(3, 4, 5, 6, 7, 8)
     val rows = data.topSessions.map { s ->
         listOf(
@@ -1299,7 +1312,7 @@ private fun TopSessionsTable(data: UsageAnalytics, layout: UsageLayout) {
             with(density) { (maxOf(head, cells).toDp() + padH * 2).let { if (c < 3) minOf(it, maxMono + padH * 2) else it } }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Top sessions by token usage" }.testTag(UsageTags.Table)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = tr("Top sessions by token usage") }.testTag(UsageTags.Table)) {
         val natural = widths.fold(0.dp) { a, b -> a + b }
         val stretch = if (natural < maxWidth) maxWidth / natural else 1f
         val cols = widths.map { it * stretch }
@@ -1350,3 +1363,12 @@ private fun TopSessionsTable(data: UsageAnalytics, layout: UsageLayout) {
         }
     }
 }
+
+internal fun daysStacked(days: Int): String = trn(days, "{n} days · stacked by component", "{n} days · stacked by component")
+
+internal fun agentRuns(runs: Double, sharePct: Double): String =
+    trn(pluralOf(runs), "{count} runs · {share}%", "{count} runs · {share}%", "count" to UsageFormat.whole(runs), "share" to UsageFormat.js(sharePct))
+
+internal fun usageFootnote(time: String, partial: Boolean): String =
+    if (partial) tr("Generated {time} · Cost estimates cover known models. Some models are unpriced.", "time" to time)
+    else tr("Generated {time} · Cost estimates cover known models. ", "time" to time)

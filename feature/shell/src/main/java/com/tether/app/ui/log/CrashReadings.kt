@@ -2,6 +2,7 @@ package com.tether.app.ui.log
 
 import com.tether.app.crash.CrashRecord
 import com.tether.app.crash.ProcessExit
+import com.tether.app.protocol.i18n.tr
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,14 +49,14 @@ object CrashReadings {
     /** The record was written by an earlier version of the app than [appVersionCode], the one running (null: unknown, so no mark). */
     fun fromOlderVersion(crash: CrashRecord, appVersionCode: Long?): Boolean = appVersionCode != null && crash.versionCode < appVersionCode
 
-    const val OLDER_VERSION = "From an older version of the app."
+    val OLDER_VERSION: String get() = tr("From an older version of the app.")
 
     fun android(crash: CrashRecord): String = "${crash.androidRelease} (API ${crash.androidSdk})"
 
     /** `SimpleName: message`; the simple name alone with no message; `Unknown exception` with no class name. */
     fun summary(exceptionClass: String, message: String?): String {
         val simple = exceptionClass.trim().substringAfterLast('.')
-        if (simple.isEmpty()) return "Unknown exception"
+        if (simple.isEmpty()) return tr("Unknown exception")
         return if (message.isNullOrBlank()) simple else "$simple: $message"
     }
 
@@ -136,7 +137,31 @@ object CrashReadings {
         18 to Triple("Killed for an anomaly", "REASON_ANOMALY", ExitTone.Warn),
     )
 
-    fun reasonLabel(reason: Int): String = Reasons[reason]?.first ?: "Reason $reason"
+    /** The drawn label. The copied report takes [reportReason] instead: it stays English. */
+    fun reasonLabel(reason: Int): String = when (reason) {
+        0 -> tr("Unknown reason")
+        1 -> tr("Exited itself")
+        2 -> tr("Killed by signal")
+        3 -> tr("Low memory")
+        4 -> tr("Crash")
+        5 -> tr("Native crash")
+        6 -> tr("Not responding (ANR)")
+        7 -> tr("Startup failure")
+        8 -> tr("Permission changed")
+        9 -> tr("Excessive resource use")
+        10 -> tr("Stopped by user request")
+        11 -> tr("Stopped from task manager")
+        12 -> tr("A dependency died")
+        13 -> tr("Other system reason")
+        14 -> tr("Killed while frozen")
+        15 -> tr("Package state changed")
+        16 -> tr("App updated")
+        17 -> tr("Over memory limit")
+        18 -> tr("Killed for an anomaly")
+        else -> tr("Reason {reason}", "reason" to reason)
+    }
+
+    private fun reportReason(reason: Int): String = Reasons[reason]?.first ?: "Reason $reason"
 
     fun reasonConstant(reason: Int): String = Reasons[reason]?.second ?: "REASON_$reason"
 
@@ -146,9 +171,17 @@ object CrashReadings {
     private const val REASON_SIGNALED = 2
 
     /** `IMPORTANCE_VISIBLE` (200) and more important is "in foreground". */
-    private fun place(exit: ProcessExit): String = if (exit.importance <= 200) "in foreground" else "in background"
+    private fun place(exit: ProcessExit): String = if (exit.importance <= 200) tr("in foreground") else tr("in background")
 
     private fun status(exit: ProcessExit): String? = when (exit.reason) {
+        REASON_EXIT_SELF -> tr("exit code {status}", "status" to exit.status)
+        REASON_SIGNALED -> tr("signal {status}", "status" to exit.status)
+        else -> null
+    }
+
+    private fun reportPlace(exit: ProcessExit): String = if (exit.importance <= 200) "in foreground" else "in background"
+
+    private fun reportStatus(exit: ProcessExit): String? = when (exit.reason) {
         REASON_EXIT_SELF -> "exit code ${exit.status}"
         REASON_SIGNALED -> "signal ${exit.status}"
         else -> null
@@ -163,7 +196,7 @@ object CrashReadings {
 
     /**
      * What Copy puts on the clipboard: plain text, blocks separated by one empty line, no trailing
-     * newline. Times are ISO-8601 with offset in [zone]; the stack is verbatim.
+     * newline. English in every language: whoever fixes the app reads it. Times are ISO-8601 with offset in [zone]; the stack is verbatim.
      */
     fun copyText(crash: CrashRecord?, exits: List<ProcessExit>, zone: ZoneId): String {
         val blocks = ArrayList<String>()
@@ -188,11 +221,11 @@ object CrashReadings {
 
     private fun exitLine(exit: ProcessExit, zone: ZoneId): String {
         val parts = listOfNotNull(
-            "${place(exit)} (importance ${exit.importance})",
-            status(exit),
+            "${reportPlace(exit)} (importance ${exit.importance})",
+            reportStatus(exit),
             "pid ${exit.pid}",
             oneLine(exit.description).takeIf { it.isNotEmpty() },
         )
-        return "${iso(exit.timeMs, zone)}  ${reasonLabel(exit.reason)} (${reasonConstant(exit.reason)}) · ${parts.joinToString(" · ")}"
+        return "${iso(exit.timeMs, zone)}  ${reportReason(exit.reason)} (${reasonConstant(exit.reason)}) · ${parts.joinToString(" · ")}"
     }
 }

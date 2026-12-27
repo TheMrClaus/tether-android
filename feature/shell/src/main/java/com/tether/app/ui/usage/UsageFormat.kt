@@ -3,12 +3,16 @@ package com.tether.app.ui.usage
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.tr
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** The plural form to take for a JS number: its own value when it is a small whole number, else the "other" form. */
+internal fun pluralOf(value: Double): Int = if (value % 1.0 == 0.0 && value >= 0 && value <= Int.MAX_VALUE) value.toInt() else 2
 
 /**
  * T9.2: the clock, locale and zone the Usage surfaces read. Production reads the device's; tests
@@ -64,7 +68,7 @@ object UsageFormat {
     fun weekdayDateTime(ms: Double, env: UsageEnv): String = pattern("EEE, MMM d, h:mm a", ms, env)
 
     private fun pattern(p: String, ms: Double, env: UsageEnv): String =
-        if (!ms.isFinite()) "Invalid Date" else DateTimeFormatter.ofPattern(p, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
+        if (!ms.isFinite()) tr("Invalid Date") else DateTimeFormatter.ofPattern(p, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
 
     private fun safe(n: Double) = if (n.isFinite()) n else 0.0
 

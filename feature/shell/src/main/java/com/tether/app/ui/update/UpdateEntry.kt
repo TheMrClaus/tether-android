@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.tether.app.client.ServerUpdateState
 import com.tether.app.client.UpdatePhases
 import com.tether.app.client.UpdateView
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 
@@ -50,24 +51,32 @@ data class TopbarUpdate(
                 else -> Tone.Pending
             }
             val name = when (view) {
-                is UpdateView.Running -> "Update running: ${UpdatePhases.label(view.index)}, step ${view.index + 1} of ${view.count}. Show progress"
-                is UpdateView.Done -> "Updated to ${view.version ?: "the new version"}. Reload to finish"
-                is UpdateView.Failed -> "Update failed. Show details"
-                else -> state.doc?.latestVersion?.let { "Update available: $it. Show what's changed" } ?: "Update available. Show what's changed"
+                is UpdateView.Running -> tr("Update running: {label}, step {index} of {count}. Show progress", "label" to UpdatePhases.label(view.index), "index" to (view.index + 1), "count" to view.count)
+                is UpdateView.Done -> view.version?.let { tr("Updated to {version}. Reload to finish", "version" to it) } ?: tr("Updated to the new version. Reload to finish")
+                is UpdateView.Failed -> tr("Update failed. Show details")
+                else -> state.doc?.latestVersion?.let { tr("Update available: {value}. Show what's changed", "value" to it) } ?: tr("Update available. Show what's changed")
             }
             val note = when (view) {
-                is UpdateView.Running -> "update running"
-                is UpdateView.Done -> "updated, reload to finish"
-                is UpdateView.Failed -> "update failed"
-                else -> "update available"
+                is UpdateView.Running -> tr("update running")
+                is UpdateView.Done -> tr("updated, reload to finish")
+                is UpdateView.Failed -> tr("update failed")
+                else -> tr("update available")
+            }
+            // Each hint is its own text: a translation need not be its note with a capital.
+            val hint = when (view) {
+                is UpdateView.Idle -> tr("Version details")
+                is UpdateView.Running -> tr("Update running")
+                is UpdateView.Done -> tr("Updated, reload to finish")
+                is UpdateView.Failed -> tr("Update failed")
+                else -> tr("Update available")
             }
             val pct = if (view is UpdateView.Running) maxOf(8, Math.round(view.index.toFloat() / view.count * 100)) else 0
             return TopbarUpdate(
                 version = version,
                 visible = visible,
                 tone = tone,
-                hint = if (visible) note.replaceFirstChar { it.uppercase() } else "Version details",
-                label = if (visible) "Tether $version. $name" else "Tether $version. Version details",
+                hint = hint,
+                label = if (visible) "Tether $version. $name" else tr("Tether {version}. Version details", "version" to version),
                 menuNote = note,
                 ringPct = pct,
             )

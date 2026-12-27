@@ -1,6 +1,7 @@
 package com.tether.app.ui.log
 
 import com.tether.app.crash.ProcessExit
+import com.tether.app.protocol.i18n.I18n
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -198,6 +199,19 @@ class CrashReadingsTest {
             append("2025-12-30T18:42:17.000Z  Low memory (REASON_LOW_MEMORY) · in background (importance 400) · pid 20211")
         }
         assertEquals(expected, CrashReadings.copyText(crash, LogFixtures.exits, zone))
+    }
+
+    /** W127: the report is read by whoever fixes the app, so a translated screen still copies English. */
+    @Test
+    fun copyTextStaysEnglishUnderPortuguese() {
+        val english = CrashReadings.copyText(crash, LogFixtures.exits, zone)
+        I18n.use("pt-BR", {
+            listOf("Last crash", "Recent exits", "Crash", "in foreground", "in background").forEach { text(it, "pt $it") }
+            text("Low memory", "pt Low memory")
+        }) {
+            assertEquals("pt Low memory", CrashReadings.reasonLabel(3))
+            assertEquals(english, CrashReadings.copyText(crash, LogFixtures.exits, zone))
+        }
     }
 
     @Test
