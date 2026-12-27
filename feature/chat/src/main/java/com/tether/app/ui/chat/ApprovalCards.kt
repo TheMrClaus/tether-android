@@ -153,13 +153,20 @@ enum class ConsentLock(val copy: String) {
      * fail-closed default of a screen with no session ([ConsentActions.Unavailable]). ta-coik.57: there
      * is no "catching up" lock at all: the web locks nothing while a session is catching up.
      */
-    Offline("Connect to answer. This is a saved copy."),
+    Offline,
 
     /** `session.readOnly`: an imported replay Tether does not drive (the session controls and Stop keys; ta-coik.26: never the cards). */
-    ReadOnly("Read-only: Tether isn’t driving this conversation, so it can’t answer here."),
+    ReadOnly,
 
     /** `session.handedOffTo`: the work continues in another session (ta-coik.26: never the cards). */
-    HandedOff("This session was handed off. Answer in the session it continued in."),
+    HandedOff;
+
+    val copy: String
+        get() = when (this) {
+            Offline -> tr("Connect to answer. This is a saved copy.")
+            ReadOnly -> tr("Read-only: Tether isn’t driving this conversation, so it can’t answer here.")
+            HandedOff -> tr("This session was handed off. Answer in the session it continued in.")
+        }
 }
 
 /**
@@ -595,7 +602,8 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
             }
             Text(
                 buildAnnotatedString {
-                    append("The agent wants to run ")
+                    val sentence = tr("The agent wants to run {tool}.")
+                    append(sentence.substringBefore("{tool}"))
                     // ta-28i: the tool's name is code (every bidi / invisible code point a token).
                     val tokens = tokenStyle(t)
                     withStyle(SpanStyle(fontFamily = type.mono, background = t.tintMd)) {
@@ -603,7 +611,7 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
                         appendSafe(displayName(view.name), SafeText.Rule.Line, tokens)
                         append(" ")
                     }
-                    append(".")
+                    append(sentence.substringAfter("{tool}", ""))
                 },
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)),
                 color = t.ink,
@@ -613,8 +621,8 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
             view.reason?.let { ContextLine(null, displayText(it)) }
             // The directory is shown whole like the web's (no server length limit): escaped, then drawn in pieces
             // of at most GRANT_CHUNK_CHARS so a huge one stays composable; one piece is the line it always was.
-            view.cwd?.let { cwd -> ContextLine("Working directory", displayPathChunks(cwd)) }
-            view.network?.let { ContextLine("Network", displayText(it)) }
+            view.cwd?.let { cwd -> ContextLine(tr("Working directory"), displayPathChunks(cwd)) }
+            view.network?.let { ContextLine(tr("Network"), displayText(it)) }
             if (view.input != null) {
                 Column(Modifier.fillMaxWidth()) { ToolInputView(view.name, view.input) }
             }
@@ -644,17 +652,17 @@ private fun ApprovalEntry(c: ApprovalController, segment: ApprovalSegment, modif
                     enabled = !c.frozen && c.view.allowsSubset,
                     onChange = { c.toggle(read = true, path = e.path) },
                     tag = "grant-read",
-                    name = grantRowName("Read", e.path),
+                    name = grantRowName(tr("Read"), e.path),
                     onBlocked = c.blocked,
-                ) { GrantPathText("Read", e.text) }
+                ) { GrantPathText(tr("Read"), e.text) }
                 else -> GrantCheckbox(
                     checked = c.ticked(read = false, path = e.path),
                     enabled = !c.frozen && c.view.allowsSubset,
                     onChange = { c.toggle(read = false, path = e.path) },
                     tag = "grant-write",
-                    name = grantRowName("Write", e.path),
+                    name = grantRowName(tr("Write"), e.path),
                     onBlocked = c.blocked,
-                ) { GrantPathText("Write", e.text) }
+                ) { GrantPathText(tr("Write"), e.text) }
             }
         }
     }
@@ -684,7 +692,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             enabled = !c.frozen && view.allowsSubset,
                             onChange = { c.toggleNetwork() },
                             tag = "grant-network",
-                            name = "Network access",
+                            name = tr("Network access"),
                             onBlocked = c.blocked,
                         ) {
                             Text(tr("Network access"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)), color = t.muted)
@@ -715,7 +723,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                 lock != null && !sent -> StatusLine(lock.copy, t.muted, "consent-lock")
                 c.local.overlayBlocked && !sent -> StatusLine(OVERLAY_COPY, t.ink, "consent-overlay")
                 sent && c.consent.isUnconfirmed(id, c.fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
-                sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
+                sent -> StatusLine(tr("Decision sent. Waiting for the agent."), t.muted, "consent-sent")
             }
 
             // decision-gate.css:38-44: phone keys are 48dp, each starts at its FULL label width, the row wraps when they do not fit
@@ -1227,7 +1235,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
     fun undoSkip() {
         if (!armed || question == null || !onThisPage() || !isDrawn()) return
         update { applyUndoSkip(it, slotOf(question)) }
-        announce("${labels[pageIndex]} answer restored.")
+        announce(tr("{label} answer restored.", "label" to labels[pageIndex]))
         wishFocus(FocusKind.Option)
     }
 
@@ -1422,7 +1430,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                         unavailable != null -> Box(Modifier.fillMaxWidth()) { StatusLine(unavailable, t.ink, "consent-lock") }
                         overlayBlocked && !sent -> Box(Modifier.fillMaxWidth()) { StatusLine(OVERLAY_COPY, t.ink, "consent-overlay") }
                         sent && consent.isUnconfirmed(id, fp) -> Box(Modifier.fillMaxWidth()) { StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed") }
-                        sent -> Box(Modifier.fillMaxWidth()) { StatusLine("Answer sent. Waiting for the agent.", t.muted, "consent-sent") }
+                        sent -> Box(Modifier.fillMaxWidth()) { StatusLine(tr("Answer sent. Waiting for the agent."), t.muted, "consent-sent") }
                         submitAttempted && !allAnswered -> Box(Modifier.fillMaxWidth().padding(vertical = pMargin(0.78f))) {
                             val open = labels.filterIndexed { i, _ -> !slotSettled(sel, slotOfPage[i]) }
                             StatusLine(if (tabbed) unansweredMessage(open) else SINGLE_UNANSWERED_MESSAGE, t.ink, "question-validation")
@@ -1760,7 +1768,7 @@ internal fun PermissionDenialCard(denial: DenialView, target: DenialTarget?, run
                     denial.subagent && run != null -> Row(
                         Modifier
                             .heightIn(min = TetherDimens.touchTargetDp)
-                            .clickable(role = Role.Button, onClickLabel = "Open “${SafeText.code(run.title)}”") { if (run.toolId.isNotEmpty()) consent.onFocusCall(run.runId, run.toolId) else consent.onOpenRun(run.runId) }
+                            .clickable(role = Role.Button, onClickLabel = tr("Open “{title}”", "title" to SafeText.code(run.title))) { if (run.toolId.isNotEmpty()) consent.onFocusCall(run.runId, run.toolId) else consent.onOpenRun(run.runId) }
                             .testTag("denial-origin-link"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.8.dp),
