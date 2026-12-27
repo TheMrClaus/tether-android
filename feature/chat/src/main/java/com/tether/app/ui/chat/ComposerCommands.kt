@@ -50,6 +50,7 @@ import com.tether.app.client.RunCommandResult
 import com.tether.app.client.SelectControl
 import com.tether.app.protocol.DelegateMention
 import com.tether.app.protocol.SessionCommandOption
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.ProviderTile
@@ -100,22 +101,22 @@ internal fun runRefusalCopy(result: RunCommandResult): String? = when (result) {
     RunCommandResult.Sent, RunCommandResult.NotConnected -> null
     // ta-coik.24: NotLive means only "drawn for another server" (RealTetherClient runCommand).
     RunCommandResult.NotLive -> OTHER_SERVER_NOT_SENT
-    RunCommandResult.Locked -> "This session can’t run commands from here."
-    RunCommandResult.NotOffered -> "Command mode isn’t offered for this session — the command was not run."
-    RunCommandResult.Invalid -> "The command is empty or over the 16 KiB limit — it was not run."
-    RunCommandResult.Busy -> "Wait for the current turn to finish, or use “Send to background”."
+    RunCommandResult.Locked -> tr("This session can’t run commands from here.")
+    RunCommandResult.NotOffered -> tr("Command mode isn’t offered for this session — the command was not run.")
+    RunCommandResult.Invalid -> tr("The command is empty or over the 16 KiB limit — it was not run.")
+    RunCommandResult.Busy -> tr("Wait for the current turn to finish, or use “Send to background”.")
 }
 
 internal fun backgroundRefusalCopy(result: BackgroundCommandResult): String? = when (result) {
     BackgroundCommandResult.Sent, BackgroundCommandResult.NotConnected -> null
     // ta-coik.24: NotLive means only "drawn for another server" (RealTetherClient backgroundCommand).
     BackgroundCommandResult.NotLive -> OTHER_SERVER_NOT_SENT
-    BackgroundCommandResult.Locked -> "This session can’t be changed from here."
-    BackgroundCommandResult.NotRunning -> "That command already finished — nothing was moved to the background."
+    BackgroundCommandResult.Locked -> tr("This session can’t be changed from here.")
+    BackgroundCommandResult.NotRunning -> tr("That command already finished — nothing was moved to the background.")
 }
 
 /** T7.3 r2: a command over the server's limit (protocol-validate.mjs LIMITS.COMMAND_BYTES) says so. */
-internal const val COMMAND_TOO_LONG_COPY = "That command is over the 16 KiB limit — shorten it to run it."
+internal val COMMAND_TOO_LONG_COPY: String get() = tr("That command is over the 16 KiB limit — shorten it to run it.")
 
 /**
  * T7.3 r2: the palette offers a command only when its name is already clean (what the menu draws
@@ -126,7 +127,7 @@ internal fun offerableCommand(command: SessionCommandOption): Boolean =
     command.name.isNotEmpty() && LabelText.label(command.name) == command.name && command.name.none { it.isWhitespace() }
 
 /** chat-view.tsx:3841. */
-internal const val COMMAND_MODE_FLAG = "Command mode — runs in the session directory; the agent watches and comments on the output."
+internal val COMMAND_MODE_FLAG: String get() = tr("Command mode — runs in the session directory; the agent watches and comments on the output.")
 
 internal const val COMMAND_FLAG_TAG = "composer-command-flag"
 internal const val RUN_KEY_TAG = "composer-run-command"
@@ -184,14 +185,14 @@ fun SlashCommandMenu(
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.keySide), t.css.shadowMenuUp)
             .padding(1.dp)
             .verticalScroll(rememberScrollState())
-            .semantics { contentDescription = "Slash commands" }
+            .semantics { contentDescription = tr("Slash commands") }
             .testTag("composer-slash-menu"),
     ) {
         matches.forEachIndexed { index, command ->
             val name = LabelText.label(command.name).ifEmpty { LabelText.visibleValue(command.name) }
             val hint = LabelText.label(command.argumentHint)
             val description = LabelText.hint(command.description)
-            val tag = if (command.supported) "Tether" else "terminal only"
+            val tag = if (command.supported) "Tether" else tr("terminal only")
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -292,7 +293,7 @@ internal fun MentionMenu(
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.keySide), t.css.shadowMenuUp)
             .padding(1.dp)
             .verticalScroll(rememberScrollState())
-            .semantics { contentDescription = "Mention a session or an agent" }
+            .semantics { contentDescription = tr("Mention a session or an agent") }
             .testTag(MENTION_MENU_TAG),
     ) {
         if (agents.isNotEmpty()) MentionSectionLabel("Agents")
@@ -340,9 +341,9 @@ private fun modelName(entry: ProviderCatalogEntry): String? {
 
 /** chat-view.tsx:3892-3898: the agent's status line, in words. */
 internal fun agentStatus(entry: ProviderCatalogEntry): String = when (entry.status) {
-    "loading" -> "loading models…"
-    "error" -> "model list unavailable"
-    else -> modelName(entry) ?: if (entry.models.isNotEmpty()) "${entry.models.size} models" else "default model"
+    "loading" -> tr("loading models…")
+    "error" -> tr("model list unavailable")
+    else -> modelName(entry) ?: if (entry.models.isNotEmpty()) "${entry.models.size} models" else tr("default model")
 }
 
 /**
@@ -370,7 +371,7 @@ internal fun DelegateBar(
             .fillMaxWidth()
             .cssSurface(RoundedCornerShape(t.radiusMd), t.mineralDeep, CssBorder(1.dp, t.lineStrong))
             .padding(horizontal = t.css.spaceSm, vertical = t.css.spaceXs)
-            .semantics { contentDescription = "Delegating to an agent" }
+            .semantics { contentDescription = tr("Delegating to an agent") }
             .testTag(DELEGATE_BAR_TAG),
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         verticalArrangement = Arrangement.Center,
@@ -401,7 +402,7 @@ internal fun DelegateBar(
                     Modifier
                         .size(36.dp)
                         .clickable(role = Role.Button, onClickLabel = "Remove", onClick = onRemove)
-                        .semantics { contentDescription = "Remove the delegate mention" }
+                        .semantics { contentDescription = tr("Remove the delegate mention") }
                         .testTag("delegate-remove"),
                     contentAlignment = Alignment.Center,
                 ) {
