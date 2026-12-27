@@ -13,6 +13,7 @@ import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.ModelPicker
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.protocol.model.SessionView
@@ -311,7 +312,7 @@ data class ModelUsageRow(val identity: Seg, val contributors: List<Seg>, val pro
 @Immutable
 data class TokensBand(val rows: List<LedgerRow>, val perModel: List<ModelUsageRow>) {
     /** The disclosure's count: "2 models". */
-    val perModelCount: String get() = "${perModel.size} ${if (perModel.size == 1) "model" else "models"}"
+    val perModelCount: String get() = inspectorModelCount(perModel.size)
 }
 
 /** inspector.tsx:285-348: the Sub-agent band, scoped to ONE run. */
@@ -361,7 +362,7 @@ data class RepositorySection(
      */
     val canDraft: Boolean = false,
 ) {
-    val changesCount: String get() = "$changedFiles ${if (changedFiles == 1) "file" else "files"}"
+    val changesCount: String get() = inspectorFileCount(changedFiles)
 }
 
 /**
@@ -580,8 +581,8 @@ internal fun mcpProblem(state: SessionView?): String? {
         }
     }
     return listOfNotNull(
-        if (failed > 0) "$failed failed" else null,
-        if (needsAuth > 0) "$needsAuth ${if (needsAuth == 1) "needs" else "need"} sign-in" else null,
+        if (failed > 0) inspectorFailed(failed) else null,
+        if (needsAuth > 0) inspectorNeedSignIn(needsAuth) else null,
     ).joinToString(", ").ifEmpty { null }
 }
 
@@ -781,10 +782,10 @@ internal fun subagentsBand(
     // inspector.tsx:452-460: "N stopped" counts the runs the roster summary reads as stopped (a stopped / killed task).
     val stopped = summary.stopped
     val aside = listOfNotNull(
-        "${summary.total + unmatched.size} total",
-        if (summary.running + unmatched.size > 0) "${summary.running + unmatched.size} running" else null,
-        if (stopped > 0) "$stopped stopped" else null,
-        if (summary.errored > 0) "${summary.errored} failed" else null,
+        inspectorTotal(summary.total + unmatched.size),
+        if (summary.running + unmatched.size > 0) inspectorRunning(summary.running + unmatched.size) else null,
+        if (stopped > 0) inspectorStopped(stopped) else null,
+        if (summary.errored > 0) inspectorFailed(summary.errored) else null,
     ).joinToString(" · ")
     val ordered = com.tether.app.protocol.helpers.BackgroundWork.orderBandRuns(runs) { it.status == com.tether.app.ui.chat.RUN_RUNNING }
     val rows = ordered.map { run ->
@@ -935,14 +936,14 @@ internal fun limits(session: AgentSession, env: ReadingEnv): LimitsSection {
     val resetGrants = grants?.let { summary ->
         val headline = runCatching { ClaudeResetGrantsView.resetGrantsHeadline(jsOf(summary), env.nowMs) }.getOrNull() ?: return@let null
         val atLimit = (summary as JsonObject).flag("atLimit")
-        headline to "${if (atLimit) tr("At the limit now") else tr("Not at a limit")} · use a reset from Usage"
+        headline to resetGrantsNote(atLimit)
     }
     val credits = if (session.provider == "codex") metrics?.codexResetCredits as? JsonObject else null
     val available = credits?.number("availableCount")?.takeIf { it > 0 }
     return LimitsSection(
         gauges = gauges,
         resetGrants = resetGrants,
-        bankedResets = available?.let { "${numberToString(it)} available" },
+        bankedResets = available?.let { inspectorAvailable(it) },
         noReading = gauges.isEmpty() && grants == null && available == null,
     )
 }
@@ -1010,7 +1011,7 @@ internal fun services(
         null
     }
     return ServicesSection(
-        count = if (scripts.isEmpty()) tr("none declared") else "${scripts.size} declared",
+        count = if (scripts.isEmpty()) tr("none declared") else inspectorDeclared(scripts.size),
         setup = setup,
         skipped = skipped,
         configWarnings = warnings.map(::prose),
@@ -1083,7 +1084,7 @@ internal fun inventoryNames(names: List<String>, limit: Int = 8): Line {
         out.add(code(name))
     }
     val remaining = names.size - minOf(names.size, limit)
-    if (remaining > 0) out.add(app(", +$remaining more"))
+    if (remaining > 0) out.add(app(inspectorMoreNames(remaining)))
     return out
 }
 
@@ -1156,7 +1157,7 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             val caps = (obj?.get("cliCapabilities") as? JsArr)?.mapNotNull { strOf(it) }.orEmpty()
             val note = if (caps.isNotEmpty()) {
                 val line = ArrayList<Seg>()
-                line.add(app("${caps.size} protocol ${if (caps.size == 1) "capability" else "capabilities"}: "))
+                line.add(app(protocolCapabilities(caps.size)))
                 caps.take(LabelText.MAX_ITEMS).forEachIndexed { i, cap ->
                     if (i > 0) line.add(app(", "))
                     line.add(code(cap))
@@ -1175,7 +1176,7 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             add(
                 SpecRow(
                     tr("Inventory"),
-                    listOf(app("$commandCount commands · $toolCount tools")),
+                    listOf(app(inventoryCounts(commandCount, toolCount))),
                     names = listOf(
                         listOf(app(tr("Commands: "))) + inventoryNames(commands.map { "/$it" }) + app(tr(" · Tether support is decided separately")),
                         listOf(app(tr("Tools: "))) + inventoryNames(tools),
@@ -1198,3 +1199,38 @@ internal fun acpCapabilities(providers: List<ProviderInfo>): List<Pair<String, B
         tr("Model / mode pickers") to c.modelSelection,
     )
 }
+
+// ---- Counted and merged texts
+
+internal fun inspectorModelCount(n: Int): String = trn(n, "{n} model", "{n} models")
+
+internal fun inspectorFileCount(n: Int): String = trn(n, "{n} file", "{n} files")
+
+internal fun inspectorFailed(n: Int): String = trn(n, "{n} failed", "{n} failed")
+
+internal fun inspectorNeedSignIn(n: Int): String = trn(n, "{n} needs sign-in", "{n} need sign-in")
+
+internal fun inspectorTotal(n: Int): String = trn(n, "{n} total", "{n} total")
+
+internal fun inspectorRunning(n: Int): String = trn(n, "{n} running", "{n} running")
+
+internal fun inspectorStopped(n: Int): String = trn(n, "{n} stopped", "{n} stopped")
+
+internal fun inspectorDeclared(n: Int): String = trn(n, "{n} declared", "{n} declared")
+
+/** [count] is the server's number; it is drawn as the web prints it. */
+internal fun inspectorAvailable(count: Double): String =
+    trn(if (count == 1.0) 1 else 2, "{count} available", "{count} available", "count" to numberToString(count))
+
+internal fun inspectorMoreNames(n: Int): String = trn(n, ", +{n} more", ", +{n} more")
+
+internal fun protocolCapabilities(n: Int): String = trn(n, "{n} protocol capability: ", "{n} protocol capabilities: ")
+
+internal fun inventoryCounts(commands: Int, tools: Int): String = tr(
+    "{commands} · {tools}",
+    "commands" to trn(commands, "{n} commands", "{n} commands"),
+    "tools" to trn(tools, "{n} tools", "{n} tools"),
+)
+
+internal fun resetGrantsNote(atLimit: Boolean): String =
+    if (atLimit) tr("At the limit now · use a reset from Usage") else tr("Not at a limit · use a reset from Usage")

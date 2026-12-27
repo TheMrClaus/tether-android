@@ -53,4 +53,26 @@ class InspectorPluralTest {
         each(listOf("0 files", "1 file", "2 files", "1500 files")) { committedFileCount(it) }
         each(listOf("Show 0 more", "Show 1 more", "Show 2 more", "Show 1500 more")) { showMoreRuns(it) }
     }
+
+    private fun counted(one: String, other: String = one, text: (Int) -> String) =
+        each(listOf(other, one, other, other).zip(listOf(0, 1, 2, 1500)) { form, n -> form.replace("#", "$n") }, text)
+
+    @Test
+    fun modelCounts() {
+        counted("# model", "# models") { inspectorModelCount(it) }
+        counted("# file", "# files") { inspectorFileCount(it) }
+        counted("# failed") { inspectorFailed(it) }
+        counted("# needs sign-in", "# need sign-in") { inspectorNeedSignIn(it) }
+        counted("# total") { inspectorTotal(it) }
+        counted("# running") { inspectorRunning(it) }
+        counted("# stopped") { inspectorStopped(it) }
+        counted("# declared") { inspectorDeclared(it) }
+        counted("# available") { inspectorAvailable(it.toDouble()) }
+        counted(", +# more") { inspectorMoreNames(it) }
+        counted("# protocol capability: ", "# protocol capabilities: ") { protocolCapabilities(it) }
+        counted("# commands · 3 tools") { inventoryCounts(it, 3) }
+        counted("3 commands · # tools") { inventoryCounts(3, it) }
+        assertEquals("At the limit now · use a reset from Usage", resetGrantsNote(true))
+        assertEquals("Not at a limit · use a reset from Usage", resetGrantsNote(false))
+    }
 }
