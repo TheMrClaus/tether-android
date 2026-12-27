@@ -141,7 +141,7 @@ internal fun SideChatPrefix(label: String, open: Boolean, onToggle: () -> Unit, 
             .heightIn(min = 32.dp)
             .cssSurface(RoundedCornerShape(t.css.rMd), border = CssBorder(1.dp, t.line))
             .clickable(role = Role.Button, onClick = onToggle)
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
             .padding(horizontal = 10.dp)
             .testTag(SIDE_CHAT_PREFIX_TAG),
         verticalAlignment = Alignment.CenterVertically,
