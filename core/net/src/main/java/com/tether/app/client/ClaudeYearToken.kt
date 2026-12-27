@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -44,9 +45,9 @@ object ClaudeYearTokenText {
     }
 
     fun inUse(credential: ClaudeCredential?): String? = when (credential) {
-        ClaudeCredential.YearToken -> "In use now: the one-year token. Sign in again to use the normal sign-in."
-        ClaudeCredential.Login -> "In use now: the normal sign-in."
-        ClaudeCredential.None -> "In use now: nothing. Sign in again."
+        ClaudeCredential.YearToken -> tr("In use now: the one-year token. Sign in again to use the normal sign-in.")
+        ClaudeCredential.Login -> tr("In use now: the normal sign-in.")
+        ClaudeCredential.None -> tr("In use now: nothing. Sign in again.")
         null -> null
     }
 }
