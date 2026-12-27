@@ -78,7 +78,7 @@ enum class GitSection(val side: String?) {
             Conflicted -> tr("Conflicted")
             Staged -> tr("Staged")
             Unstaged -> tr("Not staged")
-            Untracked -> tr("Untracked")
+            Untracked -> tr("Untracked", ctx = "section")
         }
 }
 

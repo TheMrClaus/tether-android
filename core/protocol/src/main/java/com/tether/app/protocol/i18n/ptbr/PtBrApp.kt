@@ -14,7 +14,7 @@ internal fun PtTable.ptBrApp() {
     text("Local network access is off", "Acesso à rede local desativado")
     text("No server configured.", "Nenhum servidor configurado.")
     text("Not registered yet.", "Ainda não registrado.")
-    text("Not signed in.", "Você não entrou.")
+    text("Not signed in.", "Você não fez login.")
     text("Open Tether's settings to allow local network access", "Abrir as configurações do Tether para permitir o acesso à rede local")
     text("Push config unreachable.", "Não foi possível acessar a configuração de push.")
     text("Push register request failed.", "A solicitação de registro push falhou.")

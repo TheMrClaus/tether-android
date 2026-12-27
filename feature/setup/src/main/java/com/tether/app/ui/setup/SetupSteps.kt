@@ -664,7 +664,7 @@ internal fun StepReview(model: SetupWizardModel, state: com.tether.app.client.Se
                             val det = model.detected[engine]
                             val located = (model.locators[engine] ?: "").trim()
                             val source = when {
-                                model.useBundled -> tr("bundled")
+                                model.useBundled -> tr("bundled", ctx = "harness")
                                 det?.found == true -> if (det.source == "bundled") tr("v{version} · bundled", "version" to (det.version ?: "?")) else tr("v{version} · detected", "version" to (det.version ?: "?"))
                                 located.isNotEmpty() -> tr("located manually")
                                 else -> "—"

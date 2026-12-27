@@ -34,7 +34,7 @@ enum class StatusTab(val key: String, val statuses: List<String>?) {
     val label: String get() = when (this) {
         Active -> tr("Active")
         Waiting -> tr("Waiting")
-        Running -> tr("Running")
+        Running -> tr("Running", ctx = "state")
         Attention -> tr("Needs attention")
         Ready -> tr("Ready")
     }
@@ -88,7 +88,7 @@ object OverviewPresentation {
 
     /** overview-card.tsx:20 cardStatus. */
     fun cardStatus(card: OverviewCard): CardStatus = when (card.status) {
-        "running" -> CardStatus(tr("Running"), CardTone.Running, StatusGlyph.Running)
+        "running" -> CardStatus(tr("Running", ctx = "state"), CardTone.Running, StatusGlyph.Running)
         "waiting" -> CardStatus(tr("Waiting for you"), CardTone.Waiting, StatusGlyph.Waiting, card.attention?.label)
         "attention" -> {
             val meta = attention(card.attention?.kind)

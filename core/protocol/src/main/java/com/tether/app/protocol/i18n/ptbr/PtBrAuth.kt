@@ -63,7 +63,7 @@ internal fun PtTable.ptBrAuth() {
     text("This phone already has a passkey for this console.", "Este celular já tem uma chave de acesso para este console.")
     text("This phone could not create a passkey for this console, so Tether will not offer it again here. You can still add one in Settings.", "Este celular não conseguiu criar uma chave de acesso para este console, então o Tether não vai oferecê-la de novo aqui. Você ainda pode adicionar uma em Configurações.")
     text("This server does not support device pairing.", "Este servidor não aceita pareamento de dispositivos.")
-    text("This server has not been set up yet. Open its setup to configure it.", "Este servidor ainda não passou pela configuração inicial. Abra-a no servidor para configurá-lo.")
+    text("This server has not been set up yet. Open its setup to configure it.", "Este servidor ainda não passou pela configuração inicial. Abra-a para configurar o servidor.")
     text("This server is older than the app. Update the server, then connect.", "Este servidor é mais antigo que o app. Atualize o servidor e depois conecte.")
     text("This server needs a newer version of the app. Update Tether, then connect.", "Este servidor precisa de uma versão mais nova do app. Atualize o Tether e depois conecte.")
     text("Those credentials are not correct.", "Essas credenciais não estão corretas.")
