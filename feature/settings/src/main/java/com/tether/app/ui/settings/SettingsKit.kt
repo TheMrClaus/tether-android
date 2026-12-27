@@ -551,13 +551,14 @@ internal object SignInChoiceTags {
 internal fun SignInChoiceRows(
     count: Int,
     modifier: Modifier = Modifier,
+    contentDescription: String = "Sign-in screen",
     row: @Composable (index: Int) -> SignInChoiceSpec,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(8.dp)
     val requesters = remember(count) { List(count) { androidx.compose.ui.focus.FocusRequester() } }
-    Column(modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Sign-in screen" }) {
+    Column(modifier.fillMaxWidth().selectableGroup().semantics { this.contentDescription = contentDescription }) {
         repeat(count) { i ->
             val spec = row(i)
             val source = remember { MutableInteractionSource() }
@@ -590,7 +591,7 @@ internal fun SignInChoiceRows(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(spec.label, color = if (spec.selected) t.white else t.ink, style = settingsText(type.ui, 14f, 650, lineHeight = 1.5f))
-                    Text(spec.hint, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
+                    if (spec.hint.isNotEmpty()) Text(spec.hint, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
                 }
                 Icon(
                     TetherIcons.Check,

@@ -64,7 +64,7 @@ object I18n {
     }
 
     /** The first tag that is English or Portuguese wins; anything else, or unlisted, is English. */
-    internal fun pick(tags: String, listed: List<String>): String {
+    fun pick(tags: String, listed: List<String>): String {
         val first = tags.split(',')
             .map { it.trim().substringBefore('-').substringBefore('_').lowercase(Locale.ROOT) }
             .firstOrNull { it == "en" || it == "pt" }

@@ -4,6 +4,7 @@ import com.tether.app.client.Credential
 import com.tether.app.client.LOGOUT_CALL_TIMEOUT_MS
 import com.tether.app.client.SettingsStore
 import com.tether.app.protocol.TetherJson
+import com.tether.app.protocol.i18n.I18n
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.SerializationException
@@ -149,6 +150,7 @@ open class PushRegistrar(
                 put("attachedSessions", toJsonArray(attached))
                 put("pinnedSessions", toJsonArray(pinned))
                 put("syncHints", syncHints)
+                put("locale", I18n.current)
             }.toString()
             val response = send(
                 base = base,
@@ -192,6 +194,7 @@ open class PushRegistrar(
                 put("attachedSessions", toJsonArray(attached))
                 put("pinnedSessions", toJsonArray(pinned))
                 put("syncHints", syncHints)
+                put("locale", I18n.current)
             }.toString()
             val response = send(
                 base = base,

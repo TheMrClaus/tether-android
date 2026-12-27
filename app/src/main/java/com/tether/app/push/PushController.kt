@@ -6,6 +6,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.tether.app.client.Credential
 import com.tether.app.client.SettingsStore
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.ui.prefs.UiPrefs
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -199,6 +200,12 @@ class PushController(
             val controller = instance ?: return
             controller.scope.launch { controller.guarded { controller.coordinator.onTokenRotated() } }
         }
+
+        /** The app's language changed: the registration's `locale` follows. */
+        fun handleLanguageChanged() {
+            val controller = instance ?: return
+            controller.scope.launch { controller.guarded { controller.coordinator.onLanguageChanged() } }
+        }
     }
 }
 
@@ -267,6 +274,11 @@ internal class PushSyncCoordinator(
 
     suspend fun onTokenRotated() = mutex.withLock {
         needsFullSync = true
+        latest?.let { reconcile(it) }
+    }
+
+    /** The key holds the language, so a change sends one update (a POST if nothing is synced yet). */
+    suspend fun onLanguageChanged() = mutex.withLock {
         latest?.let { reconcile(it) }
     }
 
@@ -347,7 +359,7 @@ internal class PushSyncCoordinator(
             status.value = PushRegistrationStatus.Idle
             return
         }
-        val key = "${request.scope.wire}|${request.attached.sorted()}|${request.pinned.sorted()}|${request.syncHints}"
+        val key = "${request.scope.wire}|${request.attached.sorted()}|${request.pinned.sorted()}|${request.syncHints}|${I18n.current}"
         if (key == lastSyncKey && !needsFullSync) return
         if (needsFullSync) status.value = PushRegistrationStatus.Registering
         val result = try {

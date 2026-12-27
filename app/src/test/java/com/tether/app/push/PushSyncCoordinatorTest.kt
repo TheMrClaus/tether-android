@@ -2,6 +2,7 @@ package com.tether.app.push
 
 import com.tether.app.client.Credential
 import com.tether.app.client.InMemorySettings
+import com.tether.app.protocol.i18n.I18n
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -63,6 +64,25 @@ class PushSyncCoordinatorTest {
         val registrar = RecordingRegistrar()
         PushSyncCoordinator(registrar).onRequest(request())
         assertEquals(listOf("POST attached [s1] [] syncHints=true"), registrar.calls)
+    }
+
+    @Test
+    fun aLanguageChangeUpdatesTheRowOnce() = runBlocking {
+        val registrar = RecordingRegistrar()
+        val coordinator = PushSyncCoordinator(registrar)
+        coordinator.onRequest(request())
+        coordinator.onLanguageChanged()
+        assertEquals("same language: nothing sent", 1, registrar.calls.size)
+        I18n.use(I18n.PT_BR) {
+            runBlocking {
+                coordinator.onLanguageChanged()
+                coordinator.onLanguageChanged()
+            }
+        }
+        assertEquals(
+            listOf("POST attached [s1] [] syncHints=true", "PATCH attached [s1] [] syncHints=true"),
+            registrar.calls,
+        )
     }
 
     @Test

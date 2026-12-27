@@ -35,6 +35,7 @@ object SettingsPanelTags {
     fun themeMode(mode: ThemeMode) = "settings-theme-${mode.id}"
     fun loginVariant(id: String) = "settings-login-$id"
     const val LiquidGlass = "settings-liquid-glass"
+    fun language(choice: LanguageChoice) = "settings-language-${choice.name}"
 }
 
 /**
@@ -342,6 +343,7 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
                 modifier = Modifier.testTag(SettingsPanelTags.LiquidGlass),
             )
         }
+        LanguageSection(narrow)
         SettingsSection(
             "Sign-in screen",
             AnnotatedString("How the console greets you before you sign in. Default is Studio's welcome sign-in on every new device; the choice is remembered on this one."),

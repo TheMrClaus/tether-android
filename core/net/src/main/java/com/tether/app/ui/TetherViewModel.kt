@@ -1,5 +1,6 @@
 package com.tether.app.ui
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.helpers.SessionListHome
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
@@ -1355,6 +1356,20 @@ class TetherViewModel(
             _globalSearchForm.value = GlobalSearchForm()
             _findRequest.value = null
         }
+    }
+
+    private var shownLanguage = I18n.current
+
+    /**
+     * The UI calls this each time it is composed anew (a language change recreates the activity and
+     * this model survives). Transient banners hold text made in the previous language: they close.
+     */
+    fun onLanguageChanged() {
+        if (shownLanguage == I18n.current) return
+        shownLanguage = I18n.current
+        dismissToast()
+        dismissLogoutNotice()
+        draftComposer.clearError()
     }
 
     fun dismissLogoutNotice() {

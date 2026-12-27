@@ -72,6 +72,8 @@ fun UiRoot(client: TetherClient, launchIntent: Intent? = null) {
         factory = remember(client) { TetherViewModelFactory(client, DataStoreDraftStore(context)) },
     )
 
+    LaunchedEffect(vm) { vm.onLanguageChanged() }
+
     val configured by client.configured.collectAsStateWithLifecycle()
     val settingsLoaded by client.storedSettingsLoaded.collectAsStateWithLifecycle()
     val connection by client.connection.collectAsStateWithLifecycle()
