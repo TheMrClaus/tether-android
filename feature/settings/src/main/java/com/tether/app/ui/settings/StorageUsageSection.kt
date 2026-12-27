@@ -33,6 +33,7 @@ import com.tether.app.client.SecurityResult
 import com.tether.app.client.StorageReport
 import com.tether.app.client.StorageRoot
 import com.tether.app.client.StorageText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -44,21 +45,21 @@ import kotlinx.coroutines.launch
 
 /** Words of the report (components/storage-usage-section.tsx, settings-dialog.tsx:3054-3058). */
 object StorageCopy {
-    const val CAPTION = "Directories for state files and workspaces, and how much disk they and the harness account folders use. Read-only."
-    const val DISK_USE = "Disk use"
-    const val MEASURING_NOTE = "Measuring the state folder and the account folders…"
-    const val FAILED = "Could not measure the storage."
-    const val REFRESH = "Refresh"
-    const val MEASURING = "Measuring…"
-    const val OWN = "Tether’s own files"
-    const val HARNESS = "Harness folders"
-    const val NONE_FOUND = "None found."
-    const val RECLAIM = "Could be reclaimed (estimate)"
-    const val RECLAIM_NOTE = "Picture trash is already included in Tether’s own files above."
-    const val RETENTION = "Transcript retention"
-    const val RETENTION_OVERRIDE = " · a project’s own settings may override it"
-    const val RETENTION_UNKNOWN = "Unknown: Tether cannot read this harness’s retention."
-    const val STALE = "Stale"
+    val CAPTION: String get() = tr("Directories for state files and workspaces, and how much disk they and the harness account folders use. Read-only.")
+    val DISK_USE: String get() = tr("Disk use")
+    val MEASURING_NOTE: String get() = tr("Measuring the state folder and the account folders…")
+    val FAILED: String get() = tr("Could not measure the storage.")
+    val REFRESH: String get() = tr("Refresh")
+    val MEASURING: String get() = tr("Measuring…")
+    val OWN: String get() = tr("Tether’s own files")
+    val HARNESS: String get() = tr("Harness folders")
+    val NONE_FOUND: String get() = tr("None found.")
+    val RECLAIM: String get() = tr("Could be reclaimed (estimate)")
+    val RECLAIM_NOTE: String get() = tr("Picture trash is already included in Tether’s own files above.")
+    val RETENTION: String get() = tr("Transcript retention")
+    val RETENTION_OVERRIDE: String get() = tr(" · a project’s own settings may override it")
+    val RETENTION_UNKNOWN: String get() = tr("Unknown: Tether cannot read this harness’s retention.")
+    val STALE: String get() = tr("Stale")
 }
 
 object StorageTags {
@@ -69,10 +70,10 @@ object StorageTags {
     fun group(id: String) = "storage-group:$id"
 
     // The groups' ids, independent of their titles.
-    const val GroupOwn = "Tether’s own files"
-    const val GroupHarness = "Harness folders"
-    const val GroupReclaim = "Could be reclaimed (estimate)"
-    const val GroupRetention = "Transcript retention"
+    val GroupOwn: String get() = tr("Tether’s own files")
+    val GroupHarness: String get() = tr("Harness folders")
+    val GroupReclaim: String get() = tr("Could be reclaimed (estimate)")
+    val GroupRetention: String get() = tr("Transcript retention")
 }
 
 /** The state of the report on screen: [load] runs on every entry to the page; a minute tick re-evaluates "stale". */
@@ -239,7 +240,7 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
                         append("Measured ")
                     }
                     append(measuredAt(report.computedAt))
-                    append(if (stale) ". Refresh to measure again." else ".")
+                    append(if (stale) tr(". Refresh to measure again.") else ".")
                     append(" A file reachable twice is counted once.")
                     if (error.isNotEmpty()) append(" $error")
                 },
@@ -268,15 +269,15 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
             kind = RowKind.Server,
             narrow = narrow,
             text = { m ->
-                StorageRowText("Picture trash", listOf(plain("${StorageText.bytes(report.pictureTrashBytes)} in ${StorageText.files(report.pictureTrashFiles)} · purged automatically")), m)
+                StorageRowText(tr("Picture trash"), listOf(plain("${StorageText.bytes(report.pictureTrashBytes)} in ${StorageText.files(report.pictureTrashFiles)} · purged automatically")), m)
             },
         )
         val hostText = when {
-            report.hostCodeUnavailable != null -> "Not estimated: ${StorageText.unavailable(report.hostCodeUnavailable!!)}"
-            report.hostCodeDirs == 0L && report.hostCodeBytes == 0L -> "Nothing to remove"
-            else -> "${StorageText.bytes(report.hostCodeBytes)} in ${StorageText.folders(report.hostCodeDirs)} · removed at the next start"
+            report.hostCodeUnavailable != null -> tr("Not estimated: {unavailable}", "unavailable" to StorageText.unavailable(report.hostCodeUnavailable!!))
+            report.hostCodeDirs == 0L && report.hostCodeBytes == 0L -> tr("Nothing to remove")
+            else -> tr("{bytes} in {folders} · removed at the next start", "bytes" to StorageText.bytes(report.hostCodeBytes), "folders" to StorageText.folders(report.hostCodeDirs))
         }
-        SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText("Old frozen host code", listOf(plain(hostText)), m) })
+        SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(tr("Old frozen host code"), listOf(plain(hostText)), m) })
         StorageGroup(StorageTags.GroupRetention, StorageCopy.RETENTION)
         report.retention.forEach { row ->
             SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(row.label, listOf(plain(StorageText.retention(row) + StorageCopy.RETENTION_OVERRIDE)), m) })
