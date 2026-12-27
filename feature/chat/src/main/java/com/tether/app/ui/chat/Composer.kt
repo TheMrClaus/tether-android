@@ -1690,7 +1690,7 @@ private fun RowScope.ComposerActions(
                     .then(guard)
                     .testTag(tag),
                 contentPadding = padding,
-                contentDescription = if (commandLock == null) description else "$description, unavailable: $commandLock",
+                contentDescription = if (commandLock == null) description else tr("{description}, unavailable: {lock}", "description" to description, "lock" to commandLock),
             )
         }
     }
@@ -1786,7 +1786,7 @@ private fun RowScope.ComposerActions(
                     .then(if (stopKeyFocus != null) Modifier.focusRequester(stopKeyFocus) else Modifier)
                     .testTag(INTERRUPT_KEY_TAG),
                 contentPadding = padding,
-                contentDescription = (interruptDescription ?: tr("Stop the current turn")).let { if (interruptLock == null) it else "$it, unavailable: $interruptLock" },
+                contentDescription = (interruptDescription ?: tr("Stop the current turn")).let { if (interruptLock == null) it else tr("{description}, unavailable: {lock}", "description" to it, "lock" to interruptLock) },
             )
         }
     } else if (commandMode) {
@@ -1931,7 +1931,7 @@ fun TurnActivity(
                 val metrics = buildList {
                     runSeconds?.let { add(elapsedLabel(it)) }
                     runTokens?.let { add(tokenLabel(it)) }
-                    session.metrics?.effort?.let { add("$it effort") }
+                    session.metrics?.effort?.let { add(tr("{effort} effort", "effort" to it)) }
                 }
                 Text(
                     metrics.joinToString(" · "),
