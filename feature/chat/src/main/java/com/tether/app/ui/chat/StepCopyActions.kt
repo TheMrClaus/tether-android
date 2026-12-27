@@ -32,17 +32,18 @@ internal fun copyActionsFor(raw: JsObj, view: StepRowView, richCodex: Boolean, r
         StepKind.Shell -> StepCopyAction(
             "Copy command", "command",
             if (codexName == "command_execution") commandView(raw).command else field(input, "command", "CommandLine"),
+            "Copied command",
         )
         StepKind.Read, StepKind.Edit, StepKind.Write, StepKind.ImageGen ->
             if (codexName == "file_change") {
-                StepCopyAction("Copy diff", "diff", fileChangeView(raw).changes.map { it.diff }.filter { it.isNotEmpty() }.joinToString("\n"))
+                StepCopyAction("Copy diff", "diff", fileChangeView(raw).changes.map { it.diff }.filter { it.isNotEmpty() }.joinToString("\n"), "Copied diff")
             } else {
-                StepCopyAction("Copy path", "path", field(input, "file_path", "filePath", "path", "notebook_path", "savedPath", "Path").ifEmpty { view.title })
+                StepCopyAction("Copy path", "path", field(input, "file_path", "filePath", "path", "notebook_path", "savedPath", "Path").ifEmpty { view.title }, "Copied path")
             }
         StepKind.Search, StepKind.List ->
-            StepCopyAction("Copy pattern", "pattern", field(input, "pattern").ifEmpty { field(input, "path") }.ifEmpty { view.title })
-        StepKind.Fetch -> StepCopyAction("Copy URL", "URL", field(input, "url"))
-        StepKind.WebSearch -> StepCopyAction("Copy query", "query", field(input, "query"))
+            StepCopyAction("Copy pattern", "pattern", field(input, "pattern").ifEmpty { field(input, "path") }.ifEmpty { view.title }, "Copied pattern")
+        StepKind.Fetch -> StepCopyAction("Copy URL", "URL", field(input, "url"), "Copied URL")
+        StepKind.WebSearch -> StepCopyAction("Copy query", "query", field(input, "query"), "Copied query")
         StepKind.Subagent -> StepCopyAction(
             "Copy prompt", "prompt",
             when {
@@ -50,10 +51,11 @@ internal fun copyActionsFor(raw: JsObj, view: StepRowView, richCodex: Boolean, r
                 opencodeSubagent -> taskView(raw).prompt ?: field(input, "prompt")
                 else -> field(input, "prompt", "Prompt")
             },
+            "Copied prompt",
         )
-        StepKind.Thinking -> StepCopyAction("Copy text", "text", (raw["text"] as? JsStr)?.value.orEmpty())
+        StepKind.Thinking -> StepCopyAction("Copy text", "text", (raw["text"] as? JsStr)?.value.orEmpty(), "Copied text")
         // mcp, todos, generic
-        else -> StepCopyAction("Copy input", "input", if (input.isNullish()) "" else summarize(input, 1_000_000))
+        else -> StepCopyAction("Copy input", "input", if (input.isNullish()) "" else summarize(input, 1_000_000), "Copied input")
     }
     if (primary.text.isNotEmpty()) actions += primary
     if (view.kind != StepKind.Thinking) {
@@ -63,7 +65,7 @@ internal fun copyActionsFor(raw: JsObj, view: StepRowView, richCodex: Boolean, r
             opencodeSubagent && view.kind == StepKind.Subagent -> taskView(raw).output
             else -> remainingToolText(raw["output"])
         }
-        if (output.isNotEmpty()) actions += StepCopyAction("Copy output", "output", output)
+        if (output.isNotEmpty()) actions += StepCopyAction("Copy output", "output", output, "Copied output")
     }
     return actions
 }
