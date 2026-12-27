@@ -959,7 +959,7 @@ internal fun QueueInterruptButton(
     tag: String = QUEUE_INTERRUPT_TAG,
     /** The Stop panel's commit reuses this recipe under its own words (AW.3.2): `Stop`, named by its label. */
     label: String = QUEUE_INTERRUPT_LABEL,
-    description: String = "Interrupt and send — stops the current turn, then sends this message",
+    description: String = tr("Interrupt and send — stops the current turn, then sends this message"),
     focusRequester: FocusRequester? = null,
     /** globals.css:7579 `.chat-cost-actions .chat-queue-interrupt` (the Stop panel's keys): padding-inline --space-md, 0.78rem (ta-qem2). */
     panelKey: Boolean = false,
