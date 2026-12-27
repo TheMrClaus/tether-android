@@ -42,4 +42,30 @@ class ServerSentencesTest {
             text,
         )
     }
+
+    @Test fun providerCounts() {
+        assertEquals(listOf("0 of 9 detected", "1 of 9 detected", "2 of 9 detected", "1500 of 9 detected"), counts.map { detectedCount(it, 9) })
+        assertEquals(listOf("0 accounts", "1 account", "2 accounts", "1500 accounts"), counts.map(::accountCount))
+        assertEquals(listOf("0 models", "1 models", "2 models", "1500 models"), counts.map(::modelsSummary))
+        assertEquals(listOf("0 models", "1 model", "2 models", "1500 models"), counts.map(::modelCount))
+        assertEquals(
+            counts.map { "$it available · Refreshes automatically every 6 hours and after updates" },
+            counts.map(::modelsAvailable),
+        )
+    }
+
+    @Test fun providerSentences() {
+        assertEquals("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours.", providersIntro(null))
+        assertEquals("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh 2h ago.", providersIntro("2h ago"))
+        assertEquals("Update Codex", quickActionName(true, false, "Codex"))
+        assertEquals("Update Codex", quickActionName(true, true, "Codex"))
+        assertEquals("Installing… Codex", quickActionName(false, true, "Codex"))
+        assertEquals("Install Codex", quickActionName(false, false, "Codex"))
+        fun question(remove: Boolean) = AnnotatedString.Builder().apply {
+            appendAccountQuestion(remove, { append("Work") }, { append("Codex") }, { append("/h/w") })
+        }.toAnnotatedString().text
+        assertEquals("Remove Work (Codex), folder /h/w? Its stored login is deleted.", question(true))
+        assertEquals("Sign out of Work (Codex), folder /h/w?", question(false))
+        assertEquals("at example.com", AnnotatedString.Builder().apply { appendLinkHost { append("example.com") } }.toAnnotatedString().text)
+    }
 }

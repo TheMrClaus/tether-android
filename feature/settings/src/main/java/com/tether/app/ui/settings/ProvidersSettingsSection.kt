@@ -3,6 +3,7 @@
 package com.tether.app.ui.settings
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.windowWidthDp
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
@@ -149,6 +150,55 @@ private fun formatRelativeAge(ts: Long, now: Long): String {
     return tr("{days}d ago", "days" to (hrs / 24L))
 }
 
+internal fun providersIntro(lastRefreshAge: String?): String =
+    if (lastRefreshAge == null) {
+        tr("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours.")
+    } else {
+        tr("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "age" to lastRefreshAge)
+    }
+
+internal fun detectedCount(installed: Int, total: Int): String =
+    trn(installed, "{n} of {total} detected", "{n} of {total} detected", "total" to total)
+
+internal fun accountCount(n: Int): String = trn(n, "{n} account", "{n} accounts")
+
+/** The list row's model count: English reads "models" for one too (as before). */
+internal fun modelsSummary(n: Int): String = trn(n, "{n} models", "{n} models")
+
+internal fun modelCount(n: Int): String = trn(n, "{n} model", "{n} models")
+
+internal fun modelsAvailable(n: Int): String = trn(
+    n,
+    "{n} available · Refreshes automatically every 6 hours and after updates",
+    "{n} available · Refreshes automatically every 6 hours and after updates",
+)
+
+/** The accessible name of a row's Install / Update key. */
+internal fun quickActionName(installed: Boolean, running: Boolean, provider: String): String = when {
+    installed -> tr("Update {provider}", "provider" to provider)
+    running -> tr("Installing… {provider}", "provider" to provider)
+    else -> tr("Install {provider}", "provider" to provider)
+}
+
+/** The question before a removal or a sign-out, naming the account and its folder. */
+internal fun AnnotatedString.Builder.appendAccountQuestion(
+    remove: Boolean,
+    name: AnnotatedString.Builder.() -> Unit,
+    provider: AnnotatedString.Builder.() -> Unit,
+    folder: AnnotatedString.Builder.() -> Unit,
+) {
+    appendSlots(
+        if (remove) tr("Remove {name} ({provider}), folder {folder}? Its stored login is deleted.") else tr("Sign out of {name} ({provider}), folder {folder}?"),
+        "name" to name,
+        "provider" to provider,
+        "folder" to folder,
+    )
+}
+
+internal fun AnnotatedString.Builder.appendLinkHost(host: AnnotatedString.Builder.() -> Unit) {
+    appendSlots(tr("at {host}"), "host" to host)
+}
+
 /**
  * Compact OpenBot-inspired Providers settings screen (list + drill-in detail) for Android phone
  * and tablet, mirroring components/providers-settings.tsx and calling the server's providers API.
@@ -246,9 +296,8 @@ private fun ProvidersListView(
     ProvidersRoot(ProviderCliTags.List) {
         // `.topBar`: the line, then the keys and the search on one wrapping row. The bar above already says "Providers".
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val refreshHint = overview?.lastModelRefreshAt?.let { tr(" · Last refresh {formatRelativeAge}", "formatRelativeAge" to formatRelativeAge(it, controller.now())) }.orEmpty()
             Text(
-                tr("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours{refreshHint}.", "refreshHint" to refreshHint),
+                providersIntro(overview?.lastModelRefreshAt?.let { formatRelativeAge(it, controller.now()) }),
                 color = t.muted,
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.45f),
             )
@@ -316,7 +365,7 @@ private fun ProvidersListView(
             return@ProvidersRoot
         }
 
-        CompactGroupSection(title = tr("Installed"), trailing = "${installed.size} of ${providers.size} detected") {
+        CompactGroupSection(title = tr("Installed"), trailing = detectedCount(installed.size, providers.size)) {
             if (installed.isEmpty()) {
                 NoteRow {
                     InfoNote(
@@ -459,10 +508,8 @@ private fun ProviderCompactRow(
         if (entry.installed) {
             buildList {
                 add(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: tr("Installed"))
-                if (entry.accounts.isNotEmpty()) {
-                    add("${entry.accounts.size} ${if (entry.accounts.size == 1) "account" else "accounts"}")
-                }
-                if (entry.modelCount > 0) add("${entry.modelCount} models")
+                if (entry.accounts.isNotEmpty()) add(accountCount(entry.accounts.size))
+                if (entry.modelCount > 0) add(modelsSummary(entry.modelCount))
                 if (!enabled && entry.id != "gemini") add(tr("Disabled"))
             }.joinToString(" · ")
         } else {
@@ -511,7 +558,7 @@ private fun ProviderCompactRow(
                 label = label,
                 icon = if (entry.installed) null else if (running) TetherIcons.Loader else TetherIcons.Download,
                 spin = running,
-                contentDescription = "$label ${SafeText.line(entry.label)}",
+                contentDescription = quickActionName(entry.installed, running, SafeText.line(entry.label)),
                 modifier = Modifier
                     .padding(end = 12.dp)
                     .testTag(if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id)),
@@ -780,7 +827,7 @@ private fun ProviderDetailView(
                         KeyRow {
                             ProviderStatusBadge(entry)
                             if (entry.modelCount > 0) {
-                                ProviderBadge("${entry.modelCount} ${if (entry.modelCount == 1) "model" else "models"}", BadgeTone.Muted)
+                                ProviderBadge(modelCount(entry.modelCount), BadgeTone.Muted)
                             }
                         }
                     }
@@ -823,7 +870,7 @@ private fun ProviderDetailView(
             KvRow(
                 copy = {
                     KvTitle(
-                        if (entry.installed) "${entry.binaryName} ${entry.detected.version?.let { "v${SafeText.line(it)}" } ?: tr("(installed)")}"
+                        if (entry.installed) entry.detected.version?.let { "${entry.binaryName} v${SafeText.line(it)}" } ?: tr("{binaryName} (installed)", "binaryName" to entry.binaryName)
                         else tr("{binaryName} not found", "binaryName" to entry.binaryName),
                     )
                     KvSmall(
@@ -874,7 +921,7 @@ private fun ProviderDetailView(
                     copy = {
                         KvTitle(tr("Models"))
                         KvSmall(
-                            if (entry.modelCount > 0) tr("{modelCount} available · Refreshes automatically every 6 hours and after updates", "modelCount" to entry.modelCount)
+                            if (entry.modelCount > 0) modelsAvailable(entry.modelCount)
                             else tr("Refreshes automatically every 6 hours and after updates"),
                         )
                     },
@@ -1003,7 +1050,7 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
         if (entry.id != "claude" && entry.supportsOAuth && entry.supportsApiKey) {
             val shape = RoundedCornerShape(8.dp)
             Row(Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).selectableGroup()) {
-                AuthTab("Sign in (${if (entry.oauthMode == "device") "Device code" else "OAuth"})", TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
+                AuthTab(if (entry.oauthMode == "device") tr("Sign in (Device code)") else tr("Sign in (OAuth)"), TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
                 AuthTab(tr("API key"), TetherIcons.KeyRound, apiKey) { form.authKind = "api-key" }
             }
         }
@@ -1200,11 +1247,12 @@ private fun ProviderAccountItem(
         AccountBand {
             Text(
                 buildAnnotatedString {
-                    append(if (remove) "Remove " else tr("Sign out of "))
-                    withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(name) }
-                    append(" (${SafeText.line(entry.label)}), folder ")
-                    withStyle(SpanStyle(fontFamily = type.mono)) { append(SafeText.line(account.configDir).ifEmpty { tr("the host default") }) }
-                    append(if (remove) tr("? Its stored login is deleted.") else "?")
+                    appendAccountQuestion(
+                        remove,
+                        name = { withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(name) } },
+                        provider = { append(SafeText.line(entry.label)) },
+                        folder = { withStyle(SpanStyle(fontFamily = type.mono)) { append(SafeText.line(account.configDir).ifEmpty { tr("the host default") }) } },
+                    )
                 },
                 color = t.ink,
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
@@ -1338,8 +1386,7 @@ private fun LoginSteps(
                 if (link.web) {
                     Text(
                         buildAnnotatedString {
-                            append("at ")
-                            withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(link.shownHost) }
+                            appendLinkHost { withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(link.shownHost) } }
                         },
                         color = t.ink,
                         style = settingsText(type.ui, 12.48f, 400),
