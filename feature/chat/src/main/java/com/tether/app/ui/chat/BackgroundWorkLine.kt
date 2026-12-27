@@ -43,7 +43,7 @@ import com.tether.app.ui.theme.LocalTetherTypography
 
 internal const val BG_LINE_TAG = "composer-bg-line"
 internal const val BG_CHIP_TAG = "composer-bg-chip"
-internal const val BG_LINE_MANAGE = "Manage"
+internal const val BG_LINE_MANAGE = tr("Manage")
 internal val BG_LINE_DESCRIPTION: String get() = tr("Opens Telemetry, where each one has a Stop.")
 
 /**
@@ -86,7 +86,7 @@ internal fun BackgroundWorkLine(work: BackgroundWorkUi, telemetryOpen: Boolean, 
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpenBand)
             .semantics(mergeDescendants = true) {
                 contentDescription = words.long
-                stateDescription = if (telemetryOpen) "Expanded" else "Collapsed"
+                stateDescription = if (telemetryOpen) tr("Expanded") else tr("Collapsed")
             }
             .padding(horizontal = 12.dp)
             .testTag(BG_LINE_TAG),
@@ -123,7 +123,7 @@ internal fun BackgroundWorkChip(work: BackgroundWorkUi, telemetryOpen: Boolean, 
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpenBand)
             .semantics(mergeDescendants = true) {
                 contentDescription = words.long
-                stateDescription = if (telemetryOpen) "Expanded" else "Collapsed"
+                stateDescription = if (telemetryOpen) tr("Expanded") else tr("Collapsed")
             }
             // The web's 0.625rem padding is inside its 1px border.
             .padding(horizontal = 11.dp)
