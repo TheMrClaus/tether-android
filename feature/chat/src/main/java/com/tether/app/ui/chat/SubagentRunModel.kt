@@ -312,7 +312,7 @@ private fun delegateResultOutput(output: JsValue?): JsValue? {
         val reason = str(record["cancelReason"])
         parts.add("[outcome: $outcome${if (reason != null) " ($reason)" else ""}]")
     }
-    if (files.isNotEmpty()) parts.add("Files touched: ${files.joinToString(", ")}")
+    if (files.isNotEmpty()) parts.add(tr("Files touched: {files}", "files" to files.joinToString(", ")))
     return JsStr(parts.joinToString("\n"))
 }
 
@@ -684,14 +684,14 @@ fun runStatusText(run: SubagentRun): String =
 /** `harnessLabel`: how a tab / roster row names the harness that produced the run. */
 internal fun harnessLabel(run: SubagentRun): String? {
     val provider = run.provider?.takeIf { it.isNotEmpty() } ?: return null
-    if (run.source == RunSource.DELEGATE) return "$provider delegate"
-    run.spawned?.let { return if (it.origin == "discovered") tr("{provider} run (linked by marker)", "provider" to provider) else "$provider spawned" }
-    return "$provider sub-agent"
+    if (run.source == RunSource.DELEGATE) return tr("{provider} delegate", "provider" to provider)
+    run.spawned?.let { return if (it.origin == "discovered") tr("{provider} run (linked by marker)", "provider" to provider) else tr("{provider} spawned", "provider" to provider) }
+    return tr("{provider} sub-agent", "provider" to provider)
 }
 
 /** `usageGapReason`: why a run has no token reading. */
 fun usageGapReason(run: SubagentRun): String = when {
-    run.spawned != null -> "A spawned ${run.provider?.takeIf { it.isNotEmpty() } ?: "CLI"} child records its token usage in its own native session"
+    run.spawned != null -> tr("A spawned {provider} child records its token usage in its own native session", "provider" to (run.provider?.takeIf { it.isNotEmpty() } ?: "CLI"))
     run.source == RunSource.THREAD ->
         "${run.provider?.takeIf { it.isNotEmpty() } ?: "The harness"} reports this sub-agent's token usage on its own thread, which is not streamed to this session"
     run.depth > 1 -> tr("A nested sub-agent's token usage is not reported separately from the run that spawned it")
