@@ -206,7 +206,7 @@ fun SubagentTabs(
                 onClick = { onSelect(null) },
                 tag = "subrun-tab-session",
             ) { ink, meta ->
-                TabLabel("Session", ink)
+                TabLabel(tr("Session"), ink)
                 if (runningCount > 0 && !selected) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.2.dp)) {
                         SpinningIcon(TetherIcons.Loader, tint = meta, size = 11.dp)
@@ -344,14 +344,14 @@ fun SubagentRunStats(run: SubagentRun) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.8.dp), verticalArrangement = Arrangement.spacedBy(4.8.dp)) {
         run.childProvider?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it) }
         run.delegateMode?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it) }
-        served?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = "Served by $it") }
+        served?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Served by {value}", "value" to it)) }
         if (showRequested) SubrunChip("asked $requested")
         run.requestedEffort?.takeIf { it.isNotEmpty() }?.let { SubrunChip("$it effort") }
         val tokens = run.totalTokens
         if (tokens != null) {
             SubrunChip("${Format.compactNumber(tokens)} tok")
         } else {
-            SubrunChip("usage not captured", muted = true, description = "usage not captured. ${usageGapReason(run)}")
+            SubrunChip(tr("usage not captured"), muted = true, description = tr("usage not captured. {usageGapReason}", "usageGapReason" to usageGapReason(run)))
         }
     }
 }
@@ -390,7 +390,7 @@ fun SubagentRoster(
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .semantics(mergeDescendants = true) {
                         contentDescription = "Subagents, ${summary.total}" + if (summaryText.isNotEmpty()) ", $summaryText" else ""
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
                     }
                     .then(if (expanded) Modifier.bottomRule(line) else Modifier)
                     .heightIn(min = 44.dp)
@@ -789,7 +789,7 @@ private fun RunPrompt(runId: String, prompt: String) {
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button) { open = !open }
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                 .then(if (open) Modifier.bottomRule(t.line) else Modifier)
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -824,9 +824,9 @@ private fun ThreadNote(run: SubagentRun) {
             color = t.muted,
         )
         val meta = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f))
-        run.agentPath?.takeIf { it.isNotEmpty() }?.let { Text(codeText("Agent path · $it"), style = meta, color = t.faint) }
-        run.agentThreadId?.takeIf { it.isNotEmpty() }?.let { Text(codeText("Thread · $it"), style = meta, color = t.faint) }
-        if (run.lifecycle.isNotEmpty()) Text(codeText("Lifecycle · ${run.lifecycle.joinToString(" → ")}"), style = meta, color = t.faint)
+        run.agentPath?.takeIf { it.isNotEmpty() }?.let { Text(codeText(tr("Agent path · {value}", "value" to it)), style = meta, color = t.faint) }
+        run.agentThreadId?.takeIf { it.isNotEmpty() }?.let { Text(codeText(tr("Thread · {value}", "value" to it)), style = meta, color = t.faint) }
+        if (run.lifecycle.isNotEmpty()) Text(codeText(tr("Lifecycle · {lifecycle}", "lifecycle" to run.lifecycle.joinToString(" → "))), style = meta, color = t.faint)
     }
 }
 
@@ -840,8 +840,8 @@ private fun TaskRecord(run: SubagentRun) {
             .semantics { contentDescription = tr("Background task record") }.testTag("subrun-task-record"),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
-        run.taskSummary?.let { Text(proseText("Task summary · $it"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }
-        run.taskOutputFile?.let { Text(codeText("Output file · $it"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint) }
+        run.taskSummary?.let { Text(proseText(tr("Task summary · {value}", "value" to it)), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }
+        run.taskOutputFile?.let { Text(codeText(tr("Output file · {value}", "value" to it)), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint) }
     }
 }
 
@@ -966,7 +966,7 @@ private fun SpawnedRunOutput(run: SubagentRun) {
         heading = when {
             discovered -> tr("Linked native run")
             run.status == RUN_RUNNING -> tr("Live output")
-            else -> "Output"
+            else -> tr("Output")
         },
         status = run.status,
     ) {
@@ -977,14 +977,14 @@ private fun SpawnedRunOutput(run: SubagentRun) {
                     horizontalArrangement = Arrangement.spacedBy(4.8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.8.dp),
                 ) {
-                    spawned.nativeId?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = "Native session id $it") }
-                    spawned.logFile?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = "Full output log $it") }
+                    spawned.nativeId?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Native session id {value}", "value" to it)) }
+                    spawned.logFile?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Full output log {value}", "value" to it)) }
                 }
             }
-            SpawnedRunMedia(spawned.media, "input", "Images handed to this agent", Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
-            SpawnedRunMedia(spawned.media, "viewed", "Images this agent looked at", Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
+            SpawnedRunMedia(spawned.media, "input", tr("Images handed to this agent"), Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
+            SpawnedRunMedia(spawned.media, "viewed", tr("Images this agent looked at"), Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
             when {
-                discovered -> SpawnedNote("Launched outside Tether with this session's marker. Its status follows the child's own completion record.", running = null)
+                discovered -> SpawnedNote(tr("Launched outside Tether with this session's marker. Its status follows the child's own completion record."), running = null)
                 spawned.output.isNotEmpty() -> {
                     val text = if (spawned.outputTruncated) tr("{output}\n… (truncated — the full output is in the log file)", "output" to spawned.output) else spawned.output
                     ToolIoPre(text, output = true, terminal = true) // ta-blf r2: a spawned CLI's output
