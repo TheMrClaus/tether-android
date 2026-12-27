@@ -865,7 +865,7 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
 
 // ---- Repository
 
-private val CR_STATE by perLanguage { mapOf("OPEN" to tr("Open"), "MERGED" to tr("Merged"), "CLOSED" to tr("Closed")) }
+private val CR_STATE by perLanguage { mapOf("OPEN" to tr("Open", ctx = "state"), "MERGED" to tr("Merged"), "CLOSED" to tr("Closed")) }
 private val CR_REVIEW by perLanguage { mapOf("APPROVED" to tr("Approved"), "CHANGES_REQUESTED" to tr("Changes requested"), "REVIEW_REQUIRED" to tr("Review required")) }
 
 private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

@@ -321,7 +321,7 @@ fun WorkspaceHeader(
                     onClick = onToggleLinks,
                     icon = TetherIcons.Ellipsis,
                     contentDescription = tr("Session links"),
-                    stateDescription = if (linksOpen) tr("Open") else null,
+                    stateDescription = if (linksOpen) tr("Open", ctx = "state") else null,
                     look = rememberIconLook(t.ink, t.radiusSm),
                     width = 44.dp,
                     height = 44.dp,

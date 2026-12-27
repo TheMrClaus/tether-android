@@ -279,7 +279,8 @@ def faults(key, value, bans):
             out.append(label + "format arguments differ")
         if edges(source) != edges(pt):
             out.append(label + "edge spaces differ")
-        plain = PLACEHOLDER.sub(" ", re.sub(r"`[^`]*`", " ", pt))
+        # Backticked text and URL paths (/api/auth/session) are literal (glossary § 6).
+        plain = PLACEHOLDER.sub(" ", re.sub(r"`[^`]*`|(?<![\w/])/[a-z][\w./-]*", " ", pt))
         for pattern, ban in bans:
             if pattern.search(plain):
                 out.append(label + 'banned /%s/, use "%s"' % (ban["p"], ban["use"]))
