@@ -93,7 +93,7 @@ internal data class CommandOutputView(
     /** chat-view.tsx:613-621: the outcome always in words. */
     val status: String get() = when {
         running -> tr("running…")
-        killed -> tr("stopped")
+        killed -> tr("stopped", ctx = "command")
         timedOut -> tr("timed out")
         signal != null -> tr("signal {signal}", "signal" to LabelText.label(signal).ifEmpty { LabelText.visibleValue(signal) })
         else -> tr("exit {code}", "code" to (exitCode ?: 0))

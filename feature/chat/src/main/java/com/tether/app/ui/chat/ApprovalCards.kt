@@ -652,17 +652,17 @@ private fun ApprovalEntry(c: ApprovalController, segment: ApprovalSegment, modif
                     enabled = !c.frozen && c.view.allowsSubset,
                     onChange = { c.toggle(read = true, path = e.path) },
                     tag = "grant-read",
-                    name = grantRowName(tr("Read"), e.path),
+                    name = grantRowName(tr("Read", ctx = "permission"), e.path),
                     onBlocked = c.blocked,
-                ) { GrantPathText(tr("Read"), e.text) }
+                ) { GrantPathText(tr("Read", ctx = "permission"), e.text) }
                 else -> GrantCheckbox(
                     checked = c.ticked(read = false, path = e.path),
                     enabled = !c.frozen && c.view.allowsSubset,
                     onChange = { c.toggle(read = false, path = e.path) },
                     tag = "grant-write",
-                    name = grantRowName(tr("Write"), e.path),
+                    name = grantRowName(tr("Write", ctx = "permission"), e.path),
                     onBlocked = c.blocked,
-                ) { GrantPathText(tr("Write"), e.text) }
+                ) { GrantPathText(tr("Write", ctx = "permission"), e.text) }
             }
         }
     }

@@ -140,9 +140,9 @@ internal fun finishedBackgroundCommands(state: JsObj?): List<BackgroundCommandVi
 internal fun backgroundCommandStatusLabel(command: BackgroundCommandView): String = when (command.status) {
     "running" -> tr("running")
     "finished" -> tr("exit {code}", "code" to (command.exitCode ?: 0))
-    "stopped" -> tr("stopped")
+    "stopped" -> tr("stopped", ctx = "command")
     "error" -> if (!command.signal.isNullOrEmpty()) tr("signal {signal}", "signal" to command.signal) else tr("exit {code}", "code" to (command.exitCode ?: 1))
-    "interrupted" -> tr("interrupted")
+    "interrupted" -> tr("interrupted", ctx = "command")
     else -> command.status
 }
 
