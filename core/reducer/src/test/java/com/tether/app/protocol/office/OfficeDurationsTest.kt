@@ -28,4 +28,13 @@ class OfficeDurationsTest {
         assertEquals("2h 14m", OfficeDurations.formatDuration((2 * 60 + 14) * 60_000.0))
     }
 
+    @Test
+    fun spokenDurationsArePortuguese() {
+        val cases = listOf(
+            60_000.0 to "1 minuto", 2 * 60_000.0 to "2 minutos", 3_600_000.0 to "1 hora", 2 * 3_600_000.0 to "2 horas",
+            61 * 60_000.0 to "1 hora e 1 minuto", (2 * 60 + 14) * 60_000.0 to "2 horas e 14 minutos", 86_400_000.0 to "1 dia", 26 * 86_400_000.0 to "26 dias",
+        )
+        I18n.use("pt-BR") { for ((ms, spoken) in cases) assertEquals(spoken, OfficeDurations.describeDuration(ms)) }
+        assertEquals("2 hours 14 minutes", OfficeDurations.describeDuration((2 * 60 + 14) * 60_000.0))
+    }
 }

@@ -1,2 +1,18 @@
 # feature-overview: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"Tool approval"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Question for you"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Question waiting for your answer"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Account signed out — log in again from Settings"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Rate limit reached — choose how to continue"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Rate limited — continues automatically at reset"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Rate limit reached"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Usage limit reached"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Outcome unknown — an engine restart ended the turn"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Outcome unknown — the server restarted mid-turn"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Interrupted by the watchdog"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Interrupted by shutdown"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Turn failed"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Approval needed: "	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Turn failed: "	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Last turn failed: "	the server's sentence, matched as sent and never drawn (OverviewPhrases)

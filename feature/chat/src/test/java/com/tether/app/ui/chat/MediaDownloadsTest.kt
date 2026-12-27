@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.DeclaredLengthSink
 import com.tether.app.client.FilesResult
 import com.tether.app.client.ToolMediaSource
@@ -114,6 +115,10 @@ class MediaDownloadsTest {
         assertEquals("Loading picture", mediaProgressText(MediaProgress(started = true)))
         assertEquals("Loading picture: 2.1 MB of 7.2 MB", mediaProgressText(MediaProgress(true, 2_100_000, 7_150_620)))
         assertEquals("Loading picture: 640 KB", mediaProgressText(MediaProgress(true, 640_000, null)))
+        I18n.use("pt-BR") {
+            val drawn = mediaProgressText(MediaProgress(true, 2_100_000, 7_150_620))
+            assertTrue(drawn, "2,1 MB" in drawn && "7,2 MB" in drawn)
+        }
     }
 
 
