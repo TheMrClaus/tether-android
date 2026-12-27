@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.i18n.tr
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -23,7 +24,7 @@ object OverviewFormat {
 
     /** overview-format.ts:14 — the spoken form of [duration], for TalkBack. */
     fun describeDuration(ms: Long): String {
-        if (ms < 60_000) return "less than a minute"
+        if (ms < 60_000) return tr("less than a minute")
         val minutes = ms / 60_000
         if (minutes < 60) return "$minutes minute${if (minutes == 1L) "" else "s"}"
         val hours = minutes / 60
@@ -44,8 +45,8 @@ object OverviewFormat {
     fun ago(ts: Long?, now: Long): String {
         if (ts == null || ts == 0L) return ""
         val delta = max(0L, now - ts)
-        if (delta < 60_000) return "just now"
-        return "${duration(delta)} ago"
+        if (delta < 60_000) return tr("just now")
+        return tr("{duration} ago", "duration" to duration(delta))
     }
 
     /** overview-format.ts:57. */
