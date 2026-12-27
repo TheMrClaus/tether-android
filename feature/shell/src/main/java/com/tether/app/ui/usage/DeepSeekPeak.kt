@@ -223,6 +223,29 @@ fun DeepSeekPeakBadge(provider: String?, model: String?, variant: DeepSeekPeakVa
     }
 }
 
+/** The rate card's status line; empty before the clock exists. */
+internal fun rateStatus(copy: PeakCopy?): String = when {
+    copy == null -> ""
+    copy.peak -> tr("Peak rates apply now · {next}", "next" to copy.next)
+    else -> {
+        val line = when {
+            copy.holidayName.isNotEmpty() -> tr("Off-peak rates apply now ({holiday})", "holiday" to copy.holidayName)
+            copy.reason == "weekend" -> tr("Off-peak rates apply now (weekend)")
+            copy.reason == "holiday" -> tr("Off-peak rates apply now (Chinese public holiday)")
+            else -> tr("Off-peak rates apply now")
+        }
+        if (copy.next.isNotEmpty()) "$line · ${copy.next}" else line
+    }
+}
+
+/** The source note under the card, [windows] being the peak hours in the viewer's zone. */
+internal fun rateNote(windows: String): String = tr(
+    "Off-peak rates are half of peak rates. Peak hours are 01:00–04:00 and 06:00–10:00 UTC ({windows}), Monday–Friday, except Chinese public holidays; weekends and those holidays are off-peak in full. {legacy} is a legacy name billed at the {current} price, which applies since 04:00 UTC on 10 Sep 2026 — earlier usage was billed on an older card, so Usage labels it an estimate. Source: api-docs.deepseek.com/quick_start/pricing (verified 2026-09-25).",
+    "windows" to windows,
+    "legacy" to LEGACY_MODEL,
+    "current" to CURRENT_MODEL,
+)
+
 /**
  * `DeepSeekRateCard` (the Accounts dialog's DeepSeek section): the published card with the column in
  * force marked by the word "now" as well as the tint, its status line, and the source note. Before
@@ -236,19 +259,7 @@ fun DeepSeekRateCard(modifier: Modifier = Modifier) {
     val now = rememberDeepSeekNow()
     val copy = peakCopy(now)
     val inForce = copy?.let { if (it.peak) "peak" else "off-peak" }
-    val status = when {
-        copy == null -> ""
-        copy.peak -> tr("Peak rates apply now · {next}", "next" to copy.next)
-        else -> {
-            val line = when {
-                copy.holidayName.isNotEmpty() -> tr("Off-peak rates apply now ({holiday})", "holiday" to copy.holidayName)
-                copy.reason == "weekend" -> tr("Off-peak rates apply now (weekend)")
-                copy.reason == "holiday" -> tr("Off-peak rates apply now (Chinese public holiday)")
-                else -> tr("Off-peak rates apply now")
-            }
-            if (copy.next.isNotEmpty()) "$line · ${copy.next}" else line
-        }
-    }
+    val status = rateStatus(copy)
     Column(
         modifier
             .fillMaxWidth()
@@ -268,12 +279,7 @@ fun DeepSeekRateCard(modifier: Modifier = Modifier) {
             buildAnnotatedString {
                 val code = SpanStyle(fontFamily = type.mono, fontSize = 0.95.em)
                 // One sentence template; the two model names are then set in mono wherever the language puts them.
-                val note = tr(
-                    "Off-peak rates are half of peak rates. Peak hours are 01:00–04:00 and 06:00–10:00 UTC ({windows}), Monday–Friday, except Chinese public holidays; weekends and those holidays are off-peak in full. {legacy} is a legacy name billed at the {current} price, which applies since 04:00 UTC on 10 Sep 2026 — earlier usage was billed on an older card, so Usage labels it an estimate. Source: api-docs.deepseek.com/quick_start/pricing (verified 2026-09-25).",
-                    "windows" to localWindows(now, env),
-                    "legacy" to LEGACY_MODEL,
-                    "current" to CURRENT_MODEL,
-                )
+                val note = rateNote(localWindows(now, env))
                 append(note)
                 for (model in listOf(LEGACY_MODEL, CURRENT_MODEL)) {
                     val at = note.indexOf(model)

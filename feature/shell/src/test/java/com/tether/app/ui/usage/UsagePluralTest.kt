@@ -86,4 +86,34 @@ class UsagePluralTest {
         assertEquals("Could not read balance: unknown error.", balanceErrorLine(""))
         assertEquals("Could not read balance: boom.", balanceErrorLine("boom"))
     }
+
+    @Test
+    fun rateCardStatusAndNote() {
+        fun copy(peak: Boolean, reason: String = "", next: String = "n", holiday: String = "") =
+            PeakCopy(peak, reason, next, "", holiday, null, false, emptyList(), emptyList())
+        assertEquals("", rateStatus(null))
+        assertEquals("Peak rates apply now · n", rateStatus(copy(peak = true)))
+        assertEquals("Off-peak rates apply now (National Day) · n", rateStatus(copy(peak = false, holiday = "National Day")))
+        assertEquals("Off-peak rates apply now (weekend) · n", rateStatus(copy(peak = false, reason = "weekend")))
+        assertEquals("Off-peak rates apply now (Chinese public holiday)", rateStatus(copy(peak = false, reason = "holiday", next = "")))
+        assertEquals("Off-peak rates apply now", rateStatus(copy(peak = false, next = "")))
+        assertEquals(
+            "Off-peak rates are half of peak rates. Peak hours are 01:00–04:00 and 06:00–10:00 UTC (w), Monday–Friday, " +
+                "except Chinese public holidays; weekends and those holidays are off-peak in full. deepseek-v4-flash is a legacy name " +
+                "billed at the deepseek-flash price, which applies since 04:00 UTC on 10 Sep 2026 — earlier usage was billed on an " +
+                "older card, so Usage labels it an estimate. Source: api-docs.deepseek.com/quick_start/pricing (verified 2026-09-25).",
+            rateNote("w"),
+        )
+    }
+
+    @Test
+    fun cardNoteSentences() {
+        val accounts = UsageFixtures.accounts()
+        val at = accounts.generatedAt
+        val work = accounts.claude[1]
+        assertEquals("Asked Anthropic moments ago — try again in 5s", UsageAccountsModel.note(work.copy(at = null, throttledByGuard = true, retryAfter = at + 4_200), at, env)!!.first)
+        assertEquals("showing last reading as of 25m ago", UsageAccountsModel.note(work.copy(rateLimited = false), at, env)!!.first)
+        val fresh = accounts.claude[0]
+        assertEquals("Updated 3m ago · polled · rate-limited", UsageAccountsModel.note(fresh.copy(rateLimited = true), at, env)!!.first)
+    }
 }

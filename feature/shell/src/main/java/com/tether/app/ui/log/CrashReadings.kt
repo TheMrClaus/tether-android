@@ -2,7 +2,6 @@ package com.tether.app.ui.log
 
 import com.tether.app.crash.CrashRecord
 import com.tether.app.crash.ProcessExit
-import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import java.time.Instant
 import java.time.ZoneId
@@ -115,32 +114,54 @@ object CrashReadings {
         return CrashPeek(shown.joinToString("\n"), hidden, toggle)
     }
 
-    private val Reasons by perLanguage {
-        mapOf(
-            0 to Triple(tr("Unknown reason"), "REASON_UNKNOWN", ExitTone.None),
-            1 to Triple(tr("Exited itself"), "REASON_EXIT_SELF", ExitTone.None),
-            2 to Triple(tr("Killed by signal"), "REASON_SIGNALED", ExitTone.Warn),
-            3 to Triple(tr("Low memory"), "REASON_LOW_MEMORY", ExitTone.Warn),
-            4 to Triple(tr("Crash"), "REASON_CRASH", ExitTone.Error),
-            5 to Triple(tr("Native crash"), "REASON_CRASH_NATIVE", ExitTone.Error),
-            6 to Triple(tr("Not responding (ANR)"), "REASON_ANR", ExitTone.Error),
-            7 to Triple(tr("Startup failure"), "REASON_INITIALIZATION_FAILURE", ExitTone.Error),
-            8 to Triple(tr("Permission changed"), "REASON_PERMISSION_CHANGE", ExitTone.None),
-            9 to Triple(tr("Excessive resource use"), "REASON_EXCESSIVE_RESOURCE_USAGE", ExitTone.Warn),
-            10 to Triple(tr("Stopped by user request"), "REASON_USER_REQUESTED", ExitTone.None),
-            11 to Triple(tr("Stopped from task manager"), "REASON_USER_STOPPED", ExitTone.None),
-            12 to Triple(tr("A dependency died"), "REASON_DEPENDENCY_DIED", ExitTone.Warn),
-            13 to Triple(tr("Other system reason"), "REASON_OTHER", ExitTone.None),
-            14 to Triple(tr("Killed while frozen"), "REASON_FREEZER", ExitTone.Warn),
-            15 to Triple(tr("Package state changed"), "REASON_PACKAGE_STATE_CHANGE", ExitTone.None),
-            16 to Triple(tr("App updated"), "REASON_PACKAGE_UPDATED", ExitTone.None),
-            // 17 and 18 are newer than some SDKs this builds against: matched by value, no version guard.
-            17 to Triple(tr("Over memory limit"), "REASON_MEMORY_LIMITER", ExitTone.Warn),
-            18 to Triple(tr("Killed for an anomaly"), "REASON_ANOMALY", ExitTone.Warn),
-        )
+    private val Reasons = mapOf(
+        0 to Triple("Unknown reason", "REASON_UNKNOWN", ExitTone.None),
+        1 to Triple("Exited itself", "REASON_EXIT_SELF", ExitTone.None),
+        2 to Triple("Killed by signal", "REASON_SIGNALED", ExitTone.Warn),
+        3 to Triple("Low memory", "REASON_LOW_MEMORY", ExitTone.Warn),
+        4 to Triple("Crash", "REASON_CRASH", ExitTone.Error),
+        5 to Triple("Native crash", "REASON_CRASH_NATIVE", ExitTone.Error),
+        6 to Triple("Not responding (ANR)", "REASON_ANR", ExitTone.Error),
+        7 to Triple("Startup failure", "REASON_INITIALIZATION_FAILURE", ExitTone.Error),
+        8 to Triple("Permission changed", "REASON_PERMISSION_CHANGE", ExitTone.None),
+        9 to Triple("Excessive resource use", "REASON_EXCESSIVE_RESOURCE_USAGE", ExitTone.Warn),
+        10 to Triple("Stopped by user request", "REASON_USER_REQUESTED", ExitTone.None),
+        11 to Triple("Stopped from task manager", "REASON_USER_STOPPED", ExitTone.None),
+        12 to Triple("A dependency died", "REASON_DEPENDENCY_DIED", ExitTone.Warn),
+        13 to Triple("Other system reason", "REASON_OTHER", ExitTone.None),
+        14 to Triple("Killed while frozen", "REASON_FREEZER", ExitTone.Warn),
+        15 to Triple("Package state changed", "REASON_PACKAGE_STATE_CHANGE", ExitTone.None),
+        16 to Triple("App updated", "REASON_PACKAGE_UPDATED", ExitTone.None),
+        // 17 and 18 are newer than some SDKs this builds against: matched by value, no version guard.
+        17 to Triple("Over memory limit", "REASON_MEMORY_LIMITER", ExitTone.Warn),
+        18 to Triple("Killed for an anomaly", "REASON_ANOMALY", ExitTone.Warn),
+    )
+
+    /** The drawn label. The copied report takes [reportReason] instead: it stays English. */
+    fun reasonLabel(reason: Int): String = when (reason) {
+        0 -> tr("Unknown reason")
+        1 -> tr("Exited itself")
+        2 -> tr("Killed by signal")
+        3 -> tr("Low memory")
+        4 -> tr("Crash")
+        5 -> tr("Native crash")
+        6 -> tr("Not responding (ANR)")
+        7 -> tr("Startup failure")
+        8 -> tr("Permission changed")
+        9 -> tr("Excessive resource use")
+        10 -> tr("Stopped by user request")
+        11 -> tr("Stopped from task manager")
+        12 -> tr("A dependency died")
+        13 -> tr("Other system reason")
+        14 -> tr("Killed while frozen")
+        15 -> tr("Package state changed")
+        16 -> tr("App updated")
+        17 -> tr("Over memory limit")
+        18 -> tr("Killed for an anomaly")
+        else -> tr("Reason {reason}", "reason" to reason)
     }
 
-    fun reasonLabel(reason: Int): String = Reasons[reason]?.first ?: tr("Reason {reason}", "reason" to reason)
+    private fun reportReason(reason: Int): String = Reasons[reason]?.first ?: "Reason $reason"
 
     fun reasonConstant(reason: Int): String = Reasons[reason]?.second ?: "REASON_$reason"
 
@@ -158,6 +179,14 @@ object CrashReadings {
         else -> null
     }
 
+    private fun reportPlace(exit: ProcessExit): String = if (exit.importance <= 200) "in foreground" else "in background"
+
+    private fun reportStatus(exit: ProcessExit): String? = when (exit.reason) {
+        REASON_EXIT_SELF -> "exit code ${exit.status}"
+        REASON_SIGNALED -> "signal ${exit.status}"
+        else -> null
+    }
+
     /** CR, LF and TAB become one space each run, so a description is one line. */
     private fun oneLine(text: String?): String = text.orEmpty().replace(Regex("[\\r\\n\\t]+"), " ").trim()
 
@@ -167,36 +196,36 @@ object CrashReadings {
 
     /**
      * What Copy puts on the clipboard: plain text, blocks separated by one empty line, no trailing
-     * newline. Times are ISO-8601 with offset in [zone]; the stack is verbatim.
+     * newline. English in every language: whoever fixes the app reads it. Times are ISO-8601 with offset in [zone]; the stack is verbatim.
      */
     fun copyText(crash: CrashRecord?, exits: List<ProcessExit>, zone: ZoneId): String {
         val blocks = ArrayList<String>()
         if (crash != null) {
             val head = listOf(
-                tr("Last crash"),
-                tr("When: {time}", "time" to iso(crash.timeMs, zone)),
-                tr("App version: {version}", "version" to version(crash)),
-                tr("Android: {android}", "android" to android(crash)),
-                tr("Thread: {thread}", "thread" to crash.thread),
-                tr("Retrace with the mapping file of version {version}.", "version" to version(crash)),
+                "Last crash",
+                "When: ${iso(crash.timeMs, zone)}",
+                "App version: ${version(crash)}",
+                "Android: ${android(crash)}",
+                "Thread: ${crash.thread}",
+                "Retrace with the mapping file of version ${version(crash)}.",
             ).joinToString("\n")
             blocks += head
             val stack = crash.stack.trimEnd('\n', '\r')
             if (stack.isNotEmpty()) blocks += stack
         }
         if (exits.isNotEmpty()) {
-            blocks += (listOf(tr("Recent exits")) + exits.map { exitLine(it, zone) }).joinToString("\n")
+            blocks += (listOf("Recent exits") + exits.map { exitLine(it, zone) }).joinToString("\n")
         }
         return blocks.joinToString("\n\n")
     }
 
     private fun exitLine(exit: ProcessExit, zone: ZoneId): String {
         val parts = listOfNotNull(
-            tr("{place} (importance {importance})", "place" to place(exit), "importance" to exit.importance),
-            status(exit),
+            "${reportPlace(exit)} (importance ${exit.importance})",
+            reportStatus(exit),
             "pid ${exit.pid}",
             oneLine(exit.description).takeIf { it.isNotEmpty() },
         )
-        return "${iso(exit.timeMs, zone)}  ${reasonLabel(exit.reason)} (${reasonConstant(exit.reason)}) · ${parts.joinToString(" · ")}"
+        return "${iso(exit.timeMs, zone)}  ${reportReason(exit.reason)} (${reasonConstant(exit.reason)}) · ${parts.joinToString(" · ")}"
     }
 }
