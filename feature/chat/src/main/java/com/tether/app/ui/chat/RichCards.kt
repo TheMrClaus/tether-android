@@ -523,8 +523,9 @@ private fun DiffMore(text: String) {
  * "Turn changes" and its file count — then each file.
  */
 @Composable
-internal fun CodexUnifiedDiff(unifiedDiff: String, label: String = "Turn changes") {
+internal fun CodexUnifiedDiff(unifiedDiff: String) {
     val t = LocalTetherTokens.current
+    val label = tr("Turn changes")
     // Parsed once, bounded by the card's row budget (R4-M2).
     val plan = remember(unifiedDiff) { planDiffCard(listOf(unifiedDiff)) }
     val fileCount = plan.totalFiles
