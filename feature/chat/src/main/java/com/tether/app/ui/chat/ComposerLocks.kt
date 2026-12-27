@@ -195,7 +195,7 @@ internal fun HandoffNotice(
                                 .heightIn(min = 48.dp)
                                 .then(if (linkFocus != null) Modifier.focusRequester(linkFocus) else Modifier)
                                 .focusRing(focused, linkShape, t.violet)
-                                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Open $name") { onOpenSession(peer.id) }
+                                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = tr("Open {name}", "name" to name)) { onOpenSession(peer.id) }
                                 .padding(horizontal = t.css.spaceXs)
                                 .testTag("handoff-link"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -246,9 +246,9 @@ private fun HandoverChangeBlock(change: HandoverChangeView) {
         change.reason?.let { reason ->
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkMuted)) { append("Reason: \u201C") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkMuted)) { append(tr("Reason: \u201C{reason}\u201D").substringBefore("{reason}")) }
                     withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkStrong)) { append(reason) }
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkMuted)) { append("\u201D") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = t.css.inkMuted)) { append(tr("Reason: \u201C{reason}\u201D").substringAfter("{reason}", "")) }
                 },
                 style = small,
             )
