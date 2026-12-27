@@ -9,3 +9,4 @@ feature/sidebar
 core/net
 core/designsystem
 core/data
+core/protocol
