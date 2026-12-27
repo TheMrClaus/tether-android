@@ -3,6 +3,7 @@ package com.tether.app.protocol.helpers
 import com.tether.app.protocol.ServerMessage.StopSessionProgramsResult
 import com.tether.app.protocol.StopProgram
 import com.tether.app.protocol.StopProgramId
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 
 /**
@@ -40,12 +41,12 @@ object StopProgramsUi {
     val EMPTY_BODY: String get() = tr("Nothing this session started is still running.")
     val EMPTY_RESTART_HINT: String get() = tr("To restart the agent’s engine, use Restart engine.")
     val CUSTOM_LAUNCH_BODY: String get() = tr("This session was started by a custom launch command, so Tether can’t list the programs it started yet. Nothing was stopped.")
-    const val CANCEL = "Cancel"
-    const val CLOSE = "Close"
-    const val DONE_KEY = "Done"
+    val CANCEL: String get() = tr("Cancel")
+    val CLOSE: String get() = tr("Close")
+    val DONE_KEY: String get() = tr("Done")
     val RECHECK_KEY: String get() = tr("Check again")
     val RETRY_KEY: String get() = tr("Try again")
-    const val COMMIT_LIVE = "Stopping…"
+    val COMMIT_LIVE: String get() = tr("Stopping…")
     val COMMIT_IDLE: String get() = tr("Stop programs")
     val ERROR_BODY: String get() = tr("Tether couldn’t read this session’s programs. Nothing was stopped.")
     val NO_REPLY: String get() = tr("Got no reply. If it went through, Check again shows what is left.")
@@ -57,11 +58,13 @@ object StopProgramsUi {
     /** The server lines the confirm may show as they are (Tether's own words); any other `error` text is replaced by the standard body. */
     val SERVER_LINES: Set<String> = setOf("Nothing was listed to stop.")
 
-    val FAIL_REASON: Map<String, String> = mapOf(
-        "refused" to "The system would not let Tether stop it.",
-        "timeout" to "It did not stop in time.",
-        "other" to "Couldn’t stop it.",
-    )
+    val FAIL_REASON: Map<String, String> by perLanguage {
+        mapOf(
+            "refused" to tr("The system would not let Tether stop it."),
+            "timeout" to tr("It did not stop in time."),
+            "other" to tr("Couldn’t stop it."),
+        )
+    }
 
     fun failReasonLine(reason: String?): String = FAIL_REASON[reason] ?: FAIL_REASON.getValue("other")
 
@@ -147,7 +150,7 @@ object StopProgramsUi {
 
     fun commitLabel(n: Int, turn: Turn): String {
         val items = plural(n, "program", "programs")
-        return if (turn == Turn.None) "Stop $items" else tr("Stop turn and {items}", "items" to items)
+        return if (turn == Turn.None) tr("Stop {items}", "items" to items) else tr("Stop turn and {items}", "items" to items)
     }
 
     fun lead(name: String): String = tr("{name} started these programs and they are still running. Stopping ends each one now; anything it had not saved is lost.", "name" to name)
@@ -219,7 +222,7 @@ object StopProgramsUi {
     /** `pid 48213 · started 2 h ago` (the start is left out without a startedAt). */
     fun meta(program: StopProgram, now: Long): String {
         val parts = mutableListOf("pid ${program.pid}")
-        program.startedAt?.let { parts += "started ${ago(now - it)}" }
+        program.startedAt?.let { parts += tr("started {ago}", "ago" to ago(now - it)) }
         return parts.joinToString(" · ")
     }
 

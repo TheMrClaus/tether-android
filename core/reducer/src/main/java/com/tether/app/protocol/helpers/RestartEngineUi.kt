@@ -8,7 +8,7 @@ object RestartEngineUi {
     const val RESTART_NOTICE_CODE = "engine_restarted"
     val RESTART_ROW_LABEL: String get() = tr("Restart engine…")
     val RESTART_PANEL_HEADING: String get() = tr("Restart this session’s engine?")
-    const val RESTART_CANCEL_LABEL = "Cancel"
+    val RESTART_CANCEL_LABEL: String get() = tr("Cancel")
     val RESTART_COMMIT_LABEL: String get() = tr("Restart engine")
     val RESTART_COMMIT_FORCE_LABEL: String get() = tr("Stop turn and restart")
     val RESTART_REFUSAL_LINE: String get() = tr("A turn started. Restarting now stops it.")
@@ -60,7 +60,7 @@ object RestartEngineUi {
     }
 
     fun noticeMessage(c: Counts): String =
-        (listOf("Engine restarted") + kinds(c).map { "${plural(it.first, it.second, it.third)} stopped" }).joinToString(" · ")
+        (listOf(tr("Engine restarted")) + kinds(c).map { "${plural(it.first, it.second, it.third)} stopped" }).joinToString(" · ")
 
     fun noticeLevel(c: Counts): String = if (stopTotal(c) > 0) "warning" else "info"
 
@@ -77,7 +77,7 @@ object RestartEngineUi {
     }
 
     fun menuLine(dry: DryView?, pending: Boolean = false): String {
-        if (pending) return "Restarting…"
+        if (pending) return tr("Restarting…")
         if (dry == null || dry is DryView.Checking) return tr("Checking what’s running…")
         if (dry is DryView.Unknown) return tr("Couldn’t check what’s running.")
         val ready = dry as DryView.Ready
@@ -89,7 +89,7 @@ object RestartEngineUi {
         return if (ready.reply.turnActive) {
             if (items.isNotEmpty()) tr("Stops the running turn and {items}.", "items" to items) else tr("A turn is running; restarting stops it.")
         } else {
-            if (items.isNotEmpty()) "Stops $items." else tr("No turn or background work running.")
+            if (items.isNotEmpty()) tr("Stops {items}.", "items" to items) else tr("No turn or background work running.")
         }
     }
 
@@ -101,19 +101,19 @@ object RestartEngineUi {
         if (dry == null || dry is DryView.Checking) return tr("Checking what’s running…")
         val turn = needsForce(dry, busy)
         val parts = ArrayList<String>()
-        if (turn) parts += "Stops the running turn first; it is not sent again. If it hasn’t stopped within 10 seconds, the engine closes anyway."
+        if (turn) parts += tr("Stops the running turn first; it is not sent again. If it hasn’t stopped within 10 seconds, the engine closes anyway.")
         if (dry is DryView.Unknown) {
-            parts += "Couldn’t check what’s running, so restarting may stop background work."
+            parts += tr("Couldn’t check what’s running, so restarting may stop background work.")
         } else {
             val items = restartItems((dry as DryView.Ready).reply.counts)
             if (items.isNotEmpty()) parts += "${if (turn) "Also stops" else "Stops"} $items; they won’t report back. The agent is told at your next message."
-            else if (!turn) parts += "No turn or background work is running."
+            else if (!turn) parts += tr("No turn or background work is running.")
         }
-        if (num(backgroundCommands) > 0) parts += "Your background commands keep running."
+        if (num(backgroundCommands) > 0) parts += tr("Your background commands keep running.")
         if (num(queuedRows) > 0) parts += if (num(queuedRows) == 1) tr("Your queued message goes after the restart.") else tr("Your queued messages go after the restart.")
         val spawned = num(spawnedRunning)
         if (spawned > 0) parts += if (spawned == 1) tr("1 spawned agent keeps running.") else tr("{spawned} spawned agents keep running.", "spawned" to spawned)
-        parts += "Same session and history; your next message reopens the engine."
+        parts += tr("Same session and history; your next message reopens the engine.")
         return parts.joinToString(" ")
     }
 

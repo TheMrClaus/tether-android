@@ -381,9 +381,9 @@ object QueueWait {
         if (message.isHandoverRequest) {
             return QueueRowSummary(
                 if (heldLike) QueueRowGlyph.AlertTriangle else QueueRowGlyph.ArrowRightLeft,
-                if (heldLike) tr("Not sent") else "Handover",
+                if (heldLike) tr("Not sent") else tr("Handover"),
                 if (heldLike) QueueLeadTone.Danger else QueueLeadTone.Muted,
-                previewOf(message.text), "", "Tether\u2019s handover instruction", "Handover instruction",
+                previewOf(message.text), "", tr("Tether\u2019s handover instruction"), tr("Handover instruction"),
                 if (heldLike) tr("Not sent") else tr("Runs when this turn ends"),
             )
         }
@@ -391,29 +391,29 @@ object QueueWait {
             val (name, body) = peerSplit(message.text, message.fromSessionId, message.fromSessionName)
             val kindName = tr("Message from session {name}, another agent, not you", "name" to name)
             return if (heldLike) {
-                QueueRowSummary(QueueRowGlyph.AlertTriangle, "Not sent", QueueLeadTone.Danger, previewOf(message.text), "", kindName, "From $name", "Not sent")
+                QueueRowSummary(QueueRowGlyph.AlertTriangle, tr("Not sent"), QueueLeadTone.Danger, previewOf(message.text), "", kindName, tr("From {name}", "name" to name), tr("Not sent"))
             } else {
-                QueueRowSummary(QueueRowGlyph.Clock, "From $name", QueueLeadTone.Ink, previewOf(body), "", kindName, "From $name", "Another session, not you")
+                QueueRowSummary(QueueRowGlyph.Clock, tr("From {name}", "name" to name), QueueLeadTone.Ink, previewOf(body), "", kindName, tr("From {name}", "name" to name), tr("Another session, not you"))
             }
         }
         check(operator)
         if (heldLike) {
             val uncertain = message.held && message.heldReasonValue == "steer_uncertain"
             return QueueRowSummary(
-                QueueRowGlyph.AlertTriangle, if (uncertain) "Unconfirmed" else tr("Not sent"), QueueLeadTone.Danger, previewOf(message.text), files,
+                QueueRowGlyph.AlertTriangle, if (uncertain) tr("Unconfirmed") else tr("Not sent"), QueueLeadTone.Danger, previewOf(message.text), files,
                 withFiles(if (uncertain) tr("Your queued message, unconfirmed") else tr("Your message, not sent")),
-                "Queued message", if (uncertain) tr("Maybe not delivered") else tr("Not sent"),
+                tr("Queued message"), if (uncertain) tr("Maybe not delivered") else tr("Not sent"),
             )
         }
         if (movesToNewSession) {
-            return QueueRowSummary(QueueRowGlyph.Clock, "To new session", QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message"), "Queued message", "Goes to the new session")
+            return QueueRowSummary(QueueRowGlyph.Clock, tr("To new session"), QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message")), tr("Queued message"), tr("Goes to the new session"))
         }
         if (steerRefused) {
-            return QueueRowSummary(QueueRowGlyph.Clock, NOT_STEERED_LABEL, QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message, not steered"), "Queued message", NOT_STEERED_META)
+            return QueueRowSummary(QueueRowGlyph.Clock, NOT_STEERED_LABEL, QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message, not steered")), tr("Queued message"), NOT_STEERED_META)
         }
         if (steer) {
-            return QueueRowSummary(QueueRowGlyph.CornerDownRight, "Into this turn", QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message"), "Queued message", "Goes into this turn")
+            return QueueRowSummary(QueueRowGlyph.CornerDownRight, tr("Into this turn"), QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message")), tr("Queued message"), tr("Goes into this turn"))
         }
-        return QueueRowSummary(QueueRowGlyph.Clock, "", QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message"), "Queued message", if (holdByMode) HOLD_META else tr("Sends when this turn ends"))
+        return QueueRowSummary(QueueRowGlyph.Clock, "", QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message")), tr("Queued message"), if (holdByMode) HOLD_META else tr("Sends when this turn ends"))
     }
 }
