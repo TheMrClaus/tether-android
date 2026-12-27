@@ -1,7 +1,6 @@
 # feature-settings: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
 " (0600); prefer a dedicated home dir for credential isolation where the CLI reads its own config. Changes apply to future launches."
-" (Claude Code), folder "
 " (lowercase, hyphens), an "
 " A file reachable twice is counted once."
 " Tether stores only a hash of this code, so it cannot be displayed again — enter it in the app before it expires, or pair again for a new one."
@@ -453,7 +452,6 @@
 "Picture trash is already included in Tether’s own files above."
 "Pinned sessions"
 "Preselected sandbox for new sessions"
-"Primary account for sync: "
 "Private, generic alerts for approvals, agent questions, and completed turns."
 "Private, generic alerts for approvals, agent questions, and completed turns."
 "Profile ID"
@@ -569,7 +567,6 @@
 "Sign out"
 "Sign out every other session?"
 "Sign out everywhere else"
-"Sign out of "
 "Sign out of "
 "Sign out this session"
 "Sign-in is no longer running."

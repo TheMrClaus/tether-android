@@ -756,26 +756,24 @@ private fun SignOutConfirm(card: ClaudeAccountsPresentation.Card, account: Claud
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             buildAnnotatedString {
-                append("Sign out of ")
-                withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(card.title) }
-                append(" (Claude Code), folder ")
-                // The account's own folder, shown or not on the card (`hasConfigDir`), as the web's question names it.
-                // Isolated left-to-right and in line: [codeLabel]'s paragraph would break the question in three.
-                val dir = account.configDir
-                if (dir == null) {
-                    append(ClaudeAccountsCopy.HOST_DEFAULT_FOLDER)
-                } else {
-                    append("\u2066")
-                    appendSafe(dir, SafeText.Rule.Line, token)
-                    append("\u2069")
+                appendSignOutQuestion({ withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(card.title) } }) {
+                    // The account's own folder, shown or not on the card (`hasConfigDir`), as the web's question names it.
+                    // Isolated left-to-right and in line: [codeLabel]'s paragraph would break the question in three.
+                    val dir = account.configDir
+                    if (dir == null) {
+                        append(ClaudeAccountsCopy.HOST_DEFAULT_FOLDER)
+                    } else {
+                        append("\u2066")
+                        appendSafe(dir, SafeText.Rule.Line, token)
+                        append("\u2069")
+                    }
                 }
-                append("?")
             },
             color = t.ink,
             style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChangeKey(ClaudeAccountsCopy.CONFIRM_SIGN_OUT, TetherIcons.LogOut, "${ClaudeAccountsCopy.CONFIRM_SIGN_OUT} ${card.title}", ClaudeAccountsTags.logoutConfirm(id), enabled = c.canChange && account.checkable) {
+            ChangeKey(ClaudeAccountsCopy.CONFIRM_SIGN_OUT, TetherIcons.LogOut, tr("Confirm sign out {title}", "title" to card.title), ClaudeAccountsTags.logoutConfirm(id), enabled = c.canChange && account.checkable) {
                 c.logout(account)
             }
             TetherKey(onClick = c::cancelLogout, classes = KeyClasses.ButtonSecondary, label = ClaudeAccountsCopy.CANCEL, modifier = Modifier.testTag(ClaudeAccountsTags.logoutCancel(id)))
@@ -919,7 +917,7 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
             label = if (open) ClaudeAccountsCopy.ALIAS_HIDE else ClaudeAccountsCopy.ALIAS_SHOW,
             icon = if (open) TetherIcons.ChevronDown else TetherIcons.ChevronRight,
             iconSize = 14.dp,
-            contentDescription = tr("{ALIAS_SHOW} the terminal alias for {title}", "ALIAS_SHOW" to (if (open) ClaudeAccountsCopy.ALIAS_HIDE else ClaudeAccountsCopy.ALIAS_SHOW), "title" to card.title),
+            contentDescription = aliasToggleDescription(open, card.title),
             modifier = cardKeyFill().testTag(ClaudeAccountsTags.alias(id)),
         )
     }
@@ -1338,7 +1336,7 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
                         onSelect = { o -> if (o.value.isNotEmpty()) c.saveSync { now -> now.copy(primaryAccountId = o.value) } },
                         enabled = editable,
                         placeholder = ClaudeAccountsPresentation.primaryValue(sync.rows),
-                        contentDescription = "Primary account for sync: " + ClaudeAccountsPresentation.primaryValue(sync.rows),
+                        contentDescription = tr("Primary account for sync: {account}", "account" to ClaudeAccountsPresentation.primaryValue(sync.rows)),
                         modifier = (if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth(0.52f) else m.maxWidthFraction(if (narrow) 0.52f else 0.50f)).testTag(ClaudeAccountsTags.SyncPrimary),
                     )
                 },
@@ -1380,4 +1378,15 @@ internal fun AnnotatedString.Builder.appendAliasSnippetLead(code: SpanStyle, sni
         "zshrc" to { withStyle(code) { append(".zshrc") } },
         "snippet" to snippet,
     )
+}
+
+/** The sign-out question, around the account's name and its folder. */
+internal fun AnnotatedString.Builder.appendSignOutQuestion(title: AnnotatedString.Builder.() -> Unit, folder: AnnotatedString.Builder.() -> Unit) {
+    appendSlots(tr("Sign out of {title} (Claude Code), folder {folder}?"), "title" to title, "folder" to folder)
+}
+
+internal fun aliasToggleDescription(open: Boolean, title: String): String = if (open) {
+    tr("Hide the terminal alias for {title}", "title" to title)
+} else {
+    tr("Show the terminal alias for {title}", "title" to title)
 }

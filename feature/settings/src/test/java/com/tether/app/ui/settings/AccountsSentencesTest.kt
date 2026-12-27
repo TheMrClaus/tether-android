@@ -43,6 +43,13 @@ class AccountsSentencesTest {
         assertEquals("Confirm remove Work, profile a1", ClaudeAccountsCopy.confirmRemoveLabel("Work", "a1"))
     }
 
+    @Test fun signOutQuestionAndAliasKey() {
+        val question = AnnotatedString.Builder().apply { appendSignOutQuestion({ append("Work") }) { append("the host default") } }.toAnnotatedString().text
+        assertEquals("Sign out of Work (Claude Code), folder the host default?", question)
+        assertEquals("Show the terminal alias for Work", aliasToggleDescription(false, "Work"))
+        assertEquals("Hide the terminal alias for Work", aliasToggleDescription(true, "Work"))
+    }
+
     @Test fun gitHubTokenCaption() {
         assertEquals(
             "Stored server-side at state/github-token (0600). Requires repo, read:org, gist scopes.",
