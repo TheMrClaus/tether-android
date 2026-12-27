@@ -120,6 +120,10 @@ class OverviewPhrasesTest {
         for (json in listOf("""{"code":"new_code","detail":"x"}""", """{"name":"Bash"}""", "\"usage_limit\"", "null")) {
             assertEquals("as sent", OverviewPhrases.activity(record(json)))
         }
+        assertEquals("Question:", OverviewPhrases.activity(record("""{"code":"question","detail":""}""")))
+        assertEquals("Completed:", OverviewPhrases.activity(record("""{"code":"turn_completed","detail":""}""")))
+        val long = OverviewPhrases.activity(record("""{"code":"tool_error","name":"${"n".repeat(200)}"}"""))
+        assertEquals("n".repeat(159) + "…", long)
         assertEquals("Turn failed: old", OverviewPhrases.activity(OverviewActivity(id = "a", text = "Turn failed: old")))
         I18n.use("pt-BR") {
             for ((json, english) in cases) assertNotEquals(english, OverviewPhrases.activity(record(json)))
