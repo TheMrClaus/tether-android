@@ -47,6 +47,31 @@ exits 13, so re-read instead of retrying.
 - `bd` is pinned (v1.3.0, `~/bin/bd`) — never upgrade it mid-program: the store carries a Dolt schema
   version and an older binary refuses a newer store.
 
+## Translated text
+
+The app translates in code: the English literal stays at its call site and is the table key
+(`core/protocol/.../i18n/I18n.kt`; pt-BR tables in `i18n/ptbr/`).
+
+1. `const val X = "..."` with prose becomes `val X: String get() = tr("...")`.
+2. A list, map or enum holding prose becomes `val X by perLanguage { listOf(...) }`. An enum stores no text:
+   `val label: String get() = when (this) { A -> tr("...") }`.
+3. Never `tr()` in a plain initializer (`val x = tr(..)`, enum constructor, object init, `by lazy`, a default
+   stored in a data class held by a ViewModel), nor in a constructor default: default to null and resolve in a
+   getter. It freezes the language.
+4. Never `tr()` text that is sent to a server or agent, parsed, compared with server text, logged or used as
+   a tag or key.
+5. Product names, commands, paths and tool names stay bare.
+6. A constant built from another constant becomes one whole `tr()` sentence.
+
+Whole sentences with `{name}` placeholders, never fragments: `tr("{folder} is not ...", "folder" to cwd)`.
+Plurals: `trn(n, "{n} file", "{n} files")`. Two meanings of one English: `tr("Open", ctx = "state")`.
+Displayed dates and numbers: `I18n.locale(Locale.US)`. Tests change the language only with `I18n.use {}`.
+
+`I18nGuardTest` (`:core:protocol:test`) enforces this. `tools/i18n/allow/<module>.txt` lists the literals not
+translated yet and only shrinks; `tools/i18n/finished.txt` lists finished modules, where each remaining line
+needs a reason. Without Gradle: `python3 tools/i18n/check_extraction.py --guard [--shrink]`;
+`python3 tools/i18n/check_extraction.py <base>` proves that wrapping changed no literal.
+
 ## Public release notes (binding)
 
 - Release notes are concise user-outcome bullets: aim for 3-5, fewer for a small fix release. Target about 120 characters per bullet, 5 bullets at most.

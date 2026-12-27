@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.Attachment
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.WorktreeCreateRequest
 import com.tether.app.protocol.helpers.DraftForm
@@ -1418,7 +1419,7 @@ const val DRAFT_SERVER_CHANGED_COPY = "The server changed while the session was 
 const val DRAFT_SIGNED_OUT_COPY = "You were signed out while the session was being created, so it was not opened and your message was not sent."
 
 /** ta-895: the live catalog no longer offers the row as drawn. */
-const val DRAFT_NOT_OFFERED_COPY = "This server no longer offers that choice. Nothing was created; pick again from the updated list."
+val DRAFT_NOT_OFFERED_COPY: String get() = tr("This server no longer offers that choice. Nothing was created; pick again from the updated list.")
 
 /** ta-8cv r2: no reply to the create in time; the session may exist all the same. */
 const val DRAFT_REPLY_TIMEOUT_COPY =

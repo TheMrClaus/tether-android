@@ -89,6 +89,8 @@ tasks.withType<Test>().configureEach {
 dependencies {
     // ThemeMode (the persisted appearance preference) is part of TetherTheme's API.
     api(project(":core:data"))
+    // I18n.tr for this module's own text.
+    implementation(project(":core:protocol"))
     api(libs.lucide.icons)
 
     val composeBom = platform(libs.androidx.compose.bom)
