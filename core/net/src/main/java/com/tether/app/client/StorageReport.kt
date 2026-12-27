@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
@@ -144,7 +145,7 @@ object StorageText {
             unit += 1
         }
         val digits = if (value >= 100) 0 else 1
-        return BigDecimal(value).setScale(digits, RoundingMode.HALF_UP).toPlainString() + " " + units[unit]
+        return I18n.decimalText(BigDecimal(value).setScale(digits, RoundingMode.HALF_UP).toPlainString()) + " " + units[unit]
     }
 
     private val ERRNO by perLanguage { mapOf(

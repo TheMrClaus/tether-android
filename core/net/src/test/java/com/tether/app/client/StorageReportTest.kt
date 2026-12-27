@@ -29,6 +29,13 @@ class StorageReportTest {
         assertEquals("3072 TB", StorageText.bytes(3377699720527872))
     }
 
+    @Test fun bytesTakeADecimalCommaInPortuguese() {
+        com.tether.app.protocol.i18n.I18n.use("pt-BR") {
+            assertEquals("1,5 KB", StorageText.bytes(1536))
+            assertEquals("1023 B", StorageText.bytes(1023))
+        }
+    }
+
     @Test fun errnoUnavailableAndPlurals() {
         assertEquals("permission denied (EACCES)", StorageText.errno("EACCES"))
         assertEquals("EWEIRD", StorageText.errno("EWEIRD"))

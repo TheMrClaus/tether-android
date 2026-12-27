@@ -74,6 +74,9 @@ object I18n {
     /** The locale for displayed dates and numbers. English keeps the caller's [english] locale. */
     fun locale(english: Locale): Locale = if (language.catalog == null) english else PT_LOCALE
 
+    /** lib/i18n/intl.ts `decimalText`: a fixed-point number's text, with a decimal comma in Portuguese. */
+    fun decimalText(fixed: String): String = if (language.catalog == null) fixed else fixed.replace('.', ',')
+
     /**
      * Tests only: runs [block] in [tag], listed or not, then restores. [table] adds entries that win
      * over the shipped ones. The language is process-global, so tests change it no other way.
