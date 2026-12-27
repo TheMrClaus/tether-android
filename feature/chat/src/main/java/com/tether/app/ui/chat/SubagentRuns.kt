@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.animateScrollBy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.ProviderTile
 import kotlinx.coroutines.flow.first
 import com.tether.app.protocol.helpers.Elapsed
@@ -190,7 +191,7 @@ fun SubagentTabs(
     LazyRow(
         state = listState,
         modifier = modifier
-            .semantics { contentDescription = "Session and sub-agent runs" }
+            .semantics { contentDescription = tr("Session and sub-agent runs") }
             .testTag("subrun-tabs"),
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +222,7 @@ fun SubagentTabs(
                 selected = selected,
                 isError = isError,
                 nested = run.depth > 1,
-                description = (if (run.depth > 1) "Nested run: " else "") + runTabTitle(run, runsById),
+                description = (if (run.depth > 1) tr("Nested run: ") else "") + runTabTitle(run, runsById),
                 onClick = { onSelect(run.runId) },
                 tag = "subrun-tab-${run.runId}",
             ) { ink, meta ->
@@ -399,7 +400,7 @@ fun SubagentRoster(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 Icon(TetherIcons.Bot, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
-                Text("Subagents", style = TextStyle(fontFamily = type.ui, fontSize = rem(0.78f), fontWeight = FontWeight(600)), color = t.ink)
+                Text(tr("Subagents"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.78f), fontWeight = FontWeight(600)), color = t.ink)
                 Text(
                     "${summary.total}",
                     style = TextStyle(fontFamily = type.mono, fontSize = rem(0.68f)),
@@ -412,7 +413,7 @@ fun SubagentRoster(
             if (expanded) {
                 if (summary.partial && summary.measured > 0) {
                     Text(
-                        "Totals cover ${summary.measured} of ${summary.total} runs — the rest have no captured usage.",
+                        tr("Totals cover {measured} of {total} runs — the rest have no captured usage.", "measured" to summary.measured, "total" to summary.total),
                         style = TextStyle(fontFamily = type.ui, fontSize = rem(0.72f)),
                         color = t.muted,
                         modifier = Modifier.fillMaxWidth().bottomRule(line).padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -442,7 +443,7 @@ private fun RosterRow(run: SubagentRun, active: Boolean, first: Boolean, onSelec
             }
             .clickable(role = Role.Button) { onSelect(run.runId) }
             .semantics(mergeDescendants = true) {
-                contentDescription = (if (run.depth > 1) "Nested run: " else "") +
+                contentDescription = (if (run.depth > 1) tr("Nested run: ") else "") +
                     listOfNotNull(run.title, run.agentType, harnessLabel(run), runStatusText(run)).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (active) selected = true
             }
@@ -767,7 +768,7 @@ private fun RunHead(run: SubagentRun) {
                 status,
                 border = border,
                 ink = ink,
-                description = status + if (run.unconfirmed) ". Launched in background — no completion recorded" else "",
+                description = status + if (run.unconfirmed) tr(". Launched in background — no completion recorded") else "",
                 leading = { RunStatusIcon(run.status, 12.dp, ink) },
             )
             if (run.source != RunSource.THREAD && run.spawned == null) SubrunChip(stepsLabel(run.steps))
@@ -794,7 +795,7 @@ private fun RunPrompt(runId: String, prompt: String) {
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Task given to this sub-agent", style = TextStyle(fontFamily = type.ui, fontSize = rem(0.76f)), color = t.muted)
+            Text(tr("Task given to this sub-agent"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.76f)), color = t.muted)
         }
         if (open) {
             val blocks = remember(prompt) { parseMarkdown(prompt) }
@@ -836,7 +837,7 @@ private fun TaskRecord(run: SubagentRun) {
     val type = LocalTetherTypography.current
     Column(
         Modifier.fillMaxWidth().dashedBorder(t.line, t.radiusMd).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceMd)
-            .semantics { contentDescription = "Background task record" }.testTag("subrun-task-record"),
+            .semantics { contentDescription = tr("Background task record") }.testTag("subrun-task-record"),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
         run.taskSummary?.let { Text(proseText("Task summary · $it"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }
@@ -856,7 +857,7 @@ private fun RunEmpty(running: Boolean) {
     ) {
         if (running) SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp) else Icon(TetherIcons.CircleStop, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
         Text(
-            if (running) "Waiting for this sub-agent’s first step…" else "No step-by-step activity was recorded for this run.",
+            if (running) tr("Waiting for this sub-agent’s first step…") else tr("No step-by-step activity was recorded for this run."),
             style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)),
             color = t.muted,
         )
@@ -918,7 +919,7 @@ private fun RunResult(run: SubagentRun) {
     val media = remember(run.output) { extractToolMedia(run.output) }
     val text = remember(run.output) { runResultText(run) }
     ResultSection(
-        heading = if (isError) "Error returned to the parent" else "Result returned to the parent",
+        heading = if (isError) tr("Error returned to the parent") else tr("Result returned to the parent"),
         // subagent-runs.tsx:582-587: a stopped run's result carries the stop glyph; only an error says "Error returned".
         status = when (run.status) { RUN_ERROR -> RUN_ERROR; RUN_STOPPED -> RUN_STOPPED; else -> RUN_DONE },
     ) {
@@ -963,8 +964,8 @@ private fun SpawnedRunOutput(run: SubagentRun) {
     val discovered = spawned.origin == "discovered"
     ResultSection(
         heading = when {
-            discovered -> "Linked native run"
-            run.status == RUN_RUNNING -> "Live output"
+            discovered -> tr("Linked native run")
+            run.status == RUN_RUNNING -> tr("Live output")
             else -> "Output"
         },
         status = run.status,
@@ -985,10 +986,10 @@ private fun SpawnedRunOutput(run: SubagentRun) {
             when {
                 discovered -> SpawnedNote("Launched outside Tether with this session's marker. Its status follows the child's own completion record.", running = null)
                 spawned.output.isNotEmpty() -> {
-                    val text = if (spawned.outputTruncated) "${spawned.output}\n… (truncated — the full output is in the log file)" else spawned.output
+                    val text = if (spawned.outputTruncated) tr("{output}\n… (truncated — the full output is in the log file)", "output" to spawned.output) else spawned.output
                     ToolIoPre(text, output = true, terminal = true) // ta-blf r2: a spawned CLI's output
                 }
-                else -> SpawnedNote(if (run.status == RUN_RUNNING) "Waiting for this agent's first output…" else "This agent printed no output.", running = run.status == RUN_RUNNING)
+                else -> SpawnedNote(if (run.status == RUN_RUNNING) tr("Waiting for this agent's first output…") else tr("This agent printed no output."), running = run.status == RUN_RUNNING)
             }
         }
     }
@@ -1064,13 +1065,13 @@ private fun BrowserChip(open: Boolean, onToggle: () -> Unit) {
             .clip(shape)
             .border(1.dp, if (open) t.violet else t.line, shape)
             .toggleable(value = open, role = Role.Button, onValueChange = { onToggle() })
-            .semantics { contentDescription = "Open the in-console browser" }
+            .semantics { contentDescription = tr("Open the in-console browser") }
             .padding(horizontal = t.css.spaceMd)
             .testTag(BrowserPaneTags.Toggle),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.4.dp),
     ) {
         Icon(TetherIcons.AppWindow, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
-        Text("Browser", color = ink, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), modifier = Modifier.clearAndSetSemantics { })
+        Text(tr("Browser"), color = ink, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), modifier = Modifier.clearAndSetSemantics { })
     }
 }
