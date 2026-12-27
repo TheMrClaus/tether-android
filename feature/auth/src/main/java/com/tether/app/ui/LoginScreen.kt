@@ -1390,7 +1390,7 @@ private fun RetroLogin(ui: LoginUi) {
                 classes = KeyClasses.ChatJump,
                 label = when {
                     ui.phase == LoginPhase.VerifyingPasskey -> tr("› waiting for your passkey…")
-                    ui.expired -> "› ${PASSKEY_CONTINUE.lowercase()}"
+                    ui.expired -> tr("› continue with passkey")
                     else -> tr("› sign in with passkey")
                 },
                 enabled = !ui.busy,
