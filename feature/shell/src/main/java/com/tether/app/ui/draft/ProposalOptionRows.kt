@@ -39,6 +39,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.ProposalSeed
 import com.tether.app.client.WorktreeModes
 import com.tether.app.client.Proposals
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.ui.FolderPickerDialog
@@ -152,7 +153,7 @@ private fun OptionRow(row: ProposalRow, label: String, inputs: ProposalRowsInput
                 Text(label, color = t.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 if (tagged) {
                     Text(
-                        "Suggested", color = t.faint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                        tr("Suggested"), color = t.faint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.border(1.dp, t.lineStrong, RoundedCornerShape(999.dp)).padding(horizontal = 6.dp, vertical = 1.dp).testTag(ProposalOptionTags.Suggested),
                     )
                 }
@@ -182,20 +183,20 @@ internal fun ProposalOptionRowsFrame(inputs: ProposalRowsInputs, actions: Propos
     val draft = inputs.draft
     val options: DraftSessionOptions = DraftSessionOptionsModel.of(draft)
     val cwd = JsStrOf(draft.form, "cwd")
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = "New session options" }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("New session options") }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
         OptionRow(ProposalRow.Folder, "Folder", inputs, compactPath(cwd, inputs.workspaceRoot)) { WorkspaceSelector(cwd, inputs.quickPicks, inputs.workspaceRoot, actions.onFolder, actions.onBrowseFolder) }
         OptionRow(ProposalRow.Worktree, "Worktree", inputs, WorktreeModes.control(draft.form).label) { WorktreeSelect(draft.form, actions.onIsolation) }
         HorizontalDivider(color = t.line, modifier = Modifier.padding(vertical = 2.dp))
         OptionRow(ProposalRow.Harness, "Harness", inputs, SafeText.line(inputs.providerLabel)) {
             ControlPill(
-                label = SafeText.line(inputs.providerLabel).ifEmpty { "Select" }, enabled = inputs.enabled, contentDescription = "Harness, ${inputs.providerLabel}",
+                label = SafeText.line(inputs.providerLabel).ifEmpty { "Select" }, enabled = inputs.enabled, contentDescription = tr("Harness, {providerLabel}", "providerLabel" to inputs.providerLabel),
                 onClick = actions.onHarness, glyphProvider = inputs.browser.entries.firstOrNull { it.key == inputs.browser.selectedKey }?.provider,
                 glyphTile = true, active = inputs.browserOpen, testTag = "proposal-harness",
             )
         }
         OptionRow(ProposalRow.Account, "Account", inputs, SafeText.line(inputs.accountLabel)) {
             ControlPill(
-                label = SafeText.line(inputs.accountLabel), enabled = inputs.enabled && inputs.accountChoosable, contentDescription = "Account, ${inputs.accountLabel}",
+                label = SafeText.line(inputs.accountLabel), enabled = inputs.enabled && inputs.accountChoosable, contentDescription = tr("Account, {accountLabel}", "accountLabel" to inputs.accountLabel),
                 onClick = actions.onAccount, chevron = inputs.accountChoosable, testTag = "proposal-account",
             )
         }
@@ -206,7 +207,7 @@ internal fun ProposalOptionRowsFrame(inputs: ProposalRowsInputs, actions: Propos
             }
         } ?: options.effortNoneHint?.let { hint ->
             OptionRow(ProposalRow.Effort, "Effort", inputs, hint) {
-                ControlPill(label = hint, enabled = true, contentDescription = "Reasoning effort: $hint", onClick = {}, chevron = false, unavailable = true, testTag = DraftOptionsTags.Effort)
+                ControlPill(label = hint, enabled = true, contentDescription = tr("Reasoning effort: {hint}", "hint" to hint), onClick = {}, chevron = false, unavailable = true, testTag = DraftOptionsTags.Effort)
             }
         }
         options.mode?.let { mode ->
@@ -350,7 +351,7 @@ internal fun ProposalOptionRows(vm: TetherViewModel, prefs: UiPrefs, model: Draf
                 browsing = false
                 model.setCwd(chosen)
             },
-            title = "Choose a working folder",
+            title = tr("Choose a working folder"),
             onCreateFolder = { parent, name -> client.createFolder(parent, name) },
         )
     }

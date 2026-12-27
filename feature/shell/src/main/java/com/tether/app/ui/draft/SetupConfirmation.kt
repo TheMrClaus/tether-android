@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.DraftSetupConfirmation
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentPanel
 import com.tether.app.ui.components.ConsentText
@@ -17,20 +18,18 @@ import com.tether.app.ui.theme.LocalTetherTokens
 
 /** components/draft-composer.tsx SetupConfirmation's words (1bf4a465), verbatim. */
 object SetupConfirmationCopy {
-    const val TITLE = "This project's setup will run on this host"
-    const val SETUP_LABEL = "Setup — runs once, right after the checkout is created, before the first turn"
-    const val TEARDOWN_LABEL =
-        "Teardown — declared for archive. It does NOT run on this approval: when the session is ended you are asked again, because the session may change the files it runs"
-    const val PORT_SCRIPT_LABEL =
-        "Service port script — executed each time a service of this session is started, to pick its port (only while its contents still match what you approve)"
+    val TITLE: String get() = tr("This project's setup will run on this host")
+    val SETUP_LABEL: String get() = tr("Setup — runs once, right after the checkout is created, before the first turn")
+    val TEARDOWN_LABEL: String get() = tr("Teardown — declared for archive. It does NOT run on this approval: when the session is ended you are asked again, because the session may change the files it runs")
+    val PORT_SCRIPT_LABEL: String get() = tr("Service port script — executed each time a service of this session is started, to pick its port (only while its contents still match what you approve)")
     const val CANCEL = "Cancel"
-    const val RUN = "Run setup and start"
+    val RUN: String get() = tr("Run setup and start")
 
     /** `what`: "Pull request #N" | "Existing branch <b>" | "New branch". */
     fun what(confirmation: DraftSetupConfirmation): String = when (confirmation.approval.mode) {
-        "checkout-pr" -> "Pull request #${confirmation.prNumber ?: "?"}"
+        "checkout-pr" -> tr("Pull request #{prNumber}", "prNumber" to (confirmation.prNumber ?: "?"))
         "checkout-branch" -> "Existing branch ${confirmation.branch.orEmpty()}".trim()
-        else -> "New branch"
+        else -> tr("New branch")
     }
 }
 

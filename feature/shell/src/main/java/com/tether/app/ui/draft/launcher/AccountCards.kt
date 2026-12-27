@@ -51,6 +51,7 @@ import com.tether.app.client.LauncherAccounts.WindowKind
 import com.tether.app.client.LauncherHarness
 import com.tether.app.client.UsageBarUi
 import com.tether.app.client.UsageTone
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.FiraCode
 import com.tether.app.ui.theme.Archivo
@@ -147,7 +148,7 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
     val spoken = buildString {
         append(account.label)
         if (LauncherAccounts.showIdentity(account)) append(", ").append(account.identity)
-        append(". ").append(if (loading) "Reading usage" else account.readout)
+        append(". ").append(if (loading) tr("Reading usage") else account.readout)
         // The readout already says "near limit" / "almost out"; "selected" is TalkBack's own state announcement,
         // so the Selected chip is never spoken (filtered by kind, loading or not).
         if (tag != null && tag.kind != TagKind.Selected && !spokenHas(account, loading, tag.text)) append(", ").append(tag.text.lowercase())

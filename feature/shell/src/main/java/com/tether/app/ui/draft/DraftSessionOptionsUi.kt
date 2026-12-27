@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import com.tether.app.client.AUTO_LABEL
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.chat.ControlPill
 import com.tether.app.ui.icons.TetherIcons
 
@@ -42,14 +43,14 @@ internal fun DraftAutoChip(on: Boolean, onToggle: () -> Unit, modifier: Modifier
     ControlPill(
         label = AUTO_LABEL,
         enabled = true,
-        contentDescription = "Auto mode",
+        contentDescription = tr("Auto mode"),
         onClick = onToggle,
         modifier = modifier,
         icon = TetherIcons.Zap,
         danger = on,
         chevron = false,
         role = Role.Switch,
-        stateDescription = if (on) "On — runs tools without asking; tap to turn off" else "Off — tap to run tools without asking",
+        stateDescription = if (on) tr("On — runs tools without asking; tap to turn off") else tr("Off — tap to run tools without asking"),
         testTag = DraftOptionsTags.Auto,
     )
 }

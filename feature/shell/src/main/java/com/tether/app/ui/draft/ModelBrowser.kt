@@ -77,6 +77,7 @@ import com.tether.app.client.NewSessionRow
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.protocol.helpers.JsCollator
 import com.tether.app.protocol.helpers.ModelBrowserView
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -313,14 +314,14 @@ internal fun providerRows(entry: ProviderCatalogEntry, query: String, collator: 
 fun formatUpdatedAgo(fetchedAt: Long?, now: Long): String {
     if (fetchedAt == null || fetchedAt == 0L) return ""
     val diff = now - fetchedAt
-    if (diff < 5_000) return "just now"
+    if (diff < 5_000) return tr("just now")
     val sec = diff / 1_000
-    if (sec < 60) return "${sec}s ago"
+    if (sec < 60) return tr("{sec}s ago", "sec" to sec)
     val min = sec / 60
-    if (min < 60) return "${min}m ago"
+    if (min < 60) return tr("{min}m ago", "min" to min)
     val hr = min / 60
-    if (hr < 24) return "${hr}h ago"
-    return "${hr / 24}d ago"
+    if (hr < 24) return tr("{hr}h ago", "hr" to hr)
+    return tr("{hr}d ago", "hr" to (hr / 24))
 }
 
 /** A label from the server or storage, by the label rule; one that cleans to nothing is spelled out. */
@@ -361,11 +362,11 @@ fun ModelSelectorChip(
     chevron: Boolean = true,
 ) {
     val selected = inputs.entries.firstOrNull { it.key == inputs.selectedKey }
-    val label = modelSelectorLabel(inputs.entries, inputs.selectedKey, inputs.selectedModel).ifEmpty { "Select model" }
+    val label = modelSelectorLabel(inputs.entries, inputs.selectedKey, inputs.selectedModel).ifEmpty { tr("Select model") }
     ControlPill(
         label = label,
         enabled = true,
-        contentDescription = "Choose provider and model, $label",
+        contentDescription = tr("Choose provider and model, {label}", "label" to label),
         onClick = onClick,
         modifier = modifier,
         glyphProvider = selected?.provider,
@@ -439,7 +440,7 @@ fun ModelBrowserPanel(
     Column(
         modifier
             .then(if (framed) Modifier.cssSurface(shape, t.graphite, CssBorder(1.dp, t.lineStrong), t.css.shadowMenu).clip(shape) else Modifier)
-            .semantics { paneTitle = "Model browser" }
+            .semantics { paneTitle = tr("Model browser") }
             .testTag(ModelBrowserTags.Browser)
             // The panel swallows taps (only the backdrop closes it); a gesture sink, not a clickable.
             .pointerInput(Unit) { detectTapGestures { } },
@@ -540,7 +541,7 @@ private fun ColumnScope.AllView(inputs: ModelBrowserInputs, state: ModelBrowserS
                         catalogPending = inputs.catalogPending,
                         notice = null,
                         selectedKey = inputs.selectedKey.ifEmpty { null },
-                        pickLabel = { "Show the models of $it" },
+                        pickLabel = { tr("Show the models of {value}", "value" to it) },
                         onPick = { row -> state.drill(row.choice.key) },
                     )
                 }
@@ -584,7 +585,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
                 classes = KeyClasses.IconButton,
                 icon = TetherIcons.ChevronLeft,
                 iconSize = 14.dp,
-                contentDescription = "Back to all providers",
+                contentDescription = tr("Back to all providers"),
                 modifier = Modifier.testTag(ModelBrowserTags.Back),
                 contentPadding = 0.dp,
             )
@@ -594,7 +595,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
         SearchField(
             state.search,
             { state.search = it },
-            if (state.settingsOpen) "Search this provider…" else "Search models…",
+            if (state.settingsOpen) tr("Search this provider…") else tr("Search models…"),
             "Search models",
             ModelBrowserTags.Search,
             Modifier.weight(1f),
@@ -605,7 +606,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
             icon = TetherIcons.Settings,
             iconSize = 14.dp,
             selected = state.settingsOpen,
-            contentDescription = if (state.settingsOpen) "Hide provider models and settings" else "Provider models and settings",
+            contentDescription = if (state.settingsOpen) tr("Hide provider models and settings") else tr("Provider models and settings"),
             modifier = Modifier.testTag(ModelBrowserTags.cog(entry.key)),
             contentPadding = 0.dp,
         )
@@ -625,7 +626,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
             verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp))
-            val words = if (entry.status == "unavailable") "This provider is not available." else LabelText.error(entry.error).ifEmpty { "Failed to load models." }
+            val words = if (entry.status == "unavailable") tr("This provider is not available.") else LabelText.error(entry.error).ifEmpty { tr("Failed to load models.") }
             Text(
                 words,
                 color = t.muted,
@@ -636,8 +637,8 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
                 TetherKey(
                     onClick = { actions.onRetry(entry.key) },
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Retry",
-                    contentDescription = "Retry loading the models of ${entryTitle(entry)}",
+                    label = tr("Retry"),
+                    contentDescription = tr("Retry loading the models of {entryTitle}", "entryTitle" to entryTitle(entry)),
                     modifier = Modifier.testTag(ModelBrowserTags.retry(entry.key)),
                 )
             }
@@ -645,7 +646,7 @@ private fun ColumnScope.ProviderView(inputs: ModelBrowserInputs, state: ModelBro
                 // `.model-browser-stale`: the last-known-good list (the web draws the provider's ready rows here).
                 Column(Modifier.fillMaxWidth().testTag(ModelBrowserTags.Stale), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                     Text(
-                        "SHOWING LAST-KNOWN-GOOD MODELS",
+                        tr("SHOWING LAST-KNOWN-GOOD MODELS"),
                         color = t.muted,
                         style = LocalTetherTypography.current.body.copy(fontSize = 11.52.sp, letterSpacing = 0.02.em),
                     )
@@ -699,7 +700,7 @@ private fun ColumnScope.ProviderSettingsPanel(
                 loading && empty -> EmptyState(TetherIcons.Loader, "Loading…")
                 errored && empty -> SettingsNote(
                     TetherIcons.TriangleAlert,
-                    if (entry.status == "unavailable") "This provider is not available." else LabelText.error(entry.error).ifEmpty { "Failed to load models." },
+                    if (entry.status == "unavailable") tr("This provider is not available.") else LabelText.error(entry.error).ifEmpty { tr("Failed to load models.") },
                 )
                 else -> {
                     if (discovered.isNotEmpty()) {
@@ -710,7 +711,7 @@ private fun ColumnScope.ProviderSettingsPanel(
                         SectionHead("Custom", custom.size)
                         custom.forEach { row -> SettingsModelRow(entry.key, row, onDelete = { actions.onRemoveModel(entry.key, row.modelId) }) }
                     }
-                    if (empty) SettingsNote(null, if (query.isNotEmpty()) "No matches" else "No models discovered yet — Refresh or add one below.")
+                    if (empty) SettingsNote(null, if (query.isNotEmpty()) tr("No matches") else tr("No models discovered yet — Refresh or add one below."))
                 }
             }
         }
@@ -738,13 +739,13 @@ private fun ColumnScope.ProviderSettingsPanel(
                     icon = TetherIcons.Plus,
                     iconSize = 14.dp,
                     enabled = canAdd,
-                    contentDescription = "Add model",
+                    contentDescription = tr("Add model"),
                     modifier = Modifier.size(44.dp).testTag(ModelBrowserTags.addSubmit(entry.key)),
                     contentPadding = 0.dp,
                 )
             }
             // App addition: why an id cannot be added (the web only disables +).
-            val why = if (alreadyExists) "This provider already offers that model." else null
+            val why = if (alreadyExists) tr("This provider already offers that model.") else null
             if (why != null) {
                 Text(
                     why,
@@ -762,7 +763,7 @@ private fun ColumnScope.ProviderSettingsPanel(
                     icon = if (loading) TetherIcons.Loader else TetherIcons.RotateCw,
                     iconSize = 13.dp,
                     enabled = !loading,
-                    contentDescription = if (loading) "Refreshing the models of ${entryTitle(entry)}" else "Refresh the models of ${entryTitle(entry)}",
+                    contentDescription = if (loading) tr("Refreshing the models of {entryTitle}", "entryTitle" to entryTitle(entry)) else tr("Refresh the models of {entryTitle}", "entryTitle" to entryTitle(entry)),
                     modifier = Modifier.testTag(ModelBrowserTags.refresh(entry.key)),
                 )
             }
@@ -800,11 +801,11 @@ private fun AddField(value: String, onValue: (String) -> Unit, key: String, onDo
         modifier = modifier
             .heightIn(min = 44.dp)
             .cssSurface(RoundedCornerShape(999.dp), t.mineralDeep, CssBorder(1.dp, if (focused) t.violet else t.line), emptyList())
-            .semantics { contentDescription = "Add a model by id" }
+            .semantics { contentDescription = tr("Add a model by id") }
             .testTag(ModelBrowserTags.addInput(key)),
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = t.css.spaceSm, vertical = 12.dp)) {
-                if (value.isEmpty()) Text("Add a model by id…", style = style.copy(color = t.faint), maxLines = 1)
+                if (value.isEmpty()) Text(tr("Add a model by id…"), style = style.copy(color = t.faint), maxLines = 1)
                 inner()
             }
         },
@@ -854,7 +855,7 @@ private fun SettingsModelRow(entryKey: String, row: BrowserRow, onDelete: (() ->
                 classes = KeyClasses.IconButton,
                 icon = TetherIcons.Trash2,
                 iconSize = 13.dp,
-                contentDescription = "Remove $label",
+                contentDescription = tr("Remove {label}", "label" to label),
                 modifier = Modifier.testTag(ModelBrowserTags.remove(entryKey, row.modelId)),
                 contentPadding = 0.dp,
             )

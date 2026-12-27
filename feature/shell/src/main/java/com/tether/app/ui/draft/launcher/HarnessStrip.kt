@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.icons.ProviderBrand
 import com.tether.app.ui.icons.ProviderTile
@@ -99,7 +100,7 @@ fun HarnessStrip(
         }
     }
     LazyRow(
-        modifier = modifier.bleedHorizontally(4.dp).selectableGroup().semantics { contentDescription = "Harness" }.testTag(HARNESS_STRIP_TAG),
+        modifier = modifier.bleedHorizontally(4.dp).selectableGroup().semantics { contentDescription = tr("Harness") }.testTag(HARNESS_STRIP_TAG),
         state = state,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         // 4dp room on every side so the 2dp focus ring (2dp offset) is not clipped by the row; the row is

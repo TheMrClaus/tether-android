@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.ProviderTile
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -177,7 +178,7 @@ internal fun LauncherModelPanel(
                 .focusRing(focused, tshape, t.accent)
                 .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpenBrowser)
                 .semantics {
-                    contentDescription = "Choose provider and model, $modelLabel"
+                    contentDescription = tr("Choose provider and model, {modelLabel}", "modelLabel" to modelLabel)
                     stateDescription = if (open) "Expanded" else "Collapsed"
                 }
                 .testTag(triggerTag)

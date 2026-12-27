@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.DraftComposerState
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.chat.ComposerEnter
 import com.tether.app.ui.chat.composerEnter
 import com.tether.app.ui.chat.composerKeys
@@ -294,7 +295,7 @@ internal fun rememberLauncherPrompt(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                     // draft-composer.tsx:700-710 `.launcher-attach`: a labelled key (paperclip + "Attach file", 44dp tall), then the "Paste image" hint (0.8125rem, --ink-muted).
                     LauncherAttachKey(onAttach)
-                    Text("Paste image", color = t.css.inkMuted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.testTag(DraftComposerTags.PasteHint))
+                    Text(tr("Paste image"), color = t.css.inkMuted, style = type.body.copy(fontSize = 13.sp), modifier = Modifier.testTag(DraftComposerTags.PasteHint))
                     // `.draft-message-hint` (clears its own semantics: it is a hint): only where a hardware keyboard is likely (Expanded).
                     if (hint != null) {
                         Text(
@@ -348,13 +349,13 @@ internal fun LauncherAttachKey(onAttach: () -> Unit) {
             .background(t.css.bgRaised)
             .border(1.dp, t.css.border, shape)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAttach)
-            .semantics { contentDescription = "Attach a file or image" }
+            .semantics { contentDescription = tr("Attach a file or image") }
             .padding(horizontal = t.css.spaceSm)
             .testTag(DraftComposerTags.Attach),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
         androidx.compose.material3.Icon(TetherIcons.Paperclip, contentDescription = null, tint = t.css.inkStrong, modifier = Modifier.size(16.dp))
-        Text("Attach file", color = t.css.inkStrong, style = type.body.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), maxLines = 1, modifier = Modifier.testTag(DraftComposerTags.AttachLabel))
+        Text(tr("Attach file"), color = t.css.inkStrong, style = type.body.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), maxLines = 1, modifier = Modifier.testTag(DraftComposerTags.AttachLabel))
     }
 }
