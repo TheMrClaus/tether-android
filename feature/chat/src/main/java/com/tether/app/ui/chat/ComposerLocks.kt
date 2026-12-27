@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.components.SpinnerRing
 import androidx.compose.ui.Alignment
@@ -66,7 +67,7 @@ internal fun ReadOnlyRow(modifier: Modifier = Modifier) {
     ) {
         Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
         Text(
-            "Read-only — Tether isn’t driving this conversation: an imported replay, or a Codex thread another run is writing.",
+            tr("Read-only — Tether isn’t driving this conversation: an imported replay, or a Codex thread another run is writing."),
             style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f), fontWeight = FontWeight(620)),
             color = t.warning,
         )
@@ -80,7 +81,7 @@ internal fun ReplayOnlyFlag(provider: String, modifier: Modifier = Modifier) {
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(t.radiusSm)
     Text(
-        "Replay only — configure the ${LabelText.label(provider)} engine to continue this conversation.",
+        tr("Replay only — configure the {label} engine to continue this conversation.", "label" to LabelText.label(provider)),
         style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.72f), fontWeight = FontWeight(600)),
         color = t.danger,
         modifier = modifier
@@ -100,8 +101,8 @@ internal enum class HandoffVariant(val tag: String) {
     From("handoff-notice-from"),
 }
 
-internal const val HANDOFF_PENDING_LINE = "Handover under way — a new session takes over when this session finishes."
-internal const val HANDOFF_PENDING_SUB = "Stop cancels it · new messages go to the new session."
+internal val HANDOFF_PENDING_LINE: String get() = tr("Handover under way — a new session takes over when this session finishes.")
+internal val HANDOFF_PENDING_SUB: String get() = tr("Stop cancels it · new messages go to the new session.")
 
 internal const val HANDOFF_STAGE_LINE_TAG = "handoff-stage-line"
 internal const val HANDOFF_STAGE_SUB_TAG = "handoff-stage-sub"
@@ -110,8 +111,8 @@ internal const val HANDOFF_STAGE_SUB_TAG = "handoff-stage-sub"
 internal fun handoffNoticeText(variant: HandoffVariant, peer: AgentSession?, change: HandoverChangeView? = null): String {
     val line = when (variant) {
         HandoffVariant.Pending -> return "$HANDOFF_PENDING_LINE $HANDOFF_PENDING_SUB"
-        HandoffVariant.To -> peer?.let { "Handed off to ${LabelText.label(it.name).ifEmpty { "another session" }}" } ?: "Handed off to another session"
-        HandoffVariant.From -> peer?.let { "Continued from ${LabelText.label(it.name).ifEmpty { "an earlier session" }}" } ?: "Continued from an earlier session"
+        HandoffVariant.To -> peer?.let { "Handed off to ${LabelText.label(it.name).ifEmpty { "another session" }}" } ?: tr("Handed off to another session")
+        HandoffVariant.From -> peer?.let { "Continued from ${LabelText.label(it.name).ifEmpty { "an earlier session" }}" } ?: tr("Continued from an earlier session")
     }
     // A change reads as sentences after the first line (the web's hidden ". " after line 1).
     return if (change == null) line else "$line. ${change.spoken}"
@@ -178,12 +179,12 @@ internal fun HandoffNotice(
                 Text(HANDOFF_PENDING_SUB, style = style.copy(fontSize = rem(0.75f)), color = t.css.inkMuted)
             }
         } else {
-            val lead = if (variant == HandoffVariant.To) "Handed off to" else "Continued from"
+            val lead = if (variant == HandoffVariant.To) tr("Handed off to") else tr("Continued from")
             Column(Modifier.weight(1f, fill = false)) {
                 if (peer == null) {
                     Text(handoffNoticeText(variant, null), style = style, color = t.css.inkMuted)
                 } else {
-                    val name = LabelText.label(peer.name).ifEmpty { if (variant == HandoffVariant.To) "another session" else "an earlier session" }
+                    val name = LabelText.label(peer.name).ifEmpty { if (variant == HandoffVariant.To) tr("another session") else tr("an earlier session") }
                     val interaction = remember { MutableInteractionSource() }
                     val focused by interaction.collectIsFocusedAsState()
                     val linkShape = RoundedCornerShape(t.radiusSm)
