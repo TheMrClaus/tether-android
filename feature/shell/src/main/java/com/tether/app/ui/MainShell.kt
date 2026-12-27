@@ -175,7 +175,7 @@ internal fun resolvedWorkspaceLabel(
     workspaceRoot: String?,
 ): String = com.tether.app.ui.sidebar.SidebarController.resolveCurrentWorkspace(picked, preferences, workspaceRoot)
     ?.let(Format::projectName)
-    ?: tr("Workspace")
+    ?: tr("Workspace", ctx = "title")
 
 /** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its list home (the [cwd] passed in) (the kept ones, then the current one), else the cwd itself. */
 internal fun sessionWorkspaceName(

@@ -96,7 +96,7 @@ fun ExpandedShell(
     modifier: Modifier = Modifier,
     link: LinkReadout = LinkReadout.Connected,
     /** The sidebar-resolved workspace name shown by the Overview action. */
-    workspaceLabel: String = tr("Workspace"),
+    workspaceLabel: String = tr("Workspace", ctx = "title"),
     unseenWarnings: Int = 0,
     copiedPath: Boolean = false,
     copiedTetherId: Boolean = false,

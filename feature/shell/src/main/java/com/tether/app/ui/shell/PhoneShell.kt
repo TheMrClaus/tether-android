@@ -185,7 +185,7 @@ fun PhoneShell(
     /** T15.4: the link state the bar prints (on every width since the redesign). */
     link: LinkReadout = LinkReadout.Connected,
     /** The sidebar-resolved workspace name shown by the Overview action. */
-    workspaceLabel: String = tr("Workspace"),
+    workspaceLabel: String = tr("Workspace", ctx = "title"),
     /** T15.4: the Sessions rail exists (dashboard.tsx `showRail`): false on the Overview, so no drawer. */
     showRail: Boolean = true,
     /** The workspace name the session bar's status line prints (dashboard.tsx: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */

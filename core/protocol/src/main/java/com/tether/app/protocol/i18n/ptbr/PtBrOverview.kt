@@ -14,7 +14,7 @@ internal fun PtTable.ptBrOverview() {
     text("Activity since {clock} (server start)", "Atividade desde {clock} (início do servidor)")
     text("All clear", "Tudo em dia")
     text("All providers", "Todos os provedores")
-    text("All workspaces", "Todos os espaços de trabalho")
+    text("All workspaces", "Todos os espaços")
     text("Answer", "Responder")
     text("Clear", "Limpar")
     text("Confirm how visitors arrive.", "Confirme como os visitantes chegam.")

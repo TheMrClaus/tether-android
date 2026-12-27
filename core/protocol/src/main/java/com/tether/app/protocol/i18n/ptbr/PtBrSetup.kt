@@ -40,7 +40,7 @@ internal fun PtTable.ptBrSetup() {
     text("Harnesses are set by the environment: {engines}", "Os harnesses são definidos pelo ambiente: {engines}")
     text("Hide password", "Ocultar senha")
     text("Isolation", "Isolamento")
-    text("Logged in as {email}", "Você entrou como {email}")
+    text("Logged in as {email}", "Login: {email}")
     text("Logged in — this account is ready to use.", "Login feito — esta conta está pronta para uso.")
     text("MANUAL", "MANUAL")
     text("Mounted project folders", "Pastas de projetos montadas")
