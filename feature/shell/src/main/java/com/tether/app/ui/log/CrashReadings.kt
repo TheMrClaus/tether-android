@@ -2,6 +2,8 @@ package com.tether.app.ui.log
 
 import com.tether.app.crash.CrashRecord
 import com.tether.app.crash.ProcessExit
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,14 +50,14 @@ object CrashReadings {
     /** The record was written by an earlier version of the app than [appVersionCode], the one running (null: unknown, so no mark). */
     fun fromOlderVersion(crash: CrashRecord, appVersionCode: Long?): Boolean = appVersionCode != null && crash.versionCode < appVersionCode
 
-    const val OLDER_VERSION = "From an older version of the app."
+    val OLDER_VERSION: String get() = tr("From an older version of the app.")
 
     fun android(crash: CrashRecord): String = "${crash.androidRelease} (API ${crash.androidSdk})"
 
     /** `SimpleName: message`; the simple name alone with no message; `Unknown exception` with no class name. */
     fun summary(exceptionClass: String, message: String?): String {
         val simple = exceptionClass.trim().substringAfterLast('.')
-        if (simple.isEmpty()) return "Unknown exception"
+        if (simple.isEmpty()) return tr("Unknown exception")
         return if (message.isNullOrBlank()) simple else "$simple: $message"
     }
 
@@ -113,30 +115,32 @@ object CrashReadings {
         return CrashPeek(shown.joinToString("\n"), hidden, toggle)
     }
 
-    private val Reasons = mapOf(
-        0 to Triple("Unknown reason", "REASON_UNKNOWN", ExitTone.None),
-        1 to Triple("Exited itself", "REASON_EXIT_SELF", ExitTone.None),
-        2 to Triple("Killed by signal", "REASON_SIGNALED", ExitTone.Warn),
-        3 to Triple("Low memory", "REASON_LOW_MEMORY", ExitTone.Warn),
-        4 to Triple("Crash", "REASON_CRASH", ExitTone.Error),
-        5 to Triple("Native crash", "REASON_CRASH_NATIVE", ExitTone.Error),
-        6 to Triple("Not responding (ANR)", "REASON_ANR", ExitTone.Error),
-        7 to Triple("Startup failure", "REASON_INITIALIZATION_FAILURE", ExitTone.Error),
-        8 to Triple("Permission changed", "REASON_PERMISSION_CHANGE", ExitTone.None),
-        9 to Triple("Excessive resource use", "REASON_EXCESSIVE_RESOURCE_USAGE", ExitTone.Warn),
-        10 to Triple("Stopped by user request", "REASON_USER_REQUESTED", ExitTone.None),
-        11 to Triple("Stopped from task manager", "REASON_USER_STOPPED", ExitTone.None),
-        12 to Triple("A dependency died", "REASON_DEPENDENCY_DIED", ExitTone.Warn),
-        13 to Triple("Other system reason", "REASON_OTHER", ExitTone.None),
-        14 to Triple("Killed while frozen", "REASON_FREEZER", ExitTone.Warn),
-        15 to Triple("Package state changed", "REASON_PACKAGE_STATE_CHANGE", ExitTone.None),
-        16 to Triple("App updated", "REASON_PACKAGE_UPDATED", ExitTone.None),
-        // 17 and 18 are newer than some SDKs this builds against: matched by value, no version guard.
-        17 to Triple("Over memory limit", "REASON_MEMORY_LIMITER", ExitTone.Warn),
-        18 to Triple("Killed for an anomaly", "REASON_ANOMALY", ExitTone.Warn),
-    )
+    private val Reasons by perLanguage {
+        mapOf(
+            0 to Triple(tr("Unknown reason"), "REASON_UNKNOWN", ExitTone.None),
+            1 to Triple(tr("Exited itself"), "REASON_EXIT_SELF", ExitTone.None),
+            2 to Triple(tr("Killed by signal"), "REASON_SIGNALED", ExitTone.Warn),
+            3 to Triple(tr("Low memory"), "REASON_LOW_MEMORY", ExitTone.Warn),
+            4 to Triple(tr("Crash"), "REASON_CRASH", ExitTone.Error),
+            5 to Triple(tr("Native crash"), "REASON_CRASH_NATIVE", ExitTone.Error),
+            6 to Triple(tr("Not responding (ANR)"), "REASON_ANR", ExitTone.Error),
+            7 to Triple(tr("Startup failure"), "REASON_INITIALIZATION_FAILURE", ExitTone.Error),
+            8 to Triple(tr("Permission changed"), "REASON_PERMISSION_CHANGE", ExitTone.None),
+            9 to Triple(tr("Excessive resource use"), "REASON_EXCESSIVE_RESOURCE_USAGE", ExitTone.Warn),
+            10 to Triple(tr("Stopped by user request"), "REASON_USER_REQUESTED", ExitTone.None),
+            11 to Triple(tr("Stopped from task manager"), "REASON_USER_STOPPED", ExitTone.None),
+            12 to Triple(tr("A dependency died"), "REASON_DEPENDENCY_DIED", ExitTone.Warn),
+            13 to Triple(tr("Other system reason"), "REASON_OTHER", ExitTone.None),
+            14 to Triple(tr("Killed while frozen"), "REASON_FREEZER", ExitTone.Warn),
+            15 to Triple(tr("Package state changed"), "REASON_PACKAGE_STATE_CHANGE", ExitTone.None),
+            16 to Triple(tr("App updated"), "REASON_PACKAGE_UPDATED", ExitTone.None),
+            // 17 and 18 are newer than some SDKs this builds against: matched by value, no version guard.
+            17 to Triple(tr("Over memory limit"), "REASON_MEMORY_LIMITER", ExitTone.Warn),
+            18 to Triple(tr("Killed for an anomaly"), "REASON_ANOMALY", ExitTone.Warn),
+        )
+    }
 
-    fun reasonLabel(reason: Int): String = Reasons[reason]?.first ?: "Reason $reason"
+    fun reasonLabel(reason: Int): String = Reasons[reason]?.first ?: tr("Reason {reason}", "reason" to reason)
 
     fun reasonConstant(reason: Int): String = Reasons[reason]?.second ?: "REASON_$reason"
 
@@ -146,11 +150,11 @@ object CrashReadings {
     private const val REASON_SIGNALED = 2
 
     /** `IMPORTANCE_VISIBLE` (200) and more important is "in foreground". */
-    private fun place(exit: ProcessExit): String = if (exit.importance <= 200) "in foreground" else "in background"
+    private fun place(exit: ProcessExit): String = if (exit.importance <= 200) tr("in foreground") else tr("in background")
 
     private fun status(exit: ProcessExit): String? = when (exit.reason) {
-        REASON_EXIT_SELF -> "exit code ${exit.status}"
-        REASON_SIGNALED -> "signal ${exit.status}"
+        REASON_EXIT_SELF -> tr("exit code {status}", "status" to exit.status)
+        REASON_SIGNALED -> tr("signal {status}", "status" to exit.status)
         else -> null
     }
 
@@ -169,26 +173,26 @@ object CrashReadings {
         val blocks = ArrayList<String>()
         if (crash != null) {
             val head = listOf(
-                "Last crash",
-                "When: ${iso(crash.timeMs, zone)}",
-                "App version: ${version(crash)}",
-                "Android: ${android(crash)}",
-                "Thread: ${crash.thread}",
-                "Retrace with the mapping file of version ${version(crash)}.",
+                tr("Last crash"),
+                tr("When: {time}", "time" to iso(crash.timeMs, zone)),
+                tr("App version: {version}", "version" to version(crash)),
+                tr("Android: {android}", "android" to android(crash)),
+                tr("Thread: {thread}", "thread" to crash.thread),
+                tr("Retrace with the mapping file of version {version}.", "version" to version(crash)),
             ).joinToString("\n")
             blocks += head
             val stack = crash.stack.trimEnd('\n', '\r')
             if (stack.isNotEmpty()) blocks += stack
         }
         if (exits.isNotEmpty()) {
-            blocks += (listOf("Recent exits") + exits.map { exitLine(it, zone) }).joinToString("\n")
+            blocks += (listOf(tr("Recent exits")) + exits.map { exitLine(it, zone) }).joinToString("\n")
         }
         return blocks.joinToString("\n\n")
     }
 
     private fun exitLine(exit: ProcessExit, zone: ZoneId): String {
         val parts = listOfNotNull(
-            "${place(exit)} (importance ${exit.importance})",
+            tr("{place} (importance {importance})", "place" to place(exit), "importance" to exit.importance),
             status(exit),
             "pid ${exit.pid}",
             oneLine(exit.description).takeIf { it.isNotEmpty() },

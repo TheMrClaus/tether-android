@@ -2,6 +2,7 @@ package com.tether.app.ui.log
 
 import androidx.compose.foundation.background
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.codeLabel
 import com.tether.app.ui.text.proseText
 import androidx.compose.foundation.clickable
@@ -262,7 +263,7 @@ private fun LogHeader(narrow: Boolean, onRefresh: () -> Unit, onClose: () -> Uni
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Health & Event Log",
+                        tr("Health & Event Log"),
                         color = t.white,
                         style = cssText(type.ui, if (narrow) 1.25f else 1.375f, 700, trackingEm = -0.025f, lineHeight = 1.3f),
                         modifier = Modifier.semantics { heading() },
@@ -270,8 +271,8 @@ private fun LogHeader(narrow: Boolean, onRefresh: () -> Unit, onClose: () -> Uni
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalAlignment = Alignment.CenterVertically) {
                     val look = rememberIconLook(t.ink, t.radiusSm)
-                    ChromeIconKey(onRefresh, TetherIcons.RefreshCw, "Refresh stats", look, 44.dp, 44.dp, 16.dp)
-                    ChromeIconKey(onClose, TetherIcons.X, "Close", look, 44.dp, 44.dp, 19.dp)
+                    ChromeIconKey(onRefresh, TetherIcons.RefreshCw, tr("Refresh stats"), look, 44.dp, 44.dp, 16.dp)
+                    ChromeIconKey(onClose, TetherIcons.X, tr("Close"), look, 44.dp, 44.dp, 19.dp)
                 }
             }
             TetherSeam()
@@ -295,7 +296,7 @@ private fun LogFooter(narrow: Boolean, onClose: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = "Done")
+        TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = tr("Done"))
     }
 }
 
@@ -413,10 +414,10 @@ private data class Tile(val icon: ImageVector, val value: String, val caption: S
 private fun StatTiles(stats: ServerStats, warnCount: Int, narrow: Boolean, modifier: Modifier) {
     val t = LocalTetherTokens.current
     val tiles = listOf(
-        Tile(TetherIcons.Clock, LogReadings.uptime(stats.uptimeMs), "Uptime · pid ${stats.pid}", TileTone.Alive),
+        Tile(TetherIcons.Clock, LogReadings.uptime(stats.uptimeMs), tr("Uptime · pid {pid}", "pid" to stats.pid), TileTone.Alive),
         Tile(TetherIcons.Activity, "${stats.runtime?.activeTurns ?: 0}", LogReadings.activeTurnsCaption(stats), TileTone.Cooling),
-        Tile(TetherIcons.ServerCog, "${stats.runtime?.warm ?: 0}", "Warm sessions", TileTone.Alive),
-        Tile(TetherIcons.TriangleAlert, "$warnCount", "Warnings logged", TileTone.Stuck, alarm = warnCount > 0),
+        Tile(TetherIcons.ServerCog, "${stats.runtime?.warm ?: 0}", tr("Warm sessions"), TileTone.Alive),
+        Tile(TetherIcons.TriangleAlert, "$warnCount", tr("Warnings logged"), TileTone.Stuck, alarm = warnCount > 0),
     )
     val perRow = if (narrow) 2 else 4
     val hGap = 0.dp
@@ -483,11 +484,11 @@ private fun StatTile(tile: Tile, firstInRow: Boolean, lastInRow: Boolean, modifi
 @Composable
 private fun MetaGrid(stats: ServerStats, narrow: Boolean, modifier: Modifier) {
     val lines = listOf(
-        MetaItem("Engine", null, LogReadings.engine(stats)),
-        MetaItem("Sessions", null, LogReadings.sessions(stats)),
-        MetaItem("Memory", TetherIcons.Cpu, LogReadings.memory(stats)),
-        MetaItem("Connected clients", null, "${stats.clients}"),
-        MetaItem("Protocol", null, "v${stats.protocolVersion}"),
+        MetaItem(tr("Engine"), null, LogReadings.engine(stats)),
+        MetaItem(tr("Sessions"), null, LogReadings.sessions(stats)),
+        MetaItem(tr("Memory"), TetherIcons.Cpu, LogReadings.memory(stats)),
+        MetaItem(tr("Connected clients"), null, "${stats.clients}"),
+        MetaItem(tr("Protocol"), null, "v${stats.protocolVersion}"),
     )
     MetaRows(lines, narrow, modifier)
 }
@@ -550,14 +551,14 @@ private fun LogControls(state: LogDialogState, logged: List<LoggedSession>, modi
         LevelFilterGroup(state.level) { state.level = it }
         if (logged.isNotEmpty()) {
             val options = remember(logged) {
-                listOf(TetherSelectOption(AllSessions, "All sessions")) + logged.map { TetherSelectOption(it.id, it.name) }
+                listOf(TetherSelectOption(AllSessions, tr("All sessions"))) + logged.map { TetherSelectOption(it.id, it.name) }
             }
             TetherSelect(
                 options = options,
                 selectedValue = state.session,
                 onSelect = { state.session = it.value },
-                placeholder = "All sessions",
-                contentDescription = "Filter by session",
+                placeholder = tr("All sessions"),
+                contentDescription = tr("Filter by session"),
                 modifier = Modifier.padding(start = t.css.spaceMd).widthIn(max = 224.dp),
             )
         }
@@ -574,15 +575,15 @@ private fun LevelFilterGroup(level: LogLevelFilter, onChange: (LogLevelFilter) -
     val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier
-            .semantics { contentDescription = "Level filter" }
+            .semantics { contentDescription = tr("Level filter") }
             .then(
                 Modifier.background(t.mineral, shape).padding(3.dp),
             )
             .clip(shape),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        FilterKey("All", level == LogLevelFilter.All) { onChange(LogLevelFilter.All) }
-        FilterKey("Warnings", level == LogLevelFilter.Warnings) { onChange(LogLevelFilter.Warnings) }
+        FilterKey(tr("All"), level == LogLevelFilter.All) { onChange(LogLevelFilter.All) }
+        FilterKey(tr("Warnings"), level == LogLevelFilter.Warnings) { onChange(LogLevelFilter.Warnings) }
     }
 }
 
@@ -632,7 +633,7 @@ private fun LogRow(
     val time = LogReadings.clockTime(entry.ts, locale, zone)
     val label = LogReadings.label(entry)
     val session = entry.sid?.takeIf { it.isNotEmpty() }?.let { LogReadings.sessionName(it, names) }
-    val turn = entry.turnId?.takeIf { it.isNotEmpty() }?.let { "turn ${LogReadings.shortId(it)}" }
+    val turn = entry.turnId?.takeIf { it.isNotEmpty() }?.let { tr("turn {id}", "id" to LogReadings.shortId(it)) }
     val detail = LogReadings.detail(entry)
     val tint = when (level) {
         "warn" -> t.warning.copy(alpha = t.warning.alpha * 0.08f)
