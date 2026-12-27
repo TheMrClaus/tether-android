@@ -35,6 +35,14 @@ class LanguageSectionTest {
     }
 
     @Test
+    fun theShippedListDrawsTheThreeRows() {
+        compose.setContent { TetherTheme { LanguageSection(narrow = true) } }
+        compose.onNodeWithText("Language").assertExists()
+        LanguageChoice.entries.forEach { row(it).assertExists() }
+        compose.onNodeWithText("Português (Brasil)", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun aPickIsTheSystemsAppLanguageAndFollowingClearsIt() {
         show(listOf("en", "pt-BR"))
         row(LanguageChoice.Device).assertIsSelected()

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel_approval_name">Aguardando aprovação</string>
+    <string name="push_channel_approval_description">Uma sessão de agente está aguardando você aprovar uma ação.</string>
+    <string name="push_channel_question_name">Perguntas</string>
+    <string name="push_channel_question_description">Uma sessão de agente fez uma pergunta a você.</string>
+    <string name="push_channel_turn_done_name">Turno concluído</string>
+    <string name="push_channel_turn_done_description">Uma sessão de agente concluiu o turno.</string>
+    <string name="push_channel_rate_limit_name">Limite de uso</string>
+    <string name="push_channel_rate_limit_description">Uma sessão atingiu o limite de uso e pergunta se deve retomar quando ele renovar.</string>
+    <string name="push_channel_general_name">Outros alertas de sessão</string>
+    <string name="push_channel_general_description">Alertas exibidos com o Tether fechado e qualquer outro alerta de sessão.</string>
+    <string name="push_public_title">O Tether precisa de você</string>
+    <string name="push_public_text">Uma sessão está aguardando você.</string>
+</resources>

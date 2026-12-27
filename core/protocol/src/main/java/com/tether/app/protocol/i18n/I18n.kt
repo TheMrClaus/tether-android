@@ -38,8 +38,8 @@ object I18n {
     const val ENGLISH = "en"
     const val PT_BR = "pt-BR"
 
-    /** The languages a user can get. pt-BR joins only when its tables and XML values are complete. */
-    val LISTED: List<String> = listOf(ENGLISH)
+    /** The languages a user can get. Each needs complete tables, XML values and a locales_config line. */
+    val LISTED: List<String> = listOf(ENGLISH, PT_BR)
 
     private val PT_LOCALE: Locale = Locale.forLanguageTag(PT_BR)
     private val english = Language(ENGLISH, null)

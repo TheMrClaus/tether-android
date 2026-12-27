@@ -38,4 +38,25 @@ class AppLanguageTest {
         AppLanguage.follow(context, english)
         assertNotNull(manager.getNotificationChannel(PushChannels.APPROVAL))
     }
+
+    /** A phone's languages -> the app's code tables and the XML values the system reads. */
+    private fun startsIn(tags: String, language: String, channel: String) = I18n.use(I18n.ENGLISH) {
+        val phone = Configuration(context.resources.configuration).apply { setLocales(LocaleList.forLanguageTags(tags)) }
+        AppLanguage.follow(context, phone) {}
+        assertEquals(tags, language, I18n.current)
+        assertEquals(tags, channel, context.createConfigurationContext(phone).getString(R.string.push_channel_turn_done_name))
+    }
+
+    @Test
+    fun aBrazilianPhoneStartsInPortuguese() = startsIn("pt-BR", "pt-BR", "Turno concluído")
+
+    @Test
+    fun aPortuguesePhoneFromPortugalStartsInPortuguese() = startsIn("pt-PT", "pt-BR", "Turno concluído")
+
+    @Test
+    fun anyOtherLanguageStartsInEnglish() {
+        startsIn("en-US", "en", "Turn done")
+        startsIn("de-DE", "en", "Turn done")
+        startsIn("es-ES", "en", "Turn done")
+    }
 }

@@ -106,9 +106,13 @@ class I18nTest {
     }
 
     @Test
-    fun anUnlistedLanguageIsNeverFollowed() {
-        assertEquals(listOf("en"), I18n.LISTED)
-        assertEquals(false, I18n.follow("pt-BR"))
+    fun thePhonesLanguageIsFollowed() = I18n.use("en") {
+        assertEquals(listOf("en", "pt-BR"), I18n.LISTED)
+        assertEquals(true, I18n.follow("pt-BR"))
+        assertEquals("pt-BR", I18n.current)
+        assertEquals(false, I18n.follow("pt-PT,en-US"))
+        assertEquals("pt-BR", I18n.current)
+        assertEquals(true, I18n.follow("de-DE"))
         assertEquals("en", I18n.current)
     }
 
