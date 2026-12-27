@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -156,7 +157,7 @@ fun TetherRocker(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (checked) "ON" else "OFF",
+                        if (checked) tr("ON") else tr("OFF"),
                         style = legend,
                         color = if (checked) t.accentInk else t.muted,
                         maxLines = 1,

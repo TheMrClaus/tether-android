@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -109,11 +112,11 @@ fun hiddenRowCount(rowTops: List<Float>, firstRowHeight: Float, cut: Float, hidd
 }
 
 /** The toggle's words (`ToggleRow`): "Show less" / "Show 1,204 more lines" / "Show more". */
-fun expandToggleLabel(open: Boolean, hidden: Int?, locale: Locale = Locale.getDefault()): String = when {
-    open -> "Show less"
+fun expandToggleLabel(open: Boolean, hidden: Int?, locale: Locale = I18n.locale(Locale.getDefault())): String = when {
+    open -> tr("Show less")
     hidden != null && hidden > 0 ->
-        "Show ${NumberFormat.getIntegerInstance(locale).format(hidden)} more line${if (hidden == 1) "" else "s"}"
-    else -> "Show more"
+        trn(hidden, "Show {count} more line", "Show {count} more lines", "count" to NumberFormat.getIntegerInstance(locale).format(hidden))
+    else -> tr("Show more")
 }
 
 /** Whether a clamped block has genuinely more to show (`hiddenPx <= OVERFLOW_SLOP` → no toggle). */
@@ -335,7 +338,7 @@ fun ExpandToggleRow(open: Boolean, hidden: Int?, onClick: () -> Unit) {
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                stateDescription = if (open) "Expanded" else "Collapsed"
+                stateDescription = if (open) tr("Expanded") else tr("Collapsed")
             }
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .heightIn(min = if (phone) 44.dp else 36.dp)

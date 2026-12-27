@@ -10,3 +10,7 @@ core/net
 feature/auth
 feature/setup
 feature/settings
+core/designsystem
+core/data
+core/protocol
+app

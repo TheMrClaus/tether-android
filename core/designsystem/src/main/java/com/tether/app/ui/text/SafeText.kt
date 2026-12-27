@@ -1,5 +1,7 @@
 package com.tether.app.ui.text
 
+import com.tether.app.protocol.i18n.trn
+
 /**
  * ta-blf: how the app DRAWS and COPIES server-, agent- and user-supplied text that carries Unicode
  * bidi controls, invisible code points or terminal controls (the Trojan Source class of spoofing:
@@ -571,8 +573,12 @@ object SafeText {
 
     /** The information a copy with hidden characters shows (the clipboard holds them exactly). */
     fun copyNotice(hidden: Int): String =
-        if (hidden == 1) "Copied text has 1 hidden control character, drawn as $OPEN" + "U+…$CLOSE"
-        else "Copied text has $hidden hidden control characters, drawn as $OPEN" + "U+…$CLOSE"
+        trn(
+            hidden,
+            "Copied text has {n} hidden control character, drawn as {token}",
+            "Copied text has {n} hidden control characters, drawn as {token}",
+            "token" to "${OPEN}U+…$CLOSE",
+        )
 
     /**
      * `word-break: break-all` for an already-drawn [display]: a break opportunity between every two

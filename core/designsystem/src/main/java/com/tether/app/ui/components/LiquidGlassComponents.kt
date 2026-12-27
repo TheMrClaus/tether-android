@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.LiquidGlassShapes
 import com.tether.app.ui.theme.LocalLiquidGlassPalette
 import com.tether.app.ui.theme.LocalLiquidGlassTypography
@@ -254,7 +255,7 @@ fun LiquidGlassApprovalCard(
                     .clickable(role = Role.Button, onClick = onAllowOnce),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "Allow once", color = palette.onWait, style = type.label)
+                Text(text = tr("Allow once"), color = palette.onWait, style = type.label)
             }
             Box(
                 modifier = Modifier
@@ -265,7 +266,7 @@ fun LiquidGlassApprovalCard(
                     .clickable(role = Role.Button, onClick = onDeny),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "Deny", color = palette.danger, style = type.label)
+                Text(text = tr("Deny"), color = palette.danger, style = type.label)
             }
         }
     }

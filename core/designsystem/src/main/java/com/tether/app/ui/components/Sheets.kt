@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -125,7 +126,7 @@ fun TetherSheetSurface(
     onClose: (() -> Unit)? = null,
     /** T7.2: a leading back key (`.settings-sheet-back`, "Back to …"); null = none. */
     onBack: (() -> Unit)? = null,
-    backLabel: String = "Back",
+    backLabel: String = tr("Back"),
     /** ta-a5jl: a leading glyph before the title (16 dp, muted); null = none (every existing sheet). */
     icon: ImageVector? = null,
     /** ta-a5jl: the card's width off the phone class (clamped to the window less 24 dp); the default is the attach sheet's. */
@@ -249,7 +250,7 @@ fun TetherSheetSurface(
                         if (stepMeta != null) Box(Modifier.padding(top = 4.dp)) { stepMeta() }
                     }
                     if (onClose != null) {
-                        TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 19.dp, contentDescription = "Close")
+                        TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 19.dp, contentDescription = tr("Close"))
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(t.line).testTag("sheet-divider"))
@@ -275,7 +276,7 @@ fun TetherSheetSurface(
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
                         if (onClose != null) {
-                            TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 18.dp, contentDescription = "Close")
+                            TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 18.dp, contentDescription = tr("Close"))
                         }
                     }
                     headerExtra?.invoke()
@@ -302,7 +303,7 @@ fun TetherSheetSurface(
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
                     if (onClose != null) {
-                        TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 16.dp, contentDescription = "Close")
+                        TetherKey(onClick = onClose, classes = KeyClasses.IconButton, icon = TetherIcons.X, iconSize = 16.dp, contentDescription = tr("Close"))
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
@@ -373,7 +374,7 @@ fun TetherSheet(
     onDismiss: () -> Unit,
     title: String,
     onBack: (() -> Unit)? = null,
-    backLabel: String = "Back",
+    backLabel: String = tr("Back"),
     icon: ImageVector? = null,
     cardWidth: Dp = 352.dp,
     header: SheetHeader = SheetHeader.Attach,

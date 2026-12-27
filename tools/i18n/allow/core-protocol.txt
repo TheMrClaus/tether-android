@@ -1,25 +1,25 @@
 # core-protocol: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
-"`$key` does not match its model"
-"activeWithinMs is never sent with statuses (protocol 174)"
-"answers.answers entries must be arrays"
-"answers.answers entries must contain only strings"
-"answers.answers must be an object or an array"
-"approval must carry exactly one of choiceId or decision"
-"approval.grantedPermissions requires choiceId"
-"bad pid"
-"bad startTime"
-"bad target"
-"bad target"
-"context.kind must be \"reply\" or \"selection\""
-"epoch ms must be a finite number: $el"
-"epoch ms must be a finite number: $el"
-"mention.kind must be \"delegate\""
-"not a JSON object"
-"required field `$key` ($what) is missing or wrongly typed"
-"required field `bootId` is missing"
-"required field `claudeCliVersion` is missing"
-"required field `resumedNativeId` is missing"
-"snapshot for $sessionId carries no decodable state"
-"unknown client message type: $type"
-"unknown type"
+"`$key` does not match its model"	decode/require exception text, not shown
+"activeWithinMs is never sent with statuses (protocol 174)"	require() text, not shown
+"answers.answers entries must be arrays"	decode/require exception text, not shown
+"answers.answers entries must contain only strings"	decode/require exception text, not shown
+"answers.answers must be an object or an array"	decode/require exception text, not shown
+"approval must carry exactly one of choiceId or decision"	decode/require exception text, not shown
+"approval.grantedPermissions requires choiceId"	decode/require exception text, not shown
+"bad pid"	decode/require exception text, not shown
+"bad startTime"	decode/require exception text, not shown
+"bad target"	decode/require exception text, not shown
+"bad target"	decode/require exception text, not shown
+"context.kind must be \"reply\" or \"selection\""	decode/require exception text, not shown
+"epoch ms must be a finite number: $el"	decode/require exception text, not shown
+"epoch ms must be a finite number: $el"	decode/require exception text, not shown
+"mention.kind must be \"delegate\""	decode/require exception text, not shown
+"not a JSON object"	reason of an unknown frame, diagnostic, not shown
+"required field `$key` ($what) is missing or wrongly typed"	decode/require exception text, not shown
+"required field `bootId` is missing"	decode/require exception text, not shown
+"required field `claudeCliVersion` is missing"	decode/require exception text, not shown
+"required field `resumedNativeId` is missing"	decode/require exception text, not shown
+"snapshot for $sessionId carries no decodable state"	check() text, not shown
+"unknown client message type: $type"	decode/require exception text, not shown
+"unknown type"	reason of an unknown frame, diagnostic, not shown

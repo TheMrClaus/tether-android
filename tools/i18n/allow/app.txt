@@ -1,107 +1,67 @@
 # app: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
-"+const port = 8080;"
-"-const port = 3000;"
-"./scripts/publish.sh --tag v1.4.0"
-"./scripts/publish.sh --tag v1.4.0"
-"2114:  animation: waiting-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;\n2131:@keyframes waiting-ping {\n2132:  0% { transform: scale(1); opacity: .5; }\n2133:  100% { transform: scale(2.25); opacity: 0; }"
-"<span className=\"dot\" />"
-"<span className=\"dot\" />\n  <span>{statusCopy[session.status]}</span>"
-"<span className={cx(\"dot\", session.status === \"waiting\" && \"dot-ping\")} />\n  <span>{statusCopy[session.status]}</span>"
-"<span className={cx(\"dot\", waiting && \"dot-ping\")} />"
-"Add rate limit config and JSON 404s"
-"Adds a permission for this exact command"
-"After the release, update the changelog too."
-"Allow local network access"
-"Allow local network access"
-"Allow once"
-"Also update the changelog."
-"Always allow publish.sh"
-"Android asks you to allow local network access before an app can connect to devices on your network. "
-"App update needed"
-"Applying the same ping treatment to the project activity dots now. The"
-"Background push job failed: ${e.javaClass.simpleName}"
-"Claude Code"
-"Command is outside the sandbox policy"
-"Compact the conversation"
-"Composer busy"
-"Composer idle"
-"Could not reach $baseUrl"
-"Could not reach $baseUrl"
-"Cut the release and push the tag."
-"Done. The waiting dot now carries the **2s ping halo** and the selected row uses `violet-wash` with a `violet-strong` border.\n\n- `session-sidebar.tsx` — dot ping class\n- `globals.css` — already had the keyframes\n\n```css\n.dot-ping { animation: waiting-ping 2s infinite; }\n```\n\nRun `npm run dev` and open the drawer to verify."
-"Dual-write to both schemas, then cut over with zero downtime"
-"FCM registration requires a paired device."
-"FCM registration requires a paired device."
-"FCM token unavailable."
-"Firebase client config unavailable."
-"Found 3 call sites using the legacy dot markup."
-"Got it — proceeding with ${answers.values.joinToString(" / ")}."
-"Loading Tether"
-"Local network access is off"
-"Locked rewrite"
-"Migrate the users table to the new schema."
-"Most capable"
-"Network change handling failed: ${e.javaClass.simpleName}"
-"No server configured."
-"No server configured."
-"Not now"
-"Not registered yet."
-"Not signed in."
-"Not signed in."
-"Now do the same for the project rows."
-"On it. I'll take that in three steps: survey the touched files, apply the change behind the existing tokens, then run the checks. Expect a diff shortly — nothing here needs an approval."
-"Open Tether's settings to allow local network access"
-"Open settings"
-"Publish finished cleanly; tag v1.4.0 is live."
-"Push config unreachable."
-"Push register request failed."
-"Push register returned HTTP ${it.code}."
-"Push status could not be checked."
-"Push unregister request failed."
-"Push unregister returned HTTP ${it.code}."
-"Push update request failed."
-"Push update returned HTTP ${it.code}."
-"Rate limit ideas."
-"Retry connecting to the server"
-"Roll to production after soak"
-"Run first against staging"
-"Scan project row styles"
-"Server is older than the app"
-"Signed in. Open the link again to go to that session."
-"Switch the model for this session"
-"Take a short maintenance window and rewrite in place"
-"Tether $tag is out. This server needs it to connect."
-"Tether can't reach your server on this network until you allow it."
-"Tether can't reach your server on this network. Turn on Nearby devices for Tether in Settings."
-"Tether uses it only to reach the server you entered."
-"That link can't be opened in Tether."
-"That link is for a different Tether server."
-"That pairing code is not valid or has expired."
-"That password was not accepted."
-"The spec asks for a 2s expanding halo on waiting dots and violet-wash on the selected row. I should check the current row composable first, then wire the tokens."
-"This server does not support device pairing."
-"This server needs a newer version of Tether to connect."
-"Three call sites in session-sidebar.tsx render the legacy dot; all reachable from ProjectRow."
-"Tighten the drawer polish: the session rows need the waiting ping and the selected wash from the spec."
-"Tool card diff"
-"Tool card done"
-"Tool card running"
-"Two viable strategies here; the tradeoff is downtime versus dual-write complexity."
-"Understood — skipping the publish step."
-"Update Tether. Opens the release page."
-"Update available"
-"Update the Tether server, then retry."
-"Version bumped. I need to run the publish script next."
-"Which environments should the migration run in?"
-"Which migration strategy should I use?"
-"Your Tether server is on this network, for example a computer at home or in the office. "
-"docs sweep"
-"new session"
-"npm run typecheck"
-"process +${android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()}ms app-created"
-"release pipeline"
-"schema migration"
-"spike: worker threads"
-"tether-ui polish"
-"tether-ui polish"
+"+const port = 8080;"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"-const port = 3000;"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"./scripts/publish.sh --tag v1.4.0"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"./scripts/publish.sh --tag v1.4.0"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"2114:  animation: waiting-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;\n2131:@keyframes waiting-ping {\n2132:  0% { transform: scale(1); opacity: .5; }\n2133:  100% { transform: scale(2.25); opacity: 0; }"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"<span className=\"dot\" />"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"<span className=\"dot\" />\n  <span>{statusCopy[session.status]}</span>"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"<span className={cx(\"dot\", session.status === \"waiting\" && \"dot-ping\")} />\n  <span>{statusCopy[session.status]}</span>"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"<span className={cx(\"dot\", waiting && \"dot-ping\")} />"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Add rate limit config and JSON 404s"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Adds a permission for this exact command"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"After the release, update the changelog too."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Allow once"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Also update the changelog."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Always allow publish.sh"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Applying the same ping treatment to the project activity dots now. The"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Background push job failed: ${e.javaClass.simpleName}"	log text
+"Claude Code"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Command is outside the sandbox policy"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Compact the conversation"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Composer busy"	@Preview name, tool window only
+"Composer idle"	@Preview name, tool window only
+"Could not reach $baseUrl"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Could not reach $baseUrl"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Cut the release and push the tag."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Done. The waiting dot now carries the **2s ping halo** and the selected row uses `violet-wash` with a `violet-strong` border.\n\n- `session-sidebar.tsx` — dot ping class\n- `globals.css` — already had the keyframes\n\n```css\n.dot-ping { animation: waiting-ping 2s infinite; }\n```\n\nRun `npm run dev` and open the drawer to verify."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Dual-write to both schemas, then cut over with zero downtime"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Found 3 call sites using the legacy dot markup."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Got it — proceeding with ${answers.values.joinToString(" / ")}."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Locked rewrite"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Migrate the users table to the new schema."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Most capable"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Network change handling failed: ${e.javaClass.simpleName}"	log text
+"Now do the same for the project rows."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"On it. I'll take that in three steps: survey the touched files, apply the change behind the existing tokens, then run the checks. Expect a diff shortly — nothing here needs an approval."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Publish finished cleanly; tag v1.4.0 is live."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Rate limit ideas."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Roll to production after soak"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Run first against staging"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Scan project row styles"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Switch the model for this session"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Take a short maintenance window and rewrite in place"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"That pairing code is not valid or has expired."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"That password was not accepted."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"The spec asks for a 2s expanding halo on waiting dots and violet-wash on the selected row. I should check the current row composable first, then wire the tokens."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"This server does not support device pairing."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Three call sites in session-sidebar.tsx render the legacy dot; all reachable from ProjectRow."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Tighten the drawer polish: the session rows need the waiting ping and the selected wash from the spec."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Tool card diff"	@Preview name, tool window only
+"Tool card done"	@Preview name, tool window only
+"Tool card running"	@Preview name, tool window only
+"Two viable strategies here; the tradeoff is downtime versus dual-write complexity."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Understood — skipping the publish step."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Version bumped. I need to run the publish script next."	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Which environments should the migration run in?"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"Which migration strategy should I use?"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"docs sweep"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"new session"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"npm run typecheck"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"process +${android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()}ms app-created"	log text
+"release pipeline"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"schema migration"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"spike: worker threads"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"tether-ui polish"	sample data of the preview / scripted fake client; the shipped app sets the real client
+"tether-ui polish"	sample data of the preview / scripted fake client; the shipped app sets the real client

@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.Freshness
 import com.tether.app.client.SessionSync
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -53,15 +55,15 @@ import kotlinx.coroutines.delay
  * - a saved copy never claims the agent is doing anything now ([FreshnessCopy.qualifiedStatus]).
  */
 object FreshnessCopy {
-    const val CATCHING_UP = "Catching up…"
-    const val SAVED = "Saved copy"
-    const val NOT_DOWNLOADED = "Not downloaded. Connect to load"
-    const val OLDER_TURNS = "Older turns not downloaded"
-    const val OFFLINE = "Offline. Showing saved copies"
-    const val RECONNECTING = "Reconnecting…"
+    val CATCHING_UP: String get() = tr("Catching up…")
+    val SAVED: String get() = tr("Saved copy")
+    val NOT_DOWNLOADED: String get() = tr("Not downloaded. Connect to load")
+    val OLDER_TURNS: String get() = tr("Older turns not downloaded")
+    val OFFLINE: String get() = tr("Offline. Showing saved copies")
+    val RECONNECTING: String get() = tr("Reconnecting…")
 
     /** The age of anything under a minute; callers compare [age] with this, not with its words. */
-    val JUST_NOW: String get() = "just now"
+    val JUST_NOW: String get() = tr("just now")
 
     /** "just now" / "12 min ago" / "3 hr ago" / "1 day ago" / "4 days ago"; null when unknown. */
     fun age(verifiedAt: Long?, now: Long): String? {
@@ -69,9 +71,9 @@ object FreshnessCopy {
         val minutes = ((now - verifiedAt).coerceAtLeast(0)) / 60_000
         return when {
             minutes < 1 -> JUST_NOW
-            minutes < 60 -> "$minutes min ago"
-            minutes < 24 * 60 -> "${minutes / 60} hr ago"
-            else -> (minutes / (24 * 60)).let { d -> if (d == 1L) "1 day ago" else "$d days ago" }
+            minutes < 60 -> tr("{minutes} min ago", "minutes" to minutes)
+            minutes < 24 * 60 -> tr("{hours} hr ago", "hours" to minutes / 60)
+            else -> trn((minutes / (24 * 60)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), "{n} day ago", "{n} days ago")
         }
     }
 
@@ -80,10 +82,10 @@ object FreshnessCopy {
         if (verifiedAt == null) return null
         val minutes = ((now - verifiedAt).coerceAtLeast(0)) / 60_000
         return when {
-            minutes < 1 -> "now"
-            minutes < 60 -> "${minutes}m"
-            minutes < 24 * 60 -> "${minutes / 60}h"
-            else -> "${minutes / (24 * 60)}d"
+            minutes < 1 -> tr("now")
+            minutes < 60 -> tr("{minutes}m", "minutes" to minutes)
+            minutes < 24 * 60 -> tr("{hours}h", "hours" to minutes / 60)
+            else -> tr("{days}d", "days" to minutes / (24 * 60))
         }
     }
 
@@ -91,7 +93,7 @@ object FreshnessCopy {
     fun sessionLabel(sync: SessionSync?, now: Long): String? = when (sync?.freshness) {
         null, Freshness.Live -> null
         Freshness.CatchingUp -> CATCHING_UP
-        Freshness.Saved -> age(sync.lastVerifiedAt, now)?.let { "$SAVED · updated $it" } ?: SAVED
+        Freshness.Saved -> age(sync.lastVerifiedAt, now)?.let { tr("Saved copy · updated {age}", "age" to it) } ?: SAVED
         Freshness.NotDownloaded -> NOT_DOWNLOADED
     }
 
@@ -102,8 +104,8 @@ object FreshnessCopy {
      */
     fun qualifiedStatus(status: String, verifiedAt: Long?, now: Long): String? {
         val was = when (status) {
-            "active" -> "Was running"
-            "waiting" -> "Was waiting on you"
+            "active" -> tr("Was running")
+            "waiting" -> tr("Was waiting on you")
             else -> return null
         }
         return age(verifiedAt, now)?.let { "$was · $it" } ?: was
@@ -121,9 +123,15 @@ object FreshnessCopy {
 }
 
 /** The link-level banner (SYNC_DESIGN §4.1): shown only while not connected. */
-enum class LinkBanner(val label: String) {
-    Offline(FreshnessCopy.OFFLINE),
-    Reconnecting(FreshnessCopy.RECONNECTING),
+enum class LinkBanner {
+    Offline,
+    Reconnecting;
+
+    val label: String
+        get() = when (this) {
+            Offline -> FreshnessCopy.OFFLINE
+            Reconnecting -> FreshnessCopy.RECONNECTING
+        }
 }
 
 /** The glyph of a freshness state (null for Live). */

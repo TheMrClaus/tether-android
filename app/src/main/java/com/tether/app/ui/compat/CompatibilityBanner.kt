@@ -38,6 +38,7 @@ import com.tether.app.BuildConfig
 import com.tether.app.client.IncompatibleReason
 import com.tether.app.client.Incompatibility
 import com.tether.app.client.ReleaseCheck
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -48,17 +49,17 @@ import okhttp3.OkHttpClient
 
 // User-facing copy, kept together so the UI and any test cannot drift apart.
 internal object CompatCopy {
-    const val UPDATE_TITLE = "Update available"
-    const val UPDATE_NEEDED_TITLE = "App update needed"
-    fun updateBody(tag: String) = "Tether $tag is out. This server needs it to connect."
-    const val UPDATE_NEEDED_BODY = "This server needs a newer version of Tether to connect."
-    const val UPDATE_ACTION = "Update"
-    const val UPDATE_A11Y = "Update Tether. Opens the release page."
+    val UPDATE_TITLE: String get() = tr("Update available")
+    val UPDATE_NEEDED_TITLE: String get() = tr("App update needed")
+    fun updateBody(tag: String) = tr("Tether {tag} is out. This server needs it to connect.", "tag" to tag)
+    val UPDATE_NEEDED_BODY: String get() = tr("This server needs a newer version of Tether to connect.")
+    val UPDATE_ACTION: String get() = tr("Update")
+    val UPDATE_A11Y: String get() = tr("Update Tether. Opens the release page.")
 
-    const val SERVER_TITLE = "Server is older than the app"
-    const val SERVER_BODY = "Update the Tether server, then retry."
-    const val RETRY_ACTION = "Retry"
-    const val RETRY_A11Y = "Retry connecting to the server"
+    val SERVER_TITLE: String get() = tr("Server is older than the app")
+    val SERVER_BODY: String get() = tr("Update the Tether server, then retry.")
+    val RETRY_ACTION: String get() = tr("Retry")
+    val RETRY_A11Y: String get() = tr("Retry connecting to the server")
 }
 
 /** One client for the occasional release check; never the protocol client. */
