@@ -104,7 +104,7 @@ enum class ScheduledTab(val key: String) {
 
     val label: String get() = when (this) {
         Schedules -> tr("Schedules")
-        Completed -> tr("Completed")
+        Completed -> tr("Completed", ctx = "schedules")
         Continuations -> tr("Continuations")
     }
 }

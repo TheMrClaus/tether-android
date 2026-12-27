@@ -9,10 +9,10 @@ internal object ScheduledPhrases {
 
     /** The status pill's word for the server's status code; an unknown code is drawn as it came. */
     fun statusLabel(word: String): String = when (word) {
-        "Running" -> tr("Running")
-        "active" -> tr("Active")
-        "paused" -> tr("Paused")
-        "completed" -> tr("Completed")
+        "Running" -> tr("Running", ctx = "state")
+        "active" -> tr("Active", ctx = "schedule")
+        "paused" -> tr("Paused", ctx = "schedule")
+        "completed" -> tr("Completed", ctx = "schedule")
         else -> word
     }
 

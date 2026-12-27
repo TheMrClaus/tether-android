@@ -345,7 +345,7 @@ object ScheduledRules {
     fun nextCaption(schedule: ScheduledAction): String = when (schedule.status) {
         "active" -> tr("Next run")
         "completed" -> tr("Runs")
-        else -> tr("Paused")
+        else -> tr("Paused", ctx = "schedule")
     }
 
     /** scheduled-actions-view.tsx:405: the next column's figure. */
