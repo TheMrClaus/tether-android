@@ -917,7 +917,7 @@ internal fun QueueRowActionPill(
                 .alpha(if (lock == null) 1f else 0.55f)
                 .clickable(enabled = live, role = Role.Button, onClick = { if (live) { if (steer) onSteer() else onInterrupt() } })
                 .semantics(mergeDescendants = true) {
-                    contentDescription = if (lock == null) named else "$named, unavailable: $lock"
+                    contentDescription = if (lock == null) named else tr("{description}, unavailable: {lock}", "description" to named, "lock" to lock)
                     if (pending) stateDescription = tr("Waiting for the agent")
                 }
                 .testTag(if (steer) QUEUE_STEER_TAG else QUEUE_INTERRUPT_TAG)
@@ -979,7 +979,7 @@ internal fun QueueInterruptButton(
                 .cssSurface(shape, if (danger) t.dangerWash else Color.Transparent, CssBorder(1.dp, if (danger) t.dangerEdge else t.lineStrong))
                 .clickable(enabled = live, onClick = { if (live && turnId != null) onClick(turnId) })
                 .semantics(mergeDescendants = true) {
-                    contentDescription = if (lock == null) description else "$description, unavailable: $lock"
+                    contentDescription = if (lock == null) description else tr("{description}, unavailable: {lock}", "description" to description, "lock" to lock)
                 }
                 .testTag(tag)
                 .padding(horizontal = if (panelKey) t.css.spaceMd else t.css.spaceSm),
