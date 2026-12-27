@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -136,7 +137,7 @@ internal fun FbIconKey(
                 this.contentDescription = contentDescription
                 if (selected != null) {
                     this.selected = selected
-                    stateDescription = if (selected) "On" else "Off"
+                    stateDescription = if (selected) tr("On") else tr("Off")
                 }
             }
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
