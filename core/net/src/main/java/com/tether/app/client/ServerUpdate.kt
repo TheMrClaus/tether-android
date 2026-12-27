@@ -1,5 +1,8 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import java.time.Instant
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -87,7 +90,7 @@ data class UpdateDoc(
 
 /** The runner's six steps (tether lib/update-view.ts `UPDATE_PHASES`; what scripts/tether-deploy.mjs writes). */
 object UpdatePhases {
-    val LABELS = listOf("Preparing", "Building", "Waiting for background work", "Restarting", "Verifying", "Done")
+    val LABELS by perLanguage { listOf(tr("Preparing"), tr("Building"), tr("Waiting for background work"), tr("Restarting"), tr("Verifying"), tr("Done")) }
     const val COUNT = 6
     const val RESTARTING = 3
     private val KEYS = listOf("preparing", "building", "draining", "restarting", "verifying", "done")
@@ -142,7 +145,8 @@ object ServerUpdateRules {
             if (now - launched.at < LAUNCH_SILENT_MS) {
                 return UpdateView.Running(0, UpdatePhases.COUNT, "preparing", launched.at, null, null, doc.latestVersion, launched.id)
             }
-            return UpdateView.Failed("Update failed", "The update did not report back. Nothing changed${old?.let { "; still on $it" }.orEmpty()}.", launched.id)
+            val line = if (old != null) tr("The update did not report back. Nothing changed; still on {version}.", "version" to old) else tr("The update did not report back. Nothing changed.")
+            return UpdateView.Failed(tr("Update failed"), line, launched.id)
         }
         if (d != null && d.state != DeployState.Running) {
             if (d.state == DeployState.Refused && d.reason == "not-ancestor" && doc.latestSha != null && d.toSha == doc.latestSha && pending) return UpdateView.Pending(true)
@@ -152,9 +156,17 @@ object ServerUpdateRules {
                     return UpdateView.Done(d.version, took, d.id)
                 }
                 val message = sentence(clean(d.message))
-                val nothing = if (d.state == DeployState.RolledBack || d.productionTouched) "" else " Nothing changed${old?.let { "; still on $it" }.orEmpty()}."
-                val title = if (d.state == DeployState.RolledBack) "Update failed, rolled back to ${old ?: "the previous version"}" else "Update failed"
-                return UpdateView.Failed(title, "$message$nothing".trim(), d.id)
+                val nothing = when {
+                    d.state == DeployState.RolledBack || d.productionTouched -> ""
+                    old != null -> tr("Nothing changed; still on {version}.", "version" to old)
+                    else -> tr("Nothing changed.")
+                }
+                val title = when {
+                    d.state != DeployState.RolledBack -> tr("Update failed")
+                    old != null -> tr("Update failed, rolled back to {version}", "version" to old)
+                    else -> tr("Update failed, rolled back to the previous version")
+                }
+                return UpdateView.Failed(title, "$message $nothing".trim(), d.id)
             }
         }
         return if (pending) UpdateView.Pending(false) else UpdateView.Idle
@@ -163,82 +175,84 @@ object ServerUpdateRules {
 
 /** The words of the server-update surfaces (the web's own where it has them; named so they are never taken for the app's own update). */
 object ServerUpdateCopy {
-    const val TITLE = "Tether server update"
-    const val CAPTION = "Installs the newest Tether release on the server from here, as the web console's Update button does. This is not an update of this app."
-    const val RESTART_LINE = "Idle sessions keep running; busy ones restart and get a message. May wait up to 10 min for background work."
-    const val CHECKING = "Checking for a server update…"
-    const val CHECK = "Check now"
-    const val CHECKING_KEY = "Checking…"
+    val TITLE: String get() = tr("Tether server update")
+    val CAPTION: String get() = tr("Installs the newest Tether release on the server from here, as the web console's Update button does. This is not an update of this app.")
+    val RESTART_LINE: String get() = tr("Idle sessions keep running; busy ones restart and get a message. May wait up to 10 min for background work.")
+    val CHECKING: String get() = tr("Checking for a server update…")
+    val CHECK: String get() = tr("Check now")
+    val CHECKING_KEY: String get() = tr("Checking…")
     /** Both Update keys, from the tap until the server answers. */
-    const val STARTING = "Starting…"
-    const val DONE_KEY = "Done"
-    const val TRY_AGAIN = "Try again"
-    const val AHEAD = "This install runs unreleased code, so it can't update from here."
-    const val UNAVAILABLE = "This server can't update itself from the app: it is not running as a service."
-    const val REFUSED_CHANGES = "Can't update from here: the server has changes that are not on main."
-    const val SIGNED_OUT = "Signed out. Sign in again to see the server update."
+    val STARTING: String get() = tr("Starting…")
+    val DONE_KEY: String get() = tr("Done")
+    val TRY_AGAIN: String get() = tr("Try again")
+    val AHEAD: String get() = tr("This install runs unreleased code, so it can't update from here.")
+    val UNAVAILABLE: String get() = tr("This server can't update itself from the app: it is not running as a service.")
+    val REFUSED_CHANGES: String get() = tr("Can't update from here: the server has changes that are not on main.")
+    val SIGNED_OUT: String get() = tr("Signed out. Sign in again to see the server update.")
     /** A sign-in gateway answered instead of Tether (au-dx): names the path to exempt, like the GitHub, Overview and ToolMedia screens; the owner is signed in, so never "Sign in again". */
-    const val GATEWAY_BLOCKED = "A sign-in gateway answered instead of Tether; exempt /api/update for the app"
-    const val UNREACHABLE = "Could not read the server update status."
-    const val RESTARTING = "Server restarting…"
-    const val RECONNECTING = "Reconnecting to the server…"
-    const val STAYS_OPEN = "You can leave this screen; the update keeps going on the server."
-    const val STALE_NOTE = "A newer version came out; this is the latest. Review it, then update."
-    const val BANNER_ACTION = "Review"
-    const val BANNER_ACTION_A11Y = "Open the Tether server update"
-    const val BANNER_VIEW = "View"
-    const val BANNER_VIEW_A11Y = "Open the Tether server update progress"
-    const val BANNER_DONE_A11Y = "Open the Tether server update result"
+    val GATEWAY_BLOCKED: String get() = tr("A sign-in gateway answered instead of Tether; exempt /api/update for the app")
+    val UNREACHABLE: String get() = tr("Could not read the server update status.")
+    val RESTARTING: String get() = tr("Server restarting…")
+    val RECONNECTING: String get() = tr("Reconnecting to the server…")
+    val STAYS_OPEN: String get() = tr("You can leave this screen; the update keeps going on the server.")
+    val STALE_NOTE: String get() = tr("A newer version came out; this is the latest. Review it, then update.")
+    val BANNER_ACTION: String get() = tr("Review")
+    val BANNER_ACTION_A11Y: String get() = tr("Open the Tether server update")
+    val BANNER_VIEW: String get() = tr("View")
+    val BANNER_VIEW_A11Y: String get() = tr("Open the Tether server update progress")
+    val BANNER_DONE_A11Y: String get() = tr("Open the Tether server update result")
 
-    fun available(latest: String?) = if (latest != null) "Update available: $latest" else "Update available"
+    fun available(latest: String?) = if (latest != null) tr("Update available: {latest}", "latest" to latest) else tr("Update available")
     /** The window's Update key (update-badge.tsx:285): "Update to v0.2.7", or "Update" with no version. The Settings section keeps [updateKey]. */
-    fun windowKey(latest: String?) = if (latest != null) "Update to $latest" else "Update"
-    fun updateKey(latest: String?) = if (latest != null) "Update server to $latest" else "Update server"
-    fun upToDate(current: String?) = if (current != null) "Up to date: $current." else "Up to date."
-    fun youHave(current: String?) = if (current != null) "The server is on $current." else ""
-    fun updated(version: String?) = "Updated to ${version ?: "the new version"}"
-    fun nowOn(version: String?) = if (version != null) "The server is now on $version." else "The server restarted on the new version."
-    const val REFUSED_TITLE = "Needs an owner sign-in"
-    const val BANNER_DISMISS_A11Y = "Dismiss server update notice"
+    fun windowKey(latest: String?) = if (latest != null) tr("Update to {latest}", "latest" to latest) else tr("Update")
+    fun updateKey(latest: String?) = if (latest != null) tr("Update server to {latest}", "latest" to latest) else tr("Update server")
+    fun upToDate(current: String?) = if (current != null) tr("Up to date: {current}.", "current" to current) else tr("Up to date.")
+    fun youHave(current: String?) = if (current != null) tr("The server is on {current}.", "current" to current) else ""
+    fun updated(version: String?) = if (version != null) tr("Updated to {version}", "version" to version) else tr("Updated to the new version")
+    fun nowOn(version: String?) = if (version != null) tr("The server is now on {version}.", "version" to version) else tr("The server restarted on the new version.")
+    val REFUSED_TITLE: String get() = tr("Needs an owner sign-in")
+    val BANNER_DISMISS_A11Y: String get() = tr("Dismiss server update notice")
 
     /** The server's own sentence for a 403, as sent (the row's title says it needs an owner sign-in; the sentence is the caption). */
-    fun refusedSentence(text: String) = LabelText.error(text).ifEmpty { "This sign-in cannot manage updates." }
+    fun refusedSentence(text: String) = LabelText.error(text).ifEmpty { tr("This sign-in cannot manage updates.") }
 
     /** The banner's own titles: never the app-update banner's "Update available" / "Update failed". */
-    fun bannerAvailable(latest: String?) = if (latest != null) "Server update available: $latest" else "Server update available"
-    fun bannerFailed(rolledBack: Boolean, old: String? = null) =
-        if (rolledBack) "Server update failed, rolled back to ${old ?: "the previous version"}" else "Server update failed"
-    fun cantStart(reason: String) = "Couldn't start the update: $reason."
+    fun bannerAvailable(latest: String?) = if (latest != null) tr("Server update available: {latest}", "latest" to latest) else tr("Server update available")
+    fun bannerFailed(rolledBack: Boolean, old: String? = null) = when {
+        !rolledBack -> tr("Server update failed")
+        old != null -> tr("Server update failed, rolled back to {version}", "version" to old)
+        else -> tr("Server update failed, rolled back to the previous version")
+    }
 
     /** lib/update-view.ts `formatChecked`. */
     fun checked(checkedAt: Long?, now: Long): String? {
         if (checkedAt == null) return null
         val min = maxOf(0L, now - checkedAt) / 60_000
         return when {
-            min < 1 -> "Checked just now"
-            min < 60 -> "Checked $min min ago"
-            else -> "Checked ${min / 60} h ago"
+            min < 1 -> tr("Checked just now")
+            min < 60 -> tr("Checked {min} min ago", "min" to min)
+            else -> tr("Checked {min} h ago", "min" to (min / 60))
         }
     }
 
     /** lib/update-view.ts `formatElapsed`. */
     fun elapsed(totalSec: Long): String { val s = maxOf(0L, totalSec); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
 
-    const val RUNNING_META = "You can close this; the update keeps going."
+    val RUNNING_META: String get() = tr("You can close this; the update keeps going.")
 
     /** The running view's one-line detail (`update-badge.tsx` UpdateWindow). */
     fun detail(v: UpdateView.Running): String = when (v.index) {
-        0 -> "Checking this install and the new version."
-        1 -> if (v.version != null) "Building ${v.version} next to the running version." else "Building the new version next to the running one."
+        0 -> tr("Checking this install and the new version.")
+        1 -> if (v.version != null) tr("Building {version} next to the running version.", "version" to v.version) else tr("Building the new version next to the running one.")
         2 -> if (v.drainInFlight != null) {
-            "${v.drainInFlight} busy ${if (v.drainInFlight == 1) "session is" else "sessions are"} finishing background work." +
-                (v.drainDeadline?.let { " Waits until ${clock(it)} at most." } ?: "")
+            trn(v.drainInFlight, "{n} busy session is finishing background work.", "{n} busy sessions are finishing background work.") +
+                (v.drainDeadline?.let { " " + tr("Waits until {clock} at most.", "clock" to clock(it)) } ?: "")
         } else {
-            "Waiting for busy sessions to finish background work."
+            tr("Waiting for busy sessions to finish background work.")
         }
-        3 -> "The server drops for a moment and reconnects by itself."
-        4 -> "Checking that the new version is serving."
-        else -> "Finishing up."
+        3 -> tr("The server drops for a moment and reconnects by itself.")
+        4 -> tr("Checking that the new version is serving.")
+        else -> tr("Finishing up.")
     }
 
     private fun clock(at: Long): String {
@@ -423,7 +437,7 @@ object ServerUpdateJson {
     private const val MAX_GROUPS = 2
     private const val MAX_VERSIONS = 5
     private const val MAX_GROUP_NOTES = 40
-    private val GROUP_TITLES = mapOf("whats-new" to "What's new", "bug-fixes" to "Bug fixes")
+    private val GROUP_TITLES by perLanguage { mapOf("whats-new" to tr("What's new"), "bug-fixes" to tr("Bug fixes")) }
 
     fun deploy(o: JsonObject): UpdateDeploy? {
         val id = string(o["id"], 128) ?: return null

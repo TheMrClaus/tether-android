@@ -98,6 +98,32 @@ class GitPanelViewTest {
         assertEquals("1:05", gitClock(65_000))
     }
 
+    @Test fun countedSentencesArePinned() {
+        fun words(n: Int, one: String, other: String) = if (n == 1) one else other
+        for (n in listOf(0, 1, 2, 1500)) {
+            assertEquals(
+                "This removes the unstaged edits in a.ts ($n ${words(n, "line", "lines")} added, 4 removed). Staged changes in this file are kept.",
+                gitDiscardCopy("a.ts", false, n, 4).body,
+            )
+            val st = GitPanelStatus("b", false, "h", null, null, null, "merge", n, emptyList(), 0)
+            assertEquals(
+                "A merge is in progress ($n conflicted ${words(n, "file", "files")}). Resolve the conflicts with the agent or in a terminal, then stage and commit here.",
+                gitOperationText(st),
+            )
+            assertEquals("Pulled $n ${words(n, "commit", "commits")} from origin/main", gitSuccessText("pull", result { it.copy(pulled = GitPulled("origin/main", n, false)) }))
+            assertEquals("Pushed $n ${words(n, "commit", "commits")} to origin/x", gitSuccessText("push", result { it.copy(pushed = GitPushed("origin/x", n, false, false)) }))
+            val fetched = if (n == 0) "Fetched · nothing new" else "Fetched · $n new ${words(n, "commit", "commits")}"
+            assertEquals(fetched, gitSuccessText("fetch", result { it.copy(fetched = GitFetched(null, n)) }))
+            assertEquals(if (n == 0) fetched else "$fetched on origin/main", gitSuccessText("fetch", result { it.copy(fetched = GitFetched("origin/main", n)) }))
+        }
+        // Under an hour it counts minutes, so no hour count of 0 exists.
+        assertEquals("fetched 1 hour ago", gitAgo(0, 3_600_000L))
+        assertEquals("fetched 2 hours ago", gitAgo(0, 7_200_000L))
+        assertEquals("fetched 1500 hours ago", gitAgo(0, 1500 * 3_600_000L))
+        assertEquals("Pushed commits to origin/x", gitSuccessText("push", result { it.copy(pushed = GitPushed("origin/x", null, false, false)) }))
+        assertEquals("This removes the unstaged edits in a.ts. Staged changes in this file are kept.", gitDiscardCopy("a.ts", false, null, null).body)
+    }
+
     @Test fun theOperationAndManyFilesLines() {
         val st = GitPanelStatus("b", false, "h", null, null, null, "merge", 2, listOf(file("U", "U", conflicted = true)), 2314)
         assertTrue(gitOperationText(st)!!.startsWith("A merge is in progress (2 conflicted files)."))

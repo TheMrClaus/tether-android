@@ -177,7 +177,7 @@ object DevicesCopy {
     const val PASSKEY_UNSUPPORTED = "No passkey provider on this phone can create one. Turn one on in Android Settings, then try again."
     const val PASSKEY_UNAVAILABLE = "This phone cannot create passkeys here."
     /** r2 (security F1). */
-    const val PASSKEY_NEEDS_HTTPS = com.tether.app.client.PasskeyLoginCopy.NEEDS_HTTPS
+    val PASSKEY_NEEDS_HTTPS: String get() = com.tether.app.client.PasskeyLoginCopy.NEEDS_HTTPS
     /** r2 (security F5): the ceremony made a passkey the server never saved. */
     const val PASSKEY_ORPHANED = "The passkey was created on this phone but not saved on the server; you can remove it from your passkey manager."
     /** r2: the web's `passkey-label-input` maxLength (the server cuts at 64). */

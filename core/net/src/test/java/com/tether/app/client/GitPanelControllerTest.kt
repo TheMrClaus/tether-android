@@ -85,6 +85,24 @@ class GitPanelControllerTest {
         assertEquals(ClientMessage.GitHunkRef("src/b.ts", "unstaged", 2, "hh"), api.writes.last().first.hunk)
     }
 
+    @Test fun theLiveRegionSentencesArePinned() = runTest {
+        val api = Script()
+        val c = controller(api)
+        c.refreshNow()
+        c.actOnFile(GitSection.Staged, fileA)
+        assertEquals("Unstaged src/a.ts", c.ui.value.live)
+        c.actOnHunk(GitSection.Unstaged, fileB, 0, "h")
+        assertEquals("Staged a hunk of src/b.ts", c.ui.value.live)
+        c.actOnHunk(GitSection.Staged, fileA, 0, "h")
+        assertEquals("Unstaged a hunk of src/a.ts", c.ui.value.live)
+        c.requestDiscard("src/b.ts", false)
+        c.confirmDiscard()
+        assertEquals("Discarded changes to src/b.ts", c.ui.value.live)
+        c.requestDiscard("NOTES.md", true)
+        c.confirmDiscard()
+        assertEquals("Deleted NOTES.md", c.ui.value.live)
+    }
+
     @Test fun aStaleHunkShowsTheServersSentenceAndReloadsTheFile() = runTest {
         val api = Script()
         val c = controller(api)

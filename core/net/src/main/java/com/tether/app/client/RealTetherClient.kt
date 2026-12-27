@@ -14,6 +14,7 @@ import com.tether.app.protocol.HELLO_CLIENT_ANDROID
 import com.tether.app.protocol.NodeSummary
 import com.tether.app.protocol.PROTOCOL_VERSION
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.DirectoryListing
 import com.tether.app.protocol.model.HistorySession
@@ -118,7 +119,7 @@ private const val MAX_CONTROL_MESSAGE = 500
 private const val TRIM_MEMORY_RUNNING_LOW = 10
 
 /** use-tether.ts:339, the web's word for any frame its `send` could not put on the link. */
-private const val LINK_RECONNECTING = "The secure link is reconnecting. Your input was not sent."
+private val LINK_RECONNECTING: String get() = tr("The secure link is reconnecting. Your input was not sent.")
 
 /** At most one consent-refusal full resync per session in this window (tth-9hvv, #5). */
 private const val CONSENT_RESYNC_DEBOUNCE_MS = 10_000L
@@ -137,12 +138,20 @@ internal enum class ConsentRefusal(val resyncs: Boolean) {
     Decided(false),
     ;
 
-    fun line(noun: String): String = when (this) {
-        Answered -> "That question was already answered. Your answer was not sent."
-        NoTurn -> "This device has no running turn. Your $noun was not sent."
-        NotOpen -> "That request is no longer open here. Your $noun was not sent."
-        Drift -> "The request on screen is out of date. Your $noun was not sent. Check it and try again."
-        Decided -> "Your earlier $noun was already sent. This one was not sent."
+    /** [noun] is "decision" (an approval) or "answer" (a question). */
+    fun line(noun: String): String {
+        val decision = noun == "decision"
+        return when (this) {
+            Answered -> tr("That question was already answered. Your answer was not sent.")
+            NoTurn -> if (decision) tr("This device has no running turn. Your decision was not sent.") else tr("This device has no running turn. Your answer was not sent.")
+            NotOpen -> if (decision) tr("That request is no longer open here. Your decision was not sent.") else tr("That request is no longer open here. Your answer was not sent.")
+            Drift -> if (decision) {
+                tr("The request on screen is out of date. Your decision was not sent. Check it and try again.")
+            } else {
+                tr("The request on screen is out of date. Your answer was not sent. Check it and try again.")
+            }
+            Decided -> if (decision) tr("Your earlier decision was already sent. This one was not sent.") else tr("Your earlier answer was already sent. This one was not sent.")
+        }
     }
 }
 
@@ -171,14 +180,13 @@ private const val CREATE_REPLIES_REMEMBERED = 32
 /** A2: how long a background upload waits for the stored sign-in to be read before it tries again later. */
 internal const val UPLOAD_SETTINGS_WAIT_MS = 10_000L
 
-internal const val ATTACHMENTS_NOT_SENT_COPY = "Not connected — the message and its attachments were not sent."
+internal val ATTACHMENTS_NOT_SENT_COPY: String get() = tr("Not connected — the message and its attachments were not sent.")
 
 /** use-tether.ts:1169: a failed `interrupt_result` without the server's own words. */
-internal const val INTERRUPT_NOT_DELIVERED = "The interrupt request could not be delivered."
+internal val INTERRUPT_NOT_DELIVERED: String get() = tr("The interrupt request could not be delivered.")
 
 /** T6.7: the server stopped a turn other than the one the Interrupt key was drawn for. */
-internal const val INTERRUPT_REACHED_LATER_TURN =
-    "The interrupt reached a turn that started after you tapped: the turn you tapped for had already ended."
+internal val INTERRUPT_REACHED_LATER_TURN: String get() = tr("The interrupt reached a turn that started after you tapped: the turn you tapped for had already ended.")
 
 /** Application close code: the server revoked this device (see server.mjs §disconnectDeviceSockets). */
 private const val CLOSE_DEVICE_REVOKED = 4001
@@ -236,18 +244,17 @@ private const val PASSKEY_BODY_CAP: Long = 64L * 1024L
 /** The app's words for a passkey sign-in that went wrong on the phone (the server's own are shown as they come). */
 object PasskeyLoginCopy {
     /** r2 (security F1): the app's phrase wherever a passkey is refused for an http address. */
-    const val NEEDS_HTTPS = "Passkeys need an https:// address."
-    const val WRONG_RP = "This server asked for a passkey for another address, so none was offered. Sign in with the address the console itself uses."
-    const val UNREADABLE = "The server sent an unusable passkey challenge."
-    const val UNREADABLE_ANSWER = "The passkey answer could not be read, so nothing was sent."
-    const val NO_CREDENTIAL = "This phone has no passkey for this console. Add one in Settings → Devices, or sign in another way."
-    const val UNSUPPORTED = "No passkey provider on this phone can sign in. Turn one on in Android Settings, or sign in another way."
-    const val FAILED = "Passkey sign-in failed."
+    val NEEDS_HTTPS: String get() = tr("Passkeys need an https:// address.")
+    val WRONG_RP: String get() = tr("This server asked for a passkey for another address, so none was offered. Sign in with the address the console itself uses.")
+    val UNREADABLE: String get() = tr("The server sent an unusable passkey challenge.")
+    val UNREADABLE_ANSWER: String get() = tr("The passkey answer could not be read, so nothing was sent.")
+    val NO_CREDENTIAL: String get() = tr("This phone has no passkey for this console. Add one in Settings → Devices, or sign in another way.")
+    val UNSUPPORTED: String get() = tr("No passkey provider on this phone can sign in. Turn one on in Android Settings, or sign in another way.")
+    val FAILED: String get() = tr("Passkey sign-in failed.")
 }
 
-private const val REDIRECT_MESSAGE =
-    "The server redirected this request instead of answering it. Check the URL (https:// or http://). " +
-        "If a sign-in gateway (SSO) is in front of Tether, pair this device with a code instead."
+private val REDIRECT_MESSAGE: String get() = tr("The server redirected this request instead of answering it. Check the URL (https:// or http://). " +
+        "If a sign-in gateway (SSO) is in front of Tether, pair this device with a code instead.")
 
 /**
  * Production [TetherClient]: OkHttp WebSocket + cookie/device-token auth + the
@@ -1085,7 +1092,7 @@ class RealTetherClient(
         // ta-coik.1 r3: what this sign-in may still overtake (see [signInGeneration]).
         val generation = signInGenerationNow()
         val normalized = normalizeBaseUrl(baseUrl)
-            ?: return@withContext LoginResult.Unreachable("That server URL is not valid.")
+            ?: return@withContext LoginResult.Unreachable(tr("That server URL is not valid."))
         // ta-coik.1 r4: pending, as started now, until it ends (see [signInStarts]).
         val ticket = beginSignIn(normalized, generation)
         try {
@@ -1103,7 +1110,7 @@ class RealTetherClient(
             probeHealth(normalized)
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext LoginResult.LocalNetworkBlocked
-            return@withContext LoginResult.Unreachable(e.message ?: "The server could not be reached.")
+            return@withContext LoginResult.Unreachable(e.message ?: tr("The server could not be reached."))
         }
         // T10.6: a first-run server has no sign-in to offer (and no protocolVersion): the wizard, first.
         if (health.setupRequired) return@withContext LoginResult.SetupRequired
@@ -1124,7 +1131,7 @@ class RealTetherClient(
             ).execute()
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext LoginResult.LocalNetworkBlocked
-            return@withContext LoginResult.Unreachable(e.message ?: "The server could not be reached.")
+            return@withContext LoginResult.Unreachable(e.message ?: tr("The server could not be reached."))
         }
         loginResponse.use { response ->
             when (response.code) {
@@ -1134,9 +1141,9 @@ class RealTetherClient(
                     val cookie = when (val issued = sessionCookieFrom(response.request.url, response.headers("set-cookie"))) {
                         is SessionCookieResult.Found -> issued.cookie
                         SessionCookieResult.Missing ->
-                            return@withContext LoginResult.Unreachable("The server did not return a session cookie.")
+                            return@withContext LoginResult.Unreachable(tr("The server did not return a session cookie."))
                         SessionCookieResult.Ambiguous ->
-                            return@withContext LoginResult.Unreachable("The server returned conflicting session cookies.")
+                            return@withContext LoginResult.Unreachable(tr("The server returned conflicting session cookies."))
                     }
                     // ta-jt9 I-3: the server has minted a session: adopt it whatever happens
                     // to the caller, or it is never stored nor revoked. ta-coik.1 r3: unless another
@@ -1161,21 +1168,21 @@ class RealTetherClient(
                 // lib/login-guard.mjs: failed attempts only, so a correct password
                 // is never throttled.
                 429 -> return@withContext LoginResult.RateLimited(
-                    parseJsonField(response, "error") ?: "Too many attempts. Try again in a few minutes.",
+                    parseJsonField(response, "error") ?: tr("Too many attempts. Try again in a few minutes."),
                 )
                 403 -> {
                     val obj = parseJsonObject(response)
                     val error = obj.stringField("error")
                     return@withContext when {
                         obj.stringField("code") == "password_login_disabled" ->
-                            LoginResult.PasswordDisabled(error ?: "Password sign-in is turned off for this console.")
+                            LoginResult.PasswordDisabled(error ?: tr("Password sign-in is turned off for this console."))
                         // Not Tether's JSON: a gateway's refusal, reported as one.
                         error == null -> gatewayRefusal(response)
                         else -> LoginResult.Unreachable(error)
                     }
                 }
                 in 300..399 -> return@withContext LoginResult.Unreachable(REDIRECT_MESSAGE)
-                else -> return@withContext LoginResult.Unreachable("login returned HTTP ${response.code}")
+                else -> return@withContext LoginResult.Unreachable(tr("login returned HTTP {code}", "code" to response.code))
             }
         }
     }
@@ -1217,7 +1224,7 @@ class RealTetherClient(
         // ta-coik.1 r3: read when the sign-in begins and carried to its finish (see [signInGeneration]).
         val generation = signInGenerationNow()
         val normalized = normalizeBaseUrl(baseUrl)
-            ?: return@withContext refused(LoginResult.Unreachable("That server URL is not valid."))
+            ?: return@withContext refused(LoginResult.Unreachable(tr("That server URL is not valid.")))
         // r2 (security F1): https only, decided before anything is sent (see Passkeys.kt).
         if (!PasskeyRules.ceremonyAllowed(normalized)) return@withContext refused(LoginResult.PasskeyFailed(PasskeyLoginCopy.NEEDS_HTTPS))
         if (blockedBeforeConnect(normalized)) return@withContext refused(LoginResult.LocalNetworkBlocked)
@@ -1227,7 +1234,7 @@ class RealTetherClient(
             probeHealth(normalized)
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext refused(LoginResult.LocalNetworkBlocked)
-            return@withContext refused(LoginResult.Unreachable(e.message ?: "The server could not be reached."))
+            return@withContext refused(LoginResult.Unreachable(e.message ?: tr("The server could not be reached.")))
         }
         if (health.setupRequired) return@withContext refused(LoginResult.SetupRequired)
         health.incompatibility()?.let { return@withContext refused(LoginResult.VersionMismatch(it)) }
@@ -1248,7 +1255,7 @@ class RealTetherClient(
             }
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext refused(LoginResult.LocalNetworkBlocked)
-            return@withContext refused(LoginResult.Unreachable(e.message ?: "The server could not be reached."))
+            return@withContext refused(LoginResult.Unreachable(e.message ?: tr("The server could not be reached.")))
         }
         // The anti-relay guard: only this server's own host is ever asked for as the relying party (what
         // a browser's origin binding yields against a Tether console), under the spelling that was checked.
@@ -1299,8 +1306,8 @@ class RealTetherClient(
                 if (response.code != 200) return@withContext passkeyRefusal(response)
                 val cookie = when (val issued = sessionCookieFrom(response.request.url, response.headers("set-cookie"))) {
                     is SessionCookieResult.Found -> issued.cookie
-                    SessionCookieResult.Missing -> return@withContext LoginResult.Unreachable("The server did not return a session cookie.")
-                    SessionCookieResult.Ambiguous -> return@withContext LoginResult.Unreachable("The server returned conflicting session cookies.")
+                    SessionCookieResult.Missing -> return@withContext LoginResult.Unreachable(tr("The server did not return a session cookie."))
+                    SessionCookieResult.Ambiguous -> return@withContext LoginResult.Unreachable(tr("The server returned conflicting session cookies."))
                 }
                 // ta-jt9 I-3, as for a password: a minted session is adopted whatever happens to the caller,
                 // ta-coik.1 r3: unless another sign-in or a sign-out came first since the challenge was asked.
@@ -1309,7 +1316,7 @@ class RealTetherClient(
             }
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext LoginResult.LocalNetworkBlocked
-            LoginResult.Unreachable(e.message ?: "The server could not be reached.")
+            LoginResult.Unreachable(e.message ?: tr("The server could not be reached."))
         }
     }
 
@@ -1324,9 +1331,9 @@ class RealTetherClient(
         val error = obj.stringField("error")?.let { TextCut.cut(it, DeviceSecurityJson.MAX_ERROR) }?.takeIf { it.isNotBlank() }
         return when {
             (response.code == 401 || response.code == 403) && (error == null || response.header("WWW-Authenticate") != null) -> gatewayRefusal(response)
-            response.code == 429 -> LoginResult.RateLimited(error ?: "Too many attempts. Try again in a few minutes.")
+            response.code == 429 -> LoginResult.RateLimited(error ?: tr("Too many attempts. Try again in a few minutes."))
             error != null && response.code in 400..499 -> LoginResult.PasskeyFailed(error)
-            else -> LoginResult.Unreachable("passkey sign-in returned HTTP ${response.code}")
+            else -> LoginResult.Unreachable(tr("passkey sign-in returned HTTP {code}", "code" to response.code))
         }
     }
 
@@ -1348,7 +1355,7 @@ class RealTetherClient(
         // ta-coik.1 r3: what this sign-in may still overtake (see [signInGeneration]).
         val generation = signInGenerationNow()
         val normalized = normalizeBaseUrl(baseUrl)
-            ?: return@withContext PairResult.Unreachable("That server URL is not valid.")
+            ?: return@withContext PairResult.Unreachable(tr("That server URL is not valid."))
         // ta-coik.1 r4: pending, as started now, until it ends (see [signInStarts]).
         val ticket = beginSignIn(normalized, generation)
         try {
@@ -1365,7 +1372,7 @@ class RealTetherClient(
         // could only drift out of agreement with it.
         val typedCode = code.trim()
         if (typedCode.isEmpty()) {
-            return@withContext PairResult.Rejected("Enter the pairing code shown in your browser.")
+            return@withContext PairResult.Rejected(tr("Enter the pairing code shown in your browser."))
         }
 
         // 1. /healthz doubles as the capability probe: `pairing: true` is how a
@@ -1375,13 +1382,13 @@ class RealTetherClient(
             probeHealth(normalized)
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext PairResult.LocalNetworkBlocked
-            return@withContext PairResult.Unreachable(e.message ?: "The server could not be reached.")
+            return@withContext PairResult.Unreachable(e.message ?: tr("The server could not be reached."))
         }
         if (health.setupRequired) return@withContext PairResult.SetupRequired
         health.incompatibility()?.let { return@withContext PairResult.VersionMismatch(it) }
         if (!health.pairing) {
             return@withContext PairResult.NotSupported(
-                "This server does not support device pairing. Update the server, or connect with the password.",
+                tr("This server does not support device pairing. Update the server, or connect with the password."),
             )
         }
 
@@ -1400,7 +1407,7 @@ class RealTetherClient(
             ).execute()
         } catch (e: IOException) {
             if (blockedAfterFailure(normalized, e)) return@withContext PairResult.LocalNetworkBlocked
-            return@withContext PairResult.Unreachable(e.message ?: "The server could not be reached.")
+            return@withContext PairResult.Unreachable(e.message ?: tr("The server could not be reached."))
         }
         claimResponse.use { response ->
             when (response.code) {
@@ -1408,7 +1415,7 @@ class RealTetherClient(
                     val claimed = parseJsonObject(response)
                     val token = claimed?.get("token")?.let { (it as? JsonPrimitive)?.content }
                     if (token.isNullOrEmpty()) {
-                        return@withContext PairResult.Unreachable("The server did not return a device token.")
+                        return@withContext PairResult.Unreachable(tr("The server did not return a device token."))
                     }
                     // ta-coik.1 r3: the device the token is, so a token that is not adopted can revoke itself.
                     val deviceId = (claimed?.get("device") as? JsonObject).stringField("id")
@@ -1422,17 +1429,17 @@ class RealTetherClient(
                 // One message for unknown / expired / already-claimed: the server
                 // deliberately does not distinguish them, so neither do we.
                 401 -> return@withContext PairResult.Rejected(
-                    parseJsonField(response, "error") ?: "That pairing code is not valid or has expired.",
+                    parseJsonField(response, "error") ?: tr("That pairing code is not valid or has expired."),
                 )
                 429 -> return@withContext PairResult.RateLimited(
-                    parseJsonField(response, "error") ?: "Too many pairing attempts. Try again in a few minutes.",
+                    parseJsonField(response, "error") ?: tr("Too many pairing attempts. Try again in a few minutes."),
                 )
                 // DeviceTokenError (e.g. the device limit): the server's message says why.
                 409 -> return@withContext PairResult.Rejected(
-                    parseJsonField(response, "error") ?: "The server could not pair this device.",
+                    parseJsonField(response, "error") ?: tr("The server could not pair this device."),
                 )
                 in 300..399 -> return@withContext PairResult.Unreachable(REDIRECT_MESSAGE)
-                else -> return@withContext PairResult.Unreachable("claim returned HTTP ${response.code}")
+                else -> return@withContext PairResult.Unreachable(tr("claim returned HTTP {code}", "code" to response.code))
             }
         }
     }
@@ -1904,18 +1911,11 @@ class RealTetherClient(
             persistSetAside(write)
             val count = write.store.records.size
             if (count > 0) {
-                emitError(
-                    "$count unsent message${if (count == 1) " was" else "s were"} not sent to this server. " +
-                        "${if (count == 1) "It was" else "They were"} kept for ${displayHost(write.origin, versus = switch.target)} " +
-                        "and will only go there if you sign in to it again.",
-                )
+                emitError(setAsideNotice(count, displayHost(write.origin, versus = switch.target)))
             }
         }
         if (switch.discarded > 0) {
-            emitError(
-                "${switch.discarded} unsent message${if (switch.discarded == 1) " was" else "s were"} discarded: " +
-                    "the server ${if (switch.discarded == 1) "it was" else "they were"} written for is not known.",
-            )
+            emitError(unknownServerDiscardedNotice(switch.discarded))
         }
     }
 
@@ -2006,9 +2006,7 @@ class RealTetherClient(
     private fun unattributedMessage(records: List<PendingRecord>): String {
         val first = records.first().text
         val preview = if (first.length > 120) first.take(120) + "…" else first
-        val n = records.size
-        return "$n unsent message${if (n == 1) "" else "s"} saved by an earlier version could not be matched to a " +
-            "server and ${if (n == 1) "was" else "were"} not sent. The first was: \"$preview\""
+        return unattributedNotice(records.size, preview)
     }
 
     /**
@@ -2051,11 +2049,7 @@ class RealTetherClient(
                         val n = expiry.unsent.size
                         val first = expiry.unsent.first().text
                         val preview = if (first.length > 120) first.take(120) + "…" else first
-                        val delivered = deliverNotice(
-                            "$n unsent message${if (n == 1) "" else "s"} for ${displayHost(origin)} expired before you " +
-                                "signed in there again and ${if (n == 1) "was" else "were"} dropped. " +
-                                "The first was: \"$preview\"",
-                        )
+                        val delivered = deliverNotice(expiredNotice(n, displayHost(origin), preview))
                         if (!delivered) continue // kept until someone can be told
                     }
                     try {
@@ -2589,7 +2583,7 @@ class RealTetherClient(
             detachSocketLocked() to dropped
         }.let { (socketGone, dropped) ->
             if (dropped > 0) {
-                emitError("$dropped unsent message${if (dropped == 1) " was" else "s were"} discarded when you signed out.")
+                emitError(signOutDroppedNotice(dropped))
             }
             socketGone
         }
@@ -2865,12 +2859,12 @@ class RealTetherClient(
     override suspend fun fetchStats(): StatsResult = withContext(Dispatchers.IO) {
         val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
         if (base == null || credential == null) return@withContext StatsResult.Failed(STATS_FALLBACK_ERROR)
-        if (blockedBeforeConnect(base)) return@withContext StatsResult.Failed("Local network access is blocked.")
+        if (blockedBeforeConnect(base)) return@withContext StatsResult.Failed(tr("Local network access is blocked."))
         val url = base.newBuilder().encodedPath("/").addPathSegment("api").addPathSegment("stats").build()
         val request = Request.Builder().url(url).authorize(credential, base).header("Cache-Control", "no-store").get().build()
         try {
             authHttp.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use StatsResult.Failed("stats request failed (${response.code})")
+                if (!response.isSuccessful) return@use StatsResult.Failed(tr("stats request failed ({code})", "code" to response.code))
                 parseJsonObject(response)?.let { StatsResult.Loaded(ServerStats.fromJson(it)) }
                     ?: StatsResult.Failed(STATS_FALLBACK_ERROR)
             }
@@ -2900,7 +2894,7 @@ class RealTetherClient(
         val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
         if (base == null || credential == null) return@withContext SignInSessionsResult.NotSignedIn
         if (credential !is Credential.Cookie) return@withContext SignInSessionsResult.OwnerGradeRequired
-        if (blockedBeforeConnect(base)) return@withContext SignInSessionsResult.Failed("Local network access is blocked.")
+        if (blockedBeforeConnect(base)) return@withContext SignInSessionsResult.Failed(tr("Local network access is blocked."))
         val url = base.newBuilder().encodedPath("/").apply { segments.forEach { addPathSegment(it) } }.build()
         val request = Request.Builder().url(url).authorize(credential, base)
             .apply { if (method == "DELETE") delete() else get() }
@@ -2913,12 +2907,12 @@ class RealTetherClient(
                     403 -> SignInSessionsResult.OwnerGradeRequired
                     404 -> SignInSessionsResult.NotFound
                     else -> SignInSessionsResult.Failed(
-                        parseJsonField(response, "error") ?: "The server answered HTTP ${response.code}.",
+                        parseJsonField(response, "error") ?: tr("The server answered HTTP {code}.", "code" to response.code),
                     )
                 }
             }
         } catch (_: IOException) {
-            SignInSessionsResult.Failed("The server could not be reached.")
+            SignInSessionsResult.Failed(tr("The server could not be reached."))
         }
     }
 
@@ -3700,9 +3694,9 @@ class RealTetherClient(
         handleCredentialRejected(credential, reason)
         emitError(
             if (reason == SignedOutReason.DeviceUnpaired) {
-                "This device was unpaired from the server. Pair it again to reconnect."
+                tr("This device was unpaired from the server. Pair it again to reconnect.")
             } else {
-                "You were signed out of this server. Sign in again to reconnect."
+                tr("You were signed out of this server. Sign in again to reconnect.")
             },
         )
     }
@@ -4727,7 +4721,7 @@ class RealTetherClient(
             pendingStore = marked
             AttachmentSendResult.Sent
         }
-        if (evicted.records.isNotEmpty()) emitError("${evicted.records.size} unsent message(s) were dropped — too many are waiting to send.")
+        if (evicted.records.isNotEmpty()) emitError(queueFullNotice(evicted.records.size))
         // ta-coik.19 (use-tether.ts 90fbb9f :648): surfaced as failed bubbles, not dropped silently.
         recordFailed(evicted)
         if (result == AttachmentSendResult.Sent || result == AttachmentSendResult.NotConnected) persistPending()
@@ -4836,7 +4830,7 @@ class RealTetherClient(
     /** The outside-the-lock half of a record: the eviction notice, the persist, one drain. */
     private fun afterRecord(evicted: GivenUp) {
         if (evicted.records.isNotEmpty()) {
-            emitError("${evicted.records.size} unsent message(s) were dropped — too many are waiting to send.")
+            emitError(queueFullNotice(evicted.records.size))
         }
         // ta-coik.19 (use-tether.ts 90fbb9f :648): surfaced as failed bubbles, not dropped silently.
         recordFailed(evicted)
@@ -5262,14 +5256,9 @@ class RealTetherClient(
         // carries the attachment count, use-tether.ts recordFailed).
         val files = first.attachments?.size ?: 0
         if (unsent.size == 1 && files > 0) {
-            val noun = if (files == 1) "1 attachment" else "$files attachments"
-            return "This message and its $noun could not be delivered and were not sent: \"$preview\""
+            return undeliveredWithFilesNotice(files, preview)
         }
-        return if (unsent.size == 1) {
-            "This message could not be delivered and was not sent: \"$preview\""
-        } else {
-            "${unsent.size} messages could not be delivered. The first was: \"$preview\""
-        }
+        return undeliveredNotice(unsent.size, preview)
     }
 
     /**
@@ -5916,9 +5905,9 @@ class RealTetherClient(
                 waiter.complete(
                     when (message) {
                         is ServerMessage.MetadataDraftResult -> (message.result as? com.tether.app.protocol.MetadataDraft.CommitMessage)?.let { GitDraftReply.Text(it.text) }
-                            ?: GitDraftReply.Failed((message.result as? com.tether.app.protocol.MetadataDraft.Failure)?.error ?: "The draft could not be generated.")
+                            ?: GitDraftReply.Failed((message.result as? com.tether.app.protocol.MetadataDraft.Failure)?.error ?: tr("The draft could not be generated."))
                         is ServerMessage.MetadataDraftError -> GitDraftReply.Failed(message.error)
-                        else -> GitDraftReply.Failed("The draft could not be generated.")
+                        else -> GitDraftReply.Failed(tr("The draft could not be generated."))
                     },
                 )
             }
@@ -5987,7 +5976,7 @@ class RealTetherClient(
                 return GitDraftReply.Failed(GitPanelApi.NOT_SENT_TEXT)
             }
             try {
-                return withTimeoutOrNull(gitDraftTimeoutMs) { waiter.await() } ?: GitDraftReply.Failed("The draft took too long.")
+                return withTimeoutOrNull(gitDraftTimeoutMs) { waiter.await() } ?: GitDraftReply.Failed(tr("The draft took too long."))
             } finally {
                 synchronized(lock) { gitDraftWaiters.remove(id) }
             }
@@ -6210,7 +6199,7 @@ class RealTetherClient(
     ): ConsentResult {
         // The wire type refuses both-or-neither and a grant without a choice; refuse before it throws.
         if ((choiceId == null) == (decision == null) || (grantedPermissions != null && choiceId == null)) {
-            emitError("Your decision was not sent. Pick an option and try again.")
+            emitError(tr("Your decision was not sent. Pick an option and try again."))
             return ConsentResult.InvalidChoice
         }
         val message = ClientMessage.Approval(sessionId, requestId, choiceId, decision, grantedPermissions)
@@ -6307,7 +6296,7 @@ class RealTetherClient(
         // reconnect's cursor attach (behind head) heals the tree. Nothing is resent.
         if (result == ConsentResult.Sent) probeLink()
         // use-tether.ts:325-328: the web's words when the link is down; the decision is not kept.
-        if (result == ConsentResult.NotConnected) emitError("The secure link is reconnecting. Your input was not sent.")
+        if (result == ConsentResult.NotConnected) emitError(tr("The secure link is reconnecting. Your input was not sent."))
         refusal?.let { why ->
             // tth-9hvv (#5): the card on screen disagrees with this device's tree: ask for a FULL
             // snapshot (never a cursor attach, never a resend of the answer), at most once per
@@ -6315,7 +6304,7 @@ class RealTetherClient(
             if (why.resyncs) {
                 val resyncWs = synchronized(lock) { claimFullResyncLocked(sessionId) }
                 if (resyncWs != null) sendFrameOn(resyncWs, ClientMessage.Attach(sessionId, null))
-                emitError(why.line(noun) + if (resyncWs != null) " Refreshing this session." else "")
+                emitError(why.line(noun) + if (resyncWs != null) " " + tr("Refreshing this session.") else "")
             } else {
                 emitError(why.line(noun))
             }
@@ -6373,7 +6362,7 @@ class RealTetherClient(
             if (!ws.send(ClientMessage.StopCommand(sessionId, commandId).encode())) return@synchronized StopCommandResult.NotConnected
             StopCommandResult.Sent
         }
-        if (result == StopCommandResult.NotConnected) emitError("The secure link is reconnecting. The command was not stopped.")
+        if (result == StopCommandResult.NotConnected) emitError(tr("The secure link is reconnecting. The command was not stopped."))
         return result
     }
 
@@ -6402,7 +6391,7 @@ class RealTetherClient(
             if (!ws.send(frame.encode())) return@synchronized RunCommandResult.NotConnected
             RunCommandResult.Sent
         }
-        if (result == RunCommandResult.NotConnected) emitError("Not connected — reconnecting. Try the command again in a moment.")
+        if (result == RunCommandResult.NotConnected) emitError(tr("Not connected — reconnecting. Try the command again in a moment."))
         return result
     }
 
@@ -6426,7 +6415,7 @@ class RealTetherClient(
             if (!ws.send(ClientMessage.BackgroundCommand(sessionId).encode())) return@synchronized BackgroundCommandResult.NotConnected
             BackgroundCommandResult.Sent
         }
-        if (result == BackgroundCommandResult.NotConnected) emitError("The secure link is reconnecting. The command was not moved to the background.")
+        if (result == BackgroundCommandResult.NotConnected) emitError(tr("The secure link is reconnecting. The command was not moved to the background."))
         return result
     }
 
@@ -6466,7 +6455,7 @@ class RealTetherClient(
             if (!ws.send(ClientMessage.DismissNotice(sessionId, dismissKey).encode())) return@synchronized NoticeResult.NotConnected
             NoticeResult.Sent
         }
-        if (result == NoticeResult.NotConnected) emitError("The secure link is reconnecting. The notice was not dismissed.")
+        if (result == NoticeResult.NotConnected) emitError(tr("The secure link is reconnecting. The notice was not dismissed."))
         return result
     }
 
@@ -6499,7 +6488,7 @@ class RealTetherClient(
             if (!ws.send(frame.encode())) return@synchronized NewSessionResult.NotConnected
             NewSessionResult.Sent
         }
-        if (result == NewSessionResult.NotConnected) emitError("The secure link is reconnecting. The session was not created.")
+        if (result == NewSessionResult.NotConnected) emitError(tr("The secure link is reconnecting. The session was not created."))
         return result
     }
 
@@ -6639,7 +6628,7 @@ class RealTetherClient(
             }
             ControlResult.Sent
         }
-        if (result == ControlResult.NotConnected) emitError("The secure link is reconnecting. The setting was not changed.")
+        if (result == ControlResult.NotConnected) emitError(tr("The secure link is reconnecting. The setting was not changed."))
         return result
     }
 
@@ -6648,7 +6637,7 @@ class RealTetherClient(
         val sent = sendFrame(ClientMessage.CodexControlsRequest(sessionId))
         val current = codexControlsState.value[sessionId]
         codexControlsState.value = codexControlsState.value +
-            (sessionId to ProviderControlsState(current?.snapshot, sent, if (sent) null else "The provider catalogs were not requested."))
+            (sessionId to ProviderControlsState(current?.snapshot, sent, if (sent) null else tr("The provider catalogs were not requested.")))
         sent
     }
 
@@ -6656,7 +6645,7 @@ class RealTetherClient(
         val sent = sendFrame(ClientMessage.OpencodeControlsRequest(sessionId))
         val current = opencodeControlsState.value[sessionId]
         opencodeControlsState.value = opencodeControlsState.value +
-            (sessionId to ProviderControlsState(current?.snapshot, sent, if (sent) null else "The provider catalogs were not requested."))
+            (sessionId to ProviderControlsState(current?.snapshot, sent, if (sent) null else tr("The provider catalogs were not requested.")))
         sent
     }
 
@@ -7509,7 +7498,7 @@ class RealTetherClient(
             .authorize(credential, base)
             .build()
         authHttp.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("healthz returned HTTP ${response.code}")
+            if (!response.isSuccessful) throw IOException(tr("healthz returned HTTP {code}", "code" to response.code))
             val obj = parseJsonObject(response)
             return Health(
                 protocolVersion = obj?.get("protocolVersion")?.jsonPrimitive?.content?.toIntOrNull(),

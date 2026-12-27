@@ -85,6 +85,10 @@ class HandoverV151Test {
         assertEquals("Handover prompt written. The new session is starting.", v(staged("waiting_background", tasks = 0))!!.line)
         assertEquals("Handover prompt written. Waiting for 1 background task to finish, then the new session starts.", v(staged("waiting_background", tasks = 1))!!.line)
         assertEquals("Handover prompt written. Waiting for 3 background tasks to finish, then the new session starts.", v(staged("waiting_background", tasks = 3))!!.line)
+        // No task left (n = 0) is not a wait: the new session is starting.
+        assertEquals("Handover prompt written. The new session is starting.", v(staged("waiting_background", tasks = 0))!!.line)
+        assertEquals("Handover prompt written. Waiting for 2 background tasks to finish, then the new session starts.", v(staged("waiting_background", tasks = 2))!!.line)
+        assertEquals("Handover prompt written. Waiting for 1500 background tasks to finish, then the new session starts.", v(staged("waiting_background", tasks = 1500))!!.line)
         // pending with no stage, a local request, and an unknown future stage all read as "writing"
         assertEquals("Handover under way. This session is writing its handover prompt.", v(s { it.copy(handoverPending = true) })!!.line)
         assertEquals("Handover under way. This session is writing its handover prompt.", v(s(), requested = true)!!.line)
