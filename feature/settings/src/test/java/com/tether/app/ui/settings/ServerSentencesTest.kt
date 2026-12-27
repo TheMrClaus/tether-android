@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import com.tether.app.client.EngineCard
 import com.tether.app.client.ServerSetting
 import org.junit.Assert.assertEquals
@@ -31,5 +33,13 @@ class ServerSentencesTest {
         assertEquals("Claude Code launch command", EngineRows.fieldLabel(card, card.launch!!))
         assertEquals("Claude Code command", EngineRows.fieldLabel(card, card.command))
         assertEquals("Claude wrapper log", EngineRows.fieldLabel(card, ServerSetting.ClaudeWrapperLogPath))
+    }
+
+    @Test fun claudeCliWarning() {
+        val text = AnnotatedString.Builder().apply { appendCliWarning(SpanStyle()) }.toAnnotatedString().text
+        assertEquals(
+            "Which Claude CLI this app runs. Auto uses the newest version you have installed on this host (so Tether tracks your own CLI); it falls back to the SDK-bundled CLI when none is installed. Pick a specific version or Bundled only if you need to — a CLI that doesn't match the built-in SDK can make turns fail, or silently disable the approval prompts. If anything misbehaves, switch back to Auto.",
+            text,
+        )
     }
 }

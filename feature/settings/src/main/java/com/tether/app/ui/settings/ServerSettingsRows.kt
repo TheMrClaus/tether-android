@@ -732,6 +732,16 @@ private fun AddPathField(value: String, onChange: (String) -> Unit, label: Strin
     )
 }
 
+/** The Claude CLI warning, one sentence template with its three emphasised words. */
+internal fun AnnotatedString.Builder.appendCliWarning(strong: SpanStyle) {
+    appendSlots(
+        tr("Which Claude CLI this app runs. {auto} uses the newest version you have installed on this host (so Tether tracks your own CLI); it falls back to the SDK-bundled CLI when none is installed. Pick a specific version or {bundled} only if you need to — a CLI that doesn't match the built-in SDK can make turns fail, or {approvals}. If anything misbehaves, switch back to Auto."),
+        "auto" to { withStyle(strong) { append(tr("Auto")) } },
+        "bundled" to { withStyle(strong) { append(tr("Bundled")) } },
+        "approvals" to { withStyle(strong) { append(tr("silently disable the approval prompts")) } },
+    )
+}
+
 /**
  * The Claude CLI section (settings-dialog.tsx:2426-2449): `.settings-warning` (Studio: the attention
  * wash, studio.css 612), then the env-forced row, or the version picker (disabled until the server's
@@ -746,13 +756,7 @@ internal fun ClaudeCliSection(binding: ServerSettingsBinding, narrow: Boolean) {
     SettingsSection(ClaudeCliCopy.TITLE, null, narrow, modifier = Modifier.testTag(ServerSettingsTags.section("cli")), last = true) {
         val warning = buildAnnotatedString {
             val strong = SpanStyle(fontWeight = FontWeight(630), color = t.ink)
-            append("Which Claude CLI this app runs. ")
-            withStyle(strong) { append("Auto") }
-            append(" uses the newest version you have installed on this host (so Tether tracks your own CLI); it falls back to the SDK-bundled CLI when none is installed. Pick a specific version or ")
-            withStyle(strong) { append("Bundled") }
-            append(" only if you need to — a CLI that doesn't match the built-in SDK can make turns fail, or ")
-            withStyle(strong) { append("silently disable the approval prompts") }
-            append(". If anything misbehaves, switch back to Auto.")
+            appendCliWarning(strong)
         }
         Row(
             Modifier
