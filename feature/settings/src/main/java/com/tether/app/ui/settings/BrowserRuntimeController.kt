@@ -64,7 +64,8 @@ object BrowserCopy {
     fun notStarted(code: Int?): String = if (code == null) NOT_STARTED else tr("The install could not start (HTTP {code}).", "code" to code)
 
     /** `The install finished, but Chromium was still not found` + ` at <path>`. */
-    fun stillMissing(s: BrowserRuntimeStatus): String = "The install finished, but Chromium was still not found" + (path(s)?.let { " at $it" } ?: "") + "."
+    fun stillMissing(s: BrowserRuntimeStatus): String = path(s)?.let { tr("The install finished, but Chromium was still not found at {path}.", "path" to it) }
+        ?: tr("The install finished, but Chromium was still not found.")
 
     /** The row's caption in the web's order: the job's reason, or the finished-but-missing sentence, or the idle sentence; then the start's note. */
     fun installCaption(s: BrowserRuntimeStatus, job: BrowserInstallJob?, note: String): String {
@@ -106,10 +107,10 @@ object BrowserCopy {
     fun playwrightLine(s: BrowserRuntimeStatus): String {
         if (!s.playwrightImportable) {
             val why = s.importError?.let(LabelText::error)?.takeIf { it.isNotEmpty() }
-            return "Not loaded" + (why?.let { ": $it" } ?: "")
+            return if (why != null) tr("Not loaded: {why}", "why" to why) else tr("Not loaded")
         }
         val v = s.playwrightVersion?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
-        return "Loaded" + (v?.let { ", version $it" } ?: "")
+        return if (v != null) tr("Loaded, version {version}", "version" to v) else tr("Loaded")
     }
 
     fun installedByTether(s: BrowserRuntimeStatus): Boolean = s.binaryPresent && s.location == "state"
@@ -117,8 +118,11 @@ object BrowserCopy {
     /** `Revision X expected` / `Revision unknown`, then ` · found at ` / ` · not found at ` when a path is known (the path itself is drawn apart, in the mono face). */
     fun chromiumLine(s: BrowserRuntimeStatus): String {
         val rev = s.chromiumRevision?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
-        val head = if (rev != null) "Revision $rev expected" else tr("Revision unknown")
-        return if (path(s) != null) head + " · " + (if (s.binaryPresent) "found" else tr("not found")) + " at " else head
+        return when {
+            path(s) == null -> if (rev != null) tr("Revision {rev} expected", "rev" to rev) else tr("Revision unknown")
+            s.binaryPresent -> if (rev != null) tr("Revision {rev} expected · found at ", "rev" to rev) else tr("Revision unknown · found at ")
+            else -> if (rev != null) tr("Revision {rev} expected · not found at ", "rev" to rev) else tr("Revision unknown · not found at ")
+        }
     }
 
     fun path(s: BrowserRuntimeStatus): String? = s.executablePath?.let { LabelText.clean(it, LabelText.MAX_HINT) }?.takeIf { it.isNotEmpty() }
