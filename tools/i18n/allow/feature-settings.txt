@@ -1,12 +1,15 @@
 # feature-settings: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
 "Claude CLI"	product name
+"Claude Code (default)"	server account label compared before drawing tr()
+"Claude account: "	server folder label prefix, compared to find the account name
+"Host default"	server account label compared before drawing tr()
 "LocalSettingsRowsStack: a settings part was composed outside SettingsFrame"	exception text nobody reads
 "M/d/yyyy, h:mm:ss a"	date pattern fallback
 "MMM d, yyyy, hh:mm a"	date pattern
 "^Claude Code \\((.*)\\)$"	regex that reads the server label
-"host install"	wire value compared with the server's detection source
 "host install (auto)"	wire value compared with the server's effectiveSource
+"host install"	wire value compared with the server's detection source
 "npm run gate:profile-approval"	a command, typed as is
 "tether-control-token mint --kind node"	a command, typed as is
 "user PATH"	wire value compared with the server's detection source
