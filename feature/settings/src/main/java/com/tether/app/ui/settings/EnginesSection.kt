@@ -42,6 +42,7 @@ import com.tether.app.client.opencodeBinarySupported
 import com.tether.app.client.ServerSetting
 import com.tether.app.client.ServerSettingsPatch
 import com.tether.app.client.ServerSettingsView
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
@@ -194,7 +195,7 @@ internal fun EngineCardToggle(engine: EngineCard, on: Boolean, switchable: Boole
     }
 }
 
-internal const val ENGINE_TOGGLE_LABEL = "Enabled"
+internal val ENGINE_TOGGLE_LABEL: String get() = tr("Enabled")
 
 private fun Modifier.keepEngineMounted(visible: Boolean): Modifier = if (visible) {
     this
@@ -339,7 +340,7 @@ private fun EngineCardView(engine: EngineCard, view: ServerSettingsView, binding
                 val caption = if (view.forced(launch)) {
                     AnnotatedString(ServerRowCopy.SET_BY_ENV)
                 } else {
-                    AnnotatedString("Full wrapper command — its last token is the claude binary. Applies to every spawned session.")
+                    AnnotatedString(tr("Full wrapper command — its last token is the claude binary. Applies to every spawned session."))
                 }
                 EngineValueRow(engine, launch, view, binding, narrow, title = EngineRows.LAUNCH, caption = caption, placeholder = "")
                 // v153: web settings-dialog.tsx:2862-2876, the wrapper log sits right under the launch command.
