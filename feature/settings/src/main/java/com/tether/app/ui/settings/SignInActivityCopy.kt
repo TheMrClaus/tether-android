@@ -3,6 +3,7 @@ package com.tether.app.ui.settings
 import com.tether.app.client.SignInActivityEvent
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 
 /**
  * The sign-in trail's words (components/sign-in-security.tsx:9-82), byte for byte: the event, reason and method labels and
@@ -102,7 +103,7 @@ object SignInActivityCopy {
             add(CaptionPart(" · ", mono = false))
             add(CaptionPart(e.ip, mono = true))
         }
-        e.count?.let { add(CaptionPart(" · $it attempts", mono = false)) }
+        e.count?.let { add(CaptionPart(trn(it, " · {n} attempts", " · {n} attempts"), mono = false)) }
     }
 
     class CaptionPart(val text: String, val mono: Boolean)

@@ -88,6 +88,17 @@ internal fun captionAroundCommand(caption: String): Triple<String, String, Strin
     return Triple(caption.substring(0, at.range.first), at.value, caption.substring(at.range.last + 1))
 }
 
+/** The Personal access token row's caption, the path and the scopes in [code]. */
+internal fun gitHubPatCaption(code: SpanStyle): AnnotatedString = buildAnnotatedString {
+    appendSlots(
+        tr("Stored server-side at {path} (0600). Requires {repo}, {org}, {gist} scopes."),
+        "path" to { withStyle(code) { append("state/github-token") } },
+        "repo" to { withStyle(code) { append("repo") } },
+        "org" to { withStyle(code) { append("read:org") } },
+        "gist" to { withStyle(code) { append("gist") } },
+    )
+}
+
 /**
  * settings-dialog.tsx 90fbb9f :1082-1166 `GitHubConnectionSection`, in the web's order: the Status row
  * (or "Loading GitHub status…", or the read's error with Retry) with Remove Tether token / Re-check;
@@ -183,20 +194,7 @@ private fun GitHubRows(c: GitHubConnectionController, narrow: Boolean, opener: L
     if (c.deviceFlow && poll != null) CodeRow(poll, narrow, opener, c::cancelDevice)
     if (poll?.status == GitHubDeviceStatus.Error) Note(poll.error?.let(LabelText::error)?.takeIf { it.isNotEmpty() } ?: GitHubCopy.DEVICE_FAILED, GitHubTags.DeviceError)
 
-    val patCaption = remember(type) {
-        buildAnnotatedString {
-            val code = SpanStyle(fontFamily = type.mono)
-            append("Stored server-side at ")
-            withStyle(code) { append("state/github-token") }
-            append(" (0600). Requires ")
-            withStyle(code) { append("repo") }
-            append(", ")
-            withStyle(code) { append("read:org") }
-            append(", ")
-            withStyle(code) { append("gist") }
-            append(" scopes.")
-        }
-    }
+    val patCaption = remember(type) { gitHubPatCaption(SpanStyle(fontFamily = type.mono)) }
     SettingsRow(narrow = narrow, text = { m -> SettingsRowText(GitHubCopy.PAT_TITLE, patCaption, m.testTag(GitHubTags.Pat)) })
     SettingsRow(
         kind = RowKind.Server,
@@ -250,13 +248,11 @@ private fun CodeRow(poll: GitHubDevicePoll, narrow: Boolean, opener: LoginLinkOp
     val sentence = remember(code, link, t, type) {
         buildAnnotatedString {
             if (code != null) {
-                append("Enter ")
-                withStyle(SpanStyle(fontFamily = type.mono)) { appendSafe(code, SafeText.Rule.Line, tokenStyle(t)) }
-                if (link != null) {
-                    append(" at ")
-                    appendSafe(link.url, SafeText.Rule.Line, tokenStyle(t))
-                }
-                append(".")
+                appendSlots(
+                    if (link != null) tr("Enter {code} at {address}.") else tr("Enter {code}."),
+                    "code" to { withStyle(SpanStyle(fontFamily = type.mono)) { appendSafe(code, SafeText.Rule.Line, tokenStyle(t)) } },
+                    "address" to { link?.let { appendSafe(it.url, SafeText.Rule.Line, tokenStyle(t)) } },
+                )
             } else {
                 append(GitHubCopy.WAITING_CODE)
             }

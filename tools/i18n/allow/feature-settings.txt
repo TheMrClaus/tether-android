@@ -754,7 +754,6 @@
 "Steer once"
 "Steer them in at the agent\u2019s next step, or hold each one until you press Steer"
 "Step ${index + 1} of $count: ${UpdatePhases.label(index)}"
-"Stored server-side at "
 "Studio's welcome sign-in. Default."
 "Submit code"
 "Submit code"
