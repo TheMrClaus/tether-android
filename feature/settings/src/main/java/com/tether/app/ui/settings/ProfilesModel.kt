@@ -90,13 +90,6 @@ data class ProvidersBinding(
 object ProfileRows {
     val TITLE: String get() = tr("Custom profiles")
 
-    // :640 the caption, with its code spans.
-    val CAPTION_1: String get() = tr("Declarative profiles extending the built-in engines — different credentials, binaries, or (later) model lists and tool allowlists per profile. Every entry needs an ")
-    val CAPTION_2: String get() = tr(" (lowercase, hyphens), an ")
-    val CAPTION_3: String get() = tr(" engine, and a label. ")
-    val CAPTION_4: String get() = tr(" values are stored in plaintext in ")
-    val CAPTION_5: String get() = tr(" (0600); prefer a dedicated home dir for credential isolation where the CLI reads its own config. Changes apply to future launches.")
-
     val EMPTY: String get() = tr("No custom profiles configured. Sessions use the built-in engine setup.")
     val ADD: String get() = tr("Add custom profile")
     val REMOVE: String get() = tr("Remove profile")

@@ -188,6 +188,8 @@ internal fun ownedTotals(used: Long, disk: Long) =
 internal fun foreignTotals(used: Long, disk: Long) =
     tr("Harness folders (read-only): {used} used, {disk} on disk.", "used" to StorageText.bytes(used), "disk" to StorageText.bytes(disk))
 
+internal fun unreadTemplate() = tr("Could not read: {folders}")
+
 internal fun staleTemplate() = tr("{stale}: measured {time}. Refresh to measure again.")
 
 internal fun measuredLine(time: String) = tr("Measured {time}.", "time" to time)
@@ -214,7 +216,7 @@ private fun StorageRootRow(root: StorageRoot, narrow: Boolean) {
             add(
                 buildAnnotatedString {
                     appendSlots(
-                        tr("Could not read: {folders}"),
+                        unreadTemplate(),
                         "folders" to {
                             root.unreadable.take(5).forEachIndexed { i, (path, code) ->
                                 if (i > 0) append("; ")

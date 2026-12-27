@@ -116,6 +116,13 @@ class SettingsSentencesTest {
         assertEquals("Stale: measured May 1. Refresh to measure again.", staleTemplate().replace("{stale}", StorageCopy.STALE).replace("{time}", "May 1"))
     }
 
+    @Test fun unreadLine() {
+        assertEquals("Could not read: {folders}", unreadTemplate())
+        for (n in counts) {
+            assertEquals("Could not read: /r/a; and $n more", unreadTemplate().replace("{folders}", "/r/a" + moreUnread(n)))
+        }
+    }
+
     @Test fun browserStillMissing() {
         val s = BrowserFixtures.MISSING
         assertEquals("The install finished, but Chromium was still not found at ${s.executablePath}.", BrowserCopy.stillMissing(s))
