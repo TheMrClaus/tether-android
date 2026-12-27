@@ -230,7 +230,7 @@ internal fun ForkOriginBand(view: ForkOriginView, onOpenSession: (String) -> Uni
                             Modifier
                                 .matchParentSize()
                                 .overflowingTouchBox(TetherDimens.touchTargetDp)
-                                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Open ${view.name}") { onOpenSession(view.linkId) }
+                                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = tr("Open {name}", "name" to view.name)) { onOpenSession(view.linkId) }
                                 .semantics { contentDescription = view.name }
                                 .testTag(FORK_ORIGIN_LINK_TAG),
                         )
