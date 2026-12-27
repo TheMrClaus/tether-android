@@ -965,7 +965,7 @@ internal fun DevicesConfirmDialog(confirm: DevicesConfirm, onCancel: () -> Unit,
         onDismiss = onCancel,
         title = title,
         footer = {
-            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel", modifier = Modifier.testTag(DevicesTags.ConfirmCancel))
+            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"), modifier = Modifier.testTag(DevicesTags.ConfirmCancel))
             TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonDanger, label = action, modifier = Modifier.testTag(DevicesTags.ConfirmGo))
         },
     ) {
