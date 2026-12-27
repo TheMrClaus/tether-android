@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.ForkActions
 import com.tether.app.client.LabelText
 import com.tether.app.client.ForkState
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.protocol.model.SessionProjection
@@ -75,8 +76,8 @@ import java.util.Locale
 // W110 U2 (tether v183 Fork from here; components/message-copy.tsx f9ac19b4 ForkAction, chat-view.tsx :1733-1764, :4125-4140,
 // :4215-4219; globals.css :11554-11591): the confirm sheet, the fork's origin band and the "Forked here" divider.
 
-internal const val FORK_CONFIRM_TITLE = "Fork into a new session?"
-internal const val FORK_CONFIRM_BODY = "A new session starts with this conversation up to here. The original stays as it is."
+internal val FORK_CONFIRM_TITLE: String get() = tr("Fork into a new session?")
+internal val FORK_CONFIRM_BODY: String get() = tr("A new session starts with this conversation up to here. The original stays as it is.")
 internal const val FORK_SHEET_TAG = "fork-sheet"
 internal const val FORK_CONFIRM_GO_TAG = "fork-confirm-go"
 internal const val FORK_CONFIRM_CANCEL_TAG = "fork-confirm-cancel"
@@ -84,8 +85,8 @@ internal const val FORK_CONFIRM_ERROR_TAG = "fork-confirm-error"
 internal const val FORK_ORIGIN_TAG = "fork-origin"
 internal const val FORK_ORIGIN_LINK_TAG = "fork-origin-link"
 internal const val FORK_DIVIDER_TAG = "fork-divider"
-internal const val FORK_ORIGIN_SUB = "The conversation is copied up to here. The original session is unchanged."
-internal const val FORK_DIVIDER_LABEL = "Forked here"
+internal val FORK_ORIGIN_SUB: String get() = tr("The conversation is copied up to here. The original session is unchanged.")
+internal val FORK_DIVIDER_LABEL: String get() = tr("Forked here")
 
 /**
  * `.fork-sheet` (the phone layout of the confirmation): the drag handle, the title with the fork glyph, the body (or the last refusal
@@ -134,9 +135,9 @@ internal fun ForkConfirmSheetSurface(error: String?, onConfirm: () -> Unit, onCa
             Text(FORK_CONFIRM_BODY, color = t.muted, style = type.body.copy(fontSize = 14.sp, lineHeight = 1.45.em))
         }
         Spacer(Modifier.height(16.dp))
-        TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonPrimary, label = "Fork", modifier = Modifier.fillMaxWidth().testTag(FORK_CONFIRM_GO_TAG))
+        TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonPrimary, label = tr("Fork"), modifier = Modifier.fillMaxWidth().testTag(FORK_CONFIRM_GO_TAG))
         Spacer(Modifier.height(8.dp))
-        TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel", modifier = Modifier.fillMaxWidth().testTag(FORK_CONFIRM_CANCEL_TAG))
+        TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"), modifier = Modifier.fillMaxWidth().testTag(FORK_CONFIRM_CANCEL_TAG))
     }
 }
 
@@ -186,9 +187,9 @@ internal fun forkTimeLabel(at: Long, zone: ZoneId = ZoneId.systemDefault()): Str
 internal fun forkLineageOf(session: AgentSession?, projection: SessionProjection?, sessions: List<AgentSession>, zone: ZoneId = ZoneId.systemDefault()): ForkLineage? {
     val origin = session?.forkOrigin ?: return null
     val source = sessions.firstOrNull { it.id == origin.sessionId }
-    val name = source?.name?.let(LabelText::label)?.takeIf { it.isNotEmpty() } ?: origin.name?.takeIf { it.isNotEmpty() } ?: "the original session"
+    val name = source?.name?.let(LabelText::label)?.takeIf { it.isNotEmpty() } ?: origin.name?.takeIf { it.isNotEmpty() } ?: tr("the original session")
     val view = ForkOriginView(
-        lead = if (session.sideChat != null) "Side chat of " else "Forked from ",
+        lead = if (session.sideChat != null) tr("Side chat of ") else tr("Forked from "),
         name = name,
         linkId = source?.takeIf { !it.runtimeArchived }?.id,
         time = forkTimeLabel(origin.at, zone),
