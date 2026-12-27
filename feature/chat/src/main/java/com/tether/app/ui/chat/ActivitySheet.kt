@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverToolLabel
 import com.tether.app.ui.components.SheetHeader
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
@@ -108,7 +109,7 @@ internal fun ActivityTarget.stepView(ctx: StepRowContext): StepRowView? = when (
 internal fun stepMetaLabel(view: StepRowView): String = when (view.kind) {
     StepKind.Mcp -> "MCP \u00b7 " + view.head.split(" \u00b7 ")[0]
     StepKind.Thinking -> tr("Thinking")
-    else -> view.name
+    else -> serverToolLabel(view.name)
 }
 
 /** The meta line (step-sheet.tsx:236-243): a tool's name and `·` (never a task's), the state glyph and its word. */

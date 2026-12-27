@@ -279,6 +279,7 @@ internal fun PtTable.ptBrReducer() {
     text("not offered while extra usage is on", "não há essa oferta com o uso extra ativado")
     text("now", "agora")
     text("resets are cooling down", "as renovações estão em intervalo")
+    text("resets in 0m", "renova agora")
     text("resets in {days}d {hours}h", "renova em {days} d {hours} h")
     text("resets in {hours}h {minutes}m", "renova em {hours} h {minutes} min")
     text("resets in {minutes}m", "renova em {minutes} min")

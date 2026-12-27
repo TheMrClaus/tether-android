@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.hostUsageWords
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.HostMetrics
 import com.tether.app.client.HostReading
@@ -210,13 +211,13 @@ object HostUsagePresentation {
             else -> tokens(today)
         }
         return Tile(
-            scope = data?.scopeLabel?.let { LabelText.title(it, LabelText.MAX_LABEL) }?.takeIf { it.isNotEmpty() } ?: THIS_NODE,
+            scope = data?.scopeLabel?.let { hostUsageWords(LabelText.title(it, LabelText.MAX_LABEL)) }?.takeIf { it.isNotEmpty() } ?: THIS_NODE,
             freshness = freshness,
             notice = notice,
             busy = data == null && host.fault == null,
             meters = meters,
             diskNote = disk?.let { tr("Disk: state volume, {gigabytes} GB free", "gigabytes" to gigabytes(it.availableBytes)) },
-            tokensLabel = summary?.label?.let { LabelText.title(it, LabelText.MAX_LABEL) }?.takeIf { it.isNotEmpty() } ?: TOKENS_TODAY,
+            tokensLabel = summary?.label?.let { hostUsageWords(LabelText.title(it, LabelText.MAX_LABEL)) }?.takeIf { it.isNotEmpty() } ?: TOKENS_TODAY,
             tokensValue = tokensValue,
             usageNote = usageNote(summary, usage.at, now),
         )

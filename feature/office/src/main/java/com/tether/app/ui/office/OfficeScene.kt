@@ -1,5 +1,6 @@
 package com.tether.app.ui.office
 
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.office.DrawOp
 import com.tether.app.protocol.office.OfficeBackgroundRow
 import com.tether.app.protocol.office.OfficeHit
@@ -200,7 +201,7 @@ class OfficeSceneModel {
         val timing = OfficeTiming(inp.nowMs, OfficeDurations)
         val marks = view.accounts?.associate { a -> a.key to (a.tag to (OFFICE_PALETTE_COLOURS[a.colour]?.main ?: OFFICE_NEUTRAL_COLOURS.main)) }
 
-        val labels = hitLabels(view.rooms.map { it.key to it.label }, view.accounts?.map { it.key to it.label })
+        val labels = hitLabels(view.rooms.map { it.key to accountLabelText(it.label) }, view.accounts?.map { it.key to accountLabelText(it.label) })
         val rooms = scoped.mapNotNull { r ->
             val entry = entries[r.key] ?: return@mapNotNull null
             val walked = roomAt(entry.room, entry.facts, inp.nowMs, WalkOpts(still = true))
@@ -254,7 +255,7 @@ class OfficeSceneModel {
 
         val chipRooms = scoped.map { r ->
             ChipRoom(
-                r.label, r.state, r.built.characters.map { ChipChar(it.c.role, it.c.status, it.c.title) },
+                accountLabelText(r.label), r.state, r.built.characters.map { ChipChar(it.c.role, it.c.status, it.c.title) },
                 r.built.room.extraRunning, r.built.room.counts.leadsCounted, if (workspaceView) (r.workspaceKey ?: "") else null,
             )
         }
@@ -264,7 +265,7 @@ class OfficeSceneModel {
         return OfficeScene(
             harnessLabel = harnessLabel, workspaceView = workspaceView, fixedView = fixedView, scale = scale, chips = chips,
             workspaceEntry = if (workspaceView || harnessLabel != null) null else officeWorkspaceEntry(inp.search, workspaceRooms),
-            strip = officeStrip(scoped.map { StripRoom(it.key, it.label, it.harness, it.swatch, it.nameplate, it.state) }, fixedView, inp.providers.map { it.id to it.label }),
+            strip = officeStrip(scoped.map { StripRoom(it.key, accountLabelText(it.label), it.harness, it.swatch, it.nameplate, it.state) }, fixedView, inp.providers.map { it.id to it.label }),
             keyRow = keyRow, rooms = rooms, notAllShown = view.notAllShown,
             backHref = if (workspaceView) officeWorkspaceBack(inp.search) else officeBackHref(inp.search, scoped.firstOrNull()?.key),
             roomsLabel = if (workspaceView) "Rooms, one per workspace" else "Rooms, one per account",

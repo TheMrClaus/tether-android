@@ -45,6 +45,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.ClaudeLoginLink
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.SpinningIcon
@@ -359,7 +360,7 @@ internal fun StepClaudeAccounts(model: SetupClaudeModel, phone: Boolean) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SetupText(account.label, 13f, Modifier.weight(1f), color = t.ink, weight = 700, lineHeight = 1.4f)
+                        SetupText(accountLabelText(account.label), 13f, Modifier.weight(1f), color = t.ink, weight = 700, lineHeight = 1.4f)
                         if (status?.loggedIn == true) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(TetherIcons.Check, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp))

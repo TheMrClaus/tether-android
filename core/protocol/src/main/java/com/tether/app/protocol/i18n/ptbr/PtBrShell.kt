@@ -27,6 +27,7 @@ private fun PtTable.ptBrShell1() {
     text(" · last served ", " · último atendido ")
     text(" · next the CLI would use", " · a próxima que a CLI usaria")
     text(" · reason {reason}", " · motivo {reason}")
+    text("0m ago", "agora mesmo")
     text("1 · Harness", "1 · Harness")
     text("2 · {label} account", "2 · Conta do {label}")
     text("5 hour", "5 horas")
@@ -408,10 +409,10 @@ private fun PtTable.ptBrShell1() {
     text("Reset applied. Your weekly window has been restored.", "Renovação aplicada. Sua janela semanal foi restaurada.")
     text("Reset credit", "Crédito de renovação")
     text("Reset to default width", "Redefinir a largura padrão")
-    text("Resets not read yet — try again in a moment", "Renovações ainda não lidas — tente de novo daqui a pouco")
 }
 
 private fun PtTable.ptBrShell2() {
+    text("Resets not read yet — try again in a moment", "Renovações ainda não lidas — tente de novo daqui a pouco")
     text("Resets not read — no Claude Code CLI version could be resolved to identify as", "Renovações não lidas — não foi possível determinar uma versão da CLI do Claude Code para se identificar")
     text("Resize session details", "Redimensionar os detalhes da sessão")
     text("Resize session sidebar", "Redimensionar a barra lateral de sessões")

@@ -77,6 +77,7 @@ import com.tether.app.client.DeepSeekAccount
 import com.tether.app.client.DeepSeekUnavailable
 import com.tether.app.client.DeepSeekUsage
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.i18n.tr
@@ -654,7 +655,7 @@ private fun AccountCard(
     val env = LocalUsageEnv.current
     val rows = UsageAccountsModel.rows(entry)
     // ta-28i: an account's label is server text (the label rule).
-    val label = LabelText.label(entry.label).ifEmpty { entry.label }
+    val label = accountLabelText(LabelText.label(entry.label).ifEmpty { entry.label })
     CardFrame(AccountsTags.card(entry.id)) {
         val badge = UsageAccountsModel.windowBadge(entry)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -702,7 +703,7 @@ private fun AntigravityCard(entry: AntigravityUsage, generatedAt: Double, onRefr
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val env = LocalUsageEnv.current
-    val label = LabelText.label(entry.label).ifEmpty { entry.label }
+    val label = accountLabelText(LabelText.label(entry.label).ifEmpty { entry.label })
     // Not the bare id: the server's one Antigravity row is "default", as the host's Claude row is.
     val key = if (entry.id == "default") "antigravity" else "antigravity-${entry.id}"
     val groups = if (entry.source == "live") entry.groups else emptyList()

@@ -155,7 +155,6 @@ private fun PtTable.ptBrSettings1() {
     text("Claude CLI", "CLI do Claude")
     text("Claude CLI version", "Versão da CLI do Claude")
     text("Claude CLI version pinning", "Fixação da versão da CLI do Claude")
-    text("Claude Code (default)", "Claude Code (padrão)")
     text("Claude account", "Conta do Claude")
     text("Claude account: {label}", "Conta do Claude: {label}")
     text("Claude accounts", "Contas do Claude")
@@ -338,7 +337,6 @@ private fun PtTable.ptBrSettings1() {
     text("Host", "Host")
     text("Host and port the server listens on.", "Host e porta em que o servidor escuta.")
     text("Host config", "Configuração do host")
-    text("Host default", "Padrão do host")
     text("Host install", "Instalação do host")
     text("Host records", "Registros do host")
     text("Hosts & nodes", "Hosts e nós")
@@ -410,11 +408,11 @@ private fun PtTable.ptBrSettings1() {
     text("Make a one-year token for {title}", "Gerar um token de um ano para {title}")
     text("Make one", "Gerar um")
     text("Manage CLIs, updates, accounts, custom profiles, and host config", "Gerencie CLIs, atualizações, contas, perfis personalizados e a configuração do host")
+    text("Manage infrastructure", "Gerenciar infraestrutura")
+    text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas · Última atualização: {age}.")
 }
 
 private fun PtTable.ptBrSettings2() {
-    text("Manage infrastructure", "Gerenciar infraestrutura")
-    text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas · Última atualização: {age}.")
     text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas.")
     text("Managed by environment.", "Gerenciado pelo ambiente.")
     text("Master switch for v84 metadata generation. When off, no metadata LLM calls are made — the agent's own artifacts stand on their own. Default: on. Applies immediately.", "Chave geral da geração de metadados v84. Quando desativada, nenhuma chamada de metadados ao LLM é feita — os artefatos do próprio agente valem como estão. Padrão: ativada. Vale imediatamente.")
@@ -813,11 +811,11 @@ private fun PtTable.ptBrSettings2() {
     text("The Claude CLI path is overridden by an environment variable (TETHER_CLAUDE_CLI_PATH or an absolute TETHER_CLAUDE_COMMAND). The in-app picker is disabled when an env override is set.", "O caminho da CLI do Claude é substituído por uma variável de ambiente (TETHER_CLAUDE_CLI_PATH ou um TETHER_CLAUDE_COMMAND absoluto). O seletor do app fica desativado quando há essa substituição.")
     text("The connection dropped before the server answered, so this may or may not have happened. The list shows what the server holds; nothing was sent again.", "A conexão caiu antes de o servidor responder, então isso pode ou não ter acontecido. A lista mostra o que o servidor tem; nada foi enviado de novo.")
     text("The day cannot be more than 365 days back.", "O dia não pode ser anterior a 365 dias atrás.")
+    text("The default starting folder shown in the session picker. Not a security boundary — any directory the process can read may host a session. Requires restart.", "A pasta inicial padrão mostrada no seletor de sessão. Não é uma barreira de segurança — qualquer diretório que o processo consiga ler pode hospedar uma sessão. Exige reinício.")
+    text("The device flow failed.", "O fluxo de dispositivo falhou.")
 }
 
 private fun PtTable.ptBrSettings3() {
-    text("The default starting folder shown in the session picker. Not a security boundary — any directory the process can read may host a session. Requires restart.", "A pasta inicial padrão mostrada no seletor de sessão. Não é uma barreira de segurança — qualquer diretório que o processo consiga ler pode hospedar uma sessão. Exige reinício.")
-    text("The device flow failed.", "O fluxo de dispositivo falhou.")
     text("The folder pre-selected when you create a new session. Click 'Use current' to set it to your current workspace. Leave empty to use the server's workspace root.", "A pasta já selecionada quando você cria uma sessão. Clique em 'Usar atual' para definir o espaço de trabalho atual. Deixe vazio para usar a raiz do espaço de trabalho do servidor.")
     text("The header your proxy adds with the visitor's address", "O cabeçalho que seu proxy adiciona com o endereço do visitante")
     text("The install could not start (HTTP {code}).", "Não foi possível iniciar a instalação (HTTP {code}).")

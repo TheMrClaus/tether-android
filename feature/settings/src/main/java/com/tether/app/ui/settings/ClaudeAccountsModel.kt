@@ -13,6 +13,7 @@ import com.tether.app.client.ClaudeAccountsSync
 import com.tether.app.client.ClaudeSyncMode
 import com.tether.app.client.ClaudeSyncResult
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.serverSentence
 
@@ -274,7 +275,7 @@ object ClaudeAccountsPresentation {
 
     fun card(account: ClaudeAccount, status: AccountStatusState?): Card = Card(
         id = account.id,
-        title = LabelText.title(account.label, LabelText.MAX_LABEL).ifEmpty { LabelText.visibleValue(account.id) },
+        title = accountLabelText(LabelText.title(account.label, LabelText.MAX_LABEL)).ifEmpty { LabelText.visibleValue(account.id) },
         planTag = account.plan?.label?.let(LabelText::label)?.takeIf { it.isNotEmpty() },
         organization = account.plan?.organizationName?.let(LabelText::label)?.takeIf { it.isNotEmpty() },
         preExisting = account.imported,

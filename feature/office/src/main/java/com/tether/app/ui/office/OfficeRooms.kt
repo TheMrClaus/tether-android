@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.office.OfficeHit
 import com.tether.app.protocol.office.Point
 import com.tether.app.protocol.office.Rect
@@ -147,7 +148,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.OfficeBody(
             for (a in scene.keyRow) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(hex(OFFICE_PALETTE_COLOURS[a.colour]?.main ?: OFFICE_NEUTRAL_COLOURS.main)))
                 Text(a.tag, color = t.ink, maxLines = 1, style = officeText(type.ui, 0.8125f, 700))
-                Text(a.label, color = t.ink, maxLines = 1, style = officeText(type.ui, 0.8125f, 400))
+                Text(accountLabelText(a.label), color = t.ink, maxLines = 1, style = officeText(type.ui, 0.8125f, 400))
             }
         }
     }

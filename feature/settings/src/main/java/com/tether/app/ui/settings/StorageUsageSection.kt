@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.portugueseDatePattern
 import com.tether.app.protocol.i18n.DateKind
@@ -215,12 +216,7 @@ internal fun unreadFolders(incomplete: Int) = trn(
 internal fun rootLabel(root: StorageRoot): String {
     if (root.id.startsWith("account:")) {
         val account = root.label.removePrefix("Claude account: ")
-        val name = when (account) {
-            "Claude Code (default)" -> tr("Claude Code (default)")
-            "Host default" -> tr("Host default")
-            else -> account
-        }
-        return tr("Claude account: {label}", "label" to name)
+        return tr("Claude account: {label}", "label" to accountLabelText(account))
     }
     return when (root.id) {
         "pictures" -> tr("Pictures")

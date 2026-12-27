@@ -39,6 +39,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.ProposalSeed
 import com.tether.app.client.WorktreeModes
 import com.tether.app.client.Proposals
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsStr
@@ -194,9 +195,9 @@ internal fun ProposalOptionRowsFrame(inputs: ProposalRowsInputs, actions: Propos
                 glyphTile = true, active = inputs.browserOpen, testTag = "proposal-harness",
             )
         }
-        OptionRow(ProposalRow.Account, tr("Account"), inputs, SafeText.line(inputs.accountLabel)) {
+        OptionRow(ProposalRow.Account, tr("Account"), inputs, SafeText.line(accountLabelText(inputs.accountLabel))) {
             ControlPill(
-                label = SafeText.line(inputs.accountLabel), enabled = inputs.enabled && inputs.accountChoosable, contentDescription = tr("Account, {accountLabel}", "accountLabel" to inputs.accountLabel),
+                label = SafeText.line(accountLabelText(inputs.accountLabel)), enabled = inputs.enabled && inputs.accountChoosable, contentDescription = tr("Account, {accountLabel}", "accountLabel" to accountLabelText(inputs.accountLabel)),
                 onClick = actions.onAccount, chevron = inputs.accountChoosable, testTag = "proposal-account",
             )
         }

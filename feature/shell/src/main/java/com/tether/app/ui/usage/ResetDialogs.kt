@@ -51,6 +51,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
 import com.tether.app.client.UsageSource
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
@@ -374,7 +375,7 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
     val response = state.response
     val copy = response?.let { ClaudeResetGrantsView.claimOutcomeCopy(UsageAccountsModel.js(it.body), env.now().toDouble(), env.locale, env.zone) }
     val settled = copy?.get("settled") == JsBool.TRUE
-    val accountLabel = LabelText.label(request.accountLabel).ifEmpty { tr("this account") }
+    val accountLabel = accountLabelText(LabelText.label(request.accountLabel)).ifEmpty { tr("this account") }
     ResetDialogHost(onBack = state::close, width = 480.dp, tag = ResetTags.ClaudeDialog) { compact ->
         ConfirmBody(compact, tr("Use a limit reset on {account}?", "account" to accountLabel)) {
             if (copy != null && response != null) {
