@@ -533,8 +533,7 @@ object SidebarOrder {
 
     fun chainToggleLabel(count: Int): String = trn(count, "{n} earlier session", "{n} earlier sessions")
 
-    fun chainSuffixText(suffix: ChainSuffix?): String = when (suffix?.kind) {
-        null -> ""
+    fun chainSuffixText(suffix: ChainSuffix?): String = if (suffix == null) "" else when (suffix.kind) {
         ChainSuffixKind.Waiting -> trn(suffix.count, "{n} needs you", "{n} needs you")
         ChainSuffixKind.Active -> trn(suffix.count, "{n} active", "{n} active")
         ChainSuffixKind.New -> trn(suffix.count, "{n} new", "{n} new")

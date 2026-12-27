@@ -1,171 +1,76 @@
 # core-reducer: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
-" ($notDrawn not drawn)"
-" The agent’s engine is closed; your next message starts it again."
-" · +$leadsCounted idle >12 h not drawn"
-"$count earlier session${if (count == 1) "" else "s"}"
-"$f is required"
-"$shown new turn${if (n == 1) "" else "s"}"
-"${com.tether.app.protocol.fold.typeOf(v)} is not iterable"
-"${if (turn) "Also stops" else "Stops"} $items; they won’t report back. The agent is told at your next message."
-"${jsToString(holiday["name"])} (${jsToString(holiday["zh"])}) — Chinese public holiday, off-peak all day"
-"${jsToString(v)}.trim is not a function"
-"${n("attention")} needs attention"
-"${n("waiting")} waiting on you"
-"${plural(total, "program", "programs")} will stop."
-"${states.size} more room${if (states.size == 1) "" else "s"} · ${parts.joinToString(", ")}"
-"${waiting.size} waiting on you${if (waiting.isNotEmpty()) ": ${waiting.joinToString(", ") { it.title }}" else ""}"
-"+${count(n, "lead")} idle >12 h not drawn"
-", and may stop "
-"1M input tokens (cache hit)"
-"1M input tokens (cache miss)"
-"1M output tokens"
-"Also stops"
-"Another session, not you"
-"Background agent"
-"Background shell"
-"Background task"
-"Cannot destructure property '$firstProperty' of 'object null' as it is null."
-"Cannot destructure property 'sandboxPolicy' of '$shown' as it is ${jsToString(session)}."
+" ($notDrawn not drawn)"	Office view is off
+" · +$leadsCounted idle >12 h not drawn"	Office view is off
+"$f is required"	Office view is off
+"${com.tether.app.protocol.fold.typeOf(v)} is not iterable"	JS error text mirrored from the web, not UI text
+"${jsToString(v)}.trim is not a function"	JS error text mirrored from the web, not UI text
+"${n("attention")} needs attention"	Office view is off
+"${n("waiting")} waiting on you"	Office view is off
+"${states.size} more room${if (states.size == 1) "" else "s"} · ${parts.joinToString(", ")}"	Office view is off
+"${waiting.size} waiting on you${if (waiting.isNotEmpty()) ": ${waiting.joinToString(", ") { it.title }}" else ""}"	Office view is off
+"+${count(n, "lead")} idle >12 h not drawn"	Office view is off
+"Cannot destructure property '$firstProperty' of 'object null' as it is null."	JS error text mirrored from the web, not UI text
+"Cannot destructure property 'sandboxPolicy' of '$shown' as it is ${jsToString(session)}."	JS error text mirrored from the web, not UI text
 "Cannot read properties of null (reading '$key')"	JS error text mirrored from the web, not UI text
 "Cannot read properties of null (reading 'configured')"	JS error text mirrored from the web, not UI text
-"Closing the engine, then stopping ${plural(n, "program", "programs")}…"
-"Couldn’t check what’s running, so restarting may stop background work."
-"Couldn’t stop it."
-"Current workspace"
-"Default permissions"
-"Default workspace"
-"Dragon Boat Festival"
-"Edit files and run commands with Codex's default approval flow"
-"Edit files, run commands, and access the network without additional prompts"
-"Engine restarted"
-"Full access"
-"Goes into this turn"
-"Goes to the new session"
-"Handover instruction"
-"Into this turn"
-"Invalid Date"
-"It did not stop in time."
-"Labour Day"
-"MMM d"
-"MMM d, yyyy, hh:mm a"
-"Message from session "
-"Mid-Autumn Festival"
-"National Day"
-"Needs you"
-"New Year's Day"
-"No sessions in any $harnessLabel account"
-"No turn or background work is running."
-"Not sent"
-"Not sent"
-"Nothing was listed to stop."
-"Open the $harnessLabel office (${count(accounts, "account")})"
-"Open the workspace view (${count(workspaces, "workspace")})"
-"Outcome unknown"
-"Pinned, no sessions: ${empty.joinToString(", ") { plates[it] ?: it }}"
-"Qingming Festival"
-"Queued message"
-"Queued message"
-"Queued message"
-"Queued message"
-"Queued message"
-"Rate limited"
-"Same session and history; your next message reopens the engine."
-"Same workspace-write permissions as Default, but eligible on-request approvals are routed through "
-"Signed out"
-"Spawned agent"
-"Spring Festival"
-"Stop spawned agent: $title"
-"Stops the running turn first; it is not sent again. If it hasn’t stopped within 10 seconds, the engine closes anyway."
-"Switch the model for this session"
-"Tether\u2019s handover instruction"
-"The CLI's default model"
-"The system would not let Tether stop it."
-"To new session"
-"Unparseable version comparison: ${stringify(a)} vs ${stringify(b)}"
-"Workspace root"
-"Your background commands keep running."
-"Your queued message"
-"Your queued message"
-"Your queued message"
-"Your queued message, not steered"
-"[object Object]"
-"a room frame needs room.layout"
-"an idle or empty room needs opts.dim"
-"background task"
-"background task"
-"background task"
-"background task"
-"background tasks"
-"background tasks"
-"background tasks"
-"background tasks"
-"background terminal"
-"background terminal"
-"background terminal"
-"background terminals"
-"background terminals"
-"background terminals"
-"by Stop"
-"by a Control API client"
-"by its parent session"
-"by the watchdog (no output for too long)"
-"by your message"
-"candidate.trim is not a function"
-"clamp(${n(limits.minRem)}rem, ${n(stored)}px, min(${n(limits.maxRem)}rem, ${n(limits.maxVw)}vw))"
-"formatSpawnMarker: invalid parentSessionId"
-"formatSpawnMarker: invalid spawnKey"
-"fullViewMinScale must be 1 or 2"
-"hh:mm a"
-"leadCueAtScale1 must be \"outline\" or \"none\""
-"missing frame $name"
-"missing sprite sheet $key"
-"needs you"
-"no sessions"
-"no sessions"
-"no sessions"
-"no sessions"
-"no sessions"
-"no sessions"
-"no sessions"
-"no sessions"
-"not running"
-"not running"
-"not running"
-"object null"
-"office manifest entry is malformed: $name"
-"office manifest is malformed"
-"office manifest is malformed"
-"office manifest is malformed"
-"office manifest is malformed"
-"office manifest is malformed"
-"office policy is required"
-"office policy leadCueAtScale1 is required"
-"office recolour failed: $id"
-"office sheet not loaded: $src"
-"office sheet not loaded: $src"
-"office sidecar is malformed"
-"office sidecar is malformed"
-"office sidecar is malformed"
-"office sidecar key colours are malformed"
-"office-fit: invalid policy: $what"
-"office-fit: unknown view kind: $kind"
-"office-walk: a track needs a last segment"
-"office-walk: index out of range"
-"roomsPerFullView must be an integer >= 1"
-"running tool call"
-"running tool calls"
-"spawned agent"
-"spawned agents"
-"sprite sheet has no row for $pose"
-"store.records is not iterable"
-"the auto-reviewer subagent instead of you"
-"the current response"
-"the lead outline needs opts.leadRim"
-"the lead outline needs the sheet's alpha plane"
-"the policy record is required"
-"turn active"
-"turn active"
-"turn active"
-"unknown panel kind: ${jsToString(kind)}"
-"when the session was ended"
+"Invalid Date"	JS Date output mirrored from the web
+"Message from session "	prefix of server text, parsed
+"No sessions in any $harnessLabel account"	Office view is off
+"Nothing was listed to stop."	server error line, compared
+"Open the $harnessLabel office (${count(accounts, "account")})"	Office view is off
+"Open the workspace view (${count(workspaces, "workspace")})"	Office view is off
+"Pinned, no sessions: ${empty.joinToString(", ") { plates[it] ?: it }}"	Office view is off
+"Unparseable version comparison: ${stringify(a)} vs ${stringify(b)}"	JS error text mirrored from the web, not UI text
+"[object Object]"	JS string coercion mirrored from the web, not UI text
+"a room frame needs room.layout"	Office view is off
+"an idle or empty room needs opts.dim"	Office view is off
+"candidate.trim is not a function"	JS error text mirrored from the web, not UI text
+"clamp(${n(limits.minRem)}rem, ${n(stored)}px, min(${n(limits.maxRem)}rem, ${n(limits.maxVw)}vw))"	CSS value, not UI text
+"formatSpawnMarker: invalid parentSessionId"	JS error text mirrored from the web, not UI text
+"formatSpawnMarker: invalid spawnKey"	JS error text mirrored from the web, not UI text
+"fullViewMinScale must be 1 or 2"	Office view is off
+"leadCueAtScale1 must be \"outline\" or \"none\""	Office view is off
+"missing frame $name"	Office view is off
+"missing sprite sheet $key"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"not running"	server reason code, compared
+"not running"	server reason code, compared
+"not running"	server reason code, compared
+"object null"	JS error text mirrored from the web, not UI text
+"office manifest entry is malformed: $name"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office policy is required"	Office view is off
+"office policy leadCueAtScale1 is required"	Office view is off
+"office recolour failed: $id"	Office view is off
+"office sheet not loaded: $src"	Office view is off
+"office sheet not loaded: $src"	Office view is off
+"office sidecar is malformed"	Office view is off
+"office sidecar is malformed"	Office view is off
+"office sidecar is malformed"	Office view is off
+"office sidecar key colours are malformed"	Office view is off
+"office-fit: invalid policy: $what"	Office view is off
+"office-fit: unknown view kind: $kind"	Office view is off
+"office-walk: a track needs a last segment"	Office view is off
+"office-walk: index out of range"	Office view is off
+"roomsPerFullView must be an integer >= 1"	Office view is off
+"sprite sheet has no row for $pose"	Office view is off
+"store.records is not iterable"	JS error text mirrored from the web, not UI text
+"the lead outline needs opts.leadRim"	Office view is off
+"the lead outline needs the sheet's alpha plane"	Office view is off
+"the policy record is required"	Office view is off
+"turn active"	server reason code, compared
+"turn active"	server reason code, compared
+"turn active"	server reason code, compared
+"unknown panel kind: ${jsToString(kind)}"	JS error text mirrored from the web, not UI text

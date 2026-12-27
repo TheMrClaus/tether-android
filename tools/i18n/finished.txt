@@ -1,2 +1,3 @@
 # Modules whose extraction is done, as module paths (feature/chat). In a finished module every
 # line of tools/i18n/allow/<module>.txt is a permanent exception and carries a reason after a TAB.
+core/reducer
