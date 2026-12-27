@@ -46,7 +46,6 @@
 "No server configured."
 "No server configured."
 "Not now"
-"Not registered"
 "Not registered yet."
 "Not signed in."
 "Not signed in."

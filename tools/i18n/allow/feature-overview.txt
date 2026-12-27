@@ -118,7 +118,6 @@
 "approval request"
 "in this state for"
 "just now"
-"just now"
 "less than a minute"
 "more request"
 "waiting for"

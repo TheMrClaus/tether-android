@@ -54,7 +54,6 @@
 "Logged in — this account is ready to use."
 "Mounted project folders"
 "NOT FOUND"
-"NOT FOUND"
 "Name the operator."
 "No ${meta.bin} executable in that folder."
 "No GitHub login detected on this host. Connect below, or skip and set it up later."

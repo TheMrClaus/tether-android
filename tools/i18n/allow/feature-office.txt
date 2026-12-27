@@ -9,4 +9,6 @@
 "Rooms, one per workspace"
 "Zoom"
 "Zoom in"
+"Zoom in"
+"Zoom out"
 "Zoom out"
