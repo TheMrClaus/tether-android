@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
+
 /**
  * ta-coik.19 (web issue #135, lib/pending-input.mjs 90fbb9f :367-426 `describePending`): one
  * unresolved operator send as the chat shows it, a "sending" or "waiting for link" ghost bubble.
@@ -85,10 +87,10 @@ enum class FailedSendReason { Expired, Link, PhotoLost, Upload, SupervisorDown }
 const val ERROR_CODE_SUPERVISOR_DOWN = "supervisor_down"
 
 /** The banner / refusal words the web shows while the supervisor is down. */
-const val SUPERVISOR_DOWN_BANNER = "Agents are restarting — try again in a moment"
+val SUPERVISOR_DOWN_BANNER: String get() = tr("Agents are restarting — try again in a moment")
 
 /** The failed bubble's line for a send the server refused as `supervisor_down` (the server's own text). */
-const val SUPERVISOR_DOWN_NOT_SENT = "Not sent — the agents were restarting. Send it again."
+val SUPERVISOR_DOWN_NOT_SENT: String get() = tr("Not sent — the agents were restarting. Send it again.")
 
 /** use-tether.ts :58 MAX_FAILED_SENDS: retained failed sends, oldest falling off first. */
 const val MAX_FAILED_SENDS = 30
