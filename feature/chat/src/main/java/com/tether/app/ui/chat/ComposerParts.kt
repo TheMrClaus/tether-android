@@ -880,7 +880,7 @@ private fun Modifier.queueEdge(color: Color): Modifier = drawWithContent {
 }
 
 internal const val QUEUE_STEER_TAG = "queue-steer"
-internal const val QUEUE_STEER_LABEL = "Steer"
+internal val QUEUE_STEER_LABEL: String get() = tr("Steer")
 internal const val QUEUE_ROW_ACTION_TAG = "queue-row-action"
 
 /**
@@ -1004,7 +1004,7 @@ internal const val STOP_BOX_TAG = "stop-box"
 
 /** AW.3.4: the panel's two keys, each named by its label. */
 internal val STOP_KEEP_RUNNING_LABEL: String get() = tr("Keep running")
-internal const val STOP_COMMIT_LABEL = "Stop"
+internal val STOP_COMMIT_LABEL: String get() = tr("Stop")
 
 /** AW.3.3: the composer's ONE open confirmation: a stop for a turn id (with its box value), or a row for a queue id (and its turn). */
 internal sealed interface OpenConfirm {
