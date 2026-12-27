@@ -197,11 +197,11 @@ fun SlashCommandMenu(
                 Modifier
                     .fillMaxWidth()
                     .then(if (index == 0) Modifier.background(t.violetWash) else Modifier)
-                    .clickable(role = Role.Button, onClickLabel = "Use /$name") { onAccept(command) }
+                    .clickable(role = Role.Button, onClickLabel = tr("Use /{name}", "name" to name)) { onAccept(command) }
                     .clearAndSetSemantics {
                         role = Role.Button
                         contentDescription = listOf("/$name" + (if (hint.isNotEmpty()) " $hint" else ""), description, tag).filter { it.isNotEmpty() }.joinToString(", ")
-                        onClick("Use /$name") { onAccept(command); true }
+                        onClick(tr("Use /{name}", "name" to name)) { onAccept(command); true }
                     }
                     .heightIn(min = 44.dp)
                     .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
@@ -296,7 +296,7 @@ internal fun MentionMenu(
             .semantics { contentDescription = tr("Mention a session or an agent") }
             .testTag(MENTION_MENU_TAG),
     ) {
-        if (agents.isNotEmpty()) MentionSectionLabel("Agents")
+        if (agents.isNotEmpty()) MentionSectionLabel(tr("Agents"))
         agents.forEachIndexed { index, entry ->
             val name = agentName(entry)
             val status = agentStatus(entry)
@@ -305,11 +305,11 @@ internal fun MentionMenu(
                 Modifier
                     .fillMaxWidth()
                     .then(if (index == 0) Modifier.background(t.violetWash) else Modifier)
-                    .clickable(role = Role.Button, onClickLabel = "Delegate the next message to $name") { onPick(entry) }
+                    .clickable(role = Role.Button, onClickLabel = tr("Delegate the next message to {name}", "name" to name)) { onPick(entry) }
                     .clearAndSetSemantics {
                         role = Role.Button
-                        contentDescription = "$name, $status, delegate"
-                        onClick("Delegate the next message to $name") { onPick(entry); true }
+                        contentDescription = tr("{name}, {status}, delegate", "name" to name, "status" to status)
+                        onClick(tr("Delegate the next message to {name}", "name" to name)) { onPick(entry); true }
                         testTag = "mention-agent-${entry.key}"
                     }
                     .heightIn(min = 44.dp)
@@ -323,10 +323,10 @@ internal fun MentionMenu(
                     Text(name, style = type.body.copy(fontSize = rem(0.82f), fontWeight = FontWeight(650)), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(status, style = type.body.copy(fontSize = rem(0.72f)), color = if (entry.status == "ready" && modelName(entry) != null) t.faint else t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                MenuTag("delegate", violet = true)
+                MenuTag(tr("delegate"), violet = true)
             }
         }
-        if (sessions.isNotEmpty()) MentionSectionLabel("Sessions on this project")
+        if (sessions.isNotEmpty()) MentionSectionLabel(tr("Sessions on this project"))
         sessions.forEachIndexed { index, candidate ->
             MentionSessionRow(candidate, active = agents.isEmpty() && index == 0, now = now, onPick = onPickSession)
         }
@@ -387,7 +387,7 @@ internal fun DelegateBar(
                 Modifier
                     .cssSurface(RoundedCornerShape(t.radiusMd), t.mineral, CssBorder(1.dp, t.line))
                     .padding(start = t.css.spaceSm, end = 2.dp, top = 2.dp, bottom = 2.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "Delegate to $name" + (modelLabel?.let { ", $it" } ?: "") + ", ${mention.mode}" },
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Delegate to {name}", "name" to name) + (modelLabel?.let { ", $it" } ?: "") + ", ${mention.mode}" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
             ) {
@@ -401,7 +401,7 @@ internal fun DelegateBar(
                 Box(
                     Modifier
                         .size(36.dp)
-                        .clickable(role = Role.Button, onClickLabel = "Remove", onClick = onRemove)
+                        .clickable(role = Role.Button, onClickLabel = tr("Remove"), onClick = onRemove)
                         .semantics { contentDescription = tr("Remove the delegate mention") }
                         .testTag("delegate-remove"),
                     contentAlignment = Alignment.Center,
@@ -413,18 +413,18 @@ internal fun DelegateBar(
         if (entry != null) {
             val models = delegateModelControl(entry, mention)
             if (models.options.size > 1) {
-                ControlSelect(models, name = "Delegate model", enabled = true, lockCopy = null, testTag = "delegate-model", onSelect = { value ->
+                ControlSelect(models, name = tr("Delegate model"), enabled = true, lockCopy = null, testTag = "delegate-model", onSelect = { value ->
                     onChange(mention.copy(model = value.ifEmpty { null }, reasoningEffort = null))
                 })
             }
             val efforts = delegateEffortControl(entry, mention)
             if (efforts.options.size > 1) {
-                ControlSelect(efforts, name = "Delegate reasoning effort", enabled = true, lockCopy = null, testTag = "delegate-effort", onSelect = { value ->
+                ControlSelect(efforts, name = tr("Delegate reasoning effort"), enabled = true, lockCopy = null, testTag = "delegate-effort", onSelect = { value ->
                     onChange(mention.copy(reasoningEffort = value.ifEmpty { null }))
                 })
             }
         }
-        ControlSelect(delegateModeControl(mention), name = "Delegate mode", enabled = true, lockCopy = null, testTag = "delegate-mode", onSelect = { value ->
+        ControlSelect(delegateModeControl(mention), name = tr("Delegate mode"), enabled = true, lockCopy = null, testTag = "delegate-mode", onSelect = { value ->
             onChange(mention.copy(mode = if (value == "build") "build" else "review"))
         })
     }
@@ -434,7 +434,7 @@ internal fun DelegateBar(
 internal fun delegateModelControl(entry: ProviderCatalogEntry, mention: DelegateMention): SelectControl =
     SelectControl(
         value = mention.model ?: "",
-        options = listOf(ControlOption("", "Default")) + entry.models.map { m ->
+        options = listOf(ControlOption("", tr("Default"))) + entry.models.map { m ->
             ControlOption(m.value, LabelText.label(m.displayName).ifEmpty { LabelText.visibleValue(m.value) })
         },
     )
@@ -445,7 +445,7 @@ internal fun delegateEffortControl(entry: ProviderCatalogEntry, mention: Delegat
     val variants = model?.variants.orEmpty()
     return SelectControl(
         value = mention.reasoningEffort ?: "",
-        options = if (model == null) emptyList() else listOf(ControlOption("", "Default")) + variants.map { v ->
+        options = if (model == null) emptyList() else listOf(ControlOption("", tr("Default"))) + variants.map { v ->
             ControlOption(v.value, LabelText.label(v.label).ifEmpty { LabelText.visibleValue(v.value) })
         },
     )
@@ -455,7 +455,7 @@ internal fun delegateEffortControl(entry: ProviderCatalogEntry, mention: Delegat
 internal fun delegateModeControl(mention: DelegateMention): SelectControl = SelectControl(
     value = mention.mode,
     options = listOf(
-        ControlOption("review", "review", description = "The delegate reports findings (plan mode)."),
-        ControlOption("build", "build", description = "The delegate may edit, in this session’s own mode."),
+        ControlOption("review", "review", description = tr("The delegate reports findings (plan mode).")),
+        ControlOption("build", "build", description = tr("The delegate may edit, in this session’s own mode.")),
     ),
 )
