@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.str
 import com.tether.app.protocol.tree.obj
 import com.tether.app.protocol.tree.arr
@@ -134,12 +135,12 @@ internal fun composerMetrics(): ComposerMetrics {
 }
 
 /** Placeholders for a touch pointer (chat-view.tsx:4187-4193, `finePointer` false). */
-internal const val PLACEHOLDER_IDLE = "Message the agent…"
-internal const val PLACEHOLDER_BUSY = "Agent is working — message queues"
+internal val PLACEHOLDER_IDLE: String get() = tr("Message the agent…")
+internal val PLACEHOLDER_BUSY: String get() = tr("Agent is working — message queues")
 /** Spec §3.1 (coarse pointer), when the engine can steer ([QueueWait.QUEUED_STEER_COPY]). */
-internal const val PLACEHOLDER_BUSY_STEER = "Agent is working — message goes into this turn"
+internal val PLACEHOLDER_BUSY_STEER: String get() = tr("Agent is working — message goes into this turn")
 /** v165 (coarse pointer), the setting is "Hold until I press Steer": the message waits for its row's Steer or the turn end. */
-internal const val PLACEHOLDER_BUSY_HOLD = "Agent is working — message waits for Steer"
+internal val PLACEHOLDER_BUSY_HOLD: String get() = tr("Agent is working — message waits for Steer")
 
 /**
  * chat-view.tsx:3244 onKeyDown: Enter without Shift submits, Shift+Enter is a newline. An IME
@@ -249,7 +250,7 @@ internal fun ComposerInput(
                 .fillMaxWidth()
                 .focusRequester(fieldFocus)
                 .composerKeys(onKey)
-                .semantics { contentDescription = "Message the agent" },
+                .semantics { contentDescription = tr("Message the agent") },
             enabled = enabled,
             textStyle = style.copy(color = t.ink),
             cursorBrush = SolidColor(t.violet),
@@ -383,32 +384,32 @@ internal const val QUEUE_KEEP_QUEUED_TAG = "queue-keep-queued"
 internal const val QUEUE_HELD_TAG = "queue-held-row"
 internal const val QUEUE_STATE_STEER_TAG = "queue-state-steer"
 internal const val QUEUE_STATE_TURN_END_TAG = "queue-state-turn-end"
-internal const val QUEUE_INTERRUPT_HEADING = "Interrupt and send now?"
-internal const val QUEUE_INTERRUPT_THEN_SENT = "Then this message is sent."
-internal const val QUEUE_INTERRUPT_LABEL = "Interrupt and send"
+internal val QUEUE_INTERRUPT_HEADING: String get() = tr("Interrupt and send now?")
+internal val QUEUE_INTERRUPT_THEN_SENT: String get() = tr("Then this message is sent.")
+internal val QUEUE_INTERRUPT_LABEL: String get() = tr("Interrupt and send")
 
 /** #273: Tether's handover instruction row (lib/queued-message.ts isHandoverRequestQueuedMessage), read-only and removable. */
 internal const val HANDOVER_QUEUE_ROW_TAG = "handover-queue-row"
-internal const val HANDOVER_QUEUE_ROW_DESCRIPTION = "Tether's handover instruction (read-only)"
-internal const val HANDOVER_QUEUE_REMOVE_DESCRIPTION = "Remove the handover instruction to cancel the handover"
-internal const val HANDOVER_QUEUE_WAIT_COPY = "Queued — Tether's handover instruction, sent after the current turn. Remove it to cancel the handover."
+internal val HANDOVER_QUEUE_ROW_DESCRIPTION: String get() = tr("Tether's handover instruction (read-only)")
+internal val HANDOVER_QUEUE_REMOVE_DESCRIPTION: String get() = tr("Remove the handover instruction to cancel the handover")
+internal val HANDOVER_QUEUE_WAIT_COPY: String get() = tr("Queued — Tether's handover instruction, sent after the current turn. Remove it to cancel the handover.")
 
 /** E.2 (tth-4idu, lib/delivery-state.ts queueRegionLabel): the strip's region name, what the container is, never a state. n = rows rendered. */
-internal fun queueRegionLabel(n: Int): String = if (n == 1) "Message queue, 1 message" else "Message queue, $n messages"
+internal fun queueRegionLabel(n: Int): String = if (n == 1) tr("Message queue, 1 message") else tr("Message queue, {n} messages", "n" to n)
 
 /** tth-y1hv (chat-view.tsx:1455): a queued row another session sent; visible and withdrawable, never editable. */
-internal const val PEER_QUEUE_WAIT_COPY = "Queued — from another session, not you. It sends after the current turn; remove it to withdraw it."
-internal const val PEER_QUEUE_ROW_DESCRIPTION = "Queued message from another session (read-only)"
-internal const val PEER_QUEUE_REMOVE_DESCRIPTION = "Withdraw queued message from another session"
-internal const val OPERATOR_READ_ONLY_ROW_DESCRIPTION = "Queued message (read-only)"
+internal val PEER_QUEUE_WAIT_COPY: String get() = tr("Queued — from another session, not you. It sends after the current turn; remove it to withdraw it.")
+internal val PEER_QUEUE_ROW_DESCRIPTION: String get() = tr("Queued message from another session (read-only)")
+internal val PEER_QUEUE_REMOVE_DESCRIPTION: String get() = tr("Withdraw queued message from another session")
+internal val OPERATOR_READ_ONLY_ROW_DESCRIPTION: String get() = tr("Queued message (read-only)")
 internal const val QUEUE_READONLY_TEXT_TAG = "queue-readonly-text"
 internal const val QUEUE_PREVIEW_TAG = "queue-preview"
 
 /** tth-2zt (spec §4.1b J, lib/delivery-state.ts handedOffRowLabel): the label of a row that stayed on a handed-off source. */
-internal const val HANDED_OFF_ROW_LABEL = "Not sent: this session was handed off."
+internal val HANDED_OFF_ROW_LABEL: String get() = tr("Not sent: this session was handed off.")
 internal fun handedOffRowLabel(message: QueuedMessage): String =
-    if (message.isHandoverRequest || message.isPeer) "$HANDED_OFF_ROW_LABEL Remove it."
-    else "$HANDED_OFF_ROW_LABEL Send it again in the new session, then remove it here."
+    if (message.isHandoverRequest || message.isPeer) tr("{HANDED_OFF_ROW_LABEL} Remove it.", "HANDED_OFF_ROW_LABEL" to HANDED_OFF_ROW_LABEL)
+    else tr("{HANDED_OFF_ROW_LABEL} Send it again in the new session, then remove it here.", "HANDED_OFF_ROW_LABEL" to HANDED_OFF_ROW_LABEL)
 
 /**
  * `.chat-queue` (tth-5u90, D-GH-8): every queued message is ONE compact line (glyph, lead in words, a one-line preview, the
@@ -606,7 +607,7 @@ internal fun queueCommit(edited: String, serverText: String): QueueCommit {
 }
 
 internal const val QUEUE_LEAD_TAG = "queue-lead"
-internal const val QUEUE_OPEN_LABEL = "Open message"
+internal val QUEUE_OPEN_LABEL: String get() = tr("Open message")
 
 /**
  * One queued message as ONE compact line (spec §2.1, tth-5u90): a state glyph, a short lead in words, the text on one line
@@ -776,7 +777,7 @@ internal fun QueuedMessageRow(
             if (!(handoverRequest && handoverV151 && !handedOff)) Box(
                 Modifier
                     .clickable(onClick = onRemove)
-                    .semantics { contentDescription = if (handoverRequest) HANDOVER_QUEUE_REMOVE_DESCRIPTION else if (peer) PEER_QUEUE_REMOVE_DESCRIPTION else "Remove queued message" }
+                    .semantics { contentDescription = if (handoverRequest) HANDOVER_QUEUE_REMOVE_DESCRIPTION else if (peer) PEER_QUEUE_REMOVE_DESCRIPTION else tr("Remove queued message") }
                     .size(44.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -836,12 +837,12 @@ internal fun QueueInterruptConfirmation(
                     .heightIn(min = 44.dp)
                     .cssSurface(RoundedCornerShape(t.radiusSm), Color.Transparent, CssBorder(1.dp, t.lineStrong))
                     .clickable(onClick = onKeepQueued)
-                    .semantics(mergeDescendants = true) { contentDescription = "Keep queued" }
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Keep queued") }
                     .testTag(QUEUE_KEEP_QUEUED_TAG)
                     .padding(horizontal = t.css.spaceSm),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Keep queued", color = t.ink, fontFamily = Manrope, fontSize = 11.84.sp, maxLines = 1)
+                Text(tr("Keep queued"), color = t.ink, fontFamily = Manrope, fontSize = 11.84.sp, maxLines = 1)
             }
             QueueInterruptButton(
                 onClick = onCommit,
@@ -917,7 +918,7 @@ internal fun QueueRowActionPill(
                 .clickable(enabled = live, role = Role.Button, onClick = { if (live) { if (steer) onSteer() else onInterrupt() } })
                 .semantics(mergeDescendants = true) {
                     contentDescription = if (lock == null) named else "$named, unavailable: $lock"
-                    if (pending) stateDescription = "Waiting for the agent"
+                    if (pending) stateDescription = tr("Waiting for the agent")
                 }
                 .testTag(if (steer) QUEUE_STEER_TAG else QUEUE_INTERRUPT_TAG)
                 .padding(horizontal = 2.dp),
@@ -997,12 +998,12 @@ internal val STOP_PANEL_KEY_SP = 12.48.sp
 // ---- spec AW.3 (twin of web §4.3 / §4.1f Part B): the Stop panel ----------------------------------------------------
 
 /** AW.3.4: the panel's heading and its pane title. */
-internal const val STOP_PANEL_HEADING = "Stop this turn?"
+internal val STOP_PANEL_HEADING: String get() = tr("Stop this turn?")
 internal const val STOP_PANEL_TAG = "stop-panel"
 internal const val STOP_BOX_TAG = "stop-box"
 
 /** AW.3.4: the panel's two keys, each named by its label. */
-internal const val STOP_KEEP_RUNNING_LABEL = "Keep running"
+internal val STOP_KEEP_RUNNING_LABEL: String get() = tr("Keep running")
 internal const val STOP_COMMIT_LABEL = "Stop"
 
 /** AW.3.3: the composer's ONE open confirmation: a stop for a turn id (with its box value), or a row for a queue id (and its turn). */
