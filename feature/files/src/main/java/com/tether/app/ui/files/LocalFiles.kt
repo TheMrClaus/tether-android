@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.tether.app.client.UploadSource
+import com.tether.app.protocol.i18n.tr
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -204,7 +205,7 @@ object BoundedImages {
  */
 object UploadNames {
     const val FALLBACK = "upload"
-    const val INVALID = "Name must be a single name (no path separators, no leading dot)."
+    val INVALID: String get() = tr("Name must be a single name (no path separators, no leading dot).")
 
     fun fromDisplayName(displayName: String?): String? {
         val last = displayName.orEmpty().substringAfterLast('/').substringAfterLast('\\')

@@ -48,6 +48,7 @@ import com.tether.app.client.OverviewMetricsResult
 import com.tether.app.client.OverviewUsage
 import com.tether.app.client.TetherClient
 import com.tether.app.client.serverOrigin
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.FreshnessPill
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.rememberTickingNow
@@ -153,7 +154,7 @@ fun HostUsagePanel(tile: HostUsagePresentation.Tile, modifier: Modifier = Modifi
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text("View usage", style = css(type.ui, 0.86f, 650), color = t.violet)
+                    Text(tr("View usage"), style = css(type.ui, 0.86f, 650), color = t.violet)
                     Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(14.dp))
                 }
             }
@@ -194,7 +195,7 @@ fun HostUsagePanel(tile: HostUsagePresentation.Tile, modifier: Modifier = Modifi
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(top = 4.dp)
-                .semantics { contentDescription = "Readings are ${tile.scope}, for this Tether node only" }
+                .semantics { contentDescription = tr("Readings are {scope}, for this Tether node only", "scope" to tile.scope) }
                 .testTag(HostUsageTags.Scope),
         )
     }
@@ -240,7 +241,7 @@ private fun Meters(tile: HostUsagePresentation.Tile) {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .semantics { if (tile.busy) stateDescription = "Loading" },
+            .semantics { if (tile.busy) stateDescription = tr("Loading") },
     ) {
         // overview.module.css `@media (max-width: 22.5rem)`: a 360dp screen leaves this much inside the panel.
         val width = maxWidth

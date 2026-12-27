@@ -45,8 +45,8 @@ class OverviewPresentationTest {
         assertEquals("", OverviewFormat.ago(null, 5))
         assertEquals("just now", OverviewFormat.ago(1_000, 30_000))
         assertEquals("3m ago", OverviewFormat.ago(1_000, 1_000 + 3 * 60_000L))
-        assertEquals("1 workspace", OverviewFormat.plural(1, "workspace"))
-        assertEquals("2 workspaces", OverviewFormat.plural(2, "workspace"))
+        assertEquals("1 active workspace", OverviewPhrases.activeWorkspaces(1))
+        assertEquals("2 active workspaces", OverviewPhrases.activeWorkspaces(2))
     }
 
     @Test fun `every status has words and a glyph of its own`() {

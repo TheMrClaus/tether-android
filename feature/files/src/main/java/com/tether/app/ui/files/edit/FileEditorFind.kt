@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialogSurface
 import com.tether.app.ui.components.TetherInputWell
@@ -142,7 +144,7 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
             .semantics { isTraversalGroup = true },
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            IconKey(TetherIcons.X, "Close find", t.white, find::close, modifier = Modifier.requiredSize(48.dp).testTag(FindTags.Close), iconSize = 22.dp)
+            IconKey(TetherIcons.X, tr("Close find"), t.white, find::close, modifier = Modifier.requiredSize(48.dp).testTag(FindTags.Close), iconSize = 22.dp)
             FindField(
                 value = find.options.query,
                 onChange = find::setQuery,
@@ -153,7 +155,7 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
                 onFocus = onFieldFocus,
                 onGo = find::next,
                 mono = true,
-                label = "Find",
+                label = tr("Find"),
             )
             Text(
                 find.countText,
@@ -162,12 +164,12 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
                 style = TextStyle(fontFamily = type.ui, fontSize = 12.5.sp, fontWeight = FontWeight(600)),
                 modifier = Modifier.padding(horizontal = 6.dp).testTag(FindTags.Count).semantics { liveRegion = LiveRegionMode.Polite },
             )
-            IconKey(TetherIcons.ChevronUp, "Previous match", t.white, find::previous, modifier = Modifier.requiredSize(48.dp).testTag(FindTags.Previous), iconSize = 22.dp)
-            IconKey(TetherIcons.ChevronDown, "Next match", t.white, find::next, modifier = Modifier.requiredSize(48.dp).testTag(FindTags.Next), iconSize = 22.dp)
+            IconKey(TetherIcons.ChevronUp, tr("Previous match"), t.white, find::previous, modifier = Modifier.requiredSize(48.dp).testTag(FindTags.Previous), iconSize = 22.dp)
+            IconKey(TetherIcons.ChevronDown, tr("Next match"), t.white, find::next, modifier = Modifier.requiredSize(48.dp).testTag(FindTags.Next), iconSize = 22.dp)
         }
         if (find.invalid) {
             Text(
-                "Not a valid pattern",
+                tr("Not a valid pattern"),
                 color = t.danger,
                 style = TextStyle(fontFamily = type.ui, fontSize = 13.sp),
                 modifier = Modifier.padding(start = 56.dp, bottom = 4.dp).testTag(FindTags.Invalid).semantics { liveRegion = LiveRegionMode.Assertive },
@@ -179,7 +181,7 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Still searching · ${find.pausedPercent} % of the file",
+                    tr("Still searching · {pausedPercent} % of the file", "pausedPercent" to find.pausedPercent),
                     color = t.faint,
                     modifier = Modifier.weight(1f),
                     style = TextStyle(fontFamily = type.ui, fontSize = 13.sp),
@@ -188,14 +190,14 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
                     Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = find::keepSearching).padding(horizontal = 12.dp).testTag(FindTags.KeepSearching),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Keep searching", color = t.white, style = TextStyle(fontFamily = type.ui, fontSize = 13.5.sp, fontWeight = FontWeight(650)))
+                    Text(tr("Keep searching"), color = t.white, style = TextStyle(fontFamily = type.ui, fontSize = 13.5.sp, fontWeight = FontWeight(650)))
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToggleChip("Match case", find.options.matchCase, find::toggleMatchCase, Modifier.testTag(FindTags.MatchCase))
-            ToggleChip("Whole word", find.options.wholeWord, find::toggleWholeWord, Modifier.testTag(FindTags.WholeWord))
-            ToggleChip("Regex", find.options.regex, find::toggleRegex, Modifier.testTag(FindTags.Regex))
+            ToggleChip(tr("Match case"), find.options.matchCase, find::toggleMatchCase, Modifier.testTag(FindTags.MatchCase))
+            ToggleChip(tr("Whole word"), find.options.wholeWord, find::toggleWholeWord, Modifier.testTag(FindTags.WholeWord))
+            ToggleChip(tr("Regex"), find.options.regex, find::toggleRegex, Modifier.testTag(FindTags.Regex))
             Box(Modifier.weight(1f))
             Box(
                 Modifier
@@ -203,10 +205,10 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
                     .clickable(role = Role.Button, onClick = find::toggleReplace)
                     .padding(horizontal = 12.dp)
                     .testTag(FindTags.ReplaceToggle)
-                    .semantics { contentDescription = if (find.replaceOpen) "Hide replace" else "Show replace" },
+                    .semantics { contentDescription = if (find.replaceOpen) tr("Hide replace") else tr("Show replace") },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (find.replaceOpen) "Replace ▴" else "Replace ▾", color = t.white, style = TextStyle(fontFamily = type.ui, fontSize = 13.5.sp, fontWeight = FontWeight(650)))
+                Text(if (find.replaceOpen) tr("Replace ▴") else tr("Replace ▾"), color = t.white, style = TextStyle(fontFamily = type.ui, fontSize = 13.5.sp, fontWeight = FontWeight(650)))
             }
         }
         if (find.replaceOpen) {
@@ -221,10 +223,10 @@ internal fun FindBar(find: FindState, onFieldFocus: (Boolean) -> Unit) {
                     onFocus = onFieldFocus,
                     onGo = find::replaceOne,
                     mono = true,
-                    label = "Replace with",
+                    label = tr("Replace with"),
                 )
-                TextKey("Replace", find::replaceOne, Modifier.testTag(FindTags.ReplaceOne))
-                TextKey("Replace all", find::replaceAll, Modifier.testTag(FindTags.ReplaceAll))
+                TextKey(tr("Replace"), find::replaceOne, Modifier.testTag(FindTags.ReplaceOne))
+                TextKey(tr("Replace all"), find::replaceAll, Modifier.testTag(FindTags.ReplaceAll))
             }
         }
     }
@@ -325,20 +327,20 @@ internal fun GoToLinePrompt(state: FileEditorState, value: String, modifier: Mod
     ) {
         TetherDialogSurface(
             modifier = Modifier.pointerInput(Unit) { detectTapGestures { } }.testTag(FileEditorMoreTags.GoToLine),
-            title = "Go to line",
+            title = tr("Go to line"),
             footer = {
-                TetherKey(onClick = state::closeGoToLine, classes = KeyClasses.ButtonSecondary, label = "Cancel")
-                TetherKey(onClick = state::submitGoToLine, classes = KeyClasses.ButtonPrimary, label = "Go", enabled = value.isNotEmpty())
+                TetherKey(onClick = state::closeGoToLine, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
+                TetherKey(onClick = state::submitGoToLine, classes = KeyClasses.ButtonPrimary, label = tr("Go"), enabled = value.isNotEmpty())
             },
         ) {
             TetherInputWell(
                 value = value,
                 onValueChange = state::enterGoToLine,
                 singleLine = true,
-                placeholder = "Line number",
+                placeholder = tr("Line number"),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { state.submitGoToLine() }),
-                modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceMd).semantics { contentDescription = "Line number" },
+                modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceMd).semantics { contentDescription = tr("Line number") },
             )
         }
     }
@@ -436,7 +438,7 @@ internal fun BoxScope.FastScrollThumb(lazy: LazyListState, doc: EditorDocument, 
                 .semantics { liveRegion = LiveRegionMode.Polite },
         ) {
             Text(
-                "Line ${grouped(topLine + 1)} of ${grouped(total)}",
+                tr("Line {grouped} of {grouped2}", "grouped" to grouped(topLine + 1), "grouped2" to grouped(total)),
                 color = t.css.bgPanel,
                 style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 13.sp, fontWeight = FontWeight(650)),
             )
@@ -459,23 +461,23 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
             .statusBarsPadding()
             .pointerInput(Unit) { detectTapGestures { } }
             .testTag(FileEditorMoreTags.Compare)
-            .semantics { paneTitle = "Compare"; isTraversalGroup = true },
+            .semantics { paneTitle = tr("Compare"); isTraversalGroup = true },
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            IconKey(TetherIcons.ArrowLeft, "Back to editing", t.white, state::closeCompare, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorMoreTags.CompareBack), iconSize = 22.dp)
+            IconKey(TetherIcons.ArrowLeft, tr("Back to editing"), t.white, state::closeCompare, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorMoreTags.CompareBack), iconSize = 22.dp)
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
-                    "Compare",
+                    tr("Compare"),
                     color = t.white,
                     style = TextStyle(fontFamily = type.ui, fontSize = 18.sp, fontWeight = FontWeight(650)),
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    if (result == null) "${state.name} · Comparing…" else "${state.name} · ${grouped(result.changedLines)} ${if (result.changedLines == 1) "line differs" else "lines differ"}",
+                    if (result == null) tr("{name} · Comparing…", "name" to state.name) else FilesPhrases.linesDiffer(state.name, result.changedLines, grouped(result.changedLines)),
                     color = t.faint,
                     maxLines = 1,
                     style = TextStyle(fontFamily = type.ui, fontSize = 13.sp),
@@ -485,10 +487,10 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append("disk −") }
-                append(" the file on disk now · ")
-                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append("yours +") }
-                append(" your unsaved edits · Unchanged lines are plain.")
+                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append(tr("disk −")) }
+                append(tr(" the file on disk now · "))
+                withStyle(SpanStyle(color = t.white, fontWeight = FontWeight.Bold)) { append(tr("yours +")) }
+                append(tr(" your unsaved edits · Unchanged lines are plain."))
             },
             color = t.faint,
             style = TextStyle(fontFamily = type.ui, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight(500)),
@@ -498,14 +500,14 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
         Box(Modifier.weight(1f).fillMaxWidth().background(t.css.bgPanel)) {
             if (result == null) {
                 Text(
-                    "Comparing…",
+                    tr("Comparing…"),
                     color = t.faint,
                     textAlign = TextAlign.Center,
                     style = TextStyle(fontFamily = type.ui, fontSize = 14.sp),
                     modifier = Modifier.align(Alignment.Center).testTag(FileEditorMoreTags.CompareLoading).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             } else {
-                LazyColumn(Modifier.fillMaxSize().testTag(FileEditorMoreTags.CompareRows).semantics { contentDescription = "Differences between the file on disk and your edits" }) {
+                LazyColumn(Modifier.fillMaxSize().testTag(FileEditorMoreTags.CompareRows).semantics { contentDescription = tr("Differences between the file on disk and your edits") }) {
                     items(result.rows) { row -> DiffRow(row) }
                 }
             }
@@ -513,8 +515,8 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
         Column(Modifier.fillMaxWidth().background(t.graphite)) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                WideButton("Reload from disk", primary = false, onClick = state::reloadFromDisk, modifier = Modifier.weight(1f).testTag(FileEditorMoreTags.CompareReload))
-                WideButton("Save over it", primary = false, onClick = state::saveOver, modifier = Modifier.weight(1f).testTag(FileEditorMoreTags.CompareSaveOver))
+                WideButton(tr("Reload from disk"), primary = false, onClick = state::reloadFromDisk, modifier = Modifier.weight(1f).testTag(FileEditorMoreTags.CompareReload))
+                WideButton(tr("Save over it"), primary = false, onClick = state::saveOver, modifier = Modifier.weight(1f).testTag(FileEditorMoreTags.CompareSaveOver))
             }
         }
     }
@@ -530,10 +532,10 @@ private fun DiffRow(row: CompareRow) {
     val bg: androidx.compose.ui.graphics.Color
     val ink: androidx.compose.ui.graphics.Color
     when (row) {
-        is CompareRow.Del -> { word = "disk −"; text = row.text; bg = t.css.dangerBg; ink = t.danger }
-        is CompareRow.Add -> { word = "yours +"; text = row.text; bg = t.css.runBg; ink = t.css.run }
+        is CompareRow.Del -> { word = tr("disk −"); text = row.text; bg = t.css.dangerBg; ink = t.danger }
+        is CompareRow.Add -> { word = tr("yours +"); text = row.text; bg = t.css.runBg; ink = t.css.run }
         is CompareRow.Ctx -> { word = ""; text = row.text; bg = androidx.compose.ui.graphics.Color.Transparent; ink = t.white }
-        is CompareRow.More -> { word = "…"; text = "${grouped(row.count)} unchanged ${if (row.count == 1) "line" else "lines"}"; bg = androidx.compose.ui.graphics.Color.Transparent; ink = t.faint }
+        is CompareRow.More -> { word = "…"; text = FilesPhrases.unchangedLines(row.count, grouped(row.count)); bg = androidx.compose.ui.graphics.Color.Transparent; ink = t.faint }
     }
     Row(Modifier.fillMaxWidth().background(bg).height(IntrinsicSize.Min).heightIn(min = 22.dp).semantics(mergeDescendants = true) {}) {
         Box(Modifier.width(64.dp).padding(end = 8.dp).align(Alignment.Top), contentAlignment = Alignment.TopEnd) {

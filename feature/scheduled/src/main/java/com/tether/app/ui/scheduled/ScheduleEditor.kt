@@ -79,6 +79,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.client.ScheduledAction
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentPanel
 import com.tether.app.ui.components.ConsentText
@@ -348,13 +350,13 @@ fun ScheduleEditorFrame(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (editor.editingId != null) "Edit schedule" else "New schedule",
+                        if (editor.editingId != null) tr("Edit schedule") else tr("New schedule"),
                         color = t.white,
                         style = css(type.ui, if (layout.phone) 20f else 22f, 700, trackingEm = -0.025f, lineHeight = 1.3f),
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        "Each run starts a fresh agent with this prompt and workspace.",
+                        tr("Each run starts a fresh agent with this prompt and workspace."),
                         color = t.muted,
                         style = css(type.ui, 13f, 400, lineHeight = 1.6f),
                         modifier = Modifier.padding(top = 5.dp),
@@ -365,7 +367,7 @@ fun ScheduleEditorFrame(
                         .size(44.dp)
                         .clip(RoundedCornerShape(t.radiusSm))
                         .clickable(role = Role.Button, onClick = onClose)
-                        .semantics { contentDescription = "Close schedule editor" }
+                        .semantics { contentDescription = tr("Close schedule editor") }
                         .testTag(ScheduleEditorTags.Close),
                     contentAlignment = Alignment.Center,
                 ) { Icon(TetherIcons.X, contentDescription = null, tint = t.ink, modifier = Modifier.size(18.dp)) }
@@ -389,11 +391,11 @@ fun ScheduleEditorFrame(
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = "Cancel", modifier = Modifier.testTag(ScheduleEditorTags.Cancel))
+                TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"), modifier = Modifier.testTag(ScheduleEditorTags.Cancel))
                 TetherKey(
                     onClick = onSubmit,
                     classes = KeyClasses.ButtonPrimary,
-                    label = if (editor.editingId != null) "Save changes" else "Create schedule",
+                    label = if (editor.editingId != null) tr("Save changes") else tr("Create schedule"),
                     // v143 r3: not while the setup check is running or waiting for approval.
                     enabled = setup == null,
                     modifier = Modifier.testTag(ScheduleEditorTags.Submit),
@@ -429,26 +431,26 @@ private fun EditorFields(
     val nameFocus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { nameFocus.requestFocus() } }
 
-    Field("Name") {
-        FieldInput(form.name, { set(form.copy(name = it)) }, "Morning issue triage", ScheduleEditorTags.Name, "Name", layout, Modifier.focusRequester(nameFocus))
+    Field(tr("Name")) {
+        FieldInput(form.name, { set(form.copy(name = it)) }, tr("Morning issue triage"), ScheduleEditorTags.Name, tr("Name"), layout, Modifier.focusRequester(nameFocus))
     }
-    Field("Prompt") {
+    Field(tr("Prompt")) {
         FieldInput(
             form.prompt, { set(form.copy(prompt = it)) },
-            "Review new issues and pull requests, then summarize what needs attention.",
-            ScheduleEditorTags.Prompt, "Prompt", layout, singleLine = false, minHeight = 120.dp,
+            tr("Review new issues and pull requests, then summarize what needs attention."),
+            ScheduleEditorTags.Prompt, tr("Prompt"), layout, singleLine = false, minHeight = 120.dp,
         )
     }
-    Field("Workspace") {
+    Field(tr("Workspace")) {
         FieldInput(
-            form.cwd, { set(form.copy(cwd = it)) }, "/path/to/repository", ScheduleEditorTags.Workspace, "Workspace", layout,
+            form.cwd, { set(form.copy(cwd = it)) }, "/path/to/repository", ScheduleEditorTags.Workspace, tr("Workspace"), layout,
             trailing = if (workspaces.isEmpty()) null else {
                 {
                     FieldMenuAnchor(
                         options = workspaces.map { TetherSelectOption(it, SafeText.line(it)) },
                         selectedValue = form.cwd,
                         onSelect = { set(form.copy(cwd = it.value)) },
-                        contentDescription = "Workspace suggestions",
+                        contentDescription = tr("Workspace suggestions"),
                         tag = ScheduleEditorTags.WorkspaceSuggestions,
                     )
                 }
@@ -459,71 +461,71 @@ private fun EditorFields(
     // `.schedule-form-grid`: three columns, one below 48rem.
     val agentFields = buildList<@Composable () -> Unit> {
         add {
-            Field("Agent") {
+            Field(tr("Agent")) {
                 FieldSelect(
                     options = entries.map { TetherSelectOption(it.key, SafeText.line(it.label ?: it.provider)) },
                     selectedValue = form.providerKey,
                     onSelect = { set(ScheduledRules.selectProvider(form, entries, it.value)) },
-                    tag = ScheduleEditorTags.Agent, label = "Agent", layout = layout,
+                    tag = ScheduleEditorTags.Agent, label = tr("Agent"), layout = layout,
                     // A key the list does not hold shows its first option, as a native select does.
                     fallbackLabel = entries.firstOrNull()?.let { SafeText.line(it.label ?: it.provider) }.orEmpty(),
                 )
             }
         }
         add {
-            Field("Model") {
+            Field(tr("Model")) {
                 FieldSelect(
-                    options = listOf(TetherSelectOption("", "Provider default")) +
+                    options = listOf(TetherSelectOption("", tr("Provider default"))) +
                         selectedEntry?.models.orEmpty().filter { it.legacy != true }.map { TetherSelectOption(it.value, SafeText.line(it.displayName)) },
                     selectedValue = form.model.orEmpty(),
                     onSelect = { set(form.copy(model = it.value.ifEmpty { null }, reasoningEffort = null)) },
-                    tag = ScheduleEditorTags.Model, label = "Model", layout = layout, fallbackLabel = "Provider default",
+                    tag = ScheduleEditorTags.Model, label = tr("Model"), layout = layout, fallbackLabel = tr("Provider default"),
                 )
             }
         }
         if (effortState == DraftForm.EffortState.None) add {
-            Field("Effort") { UnavailableField(DraftForm.EFFORT_NONE_HINT, ScheduleEditorTags.Effort, "Effort", layout) }
+            Field(tr("Effort")) { UnavailableField(DraftForm.EFFORT_NONE_HINT, ScheduleEditorTags.Effort, tr("Effort"), layout) }
         } else if (effortOptions.isNotEmpty()) add {
-            Field("Effort") {
+            Field(tr("Effort")) {
                 FieldSelect(
                     options = effortOptions.map { TetherSelectOption(it.value, SafeText.line(it.label)) },
                     selectedValue = form.reasoningEffort.orEmpty(),
                     onSelect = { set(form.copy(reasoningEffort = it.value.ifEmpty { null })) },
-                    tag = ScheduleEditorTags.Effort, label = "Effort", layout = layout, fallbackLabel = "Default",
+                    tag = ScheduleEditorTags.Effort, label = tr("Effort"), layout = layout, fallbackLabel = tr("Default"),
                 )
             }
         }
         if (ScheduledRules.hasModeField(form.provider)) add {
-            Field("Mode") {
+            Field(tr("Mode")) {
                 FieldSelect(
                     options = listOf(
-                        TetherSelectOption("", "Server default"),
-                        TetherSelectOption("default", "Manual approvals"),
-                        TetherSelectOption("acceptEdits", "Accept edits"),
-                        TetherSelectOption("plan", "Plan only"),
-                        TetherSelectOption("bypassPermissions", "Auto approve"),
+                        TetherSelectOption("", tr("Server default")),
+                        TetherSelectOption("default", tr("Manual approvals")),
+                        TetherSelectOption("acceptEdits", tr("Accept edits")),
+                        TetherSelectOption("plan", tr("Plan only")),
+                        TetherSelectOption("bypassPermissions", tr("Auto approve")),
                     ),
                     selectedValue = form.permissionMode.orEmpty(),
                     onSelect = { set(form.copy(permissionMode = it.value.ifEmpty { null })) },
-                    tag = ScheduleEditorTags.Mode, label = "Mode", layout = layout, fallbackLabel = "Server default",
+                    tag = ScheduleEditorTags.Mode, label = tr("Mode"), layout = layout, fallbackLabel = tr("Server default"),
                 )
             }
         }
         add {
             // ta-m73: "Server default" is the server's one rule — the server-wide tier, else
             // workspace-write for Claude (never a silent no-sandbox); Codex keeps its own default.
-            val hint = if (form.sandboxPolicy != null) null else if (form.provider == "claude") "Server tier, else workspace write" else "Server tier, else the provider's own"
-            Field("Sandbox", hint) {
+            val hint = if (form.sandboxPolicy != null) null else if (form.provider == "claude") tr("Server tier, else workspace write") else tr("Server tier, else the provider's own")
+            Field(tr("Sandbox"), hint) {
                 FieldSelect(
                     options = listOf(
-                        TetherSelectOption("", "Server default"),
-                        TetherSelectOption("read-only", "Read-only"),
-                        TetherSelectOption("workspace-write", "Workspace write"),
-                        TetherSelectOption("off", "Full access"),
+                        TetherSelectOption("", tr("Server default")),
+                        TetherSelectOption("read-only", tr("Read-only")),
+                        TetherSelectOption("workspace-write", tr("Workspace write")),
+                        TetherSelectOption("off", tr("Full access")),
                     ),
                     selectedValue = form.sandboxPolicy.orEmpty(),
                     onSelect = { set(form.copy(sandboxPolicy = it.value.ifEmpty { null })) },
-                    tag = ScheduleEditorTags.Sandbox, label = "Sandbox", layout = layout, fallbackLabel = "Server default",
+                    tag = ScheduleEditorTags.Sandbox, label = tr("Sandbox"), layout = layout, fallbackLabel = tr("Server default"),
                 )
             }
         }
@@ -532,36 +534,36 @@ private fun EditorFields(
 
     val cadenceFields = listOf<@Composable () -> Unit>(
         {
-            Field("Cadence") {
+            Field(tr("Cadence")) {
                 FieldSelect(
                     options = ScheduledRules.CADENCE_PRESETS.map { TetherSelectOption(it.value, it.label) } +
-                        TetherSelectOption(CadenceMode.Once.key, "Run once…") + TetherSelectOption(CadenceMode.Custom.key, "Custom cron…"),
+                        TetherSelectOption(CadenceMode.Once.key, tr("Run once…")) + TetherSelectOption(CadenceMode.Custom.key, tr("Custom cron…")),
                     selectedValue = if (editor.mode == CadenceMode.Preset) form.cron else editor.mode.key,
                     onSelect = {
                         val (next, mode, onceValue) = ScheduledRules.selectCadence(form, editor.onceValue, it.value, clock(), zone)
                         onChange(editor.copy(form = next, mode = mode, onceValue = onceValue))
                     },
-                    tag = ScheduleEditorTags.Cadence, label = "Cadence", layout = layout,
+                    tag = ScheduleEditorTags.Cadence, label = tr("Cadence"), layout = layout,
                     fallbackLabel = ScheduledRules.CADENCE_PRESETS.first().label,
                 )
             }
         },
         {
-            Field("Time zone", if (once) "Uses your device's zone" else null) {
-                FieldInput(form.timeZone, { set(form.copy(timeZone = it)) }, "Europe/Madrid", ScheduleEditorTags.TimeZone, "Time zone", layout, enabled = !once)
+            Field(tr("Time zone"), if (once) tr("Uses your device's zone") else null) {
+                FieldInput(form.timeZone, { set(form.copy(timeZone = it)) }, "Europe/Madrid", ScheduleEditorTags.TimeZone, tr("Time zone"), layout, enabled = !once)
             }
         },
         {
-            Field("Run limit", if (once) "Locked — runs once" else "Optional") {
+            Field(tr("Run limit"), if (once) tr("Locked — runs once") else tr("Optional")) {
                 FieldInput(
                     value = if (once) "1" else form.maxRuns?.toString().orEmpty(),
                     onValueChange = { text ->
                         val digits = text.filter { it in '0'..'9' }.take(RUN_LIMIT_DIGITS)
                         set(form.copy(maxRuns = digits.toIntOrNull()))
                     },
-                    placeholder = "Unlimited",
+                    placeholder = tr("Unlimited"),
                     tag = ScheduleEditorTags.RunLimit,
-                    label = "Run limit",
+                    label = tr("Run limit"),
                     layout = layout,
                     enabled = !once,
                     keyboardType = KeyboardType.Number,
@@ -572,13 +574,13 @@ private fun EditorFields(
     FormGrid(layout, cadenceFields)
 
     if (once) {
-        Field("Run at", "Runs once, then the schedule completes") {
+        Field(tr("Run at"), tr("Runs once, then the schedule completes")) {
             RunAtInput(editor.onceValue, layout) { value -> onChange(editor.copy(onceValue = value, form = ScheduledRules.pickOnce(form, value, zone))) }
         }
     }
     if (editor.mode == CadenceMode.Custom) {
-        Field("Cron expression", "minute hour day month weekday") {
-            FieldInput(form.cron, { set(form.copy(cron = it)) }, "0 9 * * 1-5", ScheduleEditorTags.Cron, "Cron expression", layout, mono = true)
+        Field(tr("Cron expression"), tr("minute hour day month weekday")) {
+            FieldInput(form.cron, { set(form.copy(cron = it)) }, "0 9 * * 1-5", ScheduleEditorTags.Cron, tr("Cron expression"), layout, mono = true)
         }
     }
     WorktreeCheckbox(form.useWorktree) { set(form.copy(useWorktree = !form.useWorktree)) }
@@ -597,19 +599,14 @@ private fun EditorFields(
             },
         ) {
             ConsentText(
-                consentSentence(
-                    "Its committed ", "tether.json", " on ", approval.baseRef,
-                    " declares setup that runs outside the agent's sandbox. Approving saves these exact commands with the schedule; a run whose setup " +
-                        "differs runs none. The files they run come from the branch as it is at each run. Teardown is not approved here: it is asked " +
-                        "for when a run's session is ended.",
-                ),
+                consentSentence(*ScheduledPhrases.setupConsent(approval.baseRef)),
             )
             if (approval.hiddenCharacters) HiddenCharactersWarning()
             if (approval.commands.isNotEmpty()) CommandList(ScheduleSetup.SETUP_LABEL, approval.commands, tagPrefix = "schedule-setup-command")
             approval.portScript?.takeIf { it.isNotEmpty() }?.let { CommandList(ScheduleSetup.PORT_SCRIPT_LABEL, listOf(it), tagPrefix = "schedule-port-script") }
             val sha = approval.portScriptSha256
             if (!approval.portScript.isNullOrEmpty() && !sha.isNullOrEmpty()) {
-                ConsentText(consentSentence("Port script contents (SHA-256): ", sha))
+                ConsentText(consentSentence(tr("Port script contents (SHA-256): "), sha))
             }
         }
     }
@@ -829,7 +826,7 @@ internal fun runAtDisplay(value: String): String {
     val m = Regex("^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$").matchEntire(value) ?: return value
     val (y, mo, d, h, mi) = m.destructured
     return runCatching {
-        LocalDateTime.of(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt()).format(DateTimeFormatter.ofPattern("MM/dd/yyyy, hh:mm a", Locale.US))
+        LocalDateTime.of(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt()).format(DateTimeFormatter.ofPattern("MM/dd/yyyy, hh:mm a", I18n.locale(Locale.US)))
     }.getOrDefault(value)
 }
 
@@ -859,7 +856,7 @@ private fun RunAtInput(value: String, layout: ScheduledLayout, onPick: (String) 
             .heightIn(min = 42.dp)
             .clickable(role = Role.Button, onClick = open)
             .semantics(mergeDescendants = true) {
-                contentDescription = "Run at"
+                contentDescription = tr("Run at")
                 stateDescription = runAtDisplay(value)
             }
             .testTag(ScheduleEditorTags.RunAt)
@@ -899,8 +896,8 @@ private fun WorktreeCheckbox(checked: Boolean, onToggle: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { if (checked) Icon(TetherIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp)) }
         Column(verticalArrangement = Arrangement.spacedBy(1.92.dp)) {
-            Text("Use an isolated worktree", color = t.ink, style = css(type.ui, 13f, 700))
-            Text("Run without changing the selected repository checkout.", color = t.faint, style = css(type.ui, 12f, 400, lineHeight = 1.5f))
+            Text(tr("Use an isolated worktree"), color = t.ink, style = css(type.ui, 13f, 700))
+            Text(tr("Run without changing the selected repository checkout."), color = t.faint, style = css(type.ui, 12f, 400, lineHeight = 1.5f))
         }
     }
 }

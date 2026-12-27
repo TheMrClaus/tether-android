@@ -14,6 +14,7 @@ import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.Utf8Stream
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.files.edit.FileEditorState
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -71,12 +72,12 @@ object FileViewerRules {
     fun kindWord(name: String, kind: ViewerKind): String {
         val ext = extension(name)
         return when {
-            ext == "svg" -> "SVG image"
-            ext == "html" || ext == "htm" -> "HTML source"
-            kind == ViewerKind.Image -> "Image"
-            kind == ViewerKind.Text -> "Text"
-            ext.isNotEmpty() -> "${ext.uppercase(Locale.ROOT)} file"
-            else -> "File"
+            ext == "svg" -> tr("SVG image")
+            ext == "html" || ext == "htm" -> tr("HTML source")
+            kind == ViewerKind.Image -> tr("Image")
+            kind == ViewerKind.Text -> tr("Text")
+            ext.isNotEmpty() -> tr("{ext} file", "ext" to ext.uppercase(Locale.ROOT))
+            else -> tr("File")
         }
     }
 
@@ -84,9 +85,9 @@ object FileViewerRules {
     fun lineLabel(req: FileViewerRequest): String? {
         val line = req.line ?: return null
         return when {
-            req.lineEnd != null && req.lineEnd != line -> "Lines $line–${req.lineEnd}"
-            req.col != null -> "Line $line, column ${req.col}"
-            else -> "Line $line"
+            req.lineEnd != null && req.lineEnd != line -> tr("Lines {line}–{end}", "line" to line, "end" to req.lineEnd)
+            req.col != null -> tr("Line {line}, column {column}", "line" to line, "column" to req.col)
+            else -> tr("Line {line}", "line" to line)
         }
     }
 
@@ -106,14 +107,14 @@ object FileViewerRules {
             is ViewerProbe.Image -> meta += " · ${FileFormat.size(probe.size)}"
             is ViewerProbe.Text -> meta += " · ${FileFormat.size(probe.size)}"
             is ViewerProbe.Other -> meta += " · ${FileFormat.size(probe.size)}"
-            is ViewerProbe.Binary -> meta = "File · ${FileFormat.size(probe.size)}"
+            is ViewerProbe.Binary -> meta = tr("File · {size}", "size" to FileFormat.size(probe.size))
             else -> Unit
         }
         if (probe is ViewerProbe.Binary) return meta
         if (probe is ViewerProbe.Empty) meta += " · 0 B"
         if (probe is ViewerProbe.Image && dims != null) meta += " · ${dims.first} × ${dims.second}"
         if (probe is ViewerProbe.Text) {
-            if (!probe.truncated) meta += " · ${lineCount(probe.text)} lines"
+            if (!probe.truncated) meta += " · ${FilesPhrases.metaLines(lineCount(probe.text))}"
             lineLabel(req)?.let { meta += " · $it" }
         }
         return meta
@@ -319,12 +320,12 @@ class FileViewerState(
             val p = probe
             val req = request
             if (p is ViewerProbe.Text && p.truncated) {
-                out += "Showing the first 1 MB of ${FileFormat.size(p.size)}. Download the file to see all of it." + if (canEdit) " Edit opens the whole file." else ""
+                out += FilesPhrases.truncated(FileFormat.size(p.size), canEdit)
             }
             if (p is ViewerProbe.Text && req?.line != null) {
                 val shownLines = FileViewerRules.lineCount(p.text)
-                if (p.truncated && req.line > shownLines) out += "Line ${req.line} is past the first 1 MB shown."
-                else if (!p.truncated && req.line > shownLines) out += "Line ${req.line} is past the end of this file ($shownLines lines)."
+                if (p.truncated && req.line > shownLines) out += tr("Line {line} is past the first 1 MB shown.", "line" to req.line)
+                else if (!p.truncated && req.line > shownLines) out += FilesPhrases.pastEnd(req.line, shownLines)
             }
             if (notice.isNotEmpty()) out += notice
             return out
@@ -391,6 +392,6 @@ class FileViewerState(
     }
 
     companion object {
-        const val NETWORK_TITLE = "Tether could not be reached"
+        val NETWORK_TITLE: String get() = tr("Tether could not be reached")
     }
 }

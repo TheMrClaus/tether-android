@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialogSurface
 import com.tether.app.ui.components.TetherKey
@@ -17,9 +18,9 @@ import com.tether.app.ui.theme.LocalTetherTokens
 
 /** The rows of the Upload chooser (ta-coik.67), the words a test and a screen reader find them by. */
 object UploadChooserCopy {
-    const val TITLE = "Upload files"
-    const val CHOOSE_FILES = "Choose files"
-    const val TAKE_PHOTO = "Take photo"
+    val TITLE: String get() = tr("Upload files")
+    val CHOOSE_FILES: String get() = tr("Choose files")
+    val TAKE_PHOTO: String get() = tr("Take photo")
 }
 
 /**
@@ -38,7 +39,7 @@ fun UploadChooserContent(
     TetherDialogSurface(
         modifier = modifier,
         title = UploadChooserCopy.TITLE,
-        footer = { TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel") },
+        footer = { TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel")) },
     ) {
         Column(Modifier.padding(top = t.css.spaceMd), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
             ChooserRow(TetherIcons.File, UploadChooserCopy.CHOOSE_FILES, onChooseFiles)

@@ -1,5 +1,6 @@
 package com.tether.app.ui.scheduled
 
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.OrNull
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.client.ScheduledAction
@@ -7,6 +8,8 @@ import com.tether.app.client.toDraftEntry
 import com.tether.app.protocol.ScheduledActionInput
 import com.tether.app.protocol.helpers.DraftForm
 import com.tether.app.protocol.helpers.DeepseekPeak
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsStr
 import kotlinx.serialization.json.JsonObject
@@ -73,13 +76,13 @@ object ScheduledRules {
     /** scheduled-actions-view.tsx:143 `emptyForm` cron. */
     const val DEFAULT_CRON = "0 9 * * 1-5"
 
-    val CADENCE_PRESETS: List<CadencePreset> = listOf(
-        CadencePreset("*/5 * * * *", "Every 5 minutes"),
-        CadencePreset("*/15 * * * *", "Every 15 minutes"),
-        CadencePreset("0 * * * *", "Hourly"),
-        CadencePreset("0 9 * * *", "Daily at 09:00"),
-        CadencePreset("0 9 * * 1-5", "Weekdays at 09:00"),
-    )
+    val CADENCE_PRESETS: List<CadencePreset> by perLanguage { listOf(
+        CadencePreset("*/5 * * * *", tr("Every 5 minutes")),
+        CadencePreset("*/15 * * * *", tr("Every 15 minutes")),
+        CadencePreset("0 * * * *", tr("Hourly")),
+        CadencePreset("0 9 * * *", tr("Daily at 09:00")),
+        CadencePreset("0 9 * * 1-5", tr("Weekdays at 09:00")),
+    ) }
 
     private val WHITESPACE = Regex("\\s+")
     private val DIGITS = Regex("^\\d+$")
@@ -184,8 +187,8 @@ object ScheduledRules {
     )
 
     /** lib/schedule-form.ts:188-198 `schedulePostureTag`: Pi never asks, so every Pi row says so from the provider alone. */
-    const val PI_POSTURE_WORD = "No approvals"
-    const val PI_POSTURE_TITLE = "Runs tools without asking: Pi has no approvals"
+    val PI_POSTURE_WORD: String get() = tr("No approvals")
+    val PI_POSTURE_TITLE: String get() = tr("Runs tools without asking: Pi has no approvals")
 
     /** lib/schedule-form.ts:39 `scheduleHasMode`: a Pi schedule has no Mode field. */
     fun hasModeField(provider: String): Boolean = provider != "pi"
@@ -226,7 +229,7 @@ object ScheduledRules {
      * min={1}>` inside the `<form>`): a value under 1 never submits. Disabled (Run once) it is not
      * checked. Chrome's words.
      */
-    const val RUN_LIMIT_MIN_MESSAGE = "Value must be greater than or equal to 1."
+    val RUN_LIMIT_MIN_MESSAGE: String get() = tr("Value must be greater than or equal to 1.")
 
     /** scheduled-actions-view.tsx:280-319 `submit` (after the browser's constraint check). */
     fun submit(
@@ -240,13 +243,13 @@ object ScheduledRules {
     ): SubmitResult {
         if (mode != CadenceMode.Once && form.maxRuns != null && form.maxRuns < 1) return SubmitResult.Error(RUN_LIMIT_MIN_MESSAGE)
         if (form.name.trim().isEmpty() || form.prompt.trim().isEmpty() || form.cwd.trim().isEmpty()) {
-            return SubmitResult.Error("Name, prompt, and workspace are required.")
+            return SubmitResult.Error(tr("Name, prompt, and workspace are required."))
         }
         if (mode == CadenceMode.Once) {
-            val picked = dateFromOnceInputValue(onceValue, zone) ?: return SubmitResult.Error("Pick a date and time to run once.")
-            if (picked <= now) return SubmitResult.Error("Pick a time in the future.")
+            val picked = dateFromOnceInputValue(onceValue, zone) ?: return SubmitResult.Error(tr("Pick a date and time to run once."))
+            if (picked <= now) return SubmitResult.Error(tr("Pick a time in the future."))
         }
-        if (fields(form.cron).size != 5) return SubmitResult.Error("Cron cadence must contain five fields.")
+        if (fields(form.cron).size != 5) return SubmitResult.Error(tr("Cron cadence must contain five fields."))
         return SubmitResult.Ok(
             ScheduledActionInput(
                 name = form.name.trim(),
@@ -280,17 +283,22 @@ object ScheduledRules {
     /** `Intl.RelativeTimeFormat("en", { numeric: "auto" })` for the three units the view uses. */
     internal fun relative(value: Long, unit: String): String {
         when (unit) {
-            "minute" -> if (value == 0L) return "this minute"
-            "hour" -> if (value == 0L) return "this hour"
+            "minute" -> if (value == 0L) return tr("this minute")
+            "hour" -> if (value == 0L) return tr("this hour")
             "day" -> when (value) {
-                0L -> return "today"
-                1L -> return "tomorrow"
-                -1L -> return "yesterday"
+                0L -> return tr("today")
+                1L -> return tr("tomorrow")
+                -1L -> return tr("yesterday")
             }
         }
         val n = abs(value)
-        val word = if (n == 1L) unit else "${unit}s"
-        return if (value > 0) "in $n $word" else "$n $word ago"
+        val plural = n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val ahead = value > 0
+        return when (unit) {
+            "minute" -> if (ahead) trn(plural, "in {n} minute", "in {n} minutes", "n" to n) else trn(plural, "{n} minute ago", "{n} minutes ago", "n" to n)
+            "hour" -> if (ahead) trn(plural, "in {n} hour", "in {n} hours", "n" to n) else trn(plural, "{n} hour ago", "{n} hours ago", "n" to n)
+            else -> if (ahead) trn(plural, "in {n} day", "in {n} days", "n" to n) else trn(plural, "{n} day ago", "{n} days ago", "n" to n)
+        }
     }
 
     /**
@@ -305,7 +313,7 @@ object ScheduledRules {
 
     /** scheduled-actions-view.tsx:149-158. */
     fun timeLabel(timestamp: Long?, now: Long, zone: ZoneId, locale: Locale = Locale.getDefault()): String {
-        if (timestamp == null || timestamp == 0L) return "Not yet"
+        if (timestamp == null || timestamp == 0L) return tr("Not yet")
         val delta = (timestamp - now).toDouble()
         val absDelta = abs(delta)
         if (absDelta < 90 * 60_000) return relative(jsRound(delta / 60_000), "minute")
@@ -317,7 +325,7 @@ object ScheduledRules {
     /** scheduled-actions-view.tsx:166-171. */
     fun cadenceLabel(schedule: ScheduledAction, zone: ZoneId, locale: Locale = Locale.getDefault()): String {
         if (isOneOffSchedule(schedule.cron, schedule.maxRuns)) {
-            return if (schedule.nextRunAt != null && schedule.nextRunAt != 0L) "Once · ${exactTime(schedule.nextRunAt, zone, locale)}" else "Runs once"
+            return if (schedule.nextRunAt != null && schedule.nextRunAt != 0L) tr("Once · {time}", "time" to exactTime(schedule.nextRunAt, zone, locale)) else tr("Runs once")
         }
         return CADENCE_PRESETS.firstOrNull { it.value == schedule.cron }?.label ?: schedule.cron
     }
@@ -327,24 +335,24 @@ object ScheduledRules {
      * server kept (it appends), while the row's status and error read the newest.
      */
     fun runSummary(schedule: ScheduledAction, now: Long, zone: ZoneId, locale: Locale = Locale.getDefault()): String {
-        val run = schedule.runs.firstOrNull() ?: return "Never run"
-        if (run.status == "running") return "Running now"
-        if (run.status == "failed") return "Last run failed · ${timeLabel(run.endedAt, now, zone, locale)}"
-        return "Last ran ${timeLabel(run.endedAt, now, zone, locale)}"
+        val run = schedule.runs.firstOrNull() ?: return tr("Never run")
+        if (run.status == "running") return tr("Running now")
+        if (run.status == "failed") return tr("Last run failed · {timeLabel}", "timeLabel" to timeLabel(run.endedAt, now, zone, locale))
+        return tr("Last ran {timeLabel}", "timeLabel" to timeLabel(run.endedAt, now, zone, locale))
     }
 
     /** scheduled-actions-view.tsx:403: the next column's caption. */
     fun nextCaption(schedule: ScheduledAction): String = when (schedule.status) {
-        "active" -> "Next run"
-        "completed" -> "Runs"
-        else -> "Paused"
+        "active" -> tr("Next run")
+        "completed" -> tr("Runs")
+        else -> tr("Paused")
     }
 
     /** scheduled-actions-view.tsx:405: the next column's figure. */
     fun nextValue(schedule: ScheduledAction, now: Long, zone: ZoneId, locale: Locale = Locale.getDefault()): String = when (schedule.status) {
         "active" -> timeLabel(schedule.nextRunAt, now, zone, locale)
-        "completed" -> "${schedule.runs.count { !it.manual }} completed"
-        else -> "No run queued"
+        "completed" -> ScheduledPhrases.completed(schedule.runs.count { !it.manual })
+        else -> tr("No run queued")
     }
 
     /** scheduled-actions-view.tsx:387-389: the pill's word ("Running" while the newest run runs, else the status). */
@@ -362,6 +370,6 @@ object ScheduledRules {
         return (DeepseekPeak.deepSeekPeakAtDate(next.toDouble())?.get("isPeak") as? JsBool)?.value == true
     }
 
-    const val DEEPSEEK_HINT = "Next run is in DeepSeek peak hours · 2× rate"
-    const val DEEPSEEK_HINT_TITLE = "DeepSeek bills 2× off-peak during 01:00–04:00 and 06:00–10:00 UTC, Monday–Friday, except Chinese public holidays."
+    val DEEPSEEK_HINT: String get() = tr("Next run is in DeepSeek peak hours · 2× rate")
+    val DEEPSEEK_HINT_TITLE: String get() = tr("DeepSeek bills 2× off-peak during 01:00–04:00 and 06:00–10:00 UTC, Monday–Friday, except Chinese public holidays.")
 }

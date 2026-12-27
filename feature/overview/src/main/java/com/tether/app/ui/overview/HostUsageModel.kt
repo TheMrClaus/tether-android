@@ -5,6 +5,8 @@ import com.tether.app.client.HostReading
 import com.tether.app.client.LabelText
 import com.tether.app.client.OverviewMetricsResult
 import com.tether.app.client.OverviewUsage
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.FreshnessCopy
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -82,24 +84,24 @@ object HostUsageModel {
  * through the label rule here; the reasons are looked up, never drawn.
  */
 object HostUsagePresentation {
-    const val TITLE = "Host & usage"
-    const val MEASURING = "Measuring…"
-    const val UNAVAILABLE = "Unavailable"
-    const val THIS_NODE = "This node"
-    const val TOKENS_TODAY = "Tokens today"
-    const val BLOCKED = "Blocked by a sign-in page"
-    const val BLOCKED_DETAIL = "A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/overview/ for paired devices."
+    val TITLE: String get() = tr("Host & usage")
+    val MEASURING: String get() = tr("Measuring…")
+    val UNAVAILABLE: String get() = tr("Unavailable")
+    val THIS_NODE: String get() = tr("This node")
+    val TOKENS_TODAY: String get() = tr("Tokens today")
+    val BLOCKED: String get() = tr("Blocked by a sign-in page")
+    val BLOCKED_DETAIL: String get() = tr("A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/overview/ for paired devices.")
 
     /** overview-host.tsx UNAVAILABLE_TEXT. */
-    val UNAVAILABLE_TEXT: Map<String, String> = mapOf(
+    val UNAVAILABLE_TEXT: Map<String, String> by perLanguage { mapOf(
         "warming_up" to MEASURING,
         "no_interval" to MEASURING,
         "not_sampled" to MEASURING,
-        "unsupported" to "Not available here",
-        "read_failed" to "Could not read",
-        "no_state_dir" to "No state volume",
-        "timeout" to "Timed out",
-    )
+        "unsupported" to tr("Not available here"),
+        "read_failed" to tr("Could not read"),
+        "no_state_dir" to tr("No state volume"),
+        "timeout" to tr("Timed out"),
+    ) }
 
     enum class Tone { None, Normal, Warning, Danger }
 
@@ -169,7 +171,7 @@ object HostUsagePresentation {
             Meter(MeterKind.Cpu, "CPU", cpu?.percent, cpu?.let { "${jsRound(it.percent)}%" }.orEmpty(), if (cpu != null) null else reason(data?.cpu)),
             Meter(
                 MeterKind.Memory,
-                "Memory",
+                tr("Memory"),
                 memory?.let { it.usedBytes / it.totalBytes * 100 },
                 memory?.let { "${gigabytes(it.usedBytes)} / ${gigabytes(it.totalBytes)} GB" }.orEmpty(),
                 if (memory != null) null else reason(data?.memory),
@@ -178,7 +180,7 @@ object HostUsagePresentation {
             ),
             Meter(
                 MeterKind.Disk,
-                "Disk",
+                tr("Disk"),
                 disk?.let { it.usedBytes / it.totalBytes * 100 },
                 disk?.let { "${jsRound(it.usedBytes / it.totalBytes * 100)}%" }.orEmpty(),
                 if (disk != null) null else reason(data?.disk),
@@ -188,14 +190,14 @@ object HostUsagePresentation {
         val blocked = host.fault is MetricsFault.Blocked || usage.fault is MetricsFault.Blocked
         val notice = when {
             blocked -> Notice(blocked = true, text = BLOCKED, detail = BLOCKED_DETAIL)
-            host.fault != null && data == null -> Notice(blocked = false, text = "Host readings unavailable: ${faultText(host.fault)}")
+            host.fault != null && data == null -> Notice(blocked = false, text = tr("Host readings unavailable: {fault}", "fault" to faultText(host.fault)))
             else -> null
         }
 
         val freshness = if (!stale) null else {
             val age = staleAge(FreshnessCopy.age(host.at, now))
-            val words = if (connected) "Stale" else "Offline"
-            Freshness(offline = !connected, label = age?.let { "$words · updated $it" } ?: words)
+            val words = if (connected) tr("Stale") else tr("Offline")
+            Freshness(offline = !connected, label = age?.let { tr("{words} · updated {age}", "words" to words, "age" to it) } ?: words)
         }
 
         val summary = usage.data
@@ -203,7 +205,7 @@ object HostUsagePresentation {
         val tokensValue = when {
             usage.fault != null && summary == null -> UNAVAILABLE
             summary == null -> "…"
-            today == null -> "Not reported"
+            today == null -> tr("Not reported")
             else -> tokens(today)
         }
         return Tile(
@@ -212,7 +214,7 @@ object HostUsagePresentation {
             notice = notice,
             busy = data == null && host.fault == null,
             meters = meters,
-            diskNote = disk?.let { "Disk: state volume, ${gigabytes(it.availableBytes)} GB free" },
+            diskNote = disk?.let { tr("Disk: state volume, {gigabytes} GB free", "gigabytes" to gigabytes(it.availableBytes)) },
             tokensLabel = summary?.label?.let { LabelText.title(it, LabelText.MAX_LABEL) }?.takeIf { it.isNotEmpty() } ?: TOKENS_TODAY,
             tokensValue = tokensValue,
             usageNote = usageNote(summary, usage.at, now),
@@ -221,23 +223,23 @@ object HostUsagePresentation {
 
     /** overview-host.tsx's usage footnote: "UTC day · partial: … · not reported: … · just now". */
     fun usageNote(summary: OverviewUsage?, at: Long?, now: Long): String = buildString {
-        append("UTC day")
+        append(tr("UTC day"))
         val coverage = summary?.coverage.orEmpty()
         fun names(status: String) = coverage.filter { it.status == status }.map { LabelText.title(it.provider, LabelText.MAX_LABEL) }
-        names("partial").takeIf { it.isNotEmpty() }?.let { append(" · partial: ").append(it.joinToString(", ")) }
-        names("not_reported").takeIf { it.isNotEmpty() }?.let { append(" · not reported: ").append(it.joinToString(", ")) }
+        names("partial").takeIf { it.isNotEmpty() }?.let { append(tr(" · partial: ")).append(it.joinToString(", ")) }
+        names("not_reported").takeIf { it.isNotEmpty() }?.let { append(tr(" · not reported: ")).append(it.joinToString(", ")) }
         if (at != null && at != 0L) append(" · ").append(OverviewFormat.ago(at, now))
     }
 
     /** What a failed fetch says (overview-host.tsx: "Signed out" for a 401, else `HTTP <status>`). */
     fun faultText(fault: MetricsFault): String = when (fault) {
-        MetricsFault.SignedOut -> "Signed out"
+        MetricsFault.SignedOut -> tr("Signed out")
         MetricsFault.Forbidden -> "HTTP 403"
-        MetricsFault.LocalNetworkBlocked -> "Local network access is blocked"
+        MetricsFault.LocalNetworkBlocked -> tr("Local network access is blocked")
         is MetricsFault.Blocked -> BLOCKED
         is MetricsFault.Unavailable -> when (fault.code) {
             null -> UNAVAILABLE
-            in 200..299 -> "Unreadable answer"
+            in 200..299 -> tr("Unreadable answer")
             else -> "HTTP ${fault.code}"
         }
     }
