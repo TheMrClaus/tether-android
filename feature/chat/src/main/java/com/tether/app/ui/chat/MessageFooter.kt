@@ -62,7 +62,7 @@ internal const val MESSAGE_COPY_TAG = "message-copy"
 internal const val MESSAGE_COPY_CHIP_TAG = "message-copy-chip"
 internal const val MESSAGE_TIME_TAG = "message-time"
 internal val MESSAGE_COPY_DESCRIPTION: String get() = tr("Copy message")
-internal const val MESSAGE_COPIED = "Copied"
+internal val MESSAGE_COPIED: String get() = tr("Copied")
 internal val MESSAGE_COPY_FAILED: String get() = tr("Copy failed")
 internal const val MESSAGE_COPIED_MS = 1500L
 internal const val MESSAGE_COPY_FAILED_MS = 2000L
@@ -156,8 +156,8 @@ private fun MessageActionKey(icon: androidx.compose.ui.graphics.vector.ImageVect
                     .testTag(tag)
                     .semantics {
                         contentDescription = description
-                        if (active) stateDescription = "Replying"
-                        if (busy) stateDescription = "Forking"
+                        if (active) stateDescription = tr("Replying")
+                        if (busy) stateDescription = tr("Forking")
                     },
                 contentAlignment = Alignment.Center,
             ) {
