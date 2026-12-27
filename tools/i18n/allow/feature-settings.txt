@@ -178,7 +178,6 @@
 "Confirm new password"
 "Confirm removal"
 "Confirm remove"
-"Confirm remove $title"
 "Confirm sign out"
 "Connect accounts"
 "Connect and manage the provider accounts Tether uses, then review their limits and balances."

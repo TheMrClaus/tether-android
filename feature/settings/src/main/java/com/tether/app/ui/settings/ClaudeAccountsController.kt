@@ -100,7 +100,11 @@ object ClaudeAccountsCopy {
     val CONFIRM_REMOVE: String get() = tr("Confirm remove")
     const val REMOVE_ARM_MS = 4_000L
     /** r2 (security P4-4): the armed key names the profile id when the card shows it (look-alike titles). */
-    fun confirmRemoveLabel(title: String, idLine: String?) = "Confirm remove $title" + (idLine?.let { ", profile ${LabelText.visibleValue(it)}" } ?: "")
+    fun confirmRemoveLabel(title: String, idLine: String?) = if (idLine == null) {
+        tr("Confirm remove {title}", "title" to title)
+    } else {
+        tr("Confirm remove {title}, profile {id}", "title" to title, "id" to LabelText.visibleValue(idLine))
+    }
 
     fun removed(title: String) = tr("Removed {title}.", "title" to title)
     fun removedKeptLogin(title: String) = tr("Removed {title}, but its stored login was not deleted: Tether deletes only the logins it keeps itself.", "title" to title)
@@ -119,8 +123,6 @@ object ClaudeAccountsCopy {
     val ALIAS_HIDE: String get() = tr("Hide")
     val ALIAS_LOADING: String get() = tr("Loading alias…")
     val ALIAS_FAILED: String get() = tr("Could not load the alias for this account.")
-    val ALIAS_SNIPPET_LEAD: String get() = tr("Add this once to your ")
-    val ALIAS_SNIPPET_MID: String get() = tr(" to keep aliases in sync automatically: ")
     val COPY: String get() = tr("Copy")
     val COPIED: String get() = tr("Copied")
     /** `window.setTimeout(…, 1500)` in `copyAlias`. */

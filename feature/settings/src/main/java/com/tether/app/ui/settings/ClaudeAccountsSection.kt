@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.appendSafe
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
@@ -980,12 +981,7 @@ private fun AliasRows(card: ClaudeAccountsPresentation.Card, c: ClaudeAccountsCo
                 val code = SpanStyle(fontFamily = type.mono)
                 val text = remember(alias.sourceSnippet, t, type) {
                     AnnotatedString.Builder().apply {
-                        append(ClaudeAccountsCopy.ALIAS_SNIPPET_LEAD)
-                        withStyle(code) { append(".bashrc") }
-                        append("/")
-                        withStyle(code) { append(".zshrc") }
-                        append(ClaudeAccountsCopy.ALIAS_SNIPPET_MID)
-                        withStyle(code) { appendStyled(SafeText.encode(alias.sourceSnippet, SafeText.Rule.Line), tokenStyle(t)) }
+                        appendAliasSnippetLead(code) { withStyle(code) { appendStyled(SafeText.encode(alias.sourceSnippet, SafeText.Rule.Line), tokenStyle(t)) } }
                     }.toAnnotatedString()
                 }
                 CardLine {
@@ -1371,4 +1367,14 @@ private fun SyncRows(sync: ClaudeAccountsPresentation.SyncView, c: ClaudeAccount
         )
         c.syncLine?.let { NoteLine(it, ClaudeAccountsTags.SyncLine) }
     }
+}
+
+/** The source-snippet line: the two shell files in [code], then what [snippet] draws. */
+internal fun AnnotatedString.Builder.appendAliasSnippetLead(code: SpanStyle, snippet: AnnotatedString.Builder.() -> Unit) {
+    appendSlots(
+        tr("Add this once to your {bashrc}/{zshrc} to keep aliases in sync automatically: {snippet}"),
+        "bashrc" to { withStyle(code) { append(".bashrc") } },
+        "zshrc" to { withStyle(code) { append(".zshrc") } },
+        "snippet" to snippet,
+    )
 }

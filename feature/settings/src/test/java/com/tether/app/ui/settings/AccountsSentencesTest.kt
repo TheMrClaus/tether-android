@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import com.tether.app.client.ClaudeSyncResult
 import com.tether.app.client.GitHubConnectionStatus
@@ -33,6 +34,13 @@ class AccountsSentencesTest {
         }
         assertEquals("Last sync failed: EACCES", of(5L, "error", 0, "EACCES"))
         assertEquals("Last sync failed: unknown error", of(5L, "error", 0))
+    }
+
+    @Test fun aliasSnippetAndArmedRemove() {
+        val line = AnnotatedString.Builder().apply { appendAliasSnippetLead(SpanStyle()) { append("source x") } }.toAnnotatedString().text
+        assertEquals("Add this once to your .bashrc/.zshrc to keep aliases in sync automatically: source x", line)
+        assertEquals("Confirm remove Work", ClaudeAccountsCopy.confirmRemoveLabel("Work", null))
+        assertEquals("Confirm remove Work, profile a1", ClaudeAccountsCopy.confirmRemoveLabel("Work", "a1"))
     }
 
     @Test fun gitHubTokenCaption() {
