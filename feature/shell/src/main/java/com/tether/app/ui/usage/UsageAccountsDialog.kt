@@ -80,6 +80,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -226,7 +227,7 @@ private fun Header(narrow: Boolean, state: UsageAccountsState) {
             )
             RefreshUsageKey(state)
             val look = rememberIconLook(t.ink, t.radiusSm, enabled = !state.loading)
-            ChromeIconKey(state::close, TetherIcons.X, "Close", look, 44.dp, 44.dp, 19.dp, modifier = Modifier.testTag(AccountsTags.Close))
+            ChromeIconKey(state::close, TetherIcons.X, tr("Close"), look, 44.dp, 44.dp, 19.dp, modifier = Modifier.testTag(AccountsTags.Close))
         }
         TetherSeam()
     }
@@ -285,7 +286,7 @@ private fun RefreshUsageKey(state: UsageAccountsState, target: Dp = 44.dp) {
         ChromeIconKey(
             { state.refresh("all") },
             TetherIcons.RefreshCw,
-            "Refresh usage",
+            tr("Refresh usage"),
             look,
             target,
             target,
@@ -330,9 +331,9 @@ private fun Body(
         if (state.error.isNotEmpty()) {
             val text = buildString {
                 append(state.error)
-                if (state.retrying) append(" Retrying automatically…")
-                if (!state.retrying && data != null) append(" Auto-retry gave up — use the refresh button above to try again.")
-                if (data != null) append(" Showing the last reading from ${UsageFormat.longClock(data.generatedAt, env)}.")
+                if (state.retrying) append(tr(" Retrying automatically…"))
+                if (!state.retrying && data != null) append(tr(" Auto-retry gave up — use the refresh button above to try again."))
+                if (data != null) append(tr(" Showing the last reading from {time}.", "time" to UsageFormat.longClock(data.generatedAt, env)))
             }
             EmptyNote(text, Modifier.testTag(AccountsTags.Error).semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -375,9 +376,9 @@ private fun Body(
                 SelectedUsageUnavailable(state)
             }
             if (claude.isNotEmpty() && shows("claude") && showTitles && active == null) {
-                SectionTitle("Claude accounts", embedded = embedded)
+                SectionTitle(tr("Claude accounts"), embedded = embedded)
             } else if (!embedded && claude.isNotEmpty() && shows("claude") && showTitles) {
-                SectionTitle("Claude accounts")
+                SectionTitle(tr("Claude accounts"))
             }
             if (claude.isNotEmpty() && shows("claude")) Grid(columns) {
                 claude.map { entry ->
@@ -385,7 +386,7 @@ private fun Body(
                         AccountCard(
                             entry = entry,
                             generatedAt = data.generatedAt,
-                            fallback = "No plan usage available for this account yet.",
+                            fallback = tr("No plan usage available for this account yet."),
                             onRefresh = { state.refresh(entry.id) },
                             refreshing = state.refreshingId == entry.id,
                             onUseGrant = { grant, summary ->
@@ -454,16 +455,16 @@ private fun Body(
                 Icon(TetherIcons.ShieldAlert, contentDescription = null, tint = t.faint, modifier = Modifier.padding(top = 2.4.dp).size(12.dp))
                 Text(
                     buildString {
-                        append("Claude readings are account-wide. Codex is read over a short-lived connection when no session is open — nothing here waits on a running session.")
-                        if (data.deepseek != null) append(" DeepSeek shows your API account balance.")
-                        if (data.generatedAt > 0) append(" Refreshed ${UsageFormat.longClock(data.generatedAt, env)}.")
+                        append(tr("Claude readings are account-wide. Codex is read over a short-lived connection when no session is open — nothing here waits on a running session."))
+                        if (data.deepseek != null) append(tr(" DeepSeek shows your API account balance."))
+                        if (data.generatedAt > 0) append(tr(" Refreshed {time}.", "time" to UsageFormat.longClock(data.generatedAt, env)))
                     },
                     color = t.faint,
                     style = cssText(type.ui, 0.75f, 400, lineHeight = 1.6f),
                 )
             }
         }
-        if (data == null && state.error.isEmpty()) EmptyNote("Loading usage…", Modifier.testTag(AccountsTags.Loading))
+        if (data == null && state.error.isEmpty()) EmptyNote(tr("Loading usage…"), Modifier.testTag(AccountsTags.Loading))
     }
 }
 
@@ -487,7 +488,7 @@ private fun SubtitleRefreshRow(state: UsageAccountsState, showRefresh: Boolean =
         if (showRefresh) TetherKey(
             onClick = { state.refresh("all") },
             classes = KeyClasses.ButtonSecondary,
-            label = if (state.loading) "Refreshing…" else "Refresh",
+            label = if (state.loading) tr("Refreshing…") else tr("Refresh"),
             icon = TetherIcons.RefreshCw,
             iconSize = 14.dp,
             enabled = !state.loading,
@@ -517,7 +518,7 @@ private fun BarRefreshKey(state: UsageAccountsState) {
 private fun EngineChips(counts: List<Pair<String, Int>>, selected: String, onSelect: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val all = listOf(Triple("all", "All", counts.sumOf { it.second })) + counts.map { (k, n) -> Triple(k, UsageAccountsModel.engineLabel(k), n) }
+    val all = listOf(Triple("all", tr("All"), counts.sumOf { it.second })) + counts.map { (k, n) -> Triple(k, UsageAccountsModel.engineLabel(k), n) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().semantics { paneTitle = tr("Filter by engine") }.testTag(AccountsTags.Chips),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -673,7 +674,7 @@ private fun AccountCard(
             if (onRefresh != null) {
                 val look = rememberIconLook(t.ink, t.radiusSm, enabled = !refreshing)
                 SpinningKey(spinning = refreshing) { angle ->
-                    ChromeIconKey(onRefresh, TetherIcons.RefreshCw, "Update $label", look, 44.dp, 44.dp, 13.dp, enabled = !refreshing, modifier = Modifier.testTag(AccountsTags.update(entry.id)).rotate(angle))
+                    ChromeIconKey(onRefresh, TetherIcons.RefreshCw, tr("Update {name}", "name" to label), look, 44.dp, 44.dp, 13.dp, enabled = !refreshing, modifier = Modifier.testTag(AccountsTags.update(entry.id)).rotate(angle))
                 }
             }
         }
@@ -718,7 +719,7 @@ private fun AntigravityCard(entry: AntigravityUsage, generatedAt: Double, onRefr
             }
             val look = rememberIconLook(t.ink, t.radiusSm, enabled = !refreshing)
             SpinningKey(spinning = refreshing) { angle ->
-                ChromeIconKey(onRefresh, TetherIcons.RefreshCw, "Update $label", look, 44.dp, 44.dp, 13.dp, enabled = !refreshing, modifier = Modifier.testTag(AccountsTags.update(key)).rotate(angle))
+                ChromeIconKey(onRefresh, TetherIcons.RefreshCw, tr("Update {name}", "name" to label), look, 44.dp, 44.dp, 13.dp, enabled = !refreshing, modifier = Modifier.testTag(AccountsTags.update(key)).rotate(angle))
             }
         }
         UsageAccountsModel.antigravityMessage(entry)?.let { Note(it, t.faint) }
@@ -732,10 +733,10 @@ private fun AntigravityCard(entry: AntigravityUsage, generatedAt: Double, onRefr
                     modifier = Modifier.semantics { heading() },
                 )
                 rows.forEach { (rowLabel, window) -> WindowRow(rowLabel, window, env) }
-                if (rows.isEmpty()) Note("No limits reported for this group.", t.faint)
+                if (rows.isEmpty()) Note(tr("No limits reported for this group."), t.faint)
             }
         }
-        if (entry.source == "live" && groups.isEmpty()) Note("No rate-limit data reported yet.", t.faint)
+        if (entry.source == "live" && groups.isEmpty()) Note(tr("No rate-limit data reported yet."), t.faint)
         UsageAccountsModel.antigravityCredits(entry)?.let { Note(it, t.faint) }
         UsageAccountsModel.antigravityThrottled(entry, generatedAt)?.let { Note(it, t.warning) }
         UsageAccountsModel.antigravityAge(entry, generatedAt, env)?.let { Note(it, t.faint) }
@@ -845,7 +846,7 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
     if (grants.isEmpty()) {
         Column(frame, verticalArrangement = Arrangement.spacedBy(5.6.dp)) {
             val eligible = summaryJs["eligible"] == JsBool.TRUE
-            Note("Limit resets: none${if (!eligible) " — ${ClaudeResetGrantsView.ineligibleReasonLabel(summaryJs["ineligibleReason"])}" else ""}.", t.faint)
+            Note(noGrantsLine(if (eligible) null else ClaudeResetGrantsView.ineligibleReasonLabel(summaryJs["ineligibleReason"])), t.faint)
             note?.let { Note(it, t.warning) }
         }
         return
@@ -855,7 +856,7 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
         val available = views.count { it.second.tone == "available" }
         // `.grantsTitle`: "LIMIT RESETS · 2 GRANTS AVAILABLE" (mono, tracked, uppercase) over one compact row per grant.
         Text(
-            ("Limit resets" + if (available > 0) " · $available ${if (available == 1) "grant" else "grants"} available" else "").uppercase(),
+            grantsTitle(available).uppercase(),
             color = t.muted,
             style = cssText(type.mono, 0.6875f, 400, trackingEm = 0.06f),
             modifier = Modifier.semantics { heading() },
@@ -882,7 +883,7 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
                             Text(
                                 buildAnnotatedString {
                                     append(headline)
-                                    if (next && tone == "available") append(" · next the CLI would use")
+                                    if (next && tone == "available") append(tr(" · next the CLI would use"))
                                 },
                                 color = t.muted,
                                 style = cssText(type.ui, 0.6875f, 400, lineHeight = 1.4f).tabularNums(),
@@ -914,7 +915,7 @@ private fun BankedResets(credits: CodexResetCredits, onUse: () -> Unit) {
     CardFrame(AccountsTags.BankedResets) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(tr("Banked resets"), color = t.white, style = cssText(type.ui, 0.9375f, 650), modifier = Modifier.semantics { heading() })
-            Text("${UsageFormat.js(credits.availableCount)} available", color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f))
+            Text(availableCredits(credits.availableCount), color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f))
         }
         val list = credits.credits.orEmpty()
         if (list.isNotEmpty()) {
@@ -939,7 +940,7 @@ private fun deepSeekCards(entry: DeepSeekUsage, generatedAt: Double): List<@Comp
                 when {
                     entry.reason == "no_key" -> EmptyLine(UsageAccountsModel.DEEPSEEK_NO_KEY)
                     entry.unavailable.isNotEmpty() -> UnavailableLines(entry.unavailable)
-                    else -> EmptyLine("Could not read balance: ${entry.error?.takeIf { it.isNotEmpty() } ?: "unknown error"}.")
+                    else -> EmptyLine(balanceErrorLine(entry.error))
                 }
             }
         })
@@ -975,7 +976,7 @@ private fun EmptyLine(text: String) {
 @Composable
 private fun UnavailableLines(unavailable: List<DeepSeekUnavailable>) {
     unavailable.forEach { u ->
-        EmptyLine("Could not read the balance for ${UsageAccountsModel.deepSeekSources(u.sources)} (key ${u.fingerprint}): ${u.error}.")
+        EmptyLine(tr("Could not read the balance for {sources} (key {key}): {error}.", "sources" to UsageAccountsModel.deepSeekSources(u.sources), "key" to u.fingerprint, "error" to u.error))
     }
 }
 
@@ -990,7 +991,7 @@ private fun DeepSeekAccountCard(account: DeepSeekAccount, generatedAt: Double, s
             CardTitle("DeepSeek")
             if (showFingerprint) Text(tr("Key {joinToString}", "joinToString" to account.fingerprints.joinToString(" · ")), color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f))
             Text(
-                if (account.isAvailable) "Active" else tr("Insufficient balance"),
+                if (account.isAvailable) tr("Active") else tr("Insufficient balance"),
                 color = if (account.isAvailable) t.faint else t.warning,
                 style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f),
             )
@@ -1016,21 +1017,30 @@ private fun DeepSeekAccountCard(account: DeepSeekAccount, generatedAt: Double, s
                 }
             }
         } else {
-            Note("No balance information returned.", t.faint)
+            Note(tr("No balance information returned."), t.faint)
         }
         Note(
             buildString {
-                append("Reported by ${UsageAccountsModel.deepSeekSources(account.sources)}.")
+                append(tr("Reported by {sources}.", "sources" to UsageAccountsModel.deepSeekSources(account.sources)))
                 if (account.identity == "reading") {
                     append(
                         if (account.weakEvidence) tr(" Different keys with an identical zero balance — grouped, but that is weak evidence of one account.")
                         else tr(" Different keys with an identical balance — presumed one account, not proven."),
                     )
                 }
-                if (account.stale) append(" Showing last reading — current fetch failed.")
-                account.at?.takeIf { it > 0 }?.let { append(" As of ${UsageAccountsModel.lastReadingAge(it, generatedAt, env)}.") }
+                if (account.stale) append(tr(" Showing last reading — current fetch failed."))
+                account.at?.takeIf { it > 0 }?.let { append(tr(" As of {age}.", "age" to UsageAccountsModel.lastReadingAge(it, generatedAt, env))) }
             },
             t.faint,
         )
     }
 }
+
+internal fun noGrantsLine(ineligible: String?): String =
+    if (ineligible == null) tr("Limit resets: none.") else tr("Limit resets: none — {reason}.", "reason" to ineligible)
+
+internal fun grantsTitle(available: Int): String =
+    if (available > 0) trn(available, "Limit resets · {n} grant available", "Limit resets · {n} grants available") else tr("Limit resets")
+
+internal fun balanceErrorLine(error: String?): String =
+    if (error.isNullOrEmpty()) tr("Could not read balance: unknown error.") else tr("Could not read balance: {error}.", "error" to error)

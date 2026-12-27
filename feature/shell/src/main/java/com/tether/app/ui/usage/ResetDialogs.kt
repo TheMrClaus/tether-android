@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +53,7 @@ import com.tether.app.client.UsageFailure
 import com.tether.app.client.UsageSource
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -102,6 +104,40 @@ data class CodexResetRequest(
     /** Called once on a settled answer (any 2xx), never on a failure. */
     val onDone: () -> Unit = {},
 )
+
+/** Where [appendAround] puts its styled value; no translation or server label holds it. */
+private const val SLOT = "\u0000"
+
+/** [sentence] with its [SLOT] replaced by [value] in [style], wherever the language put it. */
+private fun AnnotatedString.Builder.appendAround(sentence: String, value: String, style: SpanStyle) {
+    val at = sentence.indexOf(SLOT)
+    if (at < 0) {
+        append(sentence)
+        return
+    }
+    append(sentence.substring(0, at))
+    withStyle(style) { append(value) }
+    append(sentence.substring(at + SLOT.length))
+}
+
+internal fun availableCredits(count: Double): String =
+    trn(pluralOf(count), "{count} available", "{count} available", "count" to UsageFormat.js(count))
+
+internal fun grantsLeft(left: Double, total: Double): String =
+    trn(pluralOf(left), "{left} of {total} left", "{left} of {total} left", "left" to UsageFormat.js(left), "total" to UsageFormat.js(total))
+
+internal fun weeklyDaySentence(lead: String, at: String?, within: String?): String = when {
+    at == null -> tr("{lead}.", "lead" to lead)
+    within == null -> tr("{lead} — it stays {time}.", "lead" to lead, "time" to at)
+    else -> tr("{lead} — it stays {time} (in {duration}).", "lead" to lead, "time" to at, "duration" to within)
+}
+
+internal fun limitSentence(atLimit: Boolean, exhausted: String, weeklyIn: String?): String = when {
+    atLimit && exhausted.isNotEmpty() -> tr("At the limit now ({windows}).", "windows" to exhausted)
+    atLimit -> tr("At the limit now.")
+    weeklyIn != null -> tr("Not at a limit right now · the week frees itself in {duration}.", "duration" to weeklyIn)
+    else -> tr("Not at a limit right now.")
+}
 
 /** The five outcomes, each its own honest copy; "unknown" never reads as success. */
 object CodexResetCopy {
@@ -188,12 +224,15 @@ fun CodexResetDialog(state: CodexResetState) {
     val weeklyOnly = windows?.weekly != null && windows.fiveHour == null
     val selected = request.credits?.firstOrNull { it.id == state.selectedCreditId }
     ResetDialogHost(onBack = state::close, width = 480.dp, tag = ResetTags.CodexDialog) { compact ->
-        ConfirmBody(compact, "Use a banked reset?") {
+        ConfirmBody(compact, tr("Use a banked reset?")) {
             val outcome = state.outcome
             if (outcome != null) {
                 BodyText(CodexResetCopy.outcome(outcome, weeklyOnly), Modifier.testTag(ResetTags.Outcome).semantics { liveRegion = LiveRegionMode.Polite })
             } else {
-                BodyText("Redeeming instantly restores your ${if (weeklyOnly) "weekly rate-limit window" else "5-hour and weekly rate-limit windows"}. This cannot be undone.")
+                BodyText(
+                    if (weeklyOnly) tr("Redeeming instantly restores your weekly rate-limit window. This cannot be undone.")
+                    else tr("Redeeming instantly restores your 5-hour and weekly rate-limit windows. This cannot be undone."),
+                )
                 CreditRow(
                     count = request.availableCount,
                     title = selected?.let { LabelText.label(it.title).ifEmpty { tr("Reset credit") } },
@@ -201,8 +240,8 @@ fun CodexResetDialog(state: CodexResetState) {
                 )
                 if (windows?.fiveHour != null || windows?.weekly != null) {
                     Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        windows.fiveHour?.let { WindowSummary("5 hour", it.usedPercent) }
-                        windows.weekly?.let { WindowSummary("Weekly", it.usedPercent) }
+                        windows.fiveHour?.let { WindowSummary(tr("5 hour"), it.usedPercent) }
+                        windows.weekly?.let { WindowSummary(tr("Weekly"), it.usedPercent) }
                     }
                 }
                 if (state.error.isNotEmpty()) ErrorLine(state.error)
@@ -216,7 +255,7 @@ fun CodexResetDialog(state: CodexResetState) {
                 TetherKey(
                     onClick = state::confirm,
                     classes = KeyClasses.ButtonDanger,
-                    label = if (state.pending) "Redeeming…" else tr("Use reset"),
+                    label = if (state.pending) tr("Redeeming…") else tr("Use reset"),
                     enabled = !state.pending,
                     modifier = Modifier.testTag(ResetTags.Confirm),
                 )
@@ -337,7 +376,7 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
     val settled = copy?.get("settled") == JsBool.TRUE
     val accountLabel = LabelText.label(request.accountLabel).ifEmpty { tr("this account") }
     ResetDialogHost(onBack = state::close, width = 480.dp, tag = ResetTags.ClaudeDialog) { compact ->
-        ConfirmBody(compact, "Use a limit reset on $accountLabel?") {
+        ConfirmBody(compact, tr("Use a limit reset on {account}?", "account" to accountLabel)) {
             if (copy != null && response != null) {
                 BodyText((copy["text"] as? JsStr)?.value.orEmpty(), Modifier.testTag(ResetTags.Outcome).semantics { liveRegion = LiveRegionMode.Polite })
                 val result = (response.body["result"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
@@ -346,12 +385,8 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
                     val code = SpanStyle(fontFamily = type.mono, fontSize = cssText(type.ui, 0.7f, 400).fontSize, color = t.faint)
                     Text(
                         buildAnnotatedString {
-                            append("Anthropic answered ")
-                            withStyle(code) { append(LabelText.label(result)) }
-                            if (!reason.isNullOrEmpty()) {
-                                append(" · reason ")
-                                withStyle(code) { append(LabelText.label(reason)) }
-                            }
+                            appendAround(tr("Anthropic answered {result}", "result" to SLOT), LabelText.label(result), code)
+                            if (!reason.isNullOrEmpty()) appendAround(tr(" · reason {reason}", "reason" to SLOT), LabelText.label(reason), code)
                         },
                         color = t.faint,
                         style = cssText(type.ui, 0.72f, 400, lineHeight = 1.65f),
@@ -362,10 +397,10 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
                 CreditRow(
                     count = null,
                     title = LabelText.label((grant["label"] as? JsStr)?.value).ifEmpty { tr("Usage-limit reset") },
-                    expiry = grant["endsAt"].num()?.let { "expires ${UsageFormat.weekdayDateTime(it, env)}" },
-                    leading = "${UsageFormat.js(grant["resetsLeft"].num() ?: 0.0)} of ${UsageFormat.js(grant["resetsTotal"].num() ?: 0.0)} left",
+                    expiry = grant["endsAt"].num()?.let { tr("expires {time}", "time" to UsageFormat.weekdayDateTime(it, env)) },
+                    leading = grantsLeft(grant["resetsLeft"].num() ?: 0.0, grant["resetsTotal"].num() ?: 0.0),
                 )
-                BodyText("Refills now:")
+                BodyText(tr("Refills now:"))
                 Column(Modifier.padding(start = 17.6.dp, bottom = 12.dp)) {
                     clears.forEach { entry ->
                         val label = ((entry as JsObj)["label"] as JsStr).value
@@ -382,16 +417,18 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
                 }
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = t.ink)) { append("Your weekly reset day does not move") }
-                        append(if (weeklyAt != null) " — it stays ${UsageFormat.weekdayDateTime(weeklyAt, env)}${if (weeklyIn != null) " (in $weeklyIn)" else ""}." else ".")
+                        val lead = tr("Your weekly reset day does not move")
+                        val sentence = weeklyDaySentence(lead, weeklyAt?.let { UsageFormat.weekdayDateTime(it, env) }, weeklyIn)
+                        append(sentence)
+                        val at = sentence.indexOf(lead)
+                        if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = t.ink), at, at + lead.length)
                     },
                     color = t.muted,
                     style = cssText(type.ui, 0.875f, 400, lineHeight = 1.65f),
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Text(
-                    (if (atLimit) tr("At the limit now{else}.", "else" to if (exhausted.isNotEmpty()) " ($exhausted)" else "")
-                    else "Not at a limit right now${if (weeklyIn != null) " · the week frees itself in $weeklyIn" else ""}.") +
+                    limitSentence(atLimit, exhausted, weeklyIn) +
                         if (nearNaturalReset) tr(" Spending a reset this close to the natural reset refunds very little — wait unless you need it sooner.") else "",
                     color = t.muted,
                     style = cssText(type.ui, 0.78f, 400, lineHeight = 1.65f),
@@ -405,7 +442,7 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
                         modifier = Modifier.padding(top = 12.dp),
                     )
                 }
-                BodyText("This uses one single-use grant and cannot be undone.")
+                BodyText(tr("This uses one single-use grant and cannot be undone."))
                 if (state.error.isNotEmpty()) ErrorLine(state.error)
             }
         }
@@ -418,8 +455,8 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
                     onClick = state::confirm,
                     classes = KeyClasses.ButtonDanger,
                     label = when {
-                        state.pending -> "Claiming…"
-                        copy != null -> "Retry"
+                        state.pending -> tr("Claiming…")
+                        copy != null -> tr("Retry")
                         else -> tr("Use reset")
                     },
                     enabled = !state.pending,
@@ -529,7 +566,7 @@ private fun CreditRow(count: Double?, title: String?, expiry: String?, leading: 
     val type = LocalTetherTypography.current
     val base = cssText(type.ui, 0.8125f, 400, lineHeight = 1.6f).tabularNums()
     FlowRow(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
-        count?.let { Text("${UsageFormat.js(it)} available", color = t.muted, style = base) }
+        count?.let { Text(availableCredits(it), color = t.muted, style = base) }
         title?.let { Text(it, color = t.white, style = base.copy(fontWeight = FontWeight(600))) }
         leading?.let { Text(it, color = t.muted, style = base) }
         expiry?.let { Text(it, color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.6f)) }

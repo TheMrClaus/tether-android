@@ -11,6 +11,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** The plural form to take for a JS number: its own value when it is a small whole number, else the "other" form. */
+internal fun pluralOf(value: Double): Int = if (value % 1.0 == 0.0 && value >= 0 && value <= Int.MAX_VALUE) value.toInt() else 2
+
 /**
  * T9.2: the clock, locale and zone the Usage surfaces read. Production reads the device's; tests
  * and goldens provide a fixed one ([LocalUsageEnv]) so every countdown and timestamp is stable.

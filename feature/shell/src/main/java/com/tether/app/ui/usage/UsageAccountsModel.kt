@@ -22,6 +22,7 @@ import com.tether.app.client.UsageFailure
 import com.tether.app.client.UsageSource
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.ui.statusline.UsageTone
 import com.tether.app.ui.statusline.percentReading
@@ -68,17 +69,17 @@ object UsageAccountsModel {
         if (signIn == null) return null
         if (signIn.ended || now >= signIn.endsBy) {
             // With the one-year token in use the account still works; the token lines say so.
-            val rest = if (credential == ClaudeCredential.YearToken) tr("Sign in again.") else tr("Sign in again to use this account.")
-            return SignInNotice("Sign-in ended. $rest", SignInTone.Ended)
+            val text = if (credential == ClaudeCredential.YearToken) tr("Sign-in ended. Sign in again.") else tr("Sign-in ended. Sign in again to use this account.")
+            return SignInNotice(text, SignInTone.Ended)
         }
         val from = UsageFormat.monthDay(signIn.endsFrom, env)
         if (now >= signIn.endsFrom) {
-            return SignInNotice("Sign-in may end any day now (since $from, by ${UsageFormat.monthDay(signIn.endsBy, env)}).", SignInTone.Soon)
+            return SignInNotice(tr("Sign-in may end any day now (since {from}, by {by}).", "from" to from, "by" to UsageFormat.monthDay(signIn.endsBy, env)), SignInTone.Soon)
         }
         // Rounded up, so "7 days" is the server's 7-day notice (lib/claude-signin-expiry.ts `signInBand`).
         val days = ceil((signIn.endsFrom - now) / DAY_MS).toLong()
         return SignInNotice(
-            "Sign-in may end in $days ${if (days == 1L) "day" else "days"}, from $from.",
+            trn(pluralOf(days.toDouble()), "Sign-in may end in {n} day, from {from}.", "Sign-in may end in {n} days, from {from}.", "n" to days, "from" to from),
             if (days <= SIGN_IN_SOON_DAYS) SignInTone.Soon else SignInTone.Calm,
         )
     }
@@ -103,15 +104,20 @@ object UsageAccountsModel {
 
     /** `durationLabel`: a window with no named meter, by its duration ("1 day", "12 hour", "90 min"). */
     fun durationLabel(minutes: Double): String = when {
-        minutes >= 24 * 60 && minutes % (24 * 60) == 0.0 -> "${UsageFormat.js(minutes / (24 * 60))} day"
-        minutes >= 60 && minutes % 60 == 0.0 -> "${UsageFormat.js(minutes / 60)} hour"
-        else -> "${UsageFormat.js(minutes)} min"
+        minutes >= 24 * 60 && minutes % (24 * 60) == 0.0 -> countedDays(minutes / (24 * 60))
+        minutes >= 60 && minutes % 60 == 0.0 -> countedHours(minutes / 60)
+        else -> tr("{count} min", "count" to UsageFormat.js(minutes))
     }
+
+    // English keeps the singular word for every count here ("12 hour"); other languages do not.
+    private fun countedDays(days: Double): String = trn(pluralOf(days), "{count} day", "{count} day", "count" to UsageFormat.js(days))
+
+    private fun countedHours(hours: Double): String = trn(pluralOf(hours), "{count} hour", "{count} hour", "count" to UsageFormat.js(hours))
 
     /** `sourceLabel`: only the Claude values. */
     fun sourceLabel(source: String?): String? = when (source) {
         "session" -> tr("live session")
-        "http" -> "polled"
+        "http" -> tr("polled")
         else -> null
     }
 
@@ -129,7 +135,7 @@ object UsageAccountsModel {
 
     fun windowBadge(entry: AccountUsage): WindowBadge? {
         val w = entry.windows ?: return null
-        val labels = listOf("5h" to w.fiveHour, "weekly" to w.weekly, "Fable" to w.fable)
+        val labels = listOf("5h" to w.fiveHour, tr("weekly") to w.weekly, "Fable" to w.fable)
         var best: Pair<String, Int>? = null
         labels.forEach { (label, win) ->
             val pct = percentReading(win?.usedPercent) ?: return@forEach
@@ -149,15 +155,15 @@ object UsageAccountsModel {
         val parts = mutableListOf(
             when {
                 count == null -> grant.status
-                grant.paused -> "$count left · paused"
-                else -> "$count left"
+                grant.paused -> trn(count.toIntOrNull() ?: 2, "{n} left · paused", "{n} left · paused", "n" to count)
+                else -> trn(count.toIntOrNull() ?: 2, "{n} left", "{n} left", "n" to count)
             },
         )
         val advisory = mutableListOf<String>()
         grant.lines.forEach { line ->
             when (line.kind) {
-                ClaudeResetGrantsView.ResetLineKind.Clears -> parts += "Clears " + line.windows.joinToString(" + ", transform = ::shortWindow)
-                ClaudeResetGrantsView.ResetLineKind.ExpiresUnused -> parts += "expires ${line.duration?.let(::shortDuration).orEmpty()}"
+                ClaudeResetGrantsView.ResetLineKind.Clears -> parts += tr("Clears {windows}", "windows" to line.windows.joinToString(" + ", transform = ::shortWindow))
+                ClaudeResetGrantsView.ResetLineKind.ExpiresUnused -> parts += tr("expires {duration}", "duration" to line.duration?.let(::shortDuration).orEmpty())
                 ClaudeResetGrantsView.ResetLineKind.Advisory -> advisory += line.text
             }
         }
@@ -168,7 +174,7 @@ object UsageAccountsModel {
         "five_hour" -> "5h"
         "seven_day_opus" -> tr("weekly Opus")
         "seven_day_sonnet" -> tr("weekly Sonnet")
-        else -> "weekly"
+        else -> tr("weekly")
     }
 
     private fun shortDuration(d: ClaudeResetGrantsView.ResetDuration): String =
@@ -178,8 +184,8 @@ object UsageAccountsModel {
     fun rows(entry: AccountUsage): List<Pair<String, AccountWindow>> = rows(entry.windows)
 
     fun rows(w: AccountWindows?): List<Pair<String, AccountWindow>> = buildList {
-        w?.fiveHour?.let { add("5 hour" to it) }
-        w?.weekly?.let { add("Weekly" to it) }
+        w?.fiveHour?.let { add(tr("5 hour") to it) }
+        w?.weekly?.let { add(tr("Weekly") to it) }
         w?.fable?.let { add("Fable" to it) }
         w?.other.orEmpty().forEach { add(durationLabel(it.windowMinutes) to it) }
     }
@@ -207,16 +213,24 @@ object UsageAccountsModel {
             entry.throttledByGuard -> {
                 val secs = retrySeconds(entry.retryAfter, generatedAt)
                 (
-                    if (at != null) "Asked Anthropic moments ago — try again in ${secs}s${if (stale) "; last reading ${lastReadingAge(at, generatedAt, env)}" else ""}"
+                    if (at != null && stale) tr("Asked Anthropic moments ago — try again in {secs}s; last reading {age}", "secs" to secs, "age" to lastReadingAge(at, generatedAt, env))
+                    else if (at != null) tr("Asked Anthropic moments ago — try again in {secs}s", "secs" to secs)
                     else tr("Asked Anthropic moments ago — try again in {secs}s", "secs" to secs)
                     ) to NoteTone.Throttled
             }
             at != null && stale ->
-                "${if (entry.rateLimited) "Rate-limited on refresh — " else ""}showing last reading as of ${lastReadingAge(at, generatedAt, env)}" to NoteTone.Stale
+                (
+                    if (entry.rateLimited) tr("Rate-limited on refresh — showing last reading as of {age}", "age" to lastReadingAge(at, generatedAt, env))
+                    else tr("showing last reading as of {age}", "age" to lastReadingAge(at, generatedAt, env))
+                    ) to NoteTone.Stale
             // GH #346 (usage-accounts-dialog.tsx:321-325, accountUsageUpdatedNote): "Updated 3m ago · live session", and " · rate-limited"
             // while the account's 429 cooldown shows; the line appears with a source label or the cooldown mark.
             at != null && (label != null || entry.rateLimited) ->
-                "Updated ${lastReadingAge(at, generatedAt, env)}${if (label != null) " · $label" else ""}${if (entry.rateLimited) " · rate-limited" else ""}" to
+                listOfNotNull(
+                    tr("Updated {age}", "age" to lastReadingAge(at, generatedAt, env)),
+                    label,
+                    if (entry.rateLimited) tr("rate-limited") else null,
+                ).joinToString(" · ") to
                     (if (entry.rateLimited) NoteTone.Stale else NoteTone.Fresh)
             else -> null
         }
@@ -241,7 +255,7 @@ object UsageAccountsModel {
         else -> null
     }
 
-    fun antigravityCredits(entry: AntigravityUsage): String? = entry.credits?.takeIf { it > 0 }?.let { "Credits: ${UsageFormat.js(it)}" }
+    fun antigravityCredits(entry: AntigravityUsage): String? = entry.credits?.takeIf { it > 0 }?.let { tr("Credits: {credits}", "credits" to UsageFormat.js(it)) }
 
     /** A held refresh (the web shows it only for a non-zero `retryAfter`). */
     fun antigravityThrottled(entry: AntigravityUsage, generatedAt: Double): String? =
