@@ -62,7 +62,7 @@ class OverviewPortugueseTest {
             rule.setContent { OverviewUnderTest(TetherSkin.Studio, state) }
             rule.waitForIdle()
             for (line in listOf(
-                "Aprovação necessária: Aprovação de ferramenta", "Aprovar Aprovação de ferramenta",
+                "Aprovação necessária: Aprovação de ferramenta", "Aprovar ferramenta",
                 "Pergunta aguardando sua resposta", "Turno falhou: build exited 1", "Ferramenta",
                 "Aprovação de ferramenta",
             )) assertTrue(line, drawn(line) > 0)
@@ -84,6 +84,16 @@ class OverviewPortugueseTest {
             "Turn failed: build exited 1", "Tool", "Tool approval",
         )) assertTrue(line, drawn(line) > 0)
         assertEquals(2, drawn("Question for you"))
+    }
+
+    @Test
+    fun `the counts line says it is filtered in the language`() {
+        I18n.use("pt-BR") {
+            rule.setContent { OverviewUnderTest(TetherSkin.Studio, state, choice = OverviewChoice(workspace = "/srv/tether")) }
+            rule.waitForIdle()
+            assertEquals(1, drawn("(filtrado)"))
+            assertEquals(0, drawn("(filtered)"))
+        }
     }
 
     private val labels = listOf(

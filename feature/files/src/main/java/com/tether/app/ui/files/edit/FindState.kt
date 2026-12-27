@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -255,7 +256,7 @@ class FindState(
 
     companion object {
         fun countLabel(m: MatchList, current: Int): String {
-            val total = String.format(Locale.US, "%,d", m.count) + if (m.capped) "+" else ""
+            val total = String.format(I18n.locale(Locale.US), "%,d", m.count) + if (m.capped) "+" else ""
             if (!m.complete) return if (current >= 0) tr("{current} of …", "current" to current + 1) else "…"
             if (m.count == 0) return tr("No matches")
             return if (current >= 0) tr("{current} of {total}", "current" to current + 1, "total" to total) else FilesPhrases.matches(m.count, total)

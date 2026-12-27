@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.protocol.i18n.tr
 import java.text.Normalizer
@@ -117,7 +118,7 @@ object FileListView {
     fun collapses(crumbCount: Int, expanded: Boolean) = crumbCount > 2 && !expanded
 
     /** A `toLocaleString()` count: "1,234". */
-    fun grouped(n: Int, locale: Locale = Locale.getDefault()): String = java.text.NumberFormat.getIntegerInstance(locale).format(n)
+    fun grouped(n: Int, locale: Locale = I18n.locale(Locale.getDefault())): String = java.text.NumberFormat.getIntegerInstance(locale).format(n)
 
     /** The preview footer's left note (web 1170-1190 / spec D3-26). */
     fun footerNote(kind: PreviewKind, notUtf8: Boolean, tooLargeToEdit: Boolean): String = when {

@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,7 +127,7 @@ object FileEditorMoreTags {
     fun gutter(i: Int) = "file-editor-gutter-$i"
 }
 
-internal fun grouped(n: Int): String = String.format(Locale.US, "%,d", n)
+internal fun grouped(n: Int): String = String.format(I18n.locale(Locale.US), "%,d", n)
 
 /** The find bar: it replaces the top bar while it is open (spec 3.3.1). [onFieldFocus] tells the screen a find field has focus (the edit keys row hides). */
 @Composable
