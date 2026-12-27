@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
+
 /*
  * Multi-host node registry (protocol v109, tether issue #154 N0): the data layer
  * behind Settings -> Nodes (the screen itself is T10.3).
@@ -120,9 +122,9 @@ object NodeRegistryRules {
     const val REQUEST_TIMEOUT_MS: Long = 45_000
 
     /** use-tether.ts send(): the socket is not OPEN. */
-    const val NOT_SENT_MESSAGE: String = "The secure link is reconnecting. Your input was not sent."
+    val NOT_SENT_MESSAGE: String get() = tr("The secure link is reconnecting. Your input was not sent.")
 
-    const val EMPTY_CREDENTIAL_MESSAGE: String = "Paste the credential bundle from the other host."
+    val EMPTY_CREDENTIAL_MESSAGE: String get() = tr("Paste the credential bundle from the other host.")
 
     // lib/protocol-validate.mjs "node-add" / "node-remove" / "node-probe". JS
     // `.length` counts UTF-16 units, as Kotlin's does; label/baseUrl are bounded
@@ -142,22 +144,22 @@ object NodeRegistryRules {
         val secret = credential.value
         if (secret.isEmpty()) return NodeAddFields.Refused(EMPTY_CREDENTIAL_MESSAGE, emit = false)
         if (secret.length > CREDENTIAL_MAX_LENGTH) {
-            return NodeAddFields.Refused("node-add.credential must be a bounded non-empty string", emit = true)
+            return NodeAddFields.Refused(tr("node-add.credential must be a bounded non-empty string"), emit = true)
         }
         val l = label?.trim()?.takeIf { it.isNotEmpty() }
         if (l != null && l.utf8Bytes() > LABEL_MAX_BYTES) {
-            return NodeAddFields.Refused("node-add.label must be a bounded string (<=64 chars)", emit = true)
+            return NodeAddFields.Refused(tr("node-add.label must be a bounded string (<=64 chars)"), emit = true)
         }
         val b = baseUrl?.trim()?.takeIf { it.isNotEmpty() }
         if (b != null && b.utf8Bytes() > BASE_URL_MAX_BYTES) {
-            return NodeAddFields.Refused("node-add.baseUrl must be a bounded string (<=512 chars)", emit = true)
+            return NodeAddFields.Refused(tr("node-add.baseUrl must be a bounded string (<=512 chars)"), emit = true)
         }
         return NodeAddFields.Ok(l, b)
     }
 
     /** node-remove / node-probe `nodeId`: a bounded non-empty string. Null = acceptable. */
     internal fun nodeIdProblem(frameType: String, nodeId: String): String? =
-        if (nodeId.isEmpty() || nodeId.length > NODE_ID_MAX_LENGTH) "$frameType.nodeId must be a bounded non-empty string" else null
+        if (nodeId.isEmpty() || nodeId.length > NODE_ID_MAX_LENGTH) tr("{frameType}.nodeId must be a bounded non-empty string", "frameType" to frameType) else null
 
     private fun String.utf8Bytes(): Int = toByteArray(Charsets.UTF_8).size
 }

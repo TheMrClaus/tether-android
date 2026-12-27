@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsObj
 import kotlinx.serialization.json.JsonObject
 
@@ -22,13 +24,13 @@ data class ProposalLocalState(val kind: String, val requestId: String, val refus
 
 object Proposals {
     /** `PROPOSAL_REFUSAL_TEXTS` (lib/session-proposal.ts), verbatim. */
-    val REFUSAL_TEXTS: Map<String, String> = mapOf(
-        "invalid_settings" to "The chosen settings are not valid for a new session.",
-        "engine_unavailable" to "The chosen engine is not available on this server.",
-        "profile_unavailable" to "The chosen account or profile is not available.",
-        "folder_unavailable" to "The chosen folder is not available for a new session.",
-        "proposal_closed" to "This proposal can no longer be started.",
-    )
+    val REFUSAL_TEXTS: Map<String, String> by perLanguage { mapOf(
+        "invalid_settings" to tr("The chosen settings are not valid for a new session."),
+        "engine_unavailable" to tr("The chosen engine is not available on this server."),
+        "profile_unavailable" to tr("The chosen account or profile is not available."),
+        "folder_unavailable" to tr("The chosen folder is not available for a new session."),
+        "proposal_closed" to tr("This proposal can no longer be started."),
+    ) }
 
     /** The Options row a refusal code names (spec 5): folder, harness or account; the other codes mark no row. */
     fun faultRow(code: String?): String? = when (code) {
