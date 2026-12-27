@@ -34,6 +34,7 @@ import com.tether.app.client.ClaudeLoginLink
 import com.tether.app.client.GitHubDevicePoll
 import com.tether.app.client.GitHubDeviceStatus
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -294,11 +295,11 @@ private fun CodeRow(poll: GitHubDevicePoll, narrow: Boolean, opener: LoginLinkOp
                             label = GitHubCopy.OPEN,
                             icon = TetherIcons.ExternalLink,
                             iconSize = 12.dp,
-                            contentDescription = if (link.web) "Open the GitHub device page in the browser (${link.shownHost})" else "Open the GitHub device page",
+                            contentDescription = if (link.web) tr("Open the GitHub device page in the browser ({shownHost})", "shownHost" to link.shownHost) else tr("Open the GitHub device page"),
                             modifier = Modifier.testTag(GitHubTags.Open),
                         )
                     }
-                    TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = GitHubCopy.CANCEL, contentDescription = "Cancel the GitHub device flow", modifier = Modifier.testTag(GitHubTags.Cancel))
+                    TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = GitHubCopy.CANCEL, contentDescription = tr("Cancel the GitHub device flow"), modifier = Modifier.testTag(GitHubTags.Cancel))
                 }
             },
         )

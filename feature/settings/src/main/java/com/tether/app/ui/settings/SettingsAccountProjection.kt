@@ -4,6 +4,7 @@ import com.tether.app.client.ClaudeAccount
 import com.tether.app.client.LabelText
 import com.tether.app.client.Profile
 import com.tether.app.client.ProvidersList
+import com.tether.app.protocol.i18n.tr
 
 /** The unchanged usage API projected into the provider-qualified Settings identity. */
 internal data class SettingsUsageAccount(
@@ -111,7 +112,7 @@ internal object SettingsAccountProjector {
                 if (seen.add(usage.provider to usage.id)) {
                     add(
                         if (usage.provider == "claude" && usage.id == "default") {
-                            usage.copy(label = "Claude Code (default)")
+                            usage.copy(label = tr("Claude Code (default)"))
                         } else {
                             usage
                         },
@@ -131,27 +132,27 @@ internal object SettingsAccountProjector {
             records[id] = RuntimeDeskNavItem(
                 id = id,
                 label = safeLabel(account.label, account.id),
-                supporting = if (account.imported) "Imported from this host" else account.plan?.label ?: "Claude account",
-                group = "Provider accounts",
+                supporting = if (account.imported) tr("Imported from this host") else account.plan?.label ?: tr("Claude account"),
+                group = tr("Provider accounts"),
             )
         }
         accountBackedProfiles.forEach { profile ->
             val id = RuntimeDeskEntities.account("claude", profile.id)
             records.putIfAbsent(
                 id,
-                RuntimeDeskNavItem(id, safeLabel(profile.label, profile.id), "Credentials unavailable", group = "Provider accounts"),
+                RuntimeDeskNavItem(id, safeLabel(profile.label, profile.id), tr("Credentials unavailable"), group = tr("Provider accounts")),
             )
         }
         usageAccounts.forEachIndexed { index, usage ->
             val accountId = if (usage.provider == "claude" && usage.id == "default") hostDefaultId else usage.id
             val id = RuntimeDeskEntities.account(usage.provider, accountId)
             val label = when (usage.provider) {
-                "claude" -> safeLabel(usage.label, if (usage.id == "default") "Claude Code (default)" else "Claude account")
+                "claude" -> safeLabel(usage.label, if (usage.id == "default") tr("Claude Code (default)") else tr("Claude account"))
                 "codex" -> safeLabel(usage.label, "Codex")
                 "antigravity" -> "Antigravity"
                 else -> "DeepSeek ${usageAccounts.take(index + 1).count { it.provider == "deepseek" }}"
             }
-            records.putIfAbsent(id, RuntimeDeskNavItem(id, label, "Usage only", group = "Provider accounts"))
+            records.putIfAbsent(id, RuntimeDeskNavItem(id, label, tr("Usage only"), group = tr("Provider accounts")))
         }
 
         val labelCounts = records.values.groupingBy { it.label }.eachCount()
@@ -164,7 +165,7 @@ internal object SettingsAccountProjector {
                     "antigravity" -> "Antigravity"
                     else -> "DeepSeek"
                 }
-                item.copy(supporting = "$provider · ${parts?.accountId ?: item.id} · ${item.supporting ?: "Provider account"}")
+                item.copy(supporting = "$provider · ${parts?.accountId ?: item.id} · ${item.supporting ?: tr("Provider account")}")
             }
         }
 
