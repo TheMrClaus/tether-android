@@ -80,7 +80,7 @@ internal fun progressSummary(progress: ProgressView): String =
 internal fun progressStatusWord(status: String): String = when (status) {
     ProgressStatus.PENDING -> tr("to do")
     ProgressStatus.IN_PROGRESS -> tr("in progress")
-    ProgressStatus.COMPLETED -> "done"
+    ProgressStatus.COMPLETED -> tr("done")
     else -> status
 }
 
@@ -137,11 +137,11 @@ internal fun finishedBackgroundCommands(state: JsObj?): List<BackgroundCommandVi
 
 /** `backgroundCommandStatusLabel`: the outcome always in words. */
 internal fun backgroundCommandStatusLabel(command: BackgroundCommandView): String = when (command.status) {
-    "running" -> "running"
-    "finished" -> "exit ${command.exitCode ?: 0}"
-    "stopped" -> "stopped"
-    "error" -> if (!command.signal.isNullOrEmpty()) "signal ${command.signal}" else "exit ${command.exitCode ?: 1}"
-    "interrupted" -> "interrupted"
+    "running" -> tr("running")
+    "finished" -> tr("exit {code}", "code" to (command.exitCode ?: 0))
+    "stopped" -> tr("stopped")
+    "error" -> if (!command.signal.isNullOrEmpty()) tr("signal {signal}", "signal" to command.signal) else tr("exit {code}", "code" to (command.exitCode ?: 1))
+    "interrupted" -> tr("interrupted")
     else -> command.status
 }
 
