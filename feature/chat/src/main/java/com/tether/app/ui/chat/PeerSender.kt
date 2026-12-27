@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.ui.theme.TetherTokens
 
@@ -15,7 +16,7 @@ internal data class PeerSender(val sessionId: String, val name: String?, val sho
 
 internal const val PEER_SENDER_TAG = "peer-sender"
 internal const val PEER_SENDER_SUFFIX = " · agent"
-internal const val PEER_SENDER_UNNAMED = "Another session"
+internal val PEER_SENDER_UNNAMED: String get() = tr("Another session")
 private const val PEER_NAME_MAX_CHARS = 80
 
 /** sanitizePeerName: one line, no control characters or square brackets, bounded (codepoints); empty -> "unnamed session". */
