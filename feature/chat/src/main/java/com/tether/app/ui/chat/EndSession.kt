@@ -179,11 +179,15 @@ fun TeardownConfirmDialog(
     ) {
         Column(Modifier.testTag(TeardownConfirmTags.Dialog), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (approval != null) {
+                val sentence = tr(
+                    "This worktree's committed {file} (commit {commit}) declares teardown commands. They run on this host, outside the agent's sandbox, " +
+                        "in the checkout as the session left it — the session could have changed the files these commands run. Approve only if you trust what is there now.",
+                )
                 ConsentText(
                     consentSentence(
-                        "This worktree's committed ", "tether.json", " (commit ", approval.commit.orEmpty(),
-                        ") declares teardown commands. They run on this host, outside the agent's sandbox, in the checkout as the session left it — " +
-                            "the session could have changed the files these commands run. Approve only if you trust what is there now.",
+                        sentence.substringBefore("{file}"), "tether.json",
+                        sentence.substringAfter("{file}", "").substringBefore("{commit}"), approval.commit.orEmpty(),
+                        sentence.substringAfter("{commit}", ""),
                     ),
                 )
                 // r4: unknown (null) is treated as changed, never as unchanged.
