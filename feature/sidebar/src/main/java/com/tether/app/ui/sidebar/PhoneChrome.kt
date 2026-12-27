@@ -478,12 +478,12 @@ internal fun PhoneChipRow(
         horizontalArrangement = Arrangement.spacedBy(LocalTetherTokens.current.css.spaceSm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PhoneChip("all", tr("All"), null, none, null) {
+        PhoneChip("all", tr("All", ctx = "sessions"), null, none, null) {
             if (state.activeOnly) actions.onToggleActiveOnly()
             if (state.unreadOnly) actions.onToggleUnreadOnly()
         }
         PhoneChip(
-            "running", tr("Active"), runningCountText, state.activeOnly,
+            "running", tr("Active", ctx = "filter"), runningCountText, state.activeOnly,
             if (state.activeOnly) tr("Showing sessions that are running or waiting for you") else tr("Show sessions that are running or waiting for you"),
             onClick = actions.onToggleActiveOnly,
         )

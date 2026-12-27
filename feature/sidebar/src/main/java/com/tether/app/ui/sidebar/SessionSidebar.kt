@@ -660,7 +660,7 @@ internal fun FilterBank(
     }
     val activeKey: @Composable () -> Unit = {
         val stateText = if (state.activeOnly) tr("Showing sessions with work in progress") else tr("Show sessions with work in progress")
-        BankKey(TetherIcons.Activity, state.activeOnly, tr("Active"), phone, switch = true, stateText = stateText, onClick = actions.onToggleActiveOnly)
+        BankKey(TetherIcons.Activity, state.activeOnly, tr("Active", ctx = "filter"), phone, switch = true, stateText = stateText, onClick = actions.onToggleActiveOnly)
     }
     val unreadKey: @Composable () -> Unit = {
         val stateText = if (state.unreadOnly) tr("Showing sessions with unread reports") else tr("Show sessions with unread reports")

@@ -85,7 +85,7 @@ class StorageUsageRowsTest {
         for ((id, sent) in known) assertEquals(sent, label(id, sent))
         assertEquals("State directory", label("state", "State directory"))
         com.tether.app.protocol.i18n.I18n.use("pt-BR") {
-            assertEquals("Diários das sessões", label("journals", "Session journals"))
+            assertEquals("Journals das sessões", label("journals", "Session journals"))
             assertEquals("Pasta do Codex", label("codex", "Codex home"))
             assertEquals("Conta do Claude: Work", label("account:w", "Claude account: Work"))
             assertEquals("State directory", label("state", "State directory"))

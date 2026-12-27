@@ -234,4 +234,9 @@ class OverviewPresentationTest {
         }
     }
 
+    /** W127 design finding 7: the tab counts sessions, so it is plural. */
+    @Test fun theActiveTabIsPluralInPortuguese() {
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.ENGLISH) { assertEquals("Active", StatusTab.Active.label) }
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.PT_BR) { assertEquals("Ativas", StatusTab.Active.label) }
+    }
 }

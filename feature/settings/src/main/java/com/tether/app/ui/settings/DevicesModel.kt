@@ -27,6 +27,7 @@ import com.tether.app.client.PasskeysView
 import com.tether.app.client.SecurityResult
 import com.tether.app.client.SecuritySession
 import com.tether.app.client.SessionMethod
+import com.tether.app.ui.util.relativeTime
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import kotlinx.coroutines.CancellationException
@@ -91,6 +92,19 @@ object DevicesCopy {
     val COPIED: String get() = tr("Copied")
     val EXPIRED: String get() = tr("Expired. Pair again for a new code.")
     fun expiresIn(label: String) = tr("Expires in {label}", "label" to label)
+    /**
+     * The time inside a sentence about the past: the app's relative time, which in another language also
+     * says it is past ("há 5 min", "em 12 de set."). Both templates are the bare time in English.
+     */
+    fun since(timestamp: Long, now: Long): String {
+        val time = relativeTime(timestamp, now)
+        val age = (now - timestamp) / 1000
+        return when {
+            age < 60 -> time
+            age < 7 * 86_400 -> tr("{time}", "time" to time, ctx = "elapsed")
+            else -> tr("{date}", "date" to time, ctx = "on-date")
+        }
+    }
     fun pairedLine(paired: String, seen: String) = tr("paired {paired} · last seen {seen}", "paired" to paired, "seen" to seen)
     fun revokeLabel(label: String) = tr("Revoke {label}", "label" to label)
     val REVOKE: String get() = tr("Revoke")
@@ -152,7 +166,7 @@ object DevicesCopy {
     val SESSIONS_CAPTION: String get() = tr("Every browser or device currently signed in to this console.")
     fun sessionLine(started: String, active: String) = tr("started {started} · active {active}", "started" to started, "active" to active)
     val UNKNOWN_DEVICE: String get() = tr("Unknown device")
-    val SIGN_OUT: String get() = tr("Sign out")
+    val SIGN_OUT: String get() = tr("Sign out", ctx = "session")
     val SIGN_OUT_LABEL: String get() = tr("Sign out this session")
     val SESSIONS_CHECKING: String get() = tr("Checking sessions…")
     val SIGN_OUT_OTHERS: String get() = tr("Sign out everywhere else")

@@ -64,7 +64,6 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.util.elapsedLabel
-import com.tether.app.ui.util.relativeTime
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 
@@ -297,7 +296,7 @@ private fun PasskeyRow(
                     }
                 }
                 Text(
-                    DevicesCopy.passkeyLine(relativeTime(passkey.createdAt, now), passkey.lastUsedAt.takeIf { it > 0 }?.let { relativeTime(it, now) }),
+                    DevicesCopy.passkeyLine(DevicesCopy.since(passkey.createdAt, now), passkey.lastUsedAt.takeIf { it > 0 }?.let { DevicesCopy.since(it, now) }),
                     color = t.muted,
                     style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f),
                 )
@@ -437,7 +436,7 @@ private fun SessionRow(session: SecuritySession, now: Long, narrow: Boolean, bus
                     if (session.current) Tag(DevicesCopy.THIS_DEVICE, Modifier.testTag(DevicesTags.sessionCurrent(session.id)))
                 }
                 Text(
-                    DevicesRules.userAgent(session.userAgent) + "\n" + DevicesCopy.sessionLine(relativeTime(session.createdAt, now), relativeTime(session.lastSeenAt, now)),
+                    DevicesRules.userAgent(session.userAgent) + "\n" + DevicesCopy.sessionLine(DevicesCopy.since(session.createdAt, now), DevicesCopy.since(session.lastSeenAt, now)),
                     color = t.muted,
                     style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f),
                 )
@@ -566,7 +565,7 @@ private fun ActivityRow(e: com.tether.app.client.SignInActivityEvent, index: Int
     val type = LocalTetherTypography.current
     val whenMs = e.lastTs ?: e.ts
     val caption = buildAnnotatedString {
-        append(relativeTime(whenMs, now))
+        append(DevicesCopy.since(whenMs, now))
         SignInActivityCopy.captionTail(e).forEach { part ->
             if (part.mono) withStyle(SpanStyle(fontFamily = type.mono, fontSize = 12f.times(0.92f).sp)) { append(part.text) } else append(part.text)
         }
@@ -709,7 +708,7 @@ private fun DeviceRow(device: PairedDevice, self: Boolean, now: Long, narrow: Bo
                     if (self) Tag(DevicesCopy.THIS_DEVICE, Modifier.testTag(DevicesTags.deviceSelf(device.id)))
                 }
                 Text(
-                    DevicesCopy.pairedLine(relativeTime(device.createdAt, now), relativeTime(device.lastSeenAt, now)),
+                    DevicesCopy.pairedLine(DevicesCopy.since(device.createdAt, now), DevicesCopy.since(device.lastSeenAt, now)),
                     color = t.muted,
                     style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f),
                 )

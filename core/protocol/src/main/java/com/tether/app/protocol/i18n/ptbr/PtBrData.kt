@@ -9,5 +9,5 @@ internal fun PtTable.ptBrData() {
     text("Dark", "Escuro")
     text("Follow system", "Seguir o sistema")
     text("Light", "Claro")
-    text("Match this device's light/dark setting.", "Acompanhar o tema claro/escuro deste dispositivo.")
+    text("Match this device's light/dark setting.", "Igual ao deste dispositivo.")
 }

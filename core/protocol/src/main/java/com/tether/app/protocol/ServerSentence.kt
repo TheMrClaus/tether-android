@@ -129,6 +129,15 @@ internal val SERVER_SENTENCES: Set<String> = setOf(
     serverSent("Extension prompt"),
 )
 
+/** Server texts the web words with keys of its own, so they are not among its `server.sent.*` rows. */
+internal val APP_SERVER_SENTENCES: Set<String> = setOf(
+    serverSent("Skipping tool approvals needs an owner sign-in."),
+    serverSent("Your proxy isn't sending the visitor's address, so limits are shared."),
+    serverSent("How do visitors reach Tether?"),
+    serverSent("Visitors seem to reach Tether through Cloudflare. Is that right?"),
+    serverSent("Visitors seem to reach Tether directly. Is that right?"),
+)
+
 internal val SERVER_STATUS_WORDS: Set<String> = setOf(
     serverStatus("Needs authentication"),
     serverStatus("Ready"),
@@ -137,7 +146,8 @@ internal val SERVER_STATUS_WORDS: Set<String> = setOf(
 )
 
 /** A server's refusal or message as the screen shows it. */
-fun serverSentence(text: String): String = if (text in SERVER_SENTENCES) I18n.text(text, null) else text
+fun serverSentence(text: String): String =
+    if (text in SERVER_SENTENCES || text in APP_SERVER_SENTENCES) I18n.text(text, null) else text
 
 /** A status word of an engine control snapshot as the screen shows it. */
 fun serverStatusWord(word: String): String = if (word in SERVER_STATUS_WORDS) I18n.text(word, STATUS_CTX) else word
