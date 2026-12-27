@@ -68,6 +68,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.text.codeLabel
 import com.tether.app.ui.text.proseDirection
@@ -112,12 +113,20 @@ import com.tether.app.protocol.helpers.SessionSidebar as Web
  */
 
 /** global-search.tsx:39-44 — the date-range filter; `null` = any time. */
-enum class TimeWindow(val id: String, val label: String, val ms: Long?) {
-    Any("any", "Any time", null),
-    Day("1d", "Past day", 24L * 60 * 60 * 1000),
-    Week("7d", "Past week", 7L * 24 * 60 * 60 * 1000),
-    Month("30d", "Past month", 30L * 24 * 60 * 60 * 1000),
+enum class TimeWindow(val id: String, val ms: Long?) {
+    Any("any", null),
+    Day("1d", 24L * 60 * 60 * 1000),
+    Week("7d", 7L * 24 * 60 * 60 * 1000),
+    Month("30d", 30L * 24 * 60 * 60 * 1000),
     ;
+
+    val label: String
+        get() = when (this) {
+            Any -> tr("Any time")
+            Day -> tr("Past day")
+            Week -> tr("Past week")
+            Month -> tr("Past month")
+        }
 
     companion object {
         fun of(id: String): TimeWindow = entries.firstOrNull { it.id == id } ?: Any
@@ -125,12 +134,12 @@ enum class TimeWindow(val id: String, val label: String, val ms: Long?) {
 }
 
 object GlobalSearchCopy {
-    const val Placeholder = "Search across every session and harness…"
-    const val Hint = "Type at least two characters to search titles and full conversation content across all harnesses."
-    const val Searching = "Searching…"
-    const val ScopeLabel = "This workspace only"
+    val Placeholder: String get() = tr("Search across every session and harness…")
+    val Hint: String get() = tr("Type at least two characters to search titles and full conversation content across all harnesses.")
+    val Searching: String get() = tr("Searching…")
+    val ScopeLabel: String get() = tr("This workspace only")
 
-    fun noMatches(trimmed: String): String = "No conversations matched “$trimmed”."
+    fun noMatches(trimmed: String): String = tr("No conversations matched “{trimmed}”.", "trimmed" to trimmed)
 
     fun conversations(count: Int): String = if (count == 1) "1 conversation" else "$count conversations"
 }
@@ -268,7 +277,7 @@ fun GlobalSearchFrame(
             Column(
                 Modifier
                     .testTag(GlobalSearchTags.Dialog)
-                    .semantics { paneTitle = "Search all conversations" }
+                    .semantics { paneTitle = tr("Search all conversations") }
                     .widthIn(max = 800.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxPanel)
@@ -338,7 +347,7 @@ private fun SearchHead(
                 .heightIn(min = 44.dp)
                 .focusRequester(focus)
                 .testTag(GlobalSearchTags.Input)
-                .semantics { contentDescription = "Search query" },
+                .semantics { contentDescription = tr("Search query") },
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (form.text.isEmpty()) Text(GlobalSearchCopy.Placeholder, style = style, color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -354,7 +363,7 @@ private fun SearchHead(
                 .clickable(role = Role.Button, onClick = onClose)
                 .size(size)
                 .testTag(GlobalSearchTags.Close)
-                .semantics { contentDescription = "Close search" },
+                .semantics { contentDescription = tr("Close search") },
             contentAlignment = Alignment.Center,
         ) {
             SmallIcon(TetherIcons.X, t.muted, 16.dp)
@@ -376,7 +385,7 @@ private fun Spinner() {
     }
     Icon(
         TetherIcons.Loader,
-        contentDescription = "Searching",
+        contentDescription = tr("Searching"),
         tint = t.violet,
         modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = angle }.testTag(GlobalSearchTags.Spinner),
     )
@@ -406,7 +415,7 @@ private fun Filters(form: GlobalSearchForm, onFormChange: (GlobalSearchForm) -> 
         ) {
             // `.global-search-harnesses` (role=group "Filter by harness"): its own wrapping row.
             FlowRow(
-                Modifier.semantics { contentDescription = "Filter by harness" },
+                Modifier.semantics { contentDescription = tr("Filter by harness") },
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
@@ -453,7 +462,7 @@ private fun HarnessChip(id: String, label: String, on: Boolean, narrow: Boolean,
             .semantics {
                 contentDescription = label
                 toggleableState = if (on) ToggleableState.On else ToggleableState.Off
-                stateDescription = if (on) "On" else "Off"
+                stateDescription = if (on) tr("On") else tr("Off")
                 selected = on
             }
             .then(Modifier.heightIn(min = if (narrow) 44.dp else 36.dp))
@@ -490,7 +499,7 @@ private fun TimeSelect(value: TimeWindow, onSelect: (TimeWindow) -> Unit) {
                 .clip(shape)
                 .clickable(role = Role.DropdownList) { expanded = !expanded }
                 .semantics {
-                    contentDescription = "Time range"
+                    contentDescription = tr("Time range")
                     stateDescription = value.label
                 }
                 .then(Modifier.heightIn(min = 40.dp))

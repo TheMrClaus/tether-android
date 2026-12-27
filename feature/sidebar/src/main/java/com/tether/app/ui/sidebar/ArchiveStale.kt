@@ -1,6 +1,7 @@
 package com.tether.app.ui.sidebar
 
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 
 /**
  * v141 (tether #244 part C): components/archive-stale-dialog.tsx's rules, pure. The "Archive idle
@@ -9,19 +10,19 @@ import com.tether.app.protocol.ServerMessage
  * on the web. No Compose, no clock, no client: unit-tested on the JVM.
  */
 object ArchiveStaleCopy {
-    const val ENTRY = "Archive idle sessions…"
-    const val TITLE = "Archive idle sessions"
-    const val DAYS_LABEL = "Idle for more than"
-    const val CHECKING = "Checking…"
-    const val CANCEL = "Cancel"
-    const val DONE = "Done"
-    const val STOP = "Stop"
-    const val NOTHING = "Nothing to archive"
-    const val WORKTREE_NOTE = "Archiving also stops a session's worktree services and removes its checkout when it is clean and merged."
+    val ENTRY: String get() = tr("Archive idle sessions…")
+    val TITLE: String get() = tr("Archive idle sessions")
+    val DAYS_LABEL: String get() = tr("Idle for more than")
+    val CHECKING: String get() = tr("Checking…")
+    val CANCEL: String get() = tr("Cancel")
+    val DONE: String get() = tr("Done")
+    val STOP: String get() = tr("Stop")
+    val NOTHING: String get() = tr("Nothing to archive")
+    val WORKTREE_NOTE: String get() = tr("Archiving also stops a session's worktree services and removes its checkout when it is clean and merged.")
 
     fun dayLabel(days: Int) = "$days days"
 
-    fun archiveKey(eligible: Int) = "Archive $eligible"
+    fun archiveKey(eligible: Int) = tr("Archive {eligible}", "eligible" to eligible)
 
     private fun sessions(count: Int) = "session${if (count == 1) "" else "s"}"
 
@@ -35,7 +36,7 @@ object ArchiveStaleCopy {
 
     /** archive-stale-dialog.tsx:116 — the preview sentence's two halves around the bold count. */
     fun previewCount(eligible: Int) = "$eligible"
-    fun previewAfter(eligible: Int, days: Int) = " ${sessions(eligible)} idle for more than $days days will be archived."
+    fun previewAfter(eligible: Int, days: Int) = tr(" {sessions} idle for more than {days} days will be archived.", "sessions" to sessions(eligible), "days" to days)
 
     /** The whole preview sentence, for semantics and tests. */
     fun preview(eligible: Int, days: Int) = previewCount(eligible) + previewAfter(eligible, days)
@@ -57,8 +58,8 @@ object ArchiveStaleCopy {
     /** archive-stale-dialog.tsx:123-127 — the retention warning, null when nothing will be pruned. */
     fun retention(result: ServerMessage.ArchiveStaleResult): String? =
         if (result.retention.willBePruned > 0) {
-            "Tether keeps only the newest ${result.retention.cap} archived sessions. About ${result.retention.willBePruned} of the oldest " +
-                "will be removed from Tether (history and journal). Their conversations stay resumable from the CLI's own history."
+            tr("Tether keeps only the newest {cap} archived sessions. About {willBePruned} of the oldest " +
+                "will be removed from Tether (history and journal). Their conversations stay resumable from the CLI's own history.", "cap" to result.retention.cap, "willBePruned" to result.retention.willBePruned)
         } else {
             null
         }

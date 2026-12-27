@@ -1,5 +1,6 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -484,7 +485,7 @@ private fun SidebarContent(
                 .weight(1f)
                 .fillMaxWidth()
                 .onGloballyPositioned { listBounds = it.boundsInRoot(); dragController.listBounds = listBounds }
-                .semantics { contentDescription = "Workspaces" }
+                .semantics { contentDescription = tr("Workspaces") }
                 .testTag(SidebarTags.List),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -530,11 +531,11 @@ private fun SidebarContent(
             }
             if (view.filtering && !view.anyVisible && state.sidebarSessions.isNotEmpty()) {
                 item(key = "empty-filter") {
-                    SidebarEmpty(if (view.querying || state.harness != null) "No sessions match your filter." else "No sessions need attention right now.")
+                    SidebarEmpty(if (view.querying || state.harness != null) tr("No sessions match your filter.") else tr("No sessions need attention right now."))
                 }
             }
             if (state.workspaces.isEmpty() && state.connected) {
-                item(key = "empty") { SidebarEmpty("Add a workspace to see its sessions here.") }
+                item(key = "empty") { SidebarEmpty(tr("Add a workspace to see its sessions here.")) }
             }
             item(key = "archive-stale") {
                 // session-sidebar.tsx:1236 — opens the dialog and asks for a preview of the threshold chosen last.
@@ -639,14 +640,14 @@ internal fun FilterBank(
             BankKey(
                 icon = TetherIcons.Filter,
                 on = state.harness != null,
-                description = if (harnessLabel != null) "Filtered to $harnessLabel — tap to change" else "Filter sessions by harness",
+                description = if (harnessLabel != null) tr("Filtered to {harnessLabel} — tap to change", "harnessLabel" to harnessLabel) else tr("Filter sessions by harness"),
                 phone = phone,
                 expanded = harnessOpen,
                 onClick = { onHarnessOpen(!harnessOpen) },
             )
             if (harnessOpen) {
-                SidebarMenu(onDismiss = { onHarnessOpen(false) }, alignStart = true, label = "Filter by harness") {
-                    MenuItem("All harnesses", checked = state.harness == null) { actions.onHarnessFilterChange(null); onHarnessOpen(false) }
+                SidebarMenu(onDismiss = { onHarnessOpen(false) }, alignStart = true, label = tr("Filter by harness")) {
+                    MenuItem(tr("All harnesses"), checked = state.harness == null) { actions.onHarnessFilterChange(null); onHarnessOpen(false) }
                     Web.SIDEBAR_HARNESSES.forEach { (id, label) ->
                         MenuItem(label, checked = state.harness == id, leading = { ProviderCap(id, 1.5f.rem, inRow = false, letterRem = 0.65f) }) {
                             actions.onHarnessFilterChange(id)
@@ -658,36 +659,36 @@ internal fun FilterBank(
         }
     }
     val activeKey: @Composable () -> Unit = {
-        val stateText = if (state.activeOnly) "Showing sessions with work in progress" else "Show sessions with work in progress"
-        BankKey(TetherIcons.Activity, state.activeOnly, "Active", phone, switch = true, stateText = stateText, onClick = actions.onToggleActiveOnly)
+        val stateText = if (state.activeOnly) tr("Showing sessions with work in progress") else tr("Show sessions with work in progress")
+        BankKey(TetherIcons.Activity, state.activeOnly, tr("Active"), phone, switch = true, stateText = stateText, onClick = actions.onToggleActiveOnly)
     }
     val unreadKey: @Composable () -> Unit = {
-        val stateText = if (state.unreadOnly) "Showing sessions with unread reports" else "Show sessions with unread reports"
-        BankKey(TetherIcons.Mail, state.unreadOnly, "Unread", phone, switch = true, stateText = stateText, onClick = actions.onToggleUnreadOnly)
+        val stateText = if (state.unreadOnly) tr("Showing sessions with unread reports") else tr("Show sessions with unread reports")
+        BankKey(TetherIcons.Mail, state.unreadOnly, tr("Unread"), phone, switch = true, stateText = stateText, onClick = actions.onToggleUnreadOnly)
     }
     val hideKey: @Composable () -> Unit = {
         BankKey(
             TetherIcons.BotOff, state.hideAgentRuns,
-            "Hide runs", phone, switch = true,
-            stateText = if (state.hideAgentRuns) "Hiding background CLI runs launched by agents" else "Hide background CLI runs launched by agents",
+            tr("Hide runs"), phone, switch = true,
+            stateText = if (state.hideAgentRuns) tr("Hiding background CLI runs launched by agents") else tr("Hide background CLI runs launched by agents"),
             onClick = actions.onToggleHideAgentRuns,
         )
     }
     val sortKey: @Composable () -> Unit = {
         Box {
-            val sortLabel = if (state.sort == SidebarSort.Created) "Created Date" else "Last Active"
+            val sortLabel = if (state.sort == SidebarSort.Created) tr("Created Date") else tr("Last Active")
             BankKey(
                 icon = TetherIcons.ArrowDownUp,
                 on = false,
-                description = "Sort sessions by $sortLabel",
+                description = tr("Sort sessions by {sortLabel}", "sortLabel" to sortLabel),
                 phone = phone,
                 expanded = sortOpen,
                 onClick = { onSortOpen(!sortOpen) },
             )
             if (sortOpen) {
-                SidebarMenu(onDismiss = { onSortOpen(false) }, alignStart = false, label = "Sort sessions") {
-                    MenuItem("Created Date", checked = state.sort == SidebarSort.Created, trailingCheck = true) { actions.onSortModeChange(SidebarSort.Created); onSortOpen(false) }
-                    MenuItem("Last Active", checked = state.sort == SidebarSort.LastActive, trailingCheck = true) { actions.onSortModeChange(SidebarSort.LastActive); onSortOpen(false) }
+                SidebarMenu(onDismiss = { onSortOpen(false) }, alignStart = false, label = tr("Sort sessions")) {
+                    MenuItem(tr("Created Date"), checked = state.sort == SidebarSort.Created, trailingCheck = true) { actions.onSortModeChange(SidebarSort.Created); onSortOpen(false) }
+                    MenuItem(tr("Last Active"), checked = state.sort == SidebarSort.LastActive, trailingCheck = true) { actions.onSortModeChange(SidebarSort.LastActive); onSortOpen(false) }
                 }
             }
         }
@@ -745,7 +746,7 @@ private fun BankKey(
                         stateDescription = (if (on) "On. " else "Off. ") + (stateText ?: "")
                     } else {
                         role = Role.Button
-                        if (expanded != null) stateDescription = if (expanded) "Menu open" else "Menu closed"
+                        if (expanded != null) stateDescription = if (expanded) tr("Menu open") else tr("Menu closed")
                     }
                     if (on) selected = true
                 }
@@ -769,7 +770,7 @@ private fun BankKey(
                     stateDescription = (if (on) "On. " else "Off. ") + (stateText ?: "")
                 } else {
                     role = Role.Button
-                    if (expanded != null) stateDescription = if (expanded) "Menu open" else "Menu closed"
+                    if (expanded != null) stateDescription = if (expanded) tr("Menu open") else tr("Menu closed")
                 }
                 if (on) selected = true
             }
@@ -978,15 +979,15 @@ private fun WorkspaceBlock(
                 if (block.totalRows == 0 && block.hiddenRuns == 0 && state.connected) {
                     val type = LocalTetherTypography.current
                     Text(
-                        if (view.filtering) "No sessions match this filter" else "No sessions yet",
+                        if (view.filtering) tr("No sessions match this filter") else tr("No sessions yet"),
                         style = css(type.ui, if (compact) 0.8125f else 0.72f, 400),
                         color = t.faint,
                         modifier = if (compact) Modifier.fillMaxWidth().heightIn(min = PhoneDrawer.Floor).wrapContentHeight(Alignment.CenterVertically).padding(start = 56.dp, end = 12.dp)
                         else Modifier.padding(start = 3.25f.rem, end = t.css.spaceMd, top = t.css.spaceXs, bottom = t.css.spaceSm),
                     )
                 }
-                if (block.remaining > 0) MoreRow(TetherIcons.ChevronDown, "Show more", count = block.remaining, compact = compact) { onShowMore(block.workspace) }
-                if (block.remaining == 0 && block.expanded) MoreRow(TetherIcons.ChevronUp, "Show less", compact = compact) { onShowLess(block.workspace) }
+                if (block.remaining > 0) MoreRow(TetherIcons.ChevronDown, tr("Show more"), count = block.remaining, compact = compact) { onShowMore(block.workspace) }
+                if (block.remaining == 0 && block.expanded) MoreRow(TetherIcons.ChevronUp, tr("Show less"), compact = compact) { onShowLess(block.workspace) }
                 // Vector m02: ONE row, "› Older (N) · M background CLI runs  Show": each part keeps its own action
                 // (the Older part toggles the band, "Show" shows the hidden agent runs).
                 if (block.olderCount > 0 || block.hiddenRuns > 0) {
@@ -1052,7 +1053,7 @@ private fun OlderRunsRow(
                 Modifier
                     .then(if (both) Modifier else Modifier.weight(1f))
                     .heightIn(min = PhoneDrawer.Floor)
-                    .semantics(mergeDescendants = true) { stateDescription = if (olderOpen) "Expanded" else "Collapsed" }
+                    .semantics(mergeDescendants = true) { stateDescription = if (olderOpen) tr("Expanded") else tr("Collapsed") }
                     .clickable(role = Role.Button, onClick = onToggleOlder)
                     .padding(end = 4.dp)
                     .testTag(olderTag),
@@ -1060,10 +1061,10 @@ private fun OlderRunsRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 SmallIcon(if (olderOpen) TetherIcons.ChevronDown else TetherIcons.ChevronRight, t.faint, 14.dp)
-                Text(if (olderOpen) "Hide older ($olderCount)" else "Older ($olderCount)", style = style, color = t.muted, maxLines = 1, softWrap = false)
+                Text(if (olderOpen) tr("Hide older ({olderCount})", "olderCount" to olderCount) else tr("Older ({olderCount})", "olderCount" to olderCount), style = style, color = t.muted, maxLines = 1, softWrap = false)
                 if (!both) {
                     Spacer(Modifier.weight(1f))
-                    Text(if (olderOpen) "Hide" else "Show", style = css(type.ui, 0.875f, 700), color = t.violet, maxLines = 1)
+                    Text(if (olderOpen) tr("Hide") else tr("Show"), style = css(type.ui, 0.875f, 700), color = t.violet, maxLines = 1)
                 }
             }
         }
@@ -1083,7 +1084,7 @@ private fun OlderRunsRow(
                     (if (both) "· " else "") + "$hiddenRuns background CLI run${if (hiddenRuns == 1) "" else "s"}",
                     style = style, color = t.muted, maxLines = 2, modifier = Modifier.weight(1f),
                 )
-                Text("Show", style = css(type.ui, 0.875f, 700), color = t.violet, maxLines = 1, softWrap = false)
+                Text(tr("Show"), style = css(type.ui, 0.875f, 700), color = t.violet, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -1125,8 +1126,8 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
                 .heightIn(min = PhoneDrawer.Floor)
                 .semantics(mergeDescendants = true) {
                     stateDescription = buildString {
-                        append(if (block.collapsed) "Collapsed" else "Expanded")
-                        if (block.isCurrent) append(", current workspace")
+                        append(if (block.collapsed) tr("Collapsed") else tr("Expanded"))
+                        if (block.isCurrent) append(tr(", current workspace"))
                         block.activity?.let { a ->
                             when {
                                 offline && a.waiting > 0 -> append(", ${a.waiting} ${if (a.waiting == 1) "was" else "were"} waiting")
@@ -1187,12 +1188,12 @@ private fun WebBlockHeader(block: BlockView, actions: SidebarActions, offline: B
             HeaderAction(
                 if (block.pinned) FilledStar else TetherIcons.Star,
                 15.dp,
-                if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
+                if (block.pinned) tr("Unpin {line}", "line" to SafeText.line(block.name)) else tr("Keep {line} in the sidebar", "line" to SafeText.line(block.name)),
                 if (block.pinned) t.violet else t.faint,
-                state = if (block.pinned) "Pinned" else "Not pinned",
+                state = if (block.pinned) tr("Pinned") else tr("Not pinned"),
                 compact = true,
             ) { actions.onTogglePinnedProject(block.workspace) }
-            HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true) { actions.onNewSessionIn(block.workspace) }
+            HeaderAction(TetherIcons.Plus, 15.dp, tr("New session in {line}", "line" to SafeText.line(block.name)), t.faint, compact = true) { actions.onNewSessionIn(block.workspace) }
         }
     }
 }
@@ -1243,8 +1244,8 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
                 .drawBehind { if (togglePressed) drawRoundRect(toggleLayer, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx)) }
                 .semantics(mergeDescendants = true) {
                     stateDescription = buildString {
-                        append(if (block.collapsed) "Collapsed" else "Expanded")
-                        if (block.isCurrent) append(", current workspace")
+                        append(if (block.collapsed) tr("Collapsed") else tr("Expanded"))
+                        if (block.isCurrent) append(tr(", current workspace"))
                         block.activity?.let { a ->
                             // T13.2 r2: from a saved list the counts are what WAS, never "waiting" now.
                             when {
@@ -1335,15 +1336,15 @@ private fun PhoneBlockHeader(block: BlockView, actions: SidebarActions, offline:
             HeaderAction(
                 if (block.pinned) FilledStar else TetherIcons.Star,
                 15.dp,
-                if (block.pinned) "Unpin ${SafeText.line(block.name)}" else "Keep ${SafeText.line(block.name)} in the sidebar",
+                if (block.pinned) tr("Unpin {line}", "line" to SafeText.line(block.name)) else tr("Keep {line} in the sidebar", "line" to SafeText.line(block.name)),
                 if (block.pinned) t.violet else t.faint,
-                state = if (block.pinned) "Pinned" else "Not pinned",
+                state = if (block.pinned) tr("Pinned") else tr("Not pinned"),
                 compact = true,
                 bandHover = true,
                 whitenOnHover = !block.pinned,
                 glyphTag = SidebarTags.railStarGlyph(block.workspace),
             ) { actions.onTogglePinnedProject(block.workspace) }
-            HeaderAction(TetherIcons.Plus, 15.dp, "New session in ${SafeText.line(block.name)}", t.faint, compact = true, bandHover = true, glyphTag = SidebarTags.railPlusGlyph(block.workspace)) { actions.onNewSessionIn(block.workspace) }
+            HeaderAction(TetherIcons.Plus, 15.dp, tr("New session in {line}", "line" to SafeText.line(block.name)), t.faint, compact = true, bandHover = true, glyphTag = SidebarTags.railPlusGlyph(block.workspace)) { actions.onNewSessionIn(block.workspace) }
         }
     }
 }
@@ -1447,13 +1448,13 @@ private fun ChainToggle(chain: ChainView, headName: String, open: Boolean, compa
         SidebarOrder.ChainSuffixKind.Active -> t.running
         else -> ink
     }
-    val name = "${chain.label} of $headName" + if (showSuffix) ", ${chain.suffixText}" else ""
+    val name = tr("{label} of {headName}", "label" to chain.label, "headName" to headName) + if (showSuffix) ", ${chain.suffixText}" else ""
     val style = css(type.ui, 0.72f, 400, lineHeight = 1.3889f).ltrWords()
     // The anchor IS the toggle: the tooltip's long-press semantics and the button's click/role/state/name live on ONE node
     // (an inner clickable under the anchor Box left a separate non-clickable anchor node on device, ta-btv8).
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text("Earlier sessions in this group, newest first") } },
+        tooltip = { PlainTooltip { Text(tr("Earlier sessions in this group, newest first")) } },
         state = rememberTooltipState(),
         modifier = (if (compact) Modifier else Modifier.padding(start = 0.9f.rem))
             .fillMaxWidth()
@@ -1475,7 +1476,7 @@ private fun ChainToggle(chain: ChainView, headName: String, open: Boolean, compa
             .clearAndSetSemantics {
                 testTag = tag
                 contentDescription = name
-                stateDescription = if (open) "Expanded" else "Collapsed"
+                stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 role = Role.Button
                 onClick { onToggle(); true }
             },
@@ -1516,7 +1517,7 @@ private fun DelegateToggle(count: Int, open: Boolean, compact: Boolean, onToggle
         Modifier
             .padding(start = 0.9f.rem)
             .heightIn(min = if (compact) PhoneDrawer.Floor else 2.75f.rem)
-            .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
             .clickable(role = Role.Button, onClick = onToggle)
             .padding(horizontal = t.css.spaceMd),
         verticalAlignment = Alignment.CenterVertically,
@@ -1545,7 +1546,7 @@ private fun MoreRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = if (compact) PhoneDrawer.Floor else 2.75f.rem)
-            .semantics(mergeDescendants = true) { if (expanded != null) stateDescription = if (expanded) "Expanded" else "Collapsed" }
+            .semantics(mergeDescendants = true) { if (expanded != null) stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = if (compact) 0.dp else 0.9f.rem, end = if (compact) 12.dp else t.css.spaceMd),
         verticalAlignment = Alignment.CenterVertically,
@@ -1578,10 +1579,10 @@ private fun ResetOrderRow(compact: Boolean, onClick: () -> Unit) {
         if (compact) {
             Box(Modifier.width(PhoneLook.Lead), contentAlignment = Alignment.Center) { SmallIcon(TetherIcons.RotateCcw, t.faint, 16.dp) }
             Spacer(Modifier.width(8.dp))
-            Text("Reset to default order", style = css(type.ui, 0.8125f, 500), color = t.faint)
+            Text(tr("Reset to default order"), style = css(type.ui, 0.8125f, 500), color = t.faint)
         } else {
             SmallIcon(TetherIcons.RotateCcw, t.faint, 13.dp)
-            Text("Reset to default order", style = css(type.ui, 0.7f, 400), color = t.faint)
+            Text(tr("Reset to default order"), style = css(type.ui, 0.7f, 400), color = t.faint)
         }
     }
 }
@@ -1589,7 +1590,7 @@ private fun ResetOrderRow(compact: Boolean, onClick: () -> Unit) {
 /** `.workspace-add-row` (globals.css 3232-3252; studio.css 343-344). */
 @Composable
 private fun AddWorkspaceRow(onClick: () -> Unit, compact: Boolean) =
-    SidebarAddRow(TetherIcons.FolderPlus, 15.dp, "Add workspace", SidebarTags.AddWorkspace, compact, onClick = onClick)
+    SidebarAddRow(TetherIcons.FolderPlus, 15.dp, tr("Add workspace"), SidebarTags.AddWorkspace, compact, onClick = onClick)
 
 /** A `.workspace-add-row` key: the Add workspace row and the Archive idle sessions row share it. */
 @Composable
@@ -1652,7 +1653,7 @@ private fun ArchivedGroup(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = if (compact) PhoneDrawer.Floor else 2.75f.rem)
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                 .clickable(role = Role.Button, onClick = onToggle)
                 .padding(horizontal = if (compact) 0.dp else t.css.spaceMd, vertical = if (compact) 0.dp else t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
@@ -1663,13 +1664,13 @@ private fun ArchivedGroup(
                 val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                 Box(Modifier.width(PhoneLook.Lead), contentAlignment = Alignment.Center) { SmallIcon(TetherIcons.Archive, t.muted, 18.dp) }
                 Spacer(Modifier.width(8.dp))
-                Text("Archived", style = css(type.ui, 0.875f, 600), color = t.ink)
+                Text(tr("Archived"), style = css(type.ui, 0.875f, 600), color = t.ink)
                 Text("${rows.size}", style = css(type.ui, 0.8125f, 500), color = t.faint, modifier = Modifier.padding(start = 6.dp))
                 Spacer(Modifier.weight(1f))
                 SmallIcon(TetherIcons.ChevronRight, t.faint, 16.dp, Modifier.padding(end = 12.dp).rotate(if (open) 90f else if (rtl) 180f else 0f))
             } else {
                 SmallIcon(TetherIcons.Archive, t.faint, 12.dp)
-                Text("Archived", style = css(type.ui, 0.68f, 400), color = t.faint)
+                Text(tr("Archived"), style = css(type.ui, 0.68f, 400), color = t.faint)
                 Text("${rows.size}", style = css(type.ui, 0.68f * 0.833f, 400), color = t.faint)
             }
         }
@@ -1696,7 +1697,7 @@ private fun ArchivedGroup(
                         Column(verticalArrangement = Arrangement.spacedBy(0.05f.rem)) {
                             Text(SidebarViewModel.archivedName(entry), style = css(type.ui, 0.72f, 550), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "Ended ${Format.relativeTimeAgo(jsUpdatedAt(entry), now.toDouble())}",
+                                tr("Ended {relativeTimeAgo}", "relativeTimeAgo" to Format.relativeTimeAgo(jsUpdatedAt(entry), now.toDouble())),
                                 style = css(type.ui, 0.62f, 400),
                                 color = t.faint,
                             )
@@ -1735,17 +1736,17 @@ private fun SidebarFooter(phone: Boolean, connected: Boolean, onOpenSettings: ()
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Collapse is desktop-only: below 48rem the drawer has its own close.
             if (!phone && onCollapse != null) {
-                FooterButton(TetherIcons.PanelLeftClose, "Collapse sidebar", phone = false, onClick = onCollapse)
+                FooterButton(TetherIcons.PanelLeftClose, tr("Collapse sidebar"), phone = false, onClick = onCollapse)
             }
-            FooterButton(TetherIcons.Settings, "Open settings", label = "Settings", phone = phone, onClick = onOpenSettings)
+            FooterButton(TetherIcons.Settings, tr("Open settings"), label = tr("Settings"), phone = phone, onClick = onOpenSettings)
         }
         CssFlexRow(gap = t.css.spaceSm) {
             StatusDot(t.running, size = 0.4f.rem, modifier = Modifier.flexFloor(0.dp))
             Text(
-                "Private runtime",
+                tr("Private runtime"),
                 style = css(type.ui, 0.66f, 500),
                 color = t.faint,
-                modifier = Modifier.semantics { contentDescription = "Private runtime" },
+                modifier = Modifier.semantics { contentDescription = tr("Private runtime") },
             )
         }
     }

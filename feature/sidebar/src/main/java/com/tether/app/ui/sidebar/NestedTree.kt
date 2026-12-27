@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.ProviderBrand
 import com.tether.app.ui.icons.ProviderTile
 import com.tether.app.ui.icons.TetherIcons
@@ -268,7 +269,7 @@ internal fun PhoneDelegateToggle(count: Int, open: Boolean, onToggle: () -> Unit
             .fillMaxWidth()
             .heightIn(min = PhoneDrawer.Floor)
             .headSpine(open, t.lineStrong)
-            .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
             .clickable(role = Role.Button, onClick = onToggle)
             .padding(start = 38.dp, end = 12.dp),
         contentAlignment = Alignment.CenterStart,
