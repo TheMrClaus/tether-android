@@ -49,6 +49,7 @@ import com.tether.app.client.FailedSendReason
 import com.tether.app.client.PendingSendRow
 import com.tether.app.client.SendStatus
 import com.tether.app.protocol.helpers.AttachmentDraft
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
@@ -115,8 +116,8 @@ fun attachmentSummary(attachmentCount: Int, imageCount: Int, bytes: Double): Str
  */
 fun uploadingLabel(row: PendingSendRow): String {
     val summary = attachmentSummary(row.attachmentCount, row.imageCount, row.bytes)
-    val tail = if (row.keptOnDevice) "Uploading — kept on this device until it reaches the server"
-    else "Uploading — may be lost if the app closes before it reaches the server"
+    val tail = if (row.keptOnDevice) tr("Uploading — kept on this device until it reaches the server")
+    else tr("Uploading — may be lost if the app closes before it reaches the server")
     return if (summary.isEmpty()) tail else "$summary · $tail"
 }
 
@@ -138,15 +139,15 @@ fun pendingSendLabel(row: PendingSendRow): String {
 }
 
 const val UPLOAD_PROGRESS_TAG = "upload-progress"
-const val STRIP_WAITING_LABEL = "Waiting for link — kept on this device, sends when the connection returns"
-const val STRIP_WAITING_NOT_KEPT_LABEL = "Waiting for link — sends when the connection returns; may be lost if the app closes first"
-const val BUBBLE_WAITING_LABEL = "Waiting for link — reconnecting, your message will be sent automatically"
-const val BUBBLE_WAITING_NOT_KEPT_LABEL = "Waiting for link — reconnecting; may be lost if the app closes first"
+val STRIP_WAITING_LABEL: String get() = tr("Waiting for link — kept on this device, sends when the connection returns")
+val STRIP_WAITING_NOT_KEPT_LABEL: String get() = tr("Waiting for link — sends when the connection returns; may be lost if the app closes first")
+val BUBBLE_WAITING_LABEL: String get() = tr("Waiting for link — reconnecting, your message will be sent automatically")
+val BUBBLE_WAITING_NOT_KEPT_LABEL: String get() = tr("Waiting for link — reconnecting; may be lost if the app closes first")
 
 /** AW.4 / AW.5 (web C.1): why a message cannot be sent again; m = the record's attachment count (one reason for all of them). */
 internal fun attachmentsGoneSentence(count: Int): String =
-    if (count >= 2) "$count attachments are no longer on this device; attach them again and resend."
-    else "An attachment is no longer on this device; attach it again and resend."
+    if (count >= 2) tr("{count} attachments are no longer on this device; attach them again and resend.", "count" to count)
+    else tr("An attachment is no longer on this device; attach it again and resend.")
 
 /** chat-view.tsx 90fbb9f :1596-1600: the failed bubble's status line. */
 fun failedSendLabel(row: FailedSend): String {
@@ -168,8 +169,8 @@ fun failedSendLabel(row: FailedSend): String {
                 append("Not sent — the upload failed. ").append(gone)
                 if (summary.isNotEmpty()) append(" · ").append(summary)
             }
-            FailedSendReason.Link -> "Not sent — the link was down ($summary). $gone"
-            else -> "Not delivered ($summary). $gone"
+            FailedSendReason.Link -> tr("Not sent — the link was down ({summary}). {gone}", "summary" to summary, "gone" to gone)
+            else -> tr("Not delivered ({summary}). {gone}", "summary" to summary, "gone" to gone)
         }
     }
     // ta-delivery A2: the upload failed; the server's own reason follows (never the bytes, never a path).
@@ -188,9 +189,9 @@ fun failedSendLabel(row: FailedSend): String {
         return if (summary.isNotEmpty()) "${com.tether.app.client.SUPERVISOR_DOWN_NOT_SENT} · $summary" else com.tether.app.client.SUPERVISOR_DOWN_NOT_SENT
     }
     return if (row.reason == FailedSendReason.Link) {
-        if (summary.isNotEmpty()) "Not sent — the link was down ($summary)" else "Not sent — the link was down"
+        if (summary.isNotEmpty()) tr("Not sent — the link was down ({summary})", "summary" to summary) else tr("Not sent — the link was down")
     } else {
-        if (summary.isNotEmpty()) "Not delivered ($summary)" else "Not delivered"
+        if (summary.isNotEmpty()) tr("Not delivered ({summary})", "summary" to summary) else tr("Not delivered")
     }
 }
 
@@ -217,8 +218,8 @@ const val SEND_AGAIN_TAG = "failed-send-again"
 const val SUPERVISOR_ROW_TAG = "composer-supervisor-row"
 
 /** Approved D1 strings (S4D.3 #3 + #4): the hold panel's lead and body, word for word. */
-const val SUPERVISOR_HOLD_LEAD = "Agents are restarting."
-const val SUPERVISOR_HOLD_BODY = "Sending is paused — your draft stays here. Send it when they’re back."
+val SUPERVISOR_HOLD_LEAD: String get() = tr("Agents are restarting.")
+val SUPERVISOR_HOLD_BODY: String get() = tr("Sending is paused — your draft stays here. Send it when they’re back.")
 
 private val DISMISS_TARGET = 44.dp
 
@@ -299,7 +300,7 @@ private fun FailedSendBubbleBody(row: FailedSend, onDismiss: () -> Unit, onSendA
                 .size(DISMISS_TARGET)
                 .focusRequester(dismissFocus)
                 .clickable(role = Role.Button, onClick = onDismiss)
-                .semantics { contentDescription = "Dismiss failed message" },
+                .semantics { contentDescription = tr("Dismiss failed message") },
             contentAlignment = Alignment.Center,
         ) {
             Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(15.dp))
@@ -310,10 +311,10 @@ private fun FailedSendBubbleBody(row: FailedSend, onDismiss: () -> Unit, onSendA
             TetherKey(
                 onClick = onSendAgain,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Send again",
+                label = tr("Send again"),
                 icon = TetherIcons.RotateCw,
                 iconSize = 13.dp,
-                contentDescription = "Send again",
+                contentDescription = tr("Send again"),
                 modifier = Modifier.testTag(SEND_AGAIN_TAG).onFocusChanged { sendAgainFocused = it.hasFocus },
             )
         }
