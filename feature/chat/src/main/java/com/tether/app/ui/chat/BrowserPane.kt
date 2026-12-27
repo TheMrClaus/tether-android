@@ -213,7 +213,16 @@ object BrowserPaneTags {
 }
 
 /** browser-pane.tsx (90fbb9f) :16-20: the viewport presets, in the web's order. */
-internal data class BrowserPreset(val name: String, val width: Int, val height: Int, val mobile: Boolean)
+internal data class BrowserPreset(val name: String, val width: Int, val height: Int, val mobile: Boolean) {
+    /** The drawn word; [name] stays the stable test-tag id. */
+    val label: String
+        get() = when (name) {
+            "Mobile" -> tr("Mobile")
+            "Tablet" -> tr("Tablet")
+            "Desktop" -> tr("Desktop")
+            else -> name
+        }
+}
 
 internal val BROWSER_PRESETS = listOf(
     BrowserPreset("Mobile", 390, 844, mobile = true),
@@ -691,7 +700,7 @@ internal fun BrowserPaneContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    PaneIconButton(TetherIcons.RotateCw, "Reload", { actions.navigate(state.url) }, Modifier.testTag(BrowserPaneTags.Reload))
+                    PaneIconButton(TetherIcons.RotateCw, tr("Reload"), { actions.navigate(state.url) }, Modifier.testTag(BrowserPaneTags.Reload))
                     AddressField(
                         value = held.url,
                         onValueChange = { held.url = it },
@@ -710,7 +719,7 @@ internal fun BrowserPaneContent(
                         Modifier.testTag(BrowserPaneTags.Fullscreen),
                         pressed = maximized,
                     )
-                    PaneIconButton(TetherIcons.X, "Close browser", { setMaximized(false); actions.close() }, Modifier.testTag(BrowserPaneTags.Close))
+                    PaneIconButton(TetherIcons.X, tr("Close browser"), { setMaximized(false); actions.close() }, Modifier.testTag(BrowserPaneTags.Close))
                 }
 
                 // .tools (:318-328 wide, :501-533 narrow): viewport, size, Select elements, screenshot, profile.
@@ -921,7 +930,7 @@ private fun PaneIconButton(icon: ImageVector, label: String, onClick: () -> Unit
             .clickable(interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
             .semantics {
                 contentDescription = label
-                if (pressed != null) stateDescription = if (pressed) "On" else "Off"
+                if (pressed != null) stateDescription = if (pressed) tr("On") else tr("Off")
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -980,7 +989,7 @@ private fun AddressField(value: String, onValueChange: (String) -> Unit, onSubmi
                 .size(BrowserPaneMetrics.Ctl)
                 .focusRing(goFocused, t.violet, t.radiusSm - 2.dp)
                 .background(paneColor(if (focused) t.accent else Color.Transparent), goShape)
-                .clickable(goInteraction, indication = null, role = Role.Button, onClickLabel = "Go", onClick = onSubmit)
+                .clickable(goInteraction, indication = null, role = Role.Button, onClickLabel = tr("Go"), onClick = onSubmit)
                 .semantics { contentDescription = tr("Go") }
                 .testTag(BrowserPaneTags.Go),
             contentAlignment = Alignment.Center,
@@ -1016,9 +1025,9 @@ private fun ViewportSegments(
     ) {
         val each = if (equal) Modifier.weight(1f) else Modifier
         BROWSER_PRESETS.forEach { p ->
-            Segment(p.name, active = !fitMode && activeWidth == p.width && activeHeight == p.height, onClick = { onPreset(p) }, modifier = each.testTag(BrowserPaneTags.preset(p.name)))
+            Segment(p.label, active = !fitMode && activeWidth == p.width && activeHeight == p.height, onClick = { onPreset(p) }, modifier = each.testTag(BrowserPaneTags.preset(p.name)))
         }
-        Segment("Fit", active = fitMode, onClick = onFit, modifier = each.testTag(BrowserPaneTags.Fit))
+        Segment(tr("Fit"), active = fitMode, onClick = onFit, modifier = each.testTag(BrowserPaneTags.Fit))
     }
 }
 
@@ -1067,9 +1076,9 @@ private fun SizeGroup(
     val t = LocalTetherTokens.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val field = if (fill) Modifier.weight(1f) else Modifier.width(56.dp)
-        SizeField(width, onWidth, "W", "Custom width", field.testTag(BrowserPaneTags.CustomWidth))
+        SizeField(width, onWidth, tr("W"), tr("Custom width"), field.testTag(BrowserPaneTags.CustomWidth))
         Text("×", color = t.muted, fontFamily = Manrope, fontSize = 12.sp, modifier = Modifier.clearAndSetSemantics {})
-        SizeField(height, onHeight, "H", "Custom height", field.testTag(BrowserPaneTags.CustomHeight))
+        SizeField(height, onHeight, tr("H"), tr("Custom height"), field.testTag(BrowserPaneTags.CustomHeight))
         PaneChip(onClick = onSet, modifier = Modifier.testTag(BrowserPaneTags.SetCustom)) { tone ->
             Text(tr("Set"), color = tone, fontFamily = Manrope, fontWeight = TetherWeights.label, fontSize = ChipText, maxLines = 1)
         }
@@ -1277,7 +1286,7 @@ private fun StatusLine(ui: BrowserChannel.Ui, wide: Boolean, caption: AgentCapti
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 LiveDot(connected = ui.connected, loading = state.loading)
-                Text(if (state.loading) "Loading…" else if (ui.connected) "Live" else "Connecting…", color = t.ink, style = small, maxLines = 1)
+                Text(if (state.loading) tr("Loading…") else if (ui.connected) tr("Live") else tr("Connecting…"), color = t.ink, style = small, maxLines = 1)
                 if (caption != null) {
                     StatusSep()
                     AgentPill(caption)
@@ -1573,7 +1582,7 @@ private fun TabPicker(tabs: List<BrowserChannel.Tab>, wide: Boolean, onSwitchTab
                 // 44dp visual box (the status row's height); the 48dp touch target comes from the platform's minimum touch bounds, which extend the hit area without growing the layout.
                 .height(BrowserPaneMetrics.StatusMin)
                 .focusRing(focused, t.violet, 4.dp)
-                .clickable(interaction, indication = null, role = Role.DropdownList, onClickLabel = "Switch tab") { open = true }
+                .clickable(interaction, indication = null, role = Role.DropdownList, onClickLabel = tr("Switch tab")) { open = true }
                 .testTag(BrowserPaneTags.TabIndicator),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1593,7 +1602,7 @@ private fun TabPicker(tabs: List<BrowserChannel.Tab>, wide: Boolean, onSwitchTab
                 DropdownMenuItem(
                     text = {
                         Text(
-                            "${tab.index}. ${tab.title.ifEmpty { tab.url.ifEmpty { "New tab" } }}",
+                            "${tab.index}. ${tab.title.ifEmpty { tab.url.ifEmpty { tr("New tab") } }}",
                             color = if (tab.active) t.violet else t.ink,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
@@ -1637,7 +1646,7 @@ private fun ProfileSelect(profile: BrowserChannel.PaneProfile?, list: List<Brows
                     paneColor(if (focused) t.graphite else if (pressed) t.line else t.graphiteRaised),
                     shadows = if (focused) listOf(ring(1.dp, t.violet), ring(4.dp, t.focusGlow)) else emptyList(),
                 )
-                .clickable(interaction, indication = null, role = Role.DropdownList, onClickLabel = "Profile") {
+                .clickable(interaction, indication = null, role = Role.DropdownList, onClickLabel = tr("Profile")) {
                     open = true
                     actions.refreshProfiles()
                 }
