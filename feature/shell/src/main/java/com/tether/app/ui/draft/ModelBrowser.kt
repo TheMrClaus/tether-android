@@ -525,7 +525,7 @@ private fun ColumnScope.AllView(inputs: ModelBrowserInputs, state: ModelBrowserS
     val t = LocalTetherTokens.current
     Header {
         Title(tr("Models"), Modifier.widthIn45())
-        SearchField(state.search, { state.search = it }, "Search all models…", "Search all models", ModelBrowserTags.SearchAll, Modifier.weight(1f))
+        SearchField(state.search, { state.search = it }, tr("Search all models…"), tr("Search all models"), ModelBrowserTags.SearchAll, Modifier.weight(1f))
     }
     val query = normalizeQuery(state.search)
     val all = ModelBrowserView.resolveModelBrowserAllView(entriesJs(inputs.entries), JsStr(query), inputs.collator)

@@ -239,7 +239,7 @@ object DraftComposerTags {
     const val HarnessCaption = "draft-harness-caption"
     const val PasteHint = "draft-paste-hint"
     const val SendBusy = "draft-send-busy"
-    /** ta-m7ef: the setup check's "Checking what this project's setup would run…" line. */
+    /** ta-m7ef: the setup check's tr("Checking what this project's setup would run…") line. */
     const val SetupChecking = "draft-setup-checking"
     /** ta-m7ef: the setup confirmation panel and its keys. */
     const val SetupConfirm = "draft-setup-confirm"
@@ -1043,7 +1043,7 @@ private fun DraftComposerStatus(inputs: DraftSheetInputs) {
     val draft = inputs.draft
     val handover = draft.handover
     if (draft.setupChecking) {
-        StatusLine(TetherIcons.Loader, "Checking what this project's setup would run…", DraftComposerTags.SetupChecking)
+        StatusLine(TetherIcons.Loader, tr("Checking what this project's setup would run…"), DraftComposerTags.SetupChecking)
     }
     // W34 (dc:584-592): the source changed while choosing (polite), then the refusal (ASSERTIVE in this mode).
     handover?.blockedLine?.let { StatusLine(TetherIcons.TriangleAlert, it, DraftComposerTags.Blocked, topAligned = true) }

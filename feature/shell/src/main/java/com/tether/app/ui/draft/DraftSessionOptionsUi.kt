@@ -32,7 +32,7 @@ object DraftOptionsTags {
 internal const val AUTO_ROW_VALUE = "__auto__"
 
 /** What the untouched effort (the engine's default) reads (session-settings-sheet.tsx `|| "Default"`). */
-internal const val EFFORT_DEFAULT = "Default"
+internal val EFFORT_DEFAULT: String get() = tr("Default")
 
 /**
  * draft-composer.tsx `.draft-auto-chip` (opencode): Zap + "Auto"; on = `is-danger` and the state in
