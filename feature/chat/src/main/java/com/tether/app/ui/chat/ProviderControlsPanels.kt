@@ -405,7 +405,7 @@ private fun RateWindow(limitName: String, label: String, window: CodexRateWindow
                 .clip(RoundedCornerShape(999.dp))
                 .background(t.line)
                 .semantics {
-                    contentDescription = "$limitName $label usage"
+                    contentDescription = tr("{name} {label} usage", "name" to limitName, "label" to label)
                     progressBarRangeInfo = ProgressBarRangeInfo(used.toFloat().coerceIn(0f, 100f), 0f..100f)
                 },
         ) {
