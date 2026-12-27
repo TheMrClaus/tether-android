@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -48,14 +49,14 @@ private fun safeCut(text: String, index: Int): Int =
 internal fun capHead(text: String, max: Int = DISPLAY_MAX): String {
     if (text.length <= max) return text
     val cut = safeCut(text, max)
-    return "${text.substring(0, cut)}\n… ${localeCount(text.length - cut)} more characters"
+    return tr("{substring}\n… {localeCount} more characters", "substring" to text.substring(0, cut), "localeCount" to localeCount(text.length - cut))
 }
 
 /** While a payload streams, only its newest [max] characters are laid out (each delta re-lays it out). */
 internal fun capTail(text: String, max: Int = DISPLAY_MAX): String {
     if (text.length <= max) return text
     val cut = safeCut(text, text.length - max)
-    return "… ${localeCount(cut)} earlier characters\n${text.substring(cut)}"
+    return tr("… {localeCount} earlier characters\n{substring}", "localeCount" to localeCount(cut), "substring" to text.substring(cut))
 }
 
 /** The first [max] lines of [text] (a `split("\n")` prefix, walked with indexOf) and how many lines it has. */
@@ -552,14 +553,14 @@ internal fun transcriptPlan(turn: JsObj): PlanView? {
 /** `PLAN_LABELS`. */
 internal fun planLabel(status: String): String = when (status) {
     "pending" -> "Pending"
-    "in_progress" -> "In progress"
+    "in_progress" -> tr("In progress")
     "completed" -> "Completed"
     else -> ""
 }
 
 /** "2 of 3 complete" / "No steps". */
 internal fun planCount(plan: PlanView): String =
-    if (plan.steps.isEmpty()) "No steps" else "${plan.completed} of ${plan.steps.size} complete"
+    if (plan.steps.isEmpty()) tr("No steps") else "${plan.completed} of ${plan.steps.size} complete"
 
 /** `CodexPlanCard` renders nothing for an empty plan with no explanation. */
 internal fun planShows(plan: PlanView?): Boolean = plan != null && (plan.steps.isNotEmpty() || plan.explanation != null)
@@ -571,7 +572,7 @@ data class ReviewView(val reviewId: String, val status: String, val target: Stri
     val cancelled: Boolean get() = status == "cancelled"
 
     /** `reviewStatus`: "in progress" while started, else the status verbatim. */
-    val statusLabel: String get() = if (status == "started") "in progress" else status
+    val statusLabel: String get() = if (status == "started") tr("in progress") else status
 }
 
 internal fun reviews(turn: JsObj): List<ReviewView> = (turn["reviews"] as? JsArr)?.mapNotNull { v ->
