@@ -331,7 +331,7 @@
 "Login password for the Tether web console. Applies immediately; every other signed-in session is signed out."
 "Login password for the web console. Changing it signs out every other session."
 "M/d/yyyy, h:mm:ss a"
-"MMM d, yyyy, hh:mm a"
+"MMM d, yyyy, hh:mm a"	date pattern
 "Manage CLIs, updates, accounts, custom profiles, and host config"
 "Manage infrastructure"
 "Manage infrastructure"
@@ -719,7 +719,7 @@
 "Wrapper log"
 "You're on $it"
 "Your reverse proxy must send this exact value in its auth header. Takes effect after a restart."
-"^Claude Code \\((.*)\\)$"
+"^Claude Code \\((.*)\\)$"	regex that reads the server label
 "disallowed tools"
 "drop env prefixes"
 "e.g. Work ${SafeText.line(entry.label)}"
