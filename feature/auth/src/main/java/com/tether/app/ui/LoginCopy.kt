@@ -286,7 +286,7 @@ fun pairingHintShown(reason: SignedOutReason?, paired: Boolean): Boolean =
 /**
  * PK-5 r3: where the screen draws [PAIRING_HINT] ([hint] = [pairingHintShown]): on the password path
  * only, and not where the screen already says to pair ([PAIR_INSTEAD]: password sign-in is off, or the
- * server's [error] said so).
+ * server's refusal said so, [errorSaysPair]; never read back from the drawn words).
  */
-fun pairingLineShown(hint: Boolean, mode: AuthMode, passwordEnabled: Boolean, error: String?, pairInstead: String = PAIR_INSTEAD): Boolean =
-    hint && mode == AuthMode.Password && passwordEnabled && error?.contains(pairInstead) != true
+fun pairingLineShown(hint: Boolean, mode: AuthMode, passwordEnabled: Boolean, errorSaysPair: Boolean): Boolean =
+    hint && mode == AuthMode.Password && passwordEnabled && !errorSaysPair
