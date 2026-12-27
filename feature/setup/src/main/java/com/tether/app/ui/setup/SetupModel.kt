@@ -11,6 +11,7 @@ import com.tether.app.client.SetupCall
 import com.tether.app.client.SetupCopy
 import com.tether.app.client.SetupFinish
 import com.tether.app.client.SetupState
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.DirectoryListing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -25,14 +26,26 @@ import kotlinx.serialization.json.buildJsonObject
  */
 
 /** page.tsx :71 `STEP_TITLES`: the seven stations. GitHub and Claude accounts are skippable (:260-262). */
-enum class SetupStep(val title: String) {
-    Welcome("Welcome"),
-    Operator("Operator"),
-    Harnesses("Harnesses"),
-    Workspace("Workspace"),
-    GitHub("GitHub"),
-    ClaudeAccounts("Claude accounts"),
-    Review("Review"),
+enum class SetupStep {
+    Welcome,
+    Operator,
+    Harnesses,
+    Workspace,
+    GitHub,
+    ClaudeAccounts,
+    Review,
+    ;
+
+    val title: String
+        get() = when (this) {
+            Welcome -> tr("Welcome")
+            Operator -> tr("Operator")
+            Harnesses -> tr("Harnesses")
+            Workspace -> tr("Workspace")
+            GitHub -> "GitHub"
+            ClaudeAccounts -> tr("Claude accounts")
+            Review -> tr("Review")
+        }
 }
 
 /** page.tsx :55-61 `ENGINE_META`; [overrideKey] is the server setting that carries a located install. */

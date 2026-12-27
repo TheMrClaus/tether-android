@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.EngineDetection
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
@@ -98,22 +99,62 @@ object SetupTags {
 
 /** page.tsx's words, in one place (the page is the authority; nothing here is the app's own). */
 object SetupWords {
-    const val WELCOME = "Welcome to Tether."
-    const val LEDE = "Your coding agents, connected in one workspace. Set up your account, choose your tools, and pick up your work from any device."
-    const val BEGIN = "Begin setup"
-    const val REACHING = "Reaching the console…"
-    const val FOOTNOTE = "Takes about two minutes. Nothing is written until the final step."
-    const val TRY_AGAIN = "Try again"
-    const val CONNECTIONS_TITLE = "Bring your tools together."
-    const val CONNECTIONS_LEAD = "Tether connects to the coding agents on this machine."
-    const val CONNECTIONS_FOOT = "Choose which agents to connect in the next steps. Your projects stay on your machine."
-    const val RAIL_NOTE = "Single-operator console"
-    const val BACK = "Back"
-    const val CONTINUE = "Continue"
-    const val APPLY = "Apply & start Tether"
-    const val APPLYING = "Applying…"
-    const val GITHUB_FOOT = "Optional — skip and set up later from Settings if you prefer."
-    const val CLAUDE_FOOT = "Optional — skip and add accounts later from Settings if you prefer."
+    val WELCOME: String get() = tr("Welcome to Tether.")
+    val LEDE: String get() = tr("Your coding agents, connected in one workspace. Set up your account, choose your tools, and pick up your work from any device.")
+    val BEGIN: String get() = tr("Begin setup")
+    val REACHING: String get() = tr("Reaching the console…")
+    val FOOTNOTE: String get() = tr("Takes about two minutes. Nothing is written until the final step.")
+    val TRY_AGAIN: String get() = tr("Try again")
+    val CONNECTIONS_TITLE: String get() = tr("Bring your tools together.")
+    val CONNECTIONS_LEAD: String get() = tr("Tether connects to the coding agents on this machine.")
+    val CONNECTIONS_FOOT: String get() = tr("Choose which agents to connect in the next steps. Your projects stay on your machine.")
+    val RAIL_NOTE: String get() = tr("Single-operator console")
+    val BACK: String get() = tr("Back")
+    val CONTINUE: String get() = tr("Continue")
+    val APPLY: String get() = tr("Apply & start Tether")
+    val APPLYING: String get() = tr("Applying…")
+    val GITHUB_FOOT: String get() = tr("Optional — skip and set up later from Settings if you prefer.")
+    val CLAUDE_FOOT: String get() = tr("Optional — skip and add accounts later from Settings if you prefer.")
+
+    fun browseFor(bin: String): String = tr("Browse to the folder that contains the {bin} executable.", "bin" to bin)
+
+    fun workspaceForced(folder: String): String = tr("The workspace folder is set by the environment (TETHER_WORKSPACE_ROOT): {folder}", "folder" to folder)
+
+    fun reviewLead(runtime: String): String = if (runtime == "container") {
+        tr("Nothing has been written yet. Apply to save this configuration and start your console — the server restarts itself.")
+    } else {
+        tr("Nothing has been written yet. Apply to save this configuration and start your console — you will restart Tether by hand.")
+    }
+
+    fun runtimeLine(runtime: String): String = if (runtime == "container") {
+        tr("{runtime} · restarts automatically", "runtime" to runtime)
+    } else {
+        tr("{runtime} · manual restart", "runtime" to runtime)
+    }
+
+    fun gitHubLogin(account: String, details: String): String =
+        tr("Using existing GitHub login: {account}{details} — no setup needed.", "account" to account, "details" to details)
+
+    /** The optional " · …" items after the signed-in account. */
+    fun gitHubDetails(scopes: List<String>, managedToken: Boolean, ghVersion: String?): String = buildString {
+        if (scopes.isNotEmpty()) append(tr(" · scopes: {scopes}", "scopes" to scopes.joinToString(", ")))
+        if (managedToken) append(tr(" · managed token"))
+        ghVersion?.takeIf { it.isNotEmpty() }?.let { append(" · gh $it") }
+    }
+
+    fun ghMissing(tool: String): String = tr(
+        "The {tool} CLI is not installed. Install {tool}, or paste a token below — Tether can call GitHub through a managed token alone.",
+        "tool" to tool,
+    )
+
+    fun loggedIn(email: String?): String =
+        if (email.isNullOrEmpty()) tr("Logged in") else tr("Logged in as {email}", "email" to email)
+
+    fun githubLead(tool: String): String = tr(
+        "Tether reads issues and pull requests through the {tool} CLI. Reusing an existing host login needs no setup; " +
+            "otherwise connect here, paste a token, or skip — you can finish this later from Settings.",
+        "tool" to tool,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -212,7 +253,7 @@ internal fun ProviderConnections(model: SetupWizardModel, phone: Boolean, modifi
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (found) Icon(TetherIcons.Check, contentDescription = null, tint = t.running, modifier = Modifier.size(14.dp))
                     SetupText(
-                        if (found) "Detected" else if (model.detecting) "Checking…" else "Set up later",
+                        if (found) tr("Detected") else if (model.detecting) tr("Checking…") else tr("Set up later"),
                         12f,
                         color = if (found) t.running else t.muted,
                     )
@@ -237,30 +278,30 @@ internal fun StepOperator(model: SetupWizardModel, phone: Boolean) {
     val t = LocalTetherTokens.current
     val mismatch = model.confirmPassword.isNotEmpty() && model.password != model.confirmPassword
     StepColumn(phone) {
-        StepTitle("Name the operator.", phone)
+        StepTitle(tr("Name the operator."), phone)
         SetupCopy(
-            "Tether is a single-operator console — one account, every device. Choose how you sign in. " +
-                "A signed-cookie secret is generated and stored for you.",
+            tr("Tether is a single-operator console — one account, every device. Choose how you sign in. " +
+                "A signed-cookie secret is generated and stored for you."),
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FieldLabel("Username")
+            FieldLabel(tr("Username"))
             TetherInputWell(
                 value = model.username,
                 onValueChange = { model.username = it },
-                placeholder = "operator",
+                placeholder = tr("operator"),
                 singleLine = true,
                 style = setupInputStyle(),
                 contentType = ContentType.Username,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Username" }.testTag(SetupTags.Username),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Username") }.testTag(SetupTags.Username),
             )
         }
         if (model.forced("password")) {
-            SetupNote(TetherIcons.Lock, "The password is set by the environment (TETHER_PASSWORD) and cannot be changed here.")
+            SetupNote(TetherIcons.Lock, tr("The password is set by the environment (TETHER_PASSWORD) and cannot be changed here."))
         } else {
             val visual = if (model.showPassword) VisualTransformation.None else PasswordVisualTransformation()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel("Password")
+                FieldLabel(tr("Password"))
                 Box(Modifier.fillMaxWidth()) {
                     TetherInputWell(
                         value = model.password,
@@ -270,7 +311,7 @@ internal fun StepOperator(model: SetupWizardModel, phone: Boolean) {
                         visualTransformation = visual,
                         contentType = ContentType.NewPassword,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Password" }.testTag(SetupTags.Password),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Password") }.testTag(SetupTags.Password),
                     )
                     // `.setup-reveal button`: 44dp, at the field's end; pressed when the password is shown.
                     Box(
@@ -283,7 +324,7 @@ internal fun StepOperator(model: SetupWizardModel, phone: Boolean) {
                                 role = Role.Switch,
                                 onValueChange = { model.showPassword = it },
                             )
-                            .semantics { contentDescription = if (model.showPassword) "Hide password" else "Show password" },
+                            .semantics { contentDescription = if (model.showPassword) tr("Hide password") else tr("Show password") },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -296,7 +337,7 @@ internal fun StepOperator(model: SetupWizardModel, phone: Boolean) {
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel("Confirm password")
+                FieldLabel(tr("Confirm password"))
                 TetherInputWell(
                     value = model.confirmPassword,
                     onValueChange = { model.confirmPassword = it },
@@ -305,9 +346,9 @@ internal fun StepOperator(model: SetupWizardModel, phone: Boolean) {
                     visualTransformation = visual,
                     contentType = ContentType.NewPassword,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Confirm password" }.testTag(SetupTags.Confirm),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Confirm password") }.testTag(SetupTags.Confirm),
                 )
-                FieldNote(if (mismatch) "Passwords do not match yet." else "", warning = mismatch)
+                FieldNote(if (mismatch) tr("Passwords do not match yet.") else "", warning = mismatch)
             }
         }
     }
@@ -324,11 +365,11 @@ internal fun StepHarnesses(model: SetupWizardModel, state: com.tether.app.client
     val available = state.supportedModes.filter { it != "fake" || state.dev }
     StepColumn(phone) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            StepTitle("Choose your harnesses.", phone, Modifier.weight(1f))
+            StepTitle(tr("Choose your harnesses."), phone, Modifier.weight(1f))
             TetherKey(
                 onClick = model::runDetect,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Scan again",
+                label = tr("Scan again"),
                 icon = if (model.detecting) TetherIcons.Loader else TetherIcons.RefreshCw,
                 iconSize = 14.dp,
                 fontSize = 12.sp,
@@ -337,11 +378,11 @@ internal fun StepHarnesses(model: SetupWizardModel, state: com.tether.app.client
             )
         }
         SetupCopy(
-            "Tether drives the agent CLIs already on this machine. Installs found in their usual " +
-                "homes are ticked — tick another and Tether will look for it, or point it at the folder yourself.",
+            tr("Tether drives the agent CLIs already on this machine. Installs found in their usual " +
+                "homes are ticked — tick another and Tether will look for it, or point it at the folder yourself."),
         )
         if (modesForced) {
-            SetupNote(TetherIcons.Lock, "Harnesses are set by the environment: ${model.engines.joinToString(", ").ifEmpty { "none" }}")
+            SetupNote(TetherIcons.Lock, tr("Harnesses are set by the environment: {engines}", "engines" to model.engines.joinToString(", ").ifEmpty { tr("none") }))
         }
         Column(Modifier.fillMaxWidth().setupCard(12), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             available.forEachIndexed { index, engine ->
@@ -351,8 +392,8 @@ internal fun StepHarnesses(model: SetupWizardModel, state: com.tether.app.client
         OptionToggle(
             checked = model.useBundled,
             onChange = { model.useBundled = it },
-            title = "Use Tether’s bundled harnesses instead",
-            detail = "Skip the host CLIs and run the versions Tether ships and manages.",
+            title = tr("Use Tether’s bundled harnesses instead"),
+            detail = tr("Skip the host CLIs and run the versions Tether ships and manages."),
             modifier = Modifier.testTag(SetupTags.Bundled),
         )
         if (model.useBundled) {
@@ -363,9 +404,9 @@ internal fun StepHarnesses(model: SetupWizardModel, state: com.tether.app.client
             ) {
                 Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                 SetupText(
-                    "Bundled harnesses start factory-fresh. Nothing carries over from this machine — no " +
+                    tr("Bundled harnesses start factory-fresh. Nothing carries over from this machine — no " +
                         "settings, logins, MCP servers, skills or slash commands — and you will sign in to " +
-                        "each agent again from inside Tether.",
+                        "each agent again from inside Tether."),
                     13f,
                     Modifier.weight(1f),
                     color = t.ink,
@@ -373,26 +414,26 @@ internal fun StepHarnesses(model: SetupWizardModel, state: com.tether.app.client
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SetupText("Isolation", 13f, Modifier.semantics { heading() }, color = t.ink, weight = 600)
+                SetupText(tr("Isolation"), 13f, Modifier.semantics { heading() }, color = t.ink, weight = 600)
                 ChoiceCard(
                     selected = model.isolation == Isolation.Open,
                     onSelect = { model.isolation = Isolation.Open },
-                    title = "Run open",
-                    detail = "Bundled agents see this machine like any process you run yourself.",
+                    title = tr("Run open"),
+                    detail = tr("Bundled agents see this machine like any process you run yourself."),
                     modifier = Modifier.testTag(SetupTags.IsolationOpen),
                 )
                 ChoiceCard(
                     selected = model.isolation == Isolation.Guided,
                     onSelect = { model.isolation = Isolation.Guided },
-                    title = "Guided isolation",
-                    detail = "After setup, Tether walks you through confining sessions to your workspace folder and enabling each engine’s sandbox — it applies every setting for you.",
+                    title = tr("Guided isolation"),
+                    detail = tr("After setup, Tether walks you through confining sessions to your workspace folder and enabling each engine’s sandbox — it applies every setting for you."),
                     modifier = Modifier.testTag(SetupTags.IsolationGuided),
                 )
             }
         } else {
             SetupNote(
                 null,
-                "Your own CLIs keep their host access, logins and configuration — Tether inherits them as-is, so there is nothing to sandbox here.",
+                tr("Your own CLIs keep their host access, logins and configuration — Tether inherits them as-is, so there is nothing to sandbox here."),
             )
         }
     }
@@ -405,11 +446,11 @@ internal enum class EngineFlag {
     val text: String
         get() = when (this) {
             None -> ""
-            Bundled -> "BUNDLED"
-            Detected -> "DETECTED"
-            Manual -> "MANUAL"
-            NotFound -> "NOT FOUND"
-            Scanning -> "SCANNING"
+            Bundled -> tr("BUNDLED")
+            Detected -> tr("DETECTED")
+            Manual -> tr("MANUAL")
+            NotFound -> tr("NOT FOUND")
+            Scanning -> tr("SCANNING")
         }
 }
 
@@ -426,7 +467,7 @@ internal fun engineFlag(useBundled: Boolean, selected: Boolean, det: EngineDetec
 private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean) {
     val t = LocalTetherTokens.current
     val meta = SetupEngines.meta[engine]
-    val label = meta?.label ?: if (engine == "fake") "Fake (test engine)" else engine
+    val label = meta?.label ?: if (engine == "fake") tr("Fake (test engine)") else engine
     val modesForced = model.forced("headlessModes")
     val selected = engine in model.engines
     val det: EngineDetection? = model.detected[engine]
@@ -438,11 +479,11 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
     val bundledFallback = det?.found == true && det.source == "bundled"
     val flag = engineFlag(model.useBundled, selected, det, located)
     val detail: CharSequence = when {
-        model.useBundled -> "Runs the version Tether ships."
-        bundledFallback -> "No host install found — runs Tether’s bundled v${det?.version ?: "?"}."
+        model.useBundled -> tr("Runs the version Tether ships.")
+        bundledFallback -> tr("No host install found — runs Tether’s bundled v{version}.", "version" to (det?.version ?: "?"))
         det?.found == true -> codeLabel("v${det.version ?: "?"} — ${det.binPath}")
         located.isNotEmpty() -> codeLabel(located)
-        det != null -> "Not detected in the usual install folders."
+        det != null -> tr("Not detected in the usual install folders.")
         else -> meta?.blurb ?: ""
     }
     Column(
@@ -501,18 +542,18 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
                     .padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SetupCopy(withCode("Browse to the folder that contains the ", meta.bin, " executable."))
+                SetupCopy(withCode(meta.bin, SetupWords::browseFor))
                 TetherKey(
                     onClick = { model.openPicker(PickerTarget.Locate(engine), model.state?.defaultFolder) },
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Browse folders",
+                    label = tr("Browse folders"),
                     icon = TetherIcons.FolderOpen,
                     iconSize = 15.dp,
                     fontSize = 12.sp,
                     modifier = Modifier.testTag(SetupTags.locate(engine)),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FieldLabel("…or paste the folder path")
+                    FieldLabel(tr("…or paste the folder path"))
                     TetherInputWell(
                         value = model.locators[engine] ?: "",
                         onValueChange = { model.setLocator(engine, it) },
@@ -521,11 +562,11 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
                         style = setupInputStyle(),
                         fontFamily = JetBrainsMono,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "…or paste the folder path" }.testTag(SetupTags.locator(engine)),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("…or paste the folder path") }.testTag(SetupTags.locator(engine)),
                     )
                     if (check != null) {
                         FieldNote(
-                            check.message ?: if (check.ok) "Found ${meta.bin} here." else "No ${meta.bin} executable in that folder.",
+                            check.message ?: if (check.ok) tr("Found {bin} here.", "bin" to meta.bin) else tr("No {bin} executable in that folder.", "bin" to meta.bin),
                             warning = !check.ok,
                         )
                     }
@@ -543,18 +584,18 @@ private fun HarnessItem(model: SetupWizardModel, engine: String, first: Boolean)
 internal fun StepWorkspace(model: SetupWizardModel, state: com.tether.app.client.SetupState, phone: Boolean) {
     val t = LocalTetherTokens.current
     StepColumn(phone) {
-        StepTitle("Point at your projects.", phone)
+        StepTitle(tr("Point at your projects."), phone)
         if (model.forced("workspaceRoot")) {
             SetupNote(
                 TetherIcons.Lock,
-                withCode("The workspace folder is set by the environment (TETHER_WORKSPACE_ROOT): ", model.workspaceRoot.ifEmpty { state.defaultFolder }),
+                withCode(model.workspaceRoot.ifEmpty { state.defaultFolder }, SetupWords::workspaceForced),
             )
             return@StepColumn
         }
-        SetupCopy("Pick the folder your repositories live in. New sessions start here — you can always open anything else later.")
+        SetupCopy(tr("Pick the folder your repositories live in. New sessions start here — you can always open anything else later."))
         if (state.workspaceCandidates.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel("Mounted project folders")
+                FieldLabel(tr("Mounted project folders"))
                 Column(Modifier.fillMaxWidth().setupCard(12).padding(8.dp)) {
                     state.workspaceCandidates.forEach { candidate ->
                         PickRow(
@@ -569,7 +610,7 @@ internal fun StepWorkspace(model: SetupWizardModel, state: com.tether.app.client
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SetupText("Workspace", 12f, color = t.faint, lineHeight = 1.6f)
+            SetupText(tr("Workspace"), 12f, color = t.faint, lineHeight = 1.6f)
             Text(
                 codeLabel(model.workspaceRoot.ifEmpty { state.defaultFolder }),
                 color = t.ink,
@@ -587,7 +628,7 @@ internal fun StepWorkspace(model: SetupWizardModel, state: com.tether.app.client
         TetherKey(
             onClick = { model.openPicker(PickerTarget.Workspace, model.workspaceRoot.ifEmpty { state.defaultFolder }) },
             classes = KeyClasses.ButtonSecondary,
-            label = "Browse folders",
+            label = tr("Browse folders"),
             icon = TetherIcons.FolderOpen,
             iconSize = 15.dp,
             modifier = Modifier.testTag(SetupTags.Browse),
@@ -603,30 +644,29 @@ internal fun StepWorkspace(model: SetupWizardModel, state: com.tether.app.client
 internal fun StepReview(model: SetupWizardModel, state: com.tether.app.client.SetupState, phone: Boolean) {
     val t = LocalTetherTokens.current
     StepColumn(phone) {
-        StepTitle("Review and switch on.", phone)
+        StepTitle(tr("Review and switch on."), phone)
         SetupCopy(
-            "Nothing has been written yet. Apply to save this configuration and start your console" +
-                (if (state.runtime == "container") " — the server restarts itself" else " — you will restart Tether by hand") + ".",
+            SetupWords.reviewLead(state.runtime),
         )
         Column(Modifier.fillMaxWidth().testTag(SetupTags.Plate)) {
-            PlateRow("Operator", phone, first = true) {
+            PlateRow(tr("Operator"), phone, first = true) {
                 SetupText(model.username.trim().ifEmpty { "—" }, 14f, color = t.ink, lineHeight = 1.6f)
             }
-            PlateRow("Password", phone) {
-                SetupText(if (model.forced("password")) "set by environment" else "••••••••", 14f, color = t.ink, lineHeight = 1.6f)
+            PlateRow(tr("Password"), phone) {
+                SetupText(if (model.forced("password")) tr("set by environment") else "••••••••", 14f, color = t.ink, lineHeight = 1.6f)
             }
-            PlateRow("Harnesses", phone) {
+            PlateRow(tr("Harnesses"), phone) {
                 if (model.engines.isEmpty()) {
-                    SetupText("none", 14f, color = t.ink, lineHeight = 1.6f)
+                    SetupText(tr("none"), 14f, color = t.ink, lineHeight = 1.6f)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         model.engines.forEach { engine ->
                             val det = model.detected[engine]
                             val located = (model.locators[engine] ?: "").trim()
                             val source = when {
-                                model.useBundled -> "bundled"
-                                det?.found == true -> if (det.source == "bundled") "v${det.version ?: "?"} · bundled" else "v${det.version ?: "?"} · detected"
-                                located.isNotEmpty() -> "located manually"
+                                model.useBundled -> tr("bundled")
+                                det?.found == true -> if (det.source == "bundled") tr("v{version} · bundled", "version" to (det.version ?: "?")) else tr("v{version} · detected", "version" to (det.version ?: "?"))
+                                located.isNotEmpty() -> tr("located manually")
                                 else -> "—"
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -637,31 +677,31 @@ internal fun StepReview(model: SetupWizardModel, state: com.tether.app.client.Se
                     }
                 }
             }
-            PlateRow("Environment", phone) {
+            PlateRow(tr("Environment"), phone) {
                 SetupText(
-                    if (model.useBundled) "Bundled — factory-fresh, nothing inherited from this machine"
-                    else "Your CLIs — host settings, logins and access inherited as-is",
+                    if (model.useBundled) tr("Bundled — factory-fresh, nothing inherited from this machine")
+                    else tr("Your CLIs — host settings, logins and access inherited as-is"),
                     14f,
                     color = t.ink,
                     lineHeight = 1.6f,
                 )
             }
             if (model.useBundled) {
-                PlateRow("Isolation", phone) {
+                PlateRow(tr("Isolation"), phone) {
                     SetupText(
-                        if (model.isolation == Isolation.Guided) "Guided — Tether configures it with you after setup" else "Run open",
+                        if (model.isolation == Isolation.Guided) tr("Guided — Tether configures it with you after setup") else tr("Run open"),
                         14f,
                         color = t.ink,
                         lineHeight = 1.6f,
                     )
                 }
             }
-            PlateRow("Workspace", phone) {
+            PlateRow(tr("Workspace"), phone) {
                 Text(codeLabel(model.workspaceRoot), color = t.ink, fontFamily = JetBrainsMono, fontSize = 12.sp)
             }
-            PlateRow("Runtime", phone) {
+            PlateRow(tr("Runtime"), phone) {
                 SetupText(
-                    state.runtime + if (state.runtime == "container") " · restarts automatically" else " · manual restart",
+                    SetupWords.runtimeLine(state.runtime),
                     14f,
                     color = t.ink,
                     lineHeight = 1.6f,
@@ -707,7 +747,7 @@ internal fun SetupDone(model: SetupWizardModel, finish: com.tether.app.client.Se
             Icon(TetherIcons.Check, contentDescription = null, tint = t.violetStrong, modifier = Modifier.size(26.dp))
         }
         Text(
-            "Configured.",
+            tr("Configured."),
             modifier = Modifier.semantics { heading() },
             style = androidx.compose.ui.text.TextStyle(
                 color = t.white,
@@ -718,17 +758,17 @@ internal fun SetupDone(model: SetupWizardModel, finish: com.tether.app.client.Se
             ),
         )
         if (finish.automatic) {
-            SetupText("Tether is restarting into your console.", 16f, lineHeight = 1.8f)
+            SetupText(tr("Tether is restarting into your console."), 16f, lineHeight = 1.8f)
             Row(
                 Modifier.testTag(SetupTags.Waiting).semantics { liveRegion = LiveRegionMode.Polite },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 com.tether.app.ui.components.SpinningIcon(TetherIcons.Loader, t.ink, 16.dp)
-                SetupText("Waiting for the server to come back…", 13f, color = t.ink)
+                SetupText(tr("Waiting for the server to come back…"), 13f, color = t.ink)
             }
         } else {
-            SetupText("Restart Tether to boot your console, then sign in.", 16f, lineHeight = 1.8f)
+            SetupText(tr("Restart Tether to boot your console, then sign in."), 16f, lineHeight = 1.8f)
             // issue #28: the actual service-manager command, not the native hint, for a systemd deployment.
             Box(
                 Modifier
@@ -750,7 +790,7 @@ internal fun SetupDone(model: SetupWizardModel, finish: com.tether.app.client.Se
             TetherKey(
                 onClick = model::goToSignIn,
                 classes = KeyClasses.ButtonPrimary,
-                label = "Go to sign-in",
+                label = tr("Go to sign-in"),
                 modifier = Modifier.testTag(SetupTags.SignIn),
             )
         }

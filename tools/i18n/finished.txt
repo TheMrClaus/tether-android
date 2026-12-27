@@ -7,3 +7,5 @@ core/reducer
 feature/shell
 feature/sidebar
 core/net
+feature/auth
+feature/setup
