@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.widthMaxContent
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
@@ -129,11 +130,11 @@ private fun String.isNotBlankJs(): Boolean = jsTrim(this).isNotEmpty()
 
 /** "3 ahead" / "vs base". */
 internal fun changesCount(diff: WorktreeDiffSummaryView): String =
-    if (diff.commitsAhead > 0) "${com.tether.app.protocol.tree.JsNumberFormat.toJsString(diff.commitsAhead)} ahead" else "vs base"
+    if (diff.commitsAhead > 0) "${com.tether.app.protocol.tree.JsNumberFormat.toJsString(diff.commitsAhead)} ahead" else tr("vs base")
 
 /** "No changes vs origin/main" / "Compared against origin/main". */
 internal fun changesBase(diff: WorktreeDiffSummaryView): String =
-    if (diff.nothing) "No changes vs ${diff.baseRef}" else "Compared against ${diff.baseRef}"
+    if (diff.nothing) tr("No changes vs {baseRef}", "baseRef" to diff.baseRef) else tr("Compared against {baseRef}", "baseRef" to diff.baseRef)
 
 /** The hunk line's kind (`hunkLineClass`): the glyph AND a tint, never colour alone. */
 internal fun hunkLineKind(line: String): String = when {
@@ -176,7 +177,7 @@ fun GitChangesCard(
                 .cssSurface(shape, background = t.mineralDeep, border = CssBorder(1.dp, t.line))
                 .padding(1.dp)
                 .clip(RoundedCornerShape(t.radiusMd - 1.dp))
-                .semantics { contentDescription = "Changes" }
+                .semantics { contentDescription = tr("Changes") }
                 .testTag("git-changes-card"),
         ) {
             Row(
@@ -185,7 +186,7 @@ fun GitChangesCard(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 HeadIcon(TetherIcons.FileDiff, t.muted)
-                Text("Changes", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.78f), fontWeight = FontWeight(650)), color = t.ink)
+                Text(tr("Changes"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.78f), fontWeight = FontWeight(650)), color = t.ink)
                 Spacer(Modifier.weight(1f))
                 val count = changesCount(diff)
                 Text(
@@ -333,7 +334,7 @@ private fun HunkPre(hunks: String) {
             .heightIn(max = 352.dp)
             .verticalScroll(rememberScrollState())
             .horizontalScroll(rememberScrollState())
-            .semantics { contentDescription = "Diff hunks" }
+            .semantics { contentDescription = tr("Diff hunks") }
             .testTag("git-hunks"),
     ) {
         Column(Modifier.widthMaxContent().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)) {
