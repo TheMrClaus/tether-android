@@ -22,7 +22,7 @@ internal data class UserAttribution(val kind: Kind, val label: String, val name:
 
 internal val HANDOVER_INSTRUCTION_LABEL: String get() = tr("Handover instruction · from Tether")
 /** The prompt row's sentence; `{name}` is the source session. */
-internal val HANDOVER_PROMPT_TEMPLATE: String get() = "Handover from {name}"
+internal val HANDOVER_PROMPT_TEMPLATE: String get() = tr("Handover from {name}")
 
 /** The drawn label: the sentence in capitals, the name in its own casing. */
 internal fun handoverDrawnLabel(attribution: UserAttribution, template: String = HANDOVER_PROMPT_TEMPLATE): String {
