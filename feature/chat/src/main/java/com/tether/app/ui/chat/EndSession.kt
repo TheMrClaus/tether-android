@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.EndConfirmation
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentText
 import com.tether.app.ui.components.ConsentWarning
@@ -46,7 +47,7 @@ const val END_SESSION_CANCEL_TAG = "end-session-cancel"
  */
 fun endSessionBody(sessionName: String?): String {
     val name = LabelText.label(sessionName)
-    return if (name.isEmpty()) "Its running process will stop." else "\u2068$name\u2069 — its running process will stop."
+    return if (name.isEmpty()) tr("Its running process will stop.") else tr("\u2068{name}\u2069 — its running process will stop.", "name" to name)
 }
 
 /**
@@ -90,7 +91,7 @@ fun EndSessionDialog(
     val cancelFocus = remember { FocusRequester() }
     TetherDialog(
         onDismiss = onCancel,
-        title = "End session?",
+        title = tr("End session?"),
         footer = {
             // ta-pijh: Cancel takes focus on open (the web's showModal, dashboard.tsx:3070-3077), as in HandOverDialog.
             val input = LocalInputModeManager.current
@@ -106,7 +107,7 @@ fun EndSessionDialog(
             TetherKey(
                 onClick = onCancel,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Cancel",
+                label = tr("Cancel"),
                 showFocusRing = keyed,
                 modifier = Modifier.onPreviewKeyEvent { keyed = true; false }.focusRequester(cancelFocus).testTag(END_SESSION_CANCEL_TAG),
             )
@@ -114,7 +115,7 @@ fun EndSessionDialog(
                 TetherKey(
                     onClick = { if (endable) onConfirm() },
                     classes = KeyClasses.ButtonDanger,
-                    label = "End session",
+                    label = tr("End session"),
                     icon = TetherIcons.CircleStop,
                     enabled = endable,
                     modifier = guard.testTag(END_SESSION_CONFIRM_TAG),
@@ -145,13 +146,13 @@ object TeardownConfirmCopy {
         return "End ${if (name.isEmpty()) "this session" else "\u2068$name\u2069"}: run its teardown?"
     }
 
-    const val COMMANDS_LABEL = "Teardown — runs once, now, before the checkout is removed"
-    const val CHANGED = "The checkout has changed since it was approved (new commits, edits or new files)."
-    const val UNKNOWN = "The checkout may have changed since it was approved: Tether could not check it, so treat it as changed."
-    const val NO_TEARDOWN = "This session's teardown will not run."
+    val COMMANDS_LABEL: String get() = tr("Teardown — runs once, now, before the checkout is removed")
+    val CHANGED: String get() = tr("The checkout has changed since it was approved (new commits, edits or new files).")
+    val UNKNOWN: String get() = tr("The checkout may have changed since it was approved: Tether could not check it, so treat it as changed.")
+    val NO_TEARDOWN: String get() = tr("This session's teardown will not run.")
     const val CANCEL = "Cancel"
-    const val SKIP = "End without teardown"
-    const val RUN = "Run teardown and end"
+    val SKIP: String get() = tr("End without teardown")
+    val RUN: String get() = tr("Run teardown and end")
 }
 
 /**
