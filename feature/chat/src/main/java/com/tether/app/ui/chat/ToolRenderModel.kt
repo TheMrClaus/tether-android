@@ -328,7 +328,7 @@ internal fun toolInputModel(name: String?, input: JsValue?): ToolInputModel {
         if (name == "Write") {
             val content = asString(record["content"]) ?: ""
             val (rows, total) = addedLines(content, MAX_DIFF_ROWS)
-            return ToolInputModel.Edit(filePath, "new / overwrite", listOf(rows), listOf(total))
+            return ToolInputModel.Edit(filePath, tr("new / overwrite"), listOf(rows), listOf(total))
         }
         if (name == "Edit") {
             val oldStr = asString(record["old_string"])
@@ -464,7 +464,7 @@ internal fun activitySummary(blocks: List<JsObj>): String {
     if (counts.isEmpty()) return tr("Ran tools")
     val parts = counts.map { (cat, count) -> cat.counted(count) }
     val interrupted = blocks.count { it.isToolBlock() && it.isDone() && it.isInterrupted() }
-    return if (interrupted > 0) "${parts.joinToString(", ")} · $interrupted interrupted" else parts.joinToString(", ")
+    return if (interrupted > 0) tr("{parts} · {interrupted} interrupted", "parts" to parts.joinToString(", "), "interrupted" to interrupted) else parts.joinToString(", ")
 }
 
 /** `isGroupableBlock`: a tool call (not AskUserQuestion) whose output carries no media. */
