@@ -2,6 +2,7 @@ package com.tether.app.ui.shell
 
 import com.tether.app.protocol.helpers.PanelWidths
 import com.tether.app.protocol.helpers.get
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -13,12 +14,19 @@ import com.tether.app.ui.prefs.TetherPreferences
  * The two draggable desktop columns (issue #186): the session rail and the inspector
  * (lib/panel-widths.mjs `PanelKind`). [id] is the web's kind string.
  */
-enum class PanelKind(val id: String, val label: String) {
+enum class PanelKind(val id: String) {
     /** `.session-sidebar`; its edge is the right side, so dragging right widens it. */
-    Rail("rail", "Resize session sidebar"),
+    Rail("rail"),
 
     /** `.inspector`; its edge is the left side, so dragging right narrows it. */
-    Inspector("inspector", "Resize session details"),
+    Inspector("inspector"),
+    ;
+
+    val label: String
+        get() = when (this) {
+            Rail -> tr("Resize session sidebar")
+            Inspector -> tr("Resize session details")
+        }
 }
 
 /** `panelWidthBounds()` result: the allowed width range in px (CSS px = dp here). */

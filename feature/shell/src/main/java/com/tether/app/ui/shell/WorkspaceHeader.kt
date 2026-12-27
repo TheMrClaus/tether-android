@@ -321,7 +321,7 @@ fun WorkspaceHeader(
                     onClick = onToggleLinks,
                     icon = TetherIcons.Ellipsis,
                     contentDescription = tr("Session links"),
-                    stateDescription = if (linksOpen) "Open" else null,
+                    stateDescription = if (linksOpen) tr("Open") else null,
                     look = rememberIconLook(t.ink, t.radiusSm),
                     width = 44.dp,
                     height = 44.dp,
@@ -580,13 +580,13 @@ private fun PinKey(pinned: Boolean, onToggle: () -> Unit) {
             .widthIn(min = 44.dp)
             .cssSurface(RoundedCornerShape(t.radiusKey), face)
             .toggleable(value = pinned, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onToggle() }
-            .semantics { contentDescription = if (pinned) "Pinned" else "Pin" }
+            .semantics { contentDescription = if (pinned) tr("Pinned") else tr("Pin") }
             .testTag(ShellTags.PinKey),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.CenterHorizontally),
     ) {
         Icon(TetherIcons.Pin, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-        Text(if (pinned) "Pinned" else "Pin", color = ink, maxLines = 1, style = cssText(type.ui, 0.74f, 400))
+        Text(if (pinned) tr("Pinned") else tr("Pin"), color = ink, maxLines = 1, style = cssText(type.ui, 0.74f, 400))
     }
 }
 
@@ -686,7 +686,7 @@ fun SessionLinksPopover(
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close session links", onClick = onDismiss),
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("Close session links"), onClick = onDismiss),
         )
         val width: Dp = minOf(384.dp, maxWidth - 32.dp)
         val maxCardHeight: Dp = (maxHeight - barsTop - barsBottom - 128.dp).coerceAtLeast(0.dp)
@@ -779,7 +779,7 @@ fun SessionLinksPopover(
                         .clearAndSetSemantics {
                             contentDescription = if (pinned) tr("Unpin session") else tr("Pin session")
                             role = Role.Button
-                            stateDescription = if (pinned) "Pinned" else tr("Not pinned")
+                            stateDescription = if (pinned) tr("Pinned") else tr("Not pinned")
                         }
                         .testTag(ShellTags.PinKey),
                     verticalAlignment = Alignment.CenterVertically,

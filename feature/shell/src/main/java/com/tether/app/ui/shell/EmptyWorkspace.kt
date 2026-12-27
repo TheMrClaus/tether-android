@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.StatusDot
@@ -121,7 +122,7 @@ fun EmptyWorkspace(
                 horizontal = if (expanded) t.css.spaceXl else t.css.spaceLg,
                 vertical = if (expanded) t.css.space2xl else t.css.spaceXl,
             )
-            .semantics { if (stage is EmptyStage.Reopening) stateDescription = "Busy" }
+            .semantics { if (stage is EmptyStage.Reopening) stateDescription = tr("Busy") }
             .testTag(ShellTags.EmptyWorkspace),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -130,9 +131,9 @@ fun EmptyWorkspace(
         Spacer(Modifier.height(t.css.space2xl))
         val (title, body) = when (stage) {
             is EmptyStage.Reopening -> if (stage.connected) {
-                "Reopening your session." to "Loading the conversation you had open."
+                tr("Reopening your session.") to tr("Loading the conversation you had open.")
             } else {
-                "Reconnecting." to "Restoring the link to Tether."
+                tr("Reconnecting.") to tr("Restoring the link to Tether.")
             }
             is EmptyStage.Welcome -> error("handled above")
         }

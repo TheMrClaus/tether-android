@@ -1,6 +1,7 @@
 package com.tether.app.ui.shell
 
 import com.tether.app.protocol.helpers.SessionListHome
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -184,7 +185,7 @@ fun PhoneShell(
     /** T15.4: the link state the bar prints (on every width since the redesign). */
     link: LinkReadout = LinkReadout.Connected,
     /** The sidebar-resolved workspace name shown by the Overview action. */
-    workspaceLabel: String = "Workspace",
+    workspaceLabel: String = tr("Workspace"),
     /** T15.4: the Sessions rail exists (dashboard.tsx `showRail`): false on the Overview, so no drawer. */
     showRail: Boolean = true,
     /** The workspace name the session bar's status line prints (dashboard.tsx: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */

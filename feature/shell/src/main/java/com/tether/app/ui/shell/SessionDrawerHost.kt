@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.sidebar.PhoneDrawer
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalNavBarOverride
@@ -128,7 +129,7 @@ fun SessionDrawerHost(
                     if (open) {
                         Modifier
                             .pointerInput(Unit) { detectTapGestures { } } // the opaque panel keeps its taps off the chat behind it
-                            .semantics { paneTitle = "Sessions" }
+                            .semantics { paneTitle = tr("Sessions") }
                     } else {
                         Modifier.clearAndSetSemantics { }
                     },
