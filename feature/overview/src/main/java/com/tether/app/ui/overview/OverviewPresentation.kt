@@ -3,6 +3,7 @@ package com.tether.app.ui.overview
 import com.tether.app.client.ConsentGuard
 import com.tether.app.client.LabelText
 import com.tether.app.client.TextCut
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.OverviewCard
 import com.tether.app.protocol.model.OverviewConsoleItem
 import com.tether.app.protocol.model.OverviewCounts
@@ -23,12 +24,20 @@ import com.tether.app.protocol.tree.JsObj
  */
 
 /** overview.tsx:26-33 STATUS_TABS; `statuses == null` = the server's operational default. */
-enum class StatusTab(val key: String, val label: String, val statuses: List<String>?) {
-    Active("active", "Active", null),
-    Waiting("waiting", "Waiting", listOf("waiting")),
-    Running("running", "Running", listOf("running")),
-    Attention("attention", "Needs attention", listOf("attention")),
-    Ready("ready", "Ready", listOf("ready")),
+enum class StatusTab(val key: String, val statuses: List<String>?) {
+    Active("active", null),
+    Waiting("waiting", listOf("waiting")),
+    Running("running", listOf("running")),
+    Attention("attention", listOf("attention")),
+    Ready("ready", listOf("ready"));
+
+    val label: String get() = when (this) {
+        Active -> tr("Active")
+        Waiting -> tr("Waiting")
+        Running -> tr("Running")
+        Attention -> tr("Needs attention")
+        Ready -> tr("Ready")
+    }
 }
 
 /** overview.tsx:35-40 OverviewFilterChoice. */
@@ -68,30 +77,30 @@ object OverviewPresentation {
 
     /** overview-card.tsx:10-18 ATTENTION. */
     private fun attention(kind: String?): Pair<String, StatusGlyph>? = when (kind) {
-        "approval", "question" -> "Waiting for you" to StatusGlyph.Waiting
-        "rate_limit" -> "Rate limited" to StatusGlyph.RateLimit
-        "auth" -> "Signed out" to StatusGlyph.Auth
-        "outcome_unknown" -> "Outcome unknown" to StatusGlyph.OutcomeUnknown
-        "interrupted" -> "Interrupted" to StatusGlyph.Interrupted
-        "error" -> "Turn failed" to StatusGlyph.Failed
+        "approval", "question" -> tr("Waiting for you") to StatusGlyph.Waiting
+        "rate_limit" -> tr("Rate limited") to StatusGlyph.RateLimit
+        "auth" -> tr("Signed out") to StatusGlyph.Auth
+        "outcome_unknown" -> tr("Outcome unknown") to StatusGlyph.OutcomeUnknown
+        "interrupted" -> tr("Interrupted") to StatusGlyph.Interrupted
+        "error" -> tr("Turn failed") to StatusGlyph.Failed
         else -> null
     }
 
     /** overview-card.tsx:20 cardStatus. */
     fun cardStatus(card: OverviewCard): CardStatus = when (card.status) {
-        "running" -> CardStatus("Running", CardTone.Running, StatusGlyph.Running)
-        "waiting" -> CardStatus("Waiting for you", CardTone.Waiting, StatusGlyph.Waiting, card.attention?.label)
+        "running" -> CardStatus(tr("Running"), CardTone.Running, StatusGlyph.Running)
+        "waiting" -> CardStatus(tr("Waiting for you"), CardTone.Waiting, StatusGlyph.Waiting, card.attention?.label)
         "attention" -> {
             val meta = attention(card.attention?.kind)
             CardStatus(
-                label = meta?.first ?: "Needs attention",
+                label = meta?.first ?: tr("Needs attention"),
                 tone = if (card.attention?.kind == "error") CardTone.Danger else CardTone.Attention,
                 glyph = meta?.second ?: StatusGlyph.NeedsAttention,
                 detail = card.attention?.label,
             )
         }
-        "ready" -> CardStatus("Ready", CardTone.Ready, StatusGlyph.Ready)
-        else -> CardStatus("Ended", CardTone.Ended, StatusGlyph.Ended)
+        "ready" -> CardStatus(tr("Ready"), CardTone.Ready, StatusGlyph.Ready)
+        else -> CardStatus(tr("Ended"), CardTone.Ended, StatusGlyph.Ended)
     }
 
     /** overview-card.tsx:44 — when the CURRENT state began (running: the open turn; waiting: time waiting). */
@@ -100,9 +109,9 @@ object OverviewPresentation {
 
     /** overview-card.tsx:49. */
     fun durationVerb(card: OverviewCard): String = when (card.status) {
-        "running" -> "working for"
-        "waiting" -> "waiting for"
-        else -> "in this state for"
+        "running" -> tr("working for")
+        "waiting" -> tr("waiting for")
+        else -> tr("in this state for")
     }
 
     /**
@@ -154,12 +163,12 @@ object OverviewPresentation {
      */
     fun countsParts(counts: OverviewCounts?, offline: Boolean, wide: Boolean = false): List<CountPart> =
         if (counts == null) {
-            listOf(CountPart(if (offline) "Waiting for the secure link…" else "Loading sessions…"))
+            listOf(CountPart(if (offline) tr("Waiting for the secure link…") else tr("Loading sessions…")))
         } else {
             buildList {
-                add(CountPart("${counts.running} running"))
-                add(CountPart("${counts.waiting} waiting for you", waiting = counts.waiting > 0))
-                add(CountPart("${counts.ready} ready"))
+                add(CountPart(tr("{count} running", "count" to counts.running)))
+                add(CountPart(tr("{count} waiting for you", "count" to counts.waiting), waiting = counts.waiting > 0))
+                add(CountPart(tr("{count} ready", "count" to counts.ready)))
                 if (wide) add(CountPart(OverviewFormat.plural(counts.workspaces, "active workspace")))
             }
         }
@@ -170,14 +179,14 @@ object OverviewPresentation {
     fun emptyPage(choice: OverviewChoice, counts: OverviewCounts?): EmptyPage {
         val ready = counts != null && choice.status != StatusTab.Ready && counts.ready > 0
         val hint = buildString {
-            if (choice.filtered) append("Other workspaces or providers have sessions.")
+            if (choice.filtered) append(tr("Other workspaces or providers have sessions."))
             if (ready) append(" ${OverviewFormat.plural(counts!!.ready, "session")} ${if (counts.ready == 1) "is" else "are"} ready.")
         }.trim()
         return EmptyPage(
             title = when {
-                choice.filtered -> "No sessions match these filters"
-                choice.status == StatusTab.Active -> "Nothing is running or waiting"
-                else -> "No sessions in this state"
+                choice.filtered -> tr("No sessions match these filters")
+                choice.status == StatusTab.Active -> tr("Nothing is running or waiting")
+                else -> tr("No sessions in this state")
             },
             hint = hint,
             showAll = choice.filtered,
@@ -206,11 +215,11 @@ object OverviewPresentation {
                 "New ${if (fresh[0].kind == "approval") "approval request" else "question"} from ${title(fresh[0].title)}: ${requestSummary(fresh[0])}",
                 ANNOUNCEMENT_CHARS,
             )
-            else -> "${fresh.size} new requests need your attention."
+            else -> tr("{size} new requests need your attention.", "size" to fresh.size)
         }
         // overview.tsx:137-163: console items (#258) are announced on ARRIVAL only, never on the first snapshot.
         val consoleText = if (previousKeys == null) "" else consoleItems.filter { consoleKey(it) !in previousKeys }.joinToString(" ") {
-            if (it.kind == "client_ip_ask") "Sign-in limits need your answer." else "Sign-in limits are shared: your proxy isn't sending visitor addresses."
+            if (it.kind == "client_ip_ask") tr("Sign-in limits need your answer.") else tr("Sign-in limits are shared: your proxy isn't sending visitor addresses.")
         }
         return listOf(sessionText, consoleText).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }
     }
@@ -255,7 +264,7 @@ object OverviewPresentation {
 
     /** overview-panels.tsx — a pending request's summary as the panel draws it. */
     fun requestSummary(item: OverviewPending): String =
-        prose(item.summary).ifEmpty { if (item.kind == "approval") "Tool approval" else "A question" }
+        prose(item.summary).ifEmpty { if (item.kind == "approval") tr("Tool approval") else tr("A question") }
 
     /**
      * overview-panels.tsx:41 `item.createdAt ? Math.max(0, now - item.createdAt) : undefined`: a
@@ -277,8 +286,8 @@ object OverviewPresentation {
 
     // ---- dashboard.tsx:1392-1443 reviewRequest: the hand-off's outcome ----------------------
 
-    const val REVIEW_RESOLVED = "That request was already answered or withdrawn. Here is the session it came from."
-    const val REVIEW_NOT_FOUND = "Couldn't find that request in the session. It may already have been answered."
+    val REVIEW_RESOLVED: String get() = tr("That request was already answered or withdrawn. Here is the session it came from.")
+    val REVIEW_NOT_FOUND: String get() = tr("Couldn't find that request in the session. It may already have been answered.")
 
     /** dashboard.tsx:1431 — how long the hand-off waits for the session's projection. */
     const val REVIEW_WAIT_MS = 8_000L
