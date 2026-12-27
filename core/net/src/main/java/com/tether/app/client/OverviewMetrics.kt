@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -317,7 +318,7 @@ object OverviewMetricsJson {
             .toList()
         return OverviewUsage(
             tokensToday = value,
-            label = string(tokens["label"], MAX_TEXT) ?: "Tokens today",
+            label = string(tokens["label"], MAX_TEXT) ?: tr("Tokens today"),
             partial = (tokens["partial"] as? JsonPrimitive)?.takeIf { !it.isString }?.content == "true",
             coverage = coverage,
         )

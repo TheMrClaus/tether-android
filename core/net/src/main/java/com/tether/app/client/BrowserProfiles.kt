@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.BrowserProfileInfo
 import com.tether.app.protocol.ClientMessage
+import com.tether.app.protocol.i18n.tr
 
 // v171 named browser profiles (lib/browser-profiles-ui.ts, hooks/use-tether.ts `browserProfiles`): one owner-grade request on
 // the main socket, answered to the asking socket only by `browser_profiles` carrying the same requestId.
@@ -35,8 +36,8 @@ data class BrowserProfilesReply(
     val profiles: kotlin.collections.List<BrowserProfileInfo> = emptyList(),
 ) {
     companion object {
-        const val UNAVAILABLE_TEXT = "Profiles are not available right now."
-        const val NOT_SENT_TEXT = "The secure link is reconnecting. Nothing was changed."
+        val UNAVAILABLE_TEXT: String get() = tr("Profiles are not available right now.")
+        val NOT_SENT_TEXT: String get() = tr("The secure link is reconnecting. Nothing was changed.")
 
         val Unavailable = BrowserProfilesReply(ok = false, error = UNAVAILABLE_TEXT)
         val NotSent = BrowserProfilesReply(ok = false, error = NOT_SENT_TEXT)

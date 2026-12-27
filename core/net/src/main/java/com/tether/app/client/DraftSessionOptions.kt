@@ -3,6 +3,7 @@ package com.tether.app.client
 import com.tether.app.protocol.helpers.CodexModePresets
 import com.tether.app.protocol.helpers.DraftForm
 import com.tether.app.protocol.helpers.get
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -72,7 +73,7 @@ object DraftModes {
     val OPENCODE: List<ModeChoice> get() = ModeVocabulary.OPENCODE
 
     /** lib/codex-mode-presets.mjs CODEX_MODE_OPTIONS: the three presets as Mode rows. */
-    val CODEX: List<ModeChoice> = CodexModePresets.CODEX_MODE_OPTIONS.map { o ->
+    val CODEX: List<ModeChoice> get() = CodexModePresets.CODEX_MODE_OPTIONS.map { o ->
         ModeChoice(
             value = (o["value"] as JsStr).value,
             label = (o["label"] as JsStr).value,
@@ -181,11 +182,11 @@ object DraftSessionOptionsModel {
 }
 
 /** issue #48's chip: "Auto" (draft-composer.tsx). */
-const val AUTO_LABEL = "Auto"
+val AUTO_LABEL: String get() = tr("Auto")
 
 /** session-settings-sheet.tsx's default Auto row hint. */
-const val AUTO_HINT = "Runs tools without asking."
+val AUTO_HINT: String get() = tr("Runs tools without asking.")
 
 /** draft-composer.tsx Mode select `ariaLabel`. */
-const val PERMISSION_ARIA = "Permission mode"
-const val CODEX_ARIA = "Codex mode"
+val PERMISSION_ARIA: String get() = tr("Permission mode")
+val CODEX_ARIA: String get() = tr("Codex mode")

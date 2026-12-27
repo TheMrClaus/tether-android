@@ -1,6 +1,8 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 
 /**
  * Reasonix's Approvals choice (Ask / Auto / YOLO), as the web's new-session composer draws it
@@ -28,11 +30,11 @@ object DraftApprovals {
     const val DEFAULT = DraftForm.DEFAULT_DRAFT_TOOL_APPROVAL
 
     /** lib/reasonix-approvals.ts APPROVAL_COPY: the rows' words and hints, in the web's order; YOLO is the danger row. */
-    val CHOICES: List<ModeChoice> = listOf(
-        ModeChoice("ask", "Ask", "Asks before writes and commands."),
-        ModeChoice("auto", "Auto", "Runs ordinary tool calls without asking. Your ask and deny rules still apply."),
-        ModeChoice("yolo", "YOLO", "Skips ordinary prompts. Deny rules, plan approval and the agent's questions still wait; the sandbox still applies.", danger = true),
-    )
+    val CHOICES: List<ModeChoice> by perLanguage { listOf(
+        ModeChoice("ask", tr("Ask"), tr("Asks before writes and commands.")),
+        ModeChoice("auto", tr("Auto"), tr("Runs ordinary tool calls without asking. Your ask and deny rules still apply.")),
+        ModeChoice("yolo", "YOLO", tr("Skips ordinary prompts. Deny rules, plan approval and the agent's questions still wait; the sandbox still applies."), danger = true),
+    ) }
 
     /** lib/draft-form.ts isDraftToolApproval. */
     fun isChoice(value: String?): Boolean = CHOICES.any { it.value == value }
@@ -51,8 +53,8 @@ object DraftApprovals {
             word = chosen.label,
             danger = chosen.danger,
             hint = chosen.hint,
-            title = "${chosen.hint} Tether sets this when the session starts; the session then shows what Reasonix reports.",
-            ariaLabel = "Approvals: ${chosen.label}",
+            title = tr("{hint} Tether sets this when the session starts; the session then shows what Reasonix reports.", "hint" to chosen.hint),
+            ariaLabel = tr("Approvals: {label}", "label" to chosen.label),
         )
     }
 

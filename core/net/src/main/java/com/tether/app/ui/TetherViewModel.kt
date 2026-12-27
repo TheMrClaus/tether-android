@@ -23,6 +23,7 @@ import com.tether.app.client.TetherClient
 import com.tether.app.client.isWarning
 import com.tether.app.client.serverOrigin
 import com.tether.app.protocol.Attachment
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import java.util.UUID
 import com.tether.app.protocol.model.HistorySession
@@ -1535,11 +1536,11 @@ data class FindRequest(val query: String, val nonce: Long, val historyId: String
 fun logoutNoticeFor(result: LogoutResult): String? = when (result) {
     LogoutResult.Revoked -> null
     LogoutResult.LocalOnly ->
-        "Signed out on this phone. It stays paired with the server until it is revoked in " +
-            "Settings → Paired devices."
+        tr("Signed out on this phone. It stays paired with the server until it is revoked in " +
+            "Settings → Paired devices.")
     LogoutResult.ServerNotReached ->
-        "Signed out on this phone, but the server could not be reached. That session stays valid " +
-            "until it expires or is signed out in Settings → Signed-in sessions."
+        tr("Signed out on this phone, but the server could not be reached. That session stays valid " +
+            "until it expires or is signed out in Settings → Signed-in sessions.")
 }
 
 class TetherViewModelFactory(
@@ -1562,7 +1563,7 @@ fun selectionShown(pending: String?, active: String?, listed: (String) -> Boolea
 const val RESTORE_GRACE_MS = 2_000L
 
 /** T7.4: attachments handed to the text-only send (the composer never does; nothing is sent). */
-internal const val ATTACHMENTS_REFUSED_COPY = "Not connected — the message and its attachments were not sent."
+internal val ATTACHMENTS_REFUSED_COPY: String get() = tr("Not connected — the message and its attachments were not sent.")
 
 /** W110: how many of this device's fork requestIds are remembered for their `created` answer (one is in flight at a time). */
 private const val FORK_REQUEST_IDS_KEPT = 16

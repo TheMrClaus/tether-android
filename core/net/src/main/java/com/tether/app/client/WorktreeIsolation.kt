@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsBool
@@ -34,19 +35,19 @@ object WorktreeModes {
     const val CHECKOUT_PR = "checkout-pr"
 
     /** WORKTREE_MODE_LABELS. */
-    val LABELS: Map<String, String> = linkedMapOf(
-        BRANCH_OFF to "New branch",
-        CHECKOUT_BRANCH to "Existing branch",
-        CHECKOUT_PR to "Pull request",
-    )
+    val LABELS: Map<String, String> by perLanguage { linkedMapOf(
+        BRANCH_OFF to tr("New branch"),
+        CHECKOUT_BRANCH to tr("Existing branch"),
+        CHECKOUT_PR to tr("Pull request"),
+    ) }
 
     /** The select's rows, in the web's order (Local first and the default). */
-    val OPTIONS: List<ControlOption> = listOf(
-        ControlOption(LOCAL, "Local", "Work directly in the folder above — changes land on its current branch right away."),
-        ControlOption(BRANCH_OFF, LABELS.getValue(BRANCH_OFF), "Cut a new branch in its own checkout. Starts from the remote's default branch unless you name another base."),
-        ControlOption(CHECKOUT_BRANCH, LABELS.getValue(CHECKOUT_BRANCH), "Open a branch that already exists in its own checkout, so this session continues that work."),
-        ControlOption(CHECKOUT_PR, LABELS.getValue(CHECKOUT_PR), "Fetch a pull request's head into its own checkout for review."),
-    )
+    val OPTIONS: List<ControlOption> by perLanguage { listOf(
+        ControlOption(LOCAL, tr("Local"), tr("Work directly in the folder above — changes land on its current branch right away.")),
+        ControlOption(BRANCH_OFF, LABELS.getValue(BRANCH_OFF), tr("Cut a new branch in its own checkout. Starts from the remote's default branch unless you name another base.")),
+        ControlOption(CHECKOUT_BRANCH, LABELS.getValue(CHECKOUT_BRANCH), tr("Open a branch that already exists in its own checkout, so this session continues that work.")),
+        ControlOption(CHECKOUT_PR, LABELS.getValue(CHECKOUT_PR), tr("Fetch a pull request's head into its own checkout for review.")),
+    ) }
 
     /** One of the three isolation modes (never "local", which is `useWorktree: false`). */
     fun isMode(value: String): Boolean = value in LABELS

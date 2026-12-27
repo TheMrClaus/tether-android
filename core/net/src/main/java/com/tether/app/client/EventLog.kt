@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.LogEntry
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -101,7 +102,7 @@ data class ServerStats(
 }
 
 /** log-dialog.tsx's copy when the fetch failed without an HTTP status. */
-internal const val STATS_FALLBACK_ERROR = "Could not load stats."
+internal val STATS_FALLBACK_ERROR: String get() = tr("Could not load stats.")
 
 /** The outcome of one GET /api/stats. */
 sealed interface StatsResult {

@@ -5,6 +5,7 @@ import com.tether.app.protocol.ClientMessage
 import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.NodeSummary
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.DirectoryListing
 import com.tether.app.protocol.model.HistorySession
@@ -101,7 +102,7 @@ interface TetherClient {
      * a password sign-in's. No credential goes out with any of the three calls.
      */
     suspend fun passkeyLogin(baseUrl: String, passkeys: PasskeyAuthenticator): LoginResult =
-        LoginResult.PasskeyFailed("Passkey sign-in is not available.")
+        LoginResult.PasskeyFailed(tr("Passkey sign-in is not available."))
 
     /**
      * ta-coik.1: the first half of [passkeyLogin] (everything up to the prompt: /healthz, the options,
@@ -110,14 +111,14 @@ interface TetherClient {
      * until the operator picks the passkey from the sign-in field's suggestions.
      */
     suspend fun passkeyLoginStart(baseUrl: String): PasskeyLoginStart =
-        PasskeyLoginStart.Refused(LoginResult.PasskeyFailed("Passkey sign-in is not available."))
+        PasskeyLoginStart.Refused(LoginResult.PasskeyFailed(tr("Passkey sign-in is not available.")))
 
     /**
      * ta-coik.1: the second half: [ceremony] (the authenticator's answer to [request]) sent to the server
      * [request] came from, `POST /api/auth/passkey/login/verify`, the session adopted as [passkeyLogin]'s.
      */
     suspend fun passkeyLoginFinish(request: PasskeyLoginRequest, ceremony: PasskeyCeremony): LoginResult =
-        LoginResult.PasskeyFailed("Passkey sign-in is not available.")
+        LoginResult.PasskeyFailed(tr("Passkey sign-in is not available."))
 
     /**
      * The unauthenticated sign-in probe (`GET /api/auth/session`, no credential
@@ -191,13 +192,13 @@ interface TetherClient {
      * [SignInSessionsResult.OwnerGradeRequired] without a request being made
      * (the server would 403). The UI is T10.4; T1.4 ships the call + model.
      */
-    suspend fun listSignInSessions(): SignInSessionsResult = SignInSessionsResult.Failed("Not supported.")
+    suspend fun listSignInSessions(): SignInSessionsResult = SignInSessionsResult.Failed(tr("Not supported."))
 
     /** `DELETE /api/auth/sessions/<id>`: sign one session out. */
-    suspend fun revokeSignInSession(id: String): SignInSessionsResult = SignInSessionsResult.Failed("Not supported.")
+    suspend fun revokeSignInSession(id: String): SignInSessionsResult = SignInSessionsResult.Failed(tr("Not supported."))
 
     /** `DELETE /api/auth/sessions`: sign out everywhere except this session. */
-    suspend fun revokeOtherSignInSessions(): SignInSessionsResult = SignInSessionsResult.Failed("Not supported.")
+    suspend fun revokeOtherSignInSessions(): SignInSessionsResult = SignInSessionsResult.Failed(tr("Not supported."))
 
     /**
      * The SSO-friendly alternative to [login]: exchange the 8-character pairing

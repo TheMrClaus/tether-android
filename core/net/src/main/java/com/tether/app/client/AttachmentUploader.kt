@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.TetherJson
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -99,9 +100,9 @@ class AttachmentUploader(
         // R4: only for the origin that created it.
         if (paired.origin != expectedOrigin) return UploadOutcome.WrongServer
         val size = file.length()
-        if (!file.isFile) return UploadOutcome.Refused(0, "spool_missing", "An attachment is no longer on this device; attach it again and resend.", retryable = false)
-        if (size <= 0L) return UploadOutcome.Refused(400, "empty_attachment", "The attachment is empty.", retryable = false)
-        if (size > MAX_FILE_BYTES) return UploadOutcome.Refused(413, "attachment_too_large", "An attachment is limited to 9 MiB.", retryable = false)
+        if (!file.isFile) return UploadOutcome.Refused(0, "spool_missing", tr("An attachment is no longer on this device; attach it again and resend."), retryable = false)
+        if (size <= 0L) return UploadOutcome.Refused(400, "empty_attachment", tr("The attachment is empty."), retryable = false)
+        if (size > MAX_FILE_BYTES) return UploadOutcome.Refused(413, "attachment_too_large", tr("An attachment is limited to 9 MiB."), retryable = false)
         val url = paired.base.newBuilder()
             .encodedPath(ROUTE)
             .encodedQuery(
@@ -113,7 +114,7 @@ class AttachmentUploader(
         val request = paired.sign(Request.Builder().url(url).header("Accept", "application/json").put(FileBody(file, size, mediaType, onProgress))).build()
         // Defence in depth: the credential only ever travels to the origin it belongs to.
         if (request.url.scheme != paired.base.scheme || request.url.host != paired.base.host || request.url.port != paired.base.port) {
-            return UploadOutcome.Refused(0, "wrong_origin", "The upload could not be started.", retryable = false)
+            return UploadOutcome.Refused(0, "wrong_origin", tr("The upload could not be started."), retryable = false)
         }
         val call = http.newCall(request)
         registerCall(call)
@@ -122,7 +123,7 @@ class AttachmentUploader(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            UploadOutcome.Transient("The link was down.")
+            UploadOutcome.Transient(tr("The link was down."))
         }
     }
 
@@ -154,28 +155,28 @@ class AttachmentUploader(
                 val bytes = (obj?.get("bytes") as? JsonPrimitive)?.longOrNull
                 val sha = (obj?.get("sha256") as? JsonPrimitive)?.contentOrNull
                 if (id == uploadId && bytes != null && sha != null) UploadOutcome.Stored(id, bytes, sha)
-                else UploadOutcome.Refused(status, "bad_reply", "The server's answer to the upload could not be read.", retryable = true)
+                else UploadOutcome.Refused(status, "bad_reply", tr("The server's answer to the upload could not be read."), retryable = true)
             }
             // tth-xyp9: a redirect to another host is a sign-in gateway (Cloudflare Access) in front of the server; say so.
             status in 300..399 -> UploadOutcome.Refused(status, null, redirectReason(response), retryable = false)
-            status == 400 && code == "upload_interrupted" -> UploadOutcome.Transient(serverReason ?: "The upload was interrupted.")
+            status == 400 && code == "upload_interrupted" -> UploadOutcome.Transient(serverReason ?: tr("The upload was interrupted."))
             (status == 404 || status == 405) && code == null -> UploadOutcome.RouteMissing
-            status == 401 || status == 403 -> UploadOutcome.Refused(status, code, serverReason ?: "You are not allowed to upload here.", retryable = false)
+            status == 401 || status == 403 -> UploadOutcome.Refused(status, code, serverReason ?: tr("You are not allowed to upload here."), retryable = false)
             // Server side (tether lib/attachment-store.ts): a same-id PUT already being written answers
             // `409 upload_in_progress` ("retry in a moment") - recoverable, the SAME id is retried with backoff.
             // `409 attachment_id_conflict` (same id, other bytes) stays final.
-            status == 409 && code == "upload_in_progress" -> UploadOutcome.Transient(serverReason ?: "That attachment is already being uploaded; retry in a moment.")
-            status == 409 -> UploadOutcome.Refused(status, code, serverReason ?: "The server already holds a different attachment for this upload; attach it again.", retryable = false)
-            status == 413 -> UploadOutcome.Refused(status, code, serverReason ?: "An attachment is limited to 9 MiB.", retryable = false)
-            status == 429 || status >= 500 -> UploadOutcome.Refused(status, code, serverReason ?: "The server could not take the upload right now.", retryable = true)
-            else -> UploadOutcome.Refused(status, code, serverReason ?: "The server refused the upload.", retryable = false)
+            status == 409 && code == "upload_in_progress" -> UploadOutcome.Transient(serverReason ?: tr("That attachment is already being uploaded; retry in a moment."))
+            status == 409 -> UploadOutcome.Refused(status, code, serverReason ?: tr("The server already holds a different attachment for this upload; attach it again."), retryable = false)
+            status == 413 -> UploadOutcome.Refused(status, code, serverReason ?: tr("An attachment is limited to 9 MiB."), retryable = false)
+            status == 429 || status >= 500 -> UploadOutcome.Refused(status, code, serverReason ?: tr("The server could not take the upload right now."), retryable = true)
+            else -> UploadOutcome.Refused(status, code, serverReason ?: tr("The server refused the upload."), retryable = false)
         }
     }
 
     private fun redirectReason(response: okhttp3.Response): String {
         val location = response.header("Location")?.let { response.request.url.resolve(it) }
         val elsewhere = location != null && location.host != response.request.url.host
-        return if (elsewhere) "A sign-in gateway blocked the upload (HTTP ${response.code})." else "The server redirected the upload (HTTP ${response.code})."
+        return if (elsewhere) tr("A sign-in gateway blocked the upload (HTTP {code}).", "code" to response.code) else tr("The server redirected the upload (HTTP {code}).", "code" to response.code)
     }
 
     private fun readCapped(response: okhttp3.Response): String? = try {

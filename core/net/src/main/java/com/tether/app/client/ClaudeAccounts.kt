@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -153,14 +154,24 @@ sealed interface ClaudeAccountsResult<out T> {
  * r2: the status route's two refusals (lib/claude-accounts.mjs `claudeAccountReply` at 887c222),
  * each recognised by a fixed mark of Tether's own reply, with the server's sentence as fixed copy.
  */
-enum class ClaudeAccountRefusal(val sentence: String) {
+enum class ClaudeAccountRefusal {
     /** 404 `{"error":"No such Claude account."}`: recognised by that exact sentence. */
-    NoSuchAccount("No such Claude account."),
+    NoSuchAccount,
 
     /** 409 `{"error": …, "error_code":"not-managed"}`: recognised by the error_code. */
-    NotManaged(
-        "That profile's CLAUDE_CONFIG_DIR is not a Tether-managed account directory, so Tether will not sign it in or out. Edit it in Settings → Engines instead.",
-    ),
+    NotManaged,
+    ;
+
+    val sentence: String
+        get() = when (this) {
+            NoSuchAccount -> tr("No such Claude account.")
+            NotManaged -> tr("That profile's CLAUDE_CONFIG_DIR is not a Tether-managed account directory, so Tether will not sign it in or out. Edit it in Settings → Engines instead.")
+        }
+
+    companion object {
+        /** The server's own 404 sentence: compared with its reply, so it is never translated. */
+        const val NO_SUCH_ACCOUNT_REPLY = "No such Claude account."
+    }
 }
 
 /** The four device-readable GETs, with the paired credential. There is deliberately no write here. */
@@ -541,7 +552,7 @@ object ClaudeAccountsJson {
      * exactly its sentence, 409 with `error_code: "not-managed"`. Null for anything else.
      */
     fun statusRefusal(code: Int, obj: JsonObject): ClaudeAccountRefusal? = when {
-        code == 404 && string(obj["error"], MAX_TEXT) == ClaudeAccountRefusal.NoSuchAccount.sentence -> ClaudeAccountRefusal.NoSuchAccount
+        code == 404 && string(obj["error"], MAX_TEXT) == ClaudeAccountRefusal.NO_SUCH_ACCOUNT_REPLY -> ClaudeAccountRefusal.NoSuchAccount
         code == 409 && string(obj["error_code"], MAX_CODE) == "not-managed" -> ClaudeAccountRefusal.NotManaged
         else -> null
     }
