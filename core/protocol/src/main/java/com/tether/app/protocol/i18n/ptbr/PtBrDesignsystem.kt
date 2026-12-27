@@ -4,12 +4,10 @@ import com.tether.app.protocol.i18n.PtTable
 
 /** pt-BR entries for core/designsystem. Keep each function at 400 entries or fewer (JVM method size). */
 internal fun PtTable.ptBrDesignsystem() {
-    text("Allow once", "Permitir uma vez")
     text("Back", "Voltar")
     text("Catching up…", "Sincronizando…")
     text("Collapsed", "Recolhido")
     text("Command {index}: {command}", "Comando {index}: {command}")
-    text("Deny", "Negar")
     text("Expanded", "Expandido")
     text("Not downloaded. Connect to load", "Não baixado. Conecte para carregar")
     text("OFF", "DESATIVADO")

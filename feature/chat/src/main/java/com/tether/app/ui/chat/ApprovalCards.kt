@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import com.tether.app.protocol.serverSentence
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.currentLayoutClass
 import com.tether.app.ui.components.TetherLayoutClass
@@ -608,7 +609,7 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
                     val tokens = tokenStyle(t)
                     withStyle(SpanStyle(fontFamily = type.mono, background = t.tintMd)) {
                         append(" ")
-                        appendSafe(displayName(view.name), SafeText.Rule.Line, tokens)
+                        appendSafe(displayName(serverSentence(view.name)), SafeText.Rule.Line, tokens)
                         append(" ")
                     }
                     append(sentence.substringAfter("{tool}", ""))
@@ -740,7 +741,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             onClick = { if (pick != null) c.choose(choice) },
                             // chat-view.tsx:1307-1326: a deny-kind choice is the soft-rose one; the glyph follows the wire `kind`.
                             classes = approvalChoiceClasses(choice, firstAllow),
-                            label = choice.label,
+                            label = serverSentence(choice.label),
                             icon = when (choice.glyph) {
                                 ChoiceGlyph.Check -> TetherIcons.Check
                                 ChoiceGlyph.Ban -> TetherIcons.Ban
@@ -748,7 +749,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             },
                             enabled = c.armed && pick != null,
                             // The web's `title` hover text; spoken with the label here.
-                            contentDescription = choice.description?.let { "${choice.label}. $it" },
+                            contentDescription = choice.description?.let { "${serverSentence(choice.label)}. ${serverSentence(it)}" },
                             modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-choice"),
                         )
                     }

@@ -140,7 +140,6 @@ private fun PtTable.ptBrChat1() {
     text("Collaboration {action}", "Colaboração: {action}")
     text("Collapse task list", "Recolher lista de tarefas")
     text("Collapsed. {copy}", "Recolhido. {copy}")
-    text("Command", "Comando")
     text("Command mode can’t include attachments — remove them to run a command.", "O modo de comando não aceita anexos — remova-os para executar um comando.")
     text("Command mode isn’t offered for this session — the command was not run.", "O modo de comando não está disponível nesta sessão — o comando não foi executado.")
     text("Command mode — runs in the session directory; the agent watches and comments on the output.", "Modo de comando — é executado na pasta da sessão; o agente acompanha e comenta a saída.")
@@ -253,7 +252,6 @@ private fun PtTable.ptBrChat1() {
     text("Exit code {code}", "Código de saída {code}")
     text("Exit full screen", "Sair da tela cheia")
     text("Expand task list", "Expandir lista de tarefas")
-    text("Extension prompt", "Prompt de extensão")
     text("Extension prompt, outside a turn", "Prompt de extensão, fora de um turno")
     text("Fast", "Rápido")
     text("Fast mode", "Modo rápido")
@@ -368,7 +366,6 @@ private fun PtTable.ptBrChat1() {
     text("Native session id {value}", "ID da sessão nativa {value}")
     text("Nested run: ", "Execução aninhada: ")
     text("Network", "Rede")
-    text("Network access", "Acesso à rede")
     text("New session", "Nova sessão")
     text("New session: {title}", "Nova sessão: {title}")
     text("New tab", "Nova aba")
@@ -410,12 +407,12 @@ private fun PtTable.ptBrChat1() {
     text("Not available on this model.", "Indisponível neste modelo.")
     text("Not available right now.", "Indisponível no momento.")
     text("Not available through this connection.", "Indisponível por esta conexão.")
-}
-
-private fun PtTable.ptBrChat2() {
     text("Not connected — reconnecting. Try the takeover again in a moment.", "Sem conexão — reconectando. Tente assumir de novo daqui a pouco.")
     text("Not connected — the setting was not changed.", "Sem conexão — a configuração não foi alterada.")
     text("Not delivered", "Não entregue")
+}
+
+private fun PtTable.ptBrChat2() {
     text("Not delivered ({summary})", "Não entregue ({summary})")
     text("Not delivered ({summary}). {gone}", "Não entregue ({summary}). {gone}")
     text("Not included on your current plan.", "Não está incluído no seu plano atual.")
@@ -813,12 +810,12 @@ private fun PtTable.ptBrChat2() {
     text("You can attach up to {max} files at once.", "Você pode anexar até {max} arquivos de uma vez.")
     text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
-}
-
-private fun PtTable.ptBrChat3() {
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
     text("Zoom in", "Aumentar zoom")
     text("Zoom out", "Diminuir zoom")
+}
+
+private fun PtTable.ptBrChat3() {
     text("a billing problem was reported", "um problema de cobrança foi informado")
     text("agent", "agente")
     text("all matches", "todas as ocorrências")

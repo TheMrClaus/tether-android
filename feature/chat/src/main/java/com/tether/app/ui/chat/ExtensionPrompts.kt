@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.ConsentGuard
+import com.tether.app.protocol.serverSentence
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
@@ -255,7 +256,7 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
                 Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(15.dp))
                 Text(tr("Approval needed"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.98f), fontWeight = FontWeight(700)), color = t.white)
             }
-            Text(proseText(prompt.name), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)), color = t.ink)
+            Text(proseText(serverSentence(prompt.name)), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)), color = t.ink)
             prompt.message?.let { Text(proseText(it), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)), color = t.muted) }
             when {
                 consent.lock != null && !sent -> StatusLine(consent.lock.copy, t.muted, "consent-lock")

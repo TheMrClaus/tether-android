@@ -47,7 +47,6 @@ internal fun PtTable.ptBrReducer() {
     text("CLI Default", "Padrão da CLI")
     text("CLI Default ({defaultLabel})", "Padrão da CLI ({defaultLabel})")
     text("CLI Default ({name})", "Padrão da CLI ({name})")
-    text("Cancel", "Cancelar")
     text("Can’t list these programs yet", "Ainda não dá para listar estes programas")
     text("Chat", "Conversa")
     text("Check again", "Verificar de novo")
