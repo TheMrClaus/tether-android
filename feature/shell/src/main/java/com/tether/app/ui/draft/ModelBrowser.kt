@@ -711,7 +711,7 @@ private fun ColumnScope.ProviderSettingsPanel(
                         SectionHead(tr("Custom"), custom.size)
                         custom.forEach { row -> SettingsModelRow(entry.key, row, onDelete = { actions.onRemoveModel(entry.key, row.modelId) }) }
                     }
-                    if (empty) SettingsNote(null, if (query.isNotEmpty()) tr(tr("No matches")) else tr("No models discovered yet — Refresh or add one below."))
+                    if (empty) SettingsNote(null, if (query.isNotEmpty()) tr("No matches") else tr("No models discovered yet — Refresh or add one below."))
                 }
             }
         }
