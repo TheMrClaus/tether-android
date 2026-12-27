@@ -136,7 +136,7 @@ internal fun planDiffCard(diffs: List<String>, budget: Int = DIFF_CARD_MAX_ROWS,
         hiddenRows += parse.hiddenRows
         hiddenFiles += parse.hiddenFiles
         left -= parse.files.sumOf { it.rows.size }
-        parse.files.mapIndexed { index, file -> PlannedFile(file, file.newPath ?: file.oldPath ?: "Patch ${index + 1}", file.rows.size) }
+        parse.files.mapIndexed { index, file -> PlannedFile(file, file.newPath ?: file.oldPath ?: tr("Patch {index}", "index" to (index + 1)), file.rows.size) }
     }
     return DiffCardPlan(out, groupsDrawn, hiddenRows, hiddenFiles)
 }
@@ -181,7 +181,7 @@ internal fun commandView(block: JsObj): CommandView {
     val output = record(block["output"])
     val streaming = block["output"] as? JsStr
     return CommandView(
-        command = text(input["command"]).ifEmpty { "Command" },
+        command = text(input["command"]).ifEmpty { tr("Command") },
         cwd = optionalText(input["cwd"]),
         source = optionalText(input["source"]),
         output = streaming?.value ?: text(output["text"]),
@@ -552,9 +552,9 @@ internal fun transcriptPlan(turn: JsObj): PlanView? {
 
 /** `PLAN_LABELS`. */
 internal fun planLabel(status: String): String = when (status) {
-    "pending" -> "Pending"
+    "pending" -> tr("Pending")
     "in_progress" -> tr("In progress")
-    "completed" -> "Completed"
+    "completed" -> tr("Completed")
     else -> ""
 }
 
