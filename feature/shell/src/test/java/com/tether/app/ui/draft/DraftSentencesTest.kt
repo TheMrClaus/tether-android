@@ -27,4 +27,8 @@ class DraftSentencesTest {
         assertEquals("Claude, 2 accounts", description(2))
         assertEquals("Claude, 1500 accounts", description(1500))
     }
+
+    @Test fun configuredHarnesses() {
+        for (n in listOf(0, 1, 2, 1500)) assertEquals("$n configured", configuredCaption(n))
+    }
 }

@@ -108,6 +108,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.chat.GitHubWorkCopy
 import com.tether.app.ui.components.focusRing
 import androidx.compose.foundation.focusable
@@ -954,7 +955,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         Column {
             // harness-strip.tsx:26,41 `lnc-block-caption`: "N configured".
             LauncherBlockHead(tr("1 · Harness"), caption = if (harnesses.isEmpty()) null else ({
-                Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.testTag(DraftComposerTags.HarnessCaption))
+                Text(configuredCaption(harnesses.size), style = launcherLabelStyle(), modifier = Modifier.testTag(DraftComposerTags.HarnessCaption))
             }))
             Box(Modifier.height(2.dp))
             if (inputs.browser.catalogPending || harnesses.isEmpty()) {
@@ -1587,3 +1588,6 @@ private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow:
         }
     }
 }
+
+/** The harness block's caption: how many harnesses this server has. */
+internal fun configuredCaption(n: Int): String = trn(n, "{n} configured", "{n} configured")

@@ -164,7 +164,7 @@ internal fun LauncherModelPanel(
             .then(panel),
     ) {
         LauncherBlockHead(tr("{number} · Model", "number" to number), caption = {
-            Text("$accountLabel catalog", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
+            Text(tr("{account} catalog", "account" to accountLabel), style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
         })
         Spacer(Modifier.height(6.dp))
         val source = remember { MutableInteractionSource() }
