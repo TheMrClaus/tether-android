@@ -21,7 +21,6 @@
 "Go up one level"
 "Header name"
 "Hide tip"
-"Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing "
 "LocalSettingsRowsStack: a settings part was composed outside SettingsFrame"
 "M/d/yyyy, h:mm:ss a"	date pattern fallback
 "MMM d, yyyy, hh:mm a"	date pattern

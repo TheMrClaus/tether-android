@@ -297,6 +297,10 @@ private fun GeneralPanel(live: TetherPreferences, state: SettingsDialogState, cu
     }
 }
 
+internal object AppearanceCopy {
+    val CAPTION: String get() = tr("Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing {theme}.")
+}
+
 /**
  * Appearance (settings-dialog.tsx:2015-2064): NOT drafted. A pick applies and is stored at once,
  * the way the web's panel and every OS appearance pane behave, so these rows read the live
@@ -308,9 +312,7 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
     val dark = live.themeMode.isDark(isSystemInDarkTheme())
     val t = LocalTetherTokens.current
     val caption = buildAnnotatedString {
-        append("Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing ")
-        withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(if (dark) tr("Dark") else tr("Light")) }
-        append(".")
+        appendSlots(AppearanceCopy.CAPTION, "theme" to { withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(if (dark) tr("Dark") else tr("Light")) } })
     }
     Column {
         SettingsSection(tr("Appearance"), caption, narrow) {

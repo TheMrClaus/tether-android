@@ -72,4 +72,11 @@ class SettingsSentencesTest {
             counts.map { ServerUpdateRowCopy.took(it.toLong()) },
         )
     }
+
+    @Test fun appearanceCaption() {
+        assertEquals(
+            "Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing Dark.",
+            AppearanceCopy.CAPTION.replace("{theme}", "Dark"),
+        )
+    }
 }
