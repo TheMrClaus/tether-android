@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.widthMaxContent
 import com.tether.app.ui.components.CssBorder
@@ -247,7 +248,7 @@ private fun CodexCommandCard(block: JsObj, nested: Boolean) {
         RichPre(command.command, t.graphite)
         if (meta.isNotEmpty()) RichMeta(meta.map { null to it })
         if (command.output.isNotEmpty() || command.running) {
-            RichPre(command.output.ifEmpty { "Waiting for output…" }, t.tintXs, contentDescription = "Command output", live = command.running, terminal = true)
+            RichPre(command.output.ifEmpty { tr("Waiting for output…") }, t.tintXs, contentDescription = tr("Command output"), live = command.running, terminal = true)
         }
         command.exitCode?.let { code -> ExitLine("Exit code $code") }
     }
@@ -312,7 +313,7 @@ private fun CodexFileChangeCard(block: JsObj, nested: Boolean) {
         } else if (view.streamingOutput.isEmpty()) {
             RichCopy("No file details were reported.")
         }
-        if (view.streamingOutput.isNotEmpty()) RichPre(view.streamingOutput, t.tintXs, contentDescription = "Streaming file changes", live = true)
+        if (view.streamingOutput.isNotEmpty()) RichPre(view.streamingOutput, t.tintXs, contentDescription = tr("Streaming file changes"), live = true)
     }
 }
 
@@ -333,12 +334,12 @@ private fun CodexMcpCallCard(block: JsObj, nested: Boolean) {
                     mcp.actionName?.let { null to "Action · $it" },
                     mcp.pluginId?.let { TetherIcons.Package to "Plugin · $it" },
                 ),
-                label = "MCP attribution",
+                label = tr("MCP attribution"),
             )
         }
-        if (mcp.arguments.isNotEmpty()) RichPre(mcp.arguments, Color.Transparent, contentDescription = "MCP arguments")
-        if (mcp.progress.isNotEmpty()) RichPre(mcp.progress, t.tintXs, contentDescription = "MCP progress", live = true)
-        if (mcp.result.isNotEmpty()) RichPre(mcp.result, t.tintXs, contentDescription = "MCP result")
+        if (mcp.arguments.isNotEmpty()) RichPre(mcp.arguments, Color.Transparent, contentDescription = tr("MCP arguments"))
+        if (mcp.progress.isNotEmpty()) RichPre(mcp.progress, t.tintXs, contentDescription = tr("MCP progress"), live = true)
+        if (mcp.result.isNotEmpty()) RichPre(mcp.result, t.tintXs, contentDescription = tr("MCP result"))
         mcp.error?.let { RichCopy(it, color = t.danger) }
         duration?.let { RichMeta(listOf(null to it)) }
     }
@@ -362,7 +363,7 @@ private fun CodexCollaborationCard(block: JsObj, nested: Boolean) {
             RichCopy("${view.receivers.size} recipient thread${if (view.receivers.size == 1) "" else "s"}")
         }
         if (view.agents.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = "Agent states" }) {
+            Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = tr("Agent states") }) {
                 view.agents.forEach { agent ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
@@ -415,7 +416,7 @@ internal fun DiffFile(file: DiffFileView, fallbackLabel: String, rowLimit: Int =
     val label = cutLine(file.newPath ?: file.oldPath ?: fallbackLabel, PATH_MAX)
     // ta-blf: the path is code everywhere it shows, TalkBack's words included.
     val spoken = remember(label) { SafeText.code(label) }
-    Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = "Changes in $spoken" }) {
+    Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = tr("Changes in {spoken}", "spoken" to spoken) }) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
@@ -459,7 +460,7 @@ private fun UnifiedDiffRows(allRows: List<UnifiedDiffRow>, label: String, limit:
             .fillMaxWidth()
             .topRule(line)
             .padding(top = 1.dp)
-            .semantics { contentDescription = "Unified diff for $label" }
+            .semantics { contentDescription = tr("Unified diff for {label}", "label" to label) }
             .testTag("unified-diff"),
     ) {
         val viewport = maxWidth - marker
@@ -611,7 +612,7 @@ internal fun CodexReviewCard(review: ReviewView) {
         RichHead("Review", review.statusLabel, review.failed) {
             if (review.cancelled) HeadIcon(TetherIcons.CircleStop, t.muted) else RichStatusIcon(review.running, review.failed)
         }
-        review.target?.let { RichCopy(it, label = "Target") }
+        review.target?.let { RichCopy(it, label = tr("Target")) }
         review.result?.let { RichCopy(it, background = t.tintXs) }
     }
 }
@@ -631,17 +632,17 @@ private fun OpencodeTaskCard(block: JsObj, nested: Boolean) {
     val t = LocalTetherTokens.current
     val task = remember(block) { taskView(block) }
     RichCard(task.failed, "opencode subagent task", nested = nested) {
-        RichHead(task.description ?: "Subagent task", richStatusText(task.running, task.failed), task.failed) {
+        RichHead(task.description ?: tr("Subagent task"), richStatusText(task.running, task.failed), task.failed) {
             RichStatusIcon(task.running, task.failed)
             HeadIcon(TetherIcons.Bot, t.muted)
         }
         task.subagentType?.let { RichMeta(listOf(null to "Agent · $it")) }
-        task.prompt?.let { RichPre(it, t.graphite, contentDescription = "Subagent prompt") }
+        task.prompt?.let { RichPre(it, t.graphite, contentDescription = tr("Subagent prompt")) }
         if (task.output.isNotEmpty() || task.running || task.failed) {
             RichPre(
-                task.output.ifEmpty { if (task.running) "Waiting for the subagent…" else "No error detail from the subagent." },
+                task.output.ifEmpty { if (task.running) tr("Waiting for the subagent…") else tr("No error detail from the subagent.") },
                 t.tintXs,
-                contentDescription = "Subagent result",
+                contentDescription = tr("Subagent result"),
                 live = task.running,
             )
         }
