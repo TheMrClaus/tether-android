@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -219,21 +220,21 @@ interface UploadSource {
 
 /** The web's user-facing copy for every /api/files outcome it names. */
 object FilesCopy {
-    const val LIST_FALLBACK = "This folder could not be opened."
-    const val TEXT_FALLBACK = "This text file could not be opened."
-    const val MKDIR_FALLBACK = "That folder could not be created."
-    const val TOUCH_FALLBACK = "That file could not be created."
-    const val RENAME_FALLBACK = "That item could not be renamed."
-    const val DELETE_FALLBACK = "That item could not be deleted."
-    const val ACTION_FALLBACK = "That action could not be completed."
-    const val UPLOAD_TOO_LARGE = "Uploads are limited to 512 MB."
-    fun uploadFallback(name: String) = "\"$name\" could not be uploaded."
+    val LIST_FALLBACK: String get() = tr("This folder could not be opened.")
+    val TEXT_FALLBACK: String get() = tr("This text file could not be opened.")
+    val MKDIR_FALLBACK: String get() = tr("That folder could not be created.")
+    val TOUCH_FALLBACK: String get() = tr("That file could not be created.")
+    val RENAME_FALLBACK: String get() = tr("That item could not be renamed.")
+    val DELETE_FALLBACK: String get() = tr("That item could not be deleted.")
+    val ACTION_FALLBACK: String get() = tr("That action could not be completed.")
+    val UPLOAD_TOO_LARGE: String get() = tr("Uploads are limited to 512 MB.")
+    fun uploadFallback(name: String) = tr("\"{name}\" could not be uploaded.", "name" to name)
 
     /** Native-only copy (no web counterpart). */
-    const val PREVIEW_FALLBACK = "This preview could not be opened."
-    const val FILE_FALLBACK = "This file could not be opened."
-    const val UNREACHABLE = "The server could not be reached."
-    const val NOT_SIGNED_IN = "Sign in to browse workspace files."
-    const val LOCAL_NETWORK_BLOCKED = "Local network access is blocked."
-    const val DOWNLOAD_TOO_LARGE = "This file is too large to open here."
+    val PREVIEW_FALLBACK: String get() = tr("This preview could not be opened.")
+    val FILE_FALLBACK: String get() = tr("This file could not be opened.")
+    val UNREACHABLE: String get() = tr("The server could not be reached.")
+    val NOT_SIGNED_IN: String get() = tr("Sign in to browse workspace files.")
+    val LOCAL_NETWORK_BLOCKED: String get() = tr("Local network access is blocked.")
+    val DOWNLOAD_TOO_LARGE: String get() = tr("This file is too large to open here.")
 }

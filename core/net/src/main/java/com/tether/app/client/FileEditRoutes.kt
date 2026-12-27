@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.TetherJson
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -86,21 +87,21 @@ sealed interface EditSave {
 }
 
 object FileEditCopy {
-    const val NETWORK = "Tether could not be reached. Your edits are still here; check the connection, then save again."
-    const val OPEN_NETWORK = "Tether could not be reached. Check the connection, then try again."
-    const val SIGNED_OUT = "You are signed out. Sign in again in another tab, then save; your edits stay here while this tab is open."
-    const val TOO_LARGE = "The text is now larger than 5 MB, the limit for saving here. Make it smaller, then save."
-    const val SAVE_FAILED = "That file could not be saved."
-    const val OPEN_FAILED = "That file could not be opened."
-    const val OPEN_TITLE = "Tether could not open this file for editing."
+    val NETWORK: String get() = tr("Tether could not be reached. Your edits are still here; check the connection, then save again.")
+    val OPEN_NETWORK: String get() = tr("Tether could not be reached. Check the connection, then try again.")
+    val SIGNED_OUT: String get() = tr("You are signed out. Sign in again in another tab, then save; your edits stay here while this tab is open.")
+    val TOO_LARGE: String get() = tr("The text is now larger than 5 MB, the limit for saving here. Make it smaller, then save.")
+    val SAVE_FAILED: String get() = tr("That file could not be saved.")
+    val OPEN_FAILED: String get() = tr("That file could not be opened.")
+    val OPEN_TITLE: String get() = tr("Tether could not open this file for editing.")
 
     /** lib/file-edit-client.ts REFUSAL. */
     fun viewOnly(reason: EditViewOnly): String = when (reason) {
-        EditViewOnly.TooLarge -> "View only: this file is larger than 5 MB, the editing limit."
-        EditViewOnly.NotUtf8 -> "View only: this file is not UTF-8 text, so Tether does not edit it. Characters that are not UTF-8 show as �."
-        EditViewOnly.Binary -> "View only: this file is not text, so Tether does not edit it."
-        EditViewOnly.NotWritable -> "View only: the host account cannot write to this file."
-        EditViewOnly.Protected -> "View only: this is one of Tether's own files, which are not changed from here."
+        EditViewOnly.TooLarge -> tr("View only: this file is larger than 5 MB, the editing limit.")
+        EditViewOnly.NotUtf8 -> tr("View only: this file is not UTF-8 text, so Tether does not edit it. Characters that are not UTF-8 show as �.")
+        EditViewOnly.Binary -> tr("View only: this file is not text, so Tether does not edit it.")
+        EditViewOnly.NotWritable -> tr("View only: the host account cannot write to this file.")
+        EditViewOnly.Protected -> tr("View only: this is one of Tether's own files, which are not changed from here.")
     }
 }
 
