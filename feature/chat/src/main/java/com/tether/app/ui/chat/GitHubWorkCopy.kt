@@ -22,7 +22,7 @@ object GitHubWorkCopy {
     // :195-245, the dialog.
     const val DIALOG_TITLE = "GitHub"
     val TABS_LABEL: String get() = tr("GitHub sections")
-    const val TAB_ISSUES = "Issues"
+    val TAB_ISSUES: String get() = tr("Issues")
     val TAB_PULL_REQUESTS: String get() = tr("Pull requests")
     val PANEL_ISSUES: String get() = tr("Open GitHub issues")
     val PANEL_PULL_REQUESTS: String get() = tr("Open GitHub pull requests")
@@ -41,10 +41,10 @@ object GitHubWorkCopy {
     val COPY_PROMPT: String get() = tr("Copy prompt")
     val COPIED_PROMPT: String get() = tr("Copied prompt")
     val COPY_FAILED: String get() = tr("Copy failed — try again")
-    const val CLOSE = "Close"
+    val CLOSE: String get() = tr("Close")
     fun issueRow(number: Long) = tr("Actions for issue #{number}", "number" to number)
     fun pullRequestRow(number: Long) = tr("Actions for pull request #{number}", "number" to number)
-    fun issueActions(number: Long) = "Issue #$number actions"
+    fun issueActions(number: Long) = tr("Issue #{number} actions", "number" to number)
     fun pullRequestActions(number: Long) = tr("Pull request #{number} actions", "number" to number)
 
     /** :84-93, the fallbacks when the server says nothing. */
