@@ -255,7 +255,7 @@ internal fun HandoffDraftPanel(
             Box(
                 Modifier
                     .size(44.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Cancel takeover", onClick = onCancel)
+                    .clickable(role = Role.Button, onClickLabel = tr("Cancel takeover"), onClick = onCancel)
                     .semantics { contentDescription = tr("Cancel takeover") }
                     .testTag(TakeoverTags.CancelX),
                 contentAlignment = Alignment.Center,
