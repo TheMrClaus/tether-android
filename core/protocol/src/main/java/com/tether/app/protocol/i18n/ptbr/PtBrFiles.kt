@@ -150,7 +150,7 @@ internal fun PtTable.ptBrFiles() {
     text("This file is empty", "Este arquivo está vazio")
     text("This file is not text", "Este arquivo não é de texto")
     text("This file mixes Windows (CRLF) and Unix (LF) line endings. Each line keeps its ending; Windows endings show as ␍. New lines use LF.", "Este arquivo mistura finais de linha do Windows (CRLF) e do Unix (LF). Cada linha mantém o seu; os do Windows aparecem como ␍. Linhas novas usam LF.")
-    text("This file type is shown as metadata only. The browser is read-only.", "Este tipo de arquivo mostra só os metadados. O navegador de arquivos é somente leitura.")
+    text("This file type is shown as metadata only. The browser is read-only.", "Para este tipo de arquivo, só os metadados são mostrados. O navegador de arquivos é somente leitura.")
     text("This file was deleted or moved since you opened it.", "Este arquivo foi excluído ou movido depois que você o abriu.")
     text("This file will be permanently deleted.", "Este arquivo será excluído definitivamente.")
     text("This folder and everything inside it will be permanently deleted.", "Esta pasta e tudo o que está dentro dela serão excluídos definitivamente.")
