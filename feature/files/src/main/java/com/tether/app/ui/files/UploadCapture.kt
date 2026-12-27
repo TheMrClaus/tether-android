@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.tether.app.client.UploadSource
+import com.tether.app.protocol.i18n.tr
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -59,7 +60,7 @@ object UploadCaptures {
     /** A capture file left behind (the upload never ran) is swept once it is this old. */
     const val STALE_MS: Long = 60L * 60 * 1000
 
-    const val CAMERA_UNAVAILABLE = "No camera app is available to take a photo."
+    val CAMERA_UNAVAILABLE: String get() = tr("No camera app is available to take a photo.")
 
     fun authority(context: Context) = "${context.packageName}.workspacecapture"
 
