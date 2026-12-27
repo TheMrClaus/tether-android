@@ -1,11 +1,20 @@
 package com.tether.app.ui.files
 
 import com.tether.app.client.WorkspaceFileEntry
+import com.tether.app.protocol.i18n.tr
 import java.text.Normalizer
 import java.util.Locale
 
 /** workspace-file-browser.tsx SortKey: the browser's sort choice (default Name). */
-enum class FileSort(val label: String) { Name("Name"), Size("Size"), Modified("Modified") }
+enum class FileSort {
+    Name, Size, Modified;
+
+    val label: String get() = when (this) {
+        Name -> tr("Name")
+        Size -> tr("Size")
+        Modified -> tr("Modified")
+    }
+}
 
 /** How the browser tints a row's icon (web `kindOfEntry`, workspace-file-browser.tsx 114-120). */
 enum class EntryKind { Folder, Text, Image, Video, Other }
@@ -67,12 +76,12 @@ object FileListView {
 
     /** web `typeLabel`. */
     fun typeLabel(entry: WorkspaceFileEntry): String {
-        if (entry.isDirectory) return "Folder"
+        if (entry.isDirectory) return tr("Folder")
         val ext = FileKinds.extension(entry.name)
         return when (FileKinds.previewKind(entry)) {
-            PreviewKind.Image -> "${(ext.ifEmpty { "image" }).uppercase(Locale.ROOT)} image"
-            PreviewKind.Video -> "${(ext.ifEmpty { "video" }).uppercase(Locale.ROOT)} video"
-            else -> if (ext.isNotEmpty()) ext.uppercase(Locale.ROOT) else "File"
+            PreviewKind.Image -> tr("{ext} image", "ext" to (ext.ifEmpty { "image" }).uppercase(Locale.ROOT))
+            PreviewKind.Video -> tr("{ext} video", "ext" to (ext.ifEmpty { "video" }).uppercase(Locale.ROOT))
+            else -> if (ext.isNotEmpty()) ext.uppercase(Locale.ROOT) else tr("File")
         }
     }
 
@@ -112,10 +121,10 @@ object FileListView {
 
     /** The preview footer's left note (web 1170-1190 / spec D3-26). */
     fun footerNote(kind: PreviewKind, notUtf8: Boolean, tooLargeToEdit: Boolean): String = when {
-        kind != PreviewKind.Text -> "Read-only"
-        notUtf8 -> "View only · not UTF-8"
-        tooLargeToEdit -> "View only · over 5 MB"
-        else -> "Preview · UTF-8"
+        kind != PreviewKind.Text -> tr("Read-only")
+        notUtf8 -> tr("View only · not UTF-8")
+        tooLargeToEdit -> tr("View only · over 5 MB")
+        else -> tr("Preview · UTF-8")
     }
 }
 
