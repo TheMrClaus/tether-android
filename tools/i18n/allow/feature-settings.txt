@@ -1,6 +1,5 @@
 # feature-settings: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
-"Account-backed profiles"
 "Add, probe, and remove nodes; check status, versions, and credentials"
 "All sessions"
 "Back to $backLabel"
@@ -11,7 +10,6 @@
 "Choose a folder"
 "Choose a home directory"
 "Choose startup, session behavior, appearance, sign-in screen, and notifications"
-"Choose what Tether opens when you return."
 "Claude CLI"	product name
 "Client IP source"
 "Connect provider accounts; sync and review limits and balances"
@@ -19,16 +17,11 @@
 "Couldn’t load this folder — the secure link is reconnecting. It will load automatically."
 "Couldn’t open this workspace yet — the secure link is reconnecting. It will open automatically."
 "Create a new folder"
-"Default workspace"
 "Detected on each request. Now: ${ClientIpCopy.signInLimitsFromStatus(view.clientIpStatus)}."
-"Frosted glass surfaces and floating pill chrome. Turn off for the classic flat theme."
 "Go up one level"
 "Header name"
 "Hide tip"
-"How sessions are listed, ended, and narrated."
-"How the console greets you before you sign in. Default is Studio's welcome sign-in on every new device; the choice is remembered on this one."
 "Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing "
-"Liquid Glass"
 "LocalSettingsRowsStack: a settings part was composed outside SettingsFrame"
 "M/d/yyyy, h:mm:ss a"	date pattern fallback
 "MMM d, yyyy, hh:mm a"	date pattern
@@ -43,12 +36,8 @@
 "Notifications are blocked in this device’s settings."
 "Off on this device. Enable to receive approval and turn-completion alerts."
 "On for this device, including when Tether is closed."
-"Open account"
 "Parent folder"
 "Pinned sessions"
-"Private, generic alerts for approvals, agent questions, and completed turns."
-"Private, generic alerts for approvals, agent questions, and completed turns."
-"Providers"
 "Push is not configured on this Tether server."
 "Push needs a paired device. This sign-in is not one, so the server cannot register it."
 "Push notifications"
@@ -61,9 +50,6 @@
 "Run agents"
 "Secure Tether sign-in; manage passkeys, signed-in sessions, and paired devices"
 "See how to fix it"
-"Server settings"
-"Session behavior"
-"Session settings"
 "Sessions opened on this phone"
 "Set by environment"
 "Set up Tether"
@@ -72,13 +58,9 @@
 "Settings"
 "Show tip"
 "Sign-in screen"
-"Sign-in screen"
 "Tether pairing code"
-"The folder pre-selected when you create a new session. Click 'Use current' to set it to your current workspace. Leave empty to use the server's workspace root."
 "The header your proxy adds with the visitor's address"
 "The server’s push key changed. Re-enable notifications on this device."
-"These profiles belong to provider accounts. Open the canonical account detail to manage access, usage, and advanced execution settings together."
-"Use current"
 "Use this folder"
 "^Claude Code \\((.*)\\)$"	regex that reads the server label
 "host install"	wire value compared with the server's detection source

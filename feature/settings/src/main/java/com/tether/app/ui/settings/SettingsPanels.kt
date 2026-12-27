@@ -16,6 +16,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.tether.app.client.ServerSetting
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -91,8 +92,8 @@ internal fun RuntimePreferencesPanel(
         GeneralPanel(live, state, currentWorkspace, narrow)
         AppearancePanel(prefs, origin, live, narrow)
         SettingsSection(
-            "Notifications",
-            AnnotatedString("Private, generic alerts for approvals, agent questions, and completed turns."),
+            tr("Notifications"),
+            AnnotatedString(tr("Private, generic alerts for approvals, agent questions, and completed turns.")),
             narrow,
             last = true,
         ) {
@@ -155,7 +156,7 @@ internal fun RuntimeEnginesPanel(
                     TetherKey(
                         onClick = onBackToList,
                         classes = KeyClasses.ButtonSecondary,
-                        label = "Providers",
+                        label = tr("Providers"),
                         icon = com.tether.app.ui.icons.TetherIcons.ChevronLeft,
                     )
                 }
@@ -180,9 +181,9 @@ internal fun RuntimeEnginesPanel(
                     )
                     if (accountProfiles.isNotEmpty()) {
                         SettingsSection(
-                            "Account-backed profiles",
+                            tr("Account-backed profiles"),
                             AnnotatedString(
-                                "These profiles belong to provider accounts. Open the canonical account detail to manage access, usage, and advanced execution settings together.",
+                                tr("These profiles belong to provider accounts. Open the canonical account detail to manage access, usage, and advanced execution settings together."),
                             ),
                             narrow,
                             last = true,
@@ -202,7 +203,7 @@ internal fun RuntimeEnginesPanel(
                                         TetherKey(
                                             onClick = { onOpenAccount(profile.id) },
                                             classes = KeyClasses.ButtonSecondary,
-                                            label = "Open account",
+                                            label = tr("Open account"),
                                             modifier = modifier,
                                         )
                                     },
@@ -254,7 +255,7 @@ internal fun RuntimeServerIntegrationsPanel(
 private fun GeneralPanel(live: TetherPreferences, state: SettingsDialogState, currentWorkspace: String, narrow: Boolean) {
     val draft = state.draftOr(live)
     Column {
-        SettingsSection("Startup", AnnotatedString("Choose what Tether opens when you return."), narrow) {
+        SettingsSection(tr("Startup"), AnnotatedString(tr("Choose what Tether opens when you return.")), narrow) {
             SettingsRow(
                 narrow = narrow,
                 text = { m ->
@@ -262,10 +263,10 @@ private fun GeneralPanel(live: TetherPreferences, state: SettingsDialogState, cu
                     val caption = draft.defaultWorkspace.takeIf { it.isNotEmpty() }?.let { codeLabel(it) }
                         ?: AnnotatedString(GeneralDraft.WORKSPACE_ROOT)
                     SettingsRowText(
-                        "Default workspace",
+                        tr("Default workspace"),
                         caption,
                         m.testTag(SettingsPanelTags.DefaultWorkspace),
-                        tip = "The folder pre-selected when you create a new session. Click 'Use current' to set it to your current workspace. Leave empty to use the server's workspace root.",
+                        tip = tr("The folder pre-selected when you create a new session. Click 'Use current' to set it to your current workspace. Leave empty to use the server's workspace root."),
                     )
                 },
                 control = { m ->
@@ -273,13 +274,13 @@ private fun GeneralPanel(live: TetherPreferences, state: SettingsDialogState, cu
                         onClick = { state.edit { it.usingCurrent(currentWorkspace) } },
                         enabled = state.ready,
                         classes = KeyClasses.ButtonSecondary,
-                        label = "Use current",
+                        label = tr("Use current"),
                         modifier = m.testTag(SettingsPanelTags.UseCurrent),
                     )
                 },
             )
         }
-        SettingsSection("Session behavior", AnnotatedString("How sessions are listed, ended, and narrated."), narrow, last = true) {
+        SettingsSection(tr("Session behavior"), AnnotatedString(tr("How sessions are listed, ended, and narrated.")), narrow, last = true) {
             GeneralToggle.entries.forEach { toggle ->
                 SettingsToggleRow(
                     title = toggle.title,
@@ -308,11 +309,11 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
     val t = LocalTetherTokens.current
     val caption = buildAnnotatedString {
         append("Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing ")
-        withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(if (dark) "Dark" else "Light") }
+        withStyle(SpanStyle(fontWeight = FontWeight(700), color = t.ink)) { append(if (dark) tr("Dark") else tr("Light")) }
         append(".")
     }
     Column {
-        SettingsSection("Appearance", caption, narrow) {
+        SettingsSection(tr("Appearance"), caption, narrow) {
             val modes = ThemeMode.entries
             ThemeCards(Modifier.padding(top = 12.dp), modes.size) { i, m ->
                 val mode = modes[i]
@@ -332,8 +333,8 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
             // v0.2.40 settings-dialog.tsx:2643-2656: live like the mode cards, never drafted.
             val glass = live.visualStyle == VisualStyle.LiquidGlass
             SettingsToggleRow(
-                title = "Liquid Glass",
-                caption = "Frosted glass surfaces and floating pill chrome. Turn off for the classic flat theme.",
+                title = tr("Liquid Glass"),
+                caption = tr("Frosted glass surfaces and floating pill chrome. Turn off for the classic flat theme."),
                 tip = null,
                 checked = glass,
                 onToggle = {
@@ -345,8 +346,8 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
         }
         LanguageSection(narrow)
         SettingsSection(
-            "Sign-in screen",
-            AnnotatedString("How the console greets you before you sign in. Default is Studio's welcome sign-in on every new device; the choice is remembered on this one."),
+            tr("Sign-in screen"),
+            AnnotatedString(tr("How the console greets you before you sign in. Default is Studio's welcome sign-in on every new device; the choice is remembered on this one.")),
             narrow,
             last = true,
         ) {
@@ -376,8 +377,8 @@ private fun AppearancePanel(prefs: UiPrefs, origin: String?, live: TetherPrefere
 private fun DevicesPanel(prefs: UiPrefs, narrow: Boolean, devices: DevicesBinding) {
     Column {
         SettingsSection(
-            "Notifications",
-            AnnotatedString("Private, generic alerts for approvals, agent questions, and completed turns."),
+            tr("Notifications"),
+            AnnotatedString(tr("Private, generic alerts for approvals, agent questions, and completed turns.")),
             narrow,
         ) {
             PushNotificationsRow(prefs, narrow)
@@ -479,7 +480,7 @@ private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBind
     val view = binding.settings?.takeIf { binding.origin != null }
     Column {
         if (view == null) {
-            SettingsSection("Server settings", null, narrow) { ServerSettingsLoading() }
+            SettingsSection(tr("Server settings"), null, narrow) { ServerSettingsLoading() }
         } else {
             SettingsSection(AdvancedRows.NETWORK, AnnotatedString(AdvancedRows.NETWORK_CAPTION), narrow, modifier = Modifier.testTag(ServerSettingsTags.section("network"))) {
                 ServerTextRow(AdvancedRows.host, view, binding, narrow)
@@ -507,7 +508,7 @@ private fun ServerIntegrationsPanel(narrow: Boolean, binding: ServerSettingsBind
 private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding) {
     val view = binding.settings?.takeIf { binding.origin != null }
     if (view == null) {
-        SettingsSection("Session settings", null, narrow) { ServerSettingsLoading() }
+        SettingsSection(tr("Session settings"), null, narrow) { ServerSettingsLoading() }
         return
     }
     Column {
