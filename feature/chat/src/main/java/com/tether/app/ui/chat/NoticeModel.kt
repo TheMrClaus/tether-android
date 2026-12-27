@@ -376,7 +376,6 @@ internal fun backgroundKilledText(count: Int): String = trn(count, "{n} backgrou
 
 internal fun backgroundUnstoppedText(count: Int): String =
     trn(count, "{n} background task could not be stopped", "{n} background tasks could not be stopped")
-}
 
 /** tth-5i8m (D7 1, lib/restart-engine-ui.ts): the requested-restart words; the cause is `turn.errorCause` / `turn_end.cause`. */
 internal const val RESTART_TURN_CAUSE = "engine_restart"
