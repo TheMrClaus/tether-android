@@ -77,6 +77,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.TextCut
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.StudioDialog
@@ -193,7 +194,7 @@ internal fun IconKey(
                 this.contentDescription = contentDescription
                 if (selected != null) {
                     this.selected = selected
-                    stateDescription = if (selected) "On" else "Off"
+                    stateDescription = if (selected) tr("On") else tr("Off")
                 }
             }
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
@@ -288,14 +289,14 @@ private fun BrowserHeader(state: FileBrowserState, narrow: Boolean, studioPhone:
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Workspace files",
+                    tr("Workspace files"),
                     color = t.white,
                     style = ui(if (studioPhone) 20f else 22f, 700, -0.025f, 1.3f),
                     modifier = Modifier.semantics { heading() },
                 )
                 // ta-28i: the session's title by the label rule (no bidi control, no invisible).
                 Text(
-                    "Browse ${LabelText.title(state.sessionName).ifEmpty { "the current session" }} without leaving the console.",
+                    tr("Browse {session} without leaving the console.", "session" to LabelText.title(state.sessionName).ifEmpty { tr("the current session") }),
                     color = t.muted,
                     style = ui(12f),
                     maxLines = if (narrow) 1 else Int.MAX_VALUE,
@@ -305,7 +306,7 @@ private fun BrowserHeader(state: FileBrowserState, narrow: Boolean, studioPhone:
                         .then(if (narrow) Modifier.widthIn(max = 288.dp) else Modifier),
                 )
             }
-            IconKey(TetherIcons.X, "Close file browser", t.ink, onClose, iconSize = 19.dp)
+            IconKey(TetherIcons.X, tr("Close file browser"), t.ink, onClose, iconSize = 19.dp)
         }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(t.line))
     }
@@ -324,7 +325,7 @@ private fun Breadcrumbs(state: FileBrowserState, studioPhone: Boolean) {
                 .heightIn(min = 54.dp)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .semantics { contentDescription = "Workspace path" },
+                .semantics { contentDescription = tr("Workspace path") },
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -338,7 +339,7 @@ private fun Breadcrumbs(state: FileBrowserState, studioPhone: Boolean) {
                         Modifier
                             .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(t.radiusSm))
-                            .semantics { if (current) stateDescription = "Current folder" }
+                            .semantics { if (current) stateDescription = tr("Current folder") }
                             .clickable(role = Role.Button) { state.loadDirectory(crumb.path) }
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
@@ -396,7 +397,7 @@ private fun ListPane(
     val inline = (if (studioPhone) 14.dp else 20.dp)
     val tracks = tracksFor(narrow, paneWidth, inline, t.css.spaceMd)
     val compactToolbar = paneWidth - inline * 2 < CompactToolbarWidth
-    Column(modifier.testTag(FileBrowserTags.ListPane).semantics { contentDescription = "Files and folders" }) {
+    Column(modifier.testTag(FileBrowserTags.ListPane).semantics { contentDescription = tr("Files and folders") }) {
         // Toolbar: Parent folder | n items + New folder, New file, Upload.
         Row(
             Modifier
@@ -422,19 +423,19 @@ private fun ListPane(
                 ) {
                     Icon(
                         TetherIcons.ArrowUp,
-                        contentDescription = if (compactToolbar) "Parent folder" else null,
+                        contentDescription = if (compactToolbar) tr("Parent folder") else null,
                         tint = t.muted,
                         modifier = Modifier.size(16.dp),
                     )
-                    if (!compactToolbar) Text("Parent folder", color = t.muted, style = ui(13f, 630), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!compactToolbar) Text(tr("Parent folder"), color = t.muted, style = ui(13f, 630), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Text("${listing?.entries?.size ?: 0} items", color = t.faint, style = ui(12f), maxLines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
                 val ready = listing != null
-                IconKey(TetherIcons.FolderPlus, "New folder", t.faint, { state.openNamePrompt(NamePromptMode.NewFolder) }, enabled = ready)
-                IconKey(TetherIcons.FilePlus, "New file", t.faint, { state.openNamePrompt(NamePromptMode.NewFile) }, enabled = ready)
-                IconKey(TetherIcons.Upload, "Upload files", t.faint, onUpload, enabled = ready && state.uploading == null)
+                IconKey(TetherIcons.FolderPlus, tr("New folder"), t.faint, { state.openNamePrompt(NamePromptMode.NewFolder) }, enabled = ready)
+                IconKey(TetherIcons.FilePlus, tr("New file"), t.faint, { state.openNamePrompt(NamePromptMode.NewFile) }, enabled = ready)
+                IconKey(TetherIcons.Upload, tr("Upload files"), t.faint, onUpload, enabled = ready && state.uploading == null)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
@@ -452,9 +453,9 @@ private fun ListPane(
             val style = ui(11f, 700)
             val color = t.muted
             fun head(label: String) = label
-            Text(head("Name"), color = color, style = style, modifier = Modifier.weight(1f))
-            Text(head("Size"), color = color, style = style, modifier = Modifier.width(tracks.size))
-            tracks.modified?.let { Text(head("Modified"), color = color, style = style, modifier = Modifier.width(it)) }
+            Text(head(tr("Name")), color = color, style = style, modifier = Modifier.weight(1f))
+            Text(head(tr("Size")), color = color, style = style, modifier = Modifier.width(tracks.size))
+            tracks.modified?.let { Text(head(tr("Modified")), color = color, style = style, modifier = Modifier.width(it)) }
             Spacer(Modifier.width(tracks.actions))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
@@ -472,7 +473,7 @@ private fun ListPane(
                 val style = tokenStyle(t)
                 val line = remember(name, style) {
                     buildAnnotatedString {
-                        append("Uploading “")
+                        append(tr("Uploading “"))
                         appendSafe(name, SafeText.Rule.Line, style)
                         append("”…")
                     }
@@ -497,11 +498,11 @@ private fun ListPane(
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when {
-                state.loading -> StateBlock(icon = null, message = "Reading workspace…", spinner = true)
+                state.loading -> StateBlock(icon = null, message = tr("Reading workspace…"), spinner = true)
                 state.error.isNotEmpty() -> StateBlock(TetherIcons.FolderOpen, state.error, alert = true) {
-                    TetherKey(onClick = state::retry, classes = KeyClasses.ButtonSecondary, label = "Try again", fixedVerb = false)
+                    TetherKey(onClick = state::retry, classes = KeyClasses.ButtonSecondary, label = tr("Try again"), fixedVerb = false)
                 }
-                listing != null && listing.entries.isEmpty() -> StateBlock(TetherIcons.FolderOpen, "No visible files or folders here.")
+                listing != null && listing.entries.isEmpty() -> StateBlock(TetherIcons.FolderOpen, tr("No visible files or folders here."))
                 listing != null -> LazyColumn(Modifier.fillMaxSize()) {
                     items(listing.entries, key = { it.path }) { entry ->
                         EntryRow(entry, state.selected?.path == entry.path, tracks, inline, env, state)
@@ -547,7 +548,7 @@ private fun EntryRow(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(iconFor(entry), contentDescription = if (entry.isDirectory) "Folder" else null, tint = if (selected) t.violet else t.faint, modifier = Modifier.size(18.dp))
+                Icon(iconFor(entry), contentDescription = if (entry.isDirectory) tr("Folder") else null, tint = if (selected) t.violet else t.faint, modifier = Modifier.size(18.dp))
                 // ta-28i: a file name is code: every bidi / invisible code point a token, laid out LTR.
                 Text(
                     codeLabel(entry.name),
@@ -558,7 +559,7 @@ private fun EntryRow(
                 )
             }
             Text(
-                if (entry.isDirectory) "Folder" else FileFormat.size(entry.size),
+                if (entry.isDirectory) tr("Folder") else FileFormat.size(entry.size),
                 color = t.faint,
                 style = meta,
                 maxLines = 1,
@@ -569,7 +570,7 @@ private fun EntryRow(
                 Text(FileFormat.modified(entry.mtime, env), color = t.faint, style = meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(it))
             }
             Box(Modifier.width(tracks.actions), contentAlignment = Alignment.Center) {
-                IconKey(TetherIcons.EllipsisVertical, "Actions for ${SafeText.line(entry.name)}", ink, { state.openItemActions(entry) }, iconSize = 16.dp)
+                IconKey(TetherIcons.EllipsisVertical, tr("Actions for {line}", "line" to SafeText.line(entry.name)), ink, { state.openItemActions(entry) }, iconSize = 16.dp)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
@@ -606,7 +607,7 @@ private fun Banner(message: AnnotatedString, danger: Boolean, modifier: Modifier
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Status is never colour alone: the danger line carries the alert glyph.
-            if (danger) Icon(TetherIcons.CircleAlert, contentDescription = "Error", tint = t.danger, modifier = Modifier.size(14.dp))
+            if (danger) Icon(TetherIcons.CircleAlert, contentDescription = tr("Error"), tint = t.danger, modifier = Modifier.size(14.dp))
             // ta-28i: a server's error is prose; a notice's file name is code (r2): no bidi control drawn raw.
             Text(message, color = if (danger) t.danger else t.muted, style = ui(rem(0.7f)))
         }
@@ -666,13 +667,13 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
         modifier
             .testTag(FileBrowserTags.Preview)
             .background(t.mineral)
-            .semantics { contentDescription = "File preview"; liveRegion = LiveRegionMode.Polite },
+            .semantics { contentDescription = tr("File preview"); liveRegion = LiveRegionMode.Polite },
     ) {
         if (selected == null) {
             StateBlock(
                 TetherIcons.FileText,
-                "Images, videos, and small text files open here in read-only mode.",
-                title = "Select a file to preview",
+                tr("Images, videos, and small text files open here in read-only mode."),
+                title = tr("Select a file to preview"),
                 iconSize = 30.dp,
                 fill = true,
             )
@@ -689,7 +690,7 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (masterDetail) IconKey(TetherIcons.ArrowLeft, "Back to file list", t.ink, state::clearSelection, iconSize = 18.dp)
+            if (masterDetail) IconKey(TetherIcons.ArrowLeft, tr("Back to file list"), t.ink, state::clearSelection, iconSize = 18.dp)
             Column(Modifier.weight(1f)) {
                 Text(
                     codeLabel(selected.name),
@@ -700,7 +701,7 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    "${FileFormat.size(selected.size)} · Modified ${FileFormat.modified(selected.mtime, env)}",
+                    tr("{size} · Modified {modified}", "size" to FileFormat.size(selected.size), "modified" to FileFormat.modified(selected.mtime, env)),
                     color = t.faint,
                     style = ui(12f),
                     maxLines = 1,
@@ -712,7 +713,7 @@ private fun PreviewPane(state: FileBrowserState, masterDetail: Boolean, studioPh
             val full = state.previewFullscreen
             IconKey(
                 if (full) TetherIcons.Minimize2 else TetherIcons.Maximize2,
-                if (full) "Exit fullscreen preview" else "Expand preview to fullscreen",
+                if (full) tr("Exit fullscreen preview") else tr("Expand preview to fullscreen"),
                 t.ink,
                 state::toggleFullscreen,
                 selected = full,
@@ -742,17 +743,17 @@ private fun PreviewContent(state: FileBrowserState, entry: WorkspaceFileEntry, n
         kind == PreviewKind.Video -> state.video?.let { VideoPreview(it, entry.name) }
         kind == PreviewKind.Text && tooLargeText -> StateBlock(
             TetherIcons.FileText,
-            "Text preview is limited to 1 MB. The file remains unchanged.",
-            title = "File is too large to preview",
+            tr("Text preview is limited to 1 MB. The file remains unchanged."),
+            title = tr("File is too large to preview"),
             iconSize = 30.dp,
-            action = if (canEdit) { { Text("Edit opens the whole file.", color = t.ink, style = ui(rem(0.8f))) } } else null,
+            action = if (canEdit) { { Text(tr("Edit opens the whole file."), color = t.ink, style = ui(rem(0.8f))) } } else null,
         )
-        kind == PreviewKind.Text && state.previewLoading -> StateBlock(null, "Opening text preview…", spinner = true)
+        kind == PreviewKind.Text && state.previewLoading -> StateBlock(null, tr("Opening text preview…"), spinner = true)
         kind == PreviewKind.Text && state.text != null -> TextPreview(state.text!!, notices)
         kind == PreviewKind.Unsupported -> StateBlock(
             TetherIcons.File,
-            "This file type is shown as metadata only. The browser is read-only.",
-            title = "No safe inline preview",
+            tr("This file type is shown as metadata only. The browser is read-only."),
+            title = tr("No safe inline preview"),
             iconSize = 30.dp,
         )
     }
@@ -767,7 +768,7 @@ private fun EditPill(onClick: () -> Unit) {
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(24.dp))
             .border(1.dp, t.lineStrong, RoundedCornerShape(24.dp))
-            .semantics { contentDescription = "Edit file" }
+            .semantics { contentDescription = tr("Edit file") }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp)
             .testTag(FileBrowserTags.EditPill),
@@ -775,7 +776,7 @@ private fun EditPill(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(TetherIcons.Pencil, contentDescription = null, tint = t.white, modifier = Modifier.size(18.dp))
-        Text("Edit", color = t.white, style = ui(14f, 650))
+        Text(tr("Edit"), color = t.white, style = ui(14f, 650))
     }
 }
 
@@ -1003,17 +1004,17 @@ fun ItemActionsContent(
     TetherDialogSurface(
         modifier = modifier,
         styledTitle = codeLabel(entry.name),
-        footer = { TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel") },
+        footer = { TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel")) },
     ) {
         Column(Modifier.padding(top = t.css.spaceMd), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
-            ActionItem(TetherIcons.Pencil, "Rename", onRename)
-            ActionItem(TetherIcons.Copy, "Copy to…", onCopy)
-            ActionItem(TetherIcons.FolderInput, "Move to…", onMove)
-            if (onSave != null) ActionItem(Lucide.Download, "Save to device…", onSave)
-            if (onShare != null) ActionItem(Lucide.Share2, "Share…", onShare)
+            ActionItem(TetherIcons.Pencil, tr("Rename"), onRename)
+            ActionItem(TetherIcons.Copy, tr("Copy to…"), onCopy)
+            ActionItem(TetherIcons.FolderInput, tr("Move to…"), onMove)
+            if (onSave != null) ActionItem(Lucide.Download, tr("Save to device…"), onSave)
+            if (onShare != null) ActionItem(Lucide.Share2, tr("Share…"), onShare)
             // `.file-browser-action-danger` loses the cascade to `:root .button-secondary` (color),
             // so the web draws Delete in the key's own ink; the glyph and the confirm step carry it.
-            ActionItem(TetherIcons.Trash2, "Delete", onDelete)
+            ActionItem(TetherIcons.Trash2, tr("Delete"), onDelete)
         }
     }
 }
@@ -1045,19 +1046,19 @@ fun NamePromptContent(
 ) {
     val tokens = tokenStyle(LocalTetherTokens.current)
     val title = when (prompt.mode) {
-        NamePromptMode.NewFolder -> AnnotatedString("New folder")
-        NamePromptMode.NewFile -> AnnotatedString("New file")
-        NamePromptMode.Rename -> nameTitle("Rename ", prompt.entry?.name.orEmpty(), "", tokens)
+        NamePromptMode.NewFolder -> AnnotatedString(tr("New folder"))
+        NamePromptMode.NewFile -> AnnotatedString(tr("New file"))
+        NamePromptMode.Rename -> nameTitle(tr("Rename "), prompt.entry?.name.orEmpty(), "", tokens)
     }
     TetherDialogSurface(
         modifier = modifier,
         styledTitle = title,
         footer = {
-            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel")
+            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
             TetherKey(
                 onClick = onSubmit,
                 classes = KeyClasses.ButtonPrimary,
-                label = if (prompt.mode == NamePromptMode.Rename) "Rename" else "Create",
+                label = if (prompt.mode == NamePromptMode.Rename) tr("Rename") else tr("Create"),
                 enabled = prompt.value.isNotBlank() && !submitting,
             )
         },
@@ -1066,13 +1067,13 @@ fun NamePromptContent(
             value = prompt.value,
             onValueChange = onValueChange,
             singleLine = true,
-            placeholder = "Name",
+            placeholder = tr("Name"),
             modifier = Modifier.fillMaxWidth().padding(top = LocalTetherTokens.current.css.spaceMd),
         )
         if (prompt.hiddenRemoved) {
             // r2: the field shows the name without its hidden characters; say so, once.
             TetherDialogText(
-                "Hidden characters were removed from this name. Renaming saves it without them.",
+                tr("Hidden characters were removed from this name. Renaming saves it without them."),
                 modifier = Modifier.padding(top = LocalTetherTokens.current.css.spaceSm).testTag(FileBrowserTags.HiddenRemoved),
             )
         }
@@ -1093,14 +1094,14 @@ fun DeleteConfirmContent(
     val tokens = tokenStyle(LocalTetherTokens.current)
     TetherDialogSurface(
         modifier = modifier,
-        styledTitle = remember(entry.name, tokens) { nameTitle("Delete ", entry.name, "?", tokens) },
+        styledTitle = remember(entry.name, tokens) { nameTitle(tr("Delete "), entry.name, "?", tokens) },
         footer = {
-            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel")
-            TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonDanger, label = "Delete", enabled = !submitting)
+            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
+            TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonDanger, label = tr("Delete"), enabled = !submitting)
         },
     ) {
         TetherDialogText(
-            if (entry.isDirectory) "This folder and everything inside it will be permanently deleted." else "This file will be permanently deleted.",
+            if (entry.isDirectory) tr("This folder and everything inside it will be permanently deleted.") else tr("This file will be permanently deleted."),
         )
         if (error.isNotEmpty()) AlertText(error)
     }
@@ -1117,7 +1118,7 @@ private fun ColumnScope.AlertText(message: String) {
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(TetherIcons.CircleAlert, contentDescription = "Error", tint = t.muted, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+        Icon(TetherIcons.CircleAlert, contentDescription = tr("Error"), tint = t.muted, modifier = Modifier.padding(top = 3.dp).size(14.dp))
         TetherDialogText(proseText(message))
     }
 }
@@ -1178,7 +1179,7 @@ fun DestinationPickerFrame(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceLg),
             ) {
                 Column(Modifier.weight(1f)) {
-                    val mode = if (picker.mode == DestinationMode.Move) "Move" else "Copy"
+                    val mode = if (picker.mode == DestinationMode.Move) tr("Move") else tr("Copy")
                     Text(
                         codeLabel(picker.entry.name),
                         color = t.white,
@@ -1188,7 +1189,7 @@ fun DestinationPickerFrame(
                         modifier = Modifier.semantics { heading(); contentDescription = "$mode ${SafeText.line(picker.entry.name)}" },
                     )
                 }
-                IconKey(TetherIcons.X, "Close", t.ink, onClose, iconSize = 19.dp)
+                IconKey(TetherIcons.X, tr("Close"), t.ink, onClose, iconSize = 19.dp)
             }
             Seam(t)
             // .folder-current
@@ -1198,7 +1199,7 @@ fun DestinationPickerFrame(
                     .fillMaxWidth()
                     .border(1.dp, t.line)
                     .padding(t.css.spaceMd)
-                    .semantics(mergeDescendants = true) { contentDescription = "Destination: ${SafeText.line(picker.path)}" },
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Destination: {line}", "line" to SafeText.line(picker.path)) },
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1215,11 +1216,11 @@ fun DestinationPickerFrame(
                     .padding(start = listPad, end = listPad, top = t.css.spaceMd, bottom = t.css.spaceLg),
             ) {
                 when {
-                    picker.loading -> item { StateBlock(null, "Reading workspace…", spinner = true) }
+                    picker.loading -> item { StateBlock(null, tr("Reading workspace…"), spinner = true) }
                     picker.error.isNotEmpty() -> item { StateBlock(null, picker.error, alert = true) }
                     else -> {
                         picker.listing?.parent?.let { parent ->
-                            item { FolderButton(TetherIcons.ArrowUp, "Parent folder", "Go up one level") { onBrowse(parent) } }
+                            item { FolderButton(TetherIcons.ArrowUp, tr("Parent folder"), tr("Go up one level")) { onBrowse(parent) } }
                         }
                         items(picker.listing?.entries.orEmpty().filter { it.isDirectory }, key = { it.path }) { dir ->
                             FolderButton(TetherIcons.Folder, dir.name, dir.path, code = true) { onBrowse(dir.path) }
@@ -1235,11 +1236,11 @@ fun DestinationPickerFrame(
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = "Cancel")
+                TetherKey(onClick = onClose, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
                 TetherKey(
                     onClick = onConfirm,
                     classes = KeyClasses.ButtonPrimary,
-                    label = if (picker.mode == DestinationMode.Move) "Move here" else "Copy here",
+                    label = if (picker.mode == DestinationMode.Move) tr("Move here") else tr("Copy here"),
                     icon = TetherIcons.Check,
                     iconSize = 17.dp,
                     enabled = !submitting,
