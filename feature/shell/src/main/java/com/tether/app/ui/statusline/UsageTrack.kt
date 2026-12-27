@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.theme.CssShadow
@@ -104,7 +105,7 @@ fun UsageTrack(
             .then(trackSize)
             .semantics {
                 if (percent != null) {
-                    contentDescription = "$label usage"
+                    contentDescription = tr("{label} usage", "label" to label)
                     progressBarRangeInfo = ProgressBarRangeInfo(percent.toFloat(), 0f..100f)
                 }
             }

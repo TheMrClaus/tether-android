@@ -42,14 +42,14 @@ data class StatusSegment(
  */
 fun buildStatusSegments(metrics: TelemetryMetrics?, state: SessionView?, env: ReadingEnv): List<StatusSegment> = buildList {
     wrapUpReading(state, env)?.let { wrapUp ->
-        add(StatusSegment("wrap-up", "Limit", "Usage limit", wrapUp.label, wrapUp.detail, tone = UsageTone.High))
+        add(StatusSegment("wrap-up", tr("Limit"), tr("Usage limit"), wrapUp.label, wrapUp.detail, tone = UsageTone.High))
     }
 
     val context = contextReading(metrics, env)
     if (context != null) {
         add(
             StatusSegment(
-                "context", "Ctx", "Context", "${context.percent}%", context.detail, percent = context.percent,
+                "context", tr("Ctx"), tr("Context"), "${context.percent}%", context.detail, percent = context.percent,
                 tone = context.tone.takeIf { context.autoCompactMark != null }, mark = context.autoCompactMark,
             ),
         )
@@ -58,22 +58,22 @@ fun buildStatusSegments(metrics: TelemetryMetrics?, state: SessionView?, env: Re
         // with the time it was taken, NOT as a live percentage.
         contextSnapshotReading(metrics, env)?.let { snapshot ->
             val tokens = Format.compactNumber(snapshot.tokens)
-            add(StatusSegment("context", "Ctx", "Context", tokens, "Context snapshot · $tokens tokens · as of ${snapshot.asOf}"))
+            add(StatusSegment("context", tr("Ctx"), tr("Context"), tokens, tr("Context snapshot · {tokens} tokens · as of {time}", "tokens" to tokens, "time" to snapshot.asOf)))
         }
     }
 
     for ((id, key, label, window) in listOf(
-        Window("five-hour", "5h", "Five hour", metrics?.fiveHour),
-        Window("weekly", "Wk", "Weekly", metrics?.weekly),
+        Window("five-hour", "5h", tr("Five hour"), metrics?.fiveHour),
+        Window("weekly", tr("Wk"), tr("Weekly"), metrics?.weekly),
     )) {
         val reading = windowReading(window, env)
         val percent = reading.percent ?: continue
-        add(StatusSegment(id, key, label, "$percent%", "$label usage $percent% · ${reading.caption}"))
+        add(StatusSegment(id, key, label, "$percent%", tr("{label} usage {percent}% · {caption}", "label" to label, "percent" to percent, "caption" to reading.caption)))
     }
 
     taskReading(state?.todo)?.let { task ->
         val title = if (task.progress != null) tr("Current task: {text} · {progress}", "text" to task.text, "progress" to task.progress) else tr("Current task: {text}", "text" to task.text)
-        add(StatusSegment("task", "Now", "Current task", task.text, title, elastic = true))
+        add(StatusSegment("task", tr("Now"), tr("Current task"), task.text, title, elastic = true))
     }
 }
 

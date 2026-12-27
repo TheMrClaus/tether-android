@@ -10,6 +10,7 @@ import com.tether.app.protocol.helpers.isStr
 import com.tether.app.protocol.helpers.jsRound
 import com.tether.app.protocol.helpers.jsToNumber
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionMetrics
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.protocol.model.UsageWindow
@@ -137,7 +138,7 @@ fun contextSnapshotAt(metrics: TelemetryMetrics?): Double? = finite(metrics?.con
 /** telemetry-readings.tsx:87-90: "snapshot 09:05 AM", or null when the reading is live. */
 fun contextSnapshotLabel(metrics: TelemetryMetrics?, env: ReadingEnv): String? {
     val at = contextSnapshotAt(metrics) ?: return null
-    return "snapshot ${Format.clockTime(JsNum(at), env.locale, env.zone)}"
+    return tr("snapshot {time}", "time" to Format.clockTime(JsNum(at), env.locale, env.zone))
 }
 
 /** telemetry-readings.tsx:92-95. */
@@ -163,14 +164,14 @@ fun contextReading(metrics: TelemetryMetrics?, env: ReadingEnv): ContextReading?
     val tokens = finite(metrics?.contextTokens)
     val window = finite(metrics?.contextWindow)
     val caption = when {
-        tokens != null && window != null -> "${compact(tokens)} of ${compact(window)} tokens"
+        tokens != null && window != null -> tr("{used} of {window} tokens", "used" to compact(tokens), "window" to compact(window))
         tokens != null -> tr("{compact} tokens in context", "compact" to compact(tokens))
         window != null -> tr("{compact} token window", "compact" to compact(window))
         else -> tr("Window size not reported")
     }
     // tth-9dct: named only when it is smaller than the model's window; the bar stays the model's window.
     val autoCompact = finite(metrics?.autoCompactWindow)?.takeIf { window != null && it > 0 && it < window }
-    val label = autoCompact?.let { "auto-compact ${compact(it)}" }
+    val label = autoCompact?.let { tr("auto-compact {tokens}", "tokens" to compact(it)) }
     val withCompact = if (label != null) "$caption · $label" else caption
     val provenance = contextSnapshotLabel(metrics, env)
     val withProvenance = if (provenance != null) "$withCompact · $provenance" else withCompact
@@ -181,7 +182,7 @@ fun contextReading(metrics: TelemetryMetrics?, env: ReadingEnv): ContextReading?
         tone = usageTone(percentReading(toward))
         mark = autoCompact / window * 100
     }
-    return ContextReading(percent, withProvenance, "Context $percent% full · $withProvenance", tone, mark, label)
+    return ContextReading(percent, withProvenance, tr("Context {percent}% full · {detail}", "percent" to percent, "detail" to withProvenance), tone, mark, label)
 }
 
 /** telemetry-readings.tsx:130-133. */
@@ -190,7 +191,7 @@ data class WindowReading(val percent: Int?, val caption: String)
 
 /** telemetry-readings.tsx:136-142: a rate-limit window (5 hour / weekly / Fable). */
 fun windowReading(window: TelemetryWindow?, env: ReadingEnv): WindowReading {
-    if (window == null) return WindowReading(null, "Not reported")
+    if (window == null) return WindowReading(null, tr("Not reported"))
     val reset = Format.resetTime(window.resetsAt?.let(::JsNum), env.nowMs)
     return WindowReading(percentReading(window.usedPercent), reset.ifEmpty { tr("Reset time unavailable") })
 }
@@ -202,11 +203,11 @@ fun gitDivergence(ahead: Double?, behind: Double?): String? {
     if (up == null && down == null) return null
     val parts = buildList {
         // `if (up)`: a finite non-zero count.
-        if (up != null && up != 0.0) add("${numberToString(up)} commit${if (up == 1.0) "" else "s"} ahead")
-        if (down != null && down != 0.0) add("${numberToString(down)} commit${if (down == 1.0) "" else "s"} behind")
+        if (up != null && up != 0.0) add(trn(if (up == 1.0) 1 else 2, "{n} commit ahead", "{n} commits ahead", "n" to numberToString(up)))
+        if (down != null && down != 0.0) add(trn(if (down == 1.0) 1 else 2, "{n} commit behind", "{n} commits behind", "n" to numberToString(down)))
     }
     if (parts.isEmpty()) return tr("In sync with upstream")
-    return "${parts.joinToString(", ")} upstream"
+    return tr("{changes} upstream", "changes" to parts.joinToString(", "))
 }
 
 /** telemetry-readings.tsx:157-162. */
@@ -222,16 +223,24 @@ fun taskReading(todo: JsObj?): TaskReading? {
     val total = jsFinite(todo["total"])
     val completed = jsFinite(todo["completed"])
     val progress = if (total != null && total > 0 && completed != null) {
-        "${numberToString(completed)} of ${numberToString(total)} complete"
+        tr("{completed} of {total} complete", "completed" to numberToString(completed), "total" to numberToString(total))
     } else {
         null
     }
     val active = (todo["activeForm"] as? JsStr)?.value?.let(::jsTrim)
     if (!active.isNullOrEmpty()) return TaskReading(active, progress)
     if (total != null && completed != null && total > 0 && completed >= total) return null
-    if (progress != null) return TaskReading("${numberToString(completed!!)} of ${numberToString(total!!)} tasks complete", null)
+    if (progress != null) return TaskReading(tasksComplete(completed!!, total!!), null)
     return null
 }
+
+private fun tasksComplete(completed: Double, total: Double): String = trn(
+    if (total == 1.0) 1 else 2,
+    "{completed} of {n} tasks complete",
+    "{completed} of {n} tasks complete",
+    "completed" to numberToString(completed),
+    "n" to numberToString(total),
+)
 
 private fun jsFinite(value: JsValue?): Double? = (value as? JsNum)?.value?.takeIf { it.isFinite() }
 
@@ -261,7 +270,12 @@ fun wrapUpReading(rateLimit: JsObj?, activeTurnId: String?, env: ReadingEnv): Wr
     }
     val caveat = if (credits) tr("usage credits cover the rest") else tr("a capped allowance — it may stop after the current step")
     val reset = Format.resetTime(if (isNullish(resetsAt)) null else resetsAt, env.nowMs)
-    return WrapUpReading(WRAP_UP_LABEL, "$notice — $caveat${if (reset.isNotEmpty()) " · limit $reset" else ""}")
+    val detail = if (reset.isNotEmpty()) {
+        tr("{notice} — {caveat} · limit {reset}", "notice" to notice, "caveat" to caveat, "reset" to reset)
+    } else {
+        tr("{notice} — {caveat}", "notice" to notice, "caveat" to caveat)
+    }
+    return WrapUpReading(WRAP_UP_LABEL, detail)
 }
 
 /** [wrapUpReading] for a projection (`Pick<SessionProjection, "rateLimit" | "activeTurnId">`). */
