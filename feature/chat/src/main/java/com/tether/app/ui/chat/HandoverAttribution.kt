@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -19,7 +20,7 @@ internal data class UserAttribution(val kind: Kind, val label: String, val name:
     enum class Kind { Instruction, Prompt }
 }
 
-internal const val HANDOVER_INSTRUCTION_LABEL = "Handover instruction · from Tether"
+internal val HANDOVER_INSTRUCTION_LABEL: String get() = tr("Handover instruction · from Tether")
 /** The prompt row's sentence; `{name}` is the source session. */
 internal val HANDOVER_PROMPT_TEMPLATE: String get() = "Handover from {name}"
 
@@ -28,7 +29,7 @@ internal fun handoverDrawnLabel(attribution: UserAttribution, template: String =
     val name = attribution.name ?: return attribution.label.uppercase()
     return template.substringBefore("{name}").uppercase() + name + template.substringAfter("{name}").uppercase()
 }
-internal const val HANDOVER_PREVIOUS_SESSION = "the previous session"
+internal val HANDOVER_PREVIOUS_SESSION: String get() = tr("the previous session")
 
 /** [block] is a user_message block's tree object; [sessionId] is the session the transcript belongs to. */
 internal fun userMessageAttribution(
