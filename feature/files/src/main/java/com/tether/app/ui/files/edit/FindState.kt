@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -255,7 +256,7 @@ class FindState(
         fun countLabel(m: MatchList, current: Int): String {
             val total = String.format(Locale.US, "%,d", m.count) + if (m.capped) "+" else ""
             if (!m.complete) return if (current >= 0) "${current + 1} of …" else "…"
-            if (m.count == 0) return "No matches"
+            if (m.count == 0) return tr("No matches")
             return if (current >= 0) "${current + 1} of $total" else "$total matches"
         }
     }
