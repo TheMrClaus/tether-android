@@ -186,26 +186,16 @@ internal fun StepGitHub(model: SetupGitHubModel, phone: Boolean) {
             status != null -> when {
                 status.authenticated -> SetupNote(
                     TetherIcons.Check,
-                    buildAnnotatedString {
-                        append("Using existing GitHub login: ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = t.ink)) { append("@${status.account?.takeIf { it.isNotEmpty() } ?: tr("unknown")}") }
-                        if (status.scopes.isNotEmpty()) append(" · scopes: ${status.scopes.joinToString(", ")}")
-                        if (status.managedToken) append(" · managed token")
-                        status.ghVersion?.takeIf { it.isNotEmpty() }?.let { append(" · gh $it") }
-                        append(" — no setup needed.")
-                    },
+                    gitHubLogin(
+                        account = status.account,
+                        details = SetupWords.gitHubDetails(status.scopes, status.managedToken, status.ghVersion),
+                        bold = SpanStyle(fontWeight = FontWeight.Bold, color = t.ink),
+                    ),
                 )
                 status.ghInstalled -> SetupNote(TetherIcons.TriangleAlert, tr("No GitHub login detected on this host. Connect below, or skip and set it up later."))
                 else -> SetupNote(
                     TetherIcons.TriangleAlert,
-                    buildAnnotatedString {
-                        val code = SpanStyle(fontFamily = JetBrainsMono, color = t.ink, fontSize = 12.9.sp)
-                        append("The ")
-                        withStyle(code) { append("gh") }
-                        append(" CLI is not installed. Install ")
-                        withStyle(code) { append("gh") }
-                        append(", or paste a token below — Tether can call GitHub through a managed token alone.")
-                    },
+                    withCode("gh", SetupWords::ghMissing),
                 )
             }
         }
@@ -272,6 +262,19 @@ internal fun StepGitHub(model: SetupGitHubModel, phone: Boolean) {
         SetupFootnote(SetupWords.GITHUB_FOOT)
     }
 }
+
+/** The signed-in host login: one whole sentence, the account in [bold]. */
+private fun gitHubLogin(account: String?, details: String, bold: SpanStyle): AnnotatedString {
+    val parts = SetupWords.gitHubLogin(ACCOUNT_SLOT, details).split(ACCOUNT_SLOT)
+    return buildAnnotatedString {
+        parts.forEachIndexed { index, part ->
+            if (index > 0) withStyle(bold) { append("@${account?.takeIf { it.isNotEmpty() } ?: tr("unknown")}") }
+            append(part)
+        }
+    }
+}
+
+private const val ACCOUNT_SLOT = "\u0000"
 
 /** The device flow's prompt: the one-time code (selectable, with a Copy key), Open GitHub, the wait and Cancel. */
 @Composable
@@ -360,7 +363,7 @@ internal fun StepClaudeAccounts(model: SetupClaudeModel, phone: Boolean) {
                         if (status?.loggedIn == true) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(TetherIcons.Check, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp))
-                                SetupText("Logged in" + (status.email?.takeIf { it.isNotEmpty() }?.let { " as $it" } ?: ""), 12f, lineHeight = 1.4f)
+                                SetupText(SetupWords.loggedIn(status.email), 12f, lineHeight = 1.4f)
                             }
                         } else {
                             TetherKey(

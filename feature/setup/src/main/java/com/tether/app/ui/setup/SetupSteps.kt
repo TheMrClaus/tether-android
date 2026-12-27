@@ -132,6 +132,24 @@ object SetupWords {
         tr("{runtime} · manual restart", "runtime" to runtime)
     }
 
+    fun gitHubLogin(account: String, details: String): String =
+        tr("Using existing GitHub login: {account}{details} — no setup needed.", "account" to account, "details" to details)
+
+    /** The optional " · …" items after the signed-in account. */
+    fun gitHubDetails(scopes: List<String>, managedToken: Boolean, ghVersion: String?): String = buildString {
+        if (scopes.isNotEmpty()) append(tr(" · scopes: {scopes}", "scopes" to scopes.joinToString(", ")))
+        if (managedToken) append(tr(" · managed token"))
+        ghVersion?.takeIf { it.isNotEmpty() }?.let { append(" · gh $it") }
+    }
+
+    fun ghMissing(tool: String): String = tr(
+        "The {tool} CLI is not installed. Install {tool}, or paste a token below — Tether can call GitHub through a managed token alone.",
+        "tool" to tool,
+    )
+
+    fun loggedIn(email: String?): String =
+        if (email.isNullOrEmpty()) tr("Logged in") else tr("Logged in as {email}", "email" to email)
+
     fun githubLead(tool: String): String = tr(
         "Tether reads issues and pull requests through the {tool} CLI. Reusing an existing host login needs no setup; " +
             "otherwise connect here, paste a token, or skip — you can finish this later from Settings.",

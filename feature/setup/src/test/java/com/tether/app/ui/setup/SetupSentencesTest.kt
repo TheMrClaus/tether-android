@@ -27,4 +27,21 @@ class SetupSentencesTest {
         assertEquals("container · restarts automatically", SetupWords.runtimeLine("container"))
         assertEquals("systemd · manual restart", SetupWords.runtimeLine("systemd"))
     }
+
+    @Test
+    fun accountSentences() {
+        assertEquals("Logged in", SetupWords.loggedIn(null))
+        assertEquals("Logged in", SetupWords.loggedIn(""))
+        assertEquals("Logged in as a@example.test", SetupWords.loggedIn("a@example.test"))
+        assertEquals(
+            "The gh CLI is not installed. Install gh, or paste a token below — Tether can call GitHub through a managed token alone.",
+            SetupWords.ghMissing("gh"),
+        )
+        assertEquals("Using existing GitHub login: @octo — no setup needed.", SetupWords.gitHubLogin("@octo", ""))
+        assertEquals(
+            " · scopes: repo, gist · managed token · gh 2.1",
+            SetupWords.gitHubDetails(listOf("repo", "gist"), true, "2.1"),
+        )
+        assertEquals("", SetupWords.gitHubDetails(emptyList(), false, ""))
+    }
 }
