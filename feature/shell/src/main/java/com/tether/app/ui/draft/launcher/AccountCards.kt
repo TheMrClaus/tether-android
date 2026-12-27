@@ -114,7 +114,7 @@ fun AccountCards(
     val t = LocalTetherTokens.current
     Column(modifier.testTag(AccountCardsTags.Block), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(
-            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "${harness.label} account" },
+            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = tr("{label} account", "label" to harness.label) },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val perRow = columns.coerceAtLeast(1)
