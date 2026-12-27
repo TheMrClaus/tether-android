@@ -204,6 +204,8 @@ class LoginUi(
     val passkeyFirst: Boolean = false,
     /** PK-5 (owner C6 = A): show [PAIRING_HINT] ([pairingHintShown]). */
     val pairingHint: Boolean = false,
+    /** [error] is the password-off refusal, which already says to pair ([PAIR_INSTEAD]). */
+    val errorSaysPair: Boolean = false,
 ) {
     /**
      * studio-login.tsx:43 `passwordRefused = flow.phase === "error" && flow.lastAttempt === "password"`:
@@ -222,7 +224,7 @@ class LoginUi(
     val passwordEnabled: Boolean get() = requirements?.passwordLoginEnabled != false
 
     /** PK-5 r3: [PAIRING_HINT] is on screen ([pairingLineShown]). */
-    val pairingLine: Boolean get() = pairingLineShown(pairingHint, mode, passwordEnabled, error)
+    val pairingLine: Boolean get() = pairingLineShown(pairingHint, mode, passwordEnabled, error != null && errorSaysPair)
 }
 
 /**
@@ -294,6 +296,8 @@ fun LoginScreen(
     var code by rememberRetained { "" }
     var phase by remember { mutableStateOf(LoginPhase.Ready) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Whether [error] is the password-off refusal: set with every error line that comes from a result.
+    var errorSaysPair by remember { mutableStateOf(false) }
     var requirements by remember { mutableStateOf<SignInRequirements?>(null) }
     // ta-coik.1 r2 (security F2): the address (trimmed) [requirements] was read for. A reading counts for
     // the passkey only while it is the address now typed, so an edit never inherits the last one's.
@@ -413,6 +417,7 @@ fun LoginScreen(
             }
             else -> {
                 error = loginErrorCopy(result) ?: tr("Passkey sign-in failed.")
+                errorSaysPair = result is LoginResult.PasswordDisabled
                 phase = LoginPhase.Error
             }
         }
@@ -497,6 +502,7 @@ fun LoginScreen(
     fun send(url: String) {
         validateAttempt(mode, url, username, password, code, requirements)?.let {
             error = it
+            errorSaysPair = false
             phase = LoginPhase.Error
             return
         }
@@ -511,11 +517,13 @@ fun LoginScreen(
             var blocked = false
             var superseded = false
             var setup = false
+            var saysPair = false
             val failure = when (attemptMode) {
                 AuthMode.Password -> client.login(url, password, sentUsername).let {
                     blocked = it is LoginResult.LocalNetworkBlocked
                     superseded = it is LoginResult.Superseded
                     setup = it is LoginResult.SetupRequired
+                    saysPair = it is LoginResult.PasswordDisabled
                     loginErrorCopy(it, usernameHint)
                 }
                 AuthMode.Pairing -> client.pair(url, code, deviceLabel).let {
@@ -541,6 +549,7 @@ fun LoginScreen(
                 }
                 failure != null -> {
                     error = failure
+                    errorSaysPair = saysPair
                     phase = LoginPhase.Error
                     // retro-login.tsx clears the password after a refusal.
                     if (surface == LoginSurface.Retro) password = ""
@@ -609,6 +618,7 @@ fun LoginScreen(
         code = code,
         phase = phase,
         error = error,
+        errorSaysPair = errorSaysPair,
         notice = passkeyNotice ?: logoutNotice ?: signedOutReason?.let { signedOutCopy(it, passkeyOffered) },
         requirements = requirements,
         probeFailed = probeFailed,

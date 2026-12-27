@@ -53,7 +53,7 @@ object SessionSidebar {
         if (!historyName.isNullOrEmpty()) return historyName
         val provider = coalesce(entry["live"]["provider"], entry["history"]["provider"])
         // `${HARNESS_LABELS[provider]} session`: a provider missing from the filter list prints "undefined".
-        return if (truthy(provider)) "${HARNESS_LABELS[jsToString(provider)] ?: "undefined"} session" else tr("Chat")
+        return if (truthy(provider)) tr("{harness} session", "harness" to (HARNESS_LABELS[jsToString(provider)] ?: "undefined")) else tr("Chat")
     }
 
     // components/session-sidebar.tsx:137 — the block badge: first letter/number of the folder name.

@@ -309,6 +309,7 @@ internal fun PtTable.ptBrReducer() {
     text("{days} days ago", "há {days} dias")
     text("{days}d", "{days} d")
     text("{days}d ago", "há {days} d")
+    text("{harness} session", "Sessão do {harness}")
     text("{head} and {last}", "{head} e {last}")
     text("{hours} h ago", "há {hours} h")
     text("{hours}h", "{hours} h")

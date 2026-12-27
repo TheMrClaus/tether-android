@@ -383,7 +383,7 @@ private fun ProfileCard(
                                 selectedValue = p.extends,
                                 onSelect = { choice -> latest.send(p.id, ProfileEdit.Extends(p.id, choice.value)) },
                                 placeholder = LabelText.visibleValue(p.extends),
-                                contentDescription = ProfileRows.field(p, ProfileTags.EXTENDS),
+                                contentDescription = ProfileRows.field(p, ProfileRows.fieldWord(ProfileTags.EXTENDS)),
                                 modifier = (if (LocalSettingsRowsStack.current) Modifier.fillMaxWidth(0.52f) else Modifier.maxWidthFraction(if (narrow) 0.52f else 0.50f)).testTag(ProfileTags.field(p.id, ProfileTags.EXTENDS)),
                             )
                         }
@@ -497,7 +497,7 @@ private fun ProfileTextRow(
     narrow: Boolean,
     first: Boolean = false,
     placeholder: String = "",
-    label: String = what,
+    label: String = ProfileRows.fieldWord(what),
     digits: Boolean = false,
     /** T8.2: a key beside the field (the home's "Browse folders", `.settings-server-input-wrap`). */
     trailing: (@Composable () -> Unit)? = null,
