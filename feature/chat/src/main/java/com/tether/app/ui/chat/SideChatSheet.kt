@@ -234,7 +234,7 @@ fun SideChatSheet(
                 Icon(TetherIcons.MessagesSquare, contentDescription = null, tint = t.white, modifier = Modifier.size(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("Side chat"), color = t.white, style = type.body.copy(fontSize = 16.sp, fontWeight = FontWeight(650)), modifier = Modifier.semantics { heading() })
-                    Text("from $sourceName", color = t.muted, style = type.body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("from {sourceName}", "sourceName" to sourceName), color = t.muted, style = type.body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val canKeep = body is SideChatBody.Open
                 Row(
