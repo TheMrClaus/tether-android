@@ -754,6 +754,7 @@ private fun PtTable.ptBrChat2() {
     text("Unpin", "Desafixar")
     text("Unpin {label}", "Desafixar {label}")
     text("Unstaged {change}", "Fora do stage: {change}")
+    text("Untracked", "Não rastreado")
     text("Updated todos", "Atualizou as tarefas")
     text("Updating todos", "Atualizando as tarefas")
     text("Upload file", "Fazer upload")
@@ -812,10 +813,10 @@ private fun PtTable.ptBrChat2() {
     text("Wrote", "Escreveu")
     text("You", "Você")
     text("You answered", "Você respondeu")
-    text("You can attach up to {max} files at once.", "Você pode anexar até {max} arquivos de uma vez.")
 }
 
 private fun PtTable.ptBrChat3() {
+    text("You can attach up to {max} files at once.", "Você pode anexar até {max} arquivos de uma vez.")
     text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
