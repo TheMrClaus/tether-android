@@ -111,8 +111,8 @@ internal const val HANDOFF_STAGE_SUB_TAG = "handoff-stage-sub"
 internal fun handoffNoticeText(variant: HandoffVariant, peer: AgentSession?, change: HandoverChangeView? = null): String {
     val line = when (variant) {
         HandoffVariant.Pending -> return "$HANDOFF_PENDING_LINE $HANDOFF_PENDING_SUB"
-        HandoffVariant.To -> peer?.let { "Handed off to ${LabelText.label(it.name).ifEmpty { "another session" }}" } ?: tr("Handed off to another session")
-        HandoffVariant.From -> peer?.let { "Continued from ${LabelText.label(it.name).ifEmpty { "an earlier session" }}" } ?: tr("Continued from an earlier session")
+        HandoffVariant.To -> peer?.let { LabelText.label(it.name) }.orEmpty().let { if (it.isEmpty()) tr("Handed off to another session") else tr("Handed off to {name}", "name" to it) }
+        HandoffVariant.From -> peer?.let { LabelText.label(it.name) }.orEmpty().let { if (it.isEmpty()) tr("Continued from an earlier session") else tr("Continued from {name}", "name" to it) }
     }
     // A change reads as sentences after the first line (the web's hidden ". " after line 1).
     return if (change == null) line else "$line. ${change.spoken}"

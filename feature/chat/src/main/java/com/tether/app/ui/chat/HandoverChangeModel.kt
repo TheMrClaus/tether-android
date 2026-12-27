@@ -19,7 +19,7 @@ data class HandoverChangeItem(val label: String, val from: String, val to: Strin
 data class HandoverChangeView(val items: List<HandoverChangeItem>, val reason: String?) {
     /** The words a screen reader reads for the change block: "Model A to B. Effort C to D. Reason: ...". */
     val spoken: String
-        get() = (items.map { "${it.label} ${it.from} to ${it.to}." } + listOfNotNull(reason?.let { tr("Reason: {reason}", "reason" to it) })).joinToString(" ")
+        get() = (items.map { tr("{label} {from} to {to}.", "label" to it.label, "from" to it.from, "to" to it.to) } + listOfNotNull(reason?.let { tr("Reason: {reason}", "reason" to it) })).joinToString(" ")
 }
 
 /**

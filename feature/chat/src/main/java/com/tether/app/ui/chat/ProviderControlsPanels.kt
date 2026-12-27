@@ -43,7 +43,9 @@ import com.tether.app.client.ProviderControlsState
 import com.tether.app.client.ReviewTarget
 import com.tether.app.client.SessionControl
 import com.tether.app.client.SessionControlsGuard
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.SelectTriggerStyle
 import com.tether.app.ui.components.TetherInputWell
@@ -134,7 +136,7 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
             if (snapshot.mcpServers.ready && snapshot.mcpServers.items.isNotEmpty()) {
                 snapshot.mcpServers.items.forEach { server ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ItemCopy(server.name, "${server.toolCount} tool${if (server.toolCount == 1L) "" else "s"} reported", null, Modifier.weight(1f))
+                        ItemCopy(server.name, toolsReported(server.toolCount), null, Modifier.weight(1f))
                         StatusWord(server.statusLabel, problem = server.status != "ready")
                     }
                 }
@@ -413,16 +415,28 @@ private fun RateWindow(limitName: String, label: String, window: CodexRateWindow
         }
         Text(tr("{shown}% used", "shown" to shown), style = body(12.sp, 650), color = t.ink)
         Text(
-            (if (reset != null) tr("Resets {reset}", "reset" to reset) else tr("Reset time unavailable")) + (window.windowDurationMins?.let { tr(" · {value} minute window", "value" to it) } ?: ""),
+            rateResetLine(reset, window.windowDurationMins),
             style = body(11.sp, 400),
             color = t.faint,
         )
     }
 }
 
+/** The MCP server row's tool count. */
+internal fun toolsReported(count: Long): String =
+    trn(count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), "{n} tool reported", "{n} tools reported")
+
+/** Under a rate-limit bar: when it resets and how long its window is, one sentence per case. */
+internal fun rateResetLine(reset: String?, windowMins: Long?): String {
+    if (windowMins == null) return if (reset != null) tr("Resets {reset}", "reset" to reset) else tr("Reset time unavailable")
+    val n = windowMins.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return if (reset != null) trn(n, "Resets {reset} · {n} minute window", "Resets {reset} · {n} minute window", "reset" to reset)
+    else trn(n, "Reset time unavailable · {n} minute window", "Reset time unavailable · {n} minute window")
+}
+
 /** `Intl.DateTimeFormat("en", {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"UTC", timeZoneName:"short"})`. */
 internal fun formatUtc(ms: Long): String {
-    val fmt = java.text.SimpleDateFormat("MMM d, hh:mm a 'UTC'", java.util.Locale.ENGLISH)
+    val fmt = java.text.SimpleDateFormat(tr("MMM d, hh:mm a 'UTC'"), I18n.locale(java.util.Locale.ENGLISH))
     fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
     return fmt.format(java.util.Date(ms))
 }

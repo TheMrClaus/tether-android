@@ -146,7 +146,7 @@ private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 private fun pMargin(r: Float) = (r * TetherTypography.SP_PER_REM).dp
 
 /** Why no card of this session can be answered right now; the copy is the visible reason. */
-enum class ConsentLock(val copy: String) {
+enum class ConsentLock {
     /**
      * No connection. ta-coik.24: the chat screen no longer applies this to the cards or the session
      * controls ([commandKeyLock]), as the web draws them live whatever the link; it remains the
@@ -1579,7 +1579,7 @@ private fun QuestionTab(label: String, shown: String, status: QuestionStatus, se
                 onKey(k)
             }
             .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.Tab, onClick = onSelect)
-            .semantics { contentDescription = label + statusWords(status) }
+            .semantics { contentDescription = tabDescription(label, status) }
             .drawBehind { if (selected) drawRect(underline, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
             .padding(horizontal = t.css.spaceSm)
             .testTag("question-tab"),

@@ -79,6 +79,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.tether.app.client.ProposalLocalState
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.SpinnerRing
@@ -334,7 +335,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                             val replacedCount = proposal.replaced.size
                             ProposalButton(
                                 tr("Options"), primary = false, enabled = !busy, expanded = optionsOpen || optionsShownExpanded,
-                                description = if (replacedCount > 0) "Options, $replacedCount suggestion${if (replacedCount == 1) "" else "s"} replaced" else "Options",
+                                description = if (replacedCount > 0) replacedOptionsDescription(replacedCount) else tr("Options"),
                                 tag = "proposal-options",
                                 trailing = if (replacedCount > 0) {
                                     { Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.padding(start = 4.dp).size(14.dp).testTag("proposal-warning")) }
@@ -372,6 +373,10 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
     if (optionsOpen && !state.resolved && host != null && offered && box != null) ProposalOptionsPanel(proposal, view, box, host, busy) { actions.chosen[proposal.proposalId] = it }
     if (previewOpen) ProposalPreviewDialog(proposal) { previewOpen = false }
 }
+
+/** The Options button's spoken name when earlier suggestions were replaced. */
+internal fun replacedOptionsDescription(count: Int): String =
+    trn(count, "Options, {n} suggestion replaced", "Options, {n} suggestions replaced")
 
 @Composable
 private fun ProposalStatus(view: ProposalView) {

@@ -94,8 +94,8 @@ class QuestionTabsModelTest {
         assertEquals("Question 3 of 4: Analytics, skipped", moveAnnouncement(2, 4, "Analytics", QuestionStatus.Skipped))
         assertEquals("Question 1 of 4: Crash reports", moveAnnouncement(0, 4, "Crash reports", QuestionStatus.NeedsAnswer))
         assertEquals(
-            listOf(", answered", ", skipped", ", needs an answer", ", not answered"),
-            listOf(QuestionStatus.Answered, QuestionStatus.Skipped, QuestionStatus.NeedsAnswer, QuestionStatus.Unanswered).map(::statusWords),
+            listOf("Auth, answered", "Auth, skipped", "Auth, needs an answer", "Auth, not answered"),
+            listOf(QuestionStatus.Answered, QuestionStatus.Skipped, QuestionStatus.NeedsAnswer, QuestionStatus.Unanswered).map { tabDescription("Auth", it) },
         )
     }
 

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.ConsentGuard
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -207,7 +208,7 @@ internal fun ExtensionPromptStrip(
                 verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 Text(
-                    if (prompts.size > 1) "$EXTENSION_PROMPT_LABEL · ${prompts.size} waiting" else EXTENSION_PROMPT_LABEL,
+                    if (prompts.size > 1) extensionPromptsWaiting(prompts.size) else EXTENSION_PROMPT_LABEL,
                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.75f), fontWeight = FontWeight(600)),
                     color = t.muted,
                     modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
@@ -430,3 +431,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
         }
     }
 }
+
+/** The strip's header when more than one extension prompt waits. */
+internal fun extensionPromptsWaiting(count: Int): String =
+    trn(count, "{label} · {n} waiting", "{label} · {n} waiting", "label" to EXTENSION_PROMPT_LABEL)

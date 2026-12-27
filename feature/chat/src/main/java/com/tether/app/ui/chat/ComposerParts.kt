@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.str
 import com.tether.app.protocol.tree.obj
 import com.tether.app.protocol.tree.arr
@@ -395,7 +396,7 @@ internal val HANDOVER_QUEUE_REMOVE_DESCRIPTION: String get() = tr("Remove the ha
 internal val HANDOVER_QUEUE_WAIT_COPY: String get() = tr("Queued — Tether's handover instruction, sent after the current turn. Remove it to cancel the handover.")
 
 /** E.2 (tth-4idu, lib/delivery-state.ts queueRegionLabel): the strip's region name, what the container is, never a state. n = rows rendered. */
-internal fun queueRegionLabel(n: Int): String = if (n == 1) tr("Message queue, 1 message") else tr("Message queue, {n} messages", "n" to n)
+internal fun queueRegionLabel(n: Int): String = trn(n, "Message queue, {n} message", "Message queue, {n} messages")
 
 /** tth-y1hv (chat-view.tsx:1455): a queued row another session sent; visible and withdrawable, never editable. */
 internal val PEER_QUEUE_WAIT_COPY: String get() = tr("Queued — from another session, not you. It sends after the current turn; remove it to withdraw it.")
@@ -408,8 +409,8 @@ internal const val QUEUE_PREVIEW_TAG = "queue-preview"
 /** tth-2zt (spec §4.1b J, lib/delivery-state.ts handedOffRowLabel): the label of a row that stayed on a handed-off source. */
 internal val HANDED_OFF_ROW_LABEL: String get() = tr("Not sent: this session was handed off.")
 internal fun handedOffRowLabel(message: QueuedMessage): String =
-    if (message.isHandoverRequest || message.isPeer) tr("{HANDED_OFF_ROW_LABEL} Remove it.", "HANDED_OFF_ROW_LABEL" to HANDED_OFF_ROW_LABEL)
-    else tr("{HANDED_OFF_ROW_LABEL} Send it again in the new session, then remove it here.", "HANDED_OFF_ROW_LABEL" to HANDED_OFF_ROW_LABEL)
+    if (message.isHandoverRequest || message.isPeer) tr("Not sent: this session was handed off. Remove it.")
+    else tr("Not sent: this session was handed off. Send it again in the new session, then remove it here.")
 
 /**
  * `.chat-queue` (tth-5u90, D-GH-8): every queued message is ONE compact line (glyph, lead in words, a one-line preview, the

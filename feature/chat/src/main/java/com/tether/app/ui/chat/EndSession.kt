@@ -143,7 +143,8 @@ object TeardownConfirmTags {
 object TeardownConfirmCopy {
     fun title(sessionName: String?): String {
         val name = LabelText.label(sessionName)
-        return "End ${if (name.isEmpty()) "this session" else "\u2068$name\u2069"}: run its teardown?"
+        return if (name.isEmpty()) tr("End this session: run its teardown?")
+        else tr("End {name}: run its teardown?", "name" to "\u2068$name\u2069")
     }
 
     val COMMANDS_LABEL: String get() = tr("Teardown — runs once, now, before the checkout is removed")

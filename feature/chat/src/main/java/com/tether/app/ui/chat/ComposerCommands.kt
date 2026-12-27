@@ -51,6 +51,7 @@ import com.tether.app.client.SelectControl
 import com.tether.app.protocol.DelegateMention
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.ProviderTile
@@ -343,7 +344,7 @@ private fun modelName(entry: ProviderCatalogEntry): String? {
 internal fun agentStatus(entry: ProviderCatalogEntry): String = when (entry.status) {
     "loading" -> tr("loading models…")
     "error" -> tr("model list unavailable")
-    else -> modelName(entry) ?: if (entry.models.isNotEmpty()) "${entry.models.size} models" else tr("default model")
+    else -> modelName(entry) ?: if (entry.models.isNotEmpty()) trn(entry.models.size, "{n} models", "{n} models") else tr("default model")
 }
 
 /**

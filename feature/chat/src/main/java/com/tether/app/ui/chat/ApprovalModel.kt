@@ -540,15 +540,20 @@ internal fun unansweredMessage(labels: List<String>): String =
 internal val SINGLE_UNANSWERED_MESSAGE: String get() = tr("Answer each highlighted question, or choose Skip to leave it unanswered.")
 
 internal fun moveAnnouncement(index: Int, total: Int, label: String, status: QuestionStatus): String {
-    val suffix = when (status) { QuestionStatus.Answered -> ", answered"; QuestionStatus.Skipped -> ", skipped"; else -> "" }
-    return tr("Question {n} of {total}: {label}{suffix}", "n" to index + 1, "total" to total, "label" to label, "suffix" to suffix)
+    val args = arrayOf("n" to index + 1, "total" to total, "label" to label)
+    return when (status) {
+        QuestionStatus.Answered -> tr("Question {n} of {total}: {label}, answered", *args)
+        QuestionStatus.Skipped -> tr("Question {n} of {total}: {label}, skipped", *args)
+        else -> tr("Question {n} of {total}: {label}", *args)
+    }
 }
 
-internal fun statusWords(status: QuestionStatus): String = when (status) {
-    QuestionStatus.Answered -> tr(", answered")
-    QuestionStatus.Skipped -> tr(", skipped")
-    QuestionStatus.NeedsAnswer -> tr(", needs an answer")
-    QuestionStatus.Unanswered -> tr(", not answered")
+/** A question tab's spoken name: its label and status, one sentence per status. */
+internal fun tabDescription(label: String, status: QuestionStatus): String = when (status) {
+    QuestionStatus.Answered -> tr("{label}, answered", "label" to label)
+    QuestionStatus.Skipped -> tr("{label}, skipped", "label" to label)
+    QuestionStatus.NeedsAnswer -> tr("{label}, needs an answer", "label" to label)
+    QuestionStatus.Unanswered -> tr("{label}, not answered", "label" to label)
 }
 
 @Immutable

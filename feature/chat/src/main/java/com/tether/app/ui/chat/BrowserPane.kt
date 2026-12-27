@@ -63,6 +63,7 @@ import com.tether.app.client.BrowserProfilesReply
 import com.tether.app.client.BrowserProfilesRequest
 import com.tether.app.protocol.BrowserProfileInfo
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
@@ -561,9 +562,17 @@ internal fun profileLabel(profile: BrowserChannel.PaneProfile?): String = profil
 /** browser-pane.tsx :87: the tab indicator's words ("N tabs" when no tab is marked active). */
 internal fun browserTabLabel(tabs: List<BrowserChannel.Tab>): String {
     val active = tabs.firstOrNull { it.active }
-    return if (active != null) "Tab ${active.index} of ${tabs.size}" + if (active.title.isNotEmpty()) " · ${active.title}" else ""
-    else "${tabs.size} tabs"
+    return when {
+        active == null -> trn(tabs.size, "{n} tabs", "{n} tabs")
+        active.title.isEmpty() -> tr("Tab {index} of {total}", "index" to active.index, "total" to tabs.size)
+        else -> tr("Tab {index} of {total} · {title}", "index" to active.index, "total" to tabs.size, "title" to active.title)
+    }
 }
+
+/** What a screen reader hears when the active tab changes. */
+internal fun tabSwitchedAnnouncement(index: Int?, total: Int, title: String?): String =
+    if (title.isNullOrEmpty()) tr("Switched to tab {index} of {total}", "index" to index, "total" to total)
+    else tr("Switched to tab {index} of {total}: {title}", "index" to index, "total" to total, "title" to title)
 
 /**
  * browser-pane.tsx :199-201: no page yet. Connected, no error, not loading and still on about:blank;
@@ -647,7 +656,7 @@ internal fun BrowserPaneContent(
     LaunchedEffect(activeId, activeTab?.index, activeTab?.title, state.tabs.size) {
         val last = lastTab
         if (last != null && activeId != null && activeId != last) {
-            tabAnnouncement = "Switched to tab ${activeTab?.index} of ${state.tabs.size}" + if (!activeTab?.title.isNullOrEmpty()) ": ${activeTab?.title}" else ""
+            tabAnnouncement = tabSwitchedAnnouncement(activeTab?.index, state.tabs.size, activeTab?.title)
         }
         if (activeId != null || state.tabs.isEmpty()) lastTab = activeId
     }
@@ -1693,7 +1702,7 @@ private fun ProfileSelect(profile: BrowserChannel.PaneProfile?, list: List<Brows
 private fun ProfileHint(profile: BrowserChannel.PaneProfile?) {
     val t = LocalTetherTokens.current
     Text(
-        tr("Using: {profileLabel}. {PROFILE_PICK_HINT}", "profileLabel" to profileLabel(profile), "PROFILE_PICK_HINT" to PROFILE_PICK_HINT),
+        tr("Using: {profileLabel}. Changing the profile restarts the open browser on it.", "profileLabel" to profileLabel(profile)),
         color = t.muted,
         style = TextStyle(fontFamily = Manrope, fontWeight = TetherWeights.body, fontSize = 11.sp, lineHeight = 15.4.sp),
         modifier = Modifier.fillMaxWidth().testTag(BrowserPaneTags.ProfileHint),

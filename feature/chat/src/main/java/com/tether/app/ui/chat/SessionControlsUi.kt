@@ -872,7 +872,7 @@ internal fun SessionSettingsTrigger(
     val shape = if (pill || glassKey) RoundedCornerShape(percent = 50) else RoundedCornerShape(t.radiusKey) // classic: globals.css:11200 `--radius-key`
     val warn = autoOn || unknownMode
     val name = if (hasOtherSettings) {
-        "Session settings: $label${if (autoOn) ", Auto approve on" else ""}${if (unknownMode) ", unknown mode" else ""}"
+        sessionSettingsName(label, autoOn, unknownMode)
     } else {
         tr("Choose provider and model")
     }
@@ -944,8 +944,9 @@ object AskFirstCopy {
     val LABEL: String get() = tr("Ask first")
     val ARIA_LABEL: String get() = tr("Ask first (ask before acting)")
     val HINT: String get() = tr("Off: OpenCode\u2019s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed.")
-    val BUSY_TAIL: String get() = tr(" A change applies when this turn ends.")
-    fun hint(appliesNextMessage: Boolean): String = HINT + if (appliesNextMessage) BUSY_TAIL else ""
+    fun hint(appliesNextMessage: Boolean): String =
+        if (appliesNextMessage) tr("Off: OpenCode\u2019s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed. A change applies when this turn ends.")
+        else HINT
 }
 
 enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, PromptSuggestions, AskFirst }
@@ -1301,4 +1302,12 @@ internal fun RestoredSettingsRow(provider: String, restored: com.tether.app.clie
         }
         Text(tr("Restored from the latest native turn"), style = type.body.copy(fontSize = 11.52.sp), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
+}
+
+/** The session-settings key's spoken name, one sentence per state. */
+internal fun sessionSettingsName(label: String, autoOn: Boolean, unknownMode: Boolean): String = when {
+    autoOn && unknownMode -> tr("Session settings: {label}, Auto approve on, unknown mode", "label" to label)
+    autoOn -> tr("Session settings: {label}, Auto approve on", "label" to label)
+    unknownMode -> tr("Session settings: {label}, unknown mode", "label" to label)
+    else -> tr("Session settings: {label}", "label" to label)
 }
