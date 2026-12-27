@@ -51,6 +51,7 @@ object UsageAccountsModel {
     /** `lastReadingAge`: "4m ago", "3h ago", "2d ago", else the date. */
     fun lastReadingAge(at: Double, now: Double, env: UsageEnv): String {
         val minutes = max(0.0, floor((now - at) / 60_000)).toLong()
+        if (minutes == 0L) return tr("0m ago")
         if (minutes < 60) return tr("{minutes}m ago", "minutes" to minutes)
         val hours = minutes / 60
         if (hours < 24) return tr("{hours}h ago", "hours" to hours)

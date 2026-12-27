@@ -7,6 +7,7 @@ import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.Vocab
+import com.tether.app.protocol.serverToolLabel
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsNum
@@ -325,7 +326,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
         val line = (input[key] as? JsStr)?.value?.let { oneLine(it) }.orEmpty()
         if (line.isNotEmpty()) { first = line; break }
     }
-    return mk(StepKind.Generic, StepGlyph.Wrench, tr("Used"), tr("Using"), Arg(if (first.isNotEmpty()) "$name \u00b7 $first" else name))
+    return mk(StepKind.Generic, StepGlyph.Wrench, tr("Used"), tr("Using"), Arg(serverToolLabel(name).let { if (first.isNotEmpty()) "$it \u00b7 $first" else it }))
 }
 
 private const val AGY_TETHER_PREFIX = "mcp_tether_"

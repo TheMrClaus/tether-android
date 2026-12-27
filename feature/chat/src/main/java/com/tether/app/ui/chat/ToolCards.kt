@@ -56,6 +56,7 @@ import com.tether.app.protocol.helpers.Elapsed
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.TurnBlock
+import com.tether.app.protocol.serverToolLabel
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -452,7 +453,7 @@ internal fun ToolCard(block: JsObj, showThinking: Boolean, modifier: Modifier = 
     ToolFrame(state, modifier.testTag("tool-card"), nested, fullWidth) {
         ToolHead(
             icon = { ToolStateIcon(state) },
-            name = name,
+            name = name?.let(::serverToolLabel),
             status = toolStatusText(block),
             errorStatus = state == ToolState.Error,
         )

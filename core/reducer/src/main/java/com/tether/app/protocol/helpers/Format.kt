@@ -121,6 +121,7 @@ object Format {
         val ts = (timestamp as? JsNum)?.value
         if (ts == null || !ts.isFinite()) return ""
         val minutes = max(0.0, ceil((ts - nowMs) / 60_000))
+        if (minutes == 0.0) return tr("resets in 0m")
         if (minutes < 60) return tr("resets in {minutes}m", "minutes" to numberToString(minutes))
         val hours = floor(minutes / 60)
         if (hours < 24) return tr("resets in {hours}h {minutes}m", "hours" to numberToString(hours), "minutes" to numberToString(minutes % 60))

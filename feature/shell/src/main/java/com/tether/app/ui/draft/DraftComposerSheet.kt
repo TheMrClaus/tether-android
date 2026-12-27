@@ -107,6 +107,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.serverSentence
@@ -990,7 +991,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // N · Model (with Effort)
         LauncherModelPanel(
             number = if (showCards) 3 else 2,
-            accountLabel = selected?.accounts?.firstOrNull { it.key == key }?.label ?: tr("Default"),
+            accountLabel = selected?.accounts?.firstOrNull { it.key == key }?.label?.let(::accountLabelText) ?: tr("Default"),
             modelLabel = modelSelectorLabel(inputs.browser.entries, inputs.browser.selectedKey, inputs.browser.selectedModel).ifEmpty { tr("Select model") },
             open = inputs.browserOpen,
             onOpenBrowser = actions.onModelChip,

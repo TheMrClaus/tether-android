@@ -151,3 +151,33 @@ fun serverSentence(text: String): String =
 
 /** A status word of an engine control snapshot as the screen shows it. */
 fun serverStatusWord(word: String): String = if (word in SERVER_STATUS_WORDS) I18n.text(word, STATUS_CTX) else word
+
+/** The names a tool row can carry that are Tether's own words, not a tool's name (approval and prompt rows). */
+private val SERVER_TOOL_LABELS: Set<String> = setOf(
+    serverSent("Command"),
+    serverSent("File change"),
+    serverSent("Network access"),
+    serverSent("Additional permissions"),
+    serverSent("Extension prompt"),
+)
+
+/** A tool name as a row shows it: the server's own labels in the reader's language, any real tool name as it is. */
+fun serverToolLabel(name: String): String = if (name in SERVER_TOOL_LABELS) serverSentence(name) else name
+
+private val HOST_ACCOUNT_NAMES: Set<String> = setOf(serverSent("Claude Code (default)"), serverSent("Host default"))
+
+/**
+ * The two names Tether itself gives the host's own login (the web's lib/i18n/account-label.ts). They stay English
+ * in state; call this only where the name is drawn. Any other name (a nickname) passes through.
+ */
+fun accountLabelText(label: String): String = if (label in HOST_ACCOUNT_NAMES) I18n.text(label, null) else label
+
+private val HOST_USAGE_WORDS: Set<String> = setOf(
+    serverSent("OS-visible (host)"),
+    serverSent("OS-visible (container)"),
+    serverSent("Tokens today"),
+    serverSent("Reported tokens today"),
+)
+
+/** The server's fixed scope and token labels on the Host & usage tile (the web's overview-host.tsx :82, :118). */
+fun hostUsageWords(text: String): String = if (text in HOST_USAGE_WORDS) I18n.text(text, null) else text

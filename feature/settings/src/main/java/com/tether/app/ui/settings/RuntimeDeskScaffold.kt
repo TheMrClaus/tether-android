@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.ScrollState
@@ -133,7 +134,7 @@ fun RuntimeDeskScaffold(
 ) {
     val t = LocalTetherTokens.current
     val selectedDestination = items.firstOrNull { it.id == selected }?.label ?: tr("Settings")
-    val selectedDetail = entities.firstOrNull { it.id == selectedEntity }?.label ?: selectedDestination
+    val selectedDetail = entities.firstOrNull { it.id == selectedEntity }?.label?.let(::accountLabelText) ?: selectedDestination
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val compactBack = {
@@ -625,7 +626,7 @@ internal fun RuntimeDeskItem(
     ) {
         item.icon?.let { Icon(it, contentDescription = null, tint = if (active) activeText else idleText, modifier = Modifier.size(20.dp)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.label, color = if (active) activeText else idleText, style = runtimeDeskItemStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(accountLabelText(item.label), color = if (active) activeText else idleText, style = runtimeDeskItemStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             item.supporting?.let { Text(it, color = supporting, style = runtimeDeskSupportingStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         item.state?.let {

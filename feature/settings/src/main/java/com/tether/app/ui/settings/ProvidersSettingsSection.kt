@@ -2,6 +2,7 @@
 
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.serverSentence
@@ -1167,7 +1168,7 @@ private fun ProviderAccountItem(
     val checking = controller.checkingAccountStatus[key] == true
     val login = controller.logins[key]
     val busy = controller.accountBusy
-    val name = SafeText.line(account.label)
+    val name = SafeText.line(accountLabelText(account.label))
     val apiKey = account.authKind == "api-key"
     val liveLoggedIn = status?.loggedIn ?: account.loggedIn
 
