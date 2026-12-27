@@ -1,6 +1,7 @@
 package com.tether.app.ui.shell
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.CssBorder
 import androidx.compose.ui.draw.clip
@@ -93,7 +94,7 @@ fun TelemetrySheet(
             // The panel is opaque to touches: nothing below it (the collapsed stage) reacts.
             .pointerInput(Unit) { detectTapGestures { } }
             .padding(if (floating) PaddingValues(1.dp) else PaddingValues(top = 1.dp))
-            .semantics { paneTitle = "Session details" }
+            .semantics { paneTitle = tr("Session details") }
             .focusRequester(focus)
             .focusTarget()
             .testTag(ShellTags.TelemetrySheet),
@@ -108,7 +109,7 @@ fun TelemetrySheet(
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceLg),
         ) {
             Text(
-                "Session details",
+                tr("Session details"),
                 color = t.white,
                 style = cssText(type.ui, 1f, 650, trackingEm = -0.02f),
                 modifier = Modifier.weight(1f).semantics { heading() },
@@ -116,7 +117,7 @@ fun TelemetrySheet(
             ChromeIconKey(
                 onClick = onClose,
                 icon = TetherIcons.X,
-                contentDescription = "Close",
+                contentDescription = tr("Close"),
                 look = rememberIconLook(t.ink, t.radiusSm),
                 width = 44.dp,
                 height = 44.dp,

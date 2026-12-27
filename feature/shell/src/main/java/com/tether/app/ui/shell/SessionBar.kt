@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.Handover
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.StatusTone
 import com.tether.app.ui.components.cssSurface
@@ -76,12 +77,12 @@ fun sessionMenuRows(
     browserOpen: Boolean = false,
 ): List<SessionMenuRow> = buildList {
     add(SessionMenuRow("rename", "Rename session", TetherIcons.Pencil, onPress = actions.onRename))
-    add(SessionMenuRow("pin", if (session.pinned) "Unpin session" else "Pin session", TetherIcons.Pin, onPress = actions.onTogglePinned))
-    add(SessionMenuRow("copy-path", if (copiedPath) "Copied working directory" else "Copy working directory", if (copiedPath) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyPath))
+    add(SessionMenuRow("pin", if (session.pinned) tr("Unpin session") else tr("Pin session"), TetherIcons.Pin, onPress = actions.onTogglePinned))
+    add(SessionMenuRow("copy-path", if (copiedPath) tr("Copied working directory") else tr("Copy working directory"), if (copiedPath) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyPath))
     if (session.resumeCommand != null) {
-        add(SessionMenuRow("copy-resume", if (copiedResumeCommand) "Copied resume command" else "Copy resume command", if (copiedResumeCommand) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyResumeCommand))
+        add(SessionMenuRow("copy-resume", if (copiedResumeCommand) tr("Copied resume command") else tr("Copy resume command"), if (copiedResumeCommand) TetherIcons.Check else TetherIcons.Copy, keepOpen = true, onPress = actions.onCopyResumeCommand))
     }
-    add(SessionMenuRow("copy-id", if (copiedTetherId) "Copied Tether id" else "Copy Tether id", if (copiedTetherId) TetherIcons.Check else TetherIcons.Hash, keepOpen = true, onPress = actions.onCopyTetherId))
+    add(SessionMenuRow("copy-id", if (copiedTetherId) tr("Copied Tether id") else tr("Copy Tether id"), if (copiedTetherId) TetherIcons.Check else TetherIcons.Hash, keepOpen = true, onPress = actions.onCopyTetherId))
     onToggleBrowser?.let { toggle -> // Copy as the web's chip (subagent-swimlane.tsx:26-38): the visible word "Browser", the name "Open the in-console browser", pressed while open; no open-state wording.
         add(SessionMenuRow("browser", "Browser", TetherIcons.AppWindow, description = "Open the in-console browser", toggled = browserOpen, onPress = toggle)) }
     actions.restart?.let { restart ->
@@ -171,7 +172,7 @@ internal fun SessionMenuHead(content: SessionMenuContent, onDismiss: () -> Unit)
             .fillMaxWidth()
             .drawBehind { drawRect(t.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics { contentDescription = "Session readouts" },
+            .semantics { contentDescription = tr("Session readouts") },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,

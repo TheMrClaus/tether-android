@@ -1,6 +1,7 @@
 package com.tether.app.ui.shell
 
 import androidx.compose.foundation.clickable
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.focus.focusRequester
@@ -319,7 +320,7 @@ fun WorkspaceHeader(
                 ChromeIconKey(
                     onClick = onToggleLinks,
                     icon = TetherIcons.Ellipsis,
-                    contentDescription = "Session links",
+                    contentDescription = tr("Session links"),
                     stateDescription = if (linksOpen) "Open" else null,
                     look = rememberIconLook(t.ink, t.radiusSm),
                     width = 44.dp,
@@ -602,7 +603,7 @@ private fun RenameKey(onRename: () -> Unit) {
     ChromeIconKey(
         onClick = onRename,
         icon = TetherIcons.Pencil,
-        contentDescription = "Rename session",
+        contentDescription = tr("Rename session"),
         look = look,
         width = 23.96.dp,
         height = 23.96.dp,
@@ -628,7 +629,7 @@ fun TelemetryHandlePlaceholder(open: Boolean, onToggle: () -> Unit) {
     ChromeIconKey(
         onClick = onToggle,
         icon = TetherIcons.Gauge,
-        contentDescription = "Session telemetry",
+        contentDescription = tr("Session telemetry"),
         look = look,
         width = 44.dp,
         height = 44.dp,
@@ -698,13 +699,13 @@ fun SessionLinksPopover(
                 .heightIn(max = maxCardHeight)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.lineStrong), t.css.shadowFloating)
                 .swallowTaps() // T14.2: pointer-only, so the menu items stay separate nodes
-                .semantics { paneTitle = "Session links" }
+                .semantics { paneTitle = tr("Session links") }
                 .testTag(ShellTags.LinksPopover)
                 .padding(1.dp) // the border
                 .verticalScroll(rememberScrollState())
                 .padding(t.css.spaceLg - 1.dp),
         ) {
-            Text("Session links", color = t.ink, style = cssText(type.ui, 0.8f, 700))
+            Text(tr("Session links"), color = t.ink, style = cssText(type.ui, 0.8f, 700))
             Spacer(Modifier.height(t.css.spaceSm))
             Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 // ta-28i: the working directory is a path: code (every control a token), LTR.
@@ -713,7 +714,7 @@ fun SessionLinksPopover(
                     leading = null,
                     trailing = if (copiedPath) TetherIcons.Check else TetherIcons.Copy,
                     trailingSize = 14.dp,
-                    description = if (copiedPath) "Copied working directory" else "Copy working directory",
+                    description = if (copiedPath) tr("Copied working directory") else tr("Copy working directory"),
                     onClick = actions.onCopyPath,
                     mono = true,
                     studioSize = true,
@@ -733,15 +734,15 @@ fun SessionLinksPopover(
                         LinkRow(
                             text = AnnotatedString(
                                 when {
-                                    copiedResumeCommand -> "Copied resume command"
-                                    expanded -> "Copy resume command"
-                                    else -> "Tap to copy resume command"
+                                    copiedResumeCommand -> tr("Copied resume command")
+                                    expanded -> tr("Copy resume command")
+                                    else -> tr("Tap to copy resume command")
                                 },
                             ),
                             leading = TetherIcons.Terminal,
                             trailing = if (copiedResumeCommand) TetherIcons.Check else TetherIcons.Copy,
                             trailingSize = 13.dp,
-                            description = if (copiedResumeCommand) "Copied resume command" else "Copy the command to resume this session in a terminal",
+                            description = if (copiedResumeCommand) tr("Copied resume command") else tr("Copy the command to resume this session in a terminal"),
                             onClick = actions.onCopyResumeCommand,
                             mono = true,
                             studioSize = false,
@@ -751,15 +752,15 @@ fun SessionLinksPopover(
                 LinkRow(
                     text = AnnotatedString(
                         when {
-                            copiedTetherId -> "Copied Tether id"
-                            expanded -> "Copy Tether id"
-                            else -> "Tap to copy Tether id"
+                            copiedTetherId -> tr("Copied Tether id")
+                            expanded -> tr("Copy Tether id")
+                            else -> tr("Tap to copy Tether id")
                         },
                     ),
                     leading = TetherIcons.Hash,
                     trailing = if (copiedTetherId) TetherIcons.Check else TetherIcons.Copy,
                     trailingSize = 13.dp,
-                    description = if (copiedTetherId) "Copied Tether id" else "Copy this session's Tether id",
+                    description = if (copiedTetherId) tr("Copied Tether id") else tr("Copy this session's Tether id"),
                     onClick = actions.onCopyTetherId,
                     mono = true,
                     studioSize = false,
@@ -776,9 +777,9 @@ fun SessionLinksPopover(
                         .cssSurface(RoundedCornerShape(t.radiusKey), if (pinned) t.violetWash else Color.Transparent)
                         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = actions.onTogglePinned)
                         .clearAndSetSemantics {
-                            contentDescription = if (pinned) "Unpin session" else "Pin session"
+                            contentDescription = if (pinned) tr("Unpin session") else tr("Pin session")
                             role = Role.Button
-                            stateDescription = if (pinned) "Pinned" else "Not pinned"
+                            stateDescription = if (pinned) "Pinned" else tr("Not pinned")
                         }
                         .testTag(ShellTags.PinKey),
                     verticalAlignment = Alignment.CenterVertically,
@@ -786,7 +787,7 @@ fun SessionLinksPopover(
                 ) {
                     val ink = if (pinned) t.violet else t.muted
                     Icon(TetherIcons.Pin, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-                    Text(if (pinned) "Unpin session" else "Pin session", color = ink, style = cssText(type.ui, 0.74f, 400))
+                    Text(if (pinned) tr("Unpin session") else tr("Pin session"), color = ink, style = cssText(type.ui, 0.74f, 400))
                 }
             }
             // ta-ajzc (workspace-header.tsx:182-201, globals.css:11114 .workspace-restart): Restart engine..., after Pin and
@@ -858,14 +859,14 @@ internal fun EndSessionMenuRow(enabled: Boolean, onEnd: () -> Unit) {
             .focusRing(focused, shape, t.violet)
             .cssSurface(shape, if (pressed && enabled) t.brickWash else Color.Transparent)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onEnd)
-            .semantics(mergeDescendants = true) { contentDescription = "End session" }
+            .semantics(mergeDescendants = true) { contentDescription = tr("End session") }
             .padding(horizontal = t.css.spaceSm)
             .testTag(ShellTags.EndSessionKey),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
         Icon(TetherIcons.CircleStop, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-        Text("End session", color = ink, style = cssText(type.ui, 0.82f, 650), maxLines = 1)
+        Text(tr("End session"), color = ink, style = cssText(type.ui, 0.82f, 650), maxLines = 1)
     }
 }
 
@@ -980,7 +981,7 @@ internal fun HandoverMenuRow(state: com.tether.app.client.Handover.MenuState, on
                 when {
                     stop != null -> com.tether.app.client.Handover.STOP_LABEL
                     stopping -> com.tether.app.client.Handover.STOPPING_LABEL
-                    else -> "Hand over to a new session"
+                    else -> tr("Hand over to a new session")
                 },
                 color = if (inert) t.muted else t.ink,
                 style = cssText(type.ui, 0.82f, 650),
@@ -1022,7 +1023,7 @@ internal fun HandoverMenuRow(state: com.tether.app.client.Handover.MenuState, on
  * before-run way ([SafeText.exact]: a lookalike space or a control character shows as a token).
  */
 internal fun resumeCommandTitle(command: String): String =
-    "Copies:\n${SafeText.exact(command)}\n\nEnd this session first — two live turns would share one transcript and working directory."
+    tr("Copies:\n{exact}\n\nEnd this session first — two live turns would share one transcript and working directory.", "exact" to SafeText.exact(command))
 
 /**
  * One copy control of the popover's meta strip (`.workspace-path` / `.workspace-tether-id`):

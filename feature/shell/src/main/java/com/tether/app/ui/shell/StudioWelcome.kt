@@ -50,6 +50,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.ProviderLogo
@@ -157,7 +158,7 @@ private fun DemoLink(url: String?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Explore the interactive demo", color = t.violet, maxLines = 1, style = cssText(type.ui, 0.78f, 650))
+        Text(tr("Explore the interactive demo"), color = t.violet, maxLines = 1, style = cssText(type.ui, 0.78f, 650))
         Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(15.dp))
     }
 }
@@ -187,7 +188,7 @@ private fun WelcomeCopy(expanded: Boolean) {
     val type = LocalTetherTypography.current
     val rem = if (expanded) 1f else 0.9f
     Text(
-        "Your projects, your agents, one place to make progress. Open a workspace and pick up where inspiration takes you.",
+        tr("Your projects, your agents, one place to make progress. Open a workspace and pick up where inspiration takes you."),
         color = t.muted,
         style = cssText(type.ui, rem, 400, lineHeight = 1.8f).copy(lineBreak = LineBreak.Paragraph),
         modifier = Modifier
@@ -336,7 +337,7 @@ private fun ProvidersFooter(providers: List<ProviderAvailability>) {
     FlowRow(
         Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Available agents" }
+            .semantics { contentDescription = tr("Available agents") }
             .testTag(StudioWelcomeTags.Providers),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -353,7 +354,7 @@ private fun ProvidersFooter(providers: List<ProviderAvailability>) {
                     .then(if (tile != null) Modifier.background(tile.background) else Modifier)
                     .clearAndSetSemantics {
                         contentDescription = label
-                        stateDescription = if (p.available) "Available" else "Not configured"
+                        stateDescription = if (p.available) "Available" else tr("Not configured")
                         testTag = StudioWelcomeTags.provider(index)
                     },
                 verticalAlignment = Alignment.CenterVertically,
