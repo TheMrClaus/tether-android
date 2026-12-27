@@ -2,6 +2,8 @@
 
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.windowWidthDp
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
@@ -104,7 +106,7 @@ import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
 
-internal const val LOGIN_STARTING = "Starting sign-in flow…"
+internal val LOGIN_STARTING: String get() = tr("Starting sign-in flow…")
 
 object ProviderCliTags {
     const val List = "providers-settings-list"
@@ -140,12 +142,61 @@ object ProviderCliTags {
 
 private fun formatRelativeAge(ts: Long, now: Long): String {
     val diffSec = ((now - ts) / 1000L).coerceAtLeast(0L)
-    if (diffSec < 60L) return "just now"
+    if (diffSec < 60L) return tr("just now")
     val mins = diffSec / 60L
-    if (mins < 60L) return "${mins}m ago"
+    if (mins < 60L) return tr("{mins}m ago", "mins" to mins)
     val hrs = mins / 60L
-    if (hrs < 24L) return "${hrs}h ago"
-    return "${hrs / 24L}d ago"
+    if (hrs < 24L) return tr("{hrs}h ago", "hrs" to hrs)
+    return tr("{days}d ago", "days" to (hrs / 24L))
+}
+
+internal fun providersIntro(lastRefreshAge: String?): String =
+    if (lastRefreshAge == null) {
+        tr("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours.")
+    } else {
+        tr("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "age" to lastRefreshAge)
+    }
+
+internal fun detectedCount(installed: Int, total: Int): String =
+    trn(installed, "{n} of {total} detected", "{n} of {total} detected", "total" to total)
+
+internal fun accountCount(n: Int): String = trn(n, "{n} account", "{n} accounts")
+
+/** The list row's model count: English reads "models" for one too (as before). */
+internal fun modelsSummary(n: Int): String = trn(n, "{n} models", "{n} models")
+
+internal fun modelCount(n: Int): String = trn(n, "{n} model", "{n} models")
+
+internal fun modelsAvailable(n: Int): String = trn(
+    n,
+    "{n} available · Refreshes automatically every 6 hours and after updates",
+    "{n} available · Refreshes automatically every 6 hours and after updates",
+)
+
+/** The accessible name of a row's Install / Update key. */
+internal fun quickActionName(installed: Boolean, running: Boolean, provider: String): String = when {
+    installed -> tr("Update {provider}", "provider" to provider)
+    running -> tr("Installing… {provider}", "provider" to provider)
+    else -> tr("Install {provider}", "provider" to provider)
+}
+
+/** The question before a removal or a sign-out, naming the account and its folder. */
+internal fun AnnotatedString.Builder.appendAccountQuestion(
+    remove: Boolean,
+    name: AnnotatedString.Builder.() -> Unit,
+    provider: AnnotatedString.Builder.() -> Unit,
+    folder: AnnotatedString.Builder.() -> Unit,
+) {
+    appendSlots(
+        if (remove) tr("Remove {name} ({provider}), folder {folder}? Its stored login is deleted.") else tr("Sign out of {name} ({provider}), folder {folder}?"),
+        "name" to name,
+        "provider" to provider,
+        "folder" to folder,
+    )
+}
+
+internal fun AnnotatedString.Builder.appendLinkHost(host: AnnotatedString.Builder.() -> Unit) {
+    appendSlots(tr("at {host}"), "host" to host)
 }
 
 /**
@@ -177,8 +228,8 @@ internal fun ProvidersSettingsSection(
     }
     if (controller == null) {
         SettingsSection(
-            title = "Providers",
-            caption = AnnotatedString("Sign in to a server to manage installed CLIs, updates, and provider accounts."),
+            title = tr("Providers"),
+            caption = AnnotatedString(tr("Sign in to a server to manage installed CLIs, updates, and provider accounts.")),
             narrow = narrow,
             last = true,
         ) {}
@@ -245,9 +296,8 @@ private fun ProvidersListView(
     ProvidersRoot(ProviderCliTags.List) {
         // `.topBar`: the line, then the keys and the search on one wrapping row. The bar above already says "Providers".
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val refreshHint = overview?.lastModelRefreshAt?.let { " · Last refresh ${formatRelativeAge(it, controller.now())}" }.orEmpty()
             Text(
-                "Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours$refreshHint.",
+                providersIntro(overview?.lastModelRefreshAt?.let { formatRelativeAge(it, controller.now()) }),
                 color = t.muted,
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.45f),
             )
@@ -262,7 +312,7 @@ private fun ProvidersListView(
                         onClick = { controller.updateAll() },
                         enabled = !controller.updatingAll && !anyRunning,
                         tone = KeyTone.Warn,
-                        label = "Update all ($updatableCount)",
+                        label = tr("Update all ({updatableCount})", "updatableCount" to updatableCount),
                         icon = TetherIcons.CircleArrowUp,
                         iconSize = 14.dp,
                         modifier = Modifier.testTag(ProviderCliTags.UpdateAll),
@@ -271,7 +321,7 @@ private fun ProvidersListView(
                 ProviderKey(
                     onClick = { controller.checkAll() },
                     enabled = !controller.checkingAll,
-                    label = if (controller.checkingAll) "Checking…" else "Check updates",
+                    label = if (controller.checkingAll) tr("Checking…") else tr("Check updates"),
                     icon = TetherIcons.RefreshCw,
                     spin = controller.checkingAll,
                     modifier = Modifier.testTag(ProviderCliTags.CheckAll),
@@ -279,7 +329,7 @@ private fun ProvidersListView(
                 ProviderKey(
                     onClick = { controller.refreshModels(null) },
                     enabled = !controller.refreshingModels,
-                    label = if (controller.refreshingModels) "Refreshing…" else "Refresh models",
+                    label = if (controller.refreshingModels) tr("Refreshing…") else tr("Refresh models"),
                     icon = TetherIcons.RefreshCw,
                     spin = controller.refreshingModels,
                     modifier = Modifier.testTag(ProviderCliTags.RefreshModels),
@@ -299,7 +349,7 @@ private fun ProvidersListView(
         controller.error?.let { ErrorNote(SafeText.line(it)) }
 
         if (controller.loading && overview == null) {
-            InfoNote("Detecting installed CLIs…")
+            InfoNote(tr("Detecting installed CLIs…"))
             return@ProvidersRoot
         }
 
@@ -307,7 +357,7 @@ private fun ProvidersListView(
             // Nothing was read: no "0 of 0 detected", only the error above and a way to ask again.
             ProviderKey(
                 onClick = { controller.load(false) },
-                label = "Retry",
+                label = tr("Retry"),
                 icon = TetherIcons.RefreshCw,
                 modifier = Modifier.testTag(ProviderCliTags.Retry),
             )
@@ -315,12 +365,12 @@ private fun ProvidersListView(
             return@ProvidersRoot
         }
 
-        CompactGroupSection(title = "Installed", trailing = "${installed.size} of ${providers.size} detected") {
+        CompactGroupSection(title = tr("Installed"), trailing = detectedCount(installed.size, providers.size)) {
             if (installed.isEmpty()) {
                 NoteRow {
                     InfoNote(
-                        if (needle.isNotEmpty()) "No installed providers match \"${query.trim()}\"."
-                        else "No provider CLIs detected yet. Install one below or click Check updates.",
+                        if (needle.isNotEmpty()) tr("No installed providers match \"{trim}\".", "trim" to query.trim())
+                        else tr("No provider CLIs detected yet. Install one below or click Check updates."),
                     )
                 }
             }
@@ -338,7 +388,7 @@ private fun ProvidersListView(
         }
 
         if (availableToInstall.isNotEmpty()) {
-            CompactGroupSection(title = "Available to install", trailing = "Click Install to set up on this host") {
+            CompactGroupSection(title = tr("Available to install"), trailing = tr("Click Install to set up on this host")) {
                 availableToInstall.forEachIndexed { idx, entry ->
                     ProviderCompactRow(
                         entry = entry,
@@ -368,10 +418,10 @@ internal fun needsSetup(entry: ProviderCliEntry): Boolean =
     entry.id == "gemini" && entry.statusLabel.isNotEmpty() && !entry.enabled && entry.detected.found && !entry.updatable
 
 private fun detectionSourceCopy(source: String): String = when (source) {
-    "host install" -> "Host install"
-    "user PATH" -> "Installed on PATH"
-    "bundled" -> "Bundled fallback"
-    else -> "Not installed"
+    "host install" -> tr("Host install")
+    "user PATH" -> tr("Installed on PATH")
+    "bundled" -> tr("Bundled fallback")
+    else -> tr("Not installed")
 }
 
 /** `@media (max-width: 47.9375rem)`: phones and split windows get 44dp keys and stacked rows. */
@@ -394,22 +444,22 @@ private fun ProvidersRoot(tag: String, content: @Composable ColumnScope.() -> Un
 
 @Composable
 private fun AdvancedLinks(onSelectUtility: (String) -> Unit) {
-    CompactGroupSection(title = "Advanced configuration") {
+    CompactGroupSection(title = tr("Advanced configuration")) {
         UtilityNavRow(
-            title = "Custom profiles & ACP agents",
-            subtitle = "Alternate homes, custom commands, environment overrides, and model pins",
+            title = tr("Custom profiles & ACP agents"),
+            subtitle = tr("Alternate homes, custom commands, environment overrides, and model pins"),
             onClick = { onSelectUtility(RuntimeDeskEntities.CustomProfiles) },
             showDivider = true,
         )
         UtilityNavRow(
-            title = "Host config",
-            subtitle = "Share existing CLI configuration from this host",
+            title = tr("Host config"),
+            subtitle = tr("Share existing CLI configuration from this host"),
             onClick = { onSelectUtility(RuntimeDeskEntities.HostConfig) },
             showDivider = true,
         )
         UtilityNavRow(
-            title = "Claude CLI version pinning",
-            subtitle = "Choose Auto, Bundled, or a specific installed Claude Code binary",
+            title = tr("Claude CLI version pinning"),
+            subtitle = tr("Choose Auto, Bundled, or a specific installed Claude Code binary"),
             onClick = { onSelectUtility(RuntimeDeskEntities.ClaudeCli) },
             showDivider = false,
         )
@@ -457,15 +507,13 @@ private fun ProviderCompactRow(
     val summary = remember(entry, enabled) {
         if (entry.installed) {
             buildList {
-                add(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed")
-                if (entry.accounts.isNotEmpty()) {
-                    add("${entry.accounts.size} ${if (entry.accounts.size == 1) "account" else "accounts"}")
-                }
-                if (entry.modelCount > 0) add("${entry.modelCount} models")
-                if (!enabled && entry.id != "gemini") add("Disabled")
+                add(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: tr("Installed"))
+                if (entry.accounts.isNotEmpty()) add(accountCount(entry.accounts.size))
+                if (entry.modelCount > 0) add(modelsSummary(entry.modelCount))
+                if (!enabled && entry.id != "gemini") add(tr("Disabled"))
             }.joinToString(" · ")
         } else {
-            "CLI (${entry.binaryName}) not detected on host"
+            tr("CLI ({binaryName}) not detected on host", "binaryName" to entry.binaryName)
         }
     }
 
@@ -502,7 +550,7 @@ private fun ProviderCompactRow(
         }
         if (showQuickAction) {
             val running = entry.installJob.running
-            val label = if (entry.installed) "Update" else if (running) "Installing…" else "Install"
+            val label = if (entry.installed) tr("Update") else if (running) tr("Installing…") else tr("Install")
             ProviderKey(
                 onClick = onQuickAction,
                 enabled = quickActionEnabled,
@@ -510,7 +558,7 @@ private fun ProviderCompactRow(
                 label = label,
                 icon = if (entry.installed) null else if (running) TetherIcons.Loader else TetherIcons.Download,
                 spin = running,
-                contentDescription = "$label ${SafeText.line(entry.label)}",
+                contentDescription = quickActionName(entry.installed, running, SafeText.line(entry.label)),
                 modifier = Modifier
                     .padding(end = 12.dp)
                     .testTag(if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id)),
@@ -565,20 +613,20 @@ private fun ProviderStatusBadge(entry: ProviderCliEntry, modifier: Modifier = Mo
     val m = modifier.testTag(ProviderCliTags.badge(entry.id))
     when {
         entry.installJob.running ->
-            ProviderBadge(if (entry.installJob.action == "update") "Updating…" else "Installing…", BadgeTone.Running, TetherIcons.Loader, spin = true, modifier = m)
-        entry.installJob.phase == "failed" -> ProviderBadge("Install failed", BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
+            ProviderBadge(if (entry.installJob.action == "update") tr("Updating…") else tr("Installing…"), BadgeTone.Running, TetherIcons.Loader, spin = true, modifier = m)
+        entry.installJob.phase == "failed" -> ProviderBadge(tr("Install failed"), BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
         // Gemini has no switch: it runs through a profile the operator adds. A newer version still shows first.
-        needsSetup(entry) -> ProviderBadge("Needs setup", BadgeTone.Warn, TetherIcons.TriangleAlert, modifier = m)
-        entry.updateStatus == "recently_updated" -> ProviderBadge("Recently updated", BadgeTone.OkStrong, TetherIcons.Sparkles, modifier = m)
+        needsSetup(entry) -> ProviderBadge(tr("Needs setup"), BadgeTone.Warn, TetherIcons.TriangleAlert, modifier = m)
+        entry.updateStatus == "recently_updated" -> ProviderBadge(tr("Recently updated"), BadgeTone.OkStrong, TetherIcons.Sparkles, modifier = m)
         entry.updateStatus == "update_available" -> ProviderBadge(
-            entry.latestVersion?.takeIf { it.isNotEmpty() }?.let { "Update v${SafeText.line(it)}" } ?: "Update available",
+            entry.latestVersion?.takeIf { it.isNotEmpty() }?.let { tr("Update v{line}", "line" to SafeText.line(it)) } ?: tr("Update available"),
             BadgeTone.Warn,
             TetherIcons.CircleArrowUp,
             modifier = m,
         )
-        entry.updateStatus == "up_to_date" -> ProviderBadge("Up to date", BadgeTone.Ok, TetherIcons.Check, modifier = m)
-        entry.updateStatus == "not_installed" -> ProviderBadge("Not installed", BadgeTone.Muted, TetherIcons.Download, modifier = m)
-        else -> ProviderBadge(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "Installed", BadgeTone.Ok, TetherIcons.CircleCheck, modifier = m)
+        entry.updateStatus == "up_to_date" -> ProviderBadge(tr("Up to date"), BadgeTone.Ok, TetherIcons.Check, modifier = m)
+        entry.updateStatus == "not_installed" -> ProviderBadge(tr("Not installed"), BadgeTone.Muted, TetherIcons.Download, modifier = m)
+        else -> ProviderBadge(entry.detected.version?.let { "v${SafeText.line(it)}" } ?: tr("Installed"), BadgeTone.Ok, TetherIcons.CircleCheck, modifier = m)
     }
 }
 
@@ -766,7 +814,7 @@ private fun ProviderDetailView(
                 horizontalArrangement = Arrangement.spacedBy(5.6.dp),
             ) {
                 Icon(TetherIcons.ArrowLeft, contentDescription = null, tint = t.ink, modifier = Modifier.size(15.dp))
-                Text("Providers", color = t.ink, style = settingsText(type.ui, 12.8f, 620))
+                Text(tr("Providers"), color = t.ink, style = settingsText(type.ui, 12.8f, 620))
             }
         }
 
@@ -779,7 +827,7 @@ private fun ProviderDetailView(
                         KeyRow {
                             ProviderStatusBadge(entry)
                             if (entry.modelCount > 0) {
-                                ProviderBadge("${entry.modelCount} ${if (entry.modelCount == 1) "model" else "models"}", BadgeTone.Muted)
+                                ProviderBadge(modelCount(entry.modelCount), BadgeTone.Muted)
                             }
                         }
                     }
@@ -802,7 +850,7 @@ private fun ProviderDetailView(
                             latestSettings,
                             (if (compact) Modifier.fillMaxWidth() else Modifier).testTag(ProviderCliTags.Enabled),
                             full = compact,
-                            bareLabel = if (on) "Enabled" else "Disabled",
+                            bareLabel = if (on) tr("Enabled") else tr("Disabled"),
                         )
                     }
                 },
@@ -810,26 +858,26 @@ private fun ProviderDetailView(
         }
 
         if (needsSetup(entry)) {
-            InfoNote("Tether runs Gemini through a profile: add or switch one on under Custom profiles (command gemini --acp, with a home folder).")
+            InfoNote(tr("Tether runs Gemini through a profile: add or switch one on under Custom profiles (command gemini --acp, with a home folder)."))
         }
-        if (blocked && entry.id != "gemini") InfoNote("Set a home directory first (Runtime & path settings).")
+        if (blocked && entry.id != "gemini") InfoNote(tr("Set a home directory first (Runtime & path settings)."))
         controller.error?.let { ErrorNote(SafeText.line(it)) }
 
         CompactGroupSection(
-            title = "CLI & updates",
-            trailing = entry.lastCheckedAt?.let { "Checked ${formatRelativeAge(it, controller.now())}" } ?: "Click Check to inspect latest version",
+            title = tr("CLI & updates"),
+            trailing = entry.lastCheckedAt?.let { tr("Checked {age}", "age" to formatRelativeAge(it, controller.now())) } ?: tr("Click Check to inspect latest version"),
         ) {
             KvRow(
                 copy = {
                     KvTitle(
-                        if (entry.installed) "${entry.binaryName} ${entry.detected.version?.let { "v${SafeText.line(it)}" } ?: "(installed)"}"
-                        else "${entry.binaryName} not found",
+                        if (entry.installed) entry.detected.version?.let { "${entry.binaryName} v${SafeText.line(it)}" } ?: tr("{binaryName} (installed)", "binaryName" to entry.binaryName)
+                        else tr("{binaryName} not found", "binaryName" to entry.binaryName),
                     )
                     KvSmall(
                         if (entry.installed) {
                             SafeText.line(listOfNotNull(detectionSourceCopy(entry.detected.source), entry.detected.binPath).joinToString(" · "))
                         } else {
-                            "Install $label directly on this host or run: ${SafeText.line(entry.installHint)}"
+                            tr("Install {label} directly on this host or run: {line}", "label" to label, "line" to SafeText.line(entry.installHint))
                         },
                     )
                 },
@@ -840,7 +888,7 @@ private fun ProviderDetailView(
                         onClick = { controller.installOrUpdate(entry.id, "install") },
                         enabled = canStart,
                         tone = KeyTone.Primary,
-                        label = if (running) "Installing…" else "Install $label",
+                        label = if (running) tr("Installing…") else tr("Install {label}", "label" to label),
                         icon = if (running) TetherIcons.Loader else TetherIcons.Download,
                         iconSize = 14.dp,
                         spin = running,
@@ -851,7 +899,7 @@ private fun ProviderDetailView(
                         onClick = { controller.installOrUpdate(entry.id, "update") },
                         enabled = canStart,
                         tone = KeyTone.Warn,
-                        label = if (running) "Updating…" else "Update to v${SafeText.line(entry.latestVersion.orEmpty())}",
+                        label = if (running) tr("Updating…") else tr("Update to v{line}", "line" to SafeText.line(entry.latestVersion.orEmpty())),
                         icon = if (running) TetherIcons.Loader else TetherIcons.CircleArrowUp,
                         iconSize = 14.dp,
                         spin = running,
@@ -862,7 +910,7 @@ private fun ProviderDetailView(
                 ProviderKey(
                     onClick = { controller.checkProvider(entry.id) },
                     enabled = !checking && !running,
-                    label = if (checking) "Checking…" else "Check",
+                    label = if (checking) tr("Checking…") else tr("Check"),
                     icon = TetherIcons.RefreshCw,
                     spin = checking,
                 )
@@ -871,17 +919,17 @@ private fun ProviderDetailView(
                 Hairline()
                 KvRow(
                     copy = {
-                        KvTitle("Models")
+                        KvTitle(tr("Models"))
                         KvSmall(
-                            if (entry.modelCount > 0) "${entry.modelCount} available · Refreshes automatically every 6 hours and after updates"
-                            else "Refreshes automatically every 6 hours and after updates",
+                            if (entry.modelCount > 0) modelsAvailable(entry.modelCount)
+                            else tr("Refreshes automatically every 6 hours and after updates"),
                         )
                     },
                 ) {
                     ProviderKey(
                         onClick = { controller.refreshModels(entry.id) },
                         enabled = !controller.refreshingModels,
-                        label = if (controller.refreshingModels) "Refreshing…" else "Refresh models",
+                        label = if (controller.refreshingModels) tr("Refreshing…") else tr("Refresh models"),
                         icon = TetherIcons.RefreshCw,
                         spin = controller.refreshingModels,
                     )
@@ -889,7 +937,7 @@ private fun ProviderDetailView(
             }
             entry.checkError?.let {
                 Hairline()
-                NoteRow { InfoNote("Version check note: ${SafeText.line(it)}") }
+                NoteRow { InfoNote(tr("Version check note: {note}", "note" to SafeText.line(it))) }
             }
             entry.installJob.reason?.let {
                 Hairline()
@@ -913,11 +961,11 @@ private fun ProviderDetailView(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHead("Accounts") {
+            SectionHead(tr("Accounts")) {
                 if (entry.id != "claude" || entry.supportsApiKey) {
                     ProviderKey(
                         onClick = { form.adding = !form.adding },
-                        label = if (entry.id == "claude") "Add API key account" else "Add account",
+                        label = if (entry.id == "claude") tr("Add API key account") else tr("Add account"),
                         icon = TetherIcons.UserPlus,
                         iconSize = 14.dp,
                         modifier = Modifier.testTag(ProviderCliTags.addAccount(entry.id)),
@@ -939,8 +987,8 @@ private fun ProviderDetailView(
                     if (entry.id != "claude" || !form.adding) {
                         NoteRow {
                             InfoNote(
-                                if (entry.id == "claude") "No Claude API-key accounts configured. Your OAuth accounts appear above."
-                                else "No accounts configured yet. Add an account to sign in or attach an API key.",
+                                if (entry.id == "claude") tr("No Claude API-key accounts configured. Your OAuth accounts appear above.")
+                                else tr("No accounts configured yet. Add an account to sign in or attach an API key."),
                             )
                         }
                     }
@@ -968,13 +1016,13 @@ private fun ProviderDetailView(
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
                         .clickable(role = Role.Button) { form.runtimeExpanded = !form.runtimeExpanded }
-                        .semantics { stateDescription = if (form.runtimeExpanded) "Expanded" else "Collapsed" }
+                        .semantics { stateDescription = if (form.runtimeExpanded) tr("Expanded") else tr("Collapsed") }
                         .testTag(ProviderCliTags.Runtime)
                         .padding(horizontal = 14.4.dp, vertical = 9.6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Runtime & path settings", color = t.white, style = settingsText(type.ui, 13.44f, 650), modifier = Modifier.weight(1f))
+                    Text(tr("Runtime & path settings"), color = t.white, style = settingsText(type.ui, 13.44f, 650), modifier = Modifier.weight(1f))
                     Icon(
                         if (form.runtimeExpanded) TetherIcons.ChevronDown else TetherIcons.ChevronRight,
                         contentDescription = null,
@@ -1002,16 +1050,16 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
         if (entry.id != "claude" && entry.supportsOAuth && entry.supportsApiKey) {
             val shape = RoundedCornerShape(8.dp)
             Row(Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).selectableGroup()) {
-                AuthTab("Sign in (${if (entry.oauthMode == "device") "Device code" else "OAuth"})", TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
-                AuthTab("API key", TetherIcons.KeyRound, apiKey) { form.authKind = "api-key" }
+                AuthTab(if (entry.oauthMode == "device") tr("Sign in (Device code)") else tr("Sign in (OAuth)"), TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
+                AuthTab(tr("API key"), TetherIcons.KeyRound, apiKey) { form.authKind = "api-key" }
             }
         }
         val fields = buildList<@Composable () -> Unit> {
-            add { ProviderInput("Account name", form.label, { form.label = it }, "e.g. Work ${SafeText.line(entry.label)}") }
+            add { ProviderInput(tr("Account name"), form.label, { form.label = it }, tr("e.g. Work {provider}", "provider" to SafeText.line(entry.label))) }
             if (entry.subProviders.isNotEmpty()) {
                 add {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FieldLabel("Integration")
+                        FieldLabel(tr("Integration"))
                         TetherSelect(
                             options = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) },
                             selectedValue = form.subProvider.ifBlank { entry.subProviders.first().id },
@@ -1020,14 +1068,14 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
                                 entry.subProviders.firstOrNull { it.id == option.value }?.apiKeyVar?.takeIf { it.isNotBlank() }?.let { form.apiKeyVar = it }
                             },
                             modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.Integration),
-                            contentDescription = "Integration",
+                            contentDescription = tr("Integration"),
                         )
                     }
                 }
             }
             if (apiKey) {
-                add { ProviderInput("Environment variable", form.apiKeyVar, { form.apiKeyVar = it.uppercase() }, entry.defaultApiKeyVar ?: "API_KEY") }
-                add { ProviderInput("API key", form.apiKey, { form.apiKey = it }, "Paste API key…", secret = true) }
+                add { ProviderInput(tr("Environment variable"), form.apiKeyVar, { form.apiKeyVar = it.uppercase() }, entry.defaultApiKeyVar ?: "API_KEY") }
+                add { ProviderInput(tr("API key"), form.apiKey, { form.apiKey = it }, tr("Paste API key…"), secret = true) }
             }
         }
         // `.formGrid`: as many 12rem columns as fit.
@@ -1060,11 +1108,11 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
                 },
                 enabled = !controller.accountBusy && form.label.isNotBlank() && (!apiKey || form.apiKey.isNotBlank()),
                 tone = KeyTone.Primary,
-                label = if (controller.accountBusy) "Saving…" else if (!apiKey) "Create & sign in" else "Save account",
+                label = if (controller.accountBusy) tr("Saving…") else if (!apiKey) tr("Create & sign in") else tr("Save account"),
                 icon = TetherIcons.Plus,
                 iconSize = 14.dp,
             )
-            ProviderKey(onClick = { form.adding = false }, label = "Cancel")
+            ProviderKey(onClick = { form.adding = false }, label = tr("Cancel"))
         }
     }
 }
@@ -1130,16 +1178,16 @@ private fun ProviderAccountItem(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 KvTitle(name)
-                if (account.imported) ProviderBadge("Host", BadgeTone.Muted) else if (apiKey) ProviderBadge("API key", BadgeTone.Muted)
-                if (liveLoggedIn == true) ProviderBadge("Connected", BadgeTone.Ok, TetherIcons.Check)
-                else if (liveLoggedIn == false) ProviderBadge("Signed out", BadgeTone.Muted)
+                if (account.imported) ProviderBadge(tr("Host"), BadgeTone.Muted) else if (apiKey) ProviderBadge(tr("API key"), BadgeTone.Muted)
+                if (liveLoggedIn == true) ProviderBadge(tr("Connected"), BadgeTone.Ok, TetherIcons.Check)
+                else if (liveLoggedIn == false) ProviderBadge(tr("Signed out"), BadgeTone.Muted)
             }
             KvSmall(
                 SafeText.line(
                     when {
-                        checking -> "Checking status…"
+                        checking -> tr("Checking status…")
                         !status?.detail.isNullOrBlank() -> status.detail.orEmpty()
-                        account.hasApiKey -> "${account.apiKeyEnvVar ?: "API key"} (${account.apiKeyHint ?: "••••"})"
+                        account.hasApiKey -> "${account.apiKeyEnvVar ?: tr("API key")} (${account.apiKeyHint ?: "••••"})"
                         !account.email.isNullOrBlank() -> account.email.orEmpty()
                         else -> account.configDir
                     },
@@ -1152,7 +1200,7 @@ private fun ProviderAccountItem(
                 onClick = { controller.startLogin(entry.id, account.id, account.subProvider ?: entry.subProviders.firstOrNull()?.id) },
                 enabled = entry.installed,
                 tone = KeyTone.Primary,
-                label = if (liveLoggedIn == true) "Re-sign in" else "Sign in",
+                label = if (liveLoggedIn == true) tr("Re-sign in") else tr("Sign in"),
                 icon = TetherIcons.LogIn,
             )
         }
@@ -1162,11 +1210,11 @@ private fun ProviderAccountItem(
                     form.editingKeyAccountId = if (form.editingKeyAccountId == account.id) null else account.id
                     form.editingKey = ""
                 },
-                label = "Update key",
+                label = tr("Update key"),
                 icon = TetherIcons.KeyRound,
             )
         }
-        ProviderKey(onClick = { controller.checkAccountStatus(entry.id, account.id) }, label = "Check", icon = TetherIcons.RefreshCw, spin = checking)
+        ProviderKey(onClick = { controller.checkAccountStatus(entry.id, account.id) }, label = tr("Check"), icon = TetherIcons.RefreshCw, spin = checking)
         if (signInSafe && liveLoggedIn == true && !apiKey) {
             ProviderKey(
                 onClick = {
@@ -1174,7 +1222,7 @@ private fun ProviderAccountItem(
                     form.signOutTarget = account.subProvider?.takeIf { sp -> entry.subProviders.any { it.id == sp } } ?: entry.subProviders.firstOrNull()?.id.orEmpty()
                     form.toggleConfirm(account.id, ProviderCliConfirm.Action.SignOut)
                 },
-                label = "Sign out",
+                label = tr("Sign out"),
                 icon = TetherIcons.LogOut,
                 modifier = Modifier.testTag(ProviderCliTags.signOut(account.id)),
             )
@@ -1186,7 +1234,7 @@ private fun ProviderAccountItem(
                 tone = KeyTone.Danger,
                 label = null,
                 icon = TetherIcons.Trash2,
-                contentDescription = "Remove $name",
+                contentDescription = tr("Remove {name}", "name" to name),
                 modifier = Modifier.testTag(ProviderCliTags.remove(account.id)),
             )
         }
@@ -1199,11 +1247,12 @@ private fun ProviderAccountItem(
         AccountBand {
             Text(
                 buildAnnotatedString {
-                    append(if (remove) "Remove " else "Sign out of ")
-                    withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(name) }
-                    append(" (${SafeText.line(entry.label)}), folder ")
-                    withStyle(SpanStyle(fontFamily = type.mono)) { append(SafeText.line(account.configDir).ifEmpty { "the host default" }) }
-                    append(if (remove) "? Its stored login is deleted." else "?")
+                    appendAccountQuestion(
+                        remove,
+                        name = { withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(name) } },
+                        provider = { append(SafeText.line(entry.label)) },
+                        folder = { withStyle(SpanStyle(fontFamily = type.mono)) { append(SafeText.line(account.configDir).ifEmpty { tr("the host default") }) } },
+                    )
                 },
                 color = t.ink,
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
@@ -1211,7 +1260,7 @@ private fun ProviderAccountItem(
             // Pi and OpenCode sign out of one named sign-in; the web asks which (PROV-125).
             if (!remove && entry.subProviders.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FieldLabel("Sign-in to remove")
+                    FieldLabel(tr("Sign-in to remove"))
                     val targets = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) }
                     val picked = targets.firstOrNull { it.value == form.signOutTarget }?.label
                     TetherSelect(
@@ -1220,7 +1269,7 @@ private fun ProviderAccountItem(
                         onSelect = { form.signOutTarget = it.value },
                         modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.signOutTarget(account.id)),
                         // The trigger's own value is not read out, so the picked sign-in rides in its name (as ClaudeAccountsSection's sync select).
-                        contentDescription = if (picked != null) "Sign-in to remove: $picked" else "Sign-in to remove",
+                        contentDescription = if (picked != null) tr("Sign-in to remove: {picked}", "picked" to picked) else tr("Sign-in to remove"),
                     )
                 }
             }
@@ -1233,11 +1282,11 @@ private fun ProviderAccountItem(
                     },
                     enabled = !remove || !busy,
                     tone = KeyTone.Danger,
-                    label = if (remove) "Confirm removal" else "Confirm sign out",
+                    label = if (remove) tr("Confirm removal") else tr("Confirm sign out"),
                     icon = if (remove) TetherIcons.Trash2 else TetherIcons.LogOut,
                     modifier = Modifier.testTag(if (remove) ProviderCliTags.ConfirmRemove else ProviderCliTags.ConfirmSignOut),
                 )
-                ProviderKey(onClick = { form.closeConfirm() }, label = "Cancel")
+                ProviderKey(onClick = { form.closeConfirm() }, label = tr("Cancel"))
             }
         }
     }
@@ -1262,7 +1311,7 @@ private fun ProviderAccountItem(
                     style = settingsText(type.mono, 11.52f, 400, lineHeight = 1.45f),
                     modifier = Modifier.testTag(ProviderCliTags.rowCommand(account.id)),
                 )
-                CopyKey("Copy command", command, onCopy)
+                CopyKey(tr("Copy command"), command, onCopy)
             }
         }
     }
@@ -1271,7 +1320,7 @@ private fun ProviderAccountItem(
         AccountBand {
             SubmitRow(
                 field = {
-                    ProviderInput("New API key for $name", form.editingKey, { form.editingKey = it }, "Enter new API key…", secret = true, showLabel = false)
+                    ProviderInput(tr("New API key for {name}", "name" to name), form.editingKey, { form.editingKey = it }, tr("Enter new API key…"), secret = true, showLabel = false)
                 },
             ) {
                 ProviderKey(
@@ -1283,14 +1332,14 @@ private fun ProviderAccountItem(
                     },
                     enabled = !busy && form.editingKey.isNotBlank(),
                     tone = KeyTone.Primary,
-                    label = "Save key",
+                    label = tr("Save key"),
                 )
                 ProviderKey(
                     onClick = {
                         form.editingKeyAccountId = null
                         form.editingKey = ""
                     },
-                    label = "Cancel",
+                    label = tr("Cancel"),
                 )
             }
         }
@@ -1330,26 +1379,25 @@ private fun LoginSteps(
                 ProviderKey(
                     onClick = { unopened = !opener.open(link) },
                     tone = KeyTone.Primary,
-                    label = "Open sign-in link",
+                    label = tr("Open sign-in link"),
                     icon = TetherIcons.ExternalLink,
                     modifier = Modifier.testTag(ProviderCliTags.OpenLink),
                 )
                 if (link.web) {
                     Text(
                         buildAnnotatedString {
-                            append("at ")
-                            withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(link.shownHost) }
+                            appendLinkHost { withStyle(SpanStyle(fontWeight = FontWeight(700))) { append(link.shownHost) } }
                         },
                         color = t.ink,
                         style = settingsText(type.ui, 12.48f, 400),
                         modifier = Modifier.testTag(ProviderCliTags.LinkHost),
                     )
                 }
-                CopyKey("Copy link", url, onCopy)
+                CopyKey(tr("Copy link"), url, onCopy)
             }
             ProviderKey(
                 onClick = { controller.cancelLogin(entry.id, account.id) },
-                label = "Cancel",
+                label = tr("Cancel"),
                 icon = TetherIcons.X,
                 modifier = Modifier.testTag(ProviderCliTags.CancelLogin),
             )
@@ -1365,7 +1413,7 @@ private fun LoginSteps(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
-            CopyKey("Copy code", code, onCopy)
+            CopyKey(tr("Copy code"), code, onCopy)
         }
     }
     login.detail?.let { InfoNote(SafeText.line(it)) }
@@ -1374,10 +1422,10 @@ private fun LoginSteps(
         SubmitRow(
             field = {
                 ProviderInput(
-                    "Authorization code",
+                    tr("Authorization code"),
                     code,
                     { form.codes[account.id] = it },
-                    "Paste authorization code…",
+                    tr("Paste authorization code…"),
                     autoCorrect = false,
                     showLabel = false,
                 )
@@ -1387,20 +1435,20 @@ private fun LoginSteps(
                 onClick = { controller.submitLoginCode(entry.id, account.id, code.trim()) },
                 enabled = code.isNotBlank(),
                 tone = KeyTone.Primary,
-                label = "Submit code",
+                label = tr("Submit code"),
             )
         }
     }
     if (login.status == "success") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(TetherIcons.Check, contentDescription = null, tint = t.css.run, modifier = Modifier.size(13.dp))
-            Text("Signed in successfully.", color = t.css.run, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
+            Text(tr("Signed in successfully."), color = t.css.run, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
         }
     }
     login.error?.let { ErrorNote(SafeText.line(it)) }
 }
 
-/** Says "Copied" for a moment, as the web's copy keys do. */
+/** Says tr("Copied") for a moment, as the web's copy keys do. */
 @Composable
 private fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
     var copied by remember(text) { mutableStateOf(false) }
@@ -1415,7 +1463,7 @@ private fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
             onCopy(text)
             copied = true
         },
-        label = if (copied) "Copied" else label,
+        label = if (copied) tr("Copied") else label,
         icon = TetherIcons.Copy,
     )
 }
@@ -1525,7 +1573,7 @@ private fun ProviderSearchField(value: String, onValueChange: (String) -> Unit, 
     ) {
         Icon(TetherIcons.Search, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text("Search providers", color = t.muted, style = settingsText(type.ui, 13.44f, 400), maxLines = 1)
+            if (value.isEmpty()) Text(tr("Search providers"), color = t.muted, style = settingsText(type.ui, 13.44f, 400), maxLines = 1)
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -1533,7 +1581,7 @@ private fun ProviderSearchField(value: String, onValueChange: (String) -> Unit, 
                 textStyle = settingsText(type.ui, 13.44f, 400).copy(color = t.ink),
                 cursorBrush = SolidColor(t.accent),
                 interactionSource = source,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search providers" },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Search providers") },
             )
         }
     }

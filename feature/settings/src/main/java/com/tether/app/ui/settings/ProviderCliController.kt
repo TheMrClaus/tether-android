@@ -14,6 +14,7 @@ import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
 import com.tether.app.client.ProviderCliSource
 import com.tether.app.client.SecurityResult
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -35,8 +36,8 @@ internal fun accountSignInSafe(imported: Boolean, serverProtocol: Int?): Boolean
     !imported || (serverProtocol != null && serverProtocol >= IMPORTED_SIGN_IN_PROTOCOL)
 
 private const val IMPORTED_SIGN_IN_PROTOCOL = 194
-private const val NO_ANSWER = "The server did not answer."
-internal const val LOGIN_GONE = "Sign-in is no longer running."
+private val NO_ANSWER: String get() = tr("The server did not answer.")
+internal val LOGIN_GONE: String get() = tr("Sign-in is no longer running.")
 
 internal fun loginActive(status: String?): Boolean =
     status == "pending-url" || status == "awaiting-code" || status == "awaiting-device"
@@ -197,7 +198,7 @@ class ProviderCliController(
             else -> {
                 if (isAbsent(res)) unsupported = true
                 val code = (res as? SecurityResult.Unavailable)?.code ?: (res as? SecurityResult.Refused)?.code
-                error = if (code != null) "Could not load providers ($code)." else errorText(res, "Could not load providers.")
+                error = if (code != null) tr("Could not load providers ({code}).", "code" to code) else errorText(res, tr("Could not load providers."))
             }
         }
         loading = false
@@ -217,7 +218,7 @@ class ProviderCliController(
                     ensureInstallPolling(res.value)
                     onHostChanged()
                 }
-                else -> error = errorText(res, "Version check failed.")
+                else -> error = errorText(res, tr("Version check failed."))
             }
             checkingAll = false
         }
@@ -238,7 +239,7 @@ class ProviderCliController(
                     ensureInstallPolling(res.value)
                     onHostChanged()
                 }
-                else -> error = errorText(res, "Could not check $provider.")
+                else -> error = errorText(res, tr("Could not check {provider}.", "provider" to provider))
             }
             checkingProvider = null
         }
@@ -258,7 +259,7 @@ class ProviderCliController(
                     reload()
                     onHostChanged()
                 }
-                else -> error = errorText(res, "Could not start installation.")
+                else -> error = errorText(res, tr("Could not start installation."))
             }
             installRequests[provider] = false
         }
@@ -275,7 +276,7 @@ class ProviderCliController(
                     ensureInstallPolling(res.value)
                     onHostChanged()
                 }
-                else -> error = errorText(res, "Could not start updates.")
+                else -> error = errorText(res, tr("Could not start updates."))
             }
             updatingAll = false
         }
@@ -288,7 +289,7 @@ class ProviderCliController(
             error = null
             when (val res = source.refreshModels(target, provider)) {
                 is SecurityResult.Ok -> overview = res.value
-                else -> error = errorText(res, "Could not refresh models.")
+                else -> error = errorText(res, tr("Could not refresh models."))
             }
             refreshingModels = false
         }
@@ -317,10 +318,10 @@ class ProviderCliController(
                             startLogin(provider, createdId, subProvider)
                         }
                     } else {
-                        accountError = res.value.message ?: "Could not add account."
+                        accountError = res.value.message ?: tr("Could not add account.")
                     }
                 }
-                else -> accountError = errorText(res, "Could not add account.")
+                else -> accountError = errorText(res, tr("Could not add account."))
             }
             accountBusy = false
         }
@@ -337,10 +338,10 @@ class ProviderCliController(
                         load(false)
                         onDone()
                     } else {
-                        accountError = res.value.message ?: "Could not update API key."
+                        accountError = res.value.message ?: tr("Could not update API key.")
                     }
                 }
-                else -> accountError = errorText(res, "Could not update API key.")
+                else -> accountError = errorText(res, tr("Could not update API key."))
             }
             accountBusy = false
         }
@@ -350,7 +351,7 @@ class ProviderCliController(
         val target = origin ?: return
         accountBusy = true
         scope.launch {
-            if (accountAction("$provider:$accountId", "Could not remove the account.") { source.removeAccount(target, provider, accountId) }) reload()
+            if (accountAction("$provider:$accountId", tr("Could not remove the account.")) { source.removeAccount(target, provider, accountId) }) reload()
             accountBusy = false
         }
     }
@@ -382,7 +383,7 @@ class ProviderCliController(
             checkingAccountStatus[key] = true
             when (val res = source.accountStatus(target, provider, accountId)) {
                 is SecurityResult.Ok -> accountStatuses[key] = res.value
-                else -> accountStatuses[key] = ProviderCliAccountStatus(false, false, null, null, null, errorText(res, "Check failed."))
+                else -> accountStatuses[key] = ProviderCliAccountStatus(false, false, null, null, null, errorText(res, tr("Check failed.")))
             }
             checkingAccountStatus[key] = false
         }
@@ -401,7 +402,7 @@ class ProviderCliController(
                 // A refused start leaves no session on the server: polling it would only answer "idle".
                 if (loginActive(logins[key]?.status)) startLoginPolling(provider, accountId)
             } else {
-                logins[key] = ProviderCliLoginState(false, "error", null, null, null, errorText(res, "Could not start sign-in."))
+                logins[key] = ProviderCliLoginState(false, "error", null, null, null, errorText(res, tr("Could not start sign-in.")))
             }
         }
     }
@@ -433,8 +434,8 @@ class ProviderCliController(
         scope.launch {
             val res = source.submitLoginCode(target, provider, accountId, code)
             val failure = when {
-                res !is SecurityResult.Ok -> errorText(res, "Could not submit code.")
-                !res.value.ok -> res.value.message ?: "Could not submit code."
+                res !is SecurityResult.Ok -> errorText(res, tr("Could not submit code."))
+                !res.value.ok -> res.value.message ?: tr("Could not submit code.")
                 else -> null
             }
             if (failure == null) {
@@ -456,7 +457,7 @@ class ProviderCliController(
     fun logoutAccount(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
         scope.launch {
-            if (!accountAction("$provider:$accountId", "Could not sign out.") { source.logoutAccount(target, provider, accountId, subProvider) }) return@launch
+            if (!accountAction("$provider:$accountId", tr("Could not sign out.")) { source.logoutAccount(target, provider, accountId, subProvider) }) return@launch
             load(false)
             checkAccountStatus(provider, accountId)
         }
@@ -518,8 +519,8 @@ class ProviderCliController(
     }
 
     private fun errorText(res: SecurityResult<*>, fallback: String): String = when (res) {
-        is SecurityResult.SignedOut -> "Signed out — sign in again to manage providers."
-        is SecurityResult.OwnerSignInNeeded -> "Owner sign-in is required to manage providers."
+        is SecurityResult.SignedOut -> tr("Signed out — sign in again to manage providers.")
+        is SecurityResult.OwnerSignInNeeded -> tr("Owner sign-in is required to manage providers.")
         is SecurityResult.Refused -> res.message.ifBlank { fallback }
         else -> fallback
     }
