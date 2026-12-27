@@ -133,8 +133,8 @@ fun pendingSendLabel(row: PendingSendRow): String {
         row.status == SendStatus.Waiting -> if (row.keptOnDevice) BUBBLE_WAITING_LABEL else BUBBLE_WAITING_NOT_KEPT_LABEL
         // ta-delivery A2: the photos are still uploading in the background; nothing has been sent yet.
         row.uploadPercent != null -> uploadingLabel(row)
-        summary.isNotEmpty() -> "Sending — $summary"
-        else -> "Sending…"
+        summary.isNotEmpty() -> tr("Sending — {summary}", "summary" to summary)
+        else -> tr("Sending…")
     }
 }
 
@@ -155,7 +155,7 @@ fun failedSendLabel(row: FailedSend): String {
     if (row.reason == FailedSendReason.PhotoLost) {
         val summary = attachmentSummary(row.attachmentCount, row.imageCount, row.bytes)
         return buildString {
-            append("Not sent — the upload failed. ").append(attachmentsGoneSentence(row.attachmentCount))
+            append(tr("Not sent — the upload failed. ")).append(attachmentsGoneSentence(row.attachmentCount))
             if (summary.isNotEmpty()) append(" · ").append(summary)
         }
     }
@@ -166,7 +166,7 @@ fun failedSendLabel(row: FailedSend): String {
         val gone = attachmentsGoneSentence(row.attachmentCount)
         return when (row.reason) {
             FailedSendReason.Upload -> buildString {
-                append("Not sent — the upload failed. ").append(gone)
+                append(tr("Not sent — the upload failed. ")).append(gone)
                 if (summary.isNotEmpty()) append(" · ").append(summary)
             }
             FailedSendReason.Link -> tr("Not sent — the link was down ({summary}). {gone}", "summary" to summary, "gone" to gone)
@@ -179,7 +179,7 @@ fun failedSendLabel(row: FailedSend): String {
         val reason = row.detail?.takeIf { it.isNotBlank() }
         val summary = attachmentSummary(row.attachmentCount, row.imageCount, row.bytes)
         return buildString {
-            append("Not sent — the upload failed.")
+            append(tr("Not sent — the upload failed."))
             if (reason != null) append(' ').append(reason)
             if (summary.isNotEmpty()) append(" · ").append(summary)
         }
