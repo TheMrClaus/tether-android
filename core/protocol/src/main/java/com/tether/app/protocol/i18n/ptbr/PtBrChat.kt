@@ -79,6 +79,7 @@ private fun PtTable.ptBrChat1() {
     text("Calling", "Chamando")
     text("Cancel scheduled resume", "Cancelar retomada agendada")
     text("Cancel takeover", "Desistir de assumir")
+    text("Changed", "Alterou")
     text("Changes", "Alterações")
     text("Changes apply only after an explicit action.", "As alterações só valem depois de uma ação explícita.")
     text("Changing", "Alterando")
@@ -408,10 +409,10 @@ private fun PtTable.ptBrChat1() {
     text("Search models…", "Buscar modelos…")
     text("Searched", "Buscou")
     text("Searched web", "Buscou na web")
-    text("Searching", "Buscando")
 }
 
 private fun PtTable.ptBrChat2() {
+    text("Searching", "Buscando")
     text("Searching web", "Buscando na web")
     text("Secondary limit", "Limite secundário")
     text("Select all that apply.", "Marque todas as que se aplicam.")

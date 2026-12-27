@@ -164,6 +164,7 @@ private fun PtTable.ptBrShell1() {
     text("Names", "Nomes")
     text("Navigation and tools", "Navegação e ferramentas")
     text("Needs authentication", "Exige autenticação")
+    text("New", "Nova")
     text("New session options", "Opções da nova sessão")
     text("No Chinese public-holiday calendar is on file for this year, so no holiday is exempted from peak in this reading.", "Não há calendário de feriados chineses cadastrado para este ano, então nesta leitura nenhum feriado fica fora do pico.")
     text("No branch to push", "Nenhuma branch para push")
@@ -408,10 +409,10 @@ private fun PtTable.ptBrShell1() {
     text("expires {time}", "expira em {time}")
     text("generic ACP v1 engine", "engine ACP v1 genérica")
     text("known models only", "só modelos conhecidos")
-    text("model not captured", "modelo não registrado")
 }
 
 private fun PtTable.ptBrShell2() {
+    text("model not captured", "modelo não registrado")
     text("next big idea.", "próxima grande ideia.")
     text("no", "não")
     text("no usage", "sem uso")

@@ -106,9 +106,9 @@ private val UNSTAGED_WORD by perLanguage { mapOf("M" to tr("Modified"), "D" to t
 /** The state as a word, never colour alone. */
 fun gitRowWord(section: GitSection, file: GitPanelFile): String = when (section) {
     GitSection.Conflicted -> tr("Conflicted")
-    GitSection.Untracked -> tr("New")
-    GitSection.Staged -> STAGED_WORD[file.x] ?: tr("Changed")
-    GitSection.Unstaged -> UNSTAGED_WORD[file.y] ?: tr("Changed")
+    GitSection.Untracked -> tr("New", ctx = "file")
+    GitSection.Staged -> STAGED_WORD[file.x] ?: tr("Changed", ctx = "file")
+    GitSection.Unstaged -> UNSTAGED_WORD[file.y] ?: tr("Changed", ctx = "file")
 }
 
 /** The one-line reason a file is taken whole (spec 5.2). */
