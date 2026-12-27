@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.Proposals
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -49,8 +50,8 @@ data class ProposalView(
 ) {
     /** components/proposal-card-model.ts proposalExpiredView: why a sibling closed it, or null for any other expiry. */
     val closedNote: String? get() = if (state != ProposalState.Expired) null else when (closedBy) {
-        "started" -> "Closed because you started another option."
-        "here" -> "Closed because you chose another option here."
+        "started" -> tr("Closed because you started another option.")
+        "here" -> tr("Closed because you chose another option here.")
         else -> null
     }
 
@@ -122,9 +123,9 @@ object ProposalCopy {
         if (suggestions["toolApproval"] != null) add(ProposalRow.Approvals)
     }
 
-    fun replacedLine(row: ProposalRow, suggested: String, using: String): String = "Suggested ${row.word} “$suggested” is not available here; using “$using”."
+    fun replacedLine(row: ProposalRow, suggested: String, using: String): String = tr("Suggested {word} “{suggested}” is not available here; using “{using}”.", "word" to row.word, "suggested" to suggested, "using" to using)
 
-    fun refusedRowLine(row: ProposalRow): String = "Not available for a new session. Choose another ${row.word}."
+    fun refusedRowLine(row: ProposalRow): String = tr("Not available for a new session. Choose another {word}.", "word" to row.word)
 
     /** The row a refusal's fault row names ("folder" | "harness" | "account"). */
     fun faultRow(name: String?): ProposalRow? = when (name) {
