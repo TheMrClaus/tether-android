@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 
 /**
  * W10d-A P1: the New Session launcher's account model, pure (no Compose, no clock: `nowMs` is injected).
@@ -182,10 +183,10 @@ object LauncherAccounts {
     /** launcher-parts-model.ts `agoText` :66-73. */
     fun agoText(nowMs: Long, atMs: Long): String {
         val minutes = maxOf(0L, (nowMs - atMs) / 60_000L)
-        if (minutes < 60) return if (minutes == 1L) tr("1 minute ago") else tr("{minutes} minutes ago", "minutes" to minutes)
+        if (minutes < 60) return trn(minutes.toInt(), "{n} minute ago", "{n} minutes ago")
         val hours = minutes / 60
-        if (hours < 48) return if (hours == 1L) tr("1 hour ago") else tr("{hours} hours ago", "hours" to hours)
-        return tr("{hours} days ago", "hours" to (hours / 24))
+        if (hours < 48) return trn(hours.toInt(), "{n} hour ago", "{n} hours ago")
+        return trn((hours / 24).toInt(), "{n} day ago", "{n} days ago")
     }
 
     /**
@@ -195,10 +196,16 @@ object LauncherAccounts {
     fun readoutText(kind: WindowKind, bar: UsageBarUi?, stale: Boolean, nowMs: Long, usageAtMs: Long?): ReadoutText {
         val short = if (kind == WindowKind.FiveHour) "5h" else tr("Weekly")
         val long = if (kind == WindowKind.FiveHour) tr("5-hour window") else tr("Weekly window")
-        val ago = if (stale && usageAtMs != null) tr(", reading from {agoText}", "agoText" to agoText(nowMs, usageAtMs)) else ""
-        if (bar == null) return ReadoutText(short, "—", "$long not reported$ago")
-        val toneWord = when (bar.tone) { UsageTone.Normal -> ""; UsageTone.Warn -> tr(", near limit"); UsageTone.Critical -> tr(", almost out") }
-        return ReadoutText(short, "${bar.percent}%", "$long ${bar.percent} percent used$toneWord$ago")
+        // Whole sentences per case; a stale reading adds its age around the sentence.
+        fun aged(sentence: String) =
+            if (stale && usageAtMs != null) tr("{sentence}, reading from {ago}", "sentence" to sentence, "ago" to agoText(nowMs, usageAtMs)) else sentence
+        if (bar == null) return ReadoutText(short, "—", aged(tr("{window} not reported", "window" to long)))
+        val used = when (bar.tone) {
+            UsageTone.Normal -> tr("{window} {percent} percent used", "window" to long, "percent" to bar.percent)
+            UsageTone.Warn -> tr("{window} {percent} percent used, near limit", "window" to long, "percent" to bar.percent)
+            UsageTone.Critical -> tr("{window} {percent} percent used, almost out", "window" to long, "percent" to bar.percent)
+        }
+        return ReadoutText(short, "${bar.percent}%", aged(used))
     }
 
     private fun spoken(five: UsageBarUi?, week: UsageBarUi?, stale: Boolean, nowMs: Long, usageAt: Long?): String =
