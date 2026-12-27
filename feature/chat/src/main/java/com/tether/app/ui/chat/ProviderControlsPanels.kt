@@ -72,10 +72,10 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
             PanelStatus(if (busy) tr("Loading bounded provider catalogs…") else tr("Send a message to open this Codex session, then reopen this panel."))
             return@Column
         }
-        PanelSection("Model, effort & mode", TetherIcons.Sparkles) {
-            PanelNote("These moved to the composer row under the message box, where they apply immediately — the same place Claude and opencode sessions set theirs.")
+        PanelSection(tr("Model, effort & mode"), TetherIcons.Sparkles) {
+            PanelNote(tr("These moved to the composer row under the message box, where they apply immediately — the same place Claude and opencode sessions set theirs."))
         }
-        PanelSection("Review & compaction", TetherIcons.GitPullRequest) {
+        PanelSection(tr("Review & compaction"), TetherIcons.GitPullRequest) {
             if (snapshot.reviewStatus != "ready" || snapshot.compactionStatus != "ready") {
                 PanelStatus(
                     if (snapshot.reviewStatus == "unsupported" && snapshot.compactionStatus == "unsupported") {
@@ -87,50 +87,50 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
             }
             ReviewForm(snapshot, enabled = !busy && !locked, onControl = onControl)
             ArmedPanelKey(
-                snapshot.revision, "compact", "Compact context", icon = TetherIcons.RotateCcw,
+                snapshot.revision, "compact", tr("Compact context"), icon = TetherIcons.RotateCcw,
                 enabled = !busy && !locked && snapshot.compactionStatus == "ready", tag = "codex-compact",
             ) { onControl(SessionControl.CodexCompaction(snapshot.revision)) }
         }
-        PanelSection("Skills", TetherIcons.PackageCheck) {
+        PanelSection(tr("Skills"), TetherIcons.PackageCheck) {
             if (snapshot.skills.ready && snapshot.skills.items.isNotEmpty()) {
                 snapshot.skills.items.forEach { skill ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ItemCopy(skill.name, skill.description, "${skill.scope} · ${if (skill.enabled) "Enabled" else "Disabled"}", Modifier.weight(1f))
+                        ItemCopy(skill.name, skill.description, "${skill.scope} · ${if (skill.enabled) tr("Enabled") else tr("Disabled")}", Modifier.weight(1f))
                         ArmedPanelKey(
-                            snapshot.revision, "skill:${skill.id}:${skill.enabled}", if (skill.enabled) "Disable" else "Enable",
+                            snapshot.revision, "skill:${skill.id}:${skill.enabled}", if (skill.enabled) tr("Disable") else tr("Enable"),
                             enabled = !busy && !locked, tag = "codex-skill-${skill.id}",
-                            contentDescription = "${if (skill.enabled) "Disable" else "Enable"} ${skill.name} skill",
+                            contentDescription = if (skill.enabled) tr("Disable {name} skill", "name" to skill.name) else tr("Enable {name} skill", "name" to skill.name),
                         ) { onControl(SessionControl.CodexSkill(skill.id, !skill.enabled, snapshot.revision)) }
                     }
                 }
             } else {
-                EmptyCatalog(snapshot.skills, "No skills reported.")
+                EmptyCatalog(snapshot.skills, tr("No skills reported."))
             }
         }
-        PanelSection("Hooks", TetherIcons.Braces) {
+        PanelSection(tr("Hooks"), TetherIcons.Braces) {
             if (snapshot.hooks.ready && snapshot.hooks.items.isNotEmpty()) {
                 snapshot.hooks.items.forEach { hook ->
-                    ItemCopy(hook.name, "${hook.event} · ${hook.handler}", "${if (hook.enabled) "Enabled" else "Disabled"} · ${hook.trust}${if (hook.managed) " · Managed" else ""}")
+                    ItemCopy(hook.name, "${hook.event} · ${hook.handler}", "${if (hook.enabled) tr("Enabled") else tr("Disabled")} · ${hook.trust}${if (hook.managed) tr(" · Managed") else ""}")
                 }
             } else {
-                EmptyCatalog(snapshot.hooks, "No hooks reported.")
+                EmptyCatalog(snapshot.hooks, tr("No hooks reported."))
             }
         }
-        PanelSection("Apps & plugins", TetherIcons.AppWindow) {
+        PanelSection(tr("Apps & plugins"), TetherIcons.AppWindow) {
             if (snapshot.apps.ready && snapshot.apps.items.isNotEmpty()) {
                 snapshot.apps.items.forEach { app ->
                     ItemCopy(
                         app.name,
                         app.description.ifEmpty { tr("No description provided") },
-                        "${if (app.enabled) "Enabled" else "Disabled"} · ${if (app.accessible) "Accessible" else "Access required"}" +
-                            if (app.plugins.isNotEmpty()) "\nPlugins · ${app.plugins.joinToString(", ")}" else "",
+                        "${if (app.enabled) tr("Enabled") else tr("Disabled")} · ${if (app.accessible) tr("Accessible") else tr("Access required")}" +
+                            if (app.plugins.isNotEmpty()) tr("\nPlugins · {plugins}", "plugins" to app.plugins.joinToString(", ")) else "",
                     )
                 }
             } else {
-                EmptyCatalog(snapshot.apps, "No apps or plugins reported.")
+                EmptyCatalog(snapshot.apps, tr("No apps or plugins reported."))
             }
         }
-        PanelSection("MCP health", TetherIcons.Box) {
+        PanelSection(tr("MCP health"), TetherIcons.Box) {
             if (snapshot.mcpServers.ready && snapshot.mcpServers.items.isNotEmpty()) {
                 snapshot.mcpServers.items.forEach { server ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,24 +139,24 @@ internal fun CodexControlsPanel(state: ProviderControlsState<CodexSnapshot>?, lo
                     }
                 }
             } else {
-                EmptyCatalog(snapshot.mcpServers, "No MCP servers reported.")
+                EmptyCatalog(snapshot.mcpServers, tr("No MCP servers reported."))
             }
         }
-        PanelSection("Rate limits", TetherIcons.Gauge) {
+        PanelSection(tr("Rate limits"), TetherIcons.Gauge) {
             if (snapshot.rateLimits.ready && snapshot.rateLimits.items.isNotEmpty()) {
                 snapshot.rateLimits.items.forEach { limit ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(limit.name, style = body(13.sp, 600), color = LocalTetherTokens.current.white, modifier = Modifier.weight(1f))
                         StatusWord(limit.statusLabel, problem = limit.status == "limited")
                     }
-                    limit.primary?.let { RateWindow(limit.name, "Primary limit", it) }
-                    limit.secondary?.let { RateWindow(limit.name, "Secondary limit", it) }
+                    limit.primary?.let { RateWindow(limit.name, tr("Primary limit"), it) }
+                    limit.secondary?.let { RateWindow(limit.name, tr("Secondary limit"), it) }
                     if (limit.hasCredits != null || limit.unlimitedCredits != null) {
-                        PanelNote("Credits · ${if (limit.unlimitedCredits == true) "Unlimited" else if (limit.hasCredits == true) "Available" else "Unavailable"}")
+                        PanelNote(tr("Credits · {credits}", "credits" to if (limit.unlimitedCredits == true) tr("Unlimited") else if (limit.hasCredits == true) tr("Available") else tr("Unavailable")))
                     }
                 }
             } else {
-                EmptyCatalog(snapshot.rateLimits, "No rate-limit data reported.")
+                EmptyCatalog(snapshot.rateLimits, tr("No rate-limit data reported."))
             }
         }
         Feedback(if (busy) tr("Applying operator action…") else state.message)
@@ -176,13 +176,13 @@ private fun ReviewForm(snapshot: CodexSnapshot, enabled: Boolean, onControl: (Se
         else -> ReviewTarget.UncommittedChanges
     }
     val ready = snapshot.reviewStatus == "ready" && SessionControlsGuard.validReviewTarget(target)
-    FieldLabel("Review target")
+    FieldLabel(tr("Review target"))
     TetherSelect(
         options = listOf(
-            TetherSelectOption("uncommittedChanges", "Uncommitted changes"),
-            TetherSelectOption("baseBranch", "Base branch"),
-            TetherSelectOption("commit", "Commit"),
-            TetherSelectOption("custom", "Custom instructions"),
+            TetherSelectOption("uncommittedChanges", tr("Uncommitted changes")),
+            TetherSelectOption("baseBranch", tr("Base branch")),
+            TetherSelectOption("commit", tr("Commit")),
+            TetherSelectOption("custom", tr("Custom instructions")),
         ),
         selectedValue = kind,
         onSelect = { kind = it.value; value = "" },
@@ -191,7 +191,7 @@ private fun ReviewForm(snapshot: CodexSnapshot, enabled: Boolean, onControl: (Se
         contentDescription = tr("Review target"),
     )
     if (kind != "uncommittedChanges") {
-        FieldLabel(when (kind) { "baseBranch" -> "Branch"; "commit" -> tr("Commit SHA"); else -> "Instructions" })
+        FieldLabel(when (kind) { "baseBranch" -> tr("Branch"); "commit" -> tr("Commit SHA"); else -> tr("Instructions") })
         val max = if (kind == "custom") 4096 else 200
         TetherInputWell(
             value = value,
@@ -201,16 +201,16 @@ private fun ReviewForm(snapshot: CodexSnapshot, enabled: Boolean, onControl: (Se
             modifier = Modifier.fillMaxWidth().testTag("codex-review-value"),
         )
     }
-    FieldLabel("Review delivery")
+    FieldLabel(tr("Review delivery"))
     TetherSelect(
-        options = listOf(TetherSelectOption("inline", "Current thread"), TetherSelectOption("detached", "Detached thread")),
+        options = listOf(TetherSelectOption("inline", tr("Current thread")), TetherSelectOption("detached", tr("Detached thread"))),
         selectedValue = delivery,
         onSelect = { delivery = it.value },
         style = SelectTriggerStyle.Field,
         enabled = enabled,
         contentDescription = tr("Review delivery"),
     )
-    ArmedPanelKey(snapshot.revision, "review", "Start review", enabled = enabled && ready, tag = "codex-start-review") {
+    ArmedPanelKey(snapshot.revision, "review", tr("Start review"), enabled = enabled && ready, tag = "codex-start-review") {
         if (ready) onControl(SessionControl.CodexReview(target, delivery, snapshot.revision))
     }
 }
@@ -243,13 +243,13 @@ internal fun OpencodeControlsPanel(
         var modelDraft by rememberSaveable(seed) { mutableStateOf(selectedModel) }
         var variantDraft by rememberSaveable(seed) { mutableStateOf(selectedVariant) }
         var modeDraft by rememberSaveable(seed) { mutableStateOf(selectedMode) }
-        PanelSection("Model & reasoning effort", TetherIcons.Sparkles) {
+        PanelSection(tr("Model & reasoning effort"), TetherIcons.Sparkles) {
             if (!snapshot.models.ready) {
-                OpencodeEmpty(snapshot.models, "No models reported.")
+                OpencodeEmpty(snapshot.models, tr("No models reported."))
             } else {
                 val active = snapshot.models.items.firstOrNull { it.value == modelDraft }
                 val variants = active?.variants.orEmpty()
-                FieldLabel("Model")
+                FieldLabel(tr("Model"))
                 TetherSelect(
                     options = snapshot.models.items.map { TetherSelectOption(it.value, it.displayName.ifEmpty { it.value }, tag = it.providerLabel) },
                     selectedValue = modelDraft,
@@ -258,12 +258,12 @@ internal fun OpencodeControlsPanel(
                     enabled = !busy && !locked,
                     contentDescription = tr("opencode model"),
                 )
-                FieldLabel("Reasoning effort (--variant)")
+                FieldLabel(tr("Reasoning effort (--variant)"))
                 TetherSelect(
                     options = if (variants.isNotEmpty()) {
-                        listOf(TetherSelectOption("", "Provider default")) + variants.map { TetherSelectOption(it.value, it.label.ifEmpty { it.value }) }
+                        listOf(TetherSelectOption("", tr("Provider default"))) + variants.map { TetherSelectOption(it.value, it.label.ifEmpty { it.value }) }
                     } else {
-                        listOf(TetherSelectOption("", "Not offered by this model"))
+                        listOf(TetherSelectOption("", tr("Not offered by this model")))
                     },
                     selectedValue = if (variants.isNotEmpty()) variantDraft else "",
                     onSelect = { variantDraft = it.value },
@@ -271,16 +271,16 @@ internal fun OpencodeControlsPanel(
                     enabled = !busy && !locked && variants.isNotEmpty(),
                     contentDescription = tr("opencode reasoning-effort variant"),
                 )
-                ArmedPanelKey(snapshot.revision, "apply-model", "Apply model settings", enabled = !busy && !locked && modelDraft.isNotEmpty(), tag = "opencode-apply-model") {
+                ArmedPanelKey(snapshot.revision, "apply-model", tr("Apply model settings"), enabled = !busy && !locked && modelDraft.isNotEmpty(), tag = "opencode-apply-model") {
                     onControl(SessionControl.OpencodeModelSelection(modelDraft, if (variants.isNotEmpty() && variantDraft.isNotEmpty()) variantDraft else null, snapshot.revision))
                 }
             }
         }
-        PanelSection("Agent / mode", TetherIcons.Bot) {
+        PanelSection(tr("Agent / mode"), TetherIcons.Bot) {
             if (!snapshot.modes.ready) {
-                OpencodeEmpty(snapshot.modes, "No agents reported.")
+                OpencodeEmpty(snapshot.modes, tr("No agents reported."))
             } else {
-                FieldLabel("Agent (--agent)")
+                FieldLabel(tr("Agent (--agent)"))
                 TetherSelect(
                     options = snapshot.modes.items.map {
                         TetherSelectOption(
@@ -296,7 +296,7 @@ internal fun OpencodeControlsPanel(
                     enabled = !busy && !locked,
                     contentDescription = tr("opencode agent/mode"),
                 )
-                ArmedPanelKey(snapshot.revision, "apply-mode", "Apply agent / mode", enabled = !busy && !locked && modeDraft.isNotEmpty(), tag = "opencode-apply-mode") {
+                ArmedPanelKey(snapshot.revision, "apply-mode", tr("Apply agent / mode"), enabled = !busy && !locked && modeDraft.isNotEmpty(), tag = "opencode-apply-mode") {
                     // opencode-serve-controls.tsx:132-139: any agent, a danger one too, applies on the tap.
                     onControl(SessionControl.OpencodeMode(modeDraft, snapshot.revision))
                 }
@@ -411,9 +411,9 @@ private fun RateWindow(limitName: String, label: String, window: CodexRateWindow
         ) {
             Box(Modifier.fillMaxWidth((used / 100.0).toFloat().coerceIn(0f, 1f)).height(6.dp).background(tone))
         }
-        Text("$shown% used", style = body(12.sp, 650), color = t.ink)
+        Text(tr("{shown}% used", "shown" to shown), style = body(12.sp, 650), color = t.ink)
         Text(
-            (if (reset != null) "Resets $reset" else tr("Reset time unavailable")) + (window.windowDurationMins?.let { tr(" · {value} minute window", "value" to it) } ?: ""),
+            (if (reset != null) tr("Resets {reset}", "reset" to reset) else tr("Reset time unavailable")) + (window.windowDurationMins?.let { tr(" · {value} minute window", "value" to it) } ?: ""),
             style = body(11.sp, 400),
             color = t.faint,
         )
