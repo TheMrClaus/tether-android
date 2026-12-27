@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.flow.takeWhile
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -108,6 +109,13 @@ internal fun ServerUpdateSection(narrow: Boolean) {
 /** How long a reveal stays pending for the tab's content to settle. */
 private const val REVEAL_MS = 2_500L
 
+/** The Settings row's own sentences for a run. */
+internal object ServerUpdateRowCopy {
+    fun updating(version: String?): String = if (version != null) tr("Updating to {version}", "version" to version) else tr("Updating")
+
+    fun took(seconds: Long): String = tr("Took {time}.", "time" to "${seconds / 60}:${"%02d".format(seconds % 60)}")
+}
+
 /** The rows for [state]: the goldens and behaviour tests draw this directly. */
 @Composable
 internal fun ServerUpdateRows(
@@ -180,11 +188,11 @@ internal fun ServerUpdateRows(
             return@SettingsSection
         }
         if (state.signedOut) {
-            statusRow("Signed out", ServerUpdateCopy.SIGNED_OUT, null, null)
+            statusRow(tr("Signed out"), ServerUpdateCopy.SIGNED_OUT, null, null)
             return@SettingsSection
         }
         if (doc == null) {
-            statusRow(if (state.readFailed) "Server update" else "Checking", if (state.readFailed) ServerUpdateCopy.UNREACHABLE else ServerUpdateCopy.CHECKING, null, if (state.readFailed) checkKey else null)
+            statusRow(if (state.readFailed) tr("Server update") else tr("Checking"), if (state.readFailed) ServerUpdateCopy.UNREACHABLE else ServerUpdateCopy.CHECKING, null, if (state.readFailed) checkKey else null)
             return@SettingsSection
         }
         when (view) {
@@ -198,8 +206,8 @@ internal fun ServerUpdateRows(
                     text = { m ->
                         Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SettingsRowText(
-                                "Updating${view.version?.let { " to $it" }.orEmpty()}",
-                                AnnotatedString("$head · Step ${view.index + 1} of ${view.count}"),
+                                ServerUpdateRowCopy.updating(view.version),
+                                AnnotatedString(tr("{head} · Step {step} of {count}", "head" to head, "step" to view.index + 1, "count" to view.count)),
                                 Modifier.testTag(ServerUpdateTags.Status).semantics { liveRegion = LiveRegionMode.Polite },
                             )
                             UpdateSteps(view.index, view.count, Modifier.testTag(ServerUpdateTags.Progress))
@@ -208,13 +216,13 @@ internal fun ServerUpdateRows(
                         }
                     },
                     control = { m ->
-                        TetherKey(onClick = {}, enabled = false, classes = KeyClasses.ButtonSecondary, label = "Updating…", leading = { Spinner(14.dp, LocalTetherTokens.current.muted) }, modifier = m)
+                        TetherKey(onClick = {}, enabled = false, classes = KeyClasses.ButtonSecondary, label = tr("Updating…"), leading = { Spinner(14.dp, LocalTetherTokens.current.muted) }, modifier = m)
                     },
                 )
             }
             is UpdateView.Done -> statusRow(
                 ServerUpdateCopy.updated(view.version),
-                ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version) + (view.tookSec?.let { " Took ${it / 60}:${"%02d".format(it % 60)}." } ?: ""),
+                ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version) + (view.tookSec?.let { " " + ServerUpdateRowCopy.took(it) } ?: ""),
                 TetherIcons.Check to LocalTetherTokens.current.running,
             ) { m ->
                 TetherKey(onClick = onFinish, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = m.testTag(ServerUpdateTags.Dismiss))
@@ -252,7 +260,7 @@ internal fun ServerUpdateRows(
             SettingsRow(
                 kind = RowKind.Server,
                 narrow = narrow,
-                text = { m -> SettingsRowText("Not started", AnnotatedString(note), m.testTag(ServerUpdateTags.Note).semantics { liveRegion = LiveRegionMode.Polite }) },
+                text = { m -> SettingsRowText(tr("Not started"), AnnotatedString(note), m.testTag(ServerUpdateTags.Note).semantics { liveRegion = LiveRegionMode.Polite }) },
             )
         }
         // The release notes come last: they can be longer than a phone's screen, and nothing to press or to read first may sit under them.
@@ -261,7 +269,7 @@ internal fun ServerUpdateRows(
             SettingsRow(
                 kind = RowKind.Server,
                 narrow = narrow,
-                text = { m -> SettingsRowText("What's changed", AnnotatedString(doc.notes.joinToString("\n") { "• $it" }), m.testTag(ServerUpdateTags.Notes)) },
+                text = { m -> SettingsRowText(tr("What's changed"), AnnotatedString(doc.notes.joinToString("\n") { "• $it" }), m.testTag(ServerUpdateTags.Notes)) },
             )
         }
     }
@@ -271,7 +279,7 @@ internal fun ServerUpdateRows(
 @Composable
 private fun UpdateSteps(index: Int, count: Int, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
-    val label = "Step ${index + 1} of $count: ${UpdatePhases.label(index)}"
+    val label = tr("Step {index} of {count}: {label}", "index" to (index + 1), "count" to count, "label" to UpdatePhases.label(index))
     Row(
         modifier.fillMaxWidth().semantics {
             progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..count.toFloat(), count)

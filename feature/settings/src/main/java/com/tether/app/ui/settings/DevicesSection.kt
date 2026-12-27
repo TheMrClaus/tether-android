@@ -50,6 +50,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.client.PairedDevice
 import com.tether.app.client.Passkey
 import com.tether.app.client.SecuritySession
@@ -280,7 +281,7 @@ private fun PasskeyRow(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val label = DevicesRules.label(passkey.label, "Passkey")
+    val label = DevicesRules.label(passkey.label, tr("Passkey"))
     SettingsRow(
         kind = RowKind.Device,
         narrow = narrow,
@@ -696,7 +697,7 @@ private fun PairActions(modifier: Modifier, fill: Boolean, content: @Composable 
 private fun DeviceRow(device: PairedDevice, self: Boolean, now: Long, narrow: Boolean, busy: Boolean, onRevoke: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val label = DevicesRules.label(device.label, "Paired device")
+    val label = DevicesRules.label(device.label, tr("Paired device"))
     SettingsRow(
         kind = RowKind.Device,
         narrow = narrow,
@@ -956,15 +957,15 @@ private fun Tag(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun DevicesConfirmDialog(confirm: DevicesConfirm, onCancel: () -> Unit, onConfirm: () -> Unit) {
     val (title, body, action) = when (confirm) {
-        is DevicesConfirm.Revoke -> Triple(DevicesCopy.REVOKE_TITLE, DevicesRules.revokeBody(DevicesRules.label(confirm.device.label, "Paired device")), DevicesCopy.REVOKE_CONFIRM)
-        is DevicesConfirm.RemovePasskey -> Triple(DevicesCopy.REMOVE_PASSKEY_TITLE, listOf(DevicesCopy.removePasskeyBody(DevicesRules.label(confirm.passkey.label, "Passkey"))), DevicesCopy.REMOVE_PASSKEY_CONFIRM)
+        is DevicesConfirm.Revoke -> Triple(DevicesCopy.REVOKE_TITLE, DevicesRules.revokeBody(DevicesRules.label(confirm.device.label, tr("Paired device"))), DevicesCopy.REVOKE_CONFIRM)
+        is DevicesConfirm.RemovePasskey -> Triple(DevicesCopy.REMOVE_PASSKEY_TITLE, listOf(DevicesCopy.removePasskeyBody(DevicesRules.label(confirm.passkey.label, tr("Passkey")))), DevicesCopy.REMOVE_PASSKEY_CONFIRM)
         DevicesConfirm.SignOutOthers -> Triple(DevicesCopy.SIGN_OUT_OTHERS_TITLE, listOf(DevicesCopy.SIGN_OUT_OTHERS_BODY), DevicesCopy.SIGN_OUT_OTHERS)
     }
     TetherDialog(
         onDismiss = onCancel,
         title = title,
         footer = {
-            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = "Cancel", modifier = Modifier.testTag(DevicesTags.ConfirmCancel))
+            TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"), modifier = Modifier.testTag(DevicesTags.ConfirmCancel))
             TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonDanger, label = action, modifier = Modifier.testTag(DevicesTags.ConfirmGo))
         },
     ) {

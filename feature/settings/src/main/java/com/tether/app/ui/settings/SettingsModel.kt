@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.prefs.LoginVariant
 import com.tether.app.ui.prefs.TetherPreferences
 
@@ -9,35 +11,51 @@ import com.tether.app.ui.prefs.TetherPreferences
  * Engines (ta-9q2, ta-dh1, ta-q6p), Metadata and Advanced (ta-t7l); T10.3 fills Nodes and T10.4
  * the Devices slots, without touching the dialog's shell.
  */
-enum class SettingsTab(val id: String, val label: String) {
-    General("general", "General"),
-    Appearance("appearance", "Appearance"),
-    Devices("devices", "Devices"),
-    Nodes("nodes", "Nodes"),
-    Engines("engines", "Engines"),
-    Metadata("metadata", "Metadata"),
-    Advanced("advanced", "Advanced"),
+enum class SettingsTab(val id: String) {
+    General("general"),
+    Appearance("appearance"),
+    Devices("devices"),
+    Nodes("nodes"),
+    Engines("engines"),
+    Metadata("metadata"),
+    Advanced("advanced");
+
+    val label: String get() = when (this) {
+        General -> tr("General")
+        Appearance -> tr("Appearance")
+        Devices -> tr("Devices")
+        Nodes -> tr("Nodes")
+        Engines -> tr("Engines")
+        Metadata -> tr("Metadata")
+        Advanced -> tr("Advanced")
+    }
 }
 
 /**
  * General's three switches (settings-dialog.tsx:2008-2012): title, caption and tip, the web's words.
  */
-enum class GeneralToggle(val title: String, val caption: String, val tip: String) {
-    ShowEndedSessions(
-        "Ended sessions",
-        "Keep completed sessions in the sidebar",
-        "When on, finished sessions stay in the sidebar for review. Turn off to keep the list focused on active work.",
-    ),
-    ConfirmBeforeEnd(
-        "Confirm before ending",
-        "Protect running work from accidental taps",
-        "Shows a confirmation prompt when you end a session, preventing accidental loss of running work.",
-    ),
-    ShowThinking(
-        "Show agent thinking",
-        "Reveal the model's extended-thinking blocks (collapsed by default)",
-        "Reveals the model's chain-of-thought blocks in the conversation. Collapsed by default to reduce visual noise.",
-    ),
+enum class GeneralToggle {
+    ShowEndedSessions,
+    ConfirmBeforeEnd,
+    ShowThinking;
+
+    val title: String get() = when (this) {
+        ShowEndedSessions -> tr("Ended sessions")
+        ConfirmBeforeEnd -> tr("Confirm before ending")
+        ShowThinking -> tr("Show agent thinking")
+    }
+
+    val caption: String get() = when (this) {
+        ShowEndedSessions -> tr("Keep completed sessions in the sidebar")
+        ConfirmBeforeEnd -> tr("Protect running work from accidental taps")
+        ShowThinking -> tr("Reveal the model's extended-thinking blocks (collapsed by default)")
+    }
+
+    val tip: String get() = when (this) {
+        ShowEndedSessions -> tr("When on, finished sessions stay in the sidebar for review. Turn off to keep the list focused on active work.")
+        ConfirmBeforeEnd -> tr("Shows a confirmation prompt when you end a session, preventing accidental loss of running work.")
+        ShowThinking -> tr("Reveals the model's chain-of-thought blocks in the conversation. Collapsed by default to reduce visual noise.")
+    }
 }
 
 /**
@@ -90,7 +108,7 @@ data class GeneralDraft(
         )
 
         /** settings-dialog.tsx:2005: the row's caption when no default workspace is kept. */
-        const val WORKSPACE_ROOT = "Workspace root"
+        val WORKSPACE_ROOT: String get() = tr("Workspace root")
     }
 }
 
@@ -99,8 +117,10 @@ data class AppearanceChoice<T>(val value: T, val label: String, val hint: String
 
 object AppearanceChoices {
     /** hooks/use-preferences.ts:51-54 `LOGIN_VARIANTS`, the web's labels and hints. */
-    val loginVariants: List<AppearanceChoice<LoginVariant>> = listOf(
-        AppearanceChoice(LoginVariant.Default, "Vector sign-in", "Studio's welcome sign-in. Default."),
-        AppearanceChoice(LoginVariant.Retro, "Retro terminal", "Full-screen terminal layout with a real login: prompt."),
-    )
+    val loginVariants: List<AppearanceChoice<LoginVariant>> by perLanguage {
+        listOf(
+            AppearanceChoice(LoginVariant.Default, tr("Vector sign-in"), tr("Studio's welcome sign-in. Default.")),
+            AppearanceChoice(LoginVariant.Retro, tr("Retro terminal"), tr("Full-screen terminal layout with a real login: prompt.")),
+        )
+    }
 }

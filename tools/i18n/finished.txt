@@ -9,3 +9,4 @@ feature/sidebar
 core/net
 feature/auth
 feature/setup
+feature/settings

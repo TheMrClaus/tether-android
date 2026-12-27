@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
 import com.tether.app.client.PairingCode
+import com.tether.app.protocol.i18n.tr
 
 /**
  * T10.4: where "Copy code" puts the pairing code on screen. ta-coik.15: as on the web
@@ -23,7 +24,7 @@ interface PairingClipboard {
     }
 
     companion object {
-        const val CLIP_LABEL = "Tether pairing code"
+        val CLIP_LABEL: String get() = tr("Tether pairing code")
 
         /** The platform's own key (API 33; minSdk is above it). */
         const val EXTRA_IS_SENSITIVE = android.content.ClipDescription.EXTRA_IS_SENSITIVE

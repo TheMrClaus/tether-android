@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.TetherClient
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.DirectoryListing
 import com.tether.app.ui.FolderPickerDialog
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,9 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** The words of the home "Browse folders" (settings-dialog.tsx 90fbb9f :746-747, :2184-2185, :2478-2479). */
 object HomeFolderCopy {
-    const val BROWSE_TITLE = "Browse folders"
-    const val PICKER_TITLE = "Choose a home directory"
-    fun browseLabel(name: String) = "Browse for $name home"
+    val BROWSE_TITLE: String get() = tr("Browse folders")
+    val PICKER_TITLE: String get() = tr("Choose a home directory")
+    fun browseLabel(name: String) = tr("Browse for {name} home", "name" to name)
 }
 
 /** Test tags of the Browse folders keys. */

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextOverflow
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.TetherTopCardDialog
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -116,8 +117,9 @@ sealed interface ServerVersionModel {
         val startedAt: Long?,
         val detail: String,
         override val links: List<GithubLink>,
-        override val title: String = "Updating",
-    ) : ServerVersionModel
+    ) : ServerVersionModel {
+        override val title: String get() = tr("Updating")
+    }
 
     /** The run finished (web `done`): the check result, the time it took and the release link. */
     data class Done(override val title: String, val line: String, override val links: List<GithubLink>) : ServerVersionModel
@@ -138,19 +140,19 @@ sealed interface ServerVersionModel {
         const val REPO = "https://github.com/TheMrClaus/tether"
         private val TAG = Regex("^v(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$")
         private val BUILD = Regex("^v\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?\\+([0-9a-f]{7,40})$")
-        const val DEV_BUILD = "This is a development build, so it has no release notes. The link below shows the commit it was built from."
-        const val NO_NOTES = "No release notes were found for this version."
-        const val CHECK_FAILED = "The update check failed, so this version's release notes could not be loaded."
+        val DEV_BUILD: String get() = tr("This is a development build, so it has no release notes. The link below shows the commit it was built from.")
+        val NO_NOTES: String get() = tr("No release notes were found for this version.")
+        val CHECK_FAILED: String get() = tr("The update check failed, so this version's release notes could not be loaded.")
 
         /** A release's own page, only for an exact release tag (web `releaseLink`). */
         fun releaseLink(version: String?): GithubLink? =
-            version?.takeIf { TAG.matches(it) }?.let { GithubLink("$REPO/releases/tag/$it", "$it on GitHub") }
+            version?.takeIf { TAG.matches(it) }?.let { GithubLink("$REPO/releases/tag/$it", tr("{value} on GitHub", "value" to it)) }
 
         /** The running server's page (web `buildLink`): its release, the commit it was built from, or the release list. */
         fun ownLink(version: String?): GithubLink =
             releaseLink(version)
-                ?: version?.let { BUILD.find(it) }?.let { GithubLink("$REPO/commit/${it.groupValues[1].take(7)}", "This build's commit on GitHub") }
-                ?: GithubLink("$REPO/releases", "Releases on GitHub")
+                ?: version?.let { BUILD.find(it) }?.let { GithubLink("$REPO/commit/${it.groupValues[1].take(7)}", tr("This build's commit on GitHub")) }
+                ?: GithubLink("$REPO/releases", tr("Releases on GitHub"))
 
         fun of(state: ServerUpdateState): ServerVersionModel {
             val doc = state.doc
@@ -159,13 +161,13 @@ sealed interface ServerVersionModel {
             if (doc != null && view !is UpdateView.Idle) when (view) {
                 is UpdateView.Running -> return Running(
                     version = view.version, index = view.index, count = view.count, startedAt = view.startedAt,
-                    detail = if (state.signedOut) "Sign in again to see how the update went." else ServerUpdateCopy.detail(view),
+                    detail = if (state.signedOut) tr("Sign in again to see how the update went.") else ServerUpdateCopy.detail(view),
                     links = listOf(ownLink(doc.currentVersion)),
                 )
                 is UpdateView.Done -> return Done(
                     ServerUpdateCopy.updated(view.version),
-                    listOfNotNull(view.tookSec?.let { "Took ${ServerUpdateCopy.elapsed(it)}." }, ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version)).joinToString(" "),
-                    listOfNotNull(releaseLink(view.version)?.copy(label = "View the release on GitHub")),
+                    listOfNotNull(view.tookSec?.let { tr("Took {time}.", "time" to ServerUpdateCopy.elapsed(it)) }, ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version)).joinToString(" "),
+                    listOfNotNull(releaseLink(view.version)?.copy(label = tr("View the release on GitHub"))),
                 )
                 is UpdateView.Failed -> return Failed(view.title, view.line, view.runId, listOf(ownLink(doc.currentVersion)))
                 else -> Unit
@@ -180,7 +182,7 @@ sealed interface ServerVersionModel {
                     else -> null
                 }
                 return Update(
-                    title = "What's changed",
+                    title = tr("What's changed"),
                     from = doc.currentVersion,
                     to = doc.latestVersion,
                     groups = doc.versions.singleOrNull()?.groups.orEmpty(),
@@ -197,7 +199,7 @@ sealed interface ServerVersionModel {
         private fun about(doc: UpdateDoc?): About {
             val version = doc?.currentVersion
             val link = ownLink(version)
-            val title = version?.let { "You're on $it" } ?: "Tether server"
+            val title = version?.let { tr("You're on {value}", "value" to it) } ?: tr("Tether server")
             if (version != null && BUILD.matches(version)) return About(title, emptyList(), DEV_BUILD, listOf(link))
             // An older server sends no `currentNotes`: the version and the link only, never a claim that there are none.
             val known = doc?.currentNotes ?: return About(title, emptyList(), null, listOf(link))
@@ -236,7 +238,7 @@ fun ServerVersionWindow(
         while (model is ServerVersionModel.Running) { tick = now(); kotlinx.coroutines.delay(1_000) }
     }
     val meta = when (model) {
-        is ServerVersionModel.Update -> if (state.startStale) "A newer version came out; this is the latest." else ServerUpdateCopy.checked(model.checkedAt, tick)
+        is ServerVersionModel.Update -> if (state.startStale) tr("A newer version came out; this is the latest.") else ServerUpdateCopy.checked(model.checkedAt, tick)
         is ServerVersionModel.Running -> ServerUpdateCopy.RUNNING_META
         is ServerVersionModel.About -> ServerUpdateCopy.checked(state.doc?.checkedAt, tick)
         else -> null
@@ -271,7 +273,7 @@ fun ServerVersionWindow(
                     )
                     model is ServerVersionModel.Done -> TetherKey(onClick = { onFinish(); onDismiss() }, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = Modifier.widthIn(min = FOOT_PRIMARY_MIN).testTag(ServerVersionTags.Update))
                     model is ServerVersionModel.Running -> Unit
-                    else -> TetherKey(onClick = close, classes = KeyClasses.ButtonSecondary, label = "Close", modifier = Modifier.widthIn(min = FOOT_MIN).testTag(ServerVersionTags.Close))
+                    else -> TetherKey(onClick = close, classes = KeyClasses.ButtonSecondary, label = tr("Close"), modifier = Modifier.widthIn(min = FOOT_MIN).testTag(ServerVersionTags.Close))
                 }
             }
         }
@@ -316,7 +318,7 @@ private fun WindowHead(model: ServerVersionModel, close: () -> Unit) {
                     Text(
                         buildAnnotatedString {
                             model.from?.let { append(it); append("  →  ") }
-                            withStyle(SpanStyle(color = t.css.inkStrong, fontWeight = FontWeight(650))) { append(model.to ?: "the new version") }
+                            withStyle(SpanStyle(color = t.css.inkStrong, fontWeight = FontWeight(650))) { append(model.to ?: tr("the new version")) }
                         },
                         color = t.muted,
                         style = settingsText(type.mono, 12f, 500, lineHeight = 1.4f),
@@ -326,9 +328,9 @@ private fun WindowHead(model: ServerVersionModel, close: () -> Unit) {
             }
         }
         Box(
-            Modifier.size(TetherDimens.touchTargetDp).clickable(role = Role.Button, onClickLabel = "Close", onClick = close).testTag(ServerVersionTags.CloseX),
+            Modifier.size(TetherDimens.touchTargetDp).clickable(role = Role.Button, onClickLabel = tr("Close"), onClick = close).testTag(ServerVersionTags.CloseX),
             contentAlignment = Alignment.Center,
-        ) { Icon(TetherIcons.X, contentDescription = "Close", tint = t.muted, modifier = Modifier.size(18.dp)) }
+        ) { Icon(TetherIcons.X, contentDescription = tr("Close"), tint = t.muted, modifier = Modifier.size(18.dp)) }
     }
 }
 
@@ -341,7 +343,7 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?, now
         is ServerVersionModel.Update -> {
             if (model.groups.isNotEmpty()) NoteGroups(model.groups, titled = model.groups.size > 1)
             else if (model.notes.isNotEmpty()) NoteList(model.notes, Modifier.testTag(ServerVersionTags.Notes))
-            else Text("Notes for this version aren't written yet. Updating still works.", color = t.muted, style = settingsText(type.ui, 14f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Empty))
+            else Text(tr("Notes for this version aren't written yet. Updating still works."), color = t.muted, style = settingsText(type.ui, 14f, 400, lineHeight = 1.45f), modifier = Modifier.testTag(ServerVersionTags.Empty))
             Links(model.links)
             if (model.notice != null) {
                 Text(model.notice, color = t.muted, style = small, modifier = Modifier.testTag(ServerVersionTags.Notice))
@@ -369,7 +371,7 @@ private fun ServerVersionBody(model: ServerVersionModel, startNote: String?, now
                 Text(
                     buildAnnotatedString {
                         append(UpdatePhases.label(model.index))
-                        withStyle(SpanStyle(color = t.muted, fontSize = 12.sp, fontWeight = FontWeight(550))) { append("  Step ${model.index + 1} of ${model.count}") }
+                        withStyle(SpanStyle(color = t.muted, fontSize = 12.sp, fontWeight = FontWeight(550))) { append(tr("  Step {step} of {count}", "step" to model.index + 1, "count" to model.count)) }
                     },
                     color = t.css.inkStrong,
                     style = settingsText(type.ui, 15f, 650, lineHeight = 1.3f),
@@ -424,7 +426,7 @@ private fun NoteList(notes: List<String>, modifier: Modifier = Modifier) {
 
 /** The words of the version link: the server's version first (it is what the person taps), then what the window shows. */
 fun serverVersionLinkText(version: String?, pending: Boolean): String {
-    val what = if (pending) "What's changed" else "Release notes"
+    val what = if (pending) tr("What's changed") else tr("Release notes")
     return if (version != null) "$version · $what" else what
 }
 
@@ -436,7 +438,7 @@ fun ServerVersionLink(version: String?, pending: Boolean, onOpen: () -> Unit, mo
     Row(
         modifier
             .heightIn(min = TetherDimens.touchTargetDp)
-            .clickable(role = Role.Button, onClickLabel = "Open the server version", onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = tr("Open the server version"), onClick = onOpen)
             .testTag(ServerVersionTags.Open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -455,7 +457,7 @@ private fun Links(links: List<GithubLink>) {
             Row(
                 Modifier
                     .heightIn(min = TetherDimens.touchTargetDp)
-                    .clickable(role = Role.Button, onClickLabel = "Open on GitHub") { runCatching { uri.openUri(l.href) } }
+                    .clickable(role = Role.Button, onClickLabel = tr("Open on GitHub")) { runCatching { uri.openUri(l.href) } }
                     .testTag(ServerVersionTags.Link),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.ServerSetting
 import com.tether.app.client.ServerSettingsView
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.Spinner
@@ -236,7 +237,7 @@ internal fun ServerSecretDialog(d: SecretDialogState, secrets: ServerSecretsStat
                 TetherKey(
                     onClick = { secrets.close() },
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Cancel",
+                    label = tr("Cancel"),
                     enabled = !d.sending,
                     modifier = Modifier.testTag(ServerSecretTags.Cancel),
                 )
