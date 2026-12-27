@@ -43,7 +43,7 @@ import com.tether.app.ui.theme.LocalTetherTypography
 
 internal const val BG_LINE_TAG = "composer-bg-line"
 internal const val BG_CHIP_TAG = "composer-bg-chip"
-internal const val BG_LINE_MANAGE = tr("Manage")
+internal val BG_LINE_MANAGE: String get() = tr("Manage")
 internal val BG_LINE_DESCRIPTION: String get() = tr("Opens Telemetry, where each one has a Stop.")
 
 /**
