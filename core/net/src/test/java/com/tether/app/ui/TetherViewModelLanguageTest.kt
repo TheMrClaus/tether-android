@@ -32,7 +32,7 @@ class TetherViewModelLanguageTest {
 
     @Test
     fun aBannerStaysUntilTheLanguageChanges() = runTest(dispatcher) {
-        val vm = models.track(TetherViewModel(object : StubClient() {}, InMemoryDraftStore()))
+        val vm = models.track(TetherViewModel(object : StubClient() {}, InMemoryDraftStore(), monotonicClock = { 0 }))
         advanceUntilIdle()
         vm.logout()
         advanceUntilIdle()
