@@ -459,10 +459,10 @@ fun ChatScreen(
             CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence, LocalMessageActions provides messageActions, LocalForkLineage provides forkLineage) {
             when {
                 session == null -> EmptyCentered(
-                    title = tr("No session selected"),
-                    hint = tr("Open the menu to pick or create a session."),
+                    title = "No session selected",
+                    hint = "Open the menu to pick or create a session.",
                 ) {
-                    TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = tr("Sessions"))
+                    TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = "Sessions")
                 }
 
                 // T13.2: offline with nothing on the device: say so, not "Connecting…". r2: only while
@@ -478,7 +478,7 @@ fun ChatScreen(
                     SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        tr("Connecting to the session…"),
+                        "Connecting to the session…",
                         color = t.muted,
                         fontFamily = Manrope,
                         fontWeight = TetherWeights.body,
@@ -488,9 +488,9 @@ fun ChatScreen(
 
                 !chatHasHistory(projection, tree) -> WithSendBubbles(sends) {
                     EmptyCentered(
-                        label = tr("Headless agent"),
-                        title = tr("Send a message to start the conversation."),
-                        hint = tr("Tools that need permission will surface an approval here before they run."),
+                        label = "Headless agent",
+                        title = "Send a message to start the conversation.",
+                        hint = "Tools that need permission will surface an approval here before they run.",
                     )
                 }
 
