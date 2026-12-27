@@ -65,6 +65,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageSquareText
 import com.composables.icons.lucide.CirclePlay
 import com.composables.icons.lucide.OctagonPause
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.protocol.model.OverviewActivity
 import com.tether.app.protocol.model.OverviewCard
@@ -287,7 +288,7 @@ private fun Header(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.6.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.8.dp)) {
             Text(
-                "Overview",
+                tr("Overview"),
                 style = css(type.ui, if (narrow) 1.75f else 2.25f, 780, trackingEm = -0.04f, lineHeight = 1.1f),
                 color = t.white,
                 modifier = Modifier
@@ -321,13 +322,13 @@ private fun Header(
         TetherKey(
             onClick = onToggleFilters,
             classes = KeyClasses.ButtonSecondary,
-            label = if (active > 0) "Filters · $active" else "Filters",
+            label = if (active > 0) tr("Filters · {active}", "active" to active) else tr("Filters"),
             // v0.2.40 overview.module.css classic `.filterTrigger`: --radius-sm, not the classic secondary key's 10px.
             cornerRadius = if (t.style == VisualStyle.Classic) t.radiusSm else null,
-            contentDescription = if (active > 0) "Filters, $active in force" else "Filters",
+            contentDescription = if (active > 0) tr("Filters, {active} in force", "active" to active) else tr("Filters"),
             modifier = Modifier
                 .testTag(OverviewTags.Filters)
-                .semantics { stateDescription = if (filtersOpen) "Expanded" else "Collapsed" },
+                .semantics { stateDescription = if (filtersOpen) tr("Expanded") else tr("Collapsed") },
             trailing = {
                 Icon(
                     if (filtersOpen) TetherIcons.ChevronUp else TetherIcons.ChevronDown,
@@ -351,24 +352,24 @@ private fun FilterPanel(state: OverviewClientState, choice: OverviewChoice, onCh
     val facets = state.data?.facets
     // overview.tsx:161-176 — the facet options, plus a remembered choice that has no sessions now.
     val workspaceOptions = buildList {
-        add(TetherSelectOption("", "All workspaces"))
+        add(TetherSelectOption("", tr("All workspaces")))
         facets?.workspaces?.forEach {
             val name = OverviewPresentation.capped(it.label, OverviewPresentation.LABEL_CHARS)
             add(TetherSelectOption(it.key, SafeText.line(name), description = SafeText.line(OverviewPresentation.capped(it.key, OverviewClient.FILTER_CHARS))))
         }
         choice.workspace?.takeIf { w -> facets?.workspaces?.none { it.key == w } != false }?.let { w ->
-            add(TetherSelectOption(w, SafeText.line(w.split("/").lastOrNull { it.isNotEmpty() } ?: w), description = "${SafeText.line(w)} — no sessions now"))
+            add(TetherSelectOption(w, SafeText.line(w.split("/").lastOrNull { it.isNotEmpty() } ?: w), description = tr("{workspace} — no sessions now", "workspace" to SafeText.line(w))))
         }
     }
     val providerOptions = buildList {
-        add(TetherSelectOption("", "All providers"))
+        add(TetherSelectOption("", tr("All providers")))
         facets?.providers?.forEach { add(TetherSelectOption(it.key, label(it.label), tag = if (it.profileId != null) "profile" else null)) }
         choice.provider?.takeIf { p -> facets?.providers?.none { it.key == p } != false }?.let { p ->
-            add(TetherSelectOption(p, label(p), description = "No sessions now"))
+            add(TetherSelectOption(p, label(p), description = tr("No sessions now")))
         }
     }
     FlowRow(
-        Modifier.fillMaxWidth().testTag(OverviewTags.FilterPanel).semantics { contentDescription = "Filter sessions" },
+        Modifier.fillMaxWidth().testTag(OverviewTags.FilterPanel).semantics { contentDescription = tr("Filter sessions") },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -376,14 +377,14 @@ private fun FilterPanel(state: OverviewClientState, choice: OverviewChoice, onCh
             options = workspaceOptions,
             selectedValue = choice.workspace.orEmpty(),
             onSelect = { onChoice(choice.copy(workspace = it.value.ifEmpty { null })) },
-            contentDescription = "Workspace",
+            contentDescription = tr("Workspace"),
             modifier = if (narrow) Modifier.weight(1f) else Modifier,
         )
         TetherSelect(
             options = providerOptions,
             selectedValue = choice.provider.orEmpty(),
             onSelect = { onChoice(choice.copy(provider = it.value.ifEmpty { null })) },
-            contentDescription = "Provider",
+            contentDescription = tr("Provider"),
             modifier = if (narrow) Modifier.weight(1f) else Modifier,
         )
         if (choice.filtered) {
@@ -396,7 +397,7 @@ private fun FilterPanel(state: OverviewClientState, choice: OverviewChoice, onCh
                 horizontalArrangement = Arrangement.spacedBy(5.6.dp),
             ) {
                 Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
-                Text("Clear", style = css(type.ui, 0.8f, 600), color = t.muted)
+                Text(tr("Clear"), style = css(type.ui, 0.8f, 600), color = t.muted)
             }
         }
     }
@@ -416,7 +417,7 @@ private fun StatusChips(state: OverviewClientState, choice: OverviewChoice, onCh
             .fillMaxWidth()
             .cssSurface(RoundedCornerShape(t.radiusSm), t.graphite, CssBorder(1.dp, t.line))
             .testTag(OverviewTags.StatusChips)
-            .semantics { contentDescription = "Status" },
+            .semantics { contentDescription = tr("Status") },
     ) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(3.2.dp),
@@ -435,7 +436,7 @@ private fun StatusChips(state: OverviewClientState, choice: OverviewChoice, onCh
                         .clickable(role = Role.Button) { onChoice(choice.copy(status = tab)) }
                         .semantics(mergeDescendants = true) {
                             selected = pressed
-                            stateDescription = if (pressed) "Selected" else "Not selected"
+                            stateDescription = if (pressed) tr("Selected") else tr("Not selected")
                             contentDescription = tab.label + (count?.let { ", $it" } ?: "")
                         }
                         .testTag(OverviewTags.tab(tab))
@@ -479,7 +480,7 @@ private fun StaleNote(updatedAt: Long?, now: Long) {
             .testTag(OverviewTags.Stale),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        FreshnessPill(TetherIcons.History, age?.let { "${FreshnessCopy.SAVED} · updated $it" } ?: FreshnessCopy.SAVED)
+        FreshnessPill(TetherIcons.History, age?.let { tr("{saved} · updated {age}", "saved" to FreshnessCopy.SAVED, "age" to it) } ?: FreshnessCopy.SAVED)
         Text(
             "Reconnecting — showing the last update" + (updatedAt?.let { " from ${OverviewFormat.clock(it)}" } ?: "") +
                 ". Nothing here is live until the link returns.",
@@ -594,7 +595,7 @@ private fun PendingPanel(
         )
         if (total == 0) {
             Text(
-                if (filtered) "Nothing is waiting for you in these filters." else "Nothing is waiting for you.",
+                if (filtered) tr("Nothing is waiting for you in these filters.") else tr("Nothing is waiting for you."),
                 style = css(type.ui, 0.88f, 400),
                 color = t.muted,
             )
@@ -679,13 +680,13 @@ private fun AllClearStrip(filtered: Boolean) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.4.dp)) {
             Icon(TetherIcons.CircleCheck, contentDescription = null, tint = t.running, modifier = Modifier.size(16.dp))
             Text(
-                if (filtered) "Nothing is waiting for you in these filters" else "Nothing is waiting for you",
+                if (filtered) tr("Nothing is waiting for you in these filters") else tr("Nothing is waiting for you"),
                 style = css(type.ui, 0.95f, 650),
                 color = t.running,
                 modifier = Modifier.weight(1f),
             )
         }
-        Text("All clear", style = css(type.mono, 0.8f, 600), color = t.running, maxLines = 1, softWrap = false)
+        Text(tr("All clear"), style = css(type.mono, 0.8f, 600), color = t.running, maxLines = 1, softWrap = false)
     }
 }
 
@@ -713,7 +714,7 @@ private fun PendingItem(item: OverviewPending, now: Long, onReview: (String, Str
                 verticalArrangement = Arrangement.spacedBy(3.2.dp),
             ) {
                 Text(
-                    (if (approval) "Waiting for you" else "Question") + (age?.let { " · ${OverviewFormat.duration(it)}" } ?: ""),
+                    (if (approval) tr("Waiting for you") else tr("Question")) + (age?.let { " · ${OverviewFormat.duration(it)}" } ?: ""),
                     style = css(type.ui, 0.78f, 650),
                     color = t.attentionInk,
                     maxLines = 1,
@@ -763,8 +764,8 @@ private fun PendingItem(item: OverviewPending, now: Long, onReview: (String, Str
         TetherKey(
             onClick = { onReview(item.sessionId, item.requestId) },
             classes = KeyClasses.ButtonSecondary,
-            label = "Review in session",
-            contentDescription = "Review in session: $sessionTitle",
+            label = tr("Review in session"),
+            contentDescription = tr("Review in session: {sessionTitle}", "sessionTitle" to sessionTitle),
             modifier = Modifier.fillMaxWidth().testTag(OverviewTags.reviewPending(item.sessionId, item.requestId)),
         )
     }
@@ -859,10 +860,10 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClickLabel = "Open session",
+                            onClickLabel = tr("Open session"),
                             role = Role.Button,
                         ) { actions.onOpenSession(card.sessionId) }
-                        .semantics { contentDescription = "Open session: $cardTitle" }
+                        .semantics { contentDescription = tr("Open session: {cardTitle}", "cardTitle" to cardTitle) }
                 } else {
                     Modifier
                 },
@@ -926,7 +927,7 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text("Open", style = css(type.ui, 0.86f, 650), color = t.violet)
+                    Text(tr("Open"), style = css(type.ui, 0.86f, 650), color = t.violet)
                     Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(14.dp))
                 }
             }
@@ -955,8 +956,8 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
             TetherKey(
                 onClick = { actions.onReviewRequest(card.sessionId, request.requestId) },
                 classes = KeyClasses.ButtonPrimary,
-                label = "Review request",
-                contentDescription = "Review request: $cardTitle",
+                label = tr("Review request"),
+                contentDescription = tr("Review request: {cardTitle}", "cardTitle" to cardTitle),
                 modifier = Modifier.fillMaxWidth().testTag(OverviewTags.review(card.sessionId)),
                 trailing = { Arrow(t.accentInk) },
             )
@@ -1023,7 +1024,7 @@ private fun ProviderMark(provider: String) {
 private fun SkeletonGrid(columns: Int) {
     val t = LocalTetherTokens.current
     Column(
-        Modifier.clearAndSetSemantics { contentDescription = "Loading sessions" }.testTag(OverviewTags.Loading),
+        Modifier.clearAndSetSemantics { contentDescription = tr("Loading sessions") }.testTag(OverviewTags.Loading),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         (0 until 4).chunked(columns).forEach { row ->
@@ -1066,8 +1067,8 @@ private fun EmptyHeading(text: String, hint: String) {
 /** overview.tsx:283-289. */
 @Composable
 private fun NoSessions(onNewSession: () -> Unit) = EmptyBox {
-    EmptyHeading("No sessions yet", "Start a session and it appears here while it works, waits for you, or finishes.")
-    TetherKey(onClick = onNewSession, classes = KeyClasses.ButtonPrimary, label = "New session", icon = TetherIcons.Plus, iconSize = 16.dp)
+    EmptyHeading(tr("No sessions yet"), tr("Start a session and it appears here while it works, waits for you, or finishes."))
+    TetherKey(onClick = onNewSession, classes = KeyClasses.ButtonPrimary, label = tr("New session"), icon = TetherIcons.Plus, iconSize = 16.dp)
 }
 
 /** overview.tsx:290-303. */
@@ -1076,9 +1077,9 @@ private fun NoSessions(onNewSession: () -> Unit) = EmptyBox {
 private fun EmptyPage(empty: OverviewPresentation.EmptyPage, choice: OverviewChoice, onChoice: (OverviewChoice) -> Unit) = EmptyBox {
     EmptyHeading(empty.title, empty.hint)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (empty.showAll) TetherKey(onClick = { onChoice(choice.copy(workspace = null, provider = null)) }, label = "Show all workspaces and providers")
-        if (empty.showReady) TetherKey(onClick = { onChoice(choice.copy(status = StatusTab.Ready)) }, label = "Show ready sessions")
-        if (empty.showActive) TetherKey(onClick = { onChoice(choice.copy(status = StatusTab.Active)) }, label = "Show active sessions")
+        if (empty.showAll) TetherKey(onClick = { onChoice(choice.copy(workspace = null, provider = null)) }, label = tr("Show all workspaces and providers"))
+        if (empty.showReady) TetherKey(onClick = { onChoice(choice.copy(status = StatusTab.Ready)) }, label = tr("Show ready sessions"))
+        if (empty.showActive) TetherKey(onClick = { onChoice(choice.copy(status = StatusTab.Active)) }, label = tr("Show active sessions"))
     }
 }
 
@@ -1090,11 +1091,11 @@ private fun Pagination(page: Int, pageCount: Int, shown: Int, total: Int, onPage
     val type = LocalTetherTypography.current
     val (first, last) = OverviewPresentation.pageRange(page, shown, total)
     FlowRow(
-        Modifier.fillMaxWidth().semantics { contentDescription = "Session pages" },
+        Modifier.fillMaxWidth().semantics { contentDescription = tr("Session pages") },
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TetherKey(onClick = { onPage(maxOf(0, page - 1)) }, label = "Previous", icon = TetherIcons.ChevronLeft, iconSize = 16.dp, enabled = page > 0)
+        TetherKey(onClick = { onPage(maxOf(0, page - 1)) }, label = tr("Previous"), icon = TetherIcons.ChevronLeft, iconSize = 16.dp, enabled = page > 0)
         Text(
             "$first–$last of $total · page ${page + 1} of $pageCount",
             style = css(type.mono, 0.8f, 500),
@@ -1103,7 +1104,7 @@ private fun Pagination(page: Int, pageCount: Int, shown: Int, total: Int, onPage
         )
         TetherKey(
             onClick = { onPage(minOf(pageCount - 1, page + 1)) },
-            label = "Next",
+            label = tr("Next"),
             enabled = page < pageCount - 1,
             trailing = { Icon(TetherIcons.ChevronRight, contentDescription = null, tint = t.ink, modifier = Modifier.size(16.dp)) },
         )
@@ -1114,11 +1115,11 @@ private fun Pagination(page: Int, pageCount: Int, shown: Int, total: Int, onPage
 
 /** overview-panels.tsx:83-89 ACTIVITY_KIND. */
 private fun activityKind(kind: String): Pair<String, ImageVector> = when (kind) {
-    "request" -> "Request" to TetherIcons.ShieldAlert
-    "turn_completed" -> "Turn completed" to TetherIcons.CircleCheck
-    "tool_result" -> "Tool finished" to TetherIcons.Wrench
-    "failure" -> "Failure" to TetherIcons.TriangleAlert
-    else -> "Tool started" to Lucide.CirclePlay
+    "request" -> tr("Request") to TetherIcons.ShieldAlert
+    "turn_completed" -> tr("Turn completed") to TetherIcons.CircleCheck
+    "tool_result" -> tr("Tool finished") to TetherIcons.Wrench
+    "failure" -> tr("Failure") to TetherIcons.TriangleAlert
+    else -> tr("Tool started") to Lucide.CirclePlay
 }
 
 /** overview-panels.tsx ActivityPanel — the narrow-screen row (mark | title+workspace, time | text). */
@@ -1133,7 +1134,7 @@ private fun ActivityPanel(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Panel(OverviewTags.Activity, attention = false) {
-        PanelTitle("Recent activity") {
+        PanelTitle(tr("Recent activity")) {
             val ink = if (live) t.running else t.muted
             Row(
                 Modifier.semantics(mergeDescendants = true) { },
@@ -1143,11 +1144,11 @@ private fun ActivityPanel(
                 Box(
                     Modifier.size(8.dp).cssSurface(CircleShape, if (live) ink else Color.Transparent, CssBorder(1.5.dp, ink)),
                 )
-                Text(if (live) "Live" else "Paused", style = css(type.ui, 0.82f, 600), color = ink)
+                Text(if (live) tr("Live") else tr("Paused"), style = css(type.ui, 0.82f, 600), color = ink)
             }
         }
         if (activity.isEmpty()) {
-            PanelEmpty(Lucide.MessageSquareText, activitySince?.let { "No activity since ${OverviewFormat.clock(it)}." } ?: "No activity yet.")
+            PanelEmpty(Lucide.MessageSquareText, activitySince?.let { tr("No activity since {clock}.", "clock" to OverviewFormat.clock(it)) } ?: tr("No activity yet."))
         } else {
             Column {
                 activity.forEachIndexed { index, record ->
@@ -1177,12 +1178,12 @@ private fun ActivityPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.4.dp),
             ) {
-                Text("Open event log", style = css(type.ui, 0.86f, 650), color = t.violet)
+                Text(tr("Open event log"), style = css(type.ui, 0.86f, 650), color = t.violet)
                 Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(14.dp))
             }
             activitySince?.let {
                 Text(
-                    "Activity since ${OverviewFormat.clock(it)} (server start)",
+                    tr("Activity since {clock} (server start)", "clock" to OverviewFormat.clock(it)),
                     style = css(type.ui, 0.75f, 400),
                     color = t.faint,
                 )
@@ -1206,7 +1207,7 @@ private fun ActivityRow(record: OverviewActivity, onOpen: (String) -> Unit) {
             .heightIn(min = TetherDimens.touchTargetDp)
             .clickable(role = Role.Button) { onOpen(record.sessionId) }
             .semantics(mergeDescendants = true) {
-                contentDescription = "${OverviewFormat.clock(record.ts)}, $rowTitle" + (workspace?.let { ", in workspace ${SafeText.line(it)}" } ?: "") + ", $kindLabel: $text"
+                contentDescription = "${OverviewFormat.clock(record.ts)}, $rowTitle" + (workspace?.let { tr(", in workspace {line}", "line" to SafeText.line(it)) } ?: "") + ", $kindLabel: $text"
             }
             .testTag(OverviewTags.activityRow(record.id))
             .padding(horizontal = 4.dp, vertical = 8.8.dp),
@@ -1244,10 +1245,10 @@ private fun Footer(state: OverviewClientState, offline: Boolean, now: Long) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("This Tether node · usage and resources are node-wide, never filtered", style = style, color = t.faint)
+        Text(tr("This Tether node · usage and resources are node-wide, never filtered"), style = style, color = t.faint)
         val updated = when {
-            state.phase == OverviewPhase.Resyncing -> "Updating…"
-            state.updatedAt != null -> "Updated ${OverviewFormat.ago(state.updatedAt, now)}"
+            state.phase == OverviewPhase.Resyncing -> tr("Updating…")
+            state.updatedAt != null -> tr("Updated {ago}", "ago" to OverviewFormat.ago(state.updatedAt, now))
             else -> ""
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
