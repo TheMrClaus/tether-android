@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.jsToString
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -28,26 +29,28 @@ object DeepseekPeak {
     data class HolidayBreak(val name: String, val zh: String, val dates: List<String>)
 
     // lib/deepseek-peak.mjs:67 — 国办发明电〔2025〕7号, every date written out.
-    val DEEPSEEK_HOLIDAY_BREAKS: List<HolidayBreak> = listOf(
-        HolidayBreak("New Year's Day", "元旦", listOf("2026-01-01", "2026-01-02", "2026-01-03")),
-        HolidayBreak(
-            "Spring Festival",
-            "春节",
-            listOf(
-                "2026-02-15", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19",
-                "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23",
+    val DEEPSEEK_HOLIDAY_BREAKS: List<HolidayBreak> by perLanguage {
+        listOf(
+            HolidayBreak(tr("New Year's Day"), "元旦", listOf("2026-01-01", "2026-01-02", "2026-01-03")),
+            HolidayBreak(
+                tr("Spring Festival"),
+                "春节",
+                listOf(
+                    "2026-02-15", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19",
+                    "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23",
+                ),
             ),
-        ),
-        HolidayBreak("Qingming Festival", "清明节", listOf("2026-04-04", "2026-04-05", "2026-04-06")),
-        HolidayBreak("Labour Day", "劳动节", listOf("2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05")),
-        HolidayBreak("Dragon Boat Festival", "端午节", listOf("2026-06-19", "2026-06-20", "2026-06-21")),
-        HolidayBreak("Mid-Autumn Festival", "中秋节", listOf("2026-09-25", "2026-09-26", "2026-09-27")),
-        HolidayBreak(
-            "National Day",
-            "国庆节",
-            listOf("2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06", "2026-10-07"),
-        ),
-    )
+            HolidayBreak(tr("Qingming Festival"), "清明节", listOf("2026-04-04", "2026-04-05", "2026-04-06")),
+            HolidayBreak(tr("Labour Day"), "劳动节", listOf("2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05")),
+            HolidayBreak(tr("Dragon Boat Festival"), "端午节", listOf("2026-06-19", "2026-06-20", "2026-06-21")),
+            HolidayBreak(tr("Mid-Autumn Festival"), "中秋节", listOf("2026-09-25", "2026-09-26", "2026-09-27")),
+            HolidayBreak(
+                tr("National Day"),
+                "国庆节",
+                listOf("2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06", "2026-10-07"),
+            ),
+        )
+    }
 
     // lib/deepseek-peak.mjs:95
     val DEEPSEEK_HOLIDAYS: List<String> = DEEPSEEK_HOLIDAY_BREAKS.flatMap { it.dates }
@@ -56,7 +59,7 @@ object DeepseekPeak {
     val DEEPSEEK_HOLIDAY_YEARS: List<Int> = DEEPSEEK_HOLIDAYS.map { it.substring(0, 4).toInt() }.distinct()
     private val HOLIDAY_YEAR_SET = DEEPSEEK_HOLIDAY_YEARS.toSet()
 
-    private val HOLIDAY_BY_DATE: Map<String, HolidayBreak> = DEEPSEEK_HOLIDAY_BREAKS.flatMap { entry -> entry.dates.map { it to entry } }.toMap()
+    private val HOLIDAY_BY_DATE: Map<String, HolidayBreak> by perLanguage { DEEPSEEK_HOLIDAY_BREAKS.flatMap { entry -> entry.dates.map { it to entry } }.toMap() }
     private const val DAY_MS = 24.0 * 60 * 60 * 1000
     private const val NEXT_PEAK_SEARCH_DAYS = 31
 
@@ -75,11 +78,13 @@ object DeepseekPeak {
     )
 
     // lib/deepseek-peak.mjs:178
-    val DEEPSEEK_RATE_ROWS: JsArr = JsArr.of(
-        JsObj.of("key" to JsStr("cacheHit"), "label" to JsStr("1M input tokens (cache hit)")),
-        JsObj.of("key" to JsStr("cacheMiss"), "label" to JsStr("1M input tokens (cache miss)")),
-        JsObj.of("key" to JsStr("output"), "label" to JsStr("1M output tokens")),
-    )
+    val DEEPSEEK_RATE_ROWS: JsArr by perLanguage {
+        JsArr.of(
+            JsObj.of("key" to JsStr("cacheHit"), "label" to JsStr(tr("1M input tokens (cache hit)"))),
+            JsObj.of("key" to JsStr("cacheMiss"), "label" to JsStr(tr("1M input tokens (cache miss)"))),
+            JsObj.of("key" to JsStr("output"), "label" to JsStr(tr("1M output tokens"))),
+        )
+    }
 
     private val FLASH = Regex("^deepseek-(?:v4(?:\\.1)?-)?flash(?![a-z0-9])")
     private val PRO = Regex("^deepseek-(?:v4-)?pro(?![a-z0-9])")
@@ -239,8 +244,8 @@ object DeepseekPeak {
         val boundaryAt = if (isPeak) reading["windowEndsAt"] else reading["nextPeakAt"]
         val remaining = (boundaryAt as? JsNum)?.let { it.value - ms }
         val countdown = if (remaining == null) "" else deepSeekCountdown(JsNum(remaining))
-        val label = if (isPeak) "Peak" else "Off-peak"
-        val detail = if (isPeak) "2× rate" else "50% cheaper"
+        val label = if (isPeak) tr("Peak") else tr("Off-peak")
+        val detail = if (isPeak) tr("2× rate") else tr("50% cheaper")
         val next = if (countdown.isNotEmpty()) "${if (isPeak) "Off-peak" else "Peak"} in $countdown" else ""
         val imminent = isPeak || (remaining != null && remaining <= DEEPSEEK_PEAK_IMMINENT_MS)
         val reason = (reading["reason"] as JsStr).value

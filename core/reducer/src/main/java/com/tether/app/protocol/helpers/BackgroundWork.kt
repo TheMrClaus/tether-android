@@ -86,9 +86,9 @@ object BackgroundWork {
     fun backgroundTaskLabel(state: JsObj, task: JsObj): TaskLabel {
         val taskType = task["taskType"].str ?: ""
         val (noun, glyph) = when (taskType) {
-            "local_bash" -> "Background shell" to BackgroundWorkGlyph.Terminal
-            "local_agent", "subagent" -> "Background agent" to BackgroundWorkGlyph.Bot
-            else -> "Background task" to BackgroundWorkGlyph.Activity
+            "local_bash" -> tr("Background shell") to BackgroundWorkGlyph.Terminal
+            "local_agent", "subagent" -> tr("Background agent") to BackgroundWorkGlyph.Bot
+            else -> tr("Background task") to BackgroundWorkGlyph.Activity
         }
         val taskId = task["taskId"].str ?: ""
         val toolUseId = task["toolUseId"].str?.takeIf { it.isNotEmpty() }
@@ -177,12 +177,12 @@ object BackgroundWork {
             out += BackgroundWorkRow(
                 key = "run:$runId",
                 target = BackgroundStopTarget.Run(runId),
-                noun = "Spawned agent",
+                noun = tr("Spawned agent"),
                 glyph = BackgroundWorkGlyph.Bot,
                 label = title,
                 fullLabel = title,
                 labelIsCode = false,
-                stopName = "Stop spawned agent: $title",
+                stopName = tr("Stop spawned agent: {title}", "title" to title),
                 nextWords = if (wound) tr("Stops this spawned agent.") else tr("Stops this spawned agent. The agent is told with your next message."),
                 record = "running",
                 launcherToolId = null,

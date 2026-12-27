@@ -4,6 +4,8 @@ import com.tether.app.protocol.fold.isNullish
 import com.tether.app.protocol.fold.isInteger
 import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
@@ -13,14 +15,16 @@ import java.time.ZoneId
 object InterruptNotice {
 
     // lib/interrupt-notice.mjs:9
-    private val BY_COPY = mapOf(
-        "message-send" to "by your message",
-        "operator-stop" to "by Stop",
-        "control-api" to "by a Control API client",
-        "parent-cancel" to "by its parent session",
-        "watchdog" to "by the watchdog (no output for too long)",
-        "teardown" to "when the session was ended",
-    )
+    private val BY_COPY: Map<String, String> by perLanguage {
+        mapOf(
+            "message-send" to tr("by your message"),
+            "operator-stop" to tr("by Stop"),
+            "control-api" to tr("by a Control API client"),
+            "parent-cancel" to tr("by its parent session"),
+            "watchdog" to tr("by the watchdog (no output for too long)"),
+            "teardown" to tr("when the session was ended"),
+        )
+    }
 
     // lib/interrupt-notice.mjs:18 — zero-padded local HH:MM:SS.
     private fun clockTime(timestamp: JsValue?, zone: ZoneId): String {

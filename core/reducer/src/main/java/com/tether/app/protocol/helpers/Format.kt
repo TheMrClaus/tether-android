@@ -1,6 +1,8 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.numberToString
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNull
 import com.tether.app.protocol.tree.JsNum
@@ -28,12 +30,14 @@ import kotlin.math.max
 object Format {
 
     // lib/format.ts:3
-    val statusCopy: Map<String, String> = linkedMapOf(
-        "ready" to "Ready",
-        "active" to "Active",
-        "waiting" to "Needs you",
-        "exited" to "Ended",
-    )
+    val statusCopy: Map<String, String> by perLanguage {
+        linkedMapOf(
+            "ready" to tr("Ready"),
+            "active" to tr("Active"),
+            "waiting" to tr("Needs you"),
+            "exited" to tr("Ended"),
+        )
+    }
 
     // lib/format.ts:10
     fun compactPath(value: String, root: String): String {
@@ -43,7 +47,7 @@ object Format {
     }
 
     // lib/format.ts:15
-    fun projectName(value: String): String = value.split("/").lastOrNull { it.isNotEmpty() } ?: "Root"
+    fun projectName(value: String): String = value.split("/").lastOrNull { it.isNotEmpty() } ?: tr("Root")
 
     /** lib/format.ts:22-34 relativeParts: null = "now" (< 1 min); else unit + count; unit "date" = 7 days or more. */
     private fun relativeBucket(timestamp: Double, nowMs: Double): Pair<Char, Double>? {
@@ -60,13 +64,13 @@ object Format {
 
     // toLocaleDateString(undefined, { month: "short", day: "numeric" }) → en-US "Sep 24".
     private fun shortDate(timestamp: Double, locale: Locale, zone: ZoneId): String =
-        DateTimeFormatter.ofPattern("MMM d", locale).format(instant(timestamp, zone))
+        DateTimeFormatter.ofPattern(tr("MMM d"), locale).format(instant(timestamp, zone))
 
     // lib/format.ts:19 — the ≥ 7-day branch is host-locale formatted on the web (corpus-uncovered).
     fun relativeTime(
         timestamp: Double,
         nowMs: Double = System.currentTimeMillis().toDouble(),
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val (unit, n) = relativeBucket(timestamp, nowMs) ?: return "now"
@@ -77,7 +81,7 @@ object Format {
     fun relativeTimeAgo(
         timestamp: Double,
         nowMs: Double = System.currentTimeMillis().toDouble(),
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val (unit, n) = relativeBucket(timestamp, nowMs) ?: return tr("just now")
@@ -87,8 +91,8 @@ object Format {
     // lib/format.ts:37 — host-locale formatted on the web (corpus-uncovered).
     // toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit",
     // minute: "2-digit" }) → en-US "Sep 24, 2026, 09:05 AM".
-    fun absoluteTime(timestamp: Double, locale: Locale = Locale.getDefault(), zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern("MMM d, yyyy, hh:mm a", locale).format(instant(timestamp, zone))
+    fun absoluteTime(timestamp: Double, locale: Locale = I18n.locale(Locale.getDefault()), zone: ZoneId = ZoneId.systemDefault()): String =
+        DateTimeFormatter.ofPattern(tr("MMM d, yyyy, hh:mm a"), locale).format(instant(timestamp, zone))
 
     // lib/format.ts:43 — Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).
     fun compactNumber(value: JsValue?): String {
@@ -114,12 +118,12 @@ object Format {
     // toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) → en-US "09:05 AM".
     fun clockTime(
         timestamp: JsValue?,
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val ts = (timestamp as? JsNum)?.value
         if (ts == null || !ts.isFinite()) return ""
-        return DateTimeFormatter.ofPattern("hh:mm a", locale).format(instant(ts, zone))
+        return DateTimeFormatter.ofPattern(tr("hh:mm a"), locale).format(instant(ts, zone))
     }
 
     // lib/format.ts:64

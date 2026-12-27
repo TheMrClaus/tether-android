@@ -39,7 +39,7 @@ fun pickerModels(models: List<SessionModelOption>, sessionModel: String?): List<
     val list = if (models.any(::isDefaultModelRow)) {
         models
     } else {
-        listOf(SessionModelOption(value = "", displayName = "Default", description = "The CLI's default model")) + models
+        listOf(SessionModelOption(value = "", displayName = tr("Default"), description = tr("The CLI's default model"))) + models
     }
     val labeled = list.map { model ->
         if (!isDefaultModelRow(model)) return@map model
@@ -101,7 +101,7 @@ fun composerCommandList(
             0,
             SessionCommandOption(
                 name = "model",
-                description = "Switch the model for this session",
+                description = tr("Switch the model for this session"),
                 argumentHint = "[model]",
                 aliases = null,
                 supported = true,

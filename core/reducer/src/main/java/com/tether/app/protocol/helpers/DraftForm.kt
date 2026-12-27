@@ -45,10 +45,10 @@ object DraftForm {
             picks.add(JsObj.of("kind" to JsStr(kind), "label" to JsStr(label), "path" to JsStr(path)))
         }
         val pinned = input["pinnedProjects"]
-        if (!isNullish(pinned)) for (project in jsIterate(pinned)) push("pinned", "Pinned", project)
-        push("default", "Default workspace", input["defaultWorkspace"])
-        push("current", "Current workspace", input["currentWorkspace"])
-        push("root", "Workspace root", input["workspaceRoot"])
+        if (!isNullish(pinned)) for (project in jsIterate(pinned)) push("pinned", tr("Pinned"), project)
+        push("default", tr("Default workspace"), input["defaultWorkspace"])
+        push("current", tr("Current workspace"), input["currentWorkspace"])
+        push("root", tr("Workspace root"), input["workspaceRoot"])
         return JsArr.of(picks)
     }
 
@@ -284,9 +284,9 @@ object DraftForm {
         is EffortState.Levels -> {
             val rows = state.variants.toList().map { EffortOption((it["value"] as? JsStr)?.value.orEmpty(), (it["label"] as? JsStr)?.value.orEmpty()) }
             if (rows.any { it.value == "" }) rows
-            else listOf(EffortOption("", state.defaultEffort?.let { "Default ($it)" } ?: "Default")) + rows
+            else listOf(EffortOption("", state.defaultEffort?.let { tr("Default ({level})", "level" to it) } ?: tr("Default"))) + rows
         }
-        EffortState.Gap -> listOf(EffortOption("", "Default")) + if (remembered.isNotEmpty()) listOf(EffortOption(remembered, remembered)) else emptyList()
+        EffortState.Gap -> listOf(EffortOption("", tr("Default"))) + if (remembered.isNotEmpty()) listOf(EffortOption(remembered, remembered)) else emptyList()
         else -> emptyList()
     }
 
