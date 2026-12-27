@@ -51,6 +51,7 @@ import com.tether.app.client.LauncherAccounts.WindowKind
 import com.tether.app.client.LauncherHarness
 import com.tether.app.client.UsageBarUi
 import com.tether.app.client.UsageTone
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.FiraCode
 import com.tether.app.ui.theme.Archivo
@@ -113,7 +114,7 @@ fun AccountCards(
     val t = LocalTetherTokens.current
     Column(modifier.testTag(AccountCardsTags.Block), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(
-            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "${harness.label} account" },
+            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = tr("{label} account", "label" to harness.label) },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val perRow = columns.coerceAtLeast(1)
@@ -147,7 +148,7 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
     val spoken = buildString {
         append(account.label)
         if (LauncherAccounts.showIdentity(account)) append(", ").append(account.identity)
-        append(". ").append(if (loading) "Reading usage" else account.readout)
+        append(". ").append(if (loading) tr("Reading usage") else account.readout)
         // The readout already says "near limit" / "almost out"; "selected" is TalkBack's own state announcement,
         // so the Selected chip is never spoken (filtered by kind, loading or not).
         if (tag != null && tag.kind != TagKind.Selected && !spokenHas(account, loading, tag.text)) append(", ").append(tag.text.lowercase())
@@ -174,7 +175,7 @@ private fun AccountCard(account: LauncherAccount, selected: Boolean, loading: Bo
                     Text(account.identity, style = TextStyle(fontFamily = FiraCode, fontSize = 12.sp, color = if (enabled) t.muted else t.faint))
                 }
             }
-            val labelW = textWidth("Weekly")
+            val labelW = textWidth(tr("Weekly"))
             val valueW = textWidth("100%")
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ReadoutRow(WindowKind.FiveHour, account.fiveHour.takeUnless { loading }, account.stale, enabled, labelW, valueW)

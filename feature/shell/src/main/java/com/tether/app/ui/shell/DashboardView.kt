@@ -1,5 +1,6 @@
 package com.tether.app.ui.shell
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.office.officeTopBarHref
 import com.tether.app.protocol.office.officeSupported
 import com.tether.app.protocol.office.officeTopBarIdle
@@ -38,14 +39,23 @@ enum class DashboardView(val key: String) {
  * The top bar's destinations (components/topbar.tsx `DESTINATIONS`, in order): the three views
  * and Usage, which on the web is a page of its own (`/usage`), never a remembered view.
  */
-enum class TopBarDestination(val label: String, val view: DashboardView?) {
-    Overview("Overview", DashboardView.Overview),
-    Sessions("Sessions", DashboardView.Sessions),
-    Scheduled("Scheduled", DashboardView.Scheduled),
-    Usage("Usage", null),
+enum class TopBarDestination(val view: DashboardView?) {
+    Overview(DashboardView.Overview),
+    Sessions(DashboardView.Sessions),
+    Scheduled(DashboardView.Scheduled),
+    Usage(null),
     /** topbar.tsx:59-66: Office is last in the phone menu and after Accounts on the wide bar (a [BarItem] of its own). */
-    Office("Office", DashboardView.Office),
+    Office(DashboardView.Office),
     ;
+
+    val label: String
+        get() = when (this) {
+            Overview -> tr("Overview")
+            Sessions -> tr("Sessions")
+            Scheduled -> tr("Scheduled")
+            Usage -> tr("Usage")
+            Office -> tr("Office")
+        }
 
     companion object {
         fun of(view: DashboardView): TopBarDestination = entries.first { it.view == view }

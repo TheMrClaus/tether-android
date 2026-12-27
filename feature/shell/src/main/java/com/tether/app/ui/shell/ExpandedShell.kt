@@ -1,6 +1,7 @@
 package com.tether.app.ui.shell
 
 import com.tether.app.protocol.helpers.SessionListHome
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -95,7 +96,7 @@ fun ExpandedShell(
     modifier: Modifier = Modifier,
     link: LinkReadout = LinkReadout.Connected,
     /** The sidebar-resolved workspace name shown by the Overview action. */
-    workspaceLabel: String = "Workspace",
+    workspaceLabel: String = tr("Workspace"),
     unseenWarnings: Int = 0,
     copiedPath: Boolean = false,
     copiedTetherId: Boolean = false,
@@ -286,7 +287,7 @@ private fun SidebarColumn(width: Dp, content: @Composable () -> Unit) {
                 end = 14.dp,
                 top = 21.6.dp,
             )
-            .semantics { paneTitle = "Agent sessions" },
+            .semantics { paneTitle = tr("Agent sessions") },
     ) { content() }
 }
 
@@ -408,7 +409,7 @@ private fun InspectorColumn(width: Dp, body: @Composable ColumnScope.() -> Unit)
                 drawRect(t.line, Offset.Zero, Size(px, size.height))
             }
             .padding(start = 1.dp)
-            .semantics { paneTitle = "Session details" }
+            .semantics { paneTitle = tr("Session details") }
             .verticalScroll(rememberScrollState())
             .padding(
                 start = 20.dp,
@@ -442,7 +443,7 @@ private fun ExpandDock(onExpand: () -> Unit, modifier: Modifier = Modifier) {
     ChromeIconKey(
         onClick = onExpand,
         icon = TetherIcons.PanelLeftOpen,
-        contentDescription = "Expand sidebar",
+        contentDescription = tr("Expand sidebar"),
         look = look,
         width = 44.dp,
         height = 44.dp,

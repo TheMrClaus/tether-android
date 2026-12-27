@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.ProviderTile
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -162,8 +163,8 @@ internal fun LauncherModelPanel(
             .testTag(LauncherBlockTags.ModelPanel)
             .then(panel),
     ) {
-        LauncherBlockHead("$number · Model", caption = {
-            Text("$accountLabel catalog", style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
+        LauncherBlockHead(tr("{number} · Model", "number" to number), caption = {
+            Text(tr("{account} catalog", "account" to accountLabel), style = launcherLabelStyle(), modifier = Modifier.clearAndSetSemantics { })
         })
         Spacer(Modifier.height(6.dp))
         val source = remember { MutableInteractionSource() }
@@ -177,8 +178,8 @@ internal fun LauncherModelPanel(
                 .focusRing(focused, tshape, t.accent)
                 .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpenBrowser)
                 .semantics {
-                    contentDescription = "Choose provider and model, $modelLabel"
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    contentDescription = tr("Choose provider and model, {modelLabel}", "modelLabel" to modelLabel)
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .testTag(triggerTag)
                 .padding(horizontal = 12.dp),

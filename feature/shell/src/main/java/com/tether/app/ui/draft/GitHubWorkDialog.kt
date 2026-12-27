@@ -56,6 +56,7 @@ import com.tether.app.client.GitHubIssue
 import com.tether.app.client.GitHubLabel
 import com.tether.app.client.GitHubPullRequest
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.chat.ControlPill
 import com.tether.app.ui.chat.GitHubWorkCopy
 import com.tether.app.ui.chat.LocalLinkOpener
@@ -463,7 +464,7 @@ private fun WorkRow(
             .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = "$rowLabel, $heading, $description"
-                stateDescription = if (open) "Expanded" else "Collapsed"
+                stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 onClick(rowLabel) { toggle(); true }
                 testTagProperty = GitHubWorkTags.row(number)
             }

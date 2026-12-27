@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.DraftSetupConfirmation
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentPanel
 import com.tether.app.ui.components.ConsentText
@@ -17,20 +18,18 @@ import com.tether.app.ui.theme.LocalTetherTokens
 
 /** components/draft-composer.tsx SetupConfirmation's words (1bf4a465), verbatim. */
 object SetupConfirmationCopy {
-    const val TITLE = "This project's setup will run on this host"
-    const val SETUP_LABEL = "Setup — runs once, right after the checkout is created, before the first turn"
-    const val TEARDOWN_LABEL =
-        "Teardown — declared for archive. It does NOT run on this approval: when the session is ended you are asked again, because the session may change the files it runs"
-    const val PORT_SCRIPT_LABEL =
-        "Service port script — executed each time a service of this session is started, to pick its port (only while its contents still match what you approve)"
-    const val CANCEL = "Cancel"
-    const val RUN = "Run setup and start"
+    val TITLE: String get() = tr("This project's setup will run on this host")
+    val SETUP_LABEL: String get() = tr("Setup — runs once, right after the checkout is created, before the first turn")
+    val TEARDOWN_LABEL: String get() = tr("Teardown — declared for archive. It does NOT run on this approval: when the session is ended you are asked again, because the session may change the files it runs")
+    val PORT_SCRIPT_LABEL: String get() = tr("Service port script — executed each time a service of this session is started, to pick its port (only while its contents still match what you approve)")
+    val CANCEL: String get() = tr("Cancel")
+    val RUN: String get() = tr("Run setup and start")
 
     /** `what`: "Pull request #N" | "Existing branch <b>" | "New branch". */
     fun what(confirmation: DraftSetupConfirmation): String = when (confirmation.approval.mode) {
-        "checkout-pr" -> "Pull request #${confirmation.prNumber ?: "?"}"
-        "checkout-branch" -> "Existing branch ${confirmation.branch.orEmpty()}".trim()
-        else -> "New branch"
+        "checkout-pr" -> tr("Pull request #{prNumber}", "prNumber" to (confirmation.prNumber ?: "?"))
+        "checkout-branch" -> tr("Existing branch {branch}", "branch" to confirmation.branch.orEmpty()).trim()
+        else -> tr("New branch")
     }
 }
 
@@ -56,8 +55,11 @@ internal fun SetupConfirmation(confirmation: DraftSetupConfirmation, onConfirm: 
     ) {
         ConsentText(
             consentSentence(
-                "${SetupConfirmationCopy.what(confirmation)} from ", approval.baseRef, " at commit ", approval.commit,
-                " declares commands in its committed ", "tether.json", ". They run outside the agent's sandbox. Approve only what you have read.",
+                *consentParts(
+                    tr("{what} from {ref} at commit {commit} declares commands in its committed {file}. They run outside the agent's sandbox. Approve only what you have read."),
+                    text = mapOf("what" to SetupConfirmationCopy.what(confirmation)),
+                    code = mapOf("ref" to approval.baseRef, "commit" to approval.commit, "file" to "tether.json"),
+                ),
             ),
         )
         if (approval.hiddenCharacters) HiddenCharactersWarning()
@@ -66,7 +68,33 @@ internal fun SetupConfirmation(confirmation: DraftSetupConfirmation, onConfirm: 
         approval.portScript?.takeIf { it.isNotEmpty() }?.let { CommandList(SetupConfirmationCopy.PORT_SCRIPT_LABEL, listOf(it), tagPrefix = "draft-port-script") }
         val sha = approval.portScriptSha256
         if (!approval.portScript.isNullOrEmpty() && !sha.isNullOrEmpty()) {
-            ConsentText(consentSentence("Port script contents (SHA-256): ", sha))
+            ConsentText(consentSentence(*consentParts(tr("Port script contents (SHA-256): {sha}"), code = mapOf("sha" to sha))))
         }
     }
+}
+
+/**
+ * A whole translated sentence cut into [consentSentence]'s alternating parts: plain, code, plain, …
+ * A `{name}` of [code] becomes a code part where the language puts it; one of [text] stays in the plain text.
+ */
+internal fun consentParts(template: String, text: Map<String, String> = emptyMap(), code: Map<String, String>): Array<String> {
+    val parts = mutableListOf<String>()
+    val plain = StringBuilder()
+    var from = 0
+    for (match in Regex("\\{(\\w+)\\}").findAll(template)) {
+        plain.append(template, from, match.range.first)
+        from = match.range.last + 1
+        val name = match.groupValues[1]
+        val value = code[name]
+        if (value == null) {
+            plain.append(text[name] ?: match.value)
+        } else {
+            parts += plain.toString()
+            parts += value
+            plain.clear()
+        }
+    }
+    plain.append(template, from, template.length)
+    if (plain.isNotEmpty()) parts += plain.toString()
+    return parts.toTypedArray()
 }

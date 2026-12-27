@@ -82,6 +82,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyState
 import com.tether.app.ui.components.cssSurface
@@ -109,14 +111,26 @@ val TopbarHeight: Dp = 54.dp
 /** The expanded bar on a touch tablet, `min-height: 3rem` with its rule inside, in both looks (v0.2.40 topbar.module.css:14), excluding the status-bar inset. */
 val WideTopbarHeight: Dp = 48.dp
 
+/** The warning badge's state, and the tail it adds to the menu key's name. */
+internal fun warningsState(warnings: Int): String = trn(warnings, "{n} warnings", "{n} warnings")
+internal fun unseenWarningsTail(warnings: Int): String = trn(warnings, ", {n} unseen warnings", ", {n} unseen warnings")
+
 /** The bar's row, excluding the status-bar inset. */
 internal fun topbarHeight(wide: Boolean): Dp = if (wide) WideTopbarHeight else TopbarHeight
 
 /** The topbar's link readout (`.connection-state`, topbar.tsx:36-39): its word and whether it spins. */
-enum class LinkReadout(val word: String) {
-    Connected("Secure link"),
-    Connecting("Connecting"),
-    Reconnecting("Reconnecting"),
+enum class LinkReadout {
+    Connected,
+    Connecting,
+    Reconnecting,
+    ;
+
+    val word: String
+        get() = when (this) {
+            Connected -> tr("Secure link")
+            Connecting -> tr("Connecting")
+            Reconnecting -> tr("Reconnecting")
+        }
 }
 
 /** The bar's inline padding (the web's 1rem; Liquid Glass adds its pill's 1px border); the utility menu ends on the same edge. */
@@ -136,14 +150,14 @@ private fun topbarSides(wide: Boolean, t: TetherTokens): WindowInsets {
 /** Why a top-bar control is unavailable (topbar.tsx `fileBrowserDisabledReason` and the app's own gaps). */
 object TopbarReasons {
     /** topbar.tsx's default `fileBrowserDisabledReason`. */
-    const val FILES = "Open a session to browse its files"
+    val FILES: String get() = tr("Open a session to browse its files")
 
     /**
      * App-only: a destination the web has and this app does not yet (Usage and
      * Accounts T9.2). Shown the way the web shows an unavailable control: `aria-disabled`, dimmed,
      * with its reason.
      */
-    const val NOT_YET = "Not available in the app yet"
+    val NOT_YET: String get() = tr("Not available in the app yet")
 }
 
 /**
@@ -331,7 +345,7 @@ fun TetherTopbar(
                         onClick = actions.onOpenDrawer,
                         icon = TetherIcons.PanelLeft,
                         iconSize = 19.dp,
-                        contentDescription = "Open sessions",
+                        contentDescription = tr("Open sessions"),
                         modifier = Modifier.testTag(ShellTags.MenuKey),
                     )
                 }
@@ -358,14 +372,14 @@ fun TetherTopbar(
                     gap = if (tight) 0.dp else 4.dp,
                     fold = fold,
                     items = actions.barItems,
-                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().semantics { paneTitle = "Primary" },
+                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().semantics { paneTitle = tr("Primary") },
                 ) { item, probe ->
                     val destination = item.destination
                     val files = actions.onOpenFiles.takeIf { !state.fileBrowserDisabled }
                     val (label, host, reason, tag) = when {
                         destination != null -> Quad(destination.label, actions.hostOf(destination), TopbarReasons.NOT_YET, ShellTags.nav(destination))
-                        item == BarItem.Files -> Quad("Files", files, TopbarReasons.FILES, ShellTags.FilesKey)
-                        else -> Quad("Accounts", actions.onOpenUsage, TopbarReasons.NOT_YET, ShellTags.AccountsKey)
+                        item == BarItem.Files -> Quad(tr("Files"), files, TopbarReasons.FILES, ShellTags.FilesKey)
+                        else -> Quad(tr("Accounts"), actions.onOpenUsage, TopbarReasons.NOT_YET, ShellTags.AccountsKey)
                     }
                     NavLink(
                         label = label,
@@ -400,7 +414,7 @@ fun TetherTopbar(
                     onClick = { actions.onOpenSettings?.invoke() },
                     icon = TetherIcons.Settings,
                     iconSize = 18.dp,
-                    contentDescription = "Settings",
+                    contentDescription = tr("Settings"),
                     enabled = actions.onOpenSettings != null,
                     modifier = Modifier.testTag(ShellTags.SettingsKey),
                 )
@@ -410,10 +424,10 @@ fun TetherTopbar(
                     icon = if (wide || session != null) TetherIcons.Ellipsis else TetherIcons.Menu,
                     iconSize = 19.dp,
                     // aria-label, plus the visually hidden ", N unseen warnings".
-                    contentDescription = (if (session != null) "Menu: navigation and tools, and session actions" else if (wide) "More tools" else "Menu: navigation and tools") +
-                        (if (warnings > 0) ", $warnings unseen warnings" else "") +
+                    contentDescription = (if (session != null) tr("Menu: navigation and tools, and session actions") else if (wide) tr("More tools") else tr("Menu: navigation and tools")) +
+                        (if (warnings > 0) unseenWarningsTail(warnings) else "") +
                         (actions.update?.takeIf { it.visible }?.let { ", ${it.menuNote}" } ?: ""),
-                    stateDescription = if (state.menuOpen) "Expanded" else "Collapsed",
+                    stateDescription = if (state.menuOpen) tr("Expanded") else tr("Collapsed"),
                     lit = state.menuOpen,
                     modifier = Modifier
                         .then(if (session != null && linksFocus != null) Modifier.focusRequester(linksFocus) else Modifier)
@@ -462,7 +476,7 @@ fun TopbarMenu(
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close menu", onClick = onDismiss),
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("Close menu"), onClick = onDismiss),
         )
         val run: ((() -> Unit)?) -> (() -> Unit)? = { host -> host?.let { { onDismiss(); it() } } }
         Column(
@@ -475,7 +489,7 @@ fun TopbarMenu(
                 .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                 .cssSurface(RoundedCornerShape(t.radiusMd), t.graphite, CssBorder(1.dp, t.line), t.css.shadowMenu)
                 .swallowTaps() // T14.2: pointer-only, so the menu items stay separate nodes
-                .semantics { paneTitle = if (session != null) "Session, navigation and tools" else if (wide) "Tools" else "Navigation and tools" }
+                .semantics { paneTitle = if (session != null) tr("Session, navigation and tools") else if (wide) tr("Tools") else tr("Navigation and tools") }
                 .testTag(ShellTags.ToolsMenu)
                 .heightIn(max = (maxHeight - topbarHeight(wide) - 16.dp).coerceAtLeast(120.dp))
                 .padding(1.dp)
@@ -486,7 +500,7 @@ fun TopbarMenu(
             if (session != null) SessionMenuHead(session, onDismiss)
             if (menuDestinations.isNotEmpty()) {
                 Text(
-                    "NAVIGATE",
+                    tr("NAVIGATE"),
                     color = t.faint,
                     maxLines = 1,
                     style = cssText(type.ui, 0.68f, 650, trackingEm = 0.06f),
@@ -507,7 +521,7 @@ fun TopbarMenu(
             // topbar.tsx:497: the session bar has no gear, so Settings is the first tools row.
             if (session != null) {
                 MenuItem(
-                    label = "Settings",
+                    label = tr("Settings"),
                     icon = TetherIcons.Settings,
                     host = run(actions.onOpenSettings),
                     reason = TopbarReasons.NOT_YET,
@@ -516,7 +530,7 @@ fun TopbarMenu(
             }
             if (inMenu(BarItem.Files)) {
                 MenuItem(
-                    label = "Files",
+                    label = tr("Files"),
                     icon = TetherIcons.FolderOpen,
                     host = run(actions.onOpenFiles.takeIf { !state.fileBrowserDisabled }),
                     reason = TopbarReasons.FILES,
@@ -525,7 +539,7 @@ fun TopbarMenu(
             }
             if (inMenu(BarItem.Accounts)) {
                 MenuItem(
-                    label = "Accounts",
+                    label = tr("Accounts"),
                     icon = TetherIcons.Gauge,
                     host = run(actions.onOpenUsage),
                     reason = TopbarReasons.NOT_YET,
@@ -534,11 +548,11 @@ fun TopbarMenu(
             }
             val warnings = state.unseenWarnings
             MenuItem(
-                label = "Health & event log",
+                label = tr("Health & event log"),
                 icon = TetherIcons.Activity,
                 host = run(actions.onOpenLog),
                 reason = TopbarReasons.NOT_YET,
-                stateDescription = if (warnings > 0) "$warnings warnings" else null,
+                stateDescription = if (warnings > 0) warningsState(warnings) else null,
                 trailing = if (warnings > 0) {
                     { ItemBadge(warnings) }
                 } else {
@@ -548,7 +562,7 @@ fun TopbarMenu(
             )
             MenuSeparator()
             MenuItem(
-                label = "Lock",
+                label = tr("Lock"),
                 icon = TetherIcons.LogOut,
                 host = run(actions.onLogout),
                 reason = null,
@@ -628,7 +642,7 @@ private fun BrandLink(wide: Boolean, workspaceLabel: String, onClick: (() -> Uni
             .clickable(interaction, indication = null, enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
             .clearAndSetSemantics {
                 // topbar.tsx:374-376: the wide bar carries the product brand, the phone bar the workspace's name.
-                contentDescription = if (wide) "Tether — Overview" else "$workspaceLabel workspace — Overview"
+                contentDescription = if (wide) tr("Tether — Overview") else tr("{workspace} workspace — Overview", "workspace" to workspaceLabel)
                 role = Role.Button
             }
             .focusRing(focused, RoundedCornerShape(t.radiusSm), t.violet),
@@ -1102,7 +1116,7 @@ internal fun NewSessionKey(wide: Boolean, onClick: () -> Unit, modifier: Modifie
             .cssSurface(shape, if (pressed) t.css.accentHover else t.css.accent)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
-                contentDescription = "New session"
+                contentDescription = tr("New session")
                 role = Role.Button
                 testTag = ShellTags.NewSession
             }
@@ -1111,6 +1125,6 @@ internal fun NewSessionKey(wide: Boolean, onClick: () -> Unit, modifier: Modifie
         horizontalArrangement = Arrangement.spacedBy(5.6.dp, Alignment.CenterHorizontally),
     ) {
         Icon(TetherIcons.Plus, contentDescription = null, tint = t.css.accentInk, modifier = Modifier.size(15.dp))
-        Text(if (wide) "New session" else "New", color = t.css.accentInk, maxLines = 1, style = cssText(type.ui, 0.8125f, 650))
+        Text(if (wide) tr("New session") else tr("New"), color = t.css.accentInk, maxLines = 1, style = cssText(type.ui, 0.8125f, 650))
     }
 }

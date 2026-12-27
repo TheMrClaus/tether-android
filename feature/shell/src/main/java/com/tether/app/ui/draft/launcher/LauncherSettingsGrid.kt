@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import kotlin.math.sign
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Dp
@@ -114,16 +115,16 @@ fun launcherGridCells(
     /** Whether isolation (a worktree) is on; null draws no ON/OFF token (the web draws it on every non-handover launcher). */
     isolationOn: Boolean? = null,
 ): List<LauncherCell> = buildList {
-    add(LauncherCell(LauncherCellKind.Workspace, "Workspace", workspacePath, "Workspace, $workspacePath", tag = LauncherGridTags.Workspace))
-    if (showIsolation) add(LauncherCell(LauncherCellKind.Isolation, "Isolation", isolationLabel, "Isolation, $isolationLabel", tag = LauncherGridTags.Isolation, state = isolationOn?.let { if (it) "ON" else "OFF" }))
+    add(LauncherCell(LauncherCellKind.Workspace, tr("Workspace"), workspacePath, tr("Workspace, {path}", "path" to workspacePath), tag = LauncherGridTags.Workspace))
+    if (showIsolation) add(LauncherCell(LauncherCellKind.Isolation, tr("Isolation"), isolationLabel, tr("Isolation, {isolation}", "isolation" to isolationLabel), tag = LauncherGridTags.Isolation, state = isolationOn?.let { if (it) "ON" else "OFF" }))
     options.mode?.let { m ->
         val word = m.current?.label ?: m.label
-        add(LauncherCell(LauncherCellKind.Mode, "Mode", word, "${options.modeAriaLabel}, $word", danger = options.modeDanger, tag = LauncherGridTags.Mode))
+        add(LauncherCell(LauncherCellKind.Mode, tr("Mode"), word, "${options.modeAriaLabel}, $word", danger = options.modeDanger, tag = LauncherGridTags.Mode))
     }
     options.approvals?.let { a ->
-        add(LauncherCell(LauncherCellKind.Approvals, "Approvals", a.word, "${a.ariaLabel}, ${a.word}", danger = a.danger, tag = LauncherGridTags.Approvals))
+        add(LauncherCell(LauncherCellKind.Approvals, tr("Approvals"), a.word, "${a.ariaLabel}, ${a.word}", danger = a.danger, tag = LauncherGridTags.Approvals))
     }
-    if (showName) add(LauncherCell(LauncherCellKind.Name, nameLabel, name, "Session name", tag = LauncherGridTags.Name))
+    if (showName) add(LauncherCell(LauncherCellKind.Name, nameLabel, name, tr("Session name"), tag = LauncherGridTags.Name))
 }
 
 /**
@@ -307,7 +308,7 @@ private fun SelectCell(cell: LauncherCell, onClick: () -> Unit, below: (@Composa
                         // `.launcher-state` (launcher-frame.css:134-136): mono 0.6875rem / 600, tracked .05em, --ink-muted; ON is --run with a leading dot.
                         val on = cell.state == "ON"
                         Text(
-                            (if (on) "● " else "") + cell.state,
+                            if (on) "● " + tr("ON") else tr("OFF"),
                             color = if (on) t.css.run else t.css.inkMuted,
                             style = type.body.copy(fontFamily = type.mono, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600), letterSpacing = 0.05.em),
                             modifier = Modifier.testTag(LauncherGridTags.IsolationState),
