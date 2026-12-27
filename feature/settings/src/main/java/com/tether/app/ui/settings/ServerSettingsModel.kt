@@ -129,7 +129,10 @@ object AdvancedRows {
      * (ta-coik.21: GitHubConnectionSection.kt). The caption's `gh` is drawn as the web's `<code>`.
      */
     val GITHUB: String get() = tr("GitHub connection")
-    val GITHUB_CAPTION: String get() = tr("Drives the issues and pull-requests features. Reuses a host gh login when present, or stores a personal access token (masked after entry).")
+    val GITHUB_CAPTION: String get() = GITHUB_CAPTION_TEMPLATE.replace("{gh}", "gh")
+
+    /** [GITHUB_CAPTION] with its command as a slot, so the section can draw it in the mono face. */
+    val GITHUB_CAPTION_TEMPLATE: String get() = tr("Drives the issues and pull-requests features. Reuses a host {gh} login when present, or stores a personal access token (masked after entry).")
 
     val LIFECYCLE: String get() = tr("Session lifecycle")
     val LIFECYCLE_CAPTION: String get() = tr("Warm-session persistence, eviction, and background-task handling.")
