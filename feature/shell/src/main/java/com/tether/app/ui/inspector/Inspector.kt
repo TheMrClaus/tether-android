@@ -246,7 +246,7 @@ fun ColumnScope.Inspector(
         }
         if (model.opencodePlugins) {
             val servers = remember(state) { mcpServers(state) }
-            McpHealthCard(servers, tr("Plugins"), compact = false, count = { n -> "$n loaded" })
+            McpHealthCard(servers, tr("Plugins"), compact = false, count = ::mcpLoadedCountText)
         }
         model.tokens?.let { TokensBandView(it) }
         model.repository?.let { RepositoryPanel(it, fileDiffs, onRequestFileDiff, onRefreshChangeRequest, onRequestDraft, git) }

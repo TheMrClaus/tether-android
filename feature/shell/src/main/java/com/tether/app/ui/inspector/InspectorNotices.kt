@@ -47,6 +47,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -138,9 +139,16 @@ fun mcpServers(state: SessionView?): List<McpServerView> {
 /** The compact card's count: "N issue(s)" while any server is failed / needs auth, else "r/n ready". */
 fun mcpCountText(servers: List<McpServerView>): String {
     val problems = servers.count { it.problem }
-    if (problems > 0) return "$problems ${if (problems == 1) "issue" else "issues"}"
-    return "${servers.count { it.status == "ready" }}/${servers.size} ready"
+    if (problems > 0) return trn(problems, "{n} issue", "{n} issues")
+    val ready = servers.count { it.status == "ready" }
+    return trn(ready, "{ready}/{total} ready", "{ready}/{total} ready", "ready" to ready, "total" to servers.size)
 }
+
+/** The full card's count. */
+internal fun mcpServerCountText(n: Int): String = trn(n, "{n} server", "{n} servers")
+
+/** The opencode "Plugins" card's count. */
+internal fun mcpLoadedCountText(n: Int): String = trn(n, "{n} loaded", "{n} loaded")
 
 /**
  * `McpHealthCard` (compact in the inspector, full as opencode's "Plugins" card): hidden when there
@@ -154,7 +162,7 @@ fun McpHealthCard(
     label: String,
     modifier: Modifier = Modifier,
     compact: Boolean = true,
-    count: (Int) -> String = { n -> "$n server${if (n == 1) "" else "s"}" },
+    count: (Int) -> String = ::mcpServerCountText,
     /**
      * ta-coik.10: inside the telemetry panel the compact card reads as a band head
      * (telemetry-panel.css 331-333): the band gap above its rule, no glyph, the label as the
@@ -291,6 +299,6 @@ fun InspectorMcpHealth(provider: String, engineGeneration: String?, state: Sessi
     val servers = remember(state) { mcpServers(state) }
     when {
         provider != "opencode" -> McpHealthCard(servers, tr("MCP health"), modifier, compact = true)
-        engineGeneration == "opencode-serve-v2" -> McpHealthCard(servers, tr("Plugins"), modifier, compact = false, count = { n -> "$n loaded" })
+        engineGeneration == "opencode-serve-v2" -> McpHealthCard(servers, tr("Plugins"), modifier, compact = false, count = ::mcpLoadedCountText)
     }
 }
