@@ -79,6 +79,7 @@ import com.tether.app.client.DeepSeekUsage
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -197,7 +198,7 @@ fun UsageAccountsFrame(
                 Modifier.fillMaxWidth().background(t.graphite).padding(horizontal = if (narrow) 20.dp else 28.dp, vertical = if (narrow) 16.dp else 18.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = "Done", modifier = Modifier.testTag(AccountsTags.Done))
+                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = tr("Done"), modifier = Modifier.testTag(AccountsTags.Done))
             }
         }
     }
@@ -218,7 +219,7 @@ private fun Header(narrow: Boolean, state: UsageAccountsState) {
         ) {
             // `.section-label` "Tether · account usage" is hidden in Studio (studio.css 549).
             Text(
-                "Usage",
+                tr("Usage"),
                 color = t.white,
                 style = cssText(type.ui, if (narrow) 1.25f else 1.375f, 700, trackingEm = -0.025f, lineHeight = 1.3f),
                 modifier = Modifier.weight(1f).semantics { heading() },
@@ -341,7 +342,7 @@ private fun Body(
             activeProvider == "codex" -> "Codex"
             activeProvider == "deepseek" -> "DeepSeek"
             activeProvider == "antigravity" -> "Antigravity"
-            else -> "Claude accounts"
+            else -> tr("Claude accounts")
         }
         embeddedRefreshTitle?.let { title ->
             SectionTitle(title, embedded = true) { RefreshUsageKey(state, 48.dp) }
@@ -476,7 +477,7 @@ private fun SubtitleRefreshRow(state: UsageAccountsState, showRefresh: Boolean =
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "Accounts & reset grants across engines",
+            tr("Accounts & reset grants across engines"),
             color = t.muted,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -490,7 +491,7 @@ private fun SubtitleRefreshRow(state: UsageAccountsState, showRefresh: Boolean =
             icon = TetherIcons.RefreshCw,
             iconSize = 14.dp,
             enabled = !state.loading,
-            contentDescription = "Refresh usage",
+            contentDescription = tr("Refresh usage"),
             modifier = Modifier.testTag(AccountsTags.Refresh),
         )
     }
@@ -502,11 +503,11 @@ private fun BarRefreshKey(state: UsageAccountsState) {
     TetherKey(
         onClick = { state.refresh("all") },
         classes = KeyClasses.ButtonSecondary,
-        label = "Refresh",
+        label = tr("Refresh"),
         icon = TetherIcons.RefreshCw,
         iconSize = 16.dp,
         enabled = !state.loading,
-        contentDescription = "Refresh usage",
+        contentDescription = tr("Refresh usage"),
         modifier = Modifier.testTag(AccountsTags.Refresh),
     )
 }
@@ -518,7 +519,7 @@ private fun EngineChips(counts: List<Pair<String, Int>>, selected: String, onSel
     val type = LocalTetherTypography.current
     val all = listOf(Triple("all", "All", counts.sumOf { it.second })) + counts.map { (k, n) -> Triple(k, UsageAccountsModel.engineLabel(k), n) }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().semantics { paneTitle = "Filter by engine" }.testTag(AccountsTags.Chips),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().semantics { paneTitle = tr("Filter by engine") }.testTag(AccountsTags.Chips),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         all.forEach { (key, label, n) ->
@@ -559,13 +560,13 @@ private fun SettingsUsageUnavailableFrame(onRetry: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Usage unavailable", color = t.ink, style = cssText(type.ui, 0.875f, 650))
-            Text("No usage reading is available for this account.", color = t.muted, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.6f))
+            Text(tr("Usage unavailable"), color = t.ink, style = cssText(type.ui, 0.875f, 650))
+            Text(tr("No usage reading is available for this account."), color = t.muted, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.6f))
         }
         TetherKey(
             onClick = onRetry,
             classes = KeyClasses.ButtonSecondary,
-            label = "Try again",
+            label = tr("Try again"),
             icon = TetherIcons.RefreshCw,
             iconSize = 14.dp,
         )
@@ -662,8 +663,8 @@ private fun AccountCard(
             Column(Modifier.weight(1f)) {
                 Text(label, color = t.white, style = cssText(type.ui, 0.9375f, 650), modifier = Modifier.semantics { heading() })
                 val small = when {
-                    entry.isDefault -> "Default identity"
-                    !entry.managed -> "Unmanaged profile"
+                    entry.isDefault -> tr("Default identity")
+                    !entry.managed -> tr("Unmanaged profile")
                     else -> null
                 }
                 small?.let { Text(it, color = t.muted, style = cssText(type.mono, 0.75f, 400, lineHeight = 1.5f)) }
@@ -712,7 +713,7 @@ private fun AntigravityCard(entry: AntigravityUsage, generatedAt: Double, onRefr
             Column(Modifier.weight(1f)) {
                 Text(label, color = t.white, style = cssText(type.ui, 0.9375f, 650), modifier = Modifier.semantics { heading() })
                 entry.planName?.let {
-                    Text("Plan: ${LabelText.label(it).ifEmpty { it }}", color = t.muted, style = cssText(type.mono, 0.75f, 400, lineHeight = 1.5f))
+                    Text(tr("Plan: {ifEmpty}", "ifEmpty" to LabelText.label(it).ifEmpty { it }), color = t.muted, style = cssText(type.mono, 0.75f, 400, lineHeight = 1.5f))
                 }
             }
             val look = rememberIconLook(t.ink, t.radiusSm, enabled = !refreshing)
@@ -791,7 +792,7 @@ private fun WindowRow(label: String, window: AccountWindow, env: UsageEnv) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val percent = percentReading(window.usedPercent)
-    val caption = Format.resetTime(window.resetsAt?.let(::JsNum), env.now().toDouble()).ifEmpty { "No reset scheduled" }
+    val caption = Format.resetTime(window.resetsAt?.let(::JsNum), env.now().toDouble()).ifEmpty { tr("No reset scheduled") }
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -835,7 +836,7 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
         .padding(top = 12.dp)
         .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
         .padding(top = 1.dp + 12.dp)
-        .semantics { contentDescription = "Limit resets" }
+        .semantics { contentDescription = tr("Limit resets") }
     if (summaryJs == null) {
         if (note != null) Column(frame) { Note(note, t.warning) }
         return
@@ -877,7 +878,7 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(LabelText.label((grant["label"] as? JsStr)?.value).ifEmpty { "Usage-limit reset" }, color = t.white, style = cssText(type.ui, 0.875f, 650))
+                            Text(LabelText.label((grant["label"] as? JsStr)?.value).ifEmpty { tr("Usage-limit reset") }, color = t.white, style = cssText(type.ui, 0.875f, 650))
                             Text(
                                 buildAnnotatedString {
                                     append(headline)
@@ -891,7 +892,7 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
                             TetherKey(
                                 onClick = { onUse(grant, summaryJs) },
                                 classes = KeyClasses.ButtonSecondary,
-                                label = "Use reset…",
+                                label = tr("Use reset…"),
                                 modifier = Modifier.testTag(AccountsTags.useGrant(grantId)),
                             )
                         }
@@ -912,7 +913,7 @@ private fun BankedResets(credits: CodexResetCredits, onUse: () -> Unit) {
     val env = LocalUsageEnv.current
     CardFrame(AccountsTags.BankedResets) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Banked resets", color = t.white, style = cssText(type.ui, 0.9375f, 650), modifier = Modifier.semantics { heading() })
+            Text(tr("Banked resets"), color = t.white, style = cssText(type.ui, 0.9375f, 650), modifier = Modifier.semantics { heading() })
             Text("${UsageFormat.js(credits.availableCount)} available", color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f))
         }
         val list = credits.credits.orEmpty()
@@ -920,13 +921,13 @@ private fun BankedResets(credits: CodexResetCredits, onUse: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(4.8.dp)) {
                 list.forEach { credit ->
                     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        Text(LabelText.label(credit.title).ifEmpty { "Reset credit" }, color = t.muted, style = cssText(type.ui, 0.8125f, 400, lineHeight = 1.6f), modifier = Modifier.weight(1f))
-                        Text(Format.resetTime(credit.expiresAt?.let(::JsNum), env.now().toDouble()).ifEmpty { "No expiry" }, color = t.faint, style = cssText(type.ui, 0.75f, 400))
+                        Text(LabelText.label(credit.title).ifEmpty { tr("Reset credit") }, color = t.muted, style = cssText(type.ui, 0.8125f, 400, lineHeight = 1.6f), modifier = Modifier.weight(1f))
+                        Text(Format.resetTime(credit.expiresAt?.let(::JsNum), env.now().toDouble()).ifEmpty { tr("No expiry") }, color = t.faint, style = cssText(type.ui, 0.75f, 400))
                     }
                 }
             }
         }
-        TetherKey(onClick = onUse, classes = KeyClasses.ButtonSecondary, label = "Use reset", modifier = Modifier.testTag(AccountsTags.UseCredit))
+        TetherKey(onClick = onUse, classes = KeyClasses.ButtonSecondary, label = tr("Use reset"), modifier = Modifier.testTag(AccountsTags.UseCredit))
     }
 }
 
@@ -951,7 +952,7 @@ private fun deepSeekCards(entry: DeepSeekUsage, generatedAt: Double): List<@Comp
                 CardFrame(AccountsTags.DeepSeek + "-unavailable") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CardTitle("DeepSeek")
-                        Text("Unavailable", color = LocalTetherTokens.current.warning, style = cssText(LocalTetherTypography.current.ui, 0.75f, 400, lineHeight = 1.5f))
+                        Text(tr("Unavailable"), color = LocalTetherTokens.current.warning, style = cssText(LocalTetherTypography.current.ui, 0.75f, 400, lineHeight = 1.5f))
                     }
                     UnavailableLines(entry.unavailable)
                 }
@@ -987,9 +988,9 @@ private fun DeepSeekAccountCard(account: DeepSeekAccount, generatedAt: Double, s
     CardFrame(AccountsTags.DeepSeek) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CardTitle("DeepSeek")
-            if (showFingerprint) Text("Key ${account.fingerprints.joinToString(" · ")}", color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f))
+            if (showFingerprint) Text(tr("Key {joinToString}", "joinToString" to account.fingerprints.joinToString(" · ")), color = t.faint, style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f))
             Text(
-                if (account.isAvailable) "Active" else "Insufficient balance",
+                if (account.isAvailable) "Active" else tr("Insufficient balance"),
                 color = if (account.isAvailable) t.faint else t.warning,
                 style = cssText(type.ui, 0.75f, 400, lineHeight = 1.5f),
             )
@@ -999,7 +1000,7 @@ private fun DeepSeekAccountCard(account: DeepSeekAccount, generatedAt: Double, s
                 account.balances.forEach { b ->
                     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Balance (${b.currency})", color = t.muted, style = cssText(type.ui, 0.75f, 400), modifier = Modifier.width(56.dp))
+                            Text(tr("Balance ({currency})", "currency" to b.currency), color = t.muted, style = cssText(type.ui, 0.75f, 400), modifier = Modifier.width(56.dp))
                             Text(b.total, color = t.white, style = cssText(type.ui, 0.85f, 650).tabularNums(), modifier = Modifier.weight(1f))
                             Spacer(Modifier.width(40.dp))
                         }
@@ -1007,8 +1008,8 @@ private fun DeepSeekAccountCard(account: DeepSeekAccount, generatedAt: Double, s
                         val granted = b.granted.toDoubleOrNull() ?: 0.0
                         if (granted > 0 || paid > 0) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.8.dp)) {
-                                if (paid > 0) Text("Paid: ${b.toppedUp}", color = t.faint, style = cssText(type.ui, 0.64f, 400))
-                                if (granted > 0) Text("Credits: ${b.granted}", color = t.faint, style = cssText(type.ui, 0.64f, 400))
+                                if (paid > 0) Text(tr("Paid: {toppedUp}", "toppedUp" to b.toppedUp), color = t.faint, style = cssText(type.ui, 0.64f, 400))
+                                if (granted > 0) Text(tr("Credits: {granted}", "granted" to b.granted), color = t.faint, style = cssText(type.ui, 0.64f, 400))
                             }
                         }
                     }
@@ -1022,8 +1023,8 @@ private fun DeepSeekAccountCard(account: DeepSeekAccount, generatedAt: Double, s
                 append("Reported by ${UsageAccountsModel.deepSeekSources(account.sources)}.")
                 if (account.identity == "reading") {
                     append(
-                        if (account.weakEvidence) " Different keys with an identical zero balance — grouped, but that is weak evidence of one account."
-                        else " Different keys with an identical balance — presumed one account, not proven.",
+                        if (account.weakEvidence) tr(" Different keys with an identical zero balance — grouped, but that is weak evidence of one account.")
+                        else tr(" Different keys with an identical balance — presumed one account, not proven."),
                     )
                 }
                 if (account.stale) append(" Showing last reading — current fetch failed.")

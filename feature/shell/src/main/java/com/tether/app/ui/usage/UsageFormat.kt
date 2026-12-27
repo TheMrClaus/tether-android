@@ -3,6 +3,7 @@ package com.tether.app.ui.usage
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.tr
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -64,7 +65,7 @@ object UsageFormat {
     fun weekdayDateTime(ms: Double, env: UsageEnv): String = pattern("EEE, MMM d, h:mm a", ms, env)
 
     private fun pattern(p: String, ms: Double, env: UsageEnv): String =
-        if (!ms.isFinite()) "Invalid Date" else DateTimeFormatter.ofPattern(p, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
+        if (!ms.isFinite()) tr("Invalid Date") else DateTimeFormatter.ofPattern(p, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
 
     private fun safe(n: Double) = if (n.isFinite()) n else 0.0
 

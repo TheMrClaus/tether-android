@@ -9,6 +9,7 @@ import com.tether.app.client.ServiceOpenSource
 import com.tether.app.client.UsageAnalytics
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
+import com.tether.app.protocol.i18n.tr
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -77,7 +78,7 @@ object UsageDashboardModel {
     const val POLL_MS = 15_000L
 
     /** T6.8's case: a sign-in gateway answered instead of Tether (nothing of it is shown). */
-    const val GATEWAY = "A sign-in page answered instead of Tether"
+    val GATEWAY: String get() = tr("A sign-in page answered instead of Tether")
 
     /** `sinceParam`: the UTC date `days` days before [nowMs] ("" = all time). */
     fun sinceParam(days: Int?, nowMs: Long): String {
@@ -91,24 +92,24 @@ object UsageDashboardModel {
      */
     fun errorText(failure: UsageFailure): String? = when (failure) {
         is UsageFailure.Http -> "HTTP ${failure.code}"
-        UsageFailure.Unreachable -> "Failed to fetch"
-        is UsageFailure.Unusable -> "The server's answer could not be read"
+        UsageFailure.Unreachable -> tr("Failed to fetch")
+        is UsageFailure.Unusable -> tr("The server's answer could not be read")
         is UsageFailure.Blocked -> GATEWAY
-        UsageFailure.SignedOut -> "Not signed in to Tether"
+        UsageFailure.SignedOut -> tr("Not signed in to Tether")
         UsageFailure.LocalNetworkBlocked -> ServiceOpenSource.LOCAL_NETWORK
         UsageFailure.OtherServer -> null
     }
 
     /** The status line under the header (usage-dashboard.tsx:150-152). */
     fun syncState(state: UsageDashboardState, env: UsageEnv): String = when {
-        state.error != null -> "Update unavailable"
-        state.loading -> "Scanning transcripts…"
-        else -> state.data?.let { "Updated ${UsageFormat.clock(it.generatedAt, env)} · refreshes automatically" }.orEmpty()
+        state.error != null -> tr("Update unavailable")
+        state.loading -> tr("Scanning transcripts…")
+        else -> state.data?.let { tr("Updated {clock} · refreshes automatically", "clock" to UsageFormat.clock(it.generatedAt, env)) }.orEmpty()
     }
 
     /** The subtitle (usage-dashboard.tsx:140). */
     fun subtitle(data: UsageAnalytics?, short: Boolean = false): String =
-        if (data == null) "Your agents, measured." else "${UsageFormat.whole(data.totals.sessions)} ${if (short) "sess" else "sessions"} · ${if (short) UsageFormat.compact(data.totals.turns) else UsageFormat.whole(data.totals.turns)} turns"
+        if (data == null) tr("Your agents, measured.") else "${UsageFormat.whole(data.totals.sessions)} ${if (short) "sess" else "sessions"} · ${if (short) UsageFormat.compact(data.totals.turns) else UsageFormat.whole(data.totals.turns)} turns"
 
     /** The error banner (usage-dashboard.tsx:154). */
     fun errorBanner(error: String, hasData: Boolean): String =

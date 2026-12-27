@@ -51,6 +51,7 @@ import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
 import com.tether.app.client.UsageSource
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -105,22 +106,22 @@ data class CodexResetRequest(
 /** The five outcomes, each its own honest copy; "unknown" never reads as success. */
 object CodexResetCopy {
     fun outcome(code: String?, weeklyOnly: Boolean): String = when (code) {
-        "reset" -> if (weeklyOnly) "Reset applied. Your weekly window has been restored." else "Reset applied. Your 5-hour and weekly windows have been restored."
-        "alreadyRedeemed" -> "That reset was already redeemed."
-        "nothingToReset" -> "There was nothing to reset right now."
-        "noCredit" -> "That credit is no longer available."
-        else -> "Request completed, but the response wasn't recognized. Reopen this dialog to see the current state."
+        "reset" -> if (weeklyOnly) tr("Reset applied. Your weekly window has been restored.") else tr("Reset applied. Your 5-hour and weekly windows have been restored.")
+        "alreadyRedeemed" -> tr("That reset was already redeemed.")
+        "nothingToReset" -> tr("There was nothing to reset right now.")
+        "noCredit" -> tr("That credit is no longer available.")
+        else -> tr("Request completed, but the response wasn't recognized. Reopen this dialog to see the current state.")
     }
 
     /** The web's error line: the server's `error`, else "Redeem failed (status)."; a fetch that never got through, the browser's message. */
     fun error(failure: UsageFailure): String = when (failure) {
-        is UsageFailure.Http -> failure.error ?: "Redeem failed (${failure.code})."
-        UsageFailure.Unreachable -> "Failed to fetch"
+        is UsageFailure.Http -> failure.error ?: tr("Redeem failed ({code}).", "code" to failure.code)
+        UsageFailure.Unreachable -> tr("Failed to fetch")
         is UsageFailure.Blocked -> "${UsageDashboardModel.GATEWAY}."
-        UsageFailure.SignedOut -> "Not signed in to Tether."
+        UsageFailure.SignedOut -> tr("Not signed in to Tether.")
         UsageFailure.LocalNetworkBlocked -> com.tether.app.client.ServiceOpenSource.LOCAL_NETWORK
-        UsageFailure.OtherServer -> "Signed in to another server now — reopen Usage."
-        is UsageFailure.Unusable -> "Redeem failed."
+        UsageFailure.OtherServer -> tr("Signed in to another server now — reopen Usage.")
+        is UsageFailure.Unusable -> tr("Redeem failed.")
     }
 }
 
@@ -195,8 +196,8 @@ fun CodexResetDialog(state: CodexResetState) {
                 BodyText("Redeeming instantly restores your ${if (weeklyOnly) "weekly rate-limit window" else "5-hour and weekly rate-limit windows"}. This cannot be undone.")
                 CreditRow(
                     count = request.availableCount,
-                    title = selected?.let { LabelText.label(it.title).ifEmpty { "Reset credit" } },
-                    expiry = selected?.let { com.tether.app.protocol.helpers.Format.resetTime(it.expiresAt?.let(::JsNum), env.now().toDouble()).ifEmpty { "No expiry" } } ?: "No expiry",
+                    title = selected?.let { LabelText.label(it.title).ifEmpty { tr("Reset credit") } },
+                    expiry = selected?.let { com.tether.app.protocol.helpers.Format.resetTime(it.expiresAt?.let(::JsNum), env.now().toDouble()).ifEmpty { tr("No expiry") } } ?: tr("No expiry"),
                 )
                 if (windows?.fiveHour != null || windows?.weekly != null) {
                     Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -209,13 +210,13 @@ fun CodexResetDialog(state: CodexResetState) {
         }
         ConfirmFooter(compact) {
             if (state.outcome != null) {
-                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = "Done", modifier = Modifier.testTag(ResetTags.Done))
+                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = tr("Done"), modifier = Modifier.testTag(ResetTags.Done))
             } else {
-                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = "Cancel", enabled = !state.pending, modifier = Modifier.testTag(ResetTags.Cancel))
+                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"), enabled = !state.pending, modifier = Modifier.testTag(ResetTags.Cancel))
                 TetherKey(
                     onClick = state::confirm,
                     classes = KeyClasses.ButtonDanger,
-                    label = if (state.pending) "Redeeming…" else "Use reset",
+                    label = if (state.pending) "Redeeming…" else tr("Use reset"),
                     enabled = !state.pending,
                     modifier = Modifier.testTag(ResetTags.Confirm),
                 )
@@ -239,13 +240,13 @@ data class ClaudeResetRequest(
 object ClaudeResetCopy {
     /** The web's error line (claude-reset-grant-dialog.tsx:82-93). */
     fun error(failure: UsageFailure): String = when (failure) {
-        is UsageFailure.Http -> failure.error ?: "Claim failed (HTTP ${failure.code})."
-        UsageFailure.Unreachable -> "Could not reach Tether — it is unknown whether the claim was sent. Reopen Usage to check before retrying."
+        is UsageFailure.Http -> failure.error ?: tr("Claim failed (HTTP {code}).", "code" to failure.code)
+        UsageFailure.Unreachable -> tr("Could not reach Tether — it is unknown whether the claim was sent. Reopen Usage to check before retrying.")
         is UsageFailure.Blocked -> "${UsageDashboardModel.GATEWAY}."
-        UsageFailure.SignedOut -> "Not signed in to Tether."
+        UsageFailure.SignedOut -> tr("Not signed in to Tether.")
         UsageFailure.LocalNetworkBlocked -> com.tether.app.client.ServiceOpenSource.LOCAL_NETWORK
-        UsageFailure.OtherServer -> "Signed in to another server now — reopen Usage."
-        is UsageFailure.Unusable -> "Claim failed."
+        UsageFailure.OtherServer -> tr("Signed in to another server now — reopen Usage.")
+        is UsageFailure.Unusable -> tr("Claim failed.")
     }
 }
 
@@ -334,7 +335,7 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
     val response = state.response
     val copy = response?.let { ClaudeResetGrantsView.claimOutcomeCopy(UsageAccountsModel.js(it.body), env.now().toDouble(), env.locale, env.zone) }
     val settled = copy?.get("settled") == JsBool.TRUE
-    val accountLabel = LabelText.label(request.accountLabel).ifEmpty { "this account" }
+    val accountLabel = LabelText.label(request.accountLabel).ifEmpty { tr("this account") }
     ResetDialogHost(onBack = state::close, width = 480.dp, tag = ResetTags.ClaudeDialog) { compact ->
         ConfirmBody(compact, "Use a limit reset on $accountLabel?") {
             if (copy != null && response != null) {
@@ -360,7 +361,7 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
             } else {
                 CreditRow(
                     count = null,
-                    title = LabelText.label((grant["label"] as? JsStr)?.value).ifEmpty { "Usage-limit reset" },
+                    title = LabelText.label((grant["label"] as? JsStr)?.value).ifEmpty { tr("Usage-limit reset") },
                     expiry = grant["endsAt"].num()?.let { "expires ${UsageFormat.weekdayDateTime(it, env)}" },
                     leading = "${UsageFormat.js(grant["resetsLeft"].num() ?: 0.0)} of ${UsageFormat.js(grant["resetsTotal"].num() ?: 0.0)} left",
                 )
@@ -389,16 +390,16 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Text(
-                    (if (atLimit) "At the limit now${if (exhausted.isNotEmpty()) " ($exhausted)" else ""}."
+                    (if (atLimit) tr("At the limit now{else}.", "else" to if (exhausted.isNotEmpty()) " ($exhausted)" else "")
                     else "Not at a limit right now${if (weeklyIn != null) " · the week frees itself in $weeklyIn" else ""}.") +
-                        if (nearNaturalReset) " Spending a reset this close to the natural reset refunds very little — wait unless you need it sooner." else "",
+                        if (nearNaturalReset) tr(" Spending a reset this close to the natural reset refunds very little — wait unless you need it sooner.") else "",
                     color = t.muted,
                     style = cssText(type.ui, 0.78f, 400, lineHeight = 1.65f),
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 if (grant["useRequiresLimit"] == JsBool.TRUE && !atLimit) {
                     Text(
-                        "Anthropic only applies this reset once a limit is hit — expect “not_limited”.",
+                        tr("Anthropic only applies this reset once a limit is hit — expect “not_limited”."),
                         color = t.muted,
                         style = cssText(type.ui, 0.78f, 400, lineHeight = 1.65f),
                         modifier = Modifier.padding(top = 12.dp),
@@ -410,16 +411,16 @@ fun ClaudeResetDialog(state: ClaudeResetState) {
         }
         ConfirmFooter(compact) {
             if (settled) {
-                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = "Done", modifier = Modifier.testTag(ResetTags.Done))
+                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = tr("Done"), modifier = Modifier.testTag(ResetTags.Done))
             } else {
-                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = "Cancel", enabled = !state.pending, modifier = Modifier.testTag(ResetTags.Cancel))
+                TetherKey(onClick = state::close, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"), enabled = !state.pending, modifier = Modifier.testTag(ResetTags.Cancel))
                 TetherKey(
                     onClick = state::confirm,
                     classes = KeyClasses.ButtonDanger,
                     label = when {
                         state.pending -> "Claiming…"
                         copy != null -> "Retry"
-                        else -> "Use reset"
+                        else -> tr("Use reset")
                     },
                     enabled = !state.pending,
                     modifier = Modifier.testTag(ResetTags.Confirm),

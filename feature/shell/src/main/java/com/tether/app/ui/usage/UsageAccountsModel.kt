@@ -21,6 +21,7 @@ import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
 import com.tether.app.client.UsageSource
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.ui.statusline.UsageTone
 import com.tether.app.ui.statusline.percentReading
@@ -49,11 +50,11 @@ object UsageAccountsModel {
     /** `lastReadingAge`: "4m ago", "3h ago", "2d ago", else the date. */
     fun lastReadingAge(at: Double, now: Double, env: UsageEnv): String {
         val minutes = max(0.0, floor((now - at) / 60_000)).toLong()
-        if (minutes < 60) return "${minutes}m ago"
+        if (minutes < 60) return tr("{minutes}m ago", "minutes" to minutes)
         val hours = minutes / 60
-        if (hours < 24) return "${hours}h ago"
+        if (hours < 24) return tr("{hours}h ago", "hours" to hours)
         val days = hours / 24
-        if (days < 7) return "${days}d ago"
+        if (days < 7) return tr("{days}d ago", "days" to days)
         return UsageFormat.monthDay(at, env)
     }
 
@@ -67,7 +68,7 @@ object UsageAccountsModel {
         if (signIn == null) return null
         if (signIn.ended || now >= signIn.endsBy) {
             // With the one-year token in use the account still works; the token lines say so.
-            val rest = if (credential == ClaudeCredential.YearToken) "Sign in again." else "Sign in again to use this account."
+            val rest = if (credential == ClaudeCredential.YearToken) tr("Sign in again.") else tr("Sign in again to use this account.")
             return SignInNotice("Sign-in ended. $rest", SignInTone.Ended)
         }
         val from = UsageFormat.monthDay(signIn.endsFrom, env)
@@ -109,7 +110,7 @@ object UsageAccountsModel {
 
     /** `sourceLabel`: only the Claude values. */
     fun sourceLabel(source: String?): String? = when (source) {
-        "session" -> "live session"
+        "session" -> tr("live session")
         "http" -> "polled"
         else -> null
     }
@@ -165,8 +166,8 @@ object UsageAccountsModel {
 
     private fun shortWindow(key: String): String = when (key) {
         "five_hour" -> "5h"
-        "seven_day_opus" -> "weekly Opus"
-        "seven_day_sonnet" -> "weekly Sonnet"
+        "seven_day_opus" -> tr("weekly Opus")
+        "seven_day_sonnet" -> tr("weekly Sonnet")
         else -> "weekly"
     }
 
@@ -188,7 +189,7 @@ object UsageAccountsModel {
         val rows = rows(entry)
         val windows = entry.windows
         if (rows.isEmpty() || windows?.fiveHour != null) return null
-        return if (windows?.weekly != null && windows.other.isEmpty()) "No 5-hour limit on this plan — weekly only." else "No 5-hour limit on this plan."
+        return if (windows?.weekly != null && windows.other.isEmpty()) tr("No 5-hour limit on this plan — weekly only.") else tr("No 5-hour limit on this plan.")
     }
 
     enum class NoteTone { Expired, Throttled, Stale, Fresh }
@@ -200,14 +201,14 @@ object UsageAccountsModel {
         val label = sourceLabel(entry.source)
         return when {
             entry.tokenExpired -> (
-                if (at != null) "Token expired — reading frozen at ${lastReadingAge(at, generatedAt, env)}, until this account's CLI next runs"
-                else "Token expired — no reading until this account's CLI next runs"
+                if (at != null) tr("Token expired — reading frozen at {lastReadingAge}, until this account's CLI next runs", "lastReadingAge" to lastReadingAge(at, generatedAt, env))
+                else tr("Token expired — no reading until this account's CLI next runs")
                 ) to NoteTone.Expired
             entry.throttledByGuard -> {
                 val secs = retrySeconds(entry.retryAfter, generatedAt)
                 (
                     if (at != null) "Asked Anthropic moments ago — try again in ${secs}s${if (stale) "; last reading ${lastReadingAge(at, generatedAt, env)}" else ""}"
-                    else "Asked Anthropic moments ago — try again in ${secs}s"
+                    else tr("Asked Anthropic moments ago — try again in {secs}s", "secs" to secs)
                     ) to NoteTone.Throttled
             }
             at != null && stale ->
@@ -223,19 +224,19 @@ object UsageAccountsModel {
 
     /** The card without rows (usage-accounts-dialog.tsx:291-299). */
     fun emptyText(entry: AccountUsage, generatedAt: Double, fallback: String): String = when {
-        entry.tokenExpired -> "Token expired and no reading is cached yet — this account will report once its CLI next runs."
-        entry.throttledByGuard -> "Just asked Anthropic — try again in ${retrySeconds(entry.retryAfter, generatedAt)}s."
-        entry.rateLimited -> "Refresh is rate-limited and no reading is cached yet — try again later."
+        entry.tokenExpired -> tr("Token expired and no reading is cached yet — this account will report once its CLI next runs.")
+        entry.throttledByGuard -> tr("Just asked Anthropic — try again in {retrySeconds}s.", "retrySeconds" to retrySeconds(entry.retryAfter, generatedAt))
+        entry.rateLimited -> tr("Refresh is rate-limited and no reading is cached yet — try again later.")
         else -> fallback
     }
 
     /** `antigravityMessage` (usage-accounts-dialog.tsx): the card's state line; null for a live reading. */
     fun antigravityMessage(entry: AntigravityUsage): String? = when (entry.source) {
-        "signed_out" -> "Sign in to Antigravity on the host (agy) to see usage"
+        "signed_out" -> tr("Sign in to Antigravity on the host (agy) to see usage")
         "unavailable" -> when (entry.reason) {
-            "api_key" -> "Usage limits are not reported for API-key sign-in"
-            "agy_version" -> "Update agy to see usage"
-            else -> "No Antigravity usage available right now — confirm agy is signed in, then retry."
+            "api_key" -> tr("Usage limits are not reported for API-key sign-in")
+            "agy_version" -> tr("Update agy to see usage")
+            else -> tr("No Antigravity usage available right now — confirm agy is signed in, then retry.")
         }
         else -> null
     }
@@ -244,10 +245,10 @@ object UsageAccountsModel {
 
     /** A held refresh (the web shows it only for a non-zero `retryAfter`). */
     fun antigravityThrottled(entry: AntigravityUsage, generatedAt: Double): String? =
-        entry.retryAfter?.takeIf { it != 0.0 }?.let { "Asked agy moments ago — try again in ${retrySeconds(it, generatedAt)}s" }
+        entry.retryAfter?.takeIf { it != 0.0 }?.let { tr("Asked agy moments ago — try again in {retrySeconds}s", "retrySeconds" to retrySeconds(it, generatedAt)) }
 
     fun antigravityAge(entry: AntigravityUsage, generatedAt: Double, env: UsageEnv): String? =
-        entry.at.takeIf { it > 0 }?.let { "Last reading ${lastReadingAge(it, generatedAt, env)}" }
+        entry.at.takeIf { it > 0 }?.let { tr("Last reading {lastReadingAge}", "lastReadingAge" to lastReadingAge(it, generatedAt, env)) }
 
     private fun retrySeconds(retryAfter: Double?, generatedAt: Double): Long = max(1.0, ceil(((retryAfter ?: 0.0) - generatedAt) / 1000)).toLong()
 
@@ -255,22 +256,22 @@ object UsageAccountsModel {
     fun grantsNote(reading: ClaudeResetGrantsReading, generatedAt: Double, env: UsageEnv): String? {
         val at = reading.at.takeIf { it > 0 }
         return when {
-            reading.tokenExpired -> if (at != null) "Token expired — resets as of ${lastReadingAge(at, generatedAt, env)}; this account needs a CLI call to read again"
-            else "Token expired — this account needs a CLI call before its resets can be read"
-            reading.rateLimited -> if (at != null) "Rate-limited — showing resets as of ${lastReadingAge(at, generatedAt, env)}" else "Rate-limited — resets not read yet"
-            reading.unavailable -> "Resets not read — no Claude Code CLI version could be resolved to identify as"
-            reading.throttledByGuard && at == null -> "Resets not read yet — try again in a moment"
+            reading.tokenExpired -> if (at != null) tr("Token expired — resets as of {lastReadingAge}; this account needs a CLI call to read again", "lastReadingAge" to lastReadingAge(at, generatedAt, env))
+            else tr("Token expired — this account needs a CLI call before its resets can be read")
+            reading.rateLimited -> if (at != null) tr("Rate-limited — showing resets as of {lastReadingAge}", "lastReadingAge" to lastReadingAge(at, generatedAt, env)) else tr("Rate-limited — resets not read yet")
+            reading.unavailable -> tr("Resets not read — no Claude Code CLI version could be resolved to identify as")
+            reading.throttledByGuard && at == null -> tr("Resets not read yet — try again in a moment")
             else -> null
         }
     }
 
     /** `DEEPSEEK_SOURCE_LABELS` / `deepSeekSourceList`. */
     /** usage-accounts-dialog.tsx: the DeepSeek no-key line (the web names dsh, Pi and OpenCode; Reasonix is retired). */
-    const val DEEPSEEK_NO_KEY = "No DeepSeek API key configured — set DEEPSEEK_API_KEY or configure a key in dsh, Pi or OpenCode."
+    val DEEPSEEK_NO_KEY: String get() = tr("No DeepSeek API key configured — set DEEPSEEK_API_KEY or configure a key in dsh, Pi or OpenCode.")
 
     fun deepSeekSources(sources: List<String>): String = sources.joinToString(", ") {
         when (it) {
-            "env" -> "server env"
+            "env" -> tr("server env")
             "dsh" -> "dsh"
             "pi" -> "Pi"
             "opencode" -> "OpenCode"
@@ -284,15 +285,15 @@ object UsageAccountsModel {
 
     /** The Codex fallback when a card has no rows (usage-accounts-dialog.tsx:659-663). */
     fun codexFallback(entry: AccountUsage): String =
-        if (entry.source == "unavailable") "No Codex usage available right now — confirm Codex is logged in, then retry." else "No rate-limit data reported yet."
+        if (entry.source == "unavailable") tr("No Codex usage available right now — confirm Codex is logged in, then retry.") else tr("No rate-limit data reported yet.")
 
     /** The words for a failed load (the web's: a transport failure, or the server's HTTP error). Null = another server's. */
     fun loadError(failure: UsageFailure): String? = when (failure) {
-        UsageFailure.Unreachable -> "Could not reach Tether right now."
-        is UsageFailure.Http -> "Tether's server answered with an error (HTTP ${failure.code})."
-        is UsageFailure.Unusable -> "Could not load usage."
+        UsageFailure.Unreachable -> tr("Could not reach Tether right now.")
+        is UsageFailure.Http -> tr("Tether's server answered with an error (HTTP {code}).", "code" to failure.code)
+        is UsageFailure.Unusable -> tr("Could not load usage.")
         is UsageFailure.Blocked -> "${UsageDashboardModel.GATEWAY}."
-        UsageFailure.SignedOut -> "Not signed in to Tether."
+        UsageFailure.SignedOut -> tr("Not signed in to Tether.")
         UsageFailure.LocalNetworkBlocked -> ServiceOpenSource.LOCAL_NETWORK
         UsageFailure.OtherServer -> null
     }

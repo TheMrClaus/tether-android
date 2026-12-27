@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.DeepseekPeak
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -128,7 +129,7 @@ private fun tierLabel(tier: String): String = ((DeepseekPeak.DEEPSEEK_RATES[tier
 internal fun localBoundary(ms: Double, now: Long, env: UsageEnv): String {
     val at = Instant.ofEpochMilli(ms.toLong()).atZone(env.zone)
     val today = Instant.ofEpochMilli(now).atZone(env.zone).toLocalDate()
-    val pattern = if (at.toLocalDate() == today) "hh:mm a z" else "EEE hh:mm a z"
+    val pattern = if (at.toLocalDate() == today) tr("hh:mm a z") else tr("EEE hh:mm a z")
     return DateTimeFormatter.ofPattern(pattern, env.locale).format(at)
 }
 
@@ -155,7 +156,7 @@ internal fun peakTitle(tier: String, model: String?, copy: PeakCopy, now: Long, 
         "Now, per 1M tokens: ${card(inForce)}",
         "${if (copy.peak) "Off-peak" else "Peak"}: ${card(other)}",
         "Peak hours: 01:00–04:00 and 06:00–10:00 UTC (${localWindows(now, env)}), Monday–Friday, except Chinese public holidays.",
-        if (copy.holidayCalendarMissing) "No Chinese public-holiday calendar is on file for this year, so no holiday is exempted from peak in this reading." else "",
+        if (copy.holidayCalendarMissing) tr("No Chinese public-holiday calendar is on file for this year, so no holiday is exempted from peak in this reading.") else "",
     ).filter { it.isNotEmpty() }.joinToString("\n")
 }
 
@@ -228,12 +229,12 @@ fun DeepSeekRateCard(modifier: Modifier = Modifier) {
     val inForce = copy?.let { if (it.peak) "peak" else "off-peak" }
     val status = when {
         copy == null -> ""
-        copy.peak -> "Peak rates apply now · ${copy.next}"
+        copy.peak -> tr("Peak rates apply now · {next}", "next" to copy.next)
         else -> {
             val why = when {
                 copy.holidayName.isNotEmpty() -> " (${copy.holidayName})"
                 copy.reason == "weekend" -> " (weekend)"
-                copy.reason == "holiday" -> " (Chinese public holiday)"
+                copy.reason == "holiday" -> tr(" (Chinese public holiday)")
                 else -> ""
             }
             "Off-peak rates apply now$why${if (copy.next.isNotEmpty()) " · ${copy.next}" else ""}"
@@ -250,7 +251,7 @@ fun DeepSeekRateCard(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.Bottom) {
-            Text("Live pricing", color = t.white, style = cssText(type.ui, 0.85f, 650))
+            Text(tr("Live pricing"), color = t.white, style = cssText(type.ui, 0.85f, 650))
             if (status.isNotEmpty()) Text(status, color = if (copy?.peak == true) t.warning else t.muted, style = cssText(type.ui, 0.68f, 400).tabularNums())
         }
         RateTable(inForce)
@@ -286,11 +287,11 @@ private fun RateTable(inForce: String?) {
     Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         Column(Modifier.widthIn(min = 336.dp).width(IntrinsicSize.Max)) {
             Row(Modifier.fillMaxWidth().rule()) {
-                Text("USD / 1M tokens", color = t.faint, style = head, textAlign = TextAlign.End, modifier = Modifier.weight(1.6f).then(pad))
+                Text(tr("USD / 1M tokens"), color = t.faint, style = head, textAlign = TextAlign.End, modifier = Modifier.weight(1.6f).then(pad))
                 tiers.forEach { tier -> Text(tierLabel(tier), color = t.faint, style = head, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.weight(2f).then(pad)) }
             }
             Row(Modifier.fillMaxWidth().rule().height(IntrinsicSize.Min)) {
-                Box(Modifier.weight(1.6f).semantics { contentDescription = "Rate" })
+                Box(Modifier.weight(1.6f).semantics { contentDescription = tr("Rate") })
                 tiers.forEach { _ ->
                     listOf("off-peak", "peak").forEach { column ->
                         val on = inForce == column

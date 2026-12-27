@@ -82,6 +82,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.UsageAnalytics
 import com.tether.app.client.UsageDay
 import com.tether.app.client.UsageSource
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.focusRing
@@ -133,19 +134,19 @@ internal object UsageTags {
 
 /** The stable part of each card's test tag, independent of its title. */
 object UsageCardIds {
-    const val TokensPerDay = "Tokens per day"
-    const val TokensByHarness = "Tokens by harness"
-    const val SessionsByHarness = "Sessions by harness"
-    const val TurnsByHarness = "Turns by harness"
-    const val TokensByProvider = "Tokens by provider"
-    const val TokensByModel = "Tokens by model"
-    const val MostUsedAgents = "Most-used agents"
-    const val TokenComposition = "Token composition"
-    const val MostUsedTools = "Most-used tools"
-    const val TopProjects = "Top projects"
-    const val EffortMix = "Effort mix"
-    const val TopSessions = "Top sessions"
-    const val ActivityByHourUTC = "Activity by hour (UTC)"
+    val TokensPerDay: String get() = tr("Tokens per day")
+    val TokensByHarness: String get() = tr("Tokens by harness")
+    val SessionsByHarness: String get() = tr("Sessions by harness")
+    val TurnsByHarness: String get() = tr("Turns by harness")
+    val TokensByProvider: String get() = tr("Tokens by provider")
+    val TokensByModel: String get() = tr("Tokens by model")
+    val MostUsedAgents: String get() = tr("Most-used agents")
+    val TokenComposition: String get() = tr("Token composition")
+    val MostUsedTools: String get() = tr("Most-used tools")
+    val TopProjects: String get() = tr("Top projects")
+    val EffortMix: String get() = tr("Effort mix")
+    val TopSessions: String get() = tr("Top sessions")
+    val ActivityByHourUTC: String get() = tr("Activity by hour (UTC)")
 }
 
 /** The dataviz palette and ramps (usage-dashboard.module.css:11-58): light steps, dark under Studio dark. */
@@ -293,7 +294,7 @@ private fun Header(state: UsageDashboardState, layout: UsageLayout, rangeInBar: 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.4.dp)) {
                 Icon(TetherIcons.ChartColumn, contentDescription = null, tint = t.violetStrong, modifier = Modifier.size(22.dp))
                 Text(
-                    "Usage analytics",
+                    tr("Usage analytics"),
                     color = t.white,
                     style = px(type.ui, 32f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
                     modifier = Modifier.semantics { heading() },
@@ -318,7 +319,7 @@ private fun CompactHeading(state: UsageDashboardState, modifier: Modifier) {
     val type = LocalTetherTypography.current
     Column(modifier.widthIn(min = 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            "Usage analytics",
+            tr("Usage analytics"),
             color = t.white,
             style = px(type.ui, 24f, 700, trackingEm = -0.03f, lineHeight = 1.3f),
             modifier = Modifier.semantics { heading() },
@@ -352,7 +353,7 @@ private fun HeaderActions(state: UsageDashboardState, layout: UsageLayout, range
         PageKey(
             onClick = state::refreshNow,
             icon = TetherIcons.RefreshCw,
-            contentDescription = "Refresh usage",
+            contentDescription = tr("Refresh usage"),
             modifier = Modifier.testTag(UsageTags.Refresh),
         )
     }
@@ -377,7 +378,7 @@ internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (Usa
             .cssSurface(RoundedCornerShape(8.dp), t.css.bgRaised, CssBorder(1.dp, t.css.borderControl))
             .padding(1.dp)
             .padding(if (layout.compact) 1.dp else 2.dp)
-            .semantics { paneTitle = "Time range" }
+            .semantics { paneTitle = tr("Time range") }
             .testTag(UsageTags.Range),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -401,7 +402,7 @@ internal fun RangeGroup(current: UsageRange, layout: UsageLayout, onSelect: (Usa
                     .clearAndSetSemantics {
                         contentDescription = r.description
                         selected = active
-                        stateDescription = if (active) "Selected" else "Not selected"
+                        stateDescription = if (active) "Selected" else tr("Not selected")
                     }
                     .padding(horizontal = if (layout.compact) 10.6.dp else 12.2.dp),
                 contentAlignment = Alignment.Center,
@@ -507,7 +508,7 @@ private fun ErrorBanner(error: String, hasData: Boolean, layout: UsageLayout, on
             // The error may carry a server's words (prose rule).
             Text(com.tether.app.ui.text.proseText(text), color = t.danger, style = px(type.ui, 13f, 400, lineHeight = 1.6f), modifier = Modifier.weight(1f))
         }
-        PageKey(onClick = onTryAgain, label = "Try again", modifier = Modifier.testTag(UsageTags.TryAgain))
+        PageKey(onClick = onTryAgain, label = tr("Try again"), modifier = Modifier.testTag(UsageTags.TryAgain))
     }
 }
 
@@ -522,15 +523,15 @@ private fun EmptyRange(layout: UsageLayout, onOpenConsole: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Icon(TetherIcons.ChartColumn, contentDescription = null, tint = t.muted, modifier = Modifier.size(32.dp))
-        Text("No usage in this range", color = t.white, textAlign = TextAlign.Center, style = px(type.ui, 26f, 700, trackingEm = -0.025f), modifier = Modifier.semantics { heading() })
+        Text(tr("No usage in this range"), color = t.white, textAlign = TextAlign.Center, style = px(type.ui, 26f, 700, trackingEm = -0.025f), modifier = Modifier.semantics { heading() })
         Text(
-            "Choose a wider range, or start a session to see its activity here.",
+            tr("Choose a wider range, or start a session to see its activity here."),
             color = t.muted,
             textAlign = TextAlign.Center,
             style = px(type.ui, 14f, 400, lineHeight = 1.75f),
             modifier = Modifier.widthIn(max = 360.dp),
         )
-        PageKey(onClick = onOpenConsole, label = "Open console", trailingIcon = TetherIcons.ArrowLeft, modifier = Modifier.testTag(UsageTags.OpenConsole))
+        PageKey(onClick = onOpenConsole, label = tr("Open console"), trailingIcon = TetherIcons.ArrowLeft, modifier = Modifier.testTag(UsageTags.OpenConsole))
     }
 }
 
@@ -572,10 +573,10 @@ private fun ColumnScope.DesktopReadings(data: UsageAnalytics, layout: UsageLayou
     Leaders(
         layout,
         listOf(
-            TileSpec(TetherIcons.Server, "Top harness", mu.harness?.key ?: "—", subText = mu.harness?.let { "${UsageFormat.js(it.sharePct)}% of tokens" }),
-            TileSpec(TetherIcons.Cpu, "Top provider", mu.provider?.key ?: "—", subText = mu.provider?.let { "${UsageFormat.js(it.sharePct)}% of tokens" }),
+            TileSpec(TetherIcons.Server, "Top harness", mu.harness?.key ?: "—", subText = mu.harness?.let { tr("{js}% of tokens", "js" to UsageFormat.js(it.sharePct)) }),
+            TileSpec(TetherIcons.Cpu, "Top provider", mu.provider?.key ?: "—", subText = mu.provider?.let { tr("{js}% of tokens", "js" to UsageFormat.js(it.sharePct)) }),
             TileSpec(TetherIcons.Bot, "Top agent", mu.agent?.key ?: "—", subText = mu.agent?.let { "${int(it.value)} runs · ${UsageFormat.js(it.sharePct)}%" }),
-            TileSpec(TetherIcons.Boxes, "Top model", mu.model?.key ?: "—", subText = mu.model?.let { "${UsageFormat.js(it.sharePct)}% of tokens" }),
+            TileSpec(TetherIcons.Boxes, "Top model", mu.model?.key ?: "—", subText = mu.model?.let { tr("{js}% of tokens", "js" to UsageFormat.js(it.sharePct)) }),
         ),
     )
 
@@ -994,7 +995,7 @@ private fun BarList(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     if (rows.isEmpty()) {
-        Text("No data", color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
+        Text(tr("No data"), color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
         return
     }
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
@@ -1036,7 +1037,7 @@ private fun BarList(
                     .testTag(UsageTags.showMore(id)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (expanded) "Show fewer" else "Show all ${rows.size}", color = t.ink, style = px(type.ui, 12f, 400))
+                Text(if (expanded) tr("Show fewer") else tr("Show all {size}", "size" to rows.size), color = t.ink, style = px(type.ui, 12f, 400))
             }
         }
     }
@@ -1127,7 +1128,7 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     if (points.isEmpty()) {
-        Text("No data", color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
+        Text(tr("No data"), color = t.muted, style = px(type.ui, 12f, 400, lineHeight = 1.6f))
         return
     }
     val measurer = rememberTextMeasurer()
@@ -1142,8 +1143,8 @@ private fun AreaChart(points: List<UsageDay>, palette: VizPalette) {
                         .width(width)
                         .height(height)
                         .semantics {
-                            contentDescription = "Tokens per day by component"
-                            stateDescription = "${points.size} days, peak ${UsageFormat.compact(points.maxOf { it.tokens })} tokens"
+                            contentDescription = tr("Tokens per day by component")
+                            stateDescription = tr("{size} days, peak {compact} tokens", "size" to points.size, "compact" to UsageFormat.compact(points.maxOf { it.tokens }))
                         }
                         .testTag(UsageTags.Chart),
                 ) {
@@ -1192,9 +1193,9 @@ private fun HeatLegend(palette: VizPalette) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics { }) {
-        Text("Less", color = t.muted, style = px(type.ui, 11f, 400))
+        Text(tr("Less"), color = t.muted, style = px(type.ui, 11f, 400))
         listOf(0, 2, 5).forEach { Box(Modifier.size(10.4.dp).cssSurface(RoundedCornerShape(2.dp), palette.seq[it])) }
-        Text("More", color = t.muted, style = px(type.ui, 11f, 400))
+        Text(tr("More"), color = t.muted, style = px(type.ui, 11f, 400))
     }
 }
 
@@ -1224,7 +1225,7 @@ private fun Heatmap(heat: List<Double>, palette: VizPalette, compact: Boolean) {
             Modifier
                 .fillMaxWidth()
                 .let { if (compact) it else it.horizontalScroll(rememberScrollState()) }
-                .semantics { contentDescription = "Hourly token activity, Sunday through Saturday, UTC" }
+                .semantics { contentDescription = tr("Hourly token activity, Sunday through Saturday, UTC") }
                 .testTag(UsageTags.Heatmap),
         ) {
             Column(Modifier.width(width).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1299,7 +1300,7 @@ private fun TopSessionsTable(data: UsageAnalytics, layout: UsageLayout) {
             with(density) { (maxOf(head, cells).toDp() + padH * 2).let { if (c < 3) minOf(it, maxMono + padH * 2) else it } }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Top sessions by token usage" }.testTag(UsageTags.Table)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = tr("Top sessions by token usage") }.testTag(UsageTags.Table)) {
         val natural = widths.fold(0.dp) { a, b -> a + b }
         val stretch = if (natural < maxWidth) maxWidth / natural else 1f
         val cols = widths.map { it * stretch }
