@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.tether.app.client.ServiceOpenSource
 import com.tether.app.client.gitPanelSupported
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.ui.chat.CustomTabLinkOpener
 import com.tether.app.ui.chat.GitChangesCard
@@ -241,11 +242,11 @@ fun ColumnScope.Inspector(
         if (model.sessionDivider) SessionDivider()
         if (model.mcpHealth) {
             val servers = remember(state) { mcpServers(state) }
-            McpHealthCard(servers, "MCP health", compact = true, banded = true)
+            McpHealthCard(servers, tr("MCP health"), compact = true, banded = true)
         }
         if (model.opencodePlugins) {
             val servers = remember(state) { mcpServers(state) }
-            McpHealthCard(servers, "Plugins", compact = false, count = { n -> "$n loaded" })
+            McpHealthCard(servers, tr("Plugins"), compact = false, count = { n -> "$n loaded" })
         }
         model.tokens?.let { TokensBandView(it) }
         model.repository?.let { RepositoryPanel(it, fileDiffs, onRequestFileDiff, onRefreshChangeRequest, onRequestDraft, git) }
