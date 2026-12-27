@@ -287,10 +287,10 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
             ) {
                 // studio.css `.proposal-pick`: the words that carry the choice are heavier than the rest of the head.
                 val head = buildAnnotatedString {
-                    append("New session")
+                    append(tr("New session"))
                     if (proposal.pickOne) {
                         append(" · ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pick one") }
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(tr("Pick one")) }
                     }
                 }
                 // `.proposal-head` is weight 500, so "Pick one" stands out by the same step as on the web.
@@ -304,7 +304,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                 )
                 Text(
                     promptText, color = t.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Read the full prompt") { previewOpen = true }.testTag("proposal-preview"),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = tr("Read the full prompt")) { previewOpen = true }.testTag("proposal-preview"),
                 )
                 when (state) {
                     ProposalState.Started -> {
@@ -333,7 +333,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                         if (host != null && offered) {
                             val replacedCount = proposal.replaced.size
                             ProposalButton(
-                                "Options", primary = false, enabled = !busy, expanded = optionsOpen || optionsShownExpanded,
+                                tr("Options"), primary = false, enabled = !busy, expanded = optionsOpen || optionsShownExpanded,
                                 description = if (replacedCount > 0) "Options, $replacedCount suggestion${if (replacedCount == 1) "" else "s"} replaced" else "Options",
                                 tag = "proposal-options",
                                 trailing = if (replacedCount > 0) {
@@ -343,9 +343,9 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                         }
                         Box(Modifier.weight(1f))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ProposalButton("Do it here", primary = false, bare = true, enabled = !busy, tag = "proposal-here") { actions.onHere(proposal.proposalId) }
+                            ProposalButton(tr("Do it here"), primary = false, bare = true, enabled = !busy, tag = "proposal-here") { actions.onHere(proposal.proposalId) }
                             ProposalButton(
-                                if (state == ProposalState.Starting) "Starting…" else "Start", primary = true, enabled = !busy, tag = "proposal-start",
+                                if (state == ProposalState.Starting) tr("Starting…") else tr("Start"), primary = true, enabled = !busy, tag = "proposal-start",
                                 leading = if (state == ProposalState.Starting) {
                                     { SpinnerRing(t.accentInk, size = 14.dp, stroke = 2.dp, modifier = Modifier.padding(end = 6.dp)) }
                                 } else null,
@@ -359,7 +359,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
             // The X sits level with the title's first line: a 48dp hit box over the card, so it adds no height to the title row.
             Box(
                 Modifier.align(Alignment.TopEnd).offset(y = headerHeight + 8.dp + 10.dp - 24.dp).size(48.dp)
-                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = "Dismiss") { actions.onDismiss(proposal.proposalId) }.semantics { contentDescription = tr("Dismiss") }.testTag("proposal-dismiss"),
+                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = tr("Dismiss")) { actions.onDismiss(proposal.proposalId) }.semantics { contentDescription = tr("Dismiss") }.testTag("proposal-dismiss"),
                 contentAlignment = Alignment.Center,
             ) { Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
         }
@@ -377,10 +377,10 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
 private fun ProposalStatus(view: ProposalView) {
     val t = LocalTetherTokens.current
     val (icon, word) = when (view.state) {
-        ProposalState.Started -> TetherIcons.Check to "Started"
-        ProposalState.Here -> TetherIcons.Undo2 to "Continued here"
-        ProposalState.Dismissed -> TetherIcons.Ban to "Dismissed"
-        ProposalState.Expired -> TetherIcons.Clock to if (view.closedNote != null) "Closed" else "Expired"
+        ProposalState.Started -> TetherIcons.Check to tr("Started")
+        ProposalState.Here -> TetherIcons.Undo2 to tr("Continued here")
+        ProposalState.Dismissed -> TetherIcons.Ban to tr("Dismissed")
+        ProposalState.Expired -> TetherIcons.Clock to if (view.closedNote != null) tr("Closed") else tr("Expired")
         else -> return
     }
     Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("proposal-status"), verticalAlignment = Alignment.CenterVertically) {
@@ -404,7 +404,7 @@ private fun ProposalButton(
     }
     Row(
         modifier.heightIn(min = 48.dp).background(fill, shape).clip(shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp).semantics { contentDescription = description; if (tag == "proposal-options") stateDescription = if (expanded) "Expanded" else "Collapsed" }.testTag(tag),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp).semantics { contentDescription = description; if (tag == "proposal-options") stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") }.testTag(tag),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -497,7 +497,7 @@ internal fun ProposalPreviewContent(proposal: ProposalView, onClose: () -> Unit)
                 Text(tr("Prompt for the new session · read only"), color = t.muted, fontSize = 12.sp)
             }
             Box(
-                Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Close preview", onClick = onClose).semantics { contentDescription = tr("Close preview") }.testTag("proposal-preview-x"),
+                Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = tr("Close preview"), onClick = onClose).semantics { contentDescription = tr("Close preview") }.testTag("proposal-preview-x"),
                 contentAlignment = Alignment.Center,
             ) { Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
         }
@@ -508,14 +508,14 @@ internal fun ProposalPreviewContent(proposal: ProposalView, onClose: () -> Unit)
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProposalButton(
-                if (copied) "Copied" else tr("Copy prompt"), primary = false, enabled = true, tag = "proposal-copy", modifier = Modifier.weight(1f),
+                if (copied) tr("Copied") else tr("Copy prompt"), primary = false, enabled = true, tag = "proposal-copy", modifier = Modifier.weight(1f),
                 leading = { Icon(TetherIcons.Copy, contentDescription = null, tint = t.ink, modifier = Modifier.padding(end = 6.dp).size(14.dp)) },
             ) {
                 val cm = context.getSystemService(android.content.ClipboardManager::class.java)
                 cm?.setPrimaryClip(android.content.ClipData.newPlainText("prompt", proposal.prompt))
                 copied = true
             }
-            ProposalButton("Close", primary = false, enabled = true, tag = "proposal-close", modifier = Modifier.weight(1f), onClick = onClose)
+            ProposalButton(tr("Close"), primary = false, enabled = true, tag = "proposal-close", modifier = Modifier.weight(1f), onClick = onClose)
         }
     }
 }
