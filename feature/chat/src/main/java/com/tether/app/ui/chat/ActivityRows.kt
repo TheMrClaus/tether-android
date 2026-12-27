@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.proseText
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -242,8 +243,8 @@ internal fun ActivityRow(view: StepRowView, key: String, nested: Boolean, modifi
                 .fillMaxWidth()
                 .testTag("activity-row")
                 .focusRequester(focus)
-                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Show details") { opener?.onOpen?.invoke(key) }
-                .clearAndSetSemantics { contentDescription = label; stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = tr("Show details")) { opener?.onOpen?.invoke(key) }
+                .clearAndSetSemantics { contentDescription = label; stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") }
                 .heightIn(min = StepRowFloor)
                 .cssSurface(
                     shape,
