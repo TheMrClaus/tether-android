@@ -695,8 +695,8 @@
 "folders that live there — a private network (e.g. WireGuard) or a shared SSO host is the recommended way to connect them."
 "gh CLI is not installed — paste a token to connect without it."
 "gh is installed but no account is logged in."
-"host install"
-"host install (auto)"
+"host install"	wire value compared with the server's detection source
+"host install (auto)"	wire value compared with the server's effectiveSource
 "last seen $relative"
 "last used $it"
 "never used"
@@ -709,5 +709,5 @@
 "the host default"
 "the new version"
 "unknown error"
-"user PATH"
+"user PATH"	wire value compared with the server's detection source
 "verified through"
