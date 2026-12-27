@@ -266,7 +266,7 @@ private fun runTitle(input: JsValue?, agentType: String?, label: String): String
     if (!agentType.isNullOrEmpty()) return agentType
     val fromPrompt = record?.let { promptTitle(it["prompt"]) }
     if (fromPrompt != null) return fromPrompt
-    return "Sub-agent $label"
+    return tr("Sub-agent {label}", "label" to label)
 }
 
 /** An agy `invoke_subagent` launch's own capitalised fields (the web's `agyLaunchFields`). */
@@ -287,7 +287,7 @@ private fun agyRunTitle(input: JsObj?, agentType: String?, label: String): Strin
     val role = input?.let { str(it["Role"])?.let(::jsTrim) }.orEmpty()
     if (role.isNotEmpty()) return role
     if (!agentType.isNullOrEmpty()) return agentType
-    return input?.let { promptTitle(it["Prompt"]) } ?: "Sub-agent $label"
+    return input?.let { promptTitle(it["Prompt"]) } ?: tr("Sub-agent {label}", "label" to label)
 }
 
 private fun runOutput(provider: String?, output: JsValue?): JsValue? =
@@ -610,7 +610,7 @@ private fun threadRun(row: LifecycleRow, turnId: String, index: Int, parent: Sub
         toolId = row.threadId,
         turnId = turnId,
         index = index,
-        title = agentPathName(row.path) ?: "Sub-agent $label",
+        title = agentPathName(row.path) ?: tr("Sub-agent {label}", "label" to label),
         agentType = null,
         prompt = null,
         requestedModel = null,
