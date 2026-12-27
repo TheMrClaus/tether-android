@@ -1,5 +1,6 @@
 package com.tether.app.ui.inspector
 
+import com.tether.app.client.GitSection
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -15,5 +16,35 @@ class InspectorPluralTest {
         each(listOf("0/0 ready", "1/1 ready", "2/2 ready", "1500/1500 ready")) { mcpCountText(servers(it, "ready")) }
         each(listOf("0 servers", "1 server", "2 servers", "1500 servers")) { mcpServerCountText(it) }
         each(listOf("0 loaded", "1 loaded", "2 loaded", "1500 loaded")) { mcpLoadedCountText(it) }
+    }
+
+    @Test
+    fun gitCounts() {
+        each(listOf("0 hunks", "1 hunk", "2 hunks", "1500 hunks")) { gitHunkCount(it) }
+        each(listOf("Commit 0 files", "Commit 1 file", "Commit 2 files", "Commit 1500 files")) { gitCommitLabel(it) }
+        each(listOf(0, 1, 2, 1500).map { "This file's diff is large. Showing the first $it hunks." }) { gitLargeDiffNote(it) }
+        each(listOf("0 to push", "1 to push", "2 to push", "1500 to push")) { gitToPush(it) }
+        each(listOf("0 to pull", "1 to pull", "2 to pull", "1500 to pull")) { gitToPull(it) }
+    }
+
+    @Test
+    fun gitMergedSentences() {
+        assertEquals("Session worktree · api", gitHeadPlace(true, "api"))
+        assertEquals("Session folder · api", gitHeadPlace(false, "api"))
+        assertEquals("api · session worktree", gitSheetPlace(true, "api"))
+        assertEquals("api · session folder", gitSheetPlace(false, "api"))
+        assertEquals("Fetching… 0:05", gitRemoteRunning("fetch", "0:05"))
+        assertEquals("Pulling… 0:05", gitRemoteRunning("pull", "0:05"))
+        assertEquals("Pushing… 0:05", gitRemoteRunning("push", "0:05"))
+        assertEquals("Modified, a.kt, staged", gitRowDescription("Modified", "a.kt", true))
+        assertEquals("Modified, a.kt, not staged", gitRowDescription("Modified", "a.kt", false))
+        assertEquals("Mark resolved: stage a.kt", gitRowActionDescription(GitSection.Conflicted, "a.kt"))
+        assertEquals("Unstage a.kt", gitRowActionDescription(GitSection.Staged, "a.kt"))
+        assertEquals("Stage a.kt", gitRowActionDescription(GitSection.Unstaged, "a.kt"))
+        assertEquals("Stage a.kt", gitRowActionDescription(GitSection.Untracked, "a.kt"))
+        assertEquals("Unstage hunk 2 of a.kt", gitHunkActionLabel(true, 2, "a.kt"))
+        assertEquals("Stage hunk 2 of a.kt", gitHunkActionLabel(false, 2, "a.kt"))
+        assertEquals("From main, then switch to it", gitCreateFrom("main", null))
+        assertEquals("From main (3f2a9c1), then switch to it", gitCreateFrom("main", "3f2a9c1"))
     }
 }

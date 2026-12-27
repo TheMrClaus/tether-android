@@ -94,6 +94,7 @@ import com.tether.app.client.gitSyncText
 import com.tether.app.client.gitWholeFileText
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.GitBranchList
 import com.tether.app.protocol.model.GitPanelFile
 import com.tether.app.protocol.model.GitPanelStatus
@@ -253,7 +254,7 @@ internal fun GitPanelView(ui: GitPanelUi, c: GitPanelController, source: GitPane
                         style = monoText(0.8f, 500), color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        codeText("${if (source.isolatedBranch != null) "Session worktree" else "Session folder"} · ${source.repoName}"),
+                        codeText(gitHeadPlace(source.isolatedBranch != null, source.repoName)),
                         style = small(), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -294,6 +295,51 @@ internal fun GitPanelView(ui: GitPanelUi, c: GitPanelController, source: GitPane
     ui.discard?.let { DiscardDialog(it, ui, c) }
     ui.remotes?.let { RemotePicker(it, c) }
 }
+
+// --- Counted and merged texts -------------------------------------------------------------------
+
+internal fun gitHeadPlace(worktree: Boolean, repo: String): String =
+    if (worktree) tr("Session worktree · {repo}", "repo" to repo) else tr("Session folder · {repo}", "repo" to repo)
+
+internal fun gitSheetPlace(worktree: Boolean, repo: String): String =
+    if (worktree) tr("{repo} · session worktree", "repo" to repo) else tr("{repo} · session folder", "repo" to repo)
+
+/** [kind] is the running remote operation: "fetch", "pull" or "push". */
+internal fun gitRemoteRunning(kind: String, elapsed: String): String = when (kind) {
+    "fetch" -> tr("Fetching… {elapsed}", "elapsed" to elapsed)
+    "pull" -> tr("Pulling… {elapsed}", "elapsed" to elapsed)
+    else -> tr("Pushing… {elapsed}", "elapsed" to elapsed)
+}
+
+internal fun gitRowDescription(word: String, path: String, staged: Boolean): String =
+    if (staged) tr("{word}, {path}, staged", "word" to word, "path" to path)
+    else tr("{word}, {path}, not staged", "word" to word, "path" to path)
+
+internal fun gitRowActionDescription(section: GitSection, path: String): String = when (section) {
+    GitSection.Conflicted -> tr("Mark resolved: stage {path}", "path" to path)
+    GitSection.Staged -> tr("Unstage {path}", "path" to path)
+    else -> tr("Stage {path}", "path" to path)
+}
+
+internal fun gitHunkActionLabel(staged: Boolean, number: Int, path: String): String =
+    if (staged) tr("Unstage hunk {number} of {path}", "number" to number, "path" to path)
+    else tr("Stage hunk {number} of {path}", "number" to number, "path" to path)
+
+internal fun gitHunkCount(n: Int): String = trn(n, "{n} hunk", "{n} hunks")
+
+internal fun gitCommitLabel(n: Int): String = trn(n, "Commit {n} file", "Commit {n} files")
+
+internal fun gitLargeDiffNote(n: Int): String =
+    trn(n, "This file's diff is large. Showing the first {n} hunks.", "This file's diff is large. Showing the first {n} hunks.")
+
+internal fun gitToPush(n: Int): String = trn(n, "{n} to push", "{n} to push")
+
+internal fun gitToPull(n: Int): String = trn(n, "{n} to pull", "{n} to pull")
+
+/** [sha] is the short commit id, when the head is known. */
+internal fun gitCreateFrom(branch: String, sha: String?): String =
+    if (sha == null) tr("From {branch}, then switch to it", "branch" to branch)
+    else tr("From {branch} ({sha}), then switch to it", "branch" to branch, "sha" to sha)
 
 // --- Remote box ----------------------------------------------------------------------------------
 
@@ -358,8 +404,7 @@ private fun RemoteBox(
         }
         if (remoteOp != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val verb = when (remoteOp.kind) { "fetch" -> "Fetching"; "pull" -> "Pulling"; else -> "Pushing" }
-                Text("$verb… $elapsed", style = monoText(0.72f), color = t.muted, modifier = Modifier.weight(1f))
+                Text(gitRemoteRunning(remoteOp.kind, elapsed), style = monoText(0.72f), color = t.muted, modifier = Modifier.weight(1f))
                 if (stopVisible) GitButton(tr("Stop"), { c.stop() }, Modifier.testTag(GitTags.Stop), icon = TetherIcons.X, text = true)
             }
         }
@@ -418,7 +463,7 @@ private fun FileRow(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c: 
                     .weight(1f)
                     .clickable(role = Role.Button, onClickLabel = if (open) tr("Hide changes") else tr("Show changes")) { c.toggle(section, file) }
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "$word, ${file.path}, ${if (section == GitSection.Staged) "staged" else "not staged"}"
+                        contentDescription = gitRowDescription(word, file.path, section == GitSection.Staged)
                         stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                     }
                     .heightIn(min = 56.dp),
@@ -433,7 +478,7 @@ private fun FileRow(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c: 
             }
             GitButton(
                 if (section == GitSection.Conflicted) tr("Stage") else verb, { c.actOnFile(section, file) }, Modifier.testTag(GitTags.act(section, file.path)),
-                enabled = !busy, busy = busy, description = "${if (section == GitSection.Conflicted) "Mark resolved: stage" else verb} ${file.path}",
+                enabled = !busy, busy = busy, description = gitRowActionDescription(section, file.path),
             )
         }
         if (open) FileWell(section, file, ui, c, slotAt("hunk:$key"))
@@ -468,7 +513,7 @@ private fun FileWell(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c:
                 )
                 Spacer(Modifier.weight(1f))
                 val total = (state as? GitHunkState.Ready)?.reply?.total
-                if (total != null && total > 0) Text("$total ${if (total == 1) "hunk" else "hunks"}", style = small(), color = t.muted)
+                if (total != null && total > 0) Text(gitHunkCount(total), style = small(), color = t.muted)
             }
         }
     }
@@ -497,13 +542,13 @@ private fun HunkWell(section: GitSection, file: GitPanelFile, state: GitHunkStat
                         h.header, h.lines,
                         if (whole == null && section.side != null) (if (section.side == "staged") tr("Unstage hunk") else tr("Stage hunk")) else null,
                         if (whole == null && section.side != null) ({ c.actOnHunk(section, file, h.index, h.hash) }) else null,
-                        tag = GitTags.hunkAct(h.index), actionLabel = "${if (section.side == "staged") "Unstage" else "Stage"} hunk ${h.index + 1} of ${file.path}",
+                        tag = GitTags.hunkAct(h.index), actionLabel = gitHunkActionLabel(section.side == "staged", h.index + 1, file.path),
                     )
                 }
             }
             if (whole == null && hunks.isEmpty() && section != GitSection.Conflicted) Text(tr("No textual changes."), style = small(), color = t.muted)
             if (!wholeOnly && (reply.total ?: 0) > hunks.size) {
-                Text(tr("This file's diff is large. Showing the first {size} hunks.", "size" to hunks.size), style = small(), color = t.muted)
+                Text(gitLargeDiffNote(hunks.size), style = small(), color = t.muted)
                 GitButton(tr("Show more"), { c.showMore(section, file) })
             }
         }
@@ -580,7 +625,7 @@ private fun CommitBox(ui: GitPanelUi, c: GitPanelController, source: GitPanelSou
                 }
                 Spacer(Modifier.weight(1f))
                 GitButton(
-                    if (committing) tr("Committing… {elapsed}", "elapsed" to elapsed) else if (stagedCount == 0) tr("Commit") else "Commit $stagedCount ${if (stagedCount == 1) "file" else "files"}",
+                    if (committing) tr("Committing… {elapsed}", "elapsed" to elapsed) else if (stagedCount == 0) tr("Commit") else gitCommitLabel(stagedCount),
                     { c.commit() }, Modifier.testTag(GitTags.Commit),
                     enabled = reason == null && !committing, primary = true, busy = committing, icon = if (committing) null else TetherIcons.Check,
                 )
@@ -705,7 +750,7 @@ internal fun BranchSheetContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Switch branch"), style = cssText(LocalTetherTypography.current.ui, 1.1f, 700), color = t.ink, modifier = Modifier.semantics { heading() })
-                Text(codeText("$repoName · ${if (isolatedBranch != null) "session worktree" else "session folder"}"), style = small(), color = t.muted)
+                Text(codeText(gitSheetPlace(isolatedBranch != null, repoName)), style = small(), color = t.muted)
             }
             GitIconKey(TetherIcons.X, tr("Close"), Modifier, onClose)
         }
@@ -734,8 +779,8 @@ internal fun BranchSheetContent(
                     b.checkedOutAt != null -> tr("Checked out in another worktree: {checkedOutAt}", "checkedOutAt" to b.checkedOutAt)
                     b.upstream == null -> tr("No upstream")
                     b.upstreamGone -> tr("{upstream} no longer exists on the remote", "upstream" to b.upstream)
-                    (b.ahead ?: 0) > 0 -> tr("{ahead} to push", "ahead" to b.ahead)
-                    (b.behind ?: 0) > 0 -> tr("{behind} to pull", "behind" to b.behind)
+                    (b.ahead ?: 0) > 0 -> gitToPush(b.ahead ?: 0)
+                    (b.behind ?: 0) > 0 -> gitToPull(b.behind ?: 0)
                     else -> tr("Up to date with {upstream}", "upstream" to b.upstream)
                 }
                 BranchRow(
@@ -762,7 +807,7 @@ internal fun BranchSheetContent(
         }
         if (create) {
             BranchRow(
-                tr("Create “{typed}”", "typed" to typed), if (picking == "create:$typed") tr("Creating…") else "From ${currentName ?: "HEAD"}${headSha?.let { " (${it.take(7)})" } ?: ""}, then switch to it",
+                tr("Create “{typed}”", "typed" to typed), if (picking == "create:$typed") tr("Creating…") else gitCreateFrom(currentName ?: "HEAD", headSha?.take(7)),
                 TetherIcons.Plus, current = false, locked = false,
             ) { if (picking == null) { elsewhere = null; onPick("create", typed) } }
         }
