@@ -28,6 +28,7 @@ import com.tether.app.client.SecurityResult
 import com.tether.app.client.SecuritySession
 import com.tether.app.client.SessionMethod
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -64,7 +65,7 @@ object DevicesCopy {
     val CLEARING: String get() = tr("Clearing…")
     val REQUEST_FAILED: String get() = tr("The request failed.")
     fun clearLabel(ip: String) = tr("Clear the block on {ip}", "ip" to ip)
-    fun offences(n: Int) = "$n ${if (n == 1) "offence" else "offences"}"
+    fun offences(n: Int) = trn(n, "{n} offence", "{n} offences")
     fun blockedUntil(time: String) = tr("Blocked until {time}", "time" to time)
     fun cleared(ip: String) = tr("Cleared {ip}. It can try to sign in again.", "ip" to ip)
     fun clearFailed(ip: String, why: String) = tr("Couldn't clear {ip}: {why}", "ip" to ip, "why" to why)
@@ -106,7 +107,11 @@ object DevicesCopy {
     fun revokeBody(label: String) = tr("{label} loses access immediately and its live connection is closed. It has to be paired again with a new code.", "label" to label)
     val REVOKE_CONFIRM: String get() = tr("Revoke device")
     fun revoked(disconnected: Int) =
-        if (disconnected > 0) "Device revoked. $disconnected live connection${if (disconnected == 1) "" else "s"} closed." else tr("Device revoked.")
+        if (disconnected > 0) {
+            trn(disconnected, "Device revoked. {n} live connection closed.", "Device revoked. {n} live connections closed.")
+        } else {
+            tr("Device revoked.")
+        }
     val DEVICES_LOAD_FAILED: String get() = tr("Paired devices could not be loaded.")
     val PAIR_FAILED: String get() = tr("A pairing code could not be created.")
     val UNUSABLE_CODE: String get() = tr("The server returned an unusable pairing code.")
@@ -116,7 +121,8 @@ object DevicesCopy {
     val PASSKEYS_TITLE: String get() = tr("Passkeys")
     val PASSKEYS_CAPTION: String get() = tr("A passkey replaces the password with your device’s own screen lock or security key. It is phishing-resistant, and you can register one for each device you sign in from.")
     val SYNCED: String get() = tr("Synced")
-    fun passkeyLine(added: String, used: String?) = "added $added · " + (used?.let { tr("last used {value}", "value" to it) } ?: tr("never used"))
+    fun passkeyLine(added: String, used: String?) =
+        if (used != null) tr("added {added} · last used {value}", "added" to added, "value" to used) else tr("added {added} · never used", "added" to added)
     fun renameLabel(label: String) = tr("Rename {label}", "label" to label)
     fun removeLabel(label: String) = tr("Remove {label}", "label" to label)
     val REMOVE: String get() = tr("Remove")
@@ -144,7 +150,7 @@ object DevicesCopy {
     val REMOVE_PASSKEY_CONFIRM: String get() = tr("Remove passkey")
     val SESSIONS_TITLE: String get() = tr("Signed-in sessions")
     val SESSIONS_CAPTION: String get() = tr("Every browser or device currently signed in to this console.")
-    fun sessionLine(started: String, active: String) = "started $started · active $active"
+    fun sessionLine(started: String, active: String) = tr("started {started} · active {active}", "started" to started, "active" to active)
     val UNKNOWN_DEVICE: String get() = tr("Unknown device")
     val SIGN_OUT: String get() = tr("Sign out")
     val SIGN_OUT_LABEL: String get() = tr("Sign out this session")
@@ -155,7 +161,7 @@ object DevicesCopy {
     val PASSKEY_REMOVED: String get() = tr("Passkey removed.")
     val SESSION_SIGNED_OUT: String get() = tr("Session signed out.")
     fun othersSignedOut(revoked: Int) =
-        if (revoked > 0) "Signed out $revoked other session${if (revoked == 1) "" else "s"}." else tr("No other sessions to sign out.")
+        if (revoked > 0) trn(revoked, "Signed out {n} other session.", "Signed out {n} other sessions.") else tr("No other sessions to sign out.")
     val SECURITY_LOAD_FAILED: String get() = tr("Sign-in security could not be loaded.")
     val RENAME_FAILED: String get() = tr("That passkey could not be renamed.")
     val REMOVE_PASSKEY_FAILED: String get() = tr("That passkey could not be removed.")
@@ -173,7 +179,7 @@ object DevicesCopy {
     /** The web's "This browser" tag: the app is a phone. */
     val THIS_DEVICE: String get() = tr("This device")
     /** paired-devices.tsx's `aria-label={`Pairing code ${code.split("").join(" ")}`}`. */
-    fun codeSpoken(code: String) = "Pairing code " + code.toCharArray().joinToString(" ")
+    fun codeSpoken(code: String) = tr("Pairing code {code}", "code" to code.toCharArray().joinToString(" "))
     /** T10.5: the app's own words for what only a phone can meet. */
     val PASSKEY_UNSUPPORTED: String get() = tr("No passkey provider on this phone can create one. Turn one on in Android Settings, then try again.")
     val PASSKEY_UNAVAILABLE: String get() = tr("This phone cannot create passkeys here.")
