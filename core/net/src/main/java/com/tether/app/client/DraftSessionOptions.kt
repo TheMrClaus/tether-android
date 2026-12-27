@@ -73,7 +73,7 @@ object DraftModes {
     val OPENCODE: List<ModeChoice> get() = ModeVocabulary.OPENCODE
 
     /** lib/codex-mode-presets.mjs CODEX_MODE_OPTIONS: the three presets as Mode rows. */
-    val CODEX: List<ModeChoice> = CodexModePresets.CODEX_MODE_OPTIONS.map { o ->
+    val CODEX: List<ModeChoice> get() = CodexModePresets.CODEX_MODE_OPTIONS.map { o ->
         ModeChoice(
             value = (o["value"] as JsStr).value,
             label = (o["label"] as JsStr).value,
