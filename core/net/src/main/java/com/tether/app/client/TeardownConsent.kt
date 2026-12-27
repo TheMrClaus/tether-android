@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -14,29 +16,29 @@ private const val MAX_STOPS = 20
 
 /** lib/protocol.ts WORKTREE_SETUP_SKIPPED_COPY, verbatim. */
 object WorktreeSkipCopy {
-    val SETUP: Map<String, String> = mapOf(
-        "consent-missing" to "This project's setup and teardown did not run: the create carried no approval for them (an older client, a schedule or an API call). Create the session again from the composer to review and run them.",
-        "consent-mismatch" to "This project's setup and teardown did not run: what the checkout declares is not what was approved — the branch or pull request may have moved after it was checked. Create the session again to review the current commands.",
-        "consent-not-owner" to "This project's setup and teardown did not run: only an owner sign-in can approve a project's setup.",
-    )
+    val SETUP: Map<String, String> by perLanguage { mapOf(
+        "consent-missing" to tr("This project's setup and teardown did not run: the create carried no approval for them (an older client, a schedule or an API call). Create the session again from the composer to review and run them."),
+        "consent-mismatch" to tr("This project's setup and teardown did not run: what the checkout declares is not what was approved — the branch or pull request may have moved after it was checked. Create the session again to review the current commands."),
+        "consent-not-owner" to tr("This project's setup and teardown did not run: only an owner sign-in can approve a project's setup."),
+    ) }
 
     /** lib/protocol.ts WORKTREE_TEARDOWN_SKIPPED_COPY, verbatim. */
-    val TEARDOWN: Map<String, String> = mapOf(
-        "consent-missing" to "This project's teardown did not run: the archive carried no approval for it (an automatic archive, an API call, an older client, or a session ended with its parent).",
-        "declined" to "This project's teardown did not run: it was declined when the session was archived.",
-        "consent-mismatch" to "This project's teardown did not run: what was approved is not what would have run.",
-        "consent-not-owner" to "This project's teardown did not run: only an owner sign-in can approve it.",
-        "checkout-tampered" to "This project's teardown did not run: the checkout's .git file no longer points at the git directory Tether created for it, so nothing in it is trusted.",
-        "checkout-changed" to "This project's teardown did not run: the checkout changed after the teardown was approved (or Tether could not check it).",
-        "processes-alive" to "This project's teardown did not run: Tether could not prove that every process the session started had stopped.",
-        "sessions-changed" to "This project's teardown did not run: the other sessions it would have stopped were not the ones shown when it was approved.",
-    )
+    val TEARDOWN: Map<String, String> by perLanguage { mapOf(
+        "consent-missing" to tr("This project's teardown did not run: the archive carried no approval for it (an automatic archive, an API call, an older client, or a session ended with its parent)."),
+        "declined" to tr("This project's teardown did not run: it was declined when the session was archived."),
+        "consent-mismatch" to tr("This project's teardown did not run: what was approved is not what would have run."),
+        "consent-not-owner" to tr("This project's teardown did not run: only an owner sign-in can approve it."),
+        "checkout-tampered" to tr("This project's teardown did not run: the checkout's .git file no longer points at the git directory Tether created for it, so nothing in it is trusted."),
+        "checkout-changed" to tr("This project's teardown did not run: the checkout changed after the teardown was approved (or Tether could not check it)."),
+        "processes-alive" to tr("This project's teardown did not run: Tether could not prove that every process the session started had stopped."),
+        "sessions-changed" to tr("This project's teardown did not run: the other sessions it would have stopped were not the ones shown when it was approved."),
+    ) }
 
     /** inspector.tsx / worktree-services-card.tsx: the sentence for a skipped setup (an unknown reason reads as skipped). */
-    fun setup(reason: String): String = SETUP[reason] ?: "This project's setup and teardown did not run."
+    fun setup(reason: String): String = SETUP[reason] ?: tr("This project's setup and teardown did not run.")
 
     /** The sentence for a skipped teardown (an unknown reason reads as skipped). */
-    fun teardown(reason: String): String = TEARDOWN[reason] ?: "This project's teardown did not run."
+    fun teardown(reason: String): String = TEARDOWN[reason] ?: tr("This project's teardown did not run.")
 }
 
 /** The other live sessions an archive would stop (TeardownPreview.stopsSessions). */
@@ -123,8 +125,8 @@ object TeardownSteps {
     fun stopsSessionsNotice(stops: List<StoppedSession>): String? {
         if (stops.isEmpty()) return null
         val names = stops.map { entry -> entry.name?.trim()?.takeIf { it.isNotEmpty() } ?: entry.sessionId }
-        val who = if (stops.size == 1) "another session" else "${stops.size} other sessions"
-        return "Ending this session also stops $who that can write its checkout: ${names.joinToString(", ")}."
+        val who = if (stops.size == 1) tr("another session") else tr("{size} other sessions", "size" to stops.size)
+        return tr("Ending this session also stops {who} that can write its checkout: {joinToString}.", "who" to who, "joinToString" to names.joinToString(", "))
     }
 
     /**
