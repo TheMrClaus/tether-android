@@ -55,6 +55,7 @@ import com.tether.app.protocol.StopProgram
 import com.tether.app.protocol.helpers.StopProgramsUi
 import com.tether.app.protocol.helpers.StopProgramsUi.Turn
 import com.tether.app.protocol.helpers.StopProgramsUi.View
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.StopProgramsController
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.SpinnerRing
@@ -262,7 +263,7 @@ private fun ProgramRow(program: StopProgram, now: Long, reason: String?, first: 
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag(StopProgramsTags.Item)
-            .clearAndSetSemantics { contentDescription = "${program.command}, process ${program.pid}" + (reason?.let { ". $it" } ?: "") },
+            .clearAndSetSemantics { contentDescription = tr("{command}, process {pid}", "command" to program.command, "pid" to program.pid) + (reason?.let { ". $it" } ?: "") },
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
