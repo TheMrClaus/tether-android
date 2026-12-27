@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.TetherJson
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -238,7 +239,7 @@ class AttachmentUploads(
         if (mine.any { it.phase == UploadPhase.RouteMissing }) {
             // R2 holds for an idle send only; a queued message needs ids, and an old server cannot take them.
             return if (mine.first().holderKind == PendingInput.KIND_SEND) UploadGate.Inline
-            else UploadGate.Failed("The server does not accept uploaded attachments yet.", false)
+            else UploadGate.Failed(tr("The server does not accept uploaded attachments yet."), false)
         }
         if (mine.any { it.phase == UploadPhase.Pending }) return UploadGate.Waiting
         return UploadGate.Ready(mine.map { it.id })
@@ -374,7 +375,7 @@ class AttachmentUploads(
             UploadOutcome.RouteMissing -> {
                 // R2: only the FIRST PUT's 404/405 means "an old server"; later it is a plain failure.
                 if (attempt == 1) settleLocked(id, current.copy(phase = UploadPhase.RouteMissing, status = 404))
-                else settleLocked(id, current.copy(phase = UploadPhase.Failed, reason = "The server stopped accepting uploads.", retryable = true, status = 404))
+                else settleLocked(id, current.copy(phase = UploadPhase.Failed, reason = tr("The server stopped accepting uploads."), retryable = true, status = 404))
                 UploadRunResult.Done
             }
             is UploadOutcome.Refused -> {
@@ -500,7 +501,7 @@ class AttachmentUploads(
         const val DATA = "data.bin"
         const val META = "meta.json"
         const val MAX_ATTEMPTS = 5
-        const val CANCELLED = "The upload was cancelled."
+        val CANCELLED: String get() = tr("The upload was cancelled.")
         /** No reason sentence: the label already says "Not sent — the upload failed." (§4.1b B.1, AW.4). */
         const val DEFAULT_FAILURE = ""
         private val ID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
