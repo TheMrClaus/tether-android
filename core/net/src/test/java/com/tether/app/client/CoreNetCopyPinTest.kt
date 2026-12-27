@@ -64,4 +64,19 @@ class CoreNetCopyPinTest {
         assertEquals("Unknown", line(1, "unknown"))
         assertEquals("Unknown (why)", line(1, "unknown", "why"))
     }
+
+    /** 0 days cannot be drawn: a token whose end is not ahead reads "ended". */
+    @Test fun yearTokenLine() {
+        val end = 1_800_000_000_000.0 // Jan 15, 2027 (UTC)
+        fun line(days: Int, known: Boolean = true) = ClaudeYearTokenText.ends(
+            ClaudeYearToken(end, known, ended = false), end - days * day, java.time.ZoneId.of("UTC"),
+        ).text
+        assertEquals("One-year token ended Jan 15, 2027.", line(0))
+        assertEquals("One-year token ended about Jan 15, 2027.", line(0, known = false))
+        assertEquals("One-year token ends Jan 15, 2027, in 1 day.", line(1))
+        assertEquals("One-year token ends Jan 15, 2027, in 2 days.", line(2))
+        assertEquals("One-year token ends Jan 15, 2027, in 1500 days.", line(1500))
+        assertEquals("One-year token ends about Jan 15, 2027, in 1 day.", line(1, known = false))
+        assertEquals("One-year token ends about Jan 15, 2027, in 2 days.", line(2, known = false))
+    }
 }
