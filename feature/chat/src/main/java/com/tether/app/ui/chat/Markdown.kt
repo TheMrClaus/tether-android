@@ -940,7 +940,7 @@ private fun CopyKey(copied: Boolean, onClick: () -> Unit, modifier: Modifier = M
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(t.radiusSm)
-    val label = if (copied) "Copied" else tr("Copy code")
+    val label = if (copied) tr("Copied") else tr("Copy code")
     Box(
         modifier
             .alpha(0.85f)
