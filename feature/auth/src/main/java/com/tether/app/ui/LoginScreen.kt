@@ -839,7 +839,7 @@ private fun ModeSwitch(ui: LoginUi, passwordLabel: String, pairingLabel: String)
         TetherKey(
             onClick = { ui.onMode(AuthMode.Password) },
             modifier = Modifier.weight(1f).semantics {
-                contentDescription = if (ui.mode == AuthMode.Password) "$passwordLabel, selected" else passwordLabel
+                contentDescription = if (ui.mode == AuthMode.Password) tr("{label}, selected", "label" to passwordLabel) else passwordLabel
             },
             classes = if (ui.mode == AuthMode.Password) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
             label = passwordLabel,
@@ -848,7 +848,7 @@ private fun ModeSwitch(ui: LoginUi, passwordLabel: String, pairingLabel: String)
         TetherKey(
             onClick = { ui.onMode(AuthMode.Pairing) },
             modifier = Modifier.weight(1f).semantics {
-                contentDescription = if (ui.mode == AuthMode.Pairing) "$pairingLabel, selected" else pairingLabel
+                contentDescription = if (ui.mode == AuthMode.Pairing) tr("{label}, selected", "label" to pairingLabel) else pairingLabel
             },
             classes = if (ui.mode == AuthMode.Pairing) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
             label = pairingLabel,
@@ -1432,7 +1432,7 @@ private fun RetroPromptWithEnter(modifier: Modifier, ui: LoginUi, field: @Compos
 private fun RetroMenuItem(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     TetherKey(
         onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = if (selected) "$label, selected" else label },
+        modifier = Modifier.semantics { contentDescription = if (selected) tr("{label}, selected", "label" to label) else label },
         classes = if (selected) KeyClasses.ButtonPrimary else KeyClasses.ChatJump,
         label = if (selected) "› $label" else label,
         enabled = enabled,
