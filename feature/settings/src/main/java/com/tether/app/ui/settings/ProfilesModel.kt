@@ -158,7 +158,18 @@ object ProfileRows {
     fun name(p: Profile): String = LabelText.label(p.label.ifEmpty { p.id }).ifEmpty { LabelText.visibleValue(p.id) }
 
     /** A field's accessible name (the web's `aria-label`, `${profile.id} label`). */
-    fun field(p: Profile, what: String) = "${LabelText.visibleValue(p.id)} $what"
+    fun field(p: Profile, what: String) = tr("{profile} {field}", "profile" to LabelText.visibleValue(p.id), "field" to what)
+
+    /** The word [field] says for a row's tag; the tag itself stays as written. */
+    fun fieldWord(tag: String): String = when (tag) {
+        ProfileTags.LABEL -> tr("label", ctx = "field")
+        ProfileTags.ID -> tr("id", ctx = "field")
+        ProfileTags.EXTENDS -> tr("extends", ctx = "field")
+        ProfileTags.COMMAND -> tr("command", ctx = "field")
+        ProfileTags.HOME -> tr("home", ctx = "field")
+        ProfileTags.ORDER -> tr("order", ctx = "field")
+        else -> tag
+    }
 
     fun switchLabel(p: Profile) = tr("Enable {name}", "name" to name(p))
     fun valueLabel(key: String) = tr("Value for {visibleValue}", "visibleValue" to LabelText.visibleValue(key))
