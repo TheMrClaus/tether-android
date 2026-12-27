@@ -7,6 +7,7 @@ import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
@@ -403,7 +404,7 @@ object ModelPicker {
             JsObj.of(
                 "value" to JsStr(LEGACY_GROUP_VALUE),
                 "label" to JsStr(tr("Legacy models")),
-                "description" to JsStr("${unpinned.size} older model${if (unpinned.size == 1) "" else "s"} the CLI still accepts"),
+                "description" to JsStr(trn(unpinned.size, "{n} older model the CLI still accepts", "{n} older models the CLI still accepts")),
                 "submenu" to JsArr.of(unpinned),
                 "submenuNote" to JsStr(
                     tr(

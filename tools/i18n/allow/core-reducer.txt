@@ -14,7 +14,6 @@
 "${n("waiting")} waiting on you"
 "${plural(total, "program", "programs")} will stop."
 "${states.size} more room${if (states.size == 1) "" else "s"} · ${parts.joinToString(", ")}"
-"${unpinned.size} older model${if (unpinned.size == 1) "" else "s"} the CLI still accepts"
 "${waiting.size} waiting on you${if (waiting.isNotEmpty()) ": ${waiting.joinToString(", ") { it.title }}" else ""}"
 "+${count(n, "lead")} idle >12 h not drawn"
 ", and may stop "
