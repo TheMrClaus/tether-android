@@ -92,9 +92,14 @@ def nested(tokens):
 
 
 def calls(src):
-    """(Key or None, line) of every tr / trn call."""
+    """(Key or None, line) of every tr / trn / serverSent / serverStatus call."""
     for tokens in nested(ce.lex(src)):
         for i in range(len(tokens)):
+            if ce.is_server_sent(tokens, i):
+                args = ce.call_args(tokens, i + 1)
+                text = literal(src, tokens, *args[0]) if len(args) == 1 else None
+                yield (None if text is None else Key(text, None, ce.SERVER_MARKERS[tokens[i].value])), tokens[i].line
+                continue
             if not ce.is_tr_call(tokens, i):
                 continue
             templates, ctx, _ = ce.tr_parts(tokens, i)

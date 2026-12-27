@@ -187,6 +187,16 @@ class I18nGuardTest {
     }
 
     @Test
+    fun listedServerSentencesAreKeys() {
+        val src = "val SENT = setOf(serverSent(\"Listed server words.\"))"
+        assertEquals(emptyList<String>(), loose(src))
+        assertEquals(emptyList<String>(), problems(src))
+        assertTrue(UsedKey.Text("Listed server words.", null) in scanSource(src).keys)
+        assertTrue(UsedKey.Text("Ready", "server-status") in scanSource("val W = serverStatus(\"Ready\")").keys)
+        assertEquals(listOf("serverSent( needs a literal template"), problems("fun f(x: String) = serverSent(x)"))
+    }
+
+    @Test
     fun plantedFrozenOrComputedTemplatesAreFound() {
         val frozen = "tr( in a plain initializer freezes the language"
         assertEquals(listOf(frozen), problems("object O { val A = tr(\"x\") }"))
