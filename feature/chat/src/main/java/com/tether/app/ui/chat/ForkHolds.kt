@@ -53,7 +53,7 @@ const val FORK_FAILED_HOLD_TAG = "fork-failed-hold"
 const val FORK_AGAIN_TAG = "fork-again"
 
 /** chat-view.tsx :5361-5368: the hold while this device's fork of THIS session is being made. */
-const val FORKING_LEAD = "Forking…"
+const val FORKING_LEAD = tr("Forking…")
 val FORKING_BODY: String get() = tr("The new session opens when it is ready.")
 
 /** The `.chat-hold` frame (globals.css :7437-7443): a bordered raised row above the well. */
