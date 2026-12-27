@@ -5,6 +5,7 @@ import com.tether.app.protocol.StopProgram
 import com.tether.app.protocol.StopProgramId
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 
 /**
  * W122 DMN-4A (AND-122): the pure copy + state rules of "Stop programs this session started…", ported from tether lib/stop-programs-ui.ts
@@ -89,7 +90,6 @@ object StopProgramsUi {
     data class Commit(val force: Boolean, val expect: List<StopProgramId>)
 
     private fun count(value: Int?): Int = if (value != null && value > 0) value else 0
-    private fun plural(n: Int, one: String, many: String): String = "$n ${if (n == 1) one else many}"
     private fun oneLine(text: String?): String = text?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
 
     private fun listedView(reply: StopSessionProgramsResult, turn: Turn): View {
@@ -149,8 +149,8 @@ object StopProgramsUi {
     }
 
     fun commitLabel(n: Int, turn: Turn): String {
-        val items = plural(n, "program", "programs")
-        return if (turn == Turn.None) tr("Stop {items}", "items" to items) else tr("Stop turn and {items}", "items" to items)
+        return if (turn == Turn.None) trn(n, "Stop {n} program", "Stop {n} programs")
+        else trn(n, "Stop turn and {n} program", "Stop turn and {n} programs")
     }
 
     fun lead(name: String): String = tr("{name} started these programs and they are still running. Stopping ends each one now; anything it had not saved is lost.", "name" to name)
@@ -159,19 +159,23 @@ object StopProgramsUi {
 
     fun moreRow(n: Int): String = tr("…and {n} more, also stopped", "n" to n)
 
-    fun countSentence(total: Int): String = "${plural(total, "program", "programs")} will stop."
+    fun countSentence(total: Int): String = trn(total, "{n} program will stop.", "{n} programs will stop.")
 
     fun liveStatus(n: Int, engineWarm: Boolean): String =
-        if (engineWarm) "Closing the engine, then stopping ${plural(n, "program", "programs")}…" else "Stopping ${plural(n, "program", "programs")}…"
+        if (engineWarm) trn(n, "Closing the engine, then stopping {n} program…", "Closing the engine, then stopping {n} programs…")
+        else trn(n, "Stopping {n} program…", "Stopping {n} programs…")
 
     fun doneBody(stopped: Int, engineWarm: Boolean): String =
-        "Stopped ${plural(stopped, "program", "programs")}.${if (engineWarm) " The agent’s engine is closed; your next message starts it again." else ""}"
+        if (engineWarm) {
+            trn(stopped, "Stopped {n} program. The agent’s engine is closed; your next message starts it again.", "Stopped {n} programs. The agent’s engine is closed; your next message starts it again.")
+        } else {
+            trn(stopped, "Stopped {n} program.", "Stopped {n} programs.")
+        }
 
     fun partialBody(stopped: Int, total: Int): String = tr("Stopped {stopped} of {total}. These are still running:", "stopped" to stopped, "total" to total)
 
     fun newSinceLine(n: Int): String =
-        if (n == 1) tr("1 program started after the list was shown and kept running. Check again to see it.")
-        else tr("{n} programs started after the list was shown and kept running. Check again to see them.", "n" to n)
+        trn(n, "{n} program started after the list was shown and kept running. Check again to see it.", "{n} programs started after the list was shown and kept running. Check again to see them.")
 
     fun emptyBody(customLaunch: Boolean, engineWarm: Boolean, restartAvailable: Boolean): String {
         if (customLaunch) return CUSTOM_LAUNCH_BODY

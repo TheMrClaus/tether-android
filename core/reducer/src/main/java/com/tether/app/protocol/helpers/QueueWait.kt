@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.QueuedMessage
 import com.tether.app.protocol.tree.JsStr
 
@@ -19,9 +20,8 @@ object QueueWait {
         }
     }
 
-    // lib/queue-wait.mjs:13
-    private fun plural(count: Int, singular: String, pluralForm: String): String =
-        "$count ${if (count == 1) singular else pluralForm}"
+    private fun both(items: List<String>): String =
+        if (items.size <= 1) items.joinToString("") else tr("{head} and {last}", "head" to items.dropLast(1).joinToString(", "), "last" to items.last())
 
     // lib/queue-wait.mjs:17
     private fun count(value: Int): Int = if (value > 0) value else 0
@@ -184,12 +184,11 @@ object QueueWait {
     fun stopItems(stoppable: BackgroundStoppable?): String {
         val items = ArrayList<String>(3)
         if (stoppable != null) {
-            if (count(stoppable.tasks) > 0) items.add(plural(count(stoppable.tasks), "background task", "background tasks"))
-            if (count(stoppable.terminals) > 0) items.add(plural(count(stoppable.terminals), "background terminal", "background terminals"))
-            if (count(stoppable.spawned) > 0) items.add(plural(count(stoppable.spawned), "spawned agent", "spawned agents"))
+            if (count(stoppable.tasks) > 0) items.add(trn(count(stoppable.tasks), "{n} background task", "{n} background tasks"))
+            if (count(stoppable.terminals) > 0) items.add(trn(count(stoppable.terminals), "{n} background terminal", "{n} background terminals"))
+            if (count(stoppable.spawned) > 0) items.add(trn(count(stoppable.spawned), "{n} spawned agent", "{n} spawned agents"))
         }
-        if (items.size <= 1) return items.joinToString("")
-        return items.dropLast(1).joinToString(", ") + " and " + items.last()
+        return both(items)
     }
 
     /** The box label: `Also stop {items}`, no full stop. */
@@ -210,23 +209,24 @@ object QueueWait {
         val spared = backgroundVisible && backgroundSpared
         val tools = count(work.openTools)
         val bg = count(work.outstandingBackground)
-        val toolText = plural(tools, "running tool call", "running tool calls")
-        val bgText = plural(bg, "background task", "background tasks")
+        val toolText = trn(tools, "{n} running tool call", "{n} running tool calls")
+        val bgText = trn(bg, "{n} background task", "{n} background tasks")
         val covered = count(alsoStop?.tasks ?: 0) > 0
         val alsoItems = stopItems(alsoStop)
         val certain = ArrayList<String>(2).apply {
-            add("the current response")
+            add(tr("the current response"))
             if (foregroundCertain && tools > 0) add(toolText)
         }
         val maybe = ArrayList<String>(2).apply {
             if (!foregroundCertain && tools > 0) add(toolText)
             if (backgroundVisible && !spared && !covered && bg > 0) add(bgText)
         }
-        return "Stops " + certain.joinToString(" and ") +
-            (if (maybe.isNotEmpty()) ", and may stop " + maybe.joinToString(" and ") else "") + "." +
+        val stops = if (maybe.isEmpty()) tr("Stops {certain}.", "certain" to both(certain))
+        else tr("Stops {certain}, and may stop {maybe}.", "certain" to both(certain), "maybe" to both(maybe))
+        return stops +
             (if (alsoItems.isNotEmpty()) tr(" It also stops {alsoItems}.", "alsoItems" to alsoItems) else "") +
-            (if (covered) (if (count(alsoStop?.tasks ?: 0) == 1) tr(" Claude is told the task stopped and may reply right away.") else tr(" Claude is told the tasks stopped and may reply right away.")) else "") +
-            (if (spared && !covered && bg > 0) (if (bg == 1) tr(" 1 background task keeps running.") else tr(" {bg} background tasks keep running.", "bg" to bg)) else "") +
+            (if (covered) trn(count(alsoStop?.tasks ?: 0), " Claude is told the task stopped and may reply right away.", " Claude is told the tasks stopped and may reply right away.") else "") +
+            (if (spared && !covered && bg > 0) trn(bg, " {n} background task keeps running.", " {n} background tasks keep running.") else "") +
             (if (backgroundVisible) "" else if (backgroundTail == BackgroundTail.KeepsRunning) {
                 if (alsoItems.isNotEmpty()) tr(" Other background work the agent started keeps running.") else tr(" Background work the agent started keeps running.")
             } else {
@@ -240,12 +240,10 @@ object QueueWait {
      */
     fun steeredStopCopy(provider: String?, steered: Int): String {
         if (steered < 1) return ""
-        val one = steered == 1
-        val subject = if (one) tr("The message you sent into this turn") else tr("The {steered} messages you sent into this turn", "steered" to steered)
         return when (provider) {
-            "claude" -> tr("{subject} may still run after Stop.", "subject" to subject)
-            "opencode" -> tr("{subject} may wait and go with your next message.", "subject" to subject)
-            "codex", "pi" -> tr("{subject} may go back to the queue, after any newer messages.", "subject" to subject)
+            "claude" -> trn(steered, "The message you sent into this turn may still run after Stop.", "The {n} messages you sent into this turn may still run after Stop.")
+            "opencode" -> trn(steered, "The message you sent into this turn may wait and go with your next message.", "The {n} messages you sent into this turn may wait and go with your next message.")
+            "codex", "pi" -> trn(steered, "The message you sent into this turn may go back to the queue, after any newer messages.", "The {n} messages you sent into this turn may go back to the queue, after any newer messages.")
             else -> ""
         }
     }
@@ -338,8 +336,7 @@ object QueueWait {
 
     private fun attachmentWords(count: Int, images: Int): String {
         if (count <= 0) return ""
-        val noun = if (images == count) "image" else "file"
-        return "$count $noun${if (count == 1) "" else "s"}"
+        return if (images == count) trn(count, "{n} image", "{n} images") else trn(count, "{n} file", "{n} files")
     }
 
     private fun oneLine(text: String): String = text.replace(Regex("\\s+"), " ").trim().take(QUEUE_PREVIEW_CAP)

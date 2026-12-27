@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 
 /** Line-for-line port of lib/restart-engine-ui.ts (tether 83ac0ea5): the words and rules of the "Restart engine…" UI. Pure. */
 object RestartEngineUi {
@@ -44,23 +45,30 @@ object RestartEngineUi {
     }
 
     private fun num(n: Int) = if (n > 0) n else 0
-    private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
-
-    private fun kinds(c: Counts): List<Triple<Int, String, String>> = listOf(
-        Triple(num(c.killedBackgroundTasks), "background task", "background tasks"),
-        Triple(num(c.killedBackgroundTerminals), "background terminal", "background terminals"),
-        Triple(num(c.killedSubagents), "subagent", "subagents"),
-    ).filter { it.first > 0 }
-
     fun stopTotal(c: Counts): Int = num(c.killedBackgroundTasks) + num(c.killedBackgroundTerminals) + num(c.killedSubagents)
 
     fun restartItems(c: Counts): String {
-        val items = kinds(c).map { plural(it.first, it.second, it.third) }
-        return if (items.size <= 1) items.joinToString("") else "${items.dropLast(1).joinToString(", ")} and ${items.last()}"
+        val items = ArrayList<String>(3)
+        val tasks = num(c.killedBackgroundTasks)
+        val terminals = num(c.killedBackgroundTerminals)
+        val subagents = num(c.killedSubagents)
+        if (tasks > 0) items += trn(tasks, "{n} background task", "{n} background tasks")
+        if (terminals > 0) items += trn(terminals, "{n} background terminal", "{n} background terminals")
+        if (subagents > 0) items += trn(subagents, "{n} subagent", "{n} subagents")
+        return if (items.size <= 1) items.joinToString("")
+        else tr("{head} and {last}", "head" to items.dropLast(1).joinToString(", "), "last" to items.last())
     }
 
-    fun noticeMessage(c: Counts): String =
-        (listOf(tr("Engine restarted")) + kinds(c).map { "${plural(it.first, it.second, it.third)} stopped" }).joinToString(" · ")
+    fun noticeMessage(c: Counts): String {
+        val parts = arrayListOf(tr("Engine restarted"))
+        val tasks = num(c.killedBackgroundTasks)
+        val terminals = num(c.killedBackgroundTerminals)
+        val subagents = num(c.killedSubagents)
+        if (tasks > 0) parts += trn(tasks, "{n} background task stopped", "{n} background tasks stopped")
+        if (terminals > 0) parts += trn(terminals, "{n} background terminal stopped", "{n} background terminals stopped")
+        if (subagents > 0) parts += trn(subagents, "{n} subagent stopped", "{n} subagents stopped")
+        return parts.joinToString(" · ")
+    }
 
     fun noticeLevel(c: Counts): String = if (stopTotal(c) > 0) "warning" else "info"
 
@@ -106,13 +114,13 @@ object RestartEngineUi {
             parts += tr("Couldn’t check what’s running, so restarting may stop background work.")
         } else {
             val items = restartItems((dry as DryView.Ready).reply.counts)
-            if (items.isNotEmpty()) parts += "${if (turn) "Also stops" else "Stops"} $items; they won’t report back. The agent is told at your next message."
+            if (items.isNotEmpty()) parts += if (turn) tr("Also stops {items}; they won’t report back. The agent is told at your next message.", "items" to items) else tr("Stops {items}; they won’t report back. The agent is told at your next message.", "items" to items)
             else if (!turn) parts += tr("No turn or background work is running.")
         }
         if (num(backgroundCommands) > 0) parts += tr("Your background commands keep running.")
-        if (num(queuedRows) > 0) parts += if (num(queuedRows) == 1) tr("Your queued message goes after the restart.") else tr("Your queued messages go after the restart.")
+        if (num(queuedRows) > 0) parts += trn(num(queuedRows), "Your queued message goes after the restart.", "Your queued messages go after the restart.")
         val spawned = num(spawnedRunning)
-        if (spawned > 0) parts += if (spawned == 1) tr("1 spawned agent keeps running.") else tr("{spawned} spawned agents keep running.", "spawned" to spawned)
+        if (spawned > 0) parts += trn(spawned, "{n} spawned agent keeps running.", "{n} spawned agents keep running.")
         parts += tr("Same session and history; your next message reopens the engine.")
         return parts.joinToString(" ")
     }
