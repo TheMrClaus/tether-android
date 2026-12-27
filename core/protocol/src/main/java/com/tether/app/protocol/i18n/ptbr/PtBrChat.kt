@@ -112,6 +112,7 @@ private fun PtTable.ptBrChat1() {
     text("Calling", "Chamando")
     text("Cancel scheduled resume", "Cancelar retomada agendada")
     text("Cancel takeover", "Desistir de assumir")
+    text("Changed", "Alterou")
     text("Changes", "Alterações")
     text("Changes apply only after an explicit action.", "As alterações só valem depois de uma ação explícita.")
     text("Changes in {spoken}", "Alterações em {spoken}")
@@ -409,10 +410,10 @@ private fun PtTable.ptBrChat1() {
     text("Not advertised by this opencode-serve session.", "Não anunciado por esta sessão opencode-serve.")
     text("Not available for a new session. Choose another {word}.", "Indisponível para uma nova sessão. Escolha outra opção ({word}).")
     text("Not available in this session.", "Indisponível nesta sessão.")
-    text("Not available on this model.", "Indisponível neste modelo.")
 }
 
 private fun PtTable.ptBrChat2() {
+    text("Not available on this model.", "Indisponível neste modelo.")
     text("Not available right now.", "Indisponível no momento.")
     text("Not available through this connection.", "Indisponível por esta conexão.")
     text("Not connected — reconnecting. Try the takeover again in a moment.", "Sem conexão — reconectando. Tente assumir de novo daqui a pouco.")
@@ -812,10 +813,10 @@ private fun PtTable.ptBrChat2() {
     text("You", "Você")
     text("You answered", "Você respondeu")
     text("You can attach up to {max} files at once.", "Você pode anexar até {max} arquivos de uma vez.")
-    text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
 }
 
 private fun PtTable.ptBrChat3() {
+    text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
     text("Zoom in", "Aumentar zoom")

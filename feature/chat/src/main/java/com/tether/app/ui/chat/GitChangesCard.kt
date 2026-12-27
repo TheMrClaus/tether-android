@@ -126,7 +126,7 @@ internal fun uncommittedWord(status: String): String {
     val parts = ArrayList<String>()
     if (index.isNotBlankJs()) parts.add(tr("Staged {change}", "change" to (COMMITTED_WORD[index]?.lowercase(Locale.ROOT) ?: index)))
     if (tree.isNotBlankJs()) parts.add(tr("Unstaged {change}", "change" to (COMMITTED_WORD[tree]?.lowercase(Locale.ROOT) ?: tree)))
-    return parts.joinToString(" · ").ifEmpty { tr("Changed") }
+    return parts.joinToString(" · ").ifEmpty { tr("Changed", ctx = "file") }
 }
 
 private fun String.isNotBlankJs(): Boolean = jsTrim(this).isNotEmpty()
