@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import com.tether.app.client.ChromeIntents
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.chat.LinkOpener
 import com.tether.app.ui.chat.isSafeHref
 import com.tether.app.ui.chat.openChatLink
@@ -61,7 +62,7 @@ private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
 
 
 /** Shown under the pull request when nothing on the phone took its link (the browser's own failure, said). */
-internal const val PULL_REQUEST_UNOPENED = "No app on this phone could open the link."
+internal val PULL_REQUEST_UNOPENED: String get() = tr("No app on this phone could open the link.")
 
 /**
  * Opens [href] (a [pullRequestHref]) as the web's link does. A web or mail address takes the chat
