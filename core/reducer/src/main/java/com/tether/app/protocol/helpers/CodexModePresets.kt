@@ -3,6 +3,8 @@ package com.tether.app.protocol.helpers
 import com.tether.app.protocol.fold.isNullish
 import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.strictEquals
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
 import com.tether.app.protocol.tree.JsObj
@@ -13,27 +15,31 @@ import com.tether.app.protocol.tree.JsValue
 object CodexModePresets {
 
     // lib/codex-mode-presets.mjs:35
-    val CODEX_MODE_OPTIONS: List<JsObj> = listOf(
-        JsObj.of(
-            "value" to JsStr("default"),
-            "label" to JsStr("Default permissions"),
-            "hint" to JsStr("Edit files and run commands with Codex's default approval flow"),
-        ),
-        JsObj.of(
-            "value" to JsStr("auto-review"),
-            "label" to JsStr("Auto-review"),
-            "hint" to JsStr(
-                "Same workspace-write permissions as Default, but eligible on-request approvals are routed through " +
-                    "the auto-reviewer subagent instead of you",
+    val CODEX_MODE_OPTIONS: List<JsObj> by perLanguage {
+        listOf(
+            JsObj.of(
+                "value" to JsStr("default"),
+                "label" to JsStr(tr("Default permissions")),
+                "hint" to JsStr(tr("Edit files and run commands with Codex's default approval flow")),
             ),
-        ),
-        JsObj.of(
-            "value" to JsStr("full-access"),
-            "label" to JsStr("Full access"),
-            "hint" to JsStr("Edit files, run commands, and access the network without additional prompts"),
-            "danger" to JsBool.TRUE,
-        ),
-    )
+            JsObj.of(
+                "value" to JsStr("auto-review"),
+                "label" to JsStr(tr("Auto-review")),
+                "hint" to JsStr(
+                    tr(
+                        "Same workspace-write permissions as Default, but eligible on-request approvals are routed through " +
+                            "the auto-reviewer subagent instead of you",
+                    ),
+                ),
+            ),
+            JsObj.of(
+                "value" to JsStr("full-access"),
+                "label" to JsStr(tr("Full access")),
+                "hint" to JsStr(tr("Edit files, run commands, and access the network without additional prompts")),
+                "danger" to JsBool.TRUE,
+            ),
+        )
+    }
 
     private fun preset(sandboxPolicy: String, approvalPolicy: String?, approvalsReviewer: String) = JsObj.of(
         "sandboxPolicy" to JsStr(sandboxPolicy),

@@ -3,6 +3,7 @@ package com.tether.app.protocol.helpers
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionActivity
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -530,8 +531,11 @@ object SidebarOrder {
         return ChainSummary(members.filter { it.selected || it.waiting || it.active }.map { it.key }, suffix)
     }
 
-    fun chainToggleLabel(count: Int): String = "$count earlier session${if (count == 1) "" else "s"}"
+    fun chainToggleLabel(count: Int): String = trn(count, "{n} earlier session", "{n} earlier sessions")
 
-    fun chainSuffixText(suffix: ChainSuffix?): String = if (suffix == null) "" else
-        "${suffix.count} ${when (suffix.kind) { ChainSuffixKind.Waiting -> "needs you"; ChainSuffixKind.Active -> "active"; ChainSuffixKind.New -> "new" }}"
+    fun chainSuffixText(suffix: ChainSuffix?): String = if (suffix == null) "" else when (suffix.kind) {
+        ChainSuffixKind.Waiting -> trn(suffix.count, "{n} needs you", "{n} needs you")
+        ChainSuffixKind.Active -> trn(suffix.count, "{n} active", "{n} active")
+        ChainSuffixKind.New -> trn(suffix.count, "{n} new", "{n} new")
+    }
 }

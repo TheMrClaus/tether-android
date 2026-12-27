@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNull
@@ -44,10 +45,10 @@ object DraftForm {
             picks.add(JsObj.of("kind" to JsStr(kind), "label" to JsStr(label), "path" to JsStr(path)))
         }
         val pinned = input["pinnedProjects"]
-        if (!isNullish(pinned)) for (project in jsIterate(pinned)) push("pinned", "Pinned", project)
-        push("default", "Default workspace", input["defaultWorkspace"])
-        push("current", "Current workspace", input["currentWorkspace"])
-        push("root", "Workspace root", input["workspaceRoot"])
+        if (!isNullish(pinned)) for (project in jsIterate(pinned)) push("pinned", tr("Pinned"), project)
+        push("default", tr("Default workspace"), input["defaultWorkspace"])
+        push("current", tr("Current workspace"), input["currentWorkspace"])
+        push("root", tr("Workspace root"), input["workspaceRoot"])
         return JsArr.of(picks)
     }
 
@@ -241,7 +242,7 @@ object DraftForm {
         effortToSend(provider, models, modelId.orEmpty(), effort.orEmpty()).ifEmpty { null }
 
     /** lib/draft-form.ts EFFORT_NONE_HINT: the one hint for a Claude model the harness reports as having no effort setting. */
-    const val EFFORT_NONE_HINT = "This model has no effort setting"
+    val EFFORT_NONE_HINT: String get() = tr("This model has no effort setting")
 
     /**
      * lib/draft-form.ts DraftEffortState (#292, owner ruling D2): what the Effort control shows for the selected model.
@@ -283,9 +284,9 @@ object DraftForm {
         is EffortState.Levels -> {
             val rows = state.variants.toList().map { EffortOption((it["value"] as? JsStr)?.value.orEmpty(), (it["label"] as? JsStr)?.value.orEmpty()) }
             if (rows.any { it.value == "" }) rows
-            else listOf(EffortOption("", state.defaultEffort?.let { "Default ($it)" } ?: "Default")) + rows
+            else listOf(EffortOption("", state.defaultEffort?.let { tr("Default ({level})", "level" to it) } ?: tr("Default"))) + rows
         }
-        EffortState.Gap -> listOf(EffortOption("", "Default")) + if (remembered.isNotEmpty()) listOf(EffortOption(remembered, remembered)) else emptyList()
+        EffortState.Gap -> listOf(EffortOption("", tr("Default"))) + if (remembered.isNotEmpty()) listOf(EffortOption(remembered, remembered)) else emptyList()
         else -> emptyList()
     }
 

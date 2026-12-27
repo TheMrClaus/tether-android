@@ -1,5 +1,7 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.tr
+
 /**
  * lib/new-since-divider.ts (w105 / w107 / v182): the transcript divider that marks what arrived after the operator last
  * saw a session. Pure rules only (no I/O, no clock, no argument mutation); the shell captures the mark when a session is
@@ -11,7 +13,7 @@ package com.tether.app.protocol.helpers
  */
 object NewSinceDivider {
     /** The label, the web's `chat-view.tsx:4562-4563` (aria-label and text; the CSS uppercases the visible text). */
-    const val LABEL = "New since you left"
+    val LABEL: String get() = tr("New since you left")
 
     /** new-since-divider.ts:19-25 NewSinceMark. */
     data class Mark(

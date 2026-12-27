@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.isNullish
 import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
@@ -52,7 +53,7 @@ object SessionSidebar {
         if (!historyName.isNullOrEmpty()) return historyName
         val provider = coalesce(entry["live"]["provider"], entry["history"]["provider"])
         // `${HARNESS_LABELS[provider]} session`: a provider missing from the filter list prints "undefined".
-        return if (truthy(provider)) "${HARNESS_LABELS[jsToString(provider)] ?: "undefined"} session" else "Chat"
+        return if (truthy(provider)) "${HARNESS_LABELS[jsToString(provider)] ?: "undefined"} session" else tr("Chat")
     }
 
     // components/session-sidebar.tsx:137 — the block badge: first letter/number of the folder name.

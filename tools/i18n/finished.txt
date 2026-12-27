@@ -3,3 +3,4 @@
 feature/files
 feature/overview
 feature/scheduled
+core/reducer
