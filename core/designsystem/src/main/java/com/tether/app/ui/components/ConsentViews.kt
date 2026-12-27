@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.HiddenCharacters
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -140,8 +141,8 @@ fun ConsentWarning(text: String, modifier: Modifier = Modifier, tag: String = Co
 }
 
 /** components/setup-commands.tsx HiddenCharactersWarning, verbatim. */
-const val HIDDEN_CHARACTERS_WARNING =
-    "These commands contain characters outside plain ASCII (invisible, text-reordering or look-alike letters), shown below as highlighted U+XXXX codes. Commands rarely need them: treat this as suspicious."
+val HIDDEN_CHARACTERS_WARNING: String get() =
+    tr("These commands contain characters outside plain ASCII (invisible, text-reordering or look-alike letters), shown below as highlighted U+XXXX codes. Commands rarely need them: treat this as suspicious.")
 
 @Composable
 fun HiddenCharactersWarning(modifier: Modifier = Modifier) = ConsentWarning(HIDDEN_CHARACTERS_WARNING, modifier, ConsentTags.Hidden)
@@ -181,7 +182,7 @@ fun CommandList(label: String, commands: List<String>, modifier: Modifier = Modi
                         .background(t.mineral, RoundedCornerShape(t.radiusSm))
                         .padding(t.css.spaceXs)
                         .verticalScroll(rememberScrollState())
-                        .semantics { contentDescription = "Command ${index + 1}: ${HiddenCharacters.reveal(command, command = true).joinToString("") { it.text }}" }
+                        .semantics { contentDescription = tr("Command {index}: {command}", "index" to index + 1, "command" to HiddenCharacters.reveal(command, command = true).joinToString("") { it.text }) }
                         .testTag("$tagPrefix:$index"),
                 )
             }

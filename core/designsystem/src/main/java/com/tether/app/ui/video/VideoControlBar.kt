@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -82,7 +83,7 @@ fun VideoControlBar(player: VideoPlayer, modifier: Modifier = Modifier) {
                 .size(44.dp)
                 .clip(RoundedCornerShape(t.radiusSm))
                 .clickable(role = Role.Button) { if (playing) control.pause() else control.start() }
-                .semantics { contentDescription = if (playing) "Pause" else "Play" }
+                .semantics { contentDescription = if (playing) tr("Pause") else tr("Play") }
                 .testTag("video-play-pause"),
             contentAlignment = Alignment.Center,
         ) {
@@ -115,7 +116,7 @@ private fun SeekBar(fraction: Float, buffered: Float, onSeek: (Float, Boolean) -
     Box(
         modifier
             .height(44.dp)
-            .semantics { contentDescription = "Seek" }
+            .semantics { contentDescription = tr("Seek") }
             .testTag("video-seek")
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
             .pointerInput(Unit) {

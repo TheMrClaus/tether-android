@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.CssShadow
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -78,7 +79,7 @@ fun TetherChip(
                 this.contentDescription = contentDescription ?: label
                 if (active) {
                     selected = true
-                    stateDescription = "Open"
+                    stateDescription = tr("Open", ctx = "state")
                 }
             }
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
