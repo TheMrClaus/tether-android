@@ -187,7 +187,11 @@ object ComposerControlsModel {
     val OPENCODE_BUILTIN_AGENTS: Set<String> = setOf("default", "build", "plan")
 
     private val OPENCODE_BUILTIN_PAIRS = setOf("default" to "build", "build" to "build", "plan" to "plan")
-    private val OPENCODE_BUILTIN_LABELS = setOf("build", "plan", "default", "auto", "manual")
+    /** The built-in mode names, in English and as this app words them in the current language. */
+    private val OPENCODE_BUILTIN_LABELS: Set<String> by perLanguage {
+        setOf("build", "plan", "default", "auto", "manual") +
+            listOf(tr("Build"), tr("Plan"), tr("Default"), tr("Auto"), tr("Manual")).map { it.lowercase() }
+    }
 
     /**
      * The merged `danger` of an opencode agent over both sources that may list it (the
