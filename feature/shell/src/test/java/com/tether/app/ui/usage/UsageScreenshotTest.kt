@@ -2,7 +2,9 @@ package com.tether.app.ui.usage
 
 import androidx.compose.runtime.Composable
 import com.tether.app.ui.theme.VisualStyle
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,6 +34,7 @@ import com.tether.app.ui.statusline.screenshots.choiceFor
 import com.tether.app.ui.statusline.screenshots.goldenPath
 import com.tether.app.ui.statusline.screenshots.snapBoard
 import com.tether.app.ui.theme.LocalReducedMotion
+import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.usage.UsageFixtures.ORIGIN
@@ -229,6 +232,11 @@ class UsagePageFullTabletScreenshotTest(private val skin: TetherSkin) {
 }
 
 /** The Antigravity account's card, as its Settings account page draws it (the other goldens' payload has none). */
+/** One card is shorter than the screen: paint the dialog's surface under it, as the app does. */
+@Composable
+private fun CardBackdrop(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize().background(LocalTetherTokens.current.graphite)) { content() }
+
 private fun ComposeContentTestRule.snapAntigravity(skin: TetherSkin, size: ScreenSize) {
     mainClock.autoAdvance = false
     setContent {
@@ -239,7 +247,7 @@ private fun ComposeContentTestRule.snapAntigravity(skin: TetherSkin, size: Scree
                 val state = remember {
                     UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(UsageAntigravityFixtures.accounts()) }
                 }
-                UsageAccountsContent(state, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:antigravity:default", accountDetail = true)
+                CardBackdrop { UsageAccountsContent(state, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:antigravity:default", accountDetail = true) }
             }
         }
     }
@@ -286,7 +294,7 @@ private fun ComposeContentTestRule.snapSignIn(state: UsageClaudeSignInFixtures.S
                 val usage = remember {
                     UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(UsageClaudeSignInFixtures.accounts(state)) }
                 }
-                UsageAccountsContent(usage, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:claude:work", accountDetail = true)
+                CardBackdrop { UsageAccountsContent(usage, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:claude:work", accountDetail = true) }
             }
         }
     }
