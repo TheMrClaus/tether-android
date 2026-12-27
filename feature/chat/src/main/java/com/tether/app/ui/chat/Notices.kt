@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.ApiRetryState
 import com.tether.app.protocol.model.TurnProjection
 import com.tether.app.protocol.model.Vocab
@@ -105,7 +106,7 @@ internal const val SESSION_ERROR_TAG = "chat-session-error"
 /** "continued after background work" marker (delivery-state.ts:60, chat-view.tsx:4279) on continuation turns. */
 @Composable
 fun ContinuationMarker(modifier: Modifier = Modifier) {
-    MarkerRow(text = "continued after background work", modifier = modifier)
+    MarkerRow(text = tr("continued after background work"), modifier = modifier)
 }
 
 /** API retry marker: "retrying (attempt N of M)". */
