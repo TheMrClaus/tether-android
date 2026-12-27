@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import com.tether.app.client.ConnectionState
+import com.tether.app.protocol.i18n.tr
 
 /** What [UiRoot] shows in place of the shell (ta-coik.36). */
 internal enum class RootSurface {
@@ -26,7 +27,7 @@ internal enum class RootSurface {
 internal const val ROOT_LOADING_TAG = "root-loading"
 
 /** The web's accessible name for its boot surface (dashboard.tsx: `aria-label="Loading Tether"`). */
-internal const val ROOT_LOADING_LABEL = "Loading Tether"
+internal val ROOT_LOADING_LABEL: String get() = tr("Loading Tether")
 
 /**
  * The cold-start surface: neutral to the eye, a named busy region to a screen reader. The web's

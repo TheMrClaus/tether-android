@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.WifiOff
 import com.tether.app.net.AndroidLocalNetworkAccess
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherKey
@@ -50,21 +51,19 @@ import kotlinx.coroutines.launch
 
 // User-facing copy, kept together so the tests and the UI cannot drift apart.
 internal object LocalNetworkCopy {
-    const val EXPLAIN_TITLE = "Allow local network access"
-    const val EXPLAIN_BODY =
-        "Your Tether server is on this network, for example a computer at home or in the office. " +
+    val EXPLAIN_TITLE: String get() = tr("Allow local network access")
+    val EXPLAIN_BODY: String get() = tr("Your Tether server is on this network, for example a computer at home or in the office. " +
             "Android asks you to allow local network access before an app can connect to devices on your network. " +
-            "Tether uses it only to reach the server you entered."
-    const val NOT_NOW = "Not now"
-    const val CONTINUE = "Continue"
-    const val NOTICE_TITLE = "Local network access is off"
-    const val NOTICE_BODY = "Tether can't reach your server on this network until you allow it."
-    const val NOTICE_BODY_SETTINGS =
-        "Tether can't reach your server on this network. Turn on Nearby devices for Tether in Settings."
-    const val ALLOW = "Allow"
-    const val OPEN_SETTINGS = "Open settings"
-    const val ALLOW_A11Y = "Allow local network access"
-    const val OPEN_SETTINGS_A11Y = "Open Tether's settings to allow local network access"
+            "Tether uses it only to reach the server you entered.")
+    val NOT_NOW: String get() = tr("Not now")
+    val CONTINUE: String get() = tr("Continue")
+    val NOTICE_TITLE: String get() = tr("Local network access is off")
+    val NOTICE_BODY: String get() = tr("Tether can't reach your server on this network until you allow it.")
+    val NOTICE_BODY_SETTINGS: String get() = tr("Tether can't reach your server on this network. Turn on Nearby devices for Tether in Settings.")
+    val ALLOW: String get() = tr("Allow")
+    val OPEN_SETTINGS: String get() = tr("Open settings")
+    val ALLOW_A11Y: String get() = tr("Allow local network access")
+    val OPEN_SETTINGS_A11Y: String get() = tr("Open Tether's settings to allow local network access")
 }
 
 /** The flow's model plus the platform actions that drive it (request, app settings). */

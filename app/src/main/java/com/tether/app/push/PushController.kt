@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.tether.app.client.Credential
 import com.tether.app.client.SettingsStore
 import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.prefs.UiPrefs
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -378,7 +379,7 @@ internal class PushSyncCoordinator(
         } catch (e: Exception) {
             // The registrar never throws by contract; if something under it does, the row still
             // leaves "checking" (the web's catch-all, use-push-notifications.ts:186-193).
-            status.value = PushRegistrationStatus.Failed(e.message ?: "Push status could not be checked.")
+            status.value = PushRegistrationStatus.Failed(e.message ?: tr("Push status could not be checked."))
             throw e
         }
         status.value = when (result) {
