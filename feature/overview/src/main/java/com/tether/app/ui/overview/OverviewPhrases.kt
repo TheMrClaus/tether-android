@@ -2,9 +2,42 @@ package com.tether.app.ui.overview
 
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.model.OverviewActivity
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The counted and composed sentences of the overview: one template per case, so a translation words each whole. */
 internal object OverviewPhrases {
+    /**
+     * A Recent activity line in the reader's language. The record's `phrase.code` picks the sentence (English as
+     * the server writes it, lib/overview-model.ts `activityFromEvent`); without a known code, `text` is drawn
+     * as sent. `text` is never parsed.
+     */
+    fun activity(record: OverviewActivity): String {
+        val phrase = record.phrase as? JsonObject ?: return record.text
+        fun field(key: String) = (phrase[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+        val name = field("name")
+        val detail = field("detail")
+        return when (field("code")) {
+            "approval_requested" -> when {
+                name != null && detail != null -> tr("Approval requested: {name} — {detail}", "name" to name, "detail" to detail)
+                name != null -> tr("Approval requested: {name}", "name" to name)
+                detail != null -> tr("Approval requested: tool — {detail}", "detail" to detail)
+                else -> tr("Approval requested: tool")
+            }
+            "question" -> if (detail != null) tr("Question: {detail}", "detail" to detail) else tr("Question: input requested")
+            "tool_error" -> if (name != null) tr("{name} reported an error", "name" to name) else tr("Tool reported an error")
+            "turn_completed" -> if (detail != null) tr("Completed: {detail}", "detail" to detail) else tr("Turn completed")
+            "account_signed_out" -> tr("Account signed out")
+            "usage_limit" -> tr("Usage limit reached")
+            "turn_failed" -> if (detail != null) tr("Turn failed: {detail}", "detail" to detail) else tr("Turn failed")
+            "restart_unknown" -> tr("Outcome unknown — an engine restart ended the turn")
+            "outcome_unknown" -> tr("Outcome unknown — the server restarted mid-turn")
+            "rate_limit" -> tr("Rate limit reached")
+            else -> record.text
+        }
+    }
+
     // The counts line: English words are the same at every count, other languages agree with the number.
     fun running(n: Int): String = trn(n, "{n} running", "{n} running")
 

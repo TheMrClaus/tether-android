@@ -1204,7 +1204,7 @@ private fun ActivityRow(record: OverviewActivity, onOpen: (String) -> Unit) {
     val failure = record.kind == "failure"
     val rowTitle = title(record.title)
     val workspace = record.workspace?.takeIf { it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.LABEL_CHARS) }
-    val text = prose(record.text)
+    val text = prose(OverviewPhrases.activity(record))
     Row(
         Modifier
             .fillMaxWidth()
