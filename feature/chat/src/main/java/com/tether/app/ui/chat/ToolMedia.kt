@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.runtime.mutableIntStateOf
@@ -147,11 +148,11 @@ sealed interface MediaVideo {
  * nothing from the gateway's answer is ever shown. Every other failure keeps its one line.
  */
 internal object MediaCopy {
-    const val BLOCKED = "Blocked by a sign-in page"
-    const val BLOCKED_DETAIL = "A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/tool-media/ for paired devices."
-    const val IMAGE_TOO_LARGE = "Image too large to show"
-    const val IMAGE_UNAVAILABLE = "Image unavailable"
-    const val VIDEO_UNAVAILABLE = "Video unavailable"
+    val BLOCKED: String get() = tr("Blocked by a sign-in page")
+    val BLOCKED_DETAIL: String get() = tr("A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/tool-media/ for paired devices.")
+    val IMAGE_TOO_LARGE: String get() = tr("Image too large to show")
+    val IMAGE_UNAVAILABLE: String get() = tr("Image unavailable")
+    val VIDEO_UNAVAILABLE: String get() = tr("Video unavailable")
 }
 
 /** The seam the transcript loads media through (a fake in tests and goldens). */
@@ -835,7 +836,7 @@ private fun MoreTile(count: Int, onOpen: () -> Unit) {
 private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusMd)
-    val label = "View image full size"
+    val label = tr("View image full size")
     val clickable = Modifier
         .clip(shape)
         .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
@@ -1051,7 +1052,7 @@ internal fun MediaLightbox(
                 // The dialog is edge to edge (decorFitsSystemWindows = false): without this the Close key sat UNDER the
                 // status bar, which takes the touches there, and a tap on Close never reached it (device finding).
                 .windowInsetsPadding(insets)
-                .semantics { contentDescription = if (item.isVideo) "Video viewer" else "Image viewer" }
+                .semantics { contentDescription = if (item.isVideo) tr("Video viewer") else tr("Image viewer") }
                 .testTag("media-lightbox"),
         ) {
             val line = t.line
