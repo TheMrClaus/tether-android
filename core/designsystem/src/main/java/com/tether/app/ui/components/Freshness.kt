@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.tether.app.client.Freshness
 import com.tether.app.client.SessionSync
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -72,7 +73,7 @@ object FreshnessCopy {
             minutes < 1 -> JUST_NOW
             minutes < 60 -> tr("{minutes} min ago", "minutes" to minutes)
             minutes < 24 * 60 -> tr("{hours} hr ago", "hours" to minutes / 60)
-            else -> (minutes / (24 * 60)).let { d -> if (d == 1L) "1 day ago" else "$d days ago" }
+            else -> trn((minutes / (24 * 60)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), "{n} day ago", "{n} days ago")
         }
     }
 
@@ -92,7 +93,7 @@ object FreshnessCopy {
     fun sessionLabel(sync: SessionSync?, now: Long): String? = when (sync?.freshness) {
         null, Freshness.Live -> null
         Freshness.CatchingUp -> CATCHING_UP
-        Freshness.Saved -> age(sync.lastVerifiedAt, now)?.let { "$SAVED · updated $it" } ?: SAVED
+        Freshness.Saved -> age(sync.lastVerifiedAt, now)?.let { tr("Saved copy · updated {age}", "age" to it) } ?: SAVED
         Freshness.NotDownloaded -> NOT_DOWNLOADED
     }
 

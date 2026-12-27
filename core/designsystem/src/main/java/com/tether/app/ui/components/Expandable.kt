@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -114,7 +115,7 @@ fun hiddenRowCount(rowTops: List<Float>, firstRowHeight: Float, cut: Float, hidd
 fun expandToggleLabel(open: Boolean, hidden: Int?, locale: Locale = I18n.locale(Locale.getDefault())): String = when {
     open -> tr("Show less")
     hidden != null && hidden > 0 ->
-        "Show ${NumberFormat.getIntegerInstance(locale).format(hidden)} more line${if (hidden == 1) "" else "s"}"
+        trn(hidden, "Show {count} more line", "Show {count} more lines", "count" to NumberFormat.getIntegerInstance(locale).format(hidden))
     else -> tr("Show more")
 }
 

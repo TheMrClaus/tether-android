@@ -2,6 +2,7 @@ package com.tether.app.ui.util
 
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,7 +80,12 @@ fun compactNumber(value: Long?): String {
     return value.toString()
 }
 
-fun tokenLabel(value: Long): String = "${compactNumber(value)} ${if (value == 1L) "token" else "tokens"}"
+fun tokenLabel(value: Long): String = trn(
+    value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+    "{count} token",
+    "{count} tokens",
+    "count" to compactNumber(value),
+)
 
 // --- Spinner vocabulary (lib/spinner-words.mjs, transcribed verbatim) ---
 
@@ -140,6 +146,8 @@ fun estimatedUsd(value: Double?): String {
     if (value == null || !value.isFinite()) return "—"
     val digits = if (kotlin.math.abs(value) >= 0.01) 2 else 4
     val format = java.text.NumberFormat.getCurrencyInstance(I18n.locale(java.util.Locale.US))
+    // US dollars in every language; only the number format follows it.
+    format.currency = java.util.Currency.getInstance("USD")
     format.minimumFractionDigits = digits
     format.maximumFractionDigits = digits
     return format.format(value)

@@ -1,10 +1,5 @@
 # core-designsystem: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
-"$d days ago"
-"1 day ago"
-"Copied text has $hidden hidden control characters, drawn as $OPEN"
-"Copied text has 1 hidden control character, drawn as $OPEN"
-"Show ${NumberFormat.getIntegerInstance(locale).format(hidden)} more line${if (hidden == 1) "" else "s"}"
 "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
 "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
 "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
