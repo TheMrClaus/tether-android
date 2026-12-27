@@ -180,16 +180,16 @@ class ContentUriSource(
 
 /** The web's flash copy for staging (chat-view.tsx), plus the native frame bound's. */
 object AttachmentCopy {
-    val COUNT: String = "You can attach up to ${AttachmentDraft.MAX_ATTACHMENTS} files at once."
+    val COUNT: String get() = tr("You can attach up to {max} files at once.", "max" to AttachmentDraft.MAX_ATTACHMENTS)
     fun tooLarge(name: String): String = tr("\"{name}\" is too large (max {size}).", "name" to name, "size" to size(AttachmentDraft.MAX_ATTACHMENT_BYTES.toLong()))
-    val TOTAL: String = "Attachments exceed the total size limit (${size(AttachmentDraft.MAX_ATTACHMENTS_TOTAL_BYTES.toLong())})."
+    val TOTAL: String get() = tr("Attachments exceed the total size limit ({size}).", "size" to size(AttachmentDraft.MAX_ATTACHMENTS_TOTAL_BYTES.toLong()))
     fun unreadable(name: String): String = tr("Could not read \"{name}\".", "name" to name)
 
     /**
      * T7.4: the encoded message would not fit the server's frame bound (ta-coik.16: 32 MiB, which
      * the web's caps above never reach; kept so a frame the server would drop is never staged).
      */
-    val FRAME: String = "Attachments exceed what one message can carry (${size(AttachmentFrame.STAGING_BUDGET_BYTES)} once encoded). Send the rest in another message."
+    val FRAME: String get() = tr("Attachments exceed what one message can carry ({size} once encoded). Send the rest in another message.", "size" to size(AttachmentFrame.STAGING_BUDGET_BYTES))
 
     val NO_CLIPBOARD_IMAGE: String get() = tr("No image found on the clipboard.")
     val CLIPBOARD_UNREADABLE: String get() = tr("Couldn't read the clipboard — grant clipboard permission and try again.")
