@@ -124,8 +124,8 @@ internal fun uncommittedWord(status: String): String {
     val index = padded.substring(0, 1)
     val tree = padded.substring(1, 2)
     val parts = ArrayList<String>()
-    if (index.isNotBlankJs()) parts.add("Staged ${COMMITTED_WORD[index]?.lowercase(Locale.ROOT) ?: index}")
-    if (tree.isNotBlankJs()) parts.add("Unstaged ${COMMITTED_WORD[tree]?.lowercase(Locale.ROOT) ?: tree}")
+    if (index.isNotBlankJs()) parts.add(tr("Staged {change}", "change" to (COMMITTED_WORD[index]?.lowercase(Locale.ROOT) ?: index)))
+    if (tree.isNotBlankJs()) parts.add(tr("Unstaged {change}", "change" to (COMMITTED_WORD[tree]?.lowercase(Locale.ROOT) ?: tree)))
     return parts.joinToString(" · ").ifEmpty { tr("Changed") }
 }
 
@@ -133,7 +133,7 @@ private fun String.isNotBlankJs(): Boolean = jsTrim(this).isNotEmpty()
 
 /** "3 ahead" / "vs base". */
 internal fun changesCount(diff: WorktreeDiffSummaryView): String =
-    if (diff.commitsAhead > 0) "${com.tether.app.protocol.tree.JsNumberFormat.toJsString(diff.commitsAhead)} ahead" else tr("vs base")
+    if (diff.commitsAhead > 0) tr("{commitsAhead} ahead", "commitsAhead" to com.tether.app.protocol.tree.JsNumberFormat.toJsString(diff.commitsAhead)) else tr("vs base")
 
 /** "No changes vs origin/main" / "Compared against origin/main". */
 internal fun changesBase(diff: WorktreeDiffSummaryView): String =
@@ -231,7 +231,7 @@ private fun MoreFiles(count: Int) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Text(
-        "+${localeCount(count)} more file${if (count == 1) "" else "s"}",
+        moreFilesLabel(count),
         style = type.body.copy(fontSize = rem(0.72f)),
         color = t.muted,
         modifier = Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),

@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.ReplyChip
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.components.CssBorder
@@ -120,7 +121,11 @@ val LocalStageCovered = androidx.compose.runtime.compositionLocalOf { false }
 /** chat-view.tsx :4538-4554: "Conversation up to HH:MM · N turns" (N = the through-turn's place, from 1). */
 internal fun sidePrefixLabel(forkAt: Long?, turns: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
     val time = forkAt?.let { forkTimeLabel(it, zone).substringAfter(", ") }
-    return "Conversation up to " + (time ?: "") + (if (time != null) " · " else "") + "$turns turn" + if (turns == 1) "" else "s"
+    return if (time != null) {
+        trn(turns, "Conversation up to {time} · {n} turn", "Conversation up to {time} · {n} turns", "time" to time)
+    } else {
+        trn(turns, "Conversation up to {n} turn", "Conversation up to {n} turns")
+    }
 }
 
 /** The side chat's copied turns: those up to and including `throughTurnId` (hidden until the prefix line is opened). */

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.tether.app.client.ControlResult
 import com.tether.app.client.NoticeResult
 import com.tether.app.client.SessionControl
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
@@ -166,7 +167,7 @@ internal fun rateLimitRefusalCopy(result: ControlResult): String? = when (result
  */
 internal fun limitClockTime(
     epochMs: Long,
-    locale: Locale = Locale.getDefault(),
+    locale: Locale = I18n.locale(Locale.getDefault()),
     zone: ZoneId = ZoneId.systemDefault(),
     nowMs: Long = System.currentTimeMillis(),
 ): String {
@@ -391,7 +392,7 @@ internal fun SessionNoticeRow(view: SessionNoticeView, modifier: Modifier = Modi
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()) {
+internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = I18n.locale(Locale.getDefault())) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val actions = LocalNoticeActions.current
@@ -536,7 +537,7 @@ internal const val RATE_LIMIT_RETRY_MS = 4_000L
  * handed-off sessions included (the server answers a read-only one with an `error`, shown).
  */
 @Composable
-internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()) {
+internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = I18n.locale(Locale.getDefault())) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val actions = LocalNoticeActions.current

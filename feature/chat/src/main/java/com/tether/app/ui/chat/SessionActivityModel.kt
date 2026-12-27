@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -74,7 +75,7 @@ internal fun selectProgress(state: JsObj?): ProgressView? {
 
 /** The collapsed bar's line: the current item, else "All tasks complete" / "N tasks". */
 internal fun progressSummary(progress: ProgressView): String =
-    progress.activeLabel ?: if (progress.completed >= progress.total) tr("All tasks complete") else "${progress.total} task${if (progress.total == 1) "" else "s"}"
+    progress.activeLabel ?: if (progress.completed >= progress.total) tr("All tasks complete") else tasksLabel(progress.total)
 
 /** `STATUS_WORD`: the item state in words. */
 internal fun progressStatusWord(status: String): String = when (status) {
@@ -189,3 +190,5 @@ internal fun outputTail(segments: List<OutputSegment>, max: Int = COMMAND_SHEET_
     }
     return OutputTail(kept.toList(), dropped)
 }
+
+internal fun tasksLabel(count: Int): String = trn(count, "{n} task", "{n} tasks")

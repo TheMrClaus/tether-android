@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.helpers.Elapsed
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
@@ -536,7 +537,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             HeadIcon(TetherIcons.Bot, t.muted, 13.dp)
-            Text("Subagent · $steps step${if (steps == 1) "" else "s"}", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.76f)), color = t.muted)
+            Text(subagentStepsLabel(steps), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.76f)), color = t.muted)
         }
         if (open.value) {
             val rail = t.lineStrong
@@ -549,7 +550,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
                     .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
                 verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
-                if (window.earlier > 0) StepsMore("+${localeCount(window.earlier)} earlier step${if (window.earlier == 1) "" else "s"}", onMore)
+                if (window.earlier > 0) StepsMore(earlierStepsLabel(window.earlier), onMore)
                 entries.forEach { entry ->
                     when (asString(entry["kind"])) {
                         "message" -> asString(entry["text"])?.takeIf { it.isNotEmpty() }?.let { text ->
@@ -560,7 +561,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
                         else -> SubagentToolCard(entry, tileLimits[asString(entry["key"])] ?: 0)
                     }
                 }
-                if (window.later > 0) StepsMore("+${localeCount(window.later)} more step${if (window.later == 1) "" else "s"}", onMore)
+                if (window.later > 0) StepsMore(moreStepsLabel(window.later), onMore)
             }
         }
     }
@@ -654,7 +655,7 @@ private fun StepsMore(text: String, onMore: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clickable(role = Role.Button, onClickLabel = "Show $SUBAGENT_ROWS_MAX more steps", onClick = onMore)
+            .clickable(role = Role.Button, onClickLabel = tr("Show {count} more steps", "count" to SUBAGENT_ROWS_MAX), onClick = onMore)
             .testTag("steps-more"),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -752,3 +753,9 @@ internal fun ToolActivityHeader(summary: String, running: Boolean, hasErrors: Bo
         }
     }
 }
+
+internal fun subagentStepsLabel(count: Int): String = trn(count, "Subagent · {n} step", "Subagent · {n} steps")
+
+internal fun earlierStepsLabel(count: Int): String = trn(count, "+{n} earlier step", "+{n} earlier steps", "n" to localeCount(count))
+
+internal fun moreStepsLabel(count: Int): String = trn(count, "+{n} more step", "+{n} more steps", "n" to localeCount(count))

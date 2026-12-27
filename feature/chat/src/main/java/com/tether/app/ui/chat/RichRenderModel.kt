@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -106,8 +107,8 @@ internal class DiffCardPlan(val files: List<List<PlannedFile>>, val groupsDrawn:
     val more: String? get() = when {
         hiddenFiles <= 0 -> null
         // A hidden change with no diff has no lines to count: "+1 more file" alone.
-        hiddenRows <= 0 -> "+${localeCount(hiddenFiles)} more file${if (hiddenFiles == 1) "" else "s"}"
-        else -> "${moreLinesLabel(hiddenRows)} · +${localeCount(hiddenFiles)} more file${if (hiddenFiles == 1) "" else "s"}"
+        hiddenRows <= 0 -> moreFilesLabel(hiddenFiles)
+        else -> "${moreLinesLabel(hiddenRows)} · ${moreFilesLabel(hiddenFiles)}"
     }
 }
 
@@ -640,3 +641,5 @@ internal fun taskView(block: JsObj): TaskView {
         failed = block.isErrorBlock(),
     )
 }
+
+internal fun moreFilesLabel(count: Int): String = trn(count, "+{n} more file", "+{n} more files", "n" to localeCount(count))

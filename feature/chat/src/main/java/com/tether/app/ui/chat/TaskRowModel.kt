@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.Limits
 import com.tether.app.protocol.helpers.BackgroundWork
 import com.tether.app.protocol.helpers.BackgroundWorkGlyph
 import com.tether.app.protocol.helpers.Elapsed
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -174,4 +175,4 @@ internal fun taskFacts(task: JsObj, state: JsObj): List<TaskFact> {
 
 /** `toLocaleString("en-US")`: grouped thousands, up to 3 fraction digits. */
 internal fun groupedNumber(value: Double): String =
-    NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 3 }.format(value)
+    NumberFormat.getNumberInstance(I18n.locale(Locale.US)).apply { maximumFractionDigits = 3 }.format(value)

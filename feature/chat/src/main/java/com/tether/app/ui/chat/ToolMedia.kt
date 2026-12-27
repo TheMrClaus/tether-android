@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.runtime.mutableIntStateOf
@@ -817,12 +818,12 @@ private fun MoreTile(count: Int, onOpen: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(t.radiusMd)
-    val label = "+${localeCount(count)} more"
+    val label = tr("+{count} more", "count" to localeCount(count))
     Box(
         Modifier
             .clip(shape)
             .clickable(role = Role.Button, onClickLabel = tr("View {count} more", "count" to count), onClick = onOpen)
-            .semantics { contentDescription = "$label pictures" }
+            .semantics { contentDescription = morePicturesLabel(count) }
             .size(44.dp)
             .background(t.tintMd)
             .testTag("tool-media-more"),
@@ -1212,3 +1213,5 @@ fun SpawnedRunMedia(media: com.tether.app.protocol.tree.JsValue?, source: String
         ToolMediaRow(items, bare = true)
     }
 }
+
+internal fun morePicturesLabel(count: Int): String = trn(count, "+{n} more pictures", "+{n} more pictures", "n" to localeCount(count))

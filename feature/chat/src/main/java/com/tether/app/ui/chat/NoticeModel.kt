@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNum
@@ -245,6 +246,34 @@ internal fun sessionNoticeProviderLabel(provider: String?): String = when (provi
 internal fun turnNoticeProviderLabel(provider: String?, richCodex: Boolean): String? =
     noticeProviderLabel(provider, richCodex) ?: if (provider == "opencode") "opencode" else null
 
+/** The plural rule's number for a JS count: only an exact 1 is singular. */
+private fun pluralCount(value: Double): Int = if (value == 1.0) 1 else value.toInt().let { if (it == 1) 2 else it }
+
+internal fun externalAdvancementText(turns: Double): String = trn(
+    pluralCount(turns),
+    "{n} turn advanced outside Tether (resumed in a terminal or another editor) — the latest turn above reflects that external activity.",
+    "{n} turns advanced outside Tether (resumed in a terminal or another editor) — the latest turns above reflect that external activity.",
+    "n" to jsCount(turns),
+)
+
+/** One whole sentence per cause; the task count is said only above one. */
+internal fun backgroundLossText(kind: String, reason: String?, outstanding: Double): String {
+    val n = pluralCount(outstanding)
+    val count = jsCount(outstanding)
+    val many = outstanding > 1
+    return when {
+        kind == "background_interrupted" ->
+            if (many) trn(n, "A background task was interrupted by a restart and won’t report back ({n} task) — re-run it if you still need the result.", "A background task was interrupted by a restart and won’t report back ({n} tasks) — re-run it if you still need the result.", "n" to count)
+            else tr("A background task was interrupted by a restart and won’t report back — re-run it if you still need the result.")
+        reason == "engine_died" ->
+            if (many) trn(n, "A background task was dropped because the agent process terminated unexpectedly and won’t report back ({n} task) — re-run it if you still need the result.", "A background task was dropped because the agent process terminated unexpectedly and won’t report back ({n} tasks) — re-run it if you still need the result.", "n" to count)
+            else tr("A background task was dropped because the agent process terminated unexpectedly and won’t report back — re-run it if you still need the result.")
+        else ->
+            if (many) trn(n, "A background task was dropped when its idle session was recycled and won’t report back ({n} task) — re-run it if you still need the result.", "A background task was dropped when its idle session was recycled and won’t report back ({n} tasks) — re-run it if you still need the result.", "n" to count)
+            else tr("A background task was dropped when its idle session was recycled and won’t report back — re-run it if you still need the result.")
+    }
+}
+
 /**
  * chat-view.tsx:3555-3604: the session notices at the transcript foot, in their order. A
  * `turn_interrupted` notice is not here (it reads at its turn's outcome row).
@@ -255,27 +284,18 @@ internal fun sessionNotices(tree: JsObj?): List<SessionNoticeView> =
         when (val kind = o["kind"].str()) {
             "external_advancement" -> {
                 val turns = o["count"].num() ?: 0.0
-                val count = jsCount(turns)
-                val plural = if (turns == 1.0) "turn" else "turns"
-                val verb = if (turns == 1.0) "reflects" else "reflect"
                 SessionNoticeView(
                     kind,
-                    "$count $plural advanced outside Tether (resumed in a terminal or another editor) — the latest $plural above $verb that external activity.",
+                    externalAdvancementText(turns),
                     dismissKeyOf(o["dismissKey"]),
                     tr("Dismiss external-advancement notice"),
                 )
             }
             "background_interrupted", "background_abandoned" -> {
                 val outstanding = o["outstanding"].num() ?: 0.0
-                val plural = if (outstanding > 1) " (${jsCount(outstanding)} tasks)" else ""
-                val reason = when {
-                    kind == "background_interrupted" -> tr("was interrupted by a restart")
-                    o["reason"].str() == "engine_died" -> tr("was dropped because the agent process terminated unexpectedly")
-                    else -> tr("was dropped when its idle session was recycled")
-                }
                 SessionNoticeView(
                     kind,
-                    "A background task $reason and won’t report back$plural — re-run it if you still need the result.",
+                    backgroundLossText(kind, o["reason"].str(), outstanding),
                     dismissKeyOf(o["dismissKey"]),
                     tr("Dismiss background-loss notice"),
                 )
@@ -337,13 +357,25 @@ internal fun interruptedNoticeCopy(notice: InterruptNoticeView?, zone: ZoneId = 
     } ?: ""
     // tth-5i8m (D7 1, a2): a requested engine restart replaces only the "by ..." phrase ("by Stop" -> "by an engine restart").
     val by = if (restart) RESTART_TURN_BY else INTERRUPTED_BY_COPY[notice.by] ?: ""
-    val head = listOf("Interrupted", if (time.isNotEmpty()) "at $time" else "", by).filter { it.isNotEmpty() }.joinToString(" ")
+    val head = when {
+        time.isNotEmpty() && by.isNotEmpty() -> tr("Interrupted at {time} {by}", "time" to time, "by" to by)
+        time.isNotEmpty() -> tr("Interrupted at {time}", "time" to time)
+        by.isNotEmpty() -> tr("Interrupted {by}", "by" to by)
+        else -> tr("Interrupted")
+    }
     val parts = mutableListOf(head)
-    fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
-    if (notice.stoppedTools > 0) parts.add("${plural(notice.stoppedTools, "tool", "tools")} stopped")
-    if (notice.stoppedBackground > 0) parts.add("${plural(notice.stoppedBackground, "background task", "background tasks")} killed")
-    if (notice.unstoppedBackground > 0) parts.add("${plural(notice.unstoppedBackground, "background task", "background tasks")} could not be stopped")
+    if (notice.stoppedTools > 0) parts.add(toolsStoppedText(notice.stoppedTools))
+    if (notice.stoppedBackground > 0) parts.add(backgroundKilledText(notice.stoppedBackground))
+    if (notice.unstoppedBackground > 0) parts.add(backgroundUnstoppedText(notice.unstoppedBackground))
     return parts.joinToString(" · ")
+}
+
+internal fun toolsStoppedText(count: Int): String = trn(count, "{n} tool stopped", "{n} tools stopped")
+
+internal fun backgroundKilledText(count: Int): String = trn(count, "{n} background task killed", "{n} background tasks killed")
+
+internal fun backgroundUnstoppedText(count: Int): String =
+    trn(count, "{n} background task could not be stopped", "{n} background tasks could not be stopped")
 }
 
 /** tth-5i8m (D7 1, lib/restart-engine-ui.ts): the requested-restart words; the cause is `turn.errorCause` / `turn_end.cause`. */
@@ -357,9 +389,10 @@ internal const val TETHER_RESTART_TURN_CAUSE = "tether_restart"
 internal const val RESTART_RESUME_NOTICE_ONLY = "notice"
 internal const val RESTART_RESUME_KEY_PREFIX = "restart-resume:"
 /** The outcome row when the one automated message follows. */
-internal const val RESTART_OUTCOME_MESSAGE_COPY = "Outcome unknown — a Tether restart ended the turn before it finished (it may have partially applied)"
+internal val RESTART_OUTCOME_MESSAGE_COPY: String get() = tr("Outcome unknown — a Tether restart ended the turn before it finished (it may have partially applied)")
 /** The outcome row when nothing follows (the notice only). */
-internal const val RESTART_OUTCOME_NOTICE_COPY = "$RESTART_OUTCOME_MESSAGE_COPY. Send a message to continue."
+internal val RESTART_OUTCOME_NOTICE_COPY: String get() =
+    tr("Outcome unknown — a Tether restart ended the turn before it finished (it may have partially applied). Send a message to continue.")
 
 /** chat-view.tsx OUTCOME_COPY. */
 internal val OUTCOME_COPY by perLanguage {
@@ -417,8 +450,11 @@ private val API_RETRY_COPY by perLanguage {
 /** chat-view.tsx:3459-3460: "<why> — retrying (attempt N[ of M])". */
 internal fun apiRetryText(error: String?, attempt: Int, maxRetries: Int?): String {
     val why = API_RETRY_COPY[error ?: ""] ?: tr("the provider call failed")
-    val of = if (maxRetries != null && maxRetries != 0) " of $maxRetries" else ""
-    return "$why — retrying (attempt $attempt$of)"
+    return if (maxRetries != null && maxRetries != 0) {
+        tr("{why} — retrying (attempt {attempt} of {max})", "why" to why, "attempt" to attempt, "max" to maxRetries)
+    } else {
+        tr("{why} — retrying (attempt {attempt})", "why" to why, "attempt" to attempt)
+    }
 }
 
 /**

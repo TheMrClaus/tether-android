@@ -50,6 +50,7 @@ import com.tether.app.client.PendingSendRow
 import com.tether.app.client.SendStatus
 import com.tether.app.protocol.helpers.AttachmentDraft
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
@@ -100,12 +101,12 @@ class SendBubbles(
  */
 fun attachmentSummary(attachmentCount: Int, imageCount: Int, bytes: Double): String {
     if (attachmentCount == 0) return ""
-    val noun = if (imageCount == attachmentCount) {
-        if (attachmentCount == 1) "image" else "images"
+    val size = AttachmentDraft.humanSize(bytes)
+    return if (imageCount == attachmentCount) {
+        trn(attachmentCount, "{n} image · {size}", "{n} images · {size}", "size" to size)
     } else {
-        if (attachmentCount == 1) "file" else "files"
+        trn(attachmentCount, "{n} file · {size}", "{n} files · {size}", "size" to size)
     }
-    return "$attachmentCount $noun · ${AttachmentDraft.humanSize(bytes)}"
 }
 
 /**
@@ -207,9 +208,11 @@ fun sendRowLabel(rows: List<PendingSendRow>): String? {
         // §4.1d A.2: ANY waiting record the device does not keep turns the whole line to the not-kept words.
         if (rows.any { it.status == SendStatus.Waiting && !it.keptOnDevice }) STRIP_WAITING_NOT_KEPT_LABEL else STRIP_WAITING_LABEL
     } else {
-        "Sending $sending message${if (sending > 1) "s" else ""}…"
+        sendingLabel(sending)
     }
 }
+
+internal fun sendingLabel(count: Int): String = trn(count, "Sending {n} message…", "Sending {n} messages…")
 
 const val PENDING_SEND_TAG = "pending-send"
 const val FAILED_SEND_TAG = "failed-send"

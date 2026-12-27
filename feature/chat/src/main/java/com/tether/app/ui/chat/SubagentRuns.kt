@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.animateScrollBy
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.icons.ProviderTile
 import kotlinx.coroutines.flow.first
 import com.tether.app.protocol.helpers.Elapsed
@@ -202,7 +203,7 @@ fun SubagentTabs(
                 selected = selected,
                 isError = false,
                 nested = false,
-                description = if (runningCount > 0 && !selected) "Session · $runningCount sub-agent${if (runningCount == 1) "" else "s"} running" else "Session",
+                description = if (runningCount > 0 && !selected) sessionRunningLabel(runningCount) else tr("Session"),
                 onClick = { onSelect(null) },
                 tag = "subrun-tab-session",
             ) { ink, meta ->
@@ -389,7 +390,7 @@ fun SubagentRoster(
                     .fillMaxWidth()
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "Subagents, ${summary.total}" + if (summaryText.isNotEmpty()) ", $summaryText" else ""
+                        contentDescription = tr("Subagents, {total}", "total" to summary.total) + if (summaryText.isNotEmpty()) ", $summaryText" else ""
                         stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
                     }
                     .then(if (expanded) Modifier.bottomRule(line) else Modifier)
@@ -817,8 +818,7 @@ private fun ThreadNote(run: SubagentRun) {
     ) {
         Text(
             proseText(
-                "${run.provider?.takeIf { it.isNotEmpty() } ?: "The harness"} ran this sub-agent in its own thread. Only its lifecycle " +
-                    "is reported to this session — its steps and token usage stay on that thread.",
+                ownThreadNote(run.provider),
             ),
             style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)),
             color = t.muted,
@@ -1075,3 +1075,10 @@ private fun BrowserChip(open: Boolean, onToggle: () -> Unit) {
         Text(tr("Browser"), color = ink, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), modifier = Modifier.clearAndSetSemantics { })
     }
 }
+
+internal fun sessionRunningLabel(count: Int): String = trn(count, "Session · {n} sub-agent running", "Session · {n} sub-agents running")
+
+internal fun ownThreadNote(provider: String?): String =
+    provider?.takeIf { it.isNotEmpty() }?.let {
+        tr("{provider} ran this sub-agent in its own thread. Only its lifecycle is reported to this session — its steps and token usage stay on that thread.", "provider" to it)
+    } ?: tr("The harness ran this sub-agent in its own thread. Only its lifecycle is reported to this session — its steps and token usage stay on that thread.")

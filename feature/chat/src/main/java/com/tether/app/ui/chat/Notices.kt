@@ -88,7 +88,8 @@ internal fun SessionErrorRow(text: String, ts: Double? = null, zone: java.time.Z
             .padding(horizontal = 8.dp, vertical = 4.dp)
             // T6.7 r2: said as what it is (the web's row has only the glyph; no caption is added).
             .clearAndSetSemantics {
-                contentDescription = "Session error: $text" + (if (stamp.isEmpty()) "" else " at $stamp")
+                contentDescription = if (stamp.isEmpty()) tr("Session error: {text}", "text" to text)
+                else tr("Session error: {text} at {stamp}", "text" to text, "stamp" to stamp)
                 testTag = SESSION_ERROR_TAG
             },
         verticalAlignment = Alignment.CenterVertically,

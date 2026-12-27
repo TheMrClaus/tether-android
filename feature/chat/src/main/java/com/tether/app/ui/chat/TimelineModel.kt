@@ -158,7 +158,9 @@ internal object TimelineModel {
     /** conversation-timeline.tsx:375: the mark's accessible name. */
     fun markLabel(point: TimelinePoint, zone: ZoneId): String {
         val time = timeLabel(point.ts, zone)
-        return "Jump to your message${if (time.isNotEmpty()) " at $time" else ""}: ${point.prompt.ifEmpty { "attachment" }}"
+        val prompt = point.prompt.ifEmpty { tr("attachment") }
+        return if (time.isNotEmpty()) tr("Jump to your message at {time}: {prompt}", "time" to time, "prompt" to prompt)
+        else tr("Jump to your message: {prompt}", "prompt" to prompt)
     }
 
     /** The bubble's readout: when it was sent ("—" unknown), and "n / N". */

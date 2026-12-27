@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.fold.truthy
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsCodec
@@ -417,7 +418,7 @@ private fun spawnedRunEntry(run: JsObj, turnId: String, index: Int): SubagentRun
         toolId = str(run["toolId"]) ?: runId,
         turnId = turnId,
         index = index,
-        title = str(run["title"]) ?: promptTitle(run["prompt"]) ?: "Spawned ${provider ?: "agent"} $index",
+        title = str(run["title"]) ?: promptTitle(run["prompt"]) ?: spawnedTitle(provider, index),
         agentType = null,
         prompt = str(run["prompt"]),
         requestedModel = str(run["model"]),
@@ -693,7 +694,8 @@ internal fun harnessLabel(run: SubagentRun): String? {
 fun usageGapReason(run: SubagentRun): String = when {
     run.spawned != null -> tr("A spawned {provider} child records its token usage in its own native session", "provider" to (run.provider?.takeIf { it.isNotEmpty() } ?: "CLI"))
     run.source == RunSource.THREAD ->
-        "${run.provider?.takeIf { it.isNotEmpty() } ?: "The harness"} reports this sub-agent's token usage on its own thread, which is not streamed to this session"
+        run.provider?.takeIf { it.isNotEmpty() }?.let { tr("{provider} reports this sub-agent's token usage on its own thread, which is not streamed to this session", "provider" to it) }
+            ?: tr("The harness reports this sub-agent's token usage on its own thread, which is not streamed to this session")
     run.depth > 1 -> tr("A nested sub-agent's token usage is not reported separately from the run that spawned it")
     else -> tr("Sub-agent token counts are not captured for resumed sessions")
 }
@@ -718,15 +720,18 @@ internal fun runTabMeta(run: SubagentRun): String = when {
     else -> stepsLabel(run.steps)
 }
 
-internal fun stepsLabel(steps: Int): String = "$steps step${if (steps == 1) "" else "s"}"
+internal fun stepsLabel(steps: Int): String = trn(steps, "{n} step", "{n} steps")
 
 /** The roster head's summary: "2 running · 1 stopped · 1 failed · 12K tok" (only the parts that apply; subagent-runs.tsx:303-309). */
 internal fun rosterSummaryText(summary: SubagentRosterSummary, compact: (Double) -> String): String = buildString {
-    if (summary.running > 0) append("${summary.running} running")
+    if (summary.running > 0) append(trn(summary.running, "{n} running", "{n} running"))
     if (summary.running > 0 && (summary.stopped > 0 || summary.errored > 0 || summary.tokens != null)) append(" · ")
-    if (summary.stopped > 0) append("${summary.stopped} stopped")
+    if (summary.stopped > 0) append(trn(summary.stopped, "{n} stopped", "{n} stopped"))
     if (summary.stopped > 0 && (summary.errored > 0 || summary.tokens != null)) append(" · ")
-    if (summary.errored > 0) append("${summary.errored} failed")
+    if (summary.errored > 0) append(trn(summary.errored, "{n} failed", "{n} failed"))
     if (summary.errored > 0 && summary.tokens != null) append(" · ")
     summary.tokens?.let { append("${compact(it)} tok") }
 }
+
+internal fun spawnedTitle(provider: String?, index: Int): String =
+    if (provider == null) tr("Spawned agent {index}", "index" to index) else tr("Spawned {provider} {index}", "provider" to provider, "index" to index)

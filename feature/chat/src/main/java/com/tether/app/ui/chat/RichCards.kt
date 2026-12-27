@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.widthMaxContent
 import com.tether.app.ui.components.CssBorder
@@ -360,7 +361,7 @@ private fun CodexCollaborationCard(block: JsObj, nested: Boolean) {
         }
         view.prompt?.let { RichCopy(it) }
         if (view.receivers.isNotEmpty()) {
-            RichCopy("${view.receivers.size} recipient thread${if (view.receivers.size == 1) "" else "s"}")
+            RichCopy(recipientThreadsLabel(view.receivers.size))
         }
         if (view.agents.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = tr("Agent states") }) {
@@ -377,7 +378,7 @@ private fun CodexCollaborationCard(block: JsObj, nested: Boolean) {
                 if (view.agentsTotal > view.agents.size) {
                     val more = view.agentsTotal - view.agents.size
                     Text(
-                        "+${localeCount(more)} more agent${if (more == 1) "" else "s"}",
+                        moreAgentsLabel(more),
                         style = TextStyle(fontFamily = type.mono, fontSize = rem(0.68f)),
                         color = t.faint,
                         modifier = Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs).testTag("agents-more"),
@@ -530,7 +531,7 @@ internal fun CodexUnifiedDiff(unifiedDiff: String, label: String = "Turn changes
     if (fileCount == 0) return
     val open = rememberDetailsOpen(true)
     RichCard(false, label) {
-        RichHead(label, "${localeCount(fileCount)} file${if (fileCount == 1) "" else "s"}", false, Modifier
+        RichHead(label, diffFilesLabel(fileCount), false, Modifier
             .clickable(role = Role.Button) { open.toggle() }
             .semantics { stateDescription = if (open.value) tr("Expanded") else tr("Collapsed") }) {
             HeadIcon(TetherIcons.FileDiff, t.muted, 15.dp)
@@ -654,3 +655,9 @@ internal val RichDetailsGap: Dp @Composable get() = LocalTetherTokens.current.cs
 
 /** T6.7 r2: a Codex diff row's +/- marker (never selected). */
 internal const val DIFF_MARKER_TAG = "codex-diff-marker"
+
+internal fun recipientThreadsLabel(count: Int): String = trn(count, "{n} recipient thread", "{n} recipient threads")
+
+internal fun moreAgentsLabel(count: Int): String = trn(count, "+{n} more agent", "+{n} more agents", "n" to localeCount(count))
+
+internal fun diffFilesLabel(count: Int): String = trn(count, "{n} file", "{n} files", "n" to localeCount(count))

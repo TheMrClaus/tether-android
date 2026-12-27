@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import com.tether.app.protocol.helpers.Elapsed
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.Vocab
@@ -62,7 +63,7 @@ internal data class StepRowView(
     /** The tool name as the engine reported it (the sheet's meta line). */
     val name: String,
 ) {
-    val denied: Boolean get() = stateWord == "denied"
+    val denied: Boolean get() = stateGlyph == StepStateGlyph.Ban
 
     /** step-row.tsx:55: the state word and the elapsed time. */
     val words: String get() = if (elapsed.isNotEmpty()) "$stateWord · $elapsed" else stateWord
@@ -180,7 +181,9 @@ private fun writeMeta(content: JsValue?): String {
     return "+" + if (text.isEmpty()) 0 else text.removeSuffix("\n").split("\n").size
 }
 
-private fun plural(count: Int, one: String, many: String) = "$count ${if (count == 1) one else many}"
+internal fun agentsLabel(count: Int): String = trn(count, "{n} agent", "{n} agents")
+
+internal fun changedFilesLabel(count: Int): String = trn(count, "{n} file", "{n} files")
 
 /** step-row-model.ts:190-196 `subagentSteps`: the thread's entries; a thinking entry counts only when shown and non-empty. */
 private fun subagentSteps(block: JsObj, showThinking: Boolean): Int {
@@ -262,7 +265,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
         "Agent", "Task" -> {
             val arg = lineArg(str(input["description"]).ifEmpty { str(input["prompt"]) }, prose = true)
             val steps = subagentSteps(block, ctx.showThinking)
-            return mk(StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), arg, if (steps > 0) plural(steps, "step", "steps") else "")
+            return mk(StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), arg, if (steps > 0) stepsLabel(steps) else "")
         }
     }
 
@@ -272,7 +275,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
         val steps = subagentSteps(block, ctx.showThinking)
         return mk(
             StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), lineArg(view.description ?: view.prompt ?: "", prose = true),
-            if (steps > 0) plural(steps, "step", "steps") else view.subagentType ?: "",
+            if (steps > 0) stepsLabel(steps) else view.subagentType ?: "",
         )
     }
     if (name.startsWith("mcp__")) {
@@ -287,7 +290,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
             val view = fileChangeView(block)
             val parts = ArrayList<String>()
             unifiedStat(view.changes.map { it.diff }).takeIf { it.isNotEmpty() }?.let { parts += it }
-            if (view.changes.size > 1) parts += "${view.changes.size} files"
+            if (view.changes.size > 1) parts += changedFilesLabel(view.changes.size)
             return mk(StepKind.Edit, StepGlyph.FilePen, tr("Changed"), tr("Changing"), pathArg(view.changes.firstOrNull()?.path ?: "", cwd), parts.joinToString(" \u00b7 "))
         }
         if (name.startsWith("mcp:")) {
@@ -300,7 +303,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
             val count = view.receivers.size.takeIf { it > 0 } ?: view.agentsTotal
             val arg = when {
                 !view.prompt.isNullOrEmpty() -> lineArg(view.prompt, prose = true)
-                count > 0 -> Arg(plural(count, "agent", "agents"), prose = true)
+                count > 0 -> Arg(agentsLabel(count), prose = true)
                 else -> Arg("")
             }
             return mk(
@@ -339,7 +342,7 @@ private fun antigravityRow(block: JsObj, name: String, input: JsObj, ctx: StepRo
         "invoke_subagent" -> {
             if (input["Prompt"] !is JsStr && input["Role"] !is JsStr) return null
             val steps = subagentSteps(block, ctx.showThinking)
-            mk(StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), lineArg(str(input["Prompt"]), prose = true), if (steps > 0) plural(steps, "step", "steps") else str(input["Role"]).trim())
+            mk(StepKind.Subagent, StepGlyph.Bot, tr("Delegated"), tr("Delegating"), lineArg(str(input["Prompt"]), prose = true), if (steps > 0) stepsLabel(steps) else str(input["Role"]).trim())
         }
         else -> null
     }
@@ -364,11 +367,11 @@ internal fun stepRowView(block: JsObj, ctx: StepRowContext = StepRowContext()): 
         kind = c.kind, glyph = c.glyph, verb = if (running) c.running else c.done,
         head = arg.head, tail = arg.tail, prose = arg.prose, meta = c.meta,
         state = state,
-        stateWord = if (denied) "denied" else when (state) {
-            ToolState.Running -> "running"
-            ToolState.Interrupted -> "interrupted"
-            ToolState.Error -> "error"
-            ToolState.Done -> "done"
+        stateWord = if (denied) tr("denied") else when (state) {
+            ToolState.Running -> tr("running")
+            ToolState.Interrupted -> tr("interrupted")
+            ToolState.Error -> tr("error")
+            ToolState.Done -> tr("done")
         },
         stateGlyph = when {
             running -> StepStateGlyph.Loader
@@ -391,7 +394,7 @@ internal fun thinkingStepView(block: TurnBlock, ctx: StepRowContext = StepRowCon
         kind = StepKind.Thinking, glyph = StepGlyph.Brain, verb = if (running) tr("Thinking") else tr("Thought"),
         head = arg.head, tail = arg.tail, prose = true, meta = "",
         state = if (running) ToolState.Running else ToolState.Done,
-        stateWord = if (running) "running" else "done",
+        stateWord = if (running) tr("running") else tr("done"),
         stateGlyph = if (running) StepStateGlyph.Loader else StepStateGlyph.Check,
         elapsed = "", title = arg.title, name = "thinking",
     )

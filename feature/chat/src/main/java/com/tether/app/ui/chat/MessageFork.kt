@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.ForkActions
 import com.tether.app.client.LabelText
 import com.tether.app.client.ForkState
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
@@ -179,7 +180,7 @@ internal val LocalForkLineage = staticCompositionLocalOf<ForkLineage?> { null }
 /** forkTimeLabel (fork-actions.ts): "Dec 7, 13:59" in local time. */
 internal fun forkTimeLabel(at: Long, zone: ZoneId = ZoneId.systemDefault()): String {
     val date = Instant.ofEpochMilli(at).atZone(zone)
-    val month = date.month.getDisplayName(DateTextStyle.SHORT, Locale.US)
+    val month = date.month.getDisplayName(DateTextStyle.SHORT, I18n.locale(Locale.US))
     return "%s %d, %02d:%02d".format(Locale.US, month, date.dayOfMonth, date.hour, date.minute)
 }
 
@@ -274,7 +275,7 @@ internal fun ForkDivider(modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(TetherIcons.GitFork, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp))
             Text(
-                FORK_DIVIDER_LABEL.uppercase(Locale.US),
+                FORK_DIVIDER_LABEL.uppercase(I18n.locale(Locale.US)),
                 color = t.muted,
                 style = type.body.copy(fontSize = 11.sp, fontWeight = FontWeight(650), letterSpacing = 0.06.em),
                 modifier = Modifier.clearAndSetSemantics { },
