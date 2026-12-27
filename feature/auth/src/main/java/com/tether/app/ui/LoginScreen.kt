@@ -1214,7 +1214,7 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (ui.probing) Text(tr("Connecting to your workspace…"), color = t.muted, style = loginText(13f))
             StudioField(tr("Server")) { ServerUrlField(ui, Modifier.fillMaxWidth(), input = input) }
-            ModeSwitch(ui, passwordLabel = tr("Password"), pairingLabel = tr("Pairing code"))
+            ModeSwitch(ui, passwordLabel = tr("Password"), pairingLabel = tr("Pairing code", ctx = "tab"))
             when (ui.mode) {
                 AuthMode.Password -> if (ui.passwordEnabled) {
                     StudioPasskey(ui)

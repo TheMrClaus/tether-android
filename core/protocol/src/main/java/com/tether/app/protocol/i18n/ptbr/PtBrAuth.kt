@@ -38,6 +38,7 @@ internal fun PtTable.ptBrAuth() {
     text("Pair this device with a code from your browser to stay signed in.", "Pareie este dispositivo com um código do navegador para continuar conectado.")
     text("Pair this device with a code instead.", "Em vez disso, pareie este dispositivo com um código.")
     text("Pairing code", "Código de pareamento")
+    text("Pairing code", "Código", ctx = "tab")
     text("Pairing code — or press Enter alone to use a passkey", "Código de pareamento — ou pressione só Enter para usar uma chave de acesso")
     text("Pairing this device…", "Pareando este dispositivo…")
     text("Pairing…", "Pareando…")
