@@ -6,3 +6,5 @@ feature/scheduled
 core/reducer
 feature/shell
 feature/sidebar
+feature/auth
+feature/setup
