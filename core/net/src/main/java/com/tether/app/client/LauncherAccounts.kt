@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
+
 /**
  * W10d-A P1: the New Session launcher's account model, pure (no Compose, no clock: `nowMs` is injected).
  * Ports tether `lib/launcher-accounts.ts` (group, join, tones, stale, showAccountCards) and
@@ -117,7 +119,7 @@ object LauncherAccounts {
         val selectable = entry.status != "unavailable"
         val tokenExpired = row?.tokenExpired == true
         val isDefault = entry.profileId == null
-        val label = if (isDefault) "Default" else (entry.label ?: entry.key)
+        val label = if (isDefault) tr("Default") else (entry.label ?: entry.key)
         val staticTag = staticTagOf(selectable, tone, tokenExpired)
         return LauncherAccount(
             key = entry.key, provider = entry.provider, label = label, tag = staticTag?.text, selectable = selectable,
@@ -180,10 +182,10 @@ object LauncherAccounts {
     /** launcher-parts-model.ts `agoText` :66-73. */
     fun agoText(nowMs: Long, atMs: Long): String {
         val minutes = maxOf(0L, (nowMs - atMs) / 60_000L)
-        if (minutes < 60) return if (minutes == 1L) "1 minute ago" else "$minutes minutes ago"
+        if (minutes < 60) return if (minutes == 1L) tr("1 minute ago") else tr("{minutes} minutes ago", "minutes" to minutes)
         val hours = minutes / 60
-        if (hours < 48) return if (hours == 1L) "1 hour ago" else "$hours hours ago"
-        return "${hours / 24} days ago"
+        if (hours < 48) return if (hours == 1L) tr("1 hour ago") else tr("{hours} hours ago", "hours" to hours)
+        return tr("{hours} days ago", "hours" to (hours / 24))
     }
 
     /**
@@ -191,11 +193,11 @@ object LauncherAccounts {
      * The window word always stays (never a bare dash).
      */
     fun readoutText(kind: WindowKind, bar: UsageBarUi?, stale: Boolean, nowMs: Long, usageAtMs: Long?): ReadoutText {
-        val short = if (kind == WindowKind.FiveHour) "5h" else "Weekly"
-        val long = if (kind == WindowKind.FiveHour) "5-hour window" else "Weekly window"
-        val ago = if (stale && usageAtMs != null) ", reading from ${agoText(nowMs, usageAtMs)}" else ""
+        val short = if (kind == WindowKind.FiveHour) "5h" else tr("Weekly")
+        val long = if (kind == WindowKind.FiveHour) tr("5-hour window") else tr("Weekly window")
+        val ago = if (stale && usageAtMs != null) tr(", reading from {agoText}", "agoText" to agoText(nowMs, usageAtMs)) else ""
         if (bar == null) return ReadoutText(short, "—", "$long not reported$ago")
-        val toneWord = when (bar.tone) { UsageTone.Normal -> ""; UsageTone.Warn -> ", near limit"; UsageTone.Critical -> ", almost out" }
+        val toneWord = when (bar.tone) { UsageTone.Normal -> ""; UsageTone.Warn -> tr(", near limit"); UsageTone.Critical -> tr(", almost out") }
         return ReadoutText(short, "${bar.percent}%", "$long ${bar.percent} percent used$toneWord$ago")
     }
 
@@ -208,10 +210,10 @@ object LauncherAccounts {
     data class AccountTag(val kind: TagKind, val text: String)
 
     private fun staticTagOf(selectable: Boolean, tone: UsageTone?, tokenExpired: Boolean): AccountTag? = when {
-        !selectable -> AccountTag(TagKind.Unavailable, "Unavailable")
-        tone == UsageTone.Critical -> AccountTag(TagKind.Almost, "Almost out")
-        tone == UsageTone.Warn -> AccountTag(TagKind.Near, "Near limit")
-        tokenExpired -> AccountTag(TagKind.Expired, "Sign-in expired")
+        !selectable -> AccountTag(TagKind.Unavailable, tr("Unavailable"))
+        tone == UsageTone.Critical -> AccountTag(TagKind.Almost, tr("Almost out"))
+        tone == UsageTone.Warn -> AccountTag(TagKind.Near, tr("Near limit"))
+        tokenExpired -> AccountTag(TagKind.Expired, tr("Sign-in expired"))
         else -> null
     }
 
@@ -221,7 +223,7 @@ object LauncherAccounts {
      */
     fun accountTag(account: LauncherAccount, selected: Boolean): AccountTag? =
         staticTagOf(account.selectable, account.tone, account.tokenExpired)
-            ?: if (selected) AccountTag(TagKind.Selected, "Selected") else null
+            ?: if (selected) AccountTag(TagKind.Selected, tr("Selected")) else null
 
     /** launcher-parts-model.ts `showIdentity` :57-59: the identity line is dropped when it only repeats the label. */
     fun showIdentity(account: LauncherAccount): Boolean =
@@ -231,9 +233,9 @@ object LauncherAccounts {
 
     /** launcher-parts-model.ts `usageCaption` :93-95 (spec §4 block caption). */
     fun usageCaption(status: UsageStatus): String = when (status) {
-        UsageStatus.Loading -> "Reading usage…"
-        UsageStatus.Error -> "Usage not available"
-        UsageStatus.Ready -> "Used · 5h / Weekly"
+        UsageStatus.Loading -> tr("Reading usage…")
+        UsageStatus.Error -> tr("Usage not available")
+        UsageStatus.Ready -> tr("Used · 5h / Weekly")
     }
 }
 
