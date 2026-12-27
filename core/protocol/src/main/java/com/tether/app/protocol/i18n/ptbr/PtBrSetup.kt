@@ -108,7 +108,7 @@ internal fun PtTable.ptBrSetup() {
     text("native", "nativo", ctx = "runtime")
     text("none", "nenhum")
     text("operator", "operador")
-    text("set by environment", "definido pelo ambiente")
+    text("set by environment", "vem do ambiente")
     text("v{version} · bundled", "v{version} · embutido")
     text("v{version} · detected", "v{version} · detectado")
     text("{runtime} · manual restart", "{runtime} · reinício manual")

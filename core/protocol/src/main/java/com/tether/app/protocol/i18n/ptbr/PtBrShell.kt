@@ -119,7 +119,7 @@ private fun PtTable.ptBrShell1() {
     text("Context, account limits and token use are measured here once it does — nothing is estimated before then.", "A partir daí, o contexto, os limites da conta e o uso de tokens são medidos aqui — nada é estimado antes disso.")
     text("Copied Tether id", "ID do Tether copiado")
     text("Copied resume command", "Comando de retomada copiado")
-    text("Copied working directory", "Diretório de trabalho copiado")
+    text("Copied working directory", "Pasta de trabalho copiada")
     text("Copies:\n{exact}\n\nEnd this session first — two live turns would share one transcript and working directory.", "Copia:\n{exact}\n\nEncerre esta sessão antes — dois turnos ao vivo dividiriam a mesma transcrição e a mesma pasta de trabalho.")
     text("Copy Tether id", "Copiar ID do Tether")
     text("Copy crash record", "Copiar registro de crash")

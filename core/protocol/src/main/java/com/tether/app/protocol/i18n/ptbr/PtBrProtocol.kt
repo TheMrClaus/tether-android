@@ -95,7 +95,7 @@ internal fun PtTable.ptBrProtocol() {
     text("The day the token was made is not a real date.", "A data de geração do token não é uma data real.")
     text("The day the token was made must be a date like 2026-12-26.", "A data de geração do token deve estar no formato 2026-12-26.")
     text("The one-year token could not be removed. Details are in the server log.", "Não foi possível remover o token de um ano. Os detalhes estão no log do servidor.")
-    text("The setting could not be saved to the state directory. Nothing was changed.", "Não foi possível salvar a configuração no diretório de estado. Nada foi alterado.")
+    text("The setting could not be saved to the state directory. Nothing was changed.", "Não foi possível salvar a configuração na pasta de estado. Nada foi alterado.")
     text("The token could not be saved. Details are in the server log.", "Não foi possível salvar o token. Os detalhes estão no log do servidor.")
     text("The token setup id is not valid.", "O id da configuração de token não é válido.")
     text("The token setup timed out. Start again. You can run claude setup-token in a terminal and paste the token here instead.", "O tempo para configurar o token acabou. Comece de novo. Você pode executar claude setup-token em um terminal e colar o token aqui.")

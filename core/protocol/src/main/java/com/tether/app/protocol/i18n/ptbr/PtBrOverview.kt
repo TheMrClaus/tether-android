@@ -133,7 +133,7 @@ internal fun PtTable.ptBrOverview() {
     plural("1 hour {n} minute", "1 hour {n} minutes", "1 hora e {n} minuto", "1 hora e {n} minutos", ptZero = "1 hora e {n} minutos")
     plural("Needs your attention: {n} request", "Needs your attention: {n} requests", "Precisa da sua atenção: {n} pedido", "Precisa da sua atenção: {n} pedidos", ptZero = "Precisa da sua atenção: nenhum pedido")
     plural("{hours} hours {n} minute", "{hours} hours {n} minutes", "{hours} horas e {n} minuto", "{hours} horas e {n} minutos", ptZero = "{hours} horas e {n} minutos")
-    plural("{n} active workspace", "{n} active workspaces", "{n} espaço de trabalho ativo", "{n} espaços de trabalho ativos", ptZero = "nenhum espaço de trabalho ativo")
+    plural("{n} active workspace", "{n} active workspaces", "{n} espaço ativo", "{n} espaços ativos", ptZero = "nenhum espaço ativo")
     plural("{n} agent run in progress", "{n} agent runs in progress", "{n} execução de agente em andamento", "{n} execuções de agente em andamento", ptZero = "nenhuma execução de agente em andamento")
     plural("{n} day", "{n} days", "{n} dia", "{n} dias", ptZero = "0 dias")
     plural("{n} hour", "{n} hours", "{n} hora", "{n} horas", ptZero = "0 horas")
@@ -144,6 +144,6 @@ internal fun PtTable.ptBrOverview() {
     plural("{n} request waiting outside these filters — show all", "{n} requests waiting outside these filters — show all", "{n} pedido aguardando fora destes filtros — mostrar tudo", "{n} pedidos aguardando fora destes filtros — mostrar tudo", ptZero = "Nenhum pedido aguardando fora destes filtros — mostrar tudo")
     plural("{n} session is ready.", "{n} sessions are ready.", "{n} sessão está pronta.", "{n} sessões estão prontas.", ptZero = "Nenhuma sessão está pronta.")
     plural("{n} waiting for you", "{n} waiting for you", "{n} aguardando você", "{n} aguardando você", ptZero = "0 aguardando você")
-    plural("{n} waiting session is in the banner above, ready to review.", "{n} waiting sessions are in the banner above, ready to review.", "{n} sessão aguardando está no aviso acima, pronta para você ver.", "{n} sessões aguardando estão no aviso acima, prontas para você ver.", ptZero = "Nenhuma sessão aguardando no aviso acima.")
+    plural("{n} waiting session is in the banner above, ready to review.", "{n} waiting sessions are in the banner above, ready to review.", "{n} sessão aguarda você no aviso acima.", "{n} sessões aguardam você no aviso acima.", ptZero = "Nenhuma sessão aguarda você no aviso acima.")
     plural("{title}, {n} request", "{title}, {n} requests", "{title}, {n} pedido", "{title}, {n} pedidos", ptZero = "{title}, nenhum pedido")
 }
