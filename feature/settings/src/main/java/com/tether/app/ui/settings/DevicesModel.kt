@@ -27,6 +27,7 @@ import com.tether.app.client.PasskeysView
 import com.tether.app.client.SecurityResult
 import com.tether.app.client.SecuritySession
 import com.tether.app.client.SessionMethod
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -46,151 +47,151 @@ import kotlinx.coroutines.launch
 /** The web's words (paired-devices.tsx, sign-in-security.tsx, the two hooks) and the app's own where the web has none. */
 object DevicesCopy {
     // Blocked addresses (sign-in-security.tsx:366-424, use-sign-in-security.ts:285-333).
-    const val BLOCKED_TITLE = "Blocked addresses"
-    const val BLOCKED_CAPTION = "Addresses that used up their sign-in attempts get no sign-in until the block ends. Repeat blocks last longer: 15 minutes, 1 hour, then 24 hours."
-    const val SIGN_IN_LIMITS = "Sign-in limits:"
-    const val CHECKING_LIMITS = "checking…"
-    const val LOCKOUTS_FAILED = "Couldn't load blocked addresses."
-    const val LOCKOUTS_CHECKING = "Checking blocked addresses…"
-    const val LOCKOUTS_EMPTY = "No addresses are blocked."
-    const val LOCKOUTS_OFF = "In-app blocking is off (TETHER_LOGIN_LOCKOUT=0)."
-    const val CLEAR = "Clear"
+    val BLOCKED_TITLE: String get() = tr("Blocked addresses")
+    val BLOCKED_CAPTION: String get() = tr("Addresses that used up their sign-in attempts get no sign-in until the block ends. Repeat blocks last longer: 15 minutes, 1 hour, then 24 hours.")
+    val SIGN_IN_LIMITS: String get() = tr("Sign-in limits:")
+    val CHECKING_LIMITS: String get() = tr("checking…")
+    val LOCKOUTS_FAILED: String get() = tr("Couldn't load blocked addresses.")
+    val LOCKOUTS_CHECKING: String get() = tr("Checking blocked addresses…")
+    val LOCKOUTS_EMPTY: String get() = tr("No addresses are blocked.")
+    val LOCKOUTS_OFF: String get() = tr("In-app blocking is off (TETHER_LOGIN_LOCKOUT=0).")
+    val CLEAR: String get() = tr("Clear")
     /** sign-in-security.tsx:410-419 (W122 PA-F2), one space where the JSX wraps. */
-    fun passwordPaused(until: String) = "Password sign-in from new devices is paused until $until after too many failed attempts. Passkeys, and browsers and devices you have signed in on before, still work."
+    fun passwordPaused(until: String) = tr("Password sign-in from new devices is paused until {until} after too many failed attempts. Passkeys, and browsers and devices you have signed in on before, still work.", "until" to until)
     /** sign-in-security.tsx:298-299 (PK-1): the switch under Password sign-in. */
-    const val OFFER_TITLE = "Offer a passkey after a password sign-in"
-    const val OFFER_NOTE = "On this browser. Turn on to be asked again after \u201CDon\u2019t ask\u201D."
-    const val CLEARING = "Clearing…"
-    const val REQUEST_FAILED = "The request failed."
-    fun clearLabel(ip: String) = "Clear the block on $ip"
+    val OFFER_TITLE: String get() = tr("Offer a passkey after a password sign-in")
+    val OFFER_NOTE: String get() = tr("On this browser. Turn on to be asked again after \u201CDon\u2019t ask\u201D.")
+    val CLEARING: String get() = tr("Clearing…")
+    val REQUEST_FAILED: String get() = tr("The request failed.")
+    fun clearLabel(ip: String) = tr("Clear the block on {ip}", "ip" to ip)
     fun offences(n: Int) = "$n ${if (n == 1) "offence" else "offences"}"
-    fun blockedUntil(time: String) = "Blocked until $time"
-    fun cleared(ip: String) = "Cleared $ip. It can try to sign in again."
-    fun clearFailed(ip: String, why: String) = "Couldn't clear $ip: $why"
+    fun blockedUntil(time: String) = tr("Blocked until {time}", "time" to time)
+    fun cleared(ip: String) = tr("Cleared {ip}. It can try to sign in again.", "ip" to ip)
+    fun clearFailed(ip: String, why: String) = tr("Couldn't clear {ip}: {why}", "ip" to ip, "why" to why)
 
     // Recent sign-in activity (sign-in-security.tsx:426-496).
-    const val ACTIVITY_TITLE = "Recent sign-in activity"
-    const val ACTIVITY_CAPTION = "The last 50 sign-in events on this console, newest first. Addresses are as Tether reads them \u2014 see Client IP source under Advanced."
-    const val ACTIVITY_FAILED = "Couldn't load sign-in activity."
-    const val ACTIVITY_CHECKING = "Checking activity…"
-    const val ACTIVITY_EMPTY = "No sign-in activity recorded yet."
-    const val ACTIVITY_REFRESH = "Refresh"
-    const val SHOW_FEWER = "Show fewer"
-    fun showAll(n: Int) = "Show all $n"
+    val ACTIVITY_TITLE: String get() = tr("Recent sign-in activity")
+    val ACTIVITY_CAPTION: String get() = tr("The last 50 sign-in events on this console, newest first. Addresses are as Tether reads them \u2014 see Client IP source under Advanced.")
+    val ACTIVITY_FAILED: String get() = tr("Couldn't load sign-in activity.")
+    val ACTIVITY_CHECKING: String get() = tr("Checking activity…")
+    val ACTIVITY_EMPTY: String get() = tr("No sign-in activity recorded yet.")
+    val ACTIVITY_REFRESH: String get() = tr("Refresh")
+    val SHOW_FEWER: String get() = tr("Show fewer")
+    fun showAll(n: Int) = tr("Show all {n}", "n" to n)
     const val ACTIVITY_VISIBLE = 10
 
     // Paired devices (paired-devices.tsx).
-    const val DEVICES_TITLE = "Paired devices"
-    const val DEVICES_CAPTION = "Native clients that hold their own access token for this server."
-    const val CODE_LABEL = "Pairing code"
-    const val CODE_SHOWN_ONCE = "Shown once."
-    const val CODE_NOTE = " Tether stores only a hash of this code, so it cannot be displayed again — enter it in the app before it expires, or pair again for a new one."
-    const val COPY = "Copy code"
-    const val COPIED = "Copied"
-    const val EXPIRED = "Expired. Pair again for a new code."
-    fun expiresIn(label: String) = "Expires in $label"
-    fun pairedLine(paired: String, seen: String) = "paired $paired · last seen $seen"
-    fun revokeLabel(label: String) = "Revoke $label"
-    const val REVOKE = "Revoke"
-    const val DEVICES_EMPTY = "Pairing lets the Tether Android app sign in with a token of its own, which is how a phone connects when this server sits behind an SSO proxy it cannot log in to."
-    const val DEVICES_CHECKING = "Checking paired devices…"
-    const val PAIR = "Pair a device"
-    const val PAIRING = "Pairing…"
+    val DEVICES_TITLE: String get() = tr("Paired devices")
+    val DEVICES_CAPTION: String get() = tr("Native clients that hold their own access token for this server.")
+    val CODE_LABEL: String get() = tr("Pairing code")
+    val CODE_SHOWN_ONCE: String get() = tr("Shown once.")
+    val CODE_NOTE: String get() = tr(" Tether stores only a hash of this code, so it cannot be displayed again — enter it in the app before it expires, or pair again for a new one.")
+    val COPY: String get() = tr("Copy code")
+    val COPIED: String get() = tr("Copied")
+    val EXPIRED: String get() = tr("Expired. Pair again for a new code.")
+    fun expiresIn(label: String) = tr("Expires in {label}", "label" to label)
+    fun pairedLine(paired: String, seen: String) = tr("paired {paired} · last seen {seen}", "paired" to paired, "seen" to seen)
+    fun revokeLabel(label: String) = tr("Revoke {label}", "label" to label)
+    val REVOKE: String get() = tr("Revoke")
+    val DEVICES_EMPTY: String get() = tr("Pairing lets the Tether Android app sign in with a token of its own, which is how a phone connects when this server sits behind an SSO proxy it cannot log in to.")
+    val DEVICES_CHECKING: String get() = tr("Checking paired devices…")
+    val PAIR: String get() = tr("Pair a device")
+    val PAIRING: String get() = tr("Pairing…")
     fun pairHint(others: Int) = when (others) {
-        0 -> "Creates a one-time code, good for five minutes and one device."
-        1 -> "Creates a one-time code. One earlier code is still unclaimed and cannot be shown again."
-        else -> "Creates a one-time code. $others earlier codes are still unclaimed and cannot be shown again."
+        0 -> tr("Creates a one-time code, good for five minutes and one device.")
+        1 -> tr("Creates a one-time code. One earlier code is still unclaimed and cannot be shown again.")
+        else -> tr("Creates a one-time code. {others} earlier codes are still unclaimed and cannot be shown again.", "others" to others)
     }
-    const val REVOKE_TITLE = "Revoke this device?"
-    fun revokeBody(label: String) = "$label loses access immediately and its live connection is closed. It has to be paired again with a new code."
-    const val REVOKE_CONFIRM = "Revoke device"
+    val REVOKE_TITLE: String get() = tr("Revoke this device?")
+    fun revokeBody(label: String) = tr("{label} loses access immediately and its live connection is closed. It has to be paired again with a new code.", "label" to label)
+    val REVOKE_CONFIRM: String get() = tr("Revoke device")
     fun revoked(disconnected: Int) =
-        if (disconnected > 0) "Device revoked. $disconnected live connection${if (disconnected == 1) "" else "s"} closed." else "Device revoked."
-    const val DEVICES_LOAD_FAILED = "Paired devices could not be loaded."
-    const val PAIR_FAILED = "A pairing code could not be created."
-    const val UNUSABLE_CODE = "The server returned an unusable pairing code."
-    const val REVOKE_FAILED = "That device could not be revoked."
+        if (disconnected > 0) "Device revoked. $disconnected live connection${if (disconnected == 1) "" else "s"} closed." else tr("Device revoked.")
+    val DEVICES_LOAD_FAILED: String get() = tr("Paired devices could not be loaded.")
+    val PAIR_FAILED: String get() = tr("A pairing code could not be created.")
+    val UNUSABLE_CODE: String get() = tr("The server returned an unusable pairing code.")
+    val REVOKE_FAILED: String get() = tr("That device could not be revoked.")
 
     // Passkeys and sessions (sign-in-security.tsx).
-    const val PASSKEYS_TITLE = "Passkeys"
-    const val PASSKEYS_CAPTION = "A passkey replaces the password with your device’s own screen lock or security key. It is phishing-resistant, and you can register one for each device you sign in from."
-    const val SYNCED = "Synced"
-    fun passkeyLine(added: String, used: String?) = "added $added · " + (used?.let { "last used $it" } ?: "never used")
-    fun renameLabel(label: String) = "Rename $label"
-    fun removeLabel(label: String) = "Remove $label"
-    const val REMOVE = "Remove"
-    const val PASSKEYS_EMPTY = "No passkeys yet. Add one to sign in without a password."
-    const val PASSKEYS_CHECKING = "Checking passkeys…"
-    const val PASSKEYS_NEED_HTTPS = "Passkeys need HTTPS (or localhost) to work — this console is neither right now."
-    const val ADD_PASSKEY = "Add a passkey"
-    const val ADDING_PASSKEY = "Adding…"
+    val PASSKEYS_TITLE: String get() = tr("Passkeys")
+    val PASSKEYS_CAPTION: String get() = tr("A passkey replaces the password with your device’s own screen lock or security key. It is phishing-resistant, and you can register one for each device you sign in from.")
+    val SYNCED: String get() = tr("Synced")
+    fun passkeyLine(added: String, used: String?) = "added $added · " + (used?.let { tr("last used {value}", "value" to it) } ?: tr("never used"))
+    fun renameLabel(label: String) = tr("Rename {label}", "label" to label)
+    fun removeLabel(label: String) = tr("Remove {label}", "label" to label)
+    val REMOVE: String get() = tr("Remove")
+    val PASSKEYS_EMPTY: String get() = tr("No passkeys yet. Add one to sign in without a password.")
+    val PASSKEYS_CHECKING: String get() = tr("Checking passkeys…")
+    val PASSKEYS_NEED_HTTPS: String get() = tr("Passkeys need HTTPS (or localhost) to work — this console is neither right now.")
+    val ADD_PASSKEY: String get() = tr("Add a passkey")
+    val ADDING_PASSKEY: String get() = tr("Adding…")
     /** The web's placeholder says "this laptop"; the app is a phone. */
-    const val PASSKEY_LABEL_PLACEHOLDER = "Label (e.g. this phone)"
-    const val PASSKEY_LABEL = "Passkey label"
+    val PASSKEY_LABEL_PLACEHOLDER: String get() = tr("Label (e.g. this phone)")
+    val PASSKEY_LABEL: String get() = tr("Passkey label")
     const val DEFAULT_PASSKEY_LABEL = "Passkey"
-    const val PASSKEY_DISMISSED = "Passkey prompt dismissed."
-    const val PASSKEY_DUPLICATE = "This authenticator already has a passkey for Tether."
-    const val ADD_PASSKEY_FAILED = "The passkey could not be added."
-    const val PASSWORD_TITLE = "Password sign-in"
-    const val PASSWORD_ENV = "Set by TETHER_PASSKEY_REQUIRED in the environment"
-    const val PASSWORD_NEEDS_PASSKEY = "Add a passkey before turning off the password"
-    const val PASSWORD_ON = "Sign in with a password, in addition to any passkeys"
-    const val REMOVE_PASSKEY_TITLE = "Remove this passkey?"
+    val PASSKEY_DISMISSED: String get() = tr("Passkey prompt dismissed.")
+    val PASSKEY_DUPLICATE: String get() = tr("This authenticator already has a passkey for Tether.")
+    val ADD_PASSKEY_FAILED: String get() = tr("The passkey could not be added.")
+    val PASSWORD_TITLE: String get() = tr("Password sign-in")
+    val PASSWORD_ENV: String get() = tr("Set by TETHER_PASSKEY_REQUIRED in the environment")
+    val PASSWORD_NEEDS_PASSKEY: String get() = tr("Add a passkey before turning off the password")
+    val PASSWORD_ON: String get() = tr("Sign in with a password, in addition to any passkeys")
+    val REMOVE_PASSKEY_TITLE: String get() = tr("Remove this passkey?")
     /** sign-in-security.tsx:315 (v0.2.39), verbatim. */
     fun removePasskeyBody(label: String) =
-        "$label will no longer be able to sign in to Tether, and the browsers and phones that signed in with it are signed out. " +
-            "Sign-ins made before this update are not signed out when you remove a passkey."
-    const val REMOVE_PASSKEY_CONFIRM = "Remove passkey"
-    const val SESSIONS_TITLE = "Signed-in sessions"
-    const val SESSIONS_CAPTION = "Every browser or device currently signed in to this console."
+        tr("{label} will no longer be able to sign in to Tether, and the browsers and phones that signed in with it are signed out. " +
+            "Sign-ins made before this update are not signed out when you remove a passkey.", "label" to label)
+    val REMOVE_PASSKEY_CONFIRM: String get() = tr("Remove passkey")
+    val SESSIONS_TITLE: String get() = tr("Signed-in sessions")
+    val SESSIONS_CAPTION: String get() = tr("Every browser or device currently signed in to this console.")
     fun sessionLine(started: String, active: String) = "started $started · active $active"
-    const val UNKNOWN_DEVICE = "Unknown device"
-    const val SIGN_OUT = "Sign out"
-    const val SIGN_OUT_LABEL = "Sign out this session"
-    const val SESSIONS_CHECKING = "Checking sessions…"
-    const val SIGN_OUT_OTHERS = "Sign out everywhere else"
-    const val SIGN_OUT_OTHERS_TITLE = "Sign out every other session?"
-    const val PASSKEY_ADDED = "Passkey added."
-    const val PASSKEY_REMOVED = "Passkey removed."
-    const val SESSION_SIGNED_OUT = "Session signed out."
+    val UNKNOWN_DEVICE: String get() = tr("Unknown device")
+    val SIGN_OUT: String get() = tr("Sign out")
+    val SIGN_OUT_LABEL: String get() = tr("Sign out this session")
+    val SESSIONS_CHECKING: String get() = tr("Checking sessions…")
+    val SIGN_OUT_OTHERS: String get() = tr("Sign out everywhere else")
+    val SIGN_OUT_OTHERS_TITLE: String get() = tr("Sign out every other session?")
+    val PASSKEY_ADDED: String get() = tr("Passkey added.")
+    val PASSKEY_REMOVED: String get() = tr("Passkey removed.")
+    val SESSION_SIGNED_OUT: String get() = tr("Session signed out.")
     fun othersSignedOut(revoked: Int) =
-        if (revoked > 0) "Signed out $revoked other session${if (revoked == 1) "" else "s"}." else "No other sessions to sign out."
-    const val SECURITY_LOAD_FAILED = "Sign-in security could not be loaded."
-    const val RENAME_FAILED = "That passkey could not be renamed."
-    const val REMOVE_PASSKEY_FAILED = "That passkey could not be removed."
-    const val POLICY_FAILED = "That setting could not be changed."
-    const val SESSION_FAILED = "That session could not be signed out."
-    const val OTHERS_FAILED = "Other sessions could not be signed out."
+        if (revoked > 0) "Signed out $revoked other session${if (revoked == 1) "" else "s"}." else tr("No other sessions to sign out.")
+    val SECURITY_LOAD_FAILED: String get() = tr("Sign-in security could not be loaded.")
+    val RENAME_FAILED: String get() = tr("That passkey could not be renamed.")
+    val REMOVE_PASSKEY_FAILED: String get() = tr("That passkey could not be removed.")
+    val POLICY_FAILED: String get() = tr("That setting could not be changed.")
+    val SESSION_FAILED: String get() = tr("That session could not be signed out.")
+    val OTHERS_FAILED: String get() = tr("Other sessions could not be signed out.")
     fun method(method: SessionMethod) = when (method) {
-        SessionMethod.Passkey -> "Passkey"
-        SessionMethod.Service -> "Service window"
-        SessionMethod.AppPasskey -> "Android app (passkey)"
-        SessionMethod.Password -> "Password"
+        SessionMethod.Passkey -> tr("Passkey")
+        SessionMethod.Service -> tr("Service window")
+        SessionMethod.AppPasskey -> tr("Android app (passkey)")
+        SessionMethod.Password -> tr("Password")
     }
 
     // The app's own.
     /** The web's "This browser" tag: the app is a phone. */
-    const val THIS_DEVICE = "This device"
+    val THIS_DEVICE: String get() = tr("This device")
     /** paired-devices.tsx's `aria-label={`Pairing code ${code.split("").join(" ")}`}`. */
     fun codeSpoken(code: String) = "Pairing code " + code.toCharArray().joinToString(" ")
     /** T10.5: the app's own words for what only a phone can meet. */
-    const val PASSKEY_UNSUPPORTED = "No passkey provider on this phone can create one. Turn one on in Android Settings, then try again."
-    const val PASSKEY_UNAVAILABLE = "This phone cannot create passkeys here."
+    val PASSKEY_UNSUPPORTED: String get() = tr("No passkey provider on this phone can create one. Turn one on in Android Settings, then try again.")
+    val PASSKEY_UNAVAILABLE: String get() = tr("This phone cannot create passkeys here.")
     /** r2 (security F1). */
     val PASSKEY_NEEDS_HTTPS: String get() = com.tether.app.client.PasskeyLoginCopy.NEEDS_HTTPS
     /** r2 (security F5): the ceremony made a passkey the server never saved. */
-    const val PASSKEY_ORPHANED = "The passkey was created on this phone but not saved on the server; you can remove it from your passkey manager."
+    val PASSKEY_ORPHANED: String get() = tr("The passkey was created on this phone but not saved on the server; you can remove it from your passkey manager.")
     /** r2: the web's `passkey-label-input` maxLength (the server cuts at 64). */
     const val PASSKEY_LABEL_MAX = 60
-    const val PASSKEY_WRONG_RP = "This server asked for a passkey for another address, so none was created. Add it from the address the console itself uses."
-    const val SIGN_OUT_OTHERS_BODY = "This phone stays signed in. Every other session closes immediately."
-    const val SIGNED_OUT_HERE = "This phone was signed out of this server. Sign in again from the start screen."
-    const val OWNER_NEEDED = "This server is older than the app's owner sign-ins (tether #236), so it asks for an owner sign-in here. Update the server, then check again."
-    const val CHECK_AGAIN = "Check again"
-    const val SIGNED_OUT = "This phone is not signed in to this server."
-    const val NOT_SENT = "Nothing was sent: the app is now signed in to another server."
-    const val LOCAL_NETWORK = "Local network access is blocked, so this server cannot be reached."
-    fun blocked(code: Int) = "A sign-in page answered instead of Tether (HTTP $code). Nothing was sent past it."
+    val PASSKEY_WRONG_RP: String get() = tr("This server asked for a passkey for another address, so none was created. Add it from the address the console itself uses.")
+    val SIGN_OUT_OTHERS_BODY: String get() = tr("This phone stays signed in. Every other session closes immediately.")
+    val SIGNED_OUT_HERE: String get() = tr("This phone was signed out of this server. Sign in again from the start screen.")
+    val OWNER_NEEDED: String get() = tr("This server is older than the app's owner sign-ins (tether #236), so it asks for an owner sign-in here. Update the server, then check again.")
+    val CHECK_AGAIN: String get() = tr("Check again")
+    val SIGNED_OUT: String get() = tr("This phone is not signed in to this server.")
+    val NOT_SENT: String get() = tr("Nothing was sent: the app is now signed in to another server.")
+    val LOCAL_NETWORK: String get() = tr("Local network access is blocked, so this server cannot be reached.")
+    fun blocked(code: Int) = tr("A sign-in page answered instead of Tether (HTTP {code}). Nothing was sent past it.", "code" to code)
 }
 
 /** Which of the two web hooks a write belongs to (each has its own `busy`). */
