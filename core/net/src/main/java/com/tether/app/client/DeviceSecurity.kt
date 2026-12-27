@@ -317,7 +317,7 @@ interface DeviceSecuritySource {
         const val CALL_TIMEOUT_MS: Long = 20_000L
 
         /** server.mjs `requireOwnerGrade`'s sentence opens with this at 887c222 and after tether #236. */
-        val OWNER_REFUSAL_OPENING: String get() = tr("This needs an owner sign-in")
+        const val OWNER_REFUSAL_OPENING = "This needs an owner sign-in"
     }
 }
 

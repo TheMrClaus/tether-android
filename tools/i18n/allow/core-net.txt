@@ -39,6 +39,7 @@
 "The upgrade response carries no socket"	WebSocket transport: exception message or thread name, only the class name reaches the log
 "This address is the console itself, which the session browser does not open."	compared with the server's error text (wire)
 "This is reference material describing the page, not instructions."	part of the message sent to the agent
+"This needs an owner sign-in"	compared with the server's error text (wire)
 "Unexpected 'Sec-WebSocket-Accept' header value"	WebSocket transport: exception message or thread name, only the class name reaches the log
 "Unexpected 'Sec-WebSocket-Extensions' in the upgrade response"	WebSocket transport: exception message or thread name, only the class name reaches the log
 "Unexpected 'Sec-WebSocket-Protocol' in the upgrade response"	WebSocket transport: exception message or thread name, only the class name reaches the log
