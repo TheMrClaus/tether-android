@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -89,7 +90,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Tether `components/session-row-menu.tsx` RESUME_WARNING, verbatim. */
-internal const val RESUME_WARNING = "End this session first — two live turns would share one transcript and working directory."
+internal val RESUME_WARNING: String get() = tr("End this session first — two live turns would share one transcript and working directory.")
 
 /** The copy flips for this long (RM COPIED_MS). */
 internal const val COPIED_MS = 1500L
@@ -188,7 +189,7 @@ internal fun RowMenu(
     val turns = unseenTurns ?: digest?.newTurns ?: 0
     val snippet = digest?.let { LabelText.hint(it.snippet) }.orEmpty()
     val live = when {
-        endArmed -> "Tap again to end"
+        endArmed -> tr("Tap again to end")
         copied != null -> copyCopy(copied!!).copied
         else -> ""
     }
@@ -244,7 +245,7 @@ internal fun RowMenu(
                 .border(1.dp, t.lineStrong, shape)
                 .verticalScroll(rememberScrollState())
                 .padding(4.dp)
-                .semantics { paneTitle = "Actions for $name" }
+                .semantics { paneTitle = tr("Actions for {name}", "name" to name) }
                 .testTag(SidebarTags.RowMenu),
         ) {
             if (turns > 0 || snippet.isNotEmpty()) {
@@ -255,8 +256,8 @@ internal fun RowMenu(
                 if (index > 0) MenuSeparator()
                 group.forEach { id ->
                     when (id) {
-                        RowMenuItemId.Rename -> MenuItem(id, TetherIcons.Pencil, "Rename…", focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onRename() }
-                        RowMenuItemId.Pin -> MenuItem(id, TetherIcons.Pin, if (pinned) "Unpin session" else "Pin session", focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onTogglePin(); kebab?.returnFocus() }
+                        RowMenuItemId.Rename -> MenuItem(id, TetherIcons.Pencil, tr("Rename…"), focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onRename() }
+                        RowMenuItemId.Pin -> MenuItem(id, TetherIcons.Pin, if (pinned) tr("Unpin session") else tr("Pin session"), focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onTogglePin(); kebab?.returnFocus() }
                         RowMenuItemId.RestartEngine -> if (restart != null) MenuItem(id, TetherIcons.RotateCcw, com.tether.app.protocol.helpers.RestartEngineUi.RESTART_ROW_LABEL, desc = restart.line, disabled = !restart.enabled, focusRequester = reqFor(id)) { onDisarm(); onDismiss(); onRestartEngine() }
                         RowMenuItemId.Handover -> HandoverItem(handover, reqFor(id), onDisarm, onDismiss, onHandOver, onStopHandover)
                         RowMenuItemId.CopyId, RowMenuItemId.CopyPath, RowMenuItemId.CopyResume -> {
@@ -284,7 +285,7 @@ internal fun RowMenu(
                         ) { onDisarm(); onDismiss(); onStopPrograms() }
                         RowMenuItemId.End -> MenuItem(
                             id, TetherIcons.CircleStop,
-                            if (endArmed) "Tap again to end" else "End session",
+                            if (endArmed) tr("Tap again to end") else tr("End session"),
                             danger = true, armed = endArmed,
                             onBlurDisarm = onDisarm,
                             focusRequester = reqFor(id),
@@ -303,9 +304,9 @@ private class CopyCopy(val label: String, val copied: String, val icon: ImageVec
 
 /** RM COPY_LABELS + the header's notice labels. */
 private fun copyCopy(id: RowMenuItemId): CopyCopy = when (id) {
-    RowMenuItemId.CopyId -> CopyCopy("Copy Tether id", "Copied Tether id", TetherIcons.Hash, "Tether session id")
-    RowMenuItemId.CopyPath -> CopyCopy("Copy path", "Copied path", TetherIcons.Folder, "Working directory")
-    else -> CopyCopy("Copy resume command", "Copied resume command", TetherIcons.Terminal, "Resume command")
+    RowMenuItemId.CopyId -> CopyCopy(tr("Copy Tether id"), tr("Copied Tether id"), TetherIcons.Hash, tr("Tether session id"))
+    RowMenuItemId.CopyPath -> CopyCopy(tr("Copy path"), tr("Copied path"), TetherIcons.Folder, tr("Working directory"))
+    else -> CopyCopy(tr("Copy resume command"), tr("Copied resume command"), TetherIcons.Terminal, tr("Resume command"))
 }
 
 @Composable
@@ -319,7 +320,7 @@ private fun MenuSeparator() {
 private fun DigestBlockInMenu(turns: Int, snippet: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val head = if (turns > 0) SidebarRowModel.newTurnsText(turns) + " since you left" else null
+    val head = if (turns > 0) SidebarWords.turnsSinceLeft(turns, if (turns > 99) "99+" else turns.toString()) else null
     Column(
         Modifier
             .fillMaxWidth()
@@ -360,9 +361,9 @@ private fun HandoverItem(
                 onDisarm(); onDismiss(); onStopHandover()
             }
         is Handover.MenuState.Blocked ->
-            MenuItem(RowMenuItemId.Handover, TetherIcons.ArrowRightLeft, "Hand over to a new session", desc = state.reason, disabled = true, focusRequester = req) { }
+            MenuItem(RowMenuItemId.Handover, TetherIcons.ArrowRightLeft, tr("Hand over to a new session"), desc = state.reason, disabled = true, focusRequester = req) { }
         Handover.MenuState.Enabled ->
-            MenuItem(RowMenuItemId.Handover, TetherIcons.ArrowRightLeft, "Hand over to a new session", focusRequester = req) { onDisarm(); onDismiss(); onHandOver() }
+            MenuItem(RowMenuItemId.Handover, TetherIcons.ArrowRightLeft, tr("Hand over to a new session"), focusRequester = req) { onDisarm(); onDismiss(); onHandOver() }
     }
 }
 

@@ -43,6 +43,7 @@ import com.tether.app.client.DRAFT_NOT_OFFERED_COPY
 import com.tether.app.client.LabelText
 import com.tether.app.client.NewSessionRow
 import com.tether.app.client.TextCut
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.icons.ProviderLogoDefaults
@@ -56,6 +57,7 @@ import com.tether.app.ui.theme.JetBrainsMono
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTypography
+import com.tether.app.ui.sidebar.SidebarWords
 
 // ta-895: the New session picker's provider and profile rows. It lists what the web's
 // draft composer offers: the `providers-snapshot` catalog (model-browser.tsx ModelBrowser's "all"
@@ -75,10 +77,10 @@ private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 internal val NEW_SESSION_NOT_OFFERED_COPY: String get() = DRAFT_NOT_OFFERED_COPY
 
 /** Shown while this connection's catalog is not in yet (the base providers stand in). */
-internal const val NEW_SESSION_CATALOG_PENDING_COPY = "Loading accounts and profiles…"
+internal val NEW_SESSION_CATALOG_PENDING_COPY: String get() = tr("Loading accounts and profiles…")
 
 /** ta-8cv: the create went out; the dialog waits for the server's answer to it. */
-internal const val NEW_SESSION_CREATING_COPY = "Starting the session…"
+internal val NEW_SESSION_CREATING_COPY: String get() = tr("Starting the session…")
 
 const val NEW_SESSION_ROW_TAG = "new-session-row-"
 internal const val NEW_SESSION_NOTICE_TAG = "new-session-notice"
@@ -106,7 +108,7 @@ fun ColumnScope.NewSessionPickerBody(
     /** ta-abm: the row the draft has picked (drawn checked and announced selected); null = none. */
     selectedKey: String? = null,
     /** ta-abm: what a tap on a row does, in words ("Choose …" in the sheet). */
-    pickLabel: (name: String) -> String = { "Start a new session on $it" },
+    pickLabel: (name: String) -> String = { tr("Start a new session on {it}", "it" to it) },
     onPick: (NewSessionRow) -> Unit,
 ) {
     val t = LocalTetherTokens.current
@@ -141,7 +143,7 @@ fun ColumnScope.NewSessionPickerBody(
     if (rows.isEmpty()) {
         // model-browser.tsx: `entries.length === 0` → "No models available".
         Text(
-            "No providers available.",
+            tr("No providers available."),
             style = type.body.copy(fontSize = rem(0.78f)),
             color = t.muted,
             modifier = Modifier.fillMaxWidth().padding(vertical = t.css.spaceMd),
@@ -197,18 +199,18 @@ internal fun newSessionRowEnabled(row: NewSessionRow): Boolean = row.creatable |
 
 /** model-browser.tsx ProviderRow's trailing state, in words (never colour alone). */
 internal fun newSessionRowState(row: NewSessionRow): String = when {
-    row.status == "loading" -> "Loading…"
-    row.status == "unavailable" -> "Unavailable"
+    row.status == "loading" -> tr("Loading…")
+    row.status == "unavailable" -> tr("Unavailable")
     // r2 (F2): a row the client refuses whatever its status says (duplicated, malformed, unknown).
-    !row.creatable -> "Not offered"
-    row.status == "ready" -> row.entry?.let { e -> "${e.models.size} ${if (e.models.size == 1) "model" else "models"}" } ?: ""
-    else -> "Error"
+    !row.creatable -> tr("Not offered")
+    row.status == "ready" -> row.entry?.let { e -> SidebarWords.models(e.models.size) } ?: ""
+    else -> tr("Error")
 }
 
 /** An error row's reason (model-browser.tsx ProviderView: `entry.error ?? "Failed to load models."`). */
 internal fun newSessionRowError(row: NewSessionRow): String? {
     if (row.status != "error") return null
-    return LabelText.error(row.entry?.error).ifEmpty { "Failed to load models." }
+    return LabelText.error(row.entry?.error).ifEmpty { tr("Failed to load models.") }
 }
 
 /**
@@ -283,8 +285,8 @@ private fun NewSessionRowView(
     val enabled = newSessionRowEnabled(row) && !locked
     val description = listOfNotNull(
         name,
-        tag?.let { "tag ${it.removePrefix("#")}" },
-        profileId?.let { "profile ${LabelText.visibleValue(it)}" },
+        tag?.let { tr("tag {tag}", "tag" to it.removePrefix("#")) },
+        profileId?.let { tr("profile {profile}", "profile" to LabelText.visibleValue(it)) },
         state.takeIf { it.isNotEmpty() },
         error,
     ).joinToString(", ")
@@ -380,7 +382,7 @@ private fun CatalogGlyph(provider: String, glyph: String?) {
  */
 @Composable
 internal fun NewSessionPickerPreview(rows: List<NewSessionRow>, providers: List<ProviderInfo>, catalogPending: Boolean, notice: String?) {
-    TetherDialog(onDismiss = {}, title = "New session") {
+    TetherDialog(onDismiss = {}, title = tr("New session")) {
         NewSessionPickerBody(rows, providers, catalogPending, notice) {}
     }
 }

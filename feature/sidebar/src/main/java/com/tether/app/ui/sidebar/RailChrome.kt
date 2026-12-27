@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.ClassicKeyRadius
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
@@ -57,7 +58,7 @@ internal object RailGeometry {
 
     fun longScheduledLabel(contentWidthDp: Float): Boolean = contentWidthDp >= LongScheduledMinContentDp
 
-    fun scheduledLabel(contentWidthDp: Float): String = if (longScheduledLabel(contentWidthDp)) "Scheduled actions" else "Scheduled"
+    fun scheduledLabel(contentWidthDp: Float): String = if (longScheduledLabel(contentWidthDp)) tr("Scheduled actions") else tr("Scheduled")
 
     /** The long label from a rail of 320 dp (content 292). */
     fun scheduledLabelForRail(railWidthDp: Float): String = scheduledLabel(railWidthDp - 2 * RailPaddingDp)
@@ -130,7 +131,7 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SmallIcon(TetherIcons.Plus, keyInk, 16.dp)
-                Text("New session", style = css(type.ui, 0.8125f, 680), color = keyInk, maxLines = 1, softWrap = false)
+                Text(tr("New session"), style = css(type.ui, 0.8125f, 680), color = keyInk, maxLines = 1, softWrap = false)
                 // studio.css:339 + :1581/:1590: `<kbd>N</kbd>`, only when the rail has room (container >= 20rem); the key is bound (ta-5a1w).
                 if (SidebarKbd.newSessionChipShown(railContent)) {
                     val chip = RoundedCornerShape(4.dp)
@@ -156,7 +157,7 @@ private fun RailPrimaryRow(onNewSession: () -> Unit, scheduledCount: Int, schedu
                     .then(if (scheduledActive) Modifier.background(t.graphiteRaised, navShape).semantics { selected = true } else Modifier)
                     .semantics(mergeDescendants = true) {
                         role = Role.Button
-                        contentDescription = if (scheduledCount > 0) "Scheduled actions, $scheduledCount" else "Scheduled actions"
+                        contentDescription = if (scheduledCount > 0) tr("Scheduled actions, {scheduledCount}", "scheduledCount" to scheduledCount) else tr("Scheduled actions")
                     }
                     .clickable(enabled = onScheduled != null, role = Role.Button) { onScheduled?.invoke() }
                     .alpha(if (onScheduled == null) 0.48f else 1f)
@@ -203,7 +204,7 @@ private fun RailLegend(
                 color = t.faint,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.semantics { heading(); contentDescription = "Workspaces, $openCount open" },
+                modifier = Modifier.semantics { heading(); contentDescription = SidebarWords.workspacesOpen(openCount) },
             )
         }
         Box(Modifier.testTag(RailTags.Toggles)) {
@@ -231,7 +232,7 @@ private fun RailSearch(onClick: (() -> Unit)?) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SmallIcon(TetherIcons.Search, t.faint, 15.dp)
-        Text("Search all conversations…", style = css(type.ui, 1f, 500), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tr("Search all conversations…"), style = css(type.ui, 1f, 500), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -264,10 +265,10 @@ private fun RailFilter(query: String, onChange: (String) -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = PhoneDrawer.Floor)
-                .semantics { contentDescription = "Filter sessions" },
+                .semantics { contentDescription = tr("Filter sessions") },
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Filter sessions…", style = fieldStyle.ltrWords(), color = t.faint, maxLines = 1)
+                    if (query.isEmpty()) Text(tr("Filter sessions…"), style = fieldStyle.ltrWords(), color = t.faint, maxLines = 1)
                     inner()
                 }
             },

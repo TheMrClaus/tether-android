@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.ProviderBrand
 import com.tether.app.ui.icons.ProviderTile
 import com.tether.app.ui.icons.TetherIcons
@@ -268,14 +269,14 @@ internal fun PhoneDelegateToggle(count: Int, open: Boolean, onToggle: () -> Unit
             .fillMaxWidth()
             .heightIn(min = PhoneDrawer.Floor)
             .headSpine(open, t.lineStrong)
-            .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
             .clickable(role = Role.Button, onClick = onToggle)
             .padding(start = 38.dp, end = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallIcon(TetherIcons.ChevronRight, t.faint, 16.dp, Modifier.padding(end = 2.dp).rotate(rotation))
-            Text("$count delegate${if (count == 1) "" else "s"}", style = css(type.ui, 0.8125f, 500, lineHeight = 1.3846f).ltrWords(), color = t.muted, maxLines = 1)
+            Text(SidebarWords.delegates(count), style = css(type.ui, 0.8125f, 500, lineHeight = 1.3846f).ltrWords(), color = t.muted, maxLines = 1)
         }
     }
 }

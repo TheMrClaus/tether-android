@@ -5,3 +5,4 @@ feature/overview
 feature/scheduled
 core/reducer
 feature/shell
+feature/sidebar
