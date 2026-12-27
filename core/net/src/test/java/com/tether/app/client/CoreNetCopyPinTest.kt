@@ -48,4 +48,20 @@ class CoreNetCopyPinTest {
         assertEquals("Ending this session also stops 2 other sessions that can write its checkout: a, a.", notice(2))
         assertEquals("Ending this session also stops 1500 other sessions that can write its checkout: ${names(1500)}.", notice(1500))
     }
+
+    @Test fun storageCounts() {
+        assertEquals(listOf("0 files", "1 file", "2 files", "1500 files"), listOf(0L, 1L, 2L, 1500L).map(StorageText::files))
+        assertEquals(listOf("0 folders", "1 folder", "2 folders", "1500 folders"), listOf(0L, 1L, 2L, 1500L).map(StorageText::folders))
+    }
+
+    @Test fun storageRetention() {
+        fun line(days: Long, source: String = "own-setting", detail: String? = null) =
+            StorageText.retention(StorageRetention("a", "A", days, source, detail))
+        assertEquals("0 days · own setting", line(0))
+        assertEquals("1 days · own setting", line(1))
+        assertEquals("2 days · own setting", line(2))
+        assertEquals("1500 days · own setting", line(1500))
+        assertEquals("Unknown", line(1, "unknown"))
+        assertEquals("Unknown (why)", line(1, "unknown", "why"))
+    }
 }
