@@ -821,7 +821,7 @@ private fun MoreTile(count: Int, onOpen: () -> Unit) {
     Box(
         Modifier
             .clip(shape)
-            .clickable(role = Role.Button, onClickLabel = "View $count more", onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = tr("View {count} more", "count" to count), onClick = onOpen)
             .semantics { contentDescription = "$label pictures" }
             .size(44.dp)
             .background(t.tintMd)
@@ -944,7 +944,7 @@ private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Mo
     }
 }
 
-private fun Modifier.retry(onRetry: () -> Unit): Modifier = clickable(role = Role.Button, onClickLabel = "Try again", onClick = onRetry)
+private fun Modifier.retry(onRetry: () -> Unit): Modifier = clickable(role = Role.Button, onClickLabel = tr("Try again"), onClick = onRetry)
 
 @Composable
 private fun ImageUnavailable(state: MediaImage, clickable: Modifier) = when (state) {
@@ -1065,21 +1065,21 @@ internal fun MediaLightbox(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!item.isVideo) {
-                    ViewerKey(TetherIcons.ZoomOut, "Zoom out", enabled = scale > MIN_SCALE) { zoomBy(1 / 1.4f) }
+                    ViewerKey(TetherIcons.ZoomOut, tr("Zoom out"), enabled = scale > MIN_SCALE) { zoomBy(1 / 1.4f) }
                     Text(
                         zoomLabel(scale),
                         style = TextStyle(fontFamily = type.mono, fontSize = 11.52.sp, textAlign = TextAlign.Center),
                         color = t.muted,
                         modifier = Modifier.widthIn(min = 51.2.dp).padding(horizontal = t.css.spaceXs),
                     )
-                    ViewerKey(TetherIcons.ZoomIn, "Zoom in", enabled = scale < MAX_SCALE) { zoomBy(1.4f) }
-                    ViewerKey(TetherIcons.RotateCcw, "Reset zoom", enabled = scale > MIN_SCALE) {
+                    ViewerKey(TetherIcons.ZoomIn, tr("Zoom in"), enabled = scale < MAX_SCALE) { zoomBy(1.4f) }
+                    ViewerKey(TetherIcons.RotateCcw, tr("Reset zoom"), enabled = scale > MIN_SCALE) {
                         scale = MIN_SCALE
                         offset = Offset.Zero
                     }
                     Spacer(Modifier.size(t.css.spaceMd - t.css.spaceXs))
                 }
-                ViewerKey(TetherIcons.X, "Close", enabled = true, onClick = onClose)
+                ViewerKey(TetherIcons.X, tr("Close"), enabled = true, onClick = onClose)
             }
             Box(
                 Modifier
@@ -1129,10 +1129,10 @@ internal fun MediaLightbox(
                     }
                 }
                 if (canPrev) {
-                    NavKey(TetherIcons.ChevronLeft, "Previous media", Modifier.align(Alignment.CenterStart)) { onIndexChange(index - 1) }
+                    NavKey(TetherIcons.ChevronLeft, tr("Previous media"), Modifier.align(Alignment.CenterStart)) { onIndexChange(index - 1) }
                 }
                 if (canNext) {
-                    NavKey(TetherIcons.ChevronRight, "Next media", Modifier.align(Alignment.CenterEnd)) { onIndexChange(index + 1) }
+                    NavKey(TetherIcons.ChevronRight, tr("Next media"), Modifier.align(Alignment.CenterEnd)) { onIndexChange(index + 1) }
                 }
             }
         }
