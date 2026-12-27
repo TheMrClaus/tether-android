@@ -458,41 +458,16 @@ fun ChatScreen(
             transcript = {
             CompositionLocalProvider(LocalToolMediaLoader provides mediaLoader, LocalToolClips provides toolClips.registry, LocalCardStates provides cardStates, LocalMentionExistence provides mentionExistence, LocalMessageActions provides messageActions, LocalForkLineage provides forkLineage) {
             when {
-                session == null -> EmptyCentered(
-                    title = "No session selected",
-                    hint = "Open the menu to pick or create a session.",
-                ) {
-                    TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = "Sessions")
-                }
+                session == null -> NoSessionState(onOpenDrawer)
 
                 // T13.2: offline with nothing on the device: say so, not "Connecting…". r2: only while
                 // not connected; connected, the attach is on its way and the loading state below shows.
                 projection == null && sync?.freshness == com.tether.app.client.Freshness.NotDownloaded &&
                     connection != com.tether.app.client.ConnectionState.Connected -> WithSendBubbles(sends) { SessionNotDownloaded() }
 
-                projection == null -> WithSendBubbles(sends) { Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "Connecting to the session…",
-                        color = t.muted,
-                        fontFamily = Manrope,
-                        fontWeight = TetherWeights.body,
-                        fontSize = 13.6.sp,
-                    )
-                } }
+                projection == null -> WithSendBubbles(sends) { ConnectingState() }
 
-                !chatHasHistory(projection, tree) -> WithSendBubbles(sends) {
-                    EmptyCentered(
-                        label = "Headless agent",
-                        title = "Send a message to start the conversation.",
-                        hint = "Tools that need permission will surface an approval here before they run.",
-                    )
-                }
+                !chatHasHistory(projection, tree) -> WithSendBubbles(sends) { FreshSessionState() }
 
                 activeRun != null -> WithSendBubbles(sends) { RunTab(
                     projection = projection,
@@ -766,6 +741,45 @@ internal fun WithSendBubbles(sends: SendBubbles, content: @Composable () -> Unit
             )
         }
     }
+}
+
+@Composable
+private fun NoSessionState(onOpenDrawer: () -> Unit) {
+    EmptyCentered(
+        title = "No session selected",
+        hint = "Open the menu to pick or create a session.",
+    ) {
+        TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = "Sessions")
+    }
+}
+
+@Composable
+private fun ConnectingState() {
+    val t = LocalTetherTokens.current
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Connecting to the session…",
+            color = t.muted,
+            fontFamily = Manrope,
+            fontWeight = TetherWeights.body,
+            fontSize = 13.6.sp,
+        )
+    }
+}
+
+@Composable
+private fun FreshSessionState() {
+    EmptyCentered(
+        label = "Headless agent",
+        title = "Send a message to start the conversation.",
+        hint = "Tools that need permission will surface an approval here before they run.",
+    )
 }
 
 @Composable
