@@ -13,6 +13,7 @@ import com.tether.app.protocol.LogEntry
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -102,7 +103,7 @@ object LogReadings {
         } else if (entry.reason != null) {
             parts.add(entry.reason!!)
         }
-        entry.outstanding?.let { parts.add("${numberToString(it)} outstanding") }
+        entry.outstanding?.let { parts.add(trn(if (it % 1.0 == 0.0) it.toInt() else 2, "{n} outstanding", "{n} outstanding", "n" to numberToString(it))) }
         entry.message?.let(parts::add)
         return parts.joinToString(" · ")
     }

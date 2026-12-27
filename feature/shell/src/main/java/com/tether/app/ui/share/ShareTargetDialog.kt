@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
@@ -59,7 +60,7 @@ object ShareTargetCopy {
 
     /** What came in: "Text", "1 file", "Text and 3 files". */
     fun summary(hasText: Boolean, files: Int): String {
-        val f = if (files == 1) "1 file" else "$files files"
+        val f = trn(files, "{n} file", "{n} files")
         return when {
             hasText && files > 0 -> tr("Text and {f}", "f" to f)
             files > 0 -> f

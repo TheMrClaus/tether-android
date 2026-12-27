@@ -52,7 +52,7 @@ data class TopbarUpdate(
             }
             val name = when (view) {
                 is UpdateView.Running -> tr("Update running: {label}, step {index} of {count}. Show progress", "label" to UpdatePhases.label(view.index), "index" to (view.index + 1), "count" to view.count)
-                is UpdateView.Done -> "Updated to ${view.version ?: "the new version"}. Reload to finish"
+                is UpdateView.Done -> view.version?.let { tr("Updated to {version}. Reload to finish", "version" to it) } ?: tr("Updated to the new version. Reload to finish")
                 is UpdateView.Failed -> tr("Update failed. Show details")
                 else -> state.doc?.latestVersion?.let { tr("Update available: {value}. Show what's changed", "value" to it) } ?: tr("Update available. Show what's changed")
             }
@@ -62,12 +62,20 @@ data class TopbarUpdate(
                 is UpdateView.Failed -> tr("update failed")
                 else -> tr("update available")
             }
+            // Each hint is its own text: a translation need not be its note with a capital.
+            val hint = when (view) {
+                is UpdateView.Idle -> tr("Version details")
+                is UpdateView.Running -> tr("Update running")
+                is UpdateView.Done -> tr("Updated, reload to finish")
+                is UpdateView.Failed -> tr("Update failed")
+                else -> tr("Update available")
+            }
             val pct = if (view is UpdateView.Running) maxOf(8, Math.round(view.index.toFloat() / view.count * 100)) else 0
             return TopbarUpdate(
                 version = version,
                 visible = visible,
                 tone = tone,
-                hint = if (visible) note.replaceFirstChar { it.uppercase() } else tr("Version details"),
+                hint = hint,
                 label = if (visible) "Tether $version. $name" else tr("Tether {version}. Version details", "version" to version),
                 menuNote = note,
                 ringPct = pct,
