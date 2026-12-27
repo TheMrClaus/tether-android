@@ -55,7 +55,7 @@ object PushChannels {
         PushKind.Question -> QUESTION
         PushKind.TurnEnd -> TURN_DONE
         PushKind.ResumeChoice -> RATE_LIMIT
-        PushKind.Other -> GENERAL
+        PushKind.ClaudeSignIn, PushKind.Other -> GENERAL
     }
 
     /** Channels whose importance drives a heads-up; the rest post quietly. */

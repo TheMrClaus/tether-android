@@ -25,10 +25,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
@@ -178,6 +180,8 @@ fun SettingsScreen(
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit = {},
     /** #258: raised by the Overview's "See how to fix it"; see [ServerSettingsBinding.clientIpFocus]. */
     clientIpFocus: Int = 0,
+    /** Raised to move an already open Settings to [initialRoute] (a tapped sign-in notice). */
+    routeRequest: Int = 0,
 ) {
     val serverSettings by client.serverSettings.collectAsStateWithLifecycle()
     val connection by client.connection.collectAsStateWithLifecycle()
@@ -185,6 +189,13 @@ fun SettingsScreen(
     val state = rememberSaveable(saver = SettingsDialogState.Saver) {
         val route = initialRoute ?: if (initialTab == SettingsTab.General) RuntimeDeskRoute.Root else RuntimeDeskRoute.fromLegacyTab(initialTab)
         SettingsDialogState(initialTab, route = route)
+    }
+    var routeApplied by rememberSaveable { mutableIntStateOf(routeRequest) }
+    LaunchedEffect(routeRequest) {
+        if (routeRequest != routeApplied) {
+            routeApplied = routeRequest
+            initialRoute?.let { state.route = it }
+        }
     }
     // ta-9q2: Claude accounts are read for the server signed in to, and only for it.
     val server by client.serverUrl.collectAsStateWithLifecycle()
@@ -197,6 +208,8 @@ fun SettingsScreen(
         if (configured) serverOrigin(server) else null,
         actions = client.claudeAccountActions,
         opener = loginOpener,
+        yearTokens = client.claudeYearTokens,
+        usage = client.usage,
     )
     // ta-t7l: Advanced and Metadata, read from the client's per-server frames and written back to
     // the server they were drawn from (the client refuses a write once the socket is another's).
@@ -494,6 +507,8 @@ fun SettingsFrame(
                 RuntimeDeskDestinations.Accounts -> accountEntities
                 else -> emptyList()
             }
+            // Every way of leaving a page is a route change, and a hidden page stays composed: the pasted token goes here.
+            DisposableEffect(route) { onDispose { accountHost.closeDrafts() } }
             val preferenceOrigin = serverOrigin(serverUrl.collectAsStateWithLifecycle().value)
             val detailInputs: (Boolean) -> RuntimeDeskDetailInputs = { isNarrow ->
                 RuntimeDeskDetailInputs(
@@ -769,9 +784,9 @@ private fun RuntimeAccountsPanel(
                         null
                     }
                     if (credential != null) {
-                        host.Access(credential.id, sectionFollows = true)
+                        host.Access(credential.id, sectionFollows = true, visible = accountVisible && mountedEntity == canonical)
                     } else if (host.loading && mountedAccount.provider == "claude") {
-                        host.Access(mountedAccount.accountId, sectionFollows = true)
+                        host.Access(mountedAccount.accountId, sectionFollows = true, visible = accountVisible && mountedEntity == canonical)
                     } else {
                         AccountAccessUnavailable(narrow, mountedAccount.provider, accountProfile != null)
                     }

@@ -112,6 +112,7 @@ internal fun LazyListScope.crashSection(
     onToggleStack: () -> Unit,
     copy: CrashCopyState,
     onClear: () -> Unit,
+    appVersionCode: Long? = null,
 ) {
     val copyText = { CrashReadings.copyText(crash, exits, zone) }
     if (crash != null) {
@@ -135,6 +136,15 @@ internal fun LazyListScope.crashSection(
                 MetaItem("Thread", null, crash.thread, codeDirection),
             )
             MetaRows(lines, narrow, Modifier.padding(top = LocalTetherTokens.current.css.spaceMd).testTag(LogDialogTags.CrashMeta))
+            if (CrashReadings.fromOlderVersion(crash, appVersionCode)) {
+                val t = LocalTetherTokens.current
+                Text(
+                    CrashReadings.OLDER_VERSION,
+                    color = t.muted,
+                    style = cssText(LocalTetherTypography.current.ui, 0.75f, 600),
+                    modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceMd).testTag(LogDialogTags.CrashOlder),
+                )
+            }
         }
         item(key = "crash-exception") {
             val t = LocalTetherTokens.current

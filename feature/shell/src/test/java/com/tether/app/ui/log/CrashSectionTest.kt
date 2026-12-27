@@ -1,5 +1,9 @@
 package com.tether.app.ui.log
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
@@ -339,6 +343,56 @@ class DeviceLogDialogTest {
         assertEquals(0, rule.onAllNodes(hasText("Last crash")).fetchSemanticsNodes().size)
         rule.onNodeWithTag(LogDialogTags.Exits).assertExists()
         assertTrue(other.isFile)
+    }
+
+    /** The dialog over [store], open while [open] says so, on an app of version [appVersionCode]. */
+    private fun host(store: CrashRecordStore, appVersionCode: Long?, open: () -> Boolean = { true }) {
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.StudioDark)) {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    if (open()) {
+                        DeviceLogDialog(
+                            entries = LogFixtures.mixed, sessions = LogFixtures.sessions, state = LogDialogState(stats = LogFixtures.stats),
+                            onRefresh = {}, onDismiss = {}, store = store, readExits = { emptyList() }, io = Dispatchers.Unconfined,
+                            appVersionCode = appVersionCode,
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun stored() = CrashRecordStore(File(dir.root, CrashRecordStore.FILE_NAME)).also { it.write(LogFixtures.crash) }
+
+    private fun count(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test
+    fun aRecordFromAnOlderAppVersionSaysSoBesideWhenAndWhichVersion() {
+        host(stored(), appVersionCode = LogFixtures.crash.versionCode + 1)
+        rule.onNodeWithText(CrashReadings.OLDER_VERSION).assertIsDisplayed()
+        assertEquals(1, count(LogDialogTags.CrashMeta))
+    }
+
+    @Test
+    fun aRecordFromTheRunningVersionIsNotMarked() {
+        host(stored(), appVersionCode = LogFixtures.crash.versionCode)
+        assertEquals(1, count(LogDialogTags.Crash))
+        assertEquals(0, count(LogDialogTags.CrashOlder))
+    }
+
+    @Test
+    fun aClearedRecordStaysGoneWhenTheDialogIsOpenedAgain() {
+        var open by mutableStateOf(true)
+        host(stored(), appVersionCode = null) { open }
+        rule.onNodeWithContentDescription("Clear crash record").performClick()
+        rule.waitForIdle()
+        open = false
+        rule.waitForIdle()
+        open = true
+        rule.waitForIdle()
+        assertEquals(1, count(LogDialogTags.Dialog))
+        assertEquals(0, count(LogDialogTags.Crash))
     }
 
     @Test

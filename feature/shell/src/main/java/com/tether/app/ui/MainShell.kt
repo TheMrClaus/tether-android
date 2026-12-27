@@ -432,6 +432,20 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val accounts = remember(vm) { com.tether.app.ui.usage.UsageAccountsState(usageScope, { vm.client.usage }, usageOrigin, { accountUsageFrames.value }) }
     val codexReset = remember(vm) { com.tether.app.ui.usage.CodexResetState(usageScope, { vm.client.usage }, usageOrigin) }
     val claudeReset = remember(vm) { com.tether.app.ui.usage.ClaudeResetState(usageScope, { vm.client.usage }, usageOrigin) }
+    // A tapped Claude sign-in notice: the same place as the bar's Accounts key, from wherever the shell is.
+    var settingsRouteRequest by rememberSaveable { mutableIntStateOf(0) }
+    AccountsLinkEffect(vm) {
+        shell.closeDrawer()
+        showLog = false
+        workspacePickerOpen = false
+        updateWindowOpen = false
+        accounts.close()
+        // A fresh Settings reads the accounts as it mounts; an open one is asked here.
+        if (settingsOpen) accounts.refresh()
+        settingsRoute = accountsLimitsRoute()
+        settingsRouteRequest += 1
+        settingsOpen = true
+    }
     val sessionControls by vm.client.sessionControls.collectAsStateWithLifecycle()
     val openUsagePage: () -> Unit = {
         shell.closeDrawer()
@@ -673,7 +687,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
             ),
     ) {
         if (settingsOpen) {
-            ShellSettings(vm, prefs, workspaceRoot, settingsRoute, accounts, codexReset, claudeReset, clientIpFocus, onReturn = {
+            ShellSettings(vm, prefs, workspaceRoot, settingsRoute, accounts, codexReset, claudeReset, clientIpFocus, settingsRouteRequest, onReturn = {
                 settingsOpen = false
                 clientIpFocus = 0
                 settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute.Root
@@ -697,11 +711,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onOpenFiles = { fileBrowser.open() },
                 // Accounts enters the one Runtime Desk workspace and refreshes its existing state.
                 onOpenUsage = {
-                    settingsRoute = com.tether.app.ui.settings.RuntimeDeskRoute(
-                        com.tether.app.ui.settings.RuntimeDeskDestinations.Accounts,
-                        com.tether.app.ui.settings.RuntimeDeskEntities.LimitsBalance,
-                        com.tether.app.ui.settings.RuntimeDeskLevel.Detail,
-                    )
+                    settingsRoute = accountsLimitsRoute()
                     settingsOpen = true
                 },
                 onOpenUsageAnalytics = openUsagePage,
@@ -1015,6 +1025,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         }
         // dashboard.tsx:1446: the rail belongs to Sessions (and Scheduled); the Overview is full width.
         val showRail = (view == DashboardView.Sessions || view == DashboardView.Scheduled) && !usageOpen
+        // One folder label for the phone bar and the tablet header.
+        val sessionWorkspace: (AgentSession) -> String = { open -> sessionWorkspaceName(listHomes.of(open), pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) }
         CompositionLocalProvider(com.tether.app.ui.shell.LocalShellFreshness provides shellFreshness, com.tether.app.ui.chat.LocalBrowserOpenState provides browserOpenState) {
         // ta-ncrz: the pane's flag, Full screen and channel sit above the shell switch, so crossing the expanded breakpoint keeps them.
         com.tether.app.ui.chat.ProvideBrowserPaneSession(session?.id) {
@@ -1038,7 +1050,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onStartSession = vm::openDraft,
                 current = current,
                 showRail = showRail,
-                sessionWorkspace = { open -> sessionWorkspaceName(listHomes.of(open), pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) },
+                sessionWorkspace = sessionWorkspace,
             )
         } else {
             PhoneShell(
@@ -1061,12 +1073,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 phoneSlot = if (usageOpen) {
                     { com.tether.app.ui.usage.UsageRangeSwitch(usageState) }
                 } else null,
-                sessionWorkspace = { open ->
-                    val home = listHomes.of(open)
-                    com.tether.app.ui.util.projectName(
-                        com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(home, listOfNotNull(workspaceRoot)) ?: home,
-                    )
-                },
+                sessionWorkspace = sessionWorkspace,
             )
         }
         }
@@ -1241,6 +1248,7 @@ private fun ShellSettings(
     codexReset: com.tether.app.ui.usage.CodexResetState,
     claudeReset: com.tether.app.ui.usage.ClaudeResetState,
     clientIpFocus: Int,
+    routeRequest: Int,
     onReturn: () -> Unit,
 ) {
     val preferences by remember(prefs, vm.client) { prefs.preferencesFor(vm.client.serverUrl) }.collectAsStateWithLifecycle(initialValue = com.tether.app.ui.prefs.TetherPreferences.Default)
@@ -1265,6 +1273,9 @@ private fun ShellSettings(
         accounts.data?.deepseek?.accounts.orEmpty().forEachIndexed { index, account ->
             add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("deepseek", account.id), "DeepSeek ${index + 1}", "Usage only"))
         }
+        accounts.data?.antigravity.orEmpty().forEach { account ->
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("antigravity", account.id), "Antigravity", "Usage only"))
+        }
     }
     com.tether.app.ui.settings.SettingsScreen(
         vm.client,
@@ -1274,6 +1285,7 @@ private fun ShellSettings(
         initialRoute = route,
         accountLimitEntities = usageEntities,
         clientIpFocus = clientIpFocus,
+        routeRequest = routeRequest,
         accountsLimits = { target ->
             com.tether.app.ui.usage.UsageAccountsContent(
                 accounts,
@@ -1285,6 +1297,24 @@ private fun ShellSettings(
             )
         },
     )
+}
+
+/** Settings at Accounts & limits (the web's `/?panel=accounts`). */
+private fun accountsLimitsRoute() = com.tether.app.ui.settings.RuntimeDeskRoute(
+    com.tether.app.ui.settings.RuntimeDeskDestinations.Accounts,
+    com.tether.app.ui.settings.RuntimeDeskEntities.LimitsBalance,
+    com.tether.app.ui.settings.RuntimeDeskLevel.Detail,
+)
+
+@Composable
+private fun AccountsLinkEffect(vm: TetherViewModel, open: () -> Unit) {
+    val asked by vm.accountsLink.collectAsStateWithLifecycle()
+    val current by androidx.compose.runtime.rememberUpdatedState(open)
+    LaunchedEffect(asked) {
+        if (!asked) return@LaunchedEffect
+        vm.takeAccountsLink()
+        current()
+    }
 }
 
 /** T6.7: the caption over an error toast whose words a server wrote. */

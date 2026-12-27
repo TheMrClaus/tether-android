@@ -72,6 +72,7 @@ import com.tether.app.client.AccountWindow
 import com.tether.app.client.AccountsUsage
 import com.tether.app.client.ClaudeResetGrantsReading
 import com.tether.app.client.CodexResetCredits
+import com.tether.app.client.AntigravityUsage
 import com.tether.app.client.DeepSeekAccount
 import com.tether.app.client.DeepSeekUnavailable
 import com.tether.app.client.DeepSeekUsage
@@ -92,6 +93,7 @@ import com.tether.app.ui.components.TetherSeam
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.components.dialogScrim
+import com.tether.app.ui.icons.ProviderLogo
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.shell.ChromeIconKey
 import com.tether.app.ui.shell.cssText
@@ -110,7 +112,7 @@ import com.tether.app.ui.theme.tabularNums
 /*
  * T9.2: the Accounts dialog — components/usage-accounts-dialog.tsx, the top bar's "Accounts"
  * (`onOpenUsage`): every Claude identity's rate-limit windows with its usage-limit reset grants,
- * Codex with its banked resets, and DeepSeek's balances and live pricing. On the
+ * Codex with its banked resets, Antigravity's quota groups, and DeepSeek's balances and live pricing. On the
  * `settings-dialog recycle-dialog log-dialog` chrome (the Health dialog's), Studio's
  * `.usage-accounts-dialog` rules (studio.css 837-860, ≤ 640: 958, 1029-1030).
  *
@@ -130,6 +132,8 @@ internal object AccountsTags {
     const val Chips = "usage-accounts-chips"
     fun chip(key: String) = "usage-accounts-chip-$key"
     fun badge(id: String) = "usage-account-badge-$id"
+    fun signIn(id: String) = "usage-account-signin-$id"
+    fun yearToken(id: String, line: Int) = "usage-account-year-token-$id-$line"
     fun card(id: String) = "usage-account-$id"
     fun update(id: String) = "usage-account-update-$id"
     fun useGrant(grantId: String) = "claude-reset-grant-use-$grantId"
@@ -309,7 +313,7 @@ private fun Body(
     val type = LocalTetherTypography.current
     val env = LocalUsageEnv.current
     val data = state.data
-    val active = activeEntity?.let { Regex("^usage:(claude|codex|deepseek):(.+)$").matchEntire(it) }
+    val active = activeEntity?.let { Regex("^usage:(claude|codex|deepseek|antigravity):(.+)$").matchEntire(it) }
     val activeProvider = active?.groupValues?.get(1)
     val activeId = active?.groupValues?.get(2)
     var engineFilter by rememberSaveable { mutableStateOf("all") }
@@ -336,6 +340,7 @@ private fun Body(
             active == null -> null
             activeProvider == "codex" -> "Codex"
             activeProvider == "deepseek" -> "DeepSeek"
+            activeProvider == "antigravity" -> "Antigravity"
             else -> "Claude accounts"
         }
         embeddedRefreshTitle?.let { title ->
@@ -355,15 +360,16 @@ private fun Body(
                     (activeProvider == null || (activeProvider == "claude" && entry.id == activeId))
             }
             val codexEntries = data.codex.filter { activeProvider == null || (activeProvider == "codex" && it.id == activeId) }
+            val antigravityEntries = data.antigravity.filter { activeProvider == null || (activeProvider == "antigravity" && it.id == activeId) }
             val deepseekAccounts = data.deepseek?.accounts.orEmpty().filter { activeProvider == null || (activeProvider == "deepseek" && it.id == activeId) }
             val deepseekCount = data.deepseek?.takeIf { activeProvider == null }?.let { deepSeekCards(it, data.generatedAt).size } ?: 0
-            val engineCounts = listOf("claude" to claude.size, "codex" to codexEntries.size, "deepseek" to deepseekCount).filter { it.second > 0 }
+            val engineCounts = listOf("claude" to claude.size, "codex" to codexEntries.size, "antigravity" to antigravityEntries.size, "deepseek" to deepseekCount).filter { it.second > 0 }
             val showChips = active == null && engineCounts.size > 1
             val activeFilter = if (showChips && engineFilter != "all" && engineCounts.any { it.first == engineFilter }) engineFilter else "all"
             val shows = { key: String -> activeFilter == "all" || activeFilter == key }
             val showTitles = !showChips || activeFilter == "all"
             if (showChips) EngineChips(engineCounts, activeFilter) { engineFilter = it }
-            val selectedFound = active == null || claude.isNotEmpty() || codexEntries.isNotEmpty() || deepseekAccounts.isNotEmpty()
+            val selectedFound = active == null || claude.isNotEmpty() || codexEntries.isNotEmpty() || antigravityEntries.isNotEmpty() || deepseekAccounts.isNotEmpty()
             if (accountDetail && !selectedFound) {
                 SelectedUsageUnavailable(state)
             }
@@ -413,6 +419,21 @@ private fun Body(
                                     onUseCredit(CodexResetRequest(credits.availableCount, credits.credits, codex.windows, onDone = { state.refresh() }))
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            if (antigravityEntries.isNotEmpty() && shows("antigravity")) {
+                if (showTitles && !(embedded && activeProvider == "antigravity")) SectionTitle("Antigravity", embedded = embedded)
+                Grid(columns) {
+                    antigravityEntries.map { entry ->
+                        {
+                            AntigravityCard(
+                                entry = entry,
+                                generatedAt = data.generatedAt,
+                                onRefresh = { state.refresh("antigravity") },
+                                refreshing = state.refreshingId == "antigravity",
+                            )
                         }
                     }
                 }
@@ -655,6 +676,9 @@ private fun AccountCard(
                 }
             }
         }
+        UsageAccountsModel.signInNotice(entry.signIn, env.now().toDouble(), env, entry.credentialInUse)?.let { SignInLine(AccountsTags.signIn(entry.id), it) }
+        UsageAccountsModel.yearTokenLines(entry.yearToken, entry.credentialInUse, env.now().toDouble(), env)
+            .forEachIndexed { index, line -> SignInLine(AccountsTags.yearToken(entry.id, index), line) }
         if (rows.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 rows.forEach { (rowLabel, window) -> WindowRow(rowLabel, window, env) }
@@ -670,10 +694,77 @@ private fun AccountCard(
     }
 }
 
+/** `AntigravityCard` (usage-accounts-dialog.tsx): one titled block per quota group, the state line by reason. */
+@Composable
+private fun AntigravityCard(entry: AntigravityUsage, generatedAt: Double, onRefresh: () -> Unit, refreshing: Boolean) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val env = LocalUsageEnv.current
+    val label = LabelText.label(entry.label).ifEmpty { entry.label }
+    // Not the bare id: the server's one Antigravity row is "default", as the host's Claude row is.
+    val key = if (entry.id == "default") "antigravity" else "antigravity-${entry.id}"
+    val groups = if (entry.source == "live") entry.groups else emptyList()
+    CardFrame(AccountsTags.card(key)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(36.dp).cssSurface(RoundedCornerShape(9.dp), t.mineral), contentAlignment = Alignment.Center) {
+                ProviderLogo("antigravity", color = t.ink, markSize = 20.dp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(label, color = t.white, style = cssText(type.ui, 0.9375f, 650), modifier = Modifier.semantics { heading() })
+                entry.planName?.let {
+                    Text("Plan: ${LabelText.label(it).ifEmpty { it }}", color = t.muted, style = cssText(type.mono, 0.75f, 400, lineHeight = 1.5f))
+                }
+            }
+            val look = rememberIconLook(t.ink, t.radiusSm, enabled = !refreshing)
+            SpinningKey(spinning = refreshing) { angle ->
+                ChromeIconKey(onRefresh, TetherIcons.RefreshCw, "Update $label", look, 44.dp, 44.dp, 13.dp, enabled = !refreshing, modifier = Modifier.testTag(AccountsTags.update(key)).rotate(angle))
+            }
+        }
+        UsageAccountsModel.antigravityMessage(entry)?.let { Note(it, t.faint) }
+        groups.forEach { group ->
+            val rows = UsageAccountsModel.rows(group.windows)
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    LabelText.label(group.name).ifEmpty { group.name },
+                    color = t.white,
+                    style = cssText(type.ui, 0.75f, 650),
+                    modifier = Modifier.semantics { heading() },
+                )
+                rows.forEach { (rowLabel, window) -> WindowRow(rowLabel, window, env) }
+                if (rows.isEmpty()) Note("No limits reported for this group.", t.faint)
+            }
+        }
+        if (entry.source == "live" && groups.isEmpty()) Note("No rate-limit data reported yet.", t.faint)
+        UsageAccountsModel.antigravityCredits(entry)?.let { Note(it, t.faint) }
+        UsageAccountsModel.antigravityThrottled(entry, generatedAt)?.let { Note(it, t.warning) }
+        UsageAccountsModel.antigravityAge(entry, generatedAt, env)?.let { Note(it, t.faint) }
+    }
+}
+
 /** `.usage-account-stale` / `.usage-account-empty` (Studio 12px / 1.6). */
 @Composable
 private fun Note(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(text, color = color, style = cssText(LocalTetherTypography.current.ui, 0.75f, 400, lineHeight = 1.6f), modifier = modifier)
+}
+
+/** When the account's sign-in or token ends: the words carry it; the icon and the colour only add to them. */
+@Composable
+private fun SignInLine(tag: String, notice: UsageAccountsModel.SignInNotice) {
+    val t = LocalTetherTokens.current
+    val color = when (notice.tone) {
+        UsageAccountsModel.SignInTone.Calm -> t.muted
+        UsageAccountsModel.SignInTone.Soon -> t.warning
+        UsageAccountsModel.SignInTone.Ended -> t.danger
+    }
+    Row(
+        Modifier.semantics(mergeDescendants = true) {}.testTag(tag),
+        horizontalArrangement = Arrangement.spacedBy(6.4.dp),
+    ) {
+        if (notice.tone != UsageAccountsModel.SignInTone.Calm) {
+            Icon(TetherIcons.ShieldAlert, contentDescription = null, tint = color, modifier = Modifier.padding(top = 2.4.dp).size(12.dp))
+        }
+        Note(notice.text, color, Modifier.weight(1f))
+    }
 }
 
 /** `.badge` (usage-limits.module.css): the "89% 5h" chip, wait colours, danger once critical. */

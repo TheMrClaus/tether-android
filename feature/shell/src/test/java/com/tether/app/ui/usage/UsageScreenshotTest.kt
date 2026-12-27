@@ -2,7 +2,9 @@ package com.tether.app.ui.usage
 
 import androidx.compose.runtime.Composable
 import com.tether.app.ui.theme.VisualStyle
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,6 +34,7 @@ import com.tether.app.ui.statusline.screenshots.choiceFor
 import com.tether.app.ui.statusline.screenshots.goldenPath
 import com.tether.app.ui.statusline.screenshots.snapBoard
 import com.tether.app.ui.theme.LocalReducedMotion
+import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.usage.UsageFixtures.ORIGIN
@@ -225,6 +228,109 @@ class UsagePageFullTabletScreenshotTest(private val skin: TetherSkin) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
+/** The Antigravity account's card, as its Settings account page draws it (the other goldens' payload has none). */
+/** One card is shorter than the screen: paint the dialog's surface under it, as the app does. */
+@Composable
+private fun CardBackdrop(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize().background(LocalTetherTokens.current.graphite)) { content() }
+
+private fun ComposeContentTestRule.snapAntigravity(skin: TetherSkin, size: ScreenSize) {
+    mainClock.autoAdvance = false
+    setContent {
+        TetherTheme(choiceFor(skin), VisualStyle.LiquidGlass) {
+            CompositionLocalProvider(LocalReducedMotion provides true, LocalUsageEnv provides UsageFixtures.env) {
+                val scope = rememberCoroutineScope()
+                val source = remember { FakeUsageSource() }
+                val state = remember {
+                    UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(UsageAntigravityFixtures.accounts()) }
+                }
+                CardBackdrop { UsageAccountsContent(state, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:antigravity:default", accountDetail = true) }
+            }
+        }
+    }
+    settle()
+    onRoot().captureRoboImage(goldenPath("runtime-desk-limits-antigravity", skin, size), roborazziOptions = exact())
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class UsageAntigravityPhoneScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapAntigravity(skin, ScreenSize.Phone)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w1280dp-h800dp-mdpi")
+class UsageAntigravityTabletScreenshotTest(private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapAntigravity(skin, ScreenSize.Tablet)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = TetherSkin.entries.map { arrayOf<Any>(it) }
+    }
+}
+
+/** A Claude account's card with each state of its sign-in line. */
+private fun ComposeContentTestRule.snapSignIn(state: UsageClaudeSignInFixtures.State, skin: TetherSkin, size: ScreenSize, suffix: String = "") {
+    mainClock.autoAdvance = false
+    setContent {
+        TetherTheme(choiceFor(skin), VisualStyle.LiquidGlass) {
+            CompositionLocalProvider(LocalReducedMotion provides true, LocalUsageEnv provides UsageFixtures.env) {
+                val scope = rememberCoroutineScope()
+                val source = remember { FakeUsageSource() }
+                val usage = remember {
+                    UsageAccountsState(scope, { source }, { ORIGIN }, clock = { UsageFixtures.NOW }).also { it.seed(UsageClaudeSignInFixtures.accounts(state)) }
+                }
+                CardBackdrop { UsageAccountsContent(usage, onUseCredit = {}, onUseGrant = {}, activeEntity = "usage:claude:work", accountDetail = true) }
+            }
+        }
+    }
+    settle()
+    onRoot().captureRoboImage(goldenPath("runtime-desk-limits-signin-${state.id}$suffix", skin, size), roborazziOptions = exact())
+}
+
+private fun signInShots(states: List<UsageClaudeSignInFixtures.State>): List<Array<Any>> =
+    states.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class UsageSignInPhoneScreenshotTest(private val state: UsageClaudeSignInFixtures.State, private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapSignIn(state, skin, ScreenSize.Phone)
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = signInShots(UsageClaudeSignInFixtures.State.entries)
+    }
+}
+
+/** The longest sign-in line wraps at 1.3x. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi", fontScale = 1.3f)
+class UsageSignInFontScaleScreenshotTest(private val state: UsageClaudeSignInFixtures.State, private val skin: TetherSkin) {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun usage() = rule.snapSignIn(state, skin, ScreenSize.Phone, suffix = "-font-1.3x")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = signInShots(listOf(UsageClaudeSignInFixtures.State.AnyDay))
     }
 }
 

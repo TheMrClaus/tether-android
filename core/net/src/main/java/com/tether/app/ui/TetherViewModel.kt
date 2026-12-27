@@ -1452,6 +1452,19 @@ class TetherViewModel(
     // closed, so its query and filters survive a close and reopen too.
     // ------------------------------------------------------------------
 
+    private val _accountsLink = MutableStateFlow(false)
+
+    /** A tapped sign-in notice asks for Accounts & limits; the shell takes it once. */
+    val accountsLink: StateFlow<Boolean> = _accountsLink.asStateFlow()
+
+    fun openAccountsFromLink() {
+        _accountsLink.value = true
+    }
+
+    fun takeAccountsLink() {
+        _accountsLink.value = false
+    }
+
     private val _globalSearchOpen = MutableStateFlow(false)
     val globalSearchOpen: StateFlow<Boolean> = _globalSearchOpen.asStateFlow()
 

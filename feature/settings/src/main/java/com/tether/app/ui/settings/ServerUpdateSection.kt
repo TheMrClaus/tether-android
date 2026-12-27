@@ -56,9 +56,6 @@ object ServerUpdateTags {
     const val Note = "server-update-note"
     const val Check = "server-update-check"
     const val Update = "server-update-start"
-    const val Confirm = "server-update-confirm"
-    const val ConfirmKey = "server-update-confirm-key"
-    const val Cancel = "server-update-cancel"
     const val Progress = "server-update-progress"
     const val Dismiss = "server-update-dismiss"
     const val Retry = "server-update-retry"
@@ -121,7 +118,6 @@ internal fun ServerUpdateRows(
     onDismiss: (String) -> Unit = {},
     onFinish: () -> Unit = {},
     onNoteClear: () -> Unit = {},
-    confirming: Boolean = false,
     /** Goldens: the version window drawn open. */
     windowOpen: Boolean = false,
     /** Goldens pin the window's clock. */
@@ -129,7 +125,6 @@ internal fun ServerUpdateRows(
     modifier: Modifier = Modifier,
 ) {
     if (!state.sectionVisible) return
-    var confirm by remember { mutableStateOf(confirming) }
     var window by remember { mutableStateOf(windowOpen) }
     val doc = state.doc
     val view = state.view
@@ -234,43 +229,17 @@ internal fun ServerUpdateRows(
                     view is UpdateView.Pending && doc.installedAhead -> versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.AHEAD, checkKey)
                     view is UpdateView.Pending && !doc.deployAvailable -> versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.UNAVAILABLE, checkKey)
                     view is UpdateView.Pending -> {
-                        versionRow(ServerUpdateCopy.available(latest), ServerUpdateCopy.youHave(doc.currentVersion).ifEmpty { null }) { m ->
+                        // One tap starts it, so what a restart does is said here, before the tap.
+                        val caption = listOf(ServerUpdateCopy.youHave(doc.currentVersion), ServerUpdateCopy.RESTART_LINE).filter { it.isNotEmpty() }.joinToString(" ")
+                        versionRow(ServerUpdateCopy.available(latest), caption) { m ->
                             TetherKey(
-                                onClick = { onNoteClear(); confirm = true },
-                                enabled = !state.starting && !confirm,
+                                onClick = { onNoteClear(); onStart() },
+                                enabled = !state.starting,
                                 classes = KeyClasses.ButtonPrimary,
-                                label = ServerUpdateCopy.updateKey(latest),
+                                label = if (state.starting) ServerUpdateCopy.STARTING else ServerUpdateCopy.updateKey(latest),
                                 icon = TetherIcons.Download,
                                 iconSize = 14.dp,
                                 modifier = m.testTag(ServerUpdateTags.Update),
-                            )
-                        }
-                        if (doc.notes.isNotEmpty()) {
-                            SettingsRow(
-                                kind = RowKind.Server,
-                                narrow = narrow,
-                                text = { m -> SettingsRowText("What's changed", AnnotatedString(doc.notes.joinToString("\n") { "• $it" }), m.testTag(ServerUpdateTags.Notes)) },
-                            )
-                        }
-                        if (confirm) {
-                            SettingsRow(
-                                kind = RowKind.Server,
-                                narrow = narrow,
-                                text = { m -> SettingsRowText(ServerUpdateCopy.CONFIRM_TITLE, AnnotatedString(ServerUpdateCopy.RESTART_LINE), m.testTag(ServerUpdateTags.Confirm)) },
-                                control = { m ->
-                                    // Stacked under its text (phone) the pair fills the row like every other key here, half each.
-                                    val fills = LocalSettingsRowsStack.current
-                                    Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TetherKey(
-                                            onClick = { confirm = false; onStart() },
-                                            enabled = !state.starting,
-                                            classes = KeyClasses.ButtonPrimary,
-                                            label = ServerUpdateCopy.CONFIRM,
-                                            modifier = (if (fills) Modifier.weight(1f) else Modifier).testTag(ServerUpdateTags.ConfirmKey),
-                                        )
-                                        TetherKey(onClick = { confirm = false }, classes = KeyClasses.ButtonSecondary, label = ServerUpdateCopy.CANCEL, modifier = (if (fills) Modifier.weight(1f) else Modifier).testTag(ServerUpdateTags.Cancel))
-                                    }
-                                },
                             )
                         }
                     }
@@ -284,6 +253,15 @@ internal fun ServerUpdateRows(
                 kind = RowKind.Server,
                 narrow = narrow,
                 text = { m -> SettingsRowText("Not started", AnnotatedString(note), m.testTag(ServerUpdateTags.Note).semantics { liveRegion = LiveRegionMode.Polite }) },
+            )
+        }
+        // The release notes come last: they can be longer than a phone's screen, and nothing to press or to read first may sit under them.
+        val offersUpdate = view is UpdateView.Pending && !view.refused && !doc.installedAhead && doc.deployAvailable
+        if (offersUpdate && doc.notes.isNotEmpty()) {
+            SettingsRow(
+                kind = RowKind.Server,
+                narrow = narrow,
+                text = { m -> SettingsRowText("What's changed", AnnotatedString(doc.notes.joinToString("\n") { "• $it" }), m.testTag(ServerUpdateTags.Notes)) },
             )
         }
     }

@@ -166,9 +166,13 @@ internal class ClaudeAccountsHostScope(
     private val view: ClaudeAccountsPresentation.View,
     private val narrow: Boolean,
     private val opener: LoginLinkOpener,
+    private val yearTokens: ClaudeYearTokenController,
 ) {
     val accounts: List<ClaudeAccount> get() = controller.state.accounts.orEmpty()
     val loading: Boolean get() = view.loading
+
+    /** The page is left: a pasted token and its form go. */
+    fun closeDrafts() = yearTokens.closeDrafts()
 
     val entities: List<RuntimeDeskNavItem>
         get() = listOf(
@@ -182,22 +186,25 @@ internal class ClaudeAccountsHostScope(
     @Composable
     fun Credentials(accountId: String? = null) {
         // The Providers page has its own "Accounts" heading over this.
-        ClaudeAccountsSection(controller, view, narrow, opener, accountId = accountId, includeSync = false, heading = false)
+        ClaudeAccountsSection(controller, view, narrow, opener, yearTokens, accountId = accountId, includeSync = false, heading = false)
     }
 
     @Composable
     fun Connect() {
-        ClaudeAccountsSection(controller, view, narrow, opener, includeSync = false, overviewOnly = true)
+        ClaudeAccountsSection(controller, view, narrow, opener, yearTokens, includeSync = false, overviewOnly = true)
     }
 
     /** [sectionFollows]: the page draws another section under this one (the single-account page's Usage). */
     @Composable
-    fun Access(accountId: String, sectionFollows: Boolean) {
+    fun Access(accountId: String, sectionFollows: Boolean, visible: Boolean = true) {
+        // A page kept mounted but hidden is left: the pasted token goes.
+        LaunchedEffect(visible) { if (!visible) yearTokens.closeDrafts() }
         ClaudeAccountsSection(
             controller,
             view,
             narrow,
             opener,
+            yearTokens,
             accountId = accountId,
             includeSync = false,
             accessDetail = true,
@@ -220,7 +227,7 @@ internal class ClaudeAccountsHostScope(
 
     @Composable
     fun All() {
-        ClaudeAccountsSection(controller, view, narrow, opener, includeSync = true)
+        ClaudeAccountsSection(controller, view, narrow, opener, yearTokens, includeSync = true)
     }
 }
 
@@ -258,6 +265,20 @@ internal fun ClaudeAccountsHostContent(
         }
     }
     var planRetried by remember(c) { mutableStateOf(false) }
+    val yearActions = binding.yearTokens
+    val usage = binding.usage
+    val y = remember(yearActions, usage, current) {
+        ClaudeYearTokenController(yearActions, usage, current, parent, binding.yearSeed, binding.pace, binding.today, binding.now)
+    }
+    DisposableEffect(y) { onDispose { y.dispose() } }
+    // Read on opening and again after every account change (a sign-out moves the credential in use).
+    LaunchedEffect(y, c.reloads) { y.loadUsage() }
+    val signingIn = c.logins.isNotEmpty()
+    var signedInBefore by remember(y) { mutableStateOf(false) }
+    LaunchedEffect(y, signingIn) {
+        if (signedInBefore && !signingIn) y.loadUsage()
+        signedInBefore = signingIn
+    }
 
     // r2 (verifier P2): each answer is folded into the state AS IT IS when the answer lands, never
     // into a snapshot read before the call suspended (a sync change made meanwhile would be undone).
@@ -276,7 +297,7 @@ internal fun ClaudeAccountsHostContent(
         c.foldSync(source.sync())
     }
 
-    val host = ClaudeAccountsHostScope(c, ClaudeAccountsPresentation.view(c.state, binding.timeOf), narrow, binding.opener)
+    val host = ClaudeAccountsHostScope(c, ClaudeAccountsPresentation.view(c.state, binding.timeOf), narrow, binding.opener, y)
     content(host)
 }
 
@@ -290,6 +311,7 @@ private fun ClaudeAccountsSection(
     view: ClaudeAccountsPresentation.View,
     narrow: Boolean,
     opener: LoginLinkOpener,
+    yearTokens: ClaudeYearTokenController,
     accountId: String? = null,
     includeSync: Boolean = true,
     overviewOnly: Boolean = false,
@@ -347,7 +369,7 @@ private fun ClaudeAccountsSection(
             else -> Column {
                 val accounts = c.state.accounts.orEmpty().associateBy { it.id }
                 view.cards.filter { accountId == null || it.id == accountId }.forEach { card ->
-                    accounts[card.id]?.let { AccountCard(card, it, c, narrow, opener, includeRemove) }
+                    accounts[card.id]?.let { AccountCard(card, it, c, narrow, opener, yearTokens, includeRemove) }
                 }
             }
         }
@@ -555,6 +577,7 @@ private fun AccountCard(
     c: ClaudeAccountsController,
     narrow: Boolean,
     opener: LoginLinkOpener,
+    yearTokens: ClaudeYearTokenController,
     includeRemove: Boolean,
 ) {
     val t = LocalTetherTokens.current
@@ -708,6 +731,7 @@ private fun AccountCard(
             }
             if (c.confirmLogout == id) SignOutConfirm(card, account, c)
             login?.let { LoginRows(card, it, c, narrow, opener) }
+            if (account.checkable) YearTokenRows(account, card.title, yearTokens, narrow, opener)
             if (includeRemove && !syntheticHostDefault) {
                 CardRow(narrow = narrow, title = "Remove account", caption = AnnotatedString("Deletes the profile entry from Tether")) {
                     AccountRemoveControls(card, account, c, narrow)
@@ -1185,7 +1209,7 @@ private fun CardLine(content: @Composable () -> Unit) {
  * [stack]: a field row: the controls get their own line under the text, on every width.
  */
 @Composable
-private fun CardRow(
+internal fun CardRow(
     narrow: Boolean,
     title: String,
     caption: AnnotatedString,

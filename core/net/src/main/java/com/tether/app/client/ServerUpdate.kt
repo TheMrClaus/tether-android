@@ -169,9 +169,8 @@ object ServerUpdateCopy {
     const val CHECKING = "Checking for a server update…"
     const val CHECK = "Check now"
     const val CHECKING_KEY = "Checking…"
-    const val CONFIRM_TITLE = "Update the server?"
-    const val CONFIRM = "Update now"
-    const val CANCEL = "Cancel"
+    /** Both Update keys, from the tap until the server answers. */
+    const val STARTING = "Starting…"
     const val DONE_KEY = "Done"
     const val TRY_AGAIN = "Try again"
     const val AHEAD = "This install runs unreleased code, so it can't update from here."

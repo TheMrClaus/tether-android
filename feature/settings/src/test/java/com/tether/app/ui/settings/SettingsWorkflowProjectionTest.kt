@@ -100,6 +100,18 @@ class SettingsWorkflowProjectionTest {
         assertEquals(1, result.entities.count { it.id == RuntimeDeskEntities.account("claude", "host-login") })
     }
 
+    @Test fun antigravityIsAUsageOnlyProviderAccount() {
+        val result = SettingsAccountProjector.project(emptyList(), listOf(usage("antigravity", "default", "Antigravity")), null)
+
+        val entity = RuntimeDeskEntities.account("antigravity", "default")
+        val item = result.entities.single()
+        assertEquals(entity, item.id)
+        assertEquals("Antigravity", item.label)
+        assertEquals("Usage only", item.supporting)
+        assertEquals(RuntimeDeskEntities.usage("antigravity", "default"), result.usageEntity(entity))
+        assertTrue(result.visibleClaudeUsageIds.isEmpty())
+    }
+
     private fun usage(provider: String, id: String, label: String) =
         RuntimeDeskNavItem(RuntimeDeskEntities.usage(provider, id), label, "Usage only")
 }
