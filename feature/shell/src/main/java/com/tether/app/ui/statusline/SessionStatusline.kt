@@ -1,5 +1,6 @@
 package com.tether.app.ui.statusline
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -113,7 +114,7 @@ fun StatuslineSegments(
         modifier
             // `.statusline { min-width: 4.5rem }`
             .widthIn(min = (4.5f * TetherTypography.SP_PER_REM).dp)
-            .semantics { isTraversalGroup = true; contentDescription = if (stale == null) "Session telemetry" else "Session telemetry, $stale" },
+            .semantics { isTraversalGroup = true; contentDescription = if (stale == null) tr("Session telemetry") else tr("Session telemetry, {stale}", "stale" to stale) },
     ) {
         // Container queries read the strip's own width in rem: 1rem = 16 dp at every font scale (Chrome on Android never
         // scales rem with the Android font size; ta-7njx).

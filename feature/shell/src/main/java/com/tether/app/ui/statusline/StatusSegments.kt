@@ -2,6 +2,7 @@ package com.tether.app.ui.statusline
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionView
 import kotlin.math.floor
 import kotlin.math.max
@@ -71,7 +72,7 @@ fun buildStatusSegments(metrics: TelemetryMetrics?, state: SessionView?, env: Re
     }
 
     taskReading(state?.todo)?.let { task ->
-        val title = if (task.progress != null) "Current task: ${task.text} · ${task.progress}" else "Current task: ${task.text}"
+        val title = if (task.progress != null) tr("Current task: {text} · {progress}", "text" to task.text, "progress" to task.progress) else tr("Current task: {text}", "text" to task.text)
         add(StatusSegment("task", "Now", "Current task", task.text, title, elastic = true))
     }
 }
@@ -100,7 +101,7 @@ fun statuslineFit(containerWidthRem: Float): StatuslineFit = StatuslineFit(
 @Immutable
 data class DialReading(val label: String, val active: Boolean) {
     /** session-dial.tsx:20 aria-label. */
-    val contentDescription: String get() = "Session elapsed time $label"
+    val contentDescription: String get() = tr("Session elapsed time {label}", "label" to label)
 }
 
 /**
@@ -128,7 +129,7 @@ data class GaugeReading(val percent: Int?, val tone: UsageTone, val text: String
     val showsNeedle: Boolean get() = percent != null && percent > 0
 }
 
-const val GaugeFallbackText: String = "Session telemetry"
+val GaugeFallbackText: String get() = tr("Session telemetry")
 
 fun gaugeReading(metrics: TelemetryMetrics?, env: ReadingEnv, title: String? = null): GaugeReading {
     val reading = contextReading(metrics, env)

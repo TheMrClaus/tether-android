@@ -9,6 +9,7 @@ import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.isStr
 import com.tether.app.protocol.helpers.jsRound
 import com.tether.app.protocol.helpers.jsToNumber
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionMetrics
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.protocol.model.UsageWindow
@@ -163,9 +164,9 @@ fun contextReading(metrics: TelemetryMetrics?, env: ReadingEnv): ContextReading?
     val window = finite(metrics?.contextWindow)
     val caption = when {
         tokens != null && window != null -> "${compact(tokens)} of ${compact(window)} tokens"
-        tokens != null -> "${compact(tokens)} tokens in context"
-        window != null -> "${compact(window)} token window"
-        else -> "Window size not reported"
+        tokens != null -> tr("{compact} tokens in context", "compact" to compact(tokens))
+        window != null -> tr("{compact} token window", "compact" to compact(window))
+        else -> tr("Window size not reported")
     }
     // tth-9dct: named only when it is smaller than the model's window; the bar stays the model's window.
     val autoCompact = finite(metrics?.autoCompactWindow)?.takeIf { window != null && it > 0 && it < window }
@@ -191,7 +192,7 @@ data class WindowReading(val percent: Int?, val caption: String)
 fun windowReading(window: TelemetryWindow?, env: ReadingEnv): WindowReading {
     if (window == null) return WindowReading(null, "Not reported")
     val reset = Format.resetTime(window.resetsAt?.let(::JsNum), env.nowMs)
-    return WindowReading(percentReading(window.usedPercent), reset.ifEmpty { "Reset time unavailable" })
+    return WindowReading(percentReading(window.usedPercent), reset.ifEmpty { tr("Reset time unavailable") })
 }
 
 /** telemetry-readings.tsx:146-155: ahead/behind, independent of the branch name. */
@@ -204,7 +205,7 @@ fun gitDivergence(ahead: Double?, behind: Double?): String? {
         if (up != null && up != 0.0) add("${numberToString(up)} commit${if (up == 1.0) "" else "s"} ahead")
         if (down != null && down != 0.0) add("${numberToString(down)} commit${if (down == 1.0) "" else "s"} behind")
     }
-    if (parts.isEmpty()) return "In sync with upstream"
+    if (parts.isEmpty()) return tr("In sync with upstream")
     return "${parts.joinToString(", ")} upstream"
 }
 
@@ -239,7 +240,7 @@ private fun jsFinite(value: JsValue?): Double? = (value as? JsNum)?.value?.takeI
 data class WrapUpReading(val label: String, val detail: String)
 
 /** telemetry-readings.tsx:194. */
-const val WRAP_UP_LABEL: String = "Wrapping up"
+val WRAP_UP_LABEL: String get() = tr("Wrapping up")
 
 /**
  * telemetry-readings.tsx:201-217: the CLI's "running" state only — the grace flag is set AND a
@@ -254,11 +255,11 @@ fun wrapUpReading(rateLimit: JsObj?, activeTurnId: String?, env: ReadingEnv): Wr
     if (!isNullish(resetsAt) && env.nowMs >= jsToNumber(resetsAt)) return null
     val credits = grace.isStr("wrap_up_then_credits")
     val notice = if (credits) {
-        "Usage limit reached · brief included wrap-up, then usage credits"
+        tr("Usage limit reached · brief included wrap-up, then usage credits")
     } else {
-        "Usage limit reached · wrapping up"
+        tr("Usage limit reached · wrapping up")
     }
-    val caveat = if (credits) "usage credits cover the rest" else "a capped allowance — it may stop after the current step"
+    val caveat = if (credits) tr("usage credits cover the rest") else tr("a capped allowance — it may stop after the current step")
     val reset = Format.resetTime(if (isNullish(resetsAt)) null else resetsAt, env.nowMs)
     return WrapUpReading(WRAP_UP_LABEL, "$notice — $caveat${if (reset.isNotEmpty()) " · limit $reset" else ""}")
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.CssLineHeight
@@ -150,7 +151,7 @@ fun ContextGauge(
     val name = if (printed != null && printed.any { it.isLetterOrDigit() }) "$printed · ${reading.text}" else reading.text
     val semanticsMod = Modifier.semantics {
         contentDescription = if (stale == null) name else "$name, $stale"
-        if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
+        if (pressed != null) stateDescription = if (pressed) "Pressed" else tr("Not pressed")
     }
     val ringMod = if (ctx && open) {
         // `box-shadow: inset 0 0 0 1px var(--accent-border)`: the pressed mark that is not colour alone.
