@@ -68,7 +68,7 @@ internal fun PtTable.ptBrSetup() {
     text("Reaching the console…", "Acessando o console…")
     text("Requesting a one-time code…", "Solicitando um código de uso único…")
     text("Restart Tether to boot your console, then sign in.", "Reinicie o Tether para iniciar seu console e depois entre.")
-    text("Review and switch on.", "Revise e ligue.")
+    text("Review and switch on.", "Revise e ative.")
     text("Run open", "Executar sem isolamento")
     text("Runs the version Tether ships.", "Executa a versão que vem com o Tether.")
     text("Runtime", "Ambiente de execução")
