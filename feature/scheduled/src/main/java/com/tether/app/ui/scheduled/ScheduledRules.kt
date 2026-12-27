@@ -1,5 +1,6 @@
 package com.tether.app.ui.scheduled
 
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.OrNull
 import com.tether.app.client.ProviderCatalogEntry
 import com.tether.app.client.ScheduledAction
@@ -291,8 +292,13 @@ object ScheduledRules {
             }
         }
         val n = abs(value)
-        val word = if (n == 1L) unit else "${unit}s"
-        return if (value > 0) "in $n $word" else "$n $word ago"
+        val plural = n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val ahead = value > 0
+        return when (unit) {
+            "minute" -> if (ahead) trn(plural, "in {n} minute", "in {n} minutes", "n" to n) else trn(plural, "{n} minute ago", "{n} minutes ago", "n" to n)
+            "hour" -> if (ahead) trn(plural, "in {n} hour", "in {n} hours", "n" to n) else trn(plural, "{n} hour ago", "{n} hours ago", "n" to n)
+            else -> if (ahead) trn(plural, "in {n} day", "in {n} days", "n" to n) else trn(plural, "{n} day ago", "{n} days ago", "n" to n)
+        }
     }
 
     /**
@@ -345,7 +351,7 @@ object ScheduledRules {
     /** scheduled-actions-view.tsx:405: the next column's figure. */
     fun nextValue(schedule: ScheduledAction, now: Long, zone: ZoneId, locale: Locale = Locale.getDefault()): String = when (schedule.status) {
         "active" -> timeLabel(schedule.nextRunAt, now, zone, locale)
-        "completed" -> tr("{count} completed", "count" to schedule.runs.count { !it.manual })
+        "completed" -> ScheduledPhrases.completed(schedule.runs.count { !it.manual })
         else -> tr("No run queued")
     }
 

@@ -599,12 +599,7 @@ private fun EditorFields(
             },
         ) {
             ConsentText(
-                consentSentence(
-                    "Its committed ", "tether.json", " on ", approval.baseRef,
-                    " declares setup that runs outside the agent's sandbox. Approving saves these exact commands with the schedule; a run whose setup " +
-                        "differs runs none. The files they run come from the branch as it is at each run. Teardown is not approved here: it is asked " +
-                        "for when a run's session is ended.",
-                ),
+                consentSentence(*ScheduledPhrases.setupConsent(approval.baseRef)),
             )
             if (approval.hiddenCharacters) HiddenCharactersWarning()
             if (approval.commands.isNotEmpty()) CommandList(ScheduleSetup.SETUP_LABEL, approval.commands, tagPrefix = "schedule-setup-command")

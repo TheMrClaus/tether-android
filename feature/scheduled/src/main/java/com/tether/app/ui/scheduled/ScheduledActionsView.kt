@@ -1,5 +1,6 @@
 package com.tether.app.ui.scheduled
 
+import com.tether.app.protocol.i18n.I18n
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
@@ -535,7 +536,8 @@ internal fun StatusPill(kind: String, word: String) {
         Modifier.heightIn(min = 24.dp).background(bg, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(capitalizeWords(word), color = fg, style = css(type.ui, 11f, 650))
+        // English title-cases the word (web `text-transform: capitalize`); a translation comes cased.
+        Text(if (I18n.current == I18n.ENGLISH) capitalizeWords(word) else word, color = fg, style = css(type.ui, 11f, 650))
     }
 }
 
@@ -641,7 +643,7 @@ private fun ScheduleRow(
                         style = css(type.ui, if (layout.phone) 15f else 16f, 680, trackingEm = -0.01f, lineHeight = 1.4f),
                         modifier = Modifier.semantics { heading() },
                     )
-                    StatusPill(if (isRunning) "running" else schedule.status, ScheduledRules.statusWord(schedule))
+                    StatusPill(if (isRunning) "running" else schedule.status, ScheduledPhrases.statusLabel(ScheduledRules.statusWord(schedule)))
                 }
                 Text(
                     proseText(schedule.prompt),
