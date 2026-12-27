@@ -138,7 +138,7 @@ class PushSyncCoordinatorTest {
 
     @Test
     fun aVanishedRowFallsBackToTheFullPost() = runBlocking {
-        val registrar = RecordingRegistrar(updateResult = PushRegistrarResult.Error("Not registered yet."))
+        val registrar = RecordingRegistrar(updateResult = PushRegistrarResult.NotRegistered)
         val coordinator = PushSyncCoordinator(registrar)
         coordinator.onRequest(request())
         coordinator.onRequest(request(attached = setOf("s2")))

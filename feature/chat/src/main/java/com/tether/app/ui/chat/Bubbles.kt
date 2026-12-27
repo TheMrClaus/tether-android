@@ -176,13 +176,7 @@ internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, 
 @Composable
 private fun HandoverAttributionLabel(attribution: UserAttribution, ink: Color) {
     val type = LocalTetherTypography.current
-    val shown = when (attribution.kind) {
-        UserAttribution.Kind.Instruction -> androidx.compose.ui.text.AnnotatedString(attribution.label.uppercase())
-        UserAttribution.Kind.Prompt -> androidx.compose.ui.text.buildAnnotatedString {
-            append(HANDOVER_PROMPT_LABEL_PREFIX.uppercase())
-            append(attribution.label.removePrefix(HANDOVER_PROMPT_LABEL_PREFIX))
-        }
-    }
+    val shown = handoverDrawnLabel(attribution)
     Text(
         shown,
         style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(400), letterSpacing = 0.04.em, lineHeight = 1.35.em),

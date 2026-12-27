@@ -55,9 +55,9 @@ object ClientIpModel {
 
     fun initialAnswer(detection: Detection) = Answer(source = initialChoice(detection))
 
-    /** The confirm intro's label (cic:185): the CHOICES label minus " Tunnel", "a proxy" for an unlisted source. */
-    fun proxyLabel(suggestedSource: String?): String =
-        ClientIpCopy.CHOICES.firstOrNull { it.value == suggestedSource }?.label?.removeSuffix(" Tunnel") ?: "a proxy"
+    /** The confirm intro's label (cic:185): the choice's proxy name, "a proxy" for an unlisted source. */
+    fun proxyLabel(suggestedSource: String?, choices: List<ClientIpCopy.Choice> = ClientIpCopy.CHOICES): String =
+        choices.firstOrNull { it.value == suggestedSource }?.proxyName ?: "a proxy"
 
     /** client-ip-items.tsx:107-112 `save`: the source, the TRIMMED header when custom, and confirmed, in ONE frame. */
     fun savePatch(answer: Answer): JsonObject? {

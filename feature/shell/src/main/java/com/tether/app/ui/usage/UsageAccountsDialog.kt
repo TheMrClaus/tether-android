@@ -850,8 +850,8 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
         return
     }
     Column(frame, verticalArrangement = Arrangement.spacedBy(5.6.dp)) {
-        val views = grants.map { grant -> grant to ClaudeResetGrantsView.resetGrantView(grant, summaryJs, generatedAt) }
-        val available = views.count { (it.second["tone"] as JsStr).value == "available" }
+        val views = grants.map { grant -> grant to ClaudeResetGrantsView.resetGrant(grant, summaryJs, generatedAt) }
+        val available = views.count { it.second.tone == "available" }
         // `.grantsTitle`: "LIMIT RESETS · 2 GRANTS AVAILABLE" (mono, tracked, uppercase) over one compact row per grant.
         Text(
             ("Limit resets" + if (available > 0) " · $available ${if (available == 1) "grant" else "grants"} available" else "").uppercase(),
@@ -861,11 +861,9 @@ private fun ClaudeResetGrants(reading: ClaudeResetGrantsReading, generatedAt: Do
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             views.forEach { (grant, view) ->
-                val tone = (view["tone"] as JsStr).value
-                val status = (view["status"] as JsStr).value
-                val next = view["next"] == JsBool.TRUE
-                val lines = (view["lines"] as JsArr).map { (it as JsStr).value }
-                val (headline, advisory) = UsageAccountsModel.grantSummary(status, lines)
+                val tone = view.tone
+                val next = view.next
+                val (headline, advisory) = UsageAccountsModel.grantSummary(view)
                 val grantId = ((grant as JsObj)["id"] as? JsStr)?.value.orEmpty()
                 val shape = RoundedCornerShape(t.radiusMd)
                 Column(

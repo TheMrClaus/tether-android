@@ -111,7 +111,12 @@ object HostUsagePresentation {
     }
 
     /** One `Meter`: [percent] null = no bar (unavailable or loading). */
-    data class Meter(val label: String, val percent: Double?, val value: String, val unavailable: String?, val compact: String = value) {
+    /** Which meter it is; [id] is what test tags are built from, never the drawn label. */
+    enum class MeterKind(val id: String) { Cpu("CPU"), Memory("Memory"), Disk("Disk") }
+
+    data class Meter(val kind: MeterKind, val label: String, val percent: Double?, val value: String, val unavailable: String?, val compact: String = value) {
+        /** The memory meter is drawn in the running ink. */
+        val memory: Boolean get() = kind == MeterKind.Memory
         /** `Math.min(100, Math.max(0, percent))`. */
         val clamped: Double? get() = percent?.coerceIn(0.0, 100.0)
         val tone: Tone get() = clamped?.let(::meterTone) ?: Tone.None
@@ -138,6 +143,9 @@ object HostUsagePresentation {
         val usageNote: String,
     )
 
+    /** The age the stale pill names: none for an age that reads as [justNow]. */
+    fun staleAge(age: String?, justNow: String = FreshnessCopy.JUST_NOW): String? = age?.takeIf { it != justNow }
+
     /** overview-host.tsx `hostStale`. */
     fun hostStale(host: MetricsReading<HostMetrics>, now: Long): Boolean {
         val data = host.data ?: return false
@@ -158,8 +166,9 @@ object HostUsagePresentation {
         }
 
         val meters = listOf(
-            Meter("CPU", cpu?.percent, cpu?.let { "${jsRound(it.percent)}%" }.orEmpty(), if (cpu != null) null else reason(data?.cpu)),
+            Meter(MeterKind.Cpu, "CPU", cpu?.percent, cpu?.let { "${jsRound(it.percent)}%" }.orEmpty(), if (cpu != null) null else reason(data?.cpu)),
             Meter(
+                MeterKind.Memory,
                 "Memory",
                 memory?.let { it.usedBytes / it.totalBytes * 100 },
                 memory?.let { "${gigabytes(it.usedBytes)} / ${gigabytes(it.totalBytes)} GB" }.orEmpty(),
@@ -168,6 +177,7 @@ object HostUsagePresentation {
                 compact = memory?.let { "${gigabytes(it.usedBytes)}/${gigabytes(it.totalBytes)}G" }.orEmpty(),
             ),
             Meter(
+                MeterKind.Disk,
                 "Disk",
                 disk?.let { it.usedBytes / it.totalBytes * 100 },
                 disk?.let { "${jsRound(it.usedBytes / it.totalBytes * 100)}%" }.orEmpty(),
@@ -183,7 +193,7 @@ object HostUsagePresentation {
         }
 
         val freshness = if (!stale) null else {
-            val age = FreshnessCopy.age(host.at, now)?.takeIf { it != "just now" }
+            val age = staleAge(FreshnessCopy.age(host.at, now))
             val words = if (connected) "Stale" else "Offline"
             Freshness(offline = !connected, label = age?.let { "$words · updated $it" } ?: words)
         }

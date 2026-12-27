@@ -206,7 +206,8 @@ object ServerUpdateCopy {
 
     /** The banner's own titles: never the app-update banner's "Update available" / "Update failed". */
     fun bannerAvailable(latest: String?) = if (latest != null) "Server update available: $latest" else "Server update available"
-    fun bannerFailed(title: String) = "Server u" + title.removePrefix("U")
+    fun bannerFailed(rolledBack: Boolean, old: String? = null) =
+        if (rolledBack) "Server update failed, rolled back to ${old ?: "the previous version"}" else "Server update failed"
     fun cantStart(reason: String) = "Couldn't start the update: $reason."
 
     /** lib/update-view.ts `formatChecked`. */

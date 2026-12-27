@@ -317,6 +317,7 @@ class ServerUpdateControllerTest {
         val (c, _) = startWith(ans(409, "stale", sha = "c".repeat(40), ver = "v0.2.8"), checkReply = ok(ServerUpdateFixtures.doc(latest = "v0.2.8")))
         assertEquals("v0.2.8", c.state.value.doc!!.latestVersion)
         assertEquals(ServerUpdateCopy.STALE_NOTE, c.state.value.startNote)
+        assertTrue(c.state.value.startStale)
         assertTrue(c.state.value.view is UpdateView.Pending)
     }
 

@@ -81,6 +81,12 @@ data class GitHubBinding(
     }
 }
 
+/** A caption split around the `gh` command wherever it stands; all of it in the first part when it is not there. */
+internal fun captionAroundCommand(caption: String): Triple<String, String, String> {
+    val at = Regex("\\bgh\\b").find(caption) ?: return Triple(caption, "", "")
+    return Triple(caption.substring(0, at.range.first), at.value, caption.substring(at.range.last + 1))
+}
+
 /**
  * settings-dialog.tsx 90fbb9f :1082-1166 `GitHubConnectionSection`, in the web's order: the Status row
  * (or "Loading GitHub status…", or the read's error with Retry) with Remove Tether token / Re-check;
@@ -93,11 +99,11 @@ internal fun GitHubConnectionSection(binding: GitHubBinding, narrow: Boolean) {
     val type = LocalTetherTypography.current
     val caption = remember(type) {
         // AdvancedRows.GITHUB_CAPTION with its `<code>gh</code>` (:1085) in the mono face.
-        val (before, after) = AdvancedRows.GITHUB_CAPTION.split(" gh ", limit = 2).let { it[0] to it[1] }
+        val (before, command, after) = captionAroundCommand(AdvancedRows.GITHUB_CAPTION)
         buildAnnotatedString {
-            append("$before ")
-            withStyle(SpanStyle(fontFamily = type.mono)) { append("gh") }
-            append(" $after")
+            append(before)
+            withStyle(SpanStyle(fontFamily = type.mono)) { append(command) }
+            append(after)
         }
     }
     SettingsSection(AdvancedRows.GITHUB, caption, narrow, modifier = Modifier.testTag(ServerSettingsTags.GitHub)) {

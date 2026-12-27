@@ -34,6 +34,11 @@ sealed interface PushRegistrarResult {
     data object ServerUnconfigured : PushRegistrarResult
     data class Error(val message: String) : PushRegistrarResult
 
+    /** PATCH found no row for this device (404): the caller POSTs the whole row instead. */
+    data object NotRegistered : PushRegistrarResult {
+        val message: String get() = "Not registered yet."
+    }
+
     /**
      * This server now names a different Firebase project than the one the
      * device accepted from it. Nothing was registered. The Settings push row
@@ -198,7 +203,7 @@ open class PushRegistrar(
             response.use {
                 when (it.code) {
                     200, 201 -> PushRegistrarResult.Success
-                    404 -> PushRegistrarResult.Error("Not registered yet.")
+                    404 -> PushRegistrarResult.NotRegistered
                     503 -> PushRegistrarResult.ServerUnconfigured
                     else -> PushRegistrarResult.Error("Push update returned HTTP ${it.code}.")
                 }

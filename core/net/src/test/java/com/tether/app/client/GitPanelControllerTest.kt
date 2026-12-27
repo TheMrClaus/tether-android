@@ -134,6 +134,7 @@ class GitPanelControllerTest {
         assertEquals("", c.ui.value.message)
         assertEquals("Committed 9c41d07 · Add it", c.ui.value.slot!!.text)
         assertEquals("Hook output", c.ui.value.slot!!.outputLabel)
+        assertTrue(c.ui.value.slot!!.hookOutput)
         assertNull(c.ui.value.op)
     }
 
@@ -148,6 +149,7 @@ class GitPanelControllerTest {
         val slot = c.ui.value.slot!!
         assertEquals("The pre-commit hook stopped the commit.", slot.text)
         assertEquals("Hook output", slot.outputLabel)
+        assertTrue(slot.hookOutput)
         assertEquals("lint failed", slot.output)
     }
 
@@ -192,6 +194,7 @@ class GitPanelControllerTest {
         c.remote("pull")
         assertEquals("Something new happened.", c.ui.value.slot!!.text)
         assertEquals("Git output", c.ui.value.slot!!.outputLabel)
+        assertTrue(!c.ui.value.slot!!.hookOutput)
     }
 
     @Test fun branchSwitchClosesOnSuccessAndKeepsGitsTextOnARefusal() = runTest {

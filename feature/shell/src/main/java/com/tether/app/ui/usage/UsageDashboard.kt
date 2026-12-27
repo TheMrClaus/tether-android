@@ -127,8 +127,25 @@ internal object UsageTags {
     const val Tabs = "usage-tabs"
     const val TabPanel = "usage-tabpanel"
     fun tab(t: UsageTab) = "usage-tab-${t.key}"
-    fun card(title: String) = "usage-card-$title"
+    fun card(id: String) = "usage-card-$id"
     fun showMore(title: String) = "usage-show-more-$title"
+}
+
+/** The stable part of each card's test tag, independent of its title. */
+object UsageCardIds {
+    const val TokensPerDay = "Tokens per day"
+    const val TokensByHarness = "Tokens by harness"
+    const val SessionsByHarness = "Sessions by harness"
+    const val TurnsByHarness = "Turns by harness"
+    const val TokensByProvider = "Tokens by provider"
+    const val TokensByModel = "Tokens by model"
+    const val MostUsedAgents = "Most-used agents"
+    const val TokenComposition = "Token composition"
+    const val MostUsedTools = "Most-used tools"
+    const val TopProjects = "Top projects"
+    const val EffortMix = "Effort mix"
+    const val TopSessions = "Top sessions"
+    const val ActivityByHourUTC = "Activity by hour (UTC)"
 }
 
 /** The dataviz palette and ramps (usage-dashboard.module.css:11-58): light steps, dark under Studio dark. */
@@ -562,22 +579,23 @@ private fun ColumnScope.DesktopReadings(data: UsageAnalytics, layout: UsageLayou
         ),
     )
 
-    Card("Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) { AreaChart(data.byDay, palette) }
+    Card(UsageCardIds.TokensPerDay, "Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) { AreaChart(data.byDay, palette) }
 
     CardGrid(layout) {
         listOf<@Composable () -> Unit>(
-            { Card("Tokens by harness", null, layout) { BarList("Tokens by harness", data.byHarness.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
-            { Card("Sessions by harness", null, layout) { BarList("Sessions by harness", data.byHarness.map { it.key to it.sessions }, palette, byIndex = true, fmt = int) } },
-            { Card("Turns by harness", null, layout) { BarList("Turns by harness", data.byHarness.map { it.key to it.turns }, palette, byIndex = true, fmt = int) } },
-            { Card("Tokens by provider", null, layout) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
-            { Card("Tokens by model", null, layout) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) } },
-            { Card("Most-used agents", "subagent runs", layout) { BarList("Most-used agents", data.byAgent.take(8).map { it.key to it.count }, palette, color = palette.s(7), fmt = int) } },
+            { Card(UsageCardIds.TokensByHarness, "Tokens by harness", null, layout) { BarList("Tokens by harness", data.byHarness.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
+            { Card(UsageCardIds.SessionsByHarness, "Sessions by harness", null, layout) { BarList("Sessions by harness", data.byHarness.map { it.key to it.sessions }, palette, byIndex = true, fmt = int) } },
+            { Card(UsageCardIds.TurnsByHarness, "Turns by harness", null, layout) { BarList("Turns by harness", data.byHarness.map { it.key to it.turns }, palette, byIndex = true, fmt = int) } },
+            { Card(UsageCardIds.TokensByProvider, "Tokens by provider", null, layout) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) } },
+            { Card(UsageCardIds.TokensByModel, "Tokens by model", null, layout) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) } },
+            { Card(UsageCardIds.MostUsedAgents, "Most-used agents", "subagent runs", layout) { BarList("Most-used agents", data.byAgent.take(8).map { it.key to it.count }, palette, color = palette.s(7), fmt = int) } },
         )
     }
 
-    Card("Token composition", "what the tokens were", layout) { Composition(data, palette, layout.compact) }
+    Card(UsageCardIds.TokenComposition, "Token composition", "what the tokens were", layout) { Composition(data, palette, layout.compact) }
 
     Card(
+        UsageCardIds.ActivityByHourUTC,
         "Activity by hour (UTC)",
         null,
         layout,
@@ -586,17 +604,17 @@ private fun ColumnScope.DesktopReadings(data: UsageAnalytics, layout: UsageLayou
 
     CardGrid(layout) {
         listOf<@Composable () -> Unit>(
-            { Card("Most-used tools", "tool calls", layout) { BarList("Most-used tools", data.byTool.take(8).map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) } },
-            { Card("Top projects", "by tokens", layout) { BarList("Top projects", data.byProject.take(8).map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) } },
+            { Card(UsageCardIds.MostUsedTools, "Most-used tools", "tool calls", layout) { BarList("Most-used tools", data.byTool.take(8).map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) } },
+            { Card(UsageCardIds.TopProjects, "Top projects", "by tokens", layout) { BarList("Top projects", data.byProject.take(8).map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) } },
             {
-                Card("Effort mix", "assistant turns", layout) {
+                Card(UsageCardIds.EffortMix, "Effort mix", "assistant turns", layout) {
                     BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int)
                 }
             },
         )
     }
 
-    Card("Top sessions", "by tokens", layout) { TopSessionsTable(data, layout) }
+    Card(UsageCardIds.TopSessions, "Top sessions", "by tokens", layout) { TopSessionsTable(data, layout) }
 }
 
 /** The phone tabs (usage-dashboard.tsx PHONE_TABS): one breakdown panel shows at a time. */
@@ -619,7 +637,7 @@ private fun ColumnScope.PhoneReadings(data: UsageAnalytics, layout: UsageLayout,
         ),
         footer = { PhoneLeaders(data) },
     )
-    Card("Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) {
+    Card(UsageCardIds.TokensPerDay, "Tokens per day", "${data.byDay.size} days · stacked by component", layout, icon = TetherIcons.Activity) {
         AreaChart(data.byDay, palette)
         Composition(data, palette, layout.compact)
     }
@@ -707,7 +725,7 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
         Column(Modifier.fillMaxWidth().semantics { paneTitle = tab.label }.testTag(UsageTags.TabPanel), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             when (tab) {
                 UsageTab.Harness -> {
-                    Cell("Tokens by harness", "tokens · sessions · turns") {
+                    Cell(UsageCardIds.TokensByHarness, "Tokens by harness", "tokens · sessions · turns") {
                         BarList(
                             "Tokens by harness",
                             data.byHarness.map { it.key to it.tokens },
@@ -717,20 +735,20 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
                             texts = data.byHarness.map { "${fmt(it.tokens)} · ${int(it.sessions)} sess · ${int(it.turns)} turns" },
                         )
                     }
-                    Cell("Tokens by provider", null) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) }
-                    Cell("Tokens by model", null) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) }
+                    Cell(UsageCardIds.TokensByProvider, "Tokens by provider", null) { BarList("Tokens by provider", data.byProvider.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt) }
+                    Cell(UsageCardIds.TokensByModel, "Tokens by model", null) { BarList("Tokens by model", data.byModel.map { it.key to it.tokens }, palette, byIndex = true, fmt = fmt, mono = true) }
                 }
                 UsageTab.Agents -> {
-                    Cell("Most-used agents", "subagent runs") { BarList("Most-used agents", data.byAgent.map { it.key to it.count }, palette, color = palette.s(7), fmt = int) }
-                    Cell("Most-used tools", "tool calls") { BarList("Most-used tools", data.byTool.map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) }
-                    Cell("Top projects", "by tokens") { BarList("Top projects", data.byProject.map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) }
-                    Cell("Effort mix", "assistant turns") { BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int) }
+                    Cell(UsageCardIds.MostUsedAgents, "Most-used agents", "subagent runs") { BarList("Most-used agents", data.byAgent.map { it.key to it.count }, palette, color = palette.s(7), fmt = int) }
+                    Cell(UsageCardIds.MostUsedTools, "Most-used tools", "tool calls") { BarList("Most-used tools", data.byTool.map { it.key to it.count }, palette, color = palette.s(3), fmt = int, mono = true) }
+                    Cell(UsageCardIds.TopProjects, "Top projects", "by tokens") { BarList("Top projects", data.byProject.map { UsageFormat.shortPath(it.key) to it.tokens }, palette, color = palette.s(1), fmt = fmt, mono = true) }
+                    Cell(UsageCardIds.EffortMix, "Effort mix", "assistant turns") { BarList("Effort mix", data.effort.sortedByDescending { it.second }, palette, color = palette.s(4), fmt = int) }
                 }
                 UsageTab.Heatmap -> {
-                    Cell("Activity by hour (UTC)", null, aside = { HeatLegend(palette) }) { Heatmap(data.heat, palette, layout.compact) }
+                    Cell(UsageCardIds.ActivityByHourUTC, "Activity by hour (UTC)", null, aside = { HeatLegend(palette) }) { Heatmap(data.heat, palette, layout.compact) }
                 }
                 UsageTab.Sessions -> {
-                    Cell("Top sessions", "by tokens") { TopSessionsTable(data, layout) }
+                    Cell(UsageCardIds.TopSessions, "Top sessions", "by tokens") { TopSessionsTable(data, layout) }
                 }
             }
         }
@@ -739,10 +757,10 @@ private fun TabbedBreakdown(data: UsageAnalytics, layout: UsageLayout, palette: 
 
 /** `Cell`: a panel section's own small head (title, note, aside) over its body. */
 @Composable
-private fun Cell(title: String, note: String?, aside: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Cell(id: String, title: String, note: String?, aside: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Column(Modifier.fillMaxWidth().testTag(UsageTags.card(title)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().testTag(UsageTags.card(id)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.Bottom) {
             Text(title, color = t.white, style = px(type.ui, 14f, 700, trackingEm = -0.01f), modifier = Modifier.semantics { heading() })
             note?.let { Text(it, color = t.muted, style = px(type.ui, 11f, 400, lineHeight = 1.6f)) }
@@ -927,6 +945,7 @@ private fun CardGrid(layout: UsageLayout, cards: () -> List<@Composable () -> Un
 /** `.card`: `--graphite`, `1px --line`, 12px; its head (title, note) then the body. */
 @Composable
 private fun Card(
+    id: String,
     title: String,
     note: String?,
     layout: UsageLayout,
@@ -942,7 +961,7 @@ private fun Card(
             .cssSurface(RoundedCornerShape(12.dp), t.graphite, CssBorder(1.dp, t.line))
             .padding(1.dp)
             .padding(horizontal = if (layout.compact) 18.dp else 26.dp, vertical = if (layout.compact) 22.dp else 26.dp)
-            .testTag(UsageTags.card(title)),
+            .testTag(UsageTags.card(id)),
         verticalArrangement = Arrangement.spacedBy(if (layout.compact) 20.dp else 24.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {

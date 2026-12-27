@@ -235,7 +235,7 @@ class FileViewerState(
             if (request != req) return@launch
             probe = when (result) {
                 is FilesResult.Failed -> when {
-                    result.status == null && result.message == FilesCopy.UNREACHABLE -> ViewerProbe.Network
+                    result.unreachable -> ViewerProbe.Network
                     result.status == null -> ViewerProbe.Error(null, result.message)
                     else -> ViewerProbe.Error(result.status, result.message)
                 }
@@ -342,7 +342,7 @@ class FileViewerState(
         scope.launch {
             when (val r = files.previewLocation(path)) {
                 is FilesResult.Ok -> openUrl(r.value)
-                is FilesResult.Failed -> notice = if (r.status == null && r.message == FilesCopy.UNREACHABLE) NETWORK_TITLE else r.message
+                is FilesResult.Failed -> notice = if (r.unreachable) NETWORK_TITLE else r.message
             }
         }
     }

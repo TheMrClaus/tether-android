@@ -29,11 +29,12 @@ object ClientIpCopy {
     const val TOOLTIP =
         "Where Tether reads each visitor's address for sign-in limits. A forwarded address is only accepted from a proxy on this machine or network, never from a visitor connecting directly. Applies immediately. TETHER_TRUSTED_PROXY overrides it."
 
-    class Choice(val value: String, val label: String, val instruction: String)
+    /** [proxyName] is the proxy's own name inside a sentence, where [label] names the row. */
+    class Choice(val value: String, val label: String, val instruction: String, val proxyName: String = label)
 
     /** client-ip-copy.ts:15-23: the dialog's rows, in order ("auto" is not a row). */
     val CHOICES: List<Choice> = listOf(
-        Choice("cloudflare", "Cloudflare Tunnel", "Nothing to do. Cloudflare passes on each visitor's address."),
+        Choice("cloudflare", "Cloudflare Tunnel", "Nothing to do. Cloudflare passes on each visitor's address.", proxyName = "Cloudflare"),
         Choice("traefik", "Traefik", "Nothing to do. Traefik passes it on by default."),
         Choice("caddy", "Caddy", "Nothing to do. Caddy passes it on by default."),
         Choice("nginx", "nginx", "Needs one line in your nginx config. It's under Technical details."),

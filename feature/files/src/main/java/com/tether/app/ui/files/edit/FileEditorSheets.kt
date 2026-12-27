@@ -84,8 +84,9 @@ internal const val ConflictRow = "Changed on disk. Not saved."
 internal const val GoneRow = "Deleted or moved. Not saved."
 
 /** The sentence under "Tether could not save this file." (components/file-edit-panel.tsx:435: the three self-explaining ones stay as they are). */
-internal fun errorBody(sentence: String): String =
-    if (sentence.contains("Your edits are still here")) sentence else "$sentence Your edits are still here."
+internal fun errorBody(sentence: String, network: String = FileEditCopy.NETWORK): String =
+    // [network] already says so in its own words; the literal below is for the server's text.
+    if (sentence == network || sentence.contains("Your edits are still here")) sentence else "$sentence Your edits are still here."
 
 private fun conflictBody(c: EditSave.Conflict): String {
     val reason = when (c.reason) {

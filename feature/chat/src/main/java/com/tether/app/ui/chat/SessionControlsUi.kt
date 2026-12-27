@@ -921,6 +921,20 @@ internal fun SessionSettingsTrigger(
 }
 
 /** The sheet's views (session-settings-sheet.tsx SheetView, plus Android's provider-controls view). */
+/** The stable part of each hub row's test tag (`sheet-row-<id>`), independent of the row's label. */
+object SheetRowIds {
+    const val Model = "Model"
+    const val Effort = "Effort"
+    const val Mode = "Mode"
+    const val AutoApprove = "Auto approve"
+    const val Fast = "Fast"
+    const val AutoContinue = "Auto-continue"
+    const val SuggestedMessage = "Suggested message"
+    const val AskFirst = "Ask first"
+    const val ProviderControls = "Provider controls"
+    const val Approvals = "Approvals"
+}
+
 /** v190 (tth-l9im): the OpenCode "Ask first" copy, web chat-view.tsx:1531-1542 and session-settings-sheet.tsx:809-815. */
 object AskFirstCopy {
     const val LABEL = "Ask first"
@@ -993,15 +1007,15 @@ internal fun SessionSettingsSheet(
                             }
                         }
                     } else {
-                        model?.let { HubRow(TetherIcons.Cpu, "Model", it.label.ifEmpty { "Select model" }) { view = SheetView.Model } }
-                        controls.effort?.let { HubRow(TetherIcons.Brain, "Effort", it.label.ifEmpty { "Default" }) { view = SheetView.Effort } }
-                        controls.effortNoneHint?.let { UnavailableHubRow(TetherIcons.Brain, "Effort", it) }
+                        model?.let { HubRow(TetherIcons.Cpu, SheetRowIds.Model, "Model", it.label.ifEmpty { "Select model" }) { view = SheetView.Model } }
+                        controls.effort?.let { HubRow(TetherIcons.Brain, SheetRowIds.Effort, "Effort", it.label.ifEmpty { "Default" }) { view = SheetView.Effort } }
+                        controls.effortNoneHint?.let { UnavailableHubRow(TetherIcons.Brain, SheetRowIds.Effort, "Effort", it) }
                         controls.mode?.let { mode ->
                             val autoOn = controls.auto?.on == true && !controls.codexV2
-                            HubRow(TetherIcons.Shield, "Mode", if (autoOn) "Auto" else mode.label, danger = autoOn || mode.current?.danger == true) { view = SheetView.Mode }
+                            HubRow(TetherIcons.Shield, SheetRowIds.Mode, "Mode", if (autoOn) "Auto" else mode.label, danger = autoOn || mode.current?.danger == true) { view = SheetView.Mode }
                         }
                         if (controls.codexV2 && controls.auto != null) {
-                            HubRow(TetherIcons.Shield, "Auto approve", if (controls.auto!!.on) "On" else "Off", danger = controls.auto!!.on) { view = SheetView.Approval }
+                            HubRow(TetherIcons.Shield, SheetRowIds.AutoApprove, "Auto approve", if (controls.auto!!.on) "On" else "Off", danger = controls.auto!!.on) { view = SheetView.Approval }
                         }
                         controls.fastMode?.let { fast ->
                             val value = when (fast.state) {
@@ -1009,20 +1023,20 @@ internal fun SessionSettingsSheet(
                                 "cooldown" -> "Cooldown"
                                 else -> fastModeReasonCopy(fast.disabledReason) ?: "Off"
                             }
-                            HubRow(TetherIcons.Zap, "Fast", value) { view = SheetView.Fast }
+                            HubRow(TetherIcons.Zap, SheetRowIds.Fast, "Fast", value) { view = SheetView.Fast }
                         }
                         controls.autoContinue?.let { ac ->
-                            HubRow(TetherIcons.Clock, "Auto-continue", if (ac.on) "On" else "Off") { view = SheetView.AutoContinue }
+                            HubRow(TetherIcons.Clock, SheetRowIds.AutoContinue, "Auto-continue", if (ac.on) "On" else "Off") { view = SheetView.AutoContinue }
                         }
                         controls.promptSuggestions?.let { ps ->
-                            HubRow(TetherIcons.TextQuote, PromptSuggestionCopy.SESSION_ROW, if (ps.on) "On" else "Off") { view = SheetView.PromptSuggestions }
+                            HubRow(TetherIcons.TextQuote, SheetRowIds.SuggestedMessage, PromptSuggestionCopy.SESSION_ROW, if (ps.on) "On" else "Off") { view = SheetView.PromptSuggestions }
                         }
                         // session-settings-sheet.tsx:629-636.
                         controls.askFirst?.let { af ->
-                            HubRow(TetherIcons.ShieldCheck, AskFirstCopy.LABEL, if (af.on) "On" else "Off") { view = SheetView.AskFirst }
+                            HubRow(TetherIcons.ShieldCheck, SheetRowIds.AskFirst, AskFirstCopy.LABEL, if (af.on) "On" else "Off") { view = SheetView.AskFirst }
                         }
                         if (providerPanel != null) {
-                            HubRow(TetherIcons.SlidersHorizontal, "Provider controls", "") {
+                            HubRow(TetherIcons.SlidersHorizontal, SheetRowIds.ProviderControls, "Provider controls", "") {
                                 handlers.requestProviderControls()
                                 view = SheetView.Provider
                             }
@@ -1130,7 +1144,7 @@ private fun t() = LocalTetherTokens.current
  * em dash as the value; icon, label, value and chevron at the sheet's disabled opacity. A tap does nothing.
  */
 @Composable
-fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
+fun UnavailableHubRow(icon: ImageVector, id: String, label: String, hint: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
@@ -1141,7 +1155,7 @@ fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
                 role = Role.Button
                 contentDescription = "$label: $hint"
                 disabled()
-                testTag = "sheet-row-$label"
+                testTag = "sheet-row-$id"
             }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1158,7 +1172,7 @@ fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
                 color = t.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("sheet-row-$label-hint"),
+                modifier = Modifier.testTag("sheet-row-$id-hint"),
             )
         }
         Text("\u2014", style = type.body.copy(fontSize = 12.sp, fontWeight = FontWeight(500)), color = t.muted, modifier = Modifier.graphicsLayer { alpha = DisabledOpacity })
@@ -1172,7 +1186,7 @@ fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
  * `is-danger` swaps the edge to `--warning`; the value says "Auto"/"On" in words.
  */
 @Composable
-fun HubRow(icon: ImageVector, label: String, value: String, danger: Boolean = false, onClick: () -> Unit) {
+fun HubRow(icon: ImageVector, id: String, label: String, value: String, danger: Boolean = false, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
@@ -1184,7 +1198,7 @@ fun HubRow(icon: ImageVector, label: String, value: String, danger: Boolean = fa
                 role = Role.Button
                 contentDescription = if (value.isEmpty()) label else "$label: $value"
                 onClick(label) { onClick(); true }
-                testTag = "sheet-row-$label"
+                testTag = "sheet-row-$id"
             }
             .cssSurface(
                 RoundedCornerShape(8.dp),

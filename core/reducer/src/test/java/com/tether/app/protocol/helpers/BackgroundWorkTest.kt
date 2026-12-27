@@ -35,6 +35,15 @@ class BackgroundWorkTest {
         assertEquals("npm run dev", shell.label)
         assertTrue(shell.labelIsCode)
         assertEquals("Stop background shell: npm run dev", shell.stopName)
+        // AI-A1b: one whole sentence per kind, none built from the drawn noun.
+        assertEquals(
+            listOf("Stop background agent: task a", "Stop background task: task b"),
+            BackgroundWork.rows(
+                tree("""{"turnOrder":[],"turnsById":{},"backgroundTasks":[{"taskId":"a","taskType":"subagent","status":"running"},{"taskId":"b","taskType":"other","status":"running"}]}"""),
+                "claude",
+                persistentSessions = true,
+            ).map { it.stopName },
+        )
         assertEquals("Stops this task. Claude is told it stopped and may reply right away.", shell.nextWords)
         assertEquals("running|idle", shell.record)
         assertEquals("tool1", shell.launcherToolId)

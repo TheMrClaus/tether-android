@@ -294,7 +294,7 @@ class HttpWorkspaceFiles(
         }
         return when (result) {
             is FilesResult.Ok -> result.value
-            is FilesResult.Failed -> EditOpen.Error(if (result.message == FilesCopy.UNREACHABLE) FileEditCopy.OPEN_NETWORK else result.message)
+            is FilesResult.Failed -> EditOpen.Error(if (result.unreachable) FileEditCopy.OPEN_NETWORK else result.message)
         }
     }
 
@@ -313,7 +313,7 @@ class HttpWorkspaceFiles(
         }
         return when (result) {
             is FilesResult.Ok -> result.value
-            is FilesResult.Failed -> EditSave.Error(if (result.message == FilesCopy.UNREACHABLE) FileEditCopy.NETWORK else result.message)
+            is FilesResult.Failed -> EditSave.Error(if (result.unreachable) FileEditCopy.NETWORK else result.message)
         }
     }
 
@@ -383,7 +383,7 @@ class HttpWorkspaceFiles(
         } catch (_: UploadSourceFailed) {
             FilesResult.Failed(fallback)
         } catch (_: IOException) {
-            FilesResult.Failed(FilesCopy.UNREACHABLE)
+            FilesResult.Failed(FilesCopy.UNREACHABLE, unreachable = true)
         } catch (e: CancellationException) {
             throw e
         } catch (_: RuntimeException) {

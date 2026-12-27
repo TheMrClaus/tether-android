@@ -247,7 +247,7 @@ const val PASSKEY_CONTINUE = "Continue with passkey"
 const val PAIRING_HINT = "Pair this device with a code from your browser to stay signed in."
 
 /** The sentence the password-off copies end on; where it already shows, [PAIRING_HINT] does not repeat it. */
-const val PAIR_INSTEAD = "Pair this device with a code instead."
+val PAIR_INSTEAD: String get() = "Pair this device with a code instead."
 
 /**
  * PK-5: the ended-sign-in screen ([SignedOutReason.SessionExpired]) puts the passkey first when one is
@@ -268,5 +268,5 @@ fun pairingHintShown(reason: SignedOutReason?, paired: Boolean): Boolean =
  * only, and not where the screen already says to pair ([PAIR_INSTEAD]: password sign-in is off, or the
  * server's [error] said so).
  */
-fun pairingLineShown(hint: Boolean, mode: AuthMode, passwordEnabled: Boolean, error: String?): Boolean =
-    hint && mode == AuthMode.Password && passwordEnabled && error?.contains(PAIR_INSTEAD) != true
+fun pairingLineShown(hint: Boolean, mode: AuthMode, passwordEnabled: Boolean, error: String?, pairInstead: String = PAIR_INSTEAD): Boolean =
+    hint && mode == AuthMode.Password && passwordEnabled && error?.contains(pairInstead) != true

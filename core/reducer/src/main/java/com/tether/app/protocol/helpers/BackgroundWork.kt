@@ -74,6 +74,13 @@ object BackgroundWork {
 
     data class TaskLabel(val noun: String, val glyph: BackgroundWorkGlyph, val label: String, val fullLabel: String, val labelIsCode: Boolean)
 
+    /** The stop key's name: one whole sentence per kind of task, the kinds of [backgroundTaskLabel]. */
+    private fun stopTaskName(taskType: String, label: String): String = when (taskType) {
+        "local_bash" -> "Stop background shell: $label"
+        "local_agent", "subagent" -> "Stop background agent: $label"
+        else -> "Stop background task: $label"
+    }
+
     /** queue-wait.ts:382-397. */
     fun backgroundTaskLabel(state: JsObj, task: JsObj): TaskLabel {
         val taskType = task["taskType"].str ?: ""
@@ -131,7 +138,7 @@ object BackgroundWork {
                     label = l.label,
                     fullLabel = l.fullLabel,
                     labelIsCode = l.labelIsCode,
-                    stopName = "Stop ${l.noun.lowercase()}: ${l.label}",
+                    stopName = stopTaskName(taskType, l.label),
                     nextWords = when {
                         short -> "Stops this task."
                         provider == "opencode" || provider == "antigravity" -> "Stops this task. The agent is told it stopped and may reply right away."

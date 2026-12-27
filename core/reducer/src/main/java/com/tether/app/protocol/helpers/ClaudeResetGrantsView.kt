@@ -23,6 +23,29 @@ import kotlin.math.max
  */
 object ClaudeResetGrantsView {
 
+    /** A duration split the way [durationLabel] prints it; a null part is not printed. */
+    data class ResetDuration(val days: String?, val hours: String?, val minutes: String?)
+
+    enum class ResetLineKind { Clears, ExpiresUnused, Advisory }
+
+    /** One line of a grant row: the web's sentence ([text]) and, for the two the Android headline rebuilds, its parts. */
+    data class ResetLine(
+        val kind: ResetLineKind,
+        val text: String,
+        val windows: List<String> = emptyList(),
+        val duration: ResetDuration? = null,
+    )
+
+    /** [resetGrantView] before it becomes a JSON object. [resetsLeft] is set only when [status] is the "N resets left" form. */
+    data class ResetGrant(
+        val tone: String,
+        val status: String,
+        val resetsLeft: String?,
+        val paused: Boolean,
+        val lines: List<ResetLine>,
+        val next: Boolean,
+    )
+
     // lib/claude-reset-grants-view.mjs:15
     private val WINDOW_LABELS = mapOf(
         "five_hour" to "5 h",
@@ -33,33 +56,48 @@ object ClaudeResetGrantsView {
     )
 
     // lib/claude-reset-grants-view.mjs:25 — "5 h + weekly"; "" for none.
-    fun windowListLabel(windows: JsValue?): String {
-        val labels = ArrayList<String>()
-        for (key in windows.arrOrEmpty()) {
-            val label = WINDOW_LABELS[jsToString(key)]
-            if (label != null && label !in labels) labels.add(label)
-        }
-        return labels.joinToString(" + ")
-    }
+    fun windowListLabel(windows: JsValue?): String = windowKeys(windows).joinToString(" + ") { WINDOW_LABELS.getValue(it) }
+
+    /** The known windows of [windows], one per printed label. */
+    private fun windowKeys(windows: JsValue?): List<String> =
+        windows.arrOrEmpty().map { jsToString(it) }.filter { it in WINDOW_LABELS }.distinctBy { WINDOW_LABELS[it] }
 
     // lib/claude-reset-grants-view.mjs:35 — "45 min", "6 h", "3 d", "2 d 4 h".
     fun durationLabel(ms: Double): String {
+        val d = duration(ms)
+        return listOfNotNull(d.days?.let { "$it d" }, d.hours?.let { "$it h" }, d.minutes?.let { "$it min" }).joinToString(" ")
+    }
+
+    fun duration(ms: Double): ResetDuration {
         val minutes = max(0.0, jsRound(ms / 60_000))
-        if (minutes < 60) return "${n(max(1.0, minutes))} min"
+        if (minutes < 60) return ResetDuration(null, null, n(max(1.0, minutes)))
         val hours = jsRound(minutes / 60)
-        if (hours < 48) return "${n(hours)} h"
+        if (hours < 48) return ResetDuration(null, n(hours), null)
         val days = floor(hours / 24)
         val rest = hours - days * 24
-        return if (rest > 0 && days < 7) "${n(days)} d ${n(rest)} h" else "${n(days)} d"
+        return ResetDuration(n(days), if (rest > 0 && days < 7) n(rest) else null, null)
     }
 
     // lib/claude-reset-grants-view.mjs:50 — `{ tone, status, lines, next }` for one grant row.
     fun resetGrantView(grant: JsValue?, summary: JsValue?, nowMs: Double): JsObj {
+        val view = resetGrant(grant, summary, nowMs)
+        return JsObj.of(
+            "tone" to JsStr(view.tone),
+            "status" to JsStr(view.status),
+            "lines" to jsStrings(view.lines.map { it.text }),
+            "next" to js(view.next),
+        )
+    }
+
+    fun resetGrant(grant: JsValue?, summary: JsValue?, nowMs: Double): ResetGrant {
         val left = grant["resetsLeft"].finite ?: 0.0
         val endsAt = grant["endsAt"].finite
         val expired = endsAt != null && endsAt <= nowMs
         val clears = windowListLabel(grant["clears"])
-        val lines = ArrayList<String>()
+        val lines = ArrayList<ResetLine>()
+        fun advisory(text: String) = lines.add(ResetLine(ResetLineKind.Advisory, text))
+        var counted: String? = null
+        var paused = false
 
         var tone = "available"
         val status: String
@@ -71,43 +109,43 @@ object ClaudeResetGrantsView {
             status = "Already used"
         } else if (truthy(grant["paused"])) {
             tone = "paused"
+            paused = true
+            counted = n(left)
             status = "${n(left)} ${if (left == 1.0) "reset" else "resets"} left · paused"
         } else {
+            counted = n(left)
             status = "${n(left)} ${if (left == 1.0) "reset" else "resets"} left"
         }
-        if (clears.isNotEmpty()) lines.add("Clears $clears")
+        if (clears.isNotEmpty()) lines.add(ResetLine(ResetLineKind.Clears, "Clears $clears", windows = windowKeys(grant["clears"])))
 
         if (tone == "available" || tone == "paused") {
-            if (endsAt != null) lines.add("Expires unused in ${durationLabel(endsAt - nowMs)}")
+            if (endsAt != null) {
+                lines.add(ResetLine(ResetLineKind.ExpiresUnused, "Expires unused in ${durationLabel(endsAt - nowMs)}", duration = duration(endsAt - nowMs)))
+            }
             val walled = summary["atLimit"] == JsBool.TRUE
             val exhausted = windowListLabel(summary["exhausted"])
             val weeklyAt = summary["weeklyResetsAt"].finite
             val weekly = if (weeklyAt != null && weeklyAt > nowMs) durationLabel(weeklyAt - nowMs) else null
             if (walled) {
-                lines.add(
+                advisory(
                     "At the limit now${if (exhausted.isNotEmpty()) " ($exhausted)" else ""}" +
                         (if (weekly != null) " · weekly resets naturally in $weekly" else ""),
                 )
             } else if (weekly != null) {
-                lines.add("Not at a limit · weekly resets naturally in $weekly — wait unless you need it within $weekly")
+                advisory("Not at a limit · weekly resets naturally in $weekly — wait unless you need it within $weekly")
             } else {
-                lines.add("Not at a limit")
+                advisory("Not at a limit")
             }
             if (truthy(grant["useRequiresLimit"]) && !walled) {
-                lines.add("Usable only once a limit is hit")
+                advisory("Usable only once a limit is hit")
             } else if (!truthy(grant["usableNow"]) && !truthy(grant["paused"])) {
-                lines.add("Not usable right now")
+                advisory("Not usable right now")
             }
             val cooldownUntil = summary["cooldownUntil"].finite
-            if (cooldownUntil != null && cooldownUntil > nowMs) lines.add("Cooling down for ${durationLabel(cooldownUntil - nowMs)}")
+            if (cooldownUntil != null && cooldownUntil > nowMs) advisory("Cooling down for ${durationLabel(cooldownUntil - nowMs)}")
         }
 
-        return JsObj.of(
-            "tone" to JsStr(tone),
-            "status" to JsStr(status),
-            "lines" to jsStrings(lines),
-            "next" to js(strictEquals(summary["nextGrantId"], grant["id"])),
-        )
+        return ResetGrant(tone, status, counted, paused, lines, strictEquals(summary["nextGrantId"], grant["id"]))
     }
 
     // lib/claude-reset-grants-view.mjs:102 — "1 reset left · expires in 26 d", "All resets used", or null.

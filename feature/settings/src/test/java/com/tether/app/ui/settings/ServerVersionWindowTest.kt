@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -95,6 +96,18 @@ class ServerVersionWindowTest {
         assertEquals(listOf("What's new", "Bug fixes"), heads.filter { it == "What's new" || it == "Bug fixes" })
         assertEquals(2, compose.onAllNodesWithTag(ServerVersionTags.Group, useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue(allText(ServerVersionTags.Group).contains("Fewer restarts after an update."))
+    }
+
+    /** AI-A1b: the stale note is known by its flag; the words here are not the client's own. */
+    @Test fun aStaleStartIsSaidInTheHeadAndNotAsARefusal() {
+        val note = "Saiu uma versão mais nova; esta é a última."
+        rows(ServerUpdateStates.available.copy(startNote = note, startStale = true))
+        compose.onNodeWithTag(ServerVersionTags.Open, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        fun drawn(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
+        assertEquals(1, drawn("A newer version came out; this is the latest."))
+        // The Settings row behind the window keeps its own line; the window adds none.
+        assertEquals(1, drawn(note))
     }
 
     @Test fun anUpdateThatCannotBeInstalledSaysWhyAndOffersNoKey() {

@@ -60,12 +60,15 @@ object FreshnessCopy {
     const val OFFLINE = "Offline. Showing saved copies"
     const val RECONNECTING = "Reconnecting…"
 
+    /** The age of anything under a minute; callers compare [age] with this, not with its words. */
+    val JUST_NOW: String get() = "just now"
+
     /** "just now" / "12 min ago" / "3 hr ago" / "1 day ago" / "4 days ago"; null when unknown. */
     fun age(verifiedAt: Long?, now: Long): String? {
         if (verifiedAt == null) return null
         val minutes = ((now - verifiedAt).coerceAtLeast(0)) / 60_000
         return when {
-            minutes < 1 -> "just now"
+            minutes < 1 -> JUST_NOW
             minutes < 60 -> "$minutes min ago"
             minutes < 24 * 60 -> "${minutes / 60} hr ago"
             else -> (minutes / (24 * 60)).let { d -> if (d == 1L) "1 day ago" else "$d days ago" }

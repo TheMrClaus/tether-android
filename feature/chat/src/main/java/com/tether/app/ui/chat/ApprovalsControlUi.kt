@@ -50,7 +50,7 @@ fun ApprovalsPill(
 /** The settings hub's row: the shield glyph, "Approvals" and the chosen word; [onOpen] opens the options view. */
 @Composable
 fun ApprovalsHubRow(control: ApprovalsControl, onOpen: () -> Unit) {
-    HubRow(approvalsIcon(control.value), ApprovalsControlTags.HubLabel, control.word, danger = control.danger, onClick = onOpen)
+    HubRow(approvalsIcon(control.value), SheetRowIds.Approvals, ApprovalsControlTags.HubLabel, control.word, danger = control.danger, onClick = onOpen)
 }
 
 /** The options view's rows: a pick other than the current one goes to [onSelect]; [onDone] runs after any tap. */

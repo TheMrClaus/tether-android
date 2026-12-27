@@ -355,7 +355,7 @@ internal class PushSyncCoordinator(
                 registrar.sync(request.scope, request.attached, request.pinned, request.syncHints)
             } else {
                 val patched = registrar.update(request.scope, request.attached, request.pinned, request.syncHints)
-                if (patched is PushRegistrarResult.Error && patched.message.contains("Not registered")) {
+                if (patched is PushRegistrarResult.NotRegistered) {
                     registrar.sync(request.scope, request.attached, request.pinned, request.syncHints)
                 } else {
                     patched
@@ -374,6 +374,8 @@ internal class PushSyncCoordinator(
             PushRegistrarResult.ServerUnconfigured -> PushRegistrationStatus.ServerUnconfigured
             PushRegistrarResult.ProjectChanged -> PushRegistrationStatus.ProjectChanged
             is PushRegistrarResult.Error -> PushRegistrationStatus.Failed(result.message)
+            // Only a PATCH answers this and it is turned into a POST above.
+            PushRegistrarResult.NotRegistered -> PushRegistrationStatus.Failed(PushRegistrarResult.NotRegistered.message)
         }
         if (result is PushRegistrarResult.Success || result is PushRegistrarResult.ServerUnconfigured) {
             lastSyncKey = key
