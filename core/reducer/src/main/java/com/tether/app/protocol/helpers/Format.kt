@@ -73,8 +73,14 @@ object Format {
         locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return "now"
-        return if (unit == 'D') shortDate(timestamp, locale, zone) else "${numberToString(n)}$unit"
+        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return tr("now")
+        val count = numberToString(n)
+        return when (unit) {
+            'm' -> tr("{minutes}m", "minutes" to count)
+            'h' -> tr("{hours}h", "hours" to count)
+            'd' -> tr("{days}d", "days" to count)
+            else -> shortDate(timestamp, locale, zone)
+        }
     }
 
     // lib/format.ts:53 relativeTimeAgo (GH #271): "just now", "5m ago", and a bare date from 7 days (no suffix).
@@ -85,7 +91,13 @@ object Format {
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val (unit, n) = relativeBucket(timestamp, nowMs) ?: return tr("just now")
-        return if (unit == 'D') shortDate(timestamp, locale, zone) else "${numberToString(n)}$unit ago"
+        val count = numberToString(n)
+        return when (unit) {
+            'm' -> tr("{minutes}m ago", "minutes" to count)
+            'h' -> tr("{hours}h ago", "hours" to count)
+            'd' -> tr("{days}d ago", "days" to count)
+            else -> shortDate(timestamp, locale, zone)
+        }
     }
 
     // lib/format.ts:37 — host-locale formatted on the web (corpus-uncovered).

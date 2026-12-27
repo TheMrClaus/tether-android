@@ -98,4 +98,28 @@ class HelperLocaleBranchesTest {
         )
         assertEquals("Thu, Sep 24, 9:25 AM", javaTime("EEE, MMM d, h:mm a", 1790241900000L))
     }
+
+    @Test
+    fun relativeWordsAreTheSameEnglishPerUnit() {
+        for ((unit, ms) in listOf("m" to 60_000L, "h" to 3_600_000L, "d" to 86_400_000L)) {
+            for (n in listOf(0, 1, 2, 1500)) {
+                val ts = now - n * ms
+                val seconds = n * ms / 1000
+                val word = when {
+                    seconds < 60 -> null
+                    seconds < 3_600 -> "${seconds / 60}m"
+                    seconds < 86_400 -> "${seconds / 3_600}h"
+                    seconds < 7 * 86_400 -> "${seconds / 86_400}d"
+                    else -> javaTime("MMM d", ts.toLong())
+                }
+                val ago = when {
+                    word == null -> "just now"
+                    seconds < 7 * 86_400 -> "$word ago"
+                    else -> word
+                }
+                assertEquals("$n$unit", word ?: "now", Format.relativeTime(ts, now, us, utc))
+                assertEquals("$n$unit", ago, Format.relativeTimeAgo(ts, now, us, utc))
+            }
+        }
+    }
 }
