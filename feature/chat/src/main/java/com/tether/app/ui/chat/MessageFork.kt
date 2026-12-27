@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.ForkActions
 import com.tether.app.client.LabelText
 import com.tether.app.client.ForkState
+import com.tether.app.protocol.serverSentence
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
@@ -127,7 +128,7 @@ internal fun ForkConfirmSheetSurface(error: String?, onConfirm: () -> Unit, onCa
         Spacer(Modifier.height(6.dp))
         if (error != null) {
             Text(
-                error,
+                serverSentence(error),
                 color = t.danger,
                 style = type.body.copy(fontSize = 14.sp, fontWeight = FontWeight(600), lineHeight = 1.45.em),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.testTag(FORK_CONFIRM_ERROR_TAG),

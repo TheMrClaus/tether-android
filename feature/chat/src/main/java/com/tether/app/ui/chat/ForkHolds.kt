@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.focusRing
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -117,7 +118,7 @@ fun ForkFailedHold(reason: String?, onForkAgain: (() -> Unit)?, forkAgainFocus: 
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(TetherIcons.GitFork, contentDescription = null, tint = t.danger, modifier = Modifier.size(15.dp))
-        Text(ForkActions.forkFailedText(reason), style = holdText(), color = t.ink, modifier = Modifier.weight(1f))
+        Text(ForkActions.forkFailedText(reason?.let(::serverSentence)), style = holdText(), color = t.ink, modifier = Modifier.weight(1f))
         if (onForkAgain != null) {
             val shape = RoundedCornerShape(t.css.rMd)
             var focused by remember { mutableStateOf(false) }

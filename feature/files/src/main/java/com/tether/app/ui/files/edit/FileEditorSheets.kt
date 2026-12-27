@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +89,7 @@ internal val GoneRow: String get() = tr("Deleted or moved. Not saved.")
 /** The sentence under "Tether could not save this file." (components/file-edit-panel.tsx:435: the three self-explaining ones stay as they are). */
 internal fun errorBody(sentence: String, network: String = FileEditCopy.NETWORK): String =
     // [network] already says so in its own words; the literal below is for the server's text.
-    if (sentence == network || sentence.contains("Your edits are still here")) sentence else tr("{sentence} Your edits are still here.", "sentence" to sentence)
+    if (sentence == network || sentence.contains("Your edits are still here")) serverSentence(sentence) else tr("{sentence} Your edits are still here.", "sentence" to serverSentence(sentence))
 
 private fun conflictBody(c: EditSave.Conflict): String = FilesPhrases.conflict(
     // components/file-edit-panel.tsx:411: Compare is offered only when the disk's text came with the conflict.
@@ -338,7 +339,7 @@ internal fun NamePromptOverlay(state: FileEditorState, prompt: EditorNamePrompt,
             )
             if (prompt.error.isNotEmpty()) {
                 Text(
-                    prompt.error,
+                    serverSentence(prompt.error),
                     color = t.danger,
                     style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp),
                     modifier = Modifier

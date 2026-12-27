@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.tether.app.client.ClaudeAccount
 import com.tether.app.client.ClaudeYearTokenText
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -157,9 +158,9 @@ private fun FlowRows(id: String, title: String, flow: YearTokenPanel, y: ClaudeY
         YearTokenStep.PendingUrl -> if (flow.link == null) YearTokenCopy.WAITING else YearTokenCopy.PASTE_CODE
         YearTokenStep.AwaitingCode -> YearTokenCopy.PASTE_CODE
         YearTokenStep.Checking -> YearTokenCopy.CHECKING
-        YearTokenStep.ConfirmAccount -> flow.message?.takeIf { it.isNotEmpty() } ?: YearTokenCopy.OTHER_ACCOUNT
+        YearTokenStep.ConfirmAccount -> flow.message?.takeIf { it.isNotEmpty() }?.let(::serverSentence) ?: YearTokenCopy.OTHER_ACCOUNT
         YearTokenStep.Success -> YearTokenCopy.SAVED
-        YearTokenStep.Error -> flow.message ?: YearTokenCopy.FAILED
+        YearTokenStep.Error -> flow.message?.let(::serverSentence) ?: YearTokenCopy.FAILED
     }
     val asking = flow.step == YearTokenStep.PendingUrl || flow.step == YearTokenStep.AwaitingCode
     Column(Modifier.fillMaxWidth().testTag(YearTokenTags.flow(id))) {

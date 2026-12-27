@@ -80,6 +80,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.tether.app.client.ProposalLocalState
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.serverSentence
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.SpinnerRing
@@ -324,7 +325,7 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                 }
                 if (!state.resolved && refusalText != null) {
                     Text(
-                        tr("Couldn’t start. {refusalText}", "refusalText" to refusalText), color = t.danger, fontSize = 13.sp,
+                        tr("Couldn’t start. {refusalText}", "refusalText" to serverSentence(refusalText)), color = t.danger, fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth().background(t.dangerWash, RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, t.dangerEdge), RoundedCornerShape(8.dp)).padding(8.dp)
                             .semantics { liveRegion = LiveRegionMode.Assertive }.testTag("proposal-error"),
                     )

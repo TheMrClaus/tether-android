@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.SessionModelOption
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.JetBrainsMono
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -65,6 +66,6 @@ fun ComposerNotice(message: String, icon: androidx.compose.ui.graphics.vector.Im
         // `.chat-waiting.chat-notice`: `:root .chat-waiting` (globals.css:8929) --warning at weight 620 (10665) out-ranks `.chat-notice`
         // (7617, muted); the glyph is currentColor, so amber too (ta-t2q0).
         Icon(icon, contentDescription = null, tint = t.warning, modifier = Modifier.size(14.dp))
-        Text(message, color = t.warning, fontFamily = Manrope, fontWeight = FontWeight(620), fontSize = 12.8.sp)
+        Text(serverSentence(message), color = t.warning, fontFamily = Manrope, fontWeight = FontWeight(620), fontSize = 12.8.sp)
     }
 }

@@ -68,6 +68,7 @@ import com.tether.app.client.ScheduledContinuation
 import com.tether.app.client.WorktreeSourceReply
 import com.tether.app.protocol.ScheduledActionInput
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.ProviderTile
@@ -692,7 +693,7 @@ private fun ScheduleRow(
         }
         latestRun?.error?.let { error ->
             Text(
-                proseText(error),
+                proseText(serverSentence(error)),
                 color = t.danger,
                 style = css(type.mono, 12f, 400, lineHeight = 1.45f),
                 modifier = Modifier
