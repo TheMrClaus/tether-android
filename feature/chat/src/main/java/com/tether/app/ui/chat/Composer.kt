@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,12 +151,12 @@ internal fun interruptRefusalCopy(result: InterruptResult): String? = when (resu
     InterruptResult.Sent, InterruptResult.NotConnected -> null
     // ta-coik.24: NotLive means only "drawn for another server" (RealTetherClient interrupt).
     InterruptResult.NotLive -> OTHER_SERVER_NOT_SENT
-    InterruptResult.Locked -> "This session can’t be interrupted from here."
-    InterruptResult.NotCurrentTurn -> "That turn already ended — the turn running now was not interrupted."
+    InterruptResult.Locked -> tr("This session can’t be interrupted from here.")
+    InterruptResult.NotCurrentTurn -> tr("That turn already ended — the turn running now was not interrupted.")
 }
 
 /** T6.7 r3: why every interrupt control is locked while the turn is already being interrupted. */
-internal const val INTERRUPTING_LOCK_COPY = "Interrupting… the turn is already stopping."
+internal val INTERRUPTING_LOCK_COPY: String get() = tr("Interrupting… the turn is already stopping.")
 
 /** T13.2 r2: the run row of a copy that is not live ("Was running", still, not ticking). */
 internal const val STALE_RUN_TAG = "composer-run-stale"
@@ -698,7 +699,7 @@ fun Composer(
         val model = models.firstOrNull { it.value == value }
         // Round 3 (F1): the flash reads the cleaned name, never raw server text.
         val displayName = model?.displayName?.let { LabelText.label(it) }?.ifEmpty { null } ?: LabelText.label(value).ifEmpty { LabelText.visibleValue(value) }
-        val typedRefusal = if (unlisted) "“${LabelText.visibleValue(value)}” wasn’t accepted as a model id for this session — the model was not changed." else null
+        val typedRefusal = if (unlisted) tr("“{visibleValue}” wasn’t accepted as a model id for this session — the model was not changed.", "visibleValue" to LabelText.visibleValue(value)) else null
         if (sendControl(SessionControl.Model(value, typed = unlisted), typedRefusal)) {
             // A model that cannot express the current effort clears it (never a mismatched
             // --variant) — round 2 (L3): only once the model itself went out.
@@ -712,9 +713,9 @@ fun Composer(
             val isDefaultChoice = value.isEmpty() || value == "default"
             flash(
                 when {
-                    isDefaultChoice -> "Model reset to the CLI default."
-                    unlisted -> "Model set to ${LabelText.visibleValue(value)} — not in the known list, so the CLI validates it on the next turn."
-                    else -> "Model set to $displayName."
+                    isDefaultChoice -> tr("Model reset to the CLI default.")
+                    unlisted -> tr("Model set to {visibleValue} — not in the known list, so the CLI validates it on the next turn.", "visibleValue" to LabelText.visibleValue(value))
+                    else -> tr("Model set to {displayName}.", "displayName" to displayName)
                 },
             )
             effortRefusal?.let(::flash)
@@ -740,7 +741,7 @@ fun Composer(
         if (sendControl(SessionControl.Effort(value))) {
             // Round 4 (F1): the chosen option's cleaned label, never the raw value.
             val shown = c.effort?.options?.firstOrNull { it.value == value }?.label ?: LabelText.label(value).ifEmpty { LabelText.visibleValue(value) }
-            flash(if (value.isNotEmpty()) "Reasoning effort set to $shown." else "Reasoning effort reset to the model's default.")
+            flash(if (value.isNotEmpty()) tr("Reasoning effort set to {shown}.", "shown" to shown) else tr("Reasoning effort reset to the model's default."))
         }
     }
 
@@ -1295,7 +1296,7 @@ fun Composer(
                     // chat-view.tsx :4097-4120 `.chat-attachments` ("Selected page elements to send"), above the files.
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                     androidx.compose.foundation.layout.FlowRow(
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Selected page elements to send" },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Selected page elements to send") },
                         horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                     ) {
@@ -1309,7 +1310,7 @@ fun Composer(
                     // `.chat-attachments` ("Attachments to send"): wrapping chips, `space-xs` apart.
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                     androidx.compose.foundation.layout.FlowRow(
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Attachments to send" },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Attachments to send") },
                         horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                     ) {
@@ -1400,7 +1401,7 @@ fun Composer(
                             { mod ->
                                 val hasOther = liveControls.effort != null || liveControls.effortNoneHint != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || liveControls.askFirst != null || handlers.openProviderControls != null
                                 SessionSettingsTrigger(
-                                    label = liveControls.model?.label?.ifEmpty { null } ?: "Select model",
+                                    label = liveControls.model?.label?.ifEmpty { null } ?: tr("Select model"),
                                     provider = session!!.provider,
                                     autoOn = liveControls.auto?.on == true || (liveControls.mode?.current?.danger == true && !liveControls.unknownMode),
                                     unknownMode = liveControls.unknownMode,
@@ -1495,8 +1496,8 @@ fun Composer(
     }
 }
 
-internal const val AUTO_CONTINUE_ON_FLASH = "Auto-continue is on — a limit hit schedules its own continuation."
-internal const val AUTO_CONTINUE_OFF_FLASH = "Auto-continue is off."
+internal val AUTO_CONTINUE_ON_FLASH: String get() = tr("Auto-continue is on — a limit hit schedules its own continuation.")
+internal val AUTO_CONTINUE_OFF_FLASH: String get() = tr("Auto-continue is off.")
 
 private data class DeckPadding(val start: Dp, val top: Dp, val end: Dp, val bottom: Dp)
 
@@ -1574,7 +1575,7 @@ private fun ComposerToolbar(
                 enabled = attachEnabled,
                 minHeight = attachSize,
                 modifier = Modifier.size(attachSize),
-                contentDescription = "Add attachment",
+                contentDescription = tr("Add attachment"),
             )
         }
         // Phone (globals.css:11936): the sheet key takes the free width; wider it sits at content width.
@@ -1719,7 +1720,7 @@ private fun RowScope.ComposerActions(
                     .then(guard)
                     .testTag(INTERRUPT_KEY_TAG),
                 contentPadding = padding,
-                contentDescription = if (interruptLock == null) "Stop the command" else "Stop the command, unavailable: $interruptLock",
+                contentDescription = if (interruptLock == null) tr("Stop the command") else tr("Stop the command, unavailable: {interruptLock}", "interruptLock" to interruptLock),
             )
         }
     } else if (busy || handoverQueue) {
@@ -1736,7 +1737,7 @@ private fun RowScope.ComposerActions(
                 minHeight = height,
                 modifier = keyModifier,
                 contentPadding = padding,
-                contentDescription = if (handoverQueue) com.tether.app.client.Handover.QUEUE_ARIA else "Queue message",
+                contentDescription = if (handoverQueue) com.tether.app.client.Handover.QUEUE_ARIA else tr("Queue message"),
             )
         }
         // waiting_background: no turn runs, so there is nothing to interrupt (the web draws Interrupt only while busy).
@@ -1785,7 +1786,7 @@ private fun RowScope.ComposerActions(
                     .then(if (stopKeyFocus != null) Modifier.focusRequester(stopKeyFocus) else Modifier)
                     .testTag(INTERRUPT_KEY_TAG),
                 contentPadding = padding,
-                contentDescription = (interruptDescription ?: "Stop the current turn").let { if (interruptLock == null) it else "$it, unavailable: $interruptLock" },
+                contentDescription = (interruptDescription ?: tr("Stop the current turn")).let { if (interruptLock == null) it else "$it, unavailable: $interruptLock" },
             )
         }
     } else if (commandMode) {
@@ -1804,7 +1805,7 @@ private fun RowScope.ComposerActions(
             minHeight = height,
             modifier = keyModifier,
             contentPadding = padding,
-            contentDescription = "Send message",
+            contentDescription = tr("Send message"),
         )
     }
 }
@@ -1817,7 +1818,7 @@ private fun RowScope.ComposerActions(
 private fun StaleRunRow(stale: com.tether.app.client.SessionSync) {
     val t = LocalTetherTokens.current
     val wall = com.tether.app.ui.components.rememberTickingNow()
-    val words = com.tether.app.ui.components.FreshnessCopy.qualifiedStatus("active", stale.lastVerifiedAt, wall) ?: "Was running"
+    val words = com.tether.app.ui.components.FreshnessCopy.qualifiedStatus("active", stale.lastVerifiedAt, wall) ?: tr("Was running")
     Row(
         Modifier
             .heightIn(min = 20.dp)
@@ -1949,7 +1950,7 @@ fun TurnActivity(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "SESSION TOTAL",
+                tr("SESSION TOTAL"),
                 color = t.faint,
                 fontFamily = Manrope,
                 fontWeight = TetherWeights.strong,
@@ -1993,7 +1994,7 @@ private fun ComposerTotals(totalActiveMs: Long, totalTokens: Long?) {
         horizontalArrangement = Arrangement.spacedBy(7.2.dp),
     ) {
         Text(
-            "Session",
+            tr("Session"),
             color = t.faint,
             fontFamily = Manrope,
             fontWeight = androidx.compose.ui.text.font.FontWeight(500),
