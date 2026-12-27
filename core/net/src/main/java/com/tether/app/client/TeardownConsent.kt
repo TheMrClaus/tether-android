@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -125,8 +126,12 @@ object TeardownSteps {
     fun stopsSessionsNotice(stops: List<StoppedSession>): String? {
         if (stops.isEmpty()) return null
         val names = stops.map { entry -> entry.name?.trim()?.takeIf { it.isNotEmpty() } ?: entry.sessionId }
-        val who = if (stops.size == 1) tr("another session") else tr("{size} other sessions", "size" to stops.size)
-        return tr("Ending this session also stops {who} that can write its checkout: {joinToString}.", "who" to who, "joinToString" to names.joinToString(", "))
+        return trn(
+            stops.size,
+            "Ending this session also stops another session that can write its checkout: {names}.",
+            "Ending this session also stops {n} other sessions that can write its checkout: {names}.",
+            "names" to names.joinToString(", "),
+        )
     }
 
     /**

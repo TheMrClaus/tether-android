@@ -39,4 +39,13 @@ class CoreNetCopyPinTest {
         assertEquals("Weekly window not reported, reading from 2 minutes ago", spoken(null, stale = true))
         assertEquals("Weekly window 2 percent used, reading from 2 minutes ago", spoken(UsageBarUi(2, UsageTone.Normal), stale = true))
     }
+
+    @Test fun teardownStopsOtherSessions() {
+        fun notice(n: Int) = TeardownSteps.stopsSessionsNotice(List(n) { StoppedSession("s$it", "a") })
+        fun names(n: Int) = List(n) { "a" }.joinToString(", ")
+        assertEquals(null, notice(0))
+        assertEquals("Ending this session also stops another session that can write its checkout: a.", notice(1))
+        assertEquals("Ending this session also stops 2 other sessions that can write its checkout: a, a.", notice(2))
+        assertEquals("Ending this session also stops 1500 other sessions that can write its checkout: ${names(1500)}.", notice(1500))
+    }
 }
