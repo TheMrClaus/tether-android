@@ -46,6 +46,7 @@ import com.tether.app.client.NodeRegistryRules
 import com.tether.app.client.NodeRequestOutcome
 import com.tether.app.client.TextCut
 import com.tether.app.protocol.NodeSummary
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -92,50 +93,60 @@ object NodeTags {
 
 /** The web's words (nodes-settings.tsx), and the app's own where the web has none. */
 object NodesCopy {
-    const val TITLE = "Nodes"
-    const val CAPTION_HEAD = "Other Tether installs you can see from this console. Mint a credential on the other host ("
+    val TITLE: String get() = tr("Nodes")
+    val CAPTION_HEAD: String get() = tr("Other Tether installs you can see from this console. Mint a credential on the other host (")
     const val CAPTION_CODE = "tether-control-token mint --kind node"
-    const val CAPTION_TAIL = ") and paste its bundle below. Federated session listing and creation arrive in a later phase."
-    const val ADD_HEADING = "Add a node"
-    const val LABEL_PLACEHOLDER = "Label (e.g. workstation)"
-    const val BASE_URL_PLACEHOLDER = "Base URL (optional — e.g. http://10.0.0.2:4173)"
-    const val CREDENTIAL_PLACEHOLDER = "Credential bundle from the other host"
-    const val CREDENTIAL_LABEL = "Credential bundle"
-    const val ADD = "Add node"
-    const val PROBE = "Probe"
-    const val REMOVE = "Remove"
-    const val DONE = "Done."
-    const val FAILED = "That did not work."
-    const val EMPTY = "No nodes yet. Registering another host lets this console reach the accounts and project " +
-        "folders that live there — a private network (e.g. WireGuard) or a shared SSO host is the recommended way to connect them."
-    fun probeLabel(label: String) = "Probe $label"
-    fun removeLabel(label: String) = "Remove $label"
-    fun lastSeen(relative: String) = "last seen $relative"
+    val CAPTION_TAIL: String get() = tr(") and paste its bundle below. Federated session listing and creation arrive in a later phase.")
+    val ADD_HEADING: String get() = tr("Add a node")
+    val LABEL_PLACEHOLDER: String get() = tr("Label (e.g. workstation)")
+    val BASE_URL_PLACEHOLDER: String get() = tr("Base URL (optional — e.g. http://10.0.0.2:4173)")
+    val CREDENTIAL_PLACEHOLDER: String get() = tr("Credential bundle from the other host")
+    val CREDENTIAL_LABEL: String get() = tr("Credential bundle")
+    val ADD: String get() = tr("Add node")
+    val PROBE: String get() = tr("Probe")
+    val REMOVE: String get() = tr("Remove")
+    val DONE: String get() = tr("Done.")
+    val FAILED: String get() = tr("That did not work.")
+    val EMPTY: String get() = tr("No nodes yet. Registering another host lets this console reach the accounts and project " +
+        "folders that live there — a private network (e.g. WireGuard) or a shared SSO host is the recommended way to connect them.")
+    fun probeLabel(label: String) = tr("Probe {label}", "label" to label)
+    fun removeLabel(label: String) = tr("Remove {label}", "label" to label)
+    fun lastSeen(relative: String) = tr("last seen {relative}", "relative" to relative)
     fun skew(peer: Int, console: Int) =
-        "This node speaks protocol v$peer; this console speaks v$console. Upgrade the older host before driving its sessions."
+        tr("This node speaks protocol v{peer}; this console speaks v{console}. Upgrade the older host before driving its sessions.", "peer" to peer, "console" to console)
 
     // The app's own (the web has no busy state, and its send() cannot lose an answer).
-    const val ADDING = "Adding…"
-    const val PROBING = "Probing…"
-    const val REMOVING = "Removing…"
-    const val LINK_LOST = "The connection dropped before the server answered, so this may or may not have happened. The list shows what the server holds; nothing was sent again."
-    const val TIMED_OUT = "The server has not answered yet. The list will show what it holds; nothing was sent again."
-    const val TOO_LONG = "That credential is longer than the server accepts. Re-copy the bundle from the other host."
+    val ADDING: String get() = tr("Adding…")
+    val PROBING: String get() = tr("Probing…")
+    val REMOVING: String get() = tr("Removing…")
+    val LINK_LOST: String get() = tr("The connection dropped before the server answered, so this may or may not have happened. The list shows what the server holds; nothing was sent again.")
+    val TIMED_OUT: String get() = tr("The server has not answered yet. The list will show what it holds; nothing was sent again.")
+    val TOO_LONG: String get() = tr("That credential is longer than the server accepts. Re-copy the bundle from the other host.")
 }
 
 /**
  * nodes-settings.tsx `statusPresentation`: a status's words and glyph (never colour alone). Any
  * other value (a later server's) reads "Not probed yet", as on the web.
  */
-enum class NodeStatusLook(val label: String, val warn: Boolean, val ok: Boolean) {
-    Reachable("Reachable", warn = false, ok = true),
-    Unreachable("Unreachable", warn = true, ok = false),
-    Unauthorized("Credential rejected", warn = true, ok = false),
-    IdentityMismatch("Identity mismatch", warn = true, ok = false),
-    Skew("Protocol mismatch", warn = true, ok = false),
-    Error("Error", warn = true, ok = false),
-    NotProbed("Not probed yet", warn = false, ok = false),
+enum class NodeStatusLook(val warn: Boolean, val ok: Boolean) {
+    Reachable(warn = false, ok = true),
+    Unreachable(warn = true, ok = false),
+    Unauthorized(warn = true, ok = false),
+    IdentityMismatch(warn = true, ok = false),
+    Skew(warn = true, ok = false),
+    Error(warn = true, ok = false),
+    NotProbed(warn = false, ok = false),
     ;
+
+    val label: String get() = when (this) {
+        Reachable -> tr("Reachable")
+        Unreachable -> tr("Unreachable")
+        Unauthorized -> tr("Credential rejected")
+        IdentityMismatch -> tr("Identity mismatch")
+        Skew -> tr("Protocol mismatch")
+        Error -> tr("Error")
+        NotProbed -> tr("Not probed yet")
+    }
 
     val icon: ImageVector get() = when {
         ok -> TetherIcons.Check
