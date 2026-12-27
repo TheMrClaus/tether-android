@@ -291,7 +291,7 @@ internal fun HandoffDraftPanel(
             Modifier
                 .heightIn(min = 32.dp)
                 .clickable(role = Role.Button, onClick = onToggleSummary)
-                .semantics { stateDescription = if (summaryCollapsed) "Collapsed" else "Expanded" }
+                .semantics { stateDescription = if (summaryCollapsed) tr("Collapsed") else tr("Expanded") }
                 .testTag(TakeoverTags.SummaryToggle)
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
