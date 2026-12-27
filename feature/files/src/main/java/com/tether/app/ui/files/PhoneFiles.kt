@@ -83,6 +83,7 @@ import com.composables.icons.lucide.Share2
 import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.Spinner
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.text.CopyNoticeHost
@@ -99,7 +100,19 @@ import kotlinx.coroutines.launch
 class FileActionHandlers(val onSave: ((WorkspaceFileEntry) -> Unit)? = null, val onShare: ((WorkspaceFileEntry) -> Unit)? = null)
 
 /** The popup's items for an entry, in order (D3-24): Edit (text, <= 5 MiB) · Rename · Copy to… · Move to… · Save · Share · Delete. */
-enum class FileAction(val label: String) { Edit("Edit"), Rename("Rename"), Copy("Copy to…"), Move("Move to…"), Save("Save to device…"), Share("Share…"), Delete("Delete") }
+enum class FileAction {
+    Edit, Rename, Copy, Move, Save, Share, Delete;
+
+    val label: String get() = when (this) {
+        Edit -> tr("Edit")
+        Rename -> tr("Rename")
+        Copy -> tr("Copy to…")
+        Move -> tr("Move to…")
+        Save -> tr("Save to device…")
+        Share -> tr("Share…")
+        Delete -> tr("Delete")
+    }
+}
 
 fun fileActionsFor(entry: WorkspaceFileEntry, handlers: FileActionHandlers?): List<FileAction> = buildList {
     if (!entry.isDirectory && FileKinds.previewKind(entry) == PreviewKind.Text && entry.size <= MAX_EDIT_BYTES) add(FileAction.Edit)
@@ -183,11 +196,11 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
     val t = LocalTetherTokens.current
     val listing = state.listing
     val ready = listing != null
-    Column(Modifier.fillMaxSize().testTag(FileBrowserTags.ListPane).semantics { contentDescription = "Files and folders" }) {
+    Column(Modifier.fillMaxSize().testTag(FileBrowserTags.ListPane).semantics { contentDescription = tr("Files and folders") }) {
         // Title band (D3-18).
         Box(Modifier.fillMaxWidth().background(t.css.bgPanel)) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 76.dp)) {
-                Text("Workspace files", color = t.css.inkStrong, style = fbText(20f, 700, 1.2f, -0.02f), modifier = Modifier.semantics { heading() })
+                Text(tr("Workspace files"), color = t.css.inkStrong, style = fbText(20f, 700, 1.2f, -0.02f), modifier = Modifier.semantics { heading() })
                 val folder = FileListView.folderName(listing?.current ?: state.cwd)
                 Text(
                     codeLabel("$folder · ${listing?.entries?.size ?: 0} items"),
@@ -198,7 +211,7 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            FbIconKey(TetherIcons.X, "Close file browser", onClose, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
+            FbIconKey(TetherIcons.X, tr("Close file browser"), onClose, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
             Box(Modifier.align(Alignment.BottomStart)) { Rule(t.css.border) }
         }
         // Path band (D3-19).
@@ -217,13 +230,13 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
         // Action band (D3-21).
         Column(Modifier.fillMaxWidth().background(t.css.bgRail)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FbButton("Folder", { state.openNamePrompt(NamePromptMode.NewFolder) }, Modifier.weight(1f), TetherIcons.FolderPlus, enabled = ready, contentDescription = "New folder")
-                FbButton("File", { state.openNamePrompt(NamePromptMode.NewFile) }, Modifier.weight(1f), TetherIcons.FilePlus, enabled = ready, contentDescription = "New file")
+                FbButton(tr("Folder"), { state.openNamePrompt(NamePromptMode.NewFolder) }, Modifier.weight(1f), TetherIcons.FolderPlus, enabled = ready, contentDescription = tr("New folder"))
+                FbButton(tr("File"), { state.openNamePrompt(NamePromptMode.NewFile) }, Modifier.weight(1f), TetherIcons.FilePlus, enabled = ready, contentDescription = tr("New file"))
                 val uploading = state.uploading != null
                 FbButton(
-                    if (uploading) "Uploading…" else "Upload", onUpload, Modifier.weight(1f).testTag(FileBrowserTags.Uploading.takeIf { uploading } ?: "files-upload"),
+                    if (uploading) tr("Uploading…") else tr("Upload"), onUpload, Modifier.weight(1f).testTag(FileBrowserTags.Uploading.takeIf { uploading } ?: "files-upload"),
                     TetherIcons.Upload, enabled = ready && !uploading, primary = true, spinner = uploading,
-                    contentDescription = if (uploading) "Uploading files" else "Upload files",
+                    contentDescription = if (uploading) tr("Uploading files") else tr("Upload files"),
                 )
             }
             Rule(t.css.border)
@@ -245,13 +258,13 @@ private fun ListScreen(state: FileBrowserState, onClose: () -> Unit, onUpload: (
         Box(Modifier.fillMaxWidth().weight(1f)) {
             val visible = state.visibleEntries
             when {
-                state.loading -> PhoneState(null, null, "Reading workspace…", spinner = true)
+                state.loading -> PhoneState(null, null, tr("Reading workspace…"), spinner = true)
                 state.error.isNotEmpty() -> PhoneState(TetherIcons.FolderOpen, null, state.error, alert = true) {
-                    FbButton("Try again", state::retry)
+                    FbButton(tr("Try again"), state::retry)
                 }
-                listing != null && listing.entries.isEmpty() -> PhoneState(TetherIcons.FolderOpen, null, "No visible files or folders here.")
-                listing != null && visible.isEmpty() -> PhoneState(TetherIcons.FolderOpen, null, "No items match “${state.filter.trim()}”.") {
-                    FbButton("Clear filter", state::clearFilter)
+                listing != null && listing.entries.isEmpty() -> PhoneState(TetherIcons.FolderOpen, null, tr("No visible files or folders here."))
+                listing != null && visible.isEmpty() -> PhoneState(TetherIcons.FolderOpen, null, tr("No items match “{filter}”.", "filter" to state.filter.trim())) {
+                    FbButton(tr("Clear filter"), state::clearFilter)
                 }
                 listing != null -> LazyColumn(Modifier.fillMaxSize()) {
                     items(visible, key = { it.path }) { entry -> PhoneRow(entry, state, env) }
@@ -302,7 +315,7 @@ private fun PathBox(state: FileBrowserState) {
             .height(IntrinsicSize.Min)
             .clip(shape)
             .border(1.dp, t.css.border, shape)
-            .semantics { contentDescription = "Workspace path" },
+            .semantics { contentDescription = tr("Workspace path") },
     ) {
         val upEnabled = listing?.parent != null && !state.loading
         val upInteraction = remember { MutableInteractionSource() }
@@ -313,14 +326,14 @@ private fun PathBox(state: FileBrowserState) {
                 .testTag(PhoneFileTags.Up)
                 .fillMaxHeight()
                 .background(if (upPressed && upEnabled) t.css.bgSubtle else t.css.bgRaised)
-                .semantics { contentDescription = "Up to parent folder" }
+                .semantics { contentDescription = tr("Up to parent folder") }
                 .clickable(upInteraction, indication = null, enabled = upEnabled, role = Role.Button) { state.openParent() }
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(TetherIcons.ArrowUp, contentDescription = null, tint = upInk, modifier = Modifier.size(16.dp))
-            Text("Up", color = upInk, style = fbText(13f, 600), maxLines = 1)
+            Text(tr("Up"), color = upInk, style = fbText(13f, 600), maxLines = 1)
         }
         Box(Modifier.fillMaxHeight().width(1.dp).background(t.css.border))
         Box(Modifier.weight(1f).fillMaxHeight().background(t.css.bgCode), contentAlignment = Alignment.CenterStart) {
@@ -332,7 +345,7 @@ private fun PathBox(state: FileBrowserState) {
                 val shown = if (collapsed) crumbs.withIndex().toList().takeLast(2) else crumbs.withIndex().toList()
                 val items: @Composable () -> Unit = {
                     if (crumbs.size > 2) {
-                        Crumb("…", current = false, chevron = false, description = "Show full path", expanded = state.crumbsExpanded) { state.toggleCrumbs() }
+                        Crumb("…", current = false, chevron = false, description = tr("Show full path"), expanded = state.crumbsExpanded) { state.toggleCrumbs() }
                     }
                     shown.forEach { (index, crumb) ->
                         Crumb(crumb.name, current = index == crumbs.lastIndex, chevron = index > 0, description = null, expanded = null) { state.loadDirectory(crumb.path) }
@@ -362,8 +375,8 @@ private fun Crumb(name: String, current: Boolean, chevron: Boolean, description:
                 .background(if (current || pressed) t.css.bgSubtle else Color.Transparent)
                 .semantics {
                     if (description != null) contentDescription = description
-                    if (current) stateDescription = "Current folder"
-                    if (expanded != null) stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    if (current) stateDescription = tr("Current folder")
+                    if (expanded != null) stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
                 }
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 8.dp),
@@ -419,10 +432,10 @@ private fun FilterField(state: FileBrowserState, ready: Boolean, modifier: Modif
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(PhoneFileTags.Filter)
-                    .semantics { contentDescription = "Filter files" }
+                    .semantics { contentDescription = tr("Filter files") }
                     .onFocusChanged { focused = it.isFocused },
             )
-            if (state.filter.isEmpty()) Text("Filter files…", color = t.css.inkMuted, style = fbText(16f), maxLines = 1)
+            if (state.filter.isEmpty()) Text(tr("Filter files…"), color = t.css.inkMuted, style = fbText(16f), maxLines = 1)
         }
     }
 }
@@ -443,7 +456,7 @@ private fun SortKey(state: FileBrowserState, openSort: (Rect) -> Unit) {
             .clip(shape)
             .background(if (pressed) t.css.bgSubtle else t.css.bgCode)
             .border(1.dp, t.css.borderControl, shape)
-            .semantics { contentDescription = "Sort by"; stateDescription = state.sort.label }
+            .semantics { contentDescription = tr("Sort by"); stateDescription = state.sort.label }
             .clickable(interaction, indication = null, role = Role.Button) { openSort(bounds) }
             .padding(start = 10.dp, end = 24.dp),
         contentAlignment = Alignment.CenterStart,
@@ -522,7 +535,7 @@ private fun PhoneRow(entry: WorkspaceFileEntry, state: FileBrowserState, env: Fi
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(icon, contentDescription = if (entry.isDirectory) "Folder" else null, tint = tint, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = if (entry.isDirectory) tr("Folder") else null, tint = tint, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         codeLabel(entry.name),
@@ -532,7 +545,7 @@ private fun PhoneRow(entry: WorkspaceFileEntry, state: FileBrowserState, env: Fi
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        (if (entry.isDirectory) "Folder" else FileFormat.size(entry.size)) + " · " + FileFormat.listModified(entry.mtime, env),
+                        (if (entry.isDirectory) tr("Folder") else FileFormat.size(entry.size)) + " · " + FileFormat.listModified(entry.mtime, env),
                         color = t.css.inkMuted,
                         style = fbText(12f, 400, 1.4f, mono = true),
                         maxLines = 1,
@@ -549,7 +562,7 @@ private fun PhoneRow(entry: WorkspaceFileEntry, state: FileBrowserState, env: Fi
                         .onGloballyPositioned { anchor = it.boundsInWindow() }
                         .clip(shape)
                         .then(if (menuOpen) Modifier.background(t.css.bgPanel).border(1.dp, t.css.border, shape) else Modifier)
-                        .semantics { contentDescription = "Actions for ${SafeText.line(entry.name)}" }
+                        .semantics { contentDescription = tr("Actions for {line}", "line" to SafeText.line(entry.name)) }
                         .clickable(role = Role.Button, indication = null, interactionSource = remember { MutableInteractionSource() }) { state.openItemActions(entry, anchor) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -659,9 +672,9 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
     val editInfo = state.editEntry(entry)
     val canEdit = editInfo == EditEntry.Edit
     var moreAnchor by remember { mutableStateOf(Rect.Zero) }
-    Column(Modifier.fillMaxSize().testTag(FileBrowserTags.Preview).background(t.css.bgPanel).semantics { contentDescription = "File preview" }) {
+    Column(Modifier.fillMaxSize().testTag(FileBrowserTags.Preview).background(t.css.bgPanel).semantics { contentDescription = tr("File preview") }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FbIconKey(TetherIcons.ArrowLeft, "Back to file list", state::clearSelection, Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
+            FbIconKey(TetherIcons.ArrowLeft, tr("Back to file list"), state::clearSelection, Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
                     codeLabel(entry.name), color = t.css.inkStrong, style = fbText(18f, 700, 1.0f, -0.01f),
@@ -676,7 +689,7 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
             }
             FbIconKey(
                 if (full) TetherIcons.Minimize2 else TetherIcons.Maximize2,
-                if (full) "Exit fullscreen preview" else "Expand preview to fullscreen",
+                if (full) tr("Exit fullscreen preview") else tr("Expand preview to fullscreen"),
                 state::toggleFullscreen, Modifier.padding(end = 16.dp, top = 8.dp, bottom = 8.dp), iconSize = 16.dp, selected = full,
             )
         }
@@ -685,14 +698,14 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
                 Rule(t.css.border)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FbButton(
-                        if (state.copiedPath) "Copied" else "Copy path",
+                        if (state.copiedPath) tr("Copied") else tr("Copy path"),
                         {
                             scope.launch {
                                 try {
                                     clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("path", entry.path)))
                                     state.markPathCopied()
                                 } catch (_: Exception) {
-                                    state.reportPreviewError("The path could not be copied.")
+                                    state.reportPreviewError(tr("The path could not be copied."))
                                 }
                             }
                         },
@@ -700,12 +713,12 @@ private fun PreviewScreen(state: FileBrowserState, entry: WorkspaceFileEntry, en
                         if (state.copiedPath) TetherIcons.Check else TetherIcons.Copy,
                     )
                     if (!entry.isDirectory) {
-                        FbButton("Download", { handlers?.onSave?.invoke(entry) }, Modifier.testTag(PhoneFileTags.Download), TetherIcons.Download, enabled = handlers?.onSave != null)
+                        FbButton(tr("Download"), { handlers?.onSave?.invoke(entry) }, Modifier.testTag(PhoneFileTags.Download), TetherIcons.Download, enabled = handlers?.onSave != null)
                     }
-                    if (canEdit) FbButton("Edit", { state.openEditor(entry) }, Modifier.testTag(PhoneFileTags.Edit), TetherIcons.Pencil)
+                    if (canEdit) FbButton(tr("Edit"), { state.openEditor(entry) }, Modifier.testTag(PhoneFileTags.Edit), TetherIcons.Pencil)
                     Spacer(Modifier.weight(1f))
                     FbIconKey(
-                        TetherIcons.Ellipsis, "Actions for ${SafeText.line(entry.name)}", { state.openItemActions(entry, moreAnchor) },
+                        TetherIcons.Ellipsis, tr("Actions for {line}", "line" to SafeText.line(entry.name)), { state.openItemActions(entry, moreAnchor) },
                         Modifier.testTag(PhoneFileTags.More), radius = t.css.rSm, iconSize = 16.dp, onBounds = { moreAnchor = it },
                     )
                 }
@@ -752,12 +765,12 @@ private fun PreviewBody(state: FileBrowserState, entry: WorkspaceFileEntry, kind
             state.video?.let { VideoPreview(it, entry.name) }
         }
         kind == PreviewKind.Text && entry.size > WorkspaceFiles.MAX_TEXT_PREVIEW_BYTES -> PhoneState(
-            TetherIcons.FileText, "File is too large to preview", "Text preview is limited to 1 MB. The file remains unchanged.", preview = true, iconSize = 30.dp,
+            TetherIcons.FileText, tr("File is too large to preview"), tr("Text preview is limited to 1 MB. The file remains unchanged."), preview = true, iconSize = 30.dp,
         )
-        kind == PreviewKind.Text && state.previewLoading -> PhoneState(null, null, "Opening text preview…", spinner = true, preview = true)
+        kind == PreviewKind.Text && state.previewLoading -> PhoneState(null, null, tr("Opening text preview…"), spinner = true, preview = true)
         kind == PreviewKind.Text && state.text != null -> CodeView(state.text!!, entry.name, notices)
         kind == PreviewKind.Unsupported -> PhoneState(
-            TetherIcons.File, "No safe inline preview", "This file type is shown as metadata only. The browser is read-only.", preview = true, iconSize = 30.dp,
+            TetherIcons.File, tr("No safe inline preview"), tr("This file type is shown as metadata only. The browser is read-only."), preview = true, iconSize = 30.dp,
         )
     }
 }
