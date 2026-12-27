@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.client.StorageRoot
+import com.tether.app.client.StorageText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -78,5 +80,46 @@ class SettingsSentencesTest {
             "Light or dark, or matched to this device. Applied as you pick it, and remembered on this device. Now showing Dark.",
             AppearanceCopy.CAPTION.replace("{theme}", "Dark"),
         )
+    }
+
+    @Test fun profileCaptions() {
+        assertEquals(
+            "Binary + arguments (space-separated), e.g. X. Claude uses the SDK-bundled CLI path — no command.",
+            ProfileRows.COMMAND_CAPTION.replace("{example}", "X"),
+        )
+        assertEquals(
+            "Comma-separated variable-name prefixes removed from the inherited environment (e.g. X strips your shell's ANTHROPIC_API_KEY)",
+            ProfileRows.DROP_ENV_CAPTION.replace("{example}", "X"),
+        )
+        assertEquals("Approval-gate watermark — the build X last passed at", ProfileRows.VERIFIED_CAPTION.replace("{command}", "X"))
+    }
+
+    @Test fun storageLines() {
+        for (n in counts) {
+            val size = StorageText.bytes(n.toLong())
+            val files = StorageText.files(n.toLong())
+            val root = StorageRoot(
+                id = "r", label = "R", path = "/r", owned = true, present = true,
+                apparentBytes = n.toLong(), allocatedBytes = n.toLong(), fileCount = n.toLong(),
+                sharedWith = emptyList(), incomplete = false, unreadable = emptyList(), unreadableCount = 0, reclaimable = null,
+            )
+            assertEquals("$size used · $size on disk · $files", rootLine(root))
+            assertEquals(
+                "Incomplete: $size used · $size on disk · $files · purged automatically · also used by a, b",
+                rootLine(root.copy(incomplete = true, reclaimable = "x", sharedWith = listOf("a", "b"))),
+            )
+            assertEquals("Tether’s own files: $size used, $size on disk.", ownedTotals(n.toLong(), n.toLong()))
+            assertEquals("Harness folders (read-only): $size used, $size on disk.", foreignTotals(n.toLong(), n.toLong()))
+            assertEquals("$size in $files · purged automatically", pictureTrashLine(n.toLong(), n.toLong()))
+        }
+        assertEquals("Measured May 1.", measuredLine("May 1"))
+        assertEquals("Stale: measured May 1. Refresh to measure again.", staleTemplate().replace("{stale}", StorageCopy.STALE).replace("{time}", "May 1"))
+    }
+
+    @Test fun browserStillMissing() {
+        val s = BrowserFixtures.MISSING
+        assertEquals("The install finished, but Chromium was still not found at ${s.executablePath}.", BrowserCopy.stillMissing(s))
+        assertEquals("The install finished, but Chromium was still not found.", BrowserCopy.stillMissing(s.copy(executablePath = null)))
+        assertEquals("Revision unknown · found at ", BrowserCopy.chromiumLine(BrowserFixtures.FOUND.copy(chromiumRevision = null)))
     }
 }

@@ -182,6 +182,19 @@ internal fun rootLine(root: StorageRoot): String {
     return line
 }
 
+internal fun ownedTotals(used: Long, disk: Long) =
+    tr("Tether’s own files: {used} used, {disk} on disk.", "used" to StorageText.bytes(used), "disk" to StorageText.bytes(disk))
+
+internal fun foreignTotals(used: Long, disk: Long) =
+    tr("Harness folders (read-only): {used} used, {disk} on disk.", "used" to StorageText.bytes(used), "disk" to StorageText.bytes(disk))
+
+internal fun staleTemplate() = tr("{stale}: measured {time}. Refresh to measure again.")
+
+internal fun measuredLine(time: String) = tr("Measured {time}.", "time" to time)
+
+internal fun pictureTrashLine(bytes: Long, files: Long) =
+    tr("{bytes} in {files} · purged automatically", "bytes" to StorageText.bytes(bytes), "files" to StorageText.files(files))
+
 internal fun moreUnread(more: Int) = trn(more, "; and {n} more", "; and {n} more")
 
 internal fun unreadFolders(incomplete: Int) = trn(
@@ -249,18 +262,18 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
         val foreign = report.roots.filter { !it.owned && it.present }
         val t = LocalTetherTokens.current
         val smalls = buildList {
-            add(plain(tr("Tether’s own files: {used} used, {disk} on disk.", "used" to StorageText.bytes(report.owned.apparentBytes), "disk" to StorageText.bytes(report.owned.allocatedBytes))))
-            add(plain(tr("Harness folders (read-only): {used} used, {disk} on disk.", "used" to StorageText.bytes(report.foreign.apparentBytes), "disk" to StorageText.bytes(report.foreign.allocatedBytes))))
+            add(plain(ownedTotals(report.owned.apparentBytes, report.owned.allocatedBytes)))
+            add(plain(foreignTotals(report.foreign.apparentBytes, report.foreign.allocatedBytes)))
             add(
                 buildAnnotatedString {
                     if (stale) {
                         appendSlots(
-                            tr("{stale}: measured {time}. Refresh to measure again."),
+                            staleTemplate(),
                             "stale" to { withStyle(SpanStyle(fontWeight = FontWeight(650), color = t.warning)) { append(StorageCopy.STALE) } },
                             "time" to { append(measuredAt(report.computedAt)) },
                         )
                     } else {
-                        append(tr("Measured {time}.", "time" to measuredAt(report.computedAt)))
+                        append(measuredLine(measuredAt(report.computedAt)))
                     }
                     append(" ")
                     append(tr("A file reachable twice is counted once."))
@@ -291,7 +304,7 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
             kind = RowKind.Server,
             narrow = narrow,
             text = { m ->
-                StorageRowText(tr("Picture trash"), listOf(plain(tr("{bytes} in {files} · purged automatically", "bytes" to StorageText.bytes(report.pictureTrashBytes), "files" to StorageText.files(report.pictureTrashFiles)))), m)
+                StorageRowText(tr("Picture trash"), listOf(plain(pictureTrashLine(report.pictureTrashBytes, report.pictureTrashFiles))), m)
             },
         )
         val hostText = when {
