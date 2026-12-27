@@ -13,6 +13,7 @@ import com.tether.app.client.ClaudeAccountsSync
 import com.tether.app.client.ClaudeSyncMode
 import com.tether.app.client.ClaudeSyncResult
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 
 /**
  * What the Engines tab needs for Claude accounts: the client's read-only source, its changes
@@ -176,16 +177,16 @@ object ClaudeAccountsModel {
  * rule where the web shows it (the Sign-in row). `plan.raw` does not exist on this side.
  */
 object ClaudeAccountsPresentation {
-    const val TITLE = "Claude accounts"
-    const val INTRO = "Log a second (or third) Anthropic identity into Tether without leaving the app. Each account gets its own dedicated credential home, separate from your default Claude login."
-    const val LOADING = "Loading Claude accounts…"
-    const val LIST_ERROR = "Could not load Claude accounts."
-    const val STATUS_ERROR = "Status check failed."
-    const val NO_HOME = "No credential home yet — created on first login"
-    const val PRE_EXISTING = "Pre-existing"
-    const val PRE_EXISTING_TIP = "This account existed on your machine before Tether — Tether can drive it but does not own its credential directory"
-    const val BLOCKED = "Blocked by a sign-in page"
-    const val BLOCKED_DETAIL = "A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/claude-accounts for paired devices."
+    val TITLE: String get() = tr("Claude accounts")
+    val INTRO: String get() = tr("Log a second (or third) Anthropic identity into Tether without leaving the app. Each account gets its own dedicated credential home, separate from your default Claude login.")
+    val LOADING: String get() = tr("Loading Claude accounts…")
+    val LIST_ERROR: String get() = tr("Could not load Claude accounts.")
+    val STATUS_ERROR: String get() = tr("Status check failed.")
+    val NO_HOME: String get() = tr("No credential home yet — created on first login")
+    val PRE_EXISTING: String get() = tr("Pre-existing")
+    val PRE_EXISTING_TIP: String get() = tr("This account existed on your machine before Tether — Tether can drive it but does not own its credential directory")
+    val BLOCKED: String get() = tr("Blocked by a sign-in page")
+    val BLOCKED_DETAIL: String get() = tr("A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/claude-accounts for paired devices.")
 
     /** lib/claude-accounts.mjs HOST_DEFAULT_ACCOUNT_ID: no Rename (settings-dialog.tsx:1688). */
     const val HOST_DEFAULT_ID = "claude-default"
@@ -235,7 +236,7 @@ object ClaudeAccountsPresentation {
         data class Ready(val view: SyncView) : SyncState
     }
 
-    const val TOO_FEW_NOTE = "Add at least two Claude accounts before configuring sync."
+    val TOO_FEW_NOTE: String get() = tr("Add at least two Claude accounts before configuring sync.")
 
     data class View(val notice: Notice?, val loading: Boolean, val cards: List<Card>, val syncState: SyncState) {
         val sync: SyncView? get() = (syncState as? SyncState.Ready)?.view
@@ -285,17 +286,17 @@ object ClaudeAccountsPresentation {
 
     /** settings-dialog.tsx:1653-1660 `statusCopy`. */
     fun statusCopy(status: AccountStatusState?): String = when (status) {
-        null -> "Status unknown"
-        AccountStatusState.Checking -> "Checking…"
-        is AccountStatusState.Failed -> "Status unknown — ${statusError(status.fault)}"
+        null -> tr("Status unknown")
+        AccountStatusState.Checking -> tr("Checking…")
+        is AccountStatusState.Failed -> tr("Status unknown — {statusError}", "statusError" to statusError(status.fault))
         is AccountStatusState.Known -> {
             val s = status.status
             val error = s.error?.let(LabelText::error)?.takeIf { it.isNotEmpty() }
             val email = s.email?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
             when {
-                error != null -> "Status unknown — $error"
-                s.loggedIn -> if (email != null) "Logged in — $email" else "Logged in"
-                else -> "Not logged in"
+                error != null -> tr("Status unknown — {error}", "error" to error)
+                s.loggedIn -> if (email != null) tr("Logged in — {email}", "email" to email) else tr("Logged in")
+                else -> tr("Not logged in")
             }
         }
     }
@@ -303,8 +304,8 @@ object ClaudeAccountsPresentation {
     /** `data.error || "Status check failed."`, and the native reasons the web has no words for. */
     fun statusError(fault: AccountsFault): String = when (fault) {
         is AccountsFault.Refused -> fault.reason.sentence
-        AccountsFault.SignedOut -> "Signed out"
-        AccountsFault.LocalNetworkBlocked -> "Local network access is blocked"
+        AccountsFault.SignedOut -> tr("Signed out")
+        AccountsFault.LocalNetworkBlocked -> tr("Local network access is blocked")
         is AccountsFault.Blocked -> BLOCKED
         AccountsFault.Forbidden, is AccountsFault.Unavailable -> STATUS_ERROR
     }
@@ -315,18 +316,18 @@ object ClaudeAccountsPresentation {
      */
     fun listError(fault: AccountsFault): String = when (fault) {
         is AccountsFault.Refused -> LIST_ERROR
-        AccountsFault.SignedOut -> "Signed out — sign in again to see Claude accounts."
-        AccountsFault.LocalNetworkBlocked -> "Local network access is blocked"
+        AccountsFault.SignedOut -> tr("Signed out — sign in again to see Claude accounts.")
+        AccountsFault.LocalNetworkBlocked -> tr("Local network access is blocked")
         is AccountsFault.Blocked -> BLOCKED
         AccountsFault.Forbidden, is AccountsFault.Unavailable -> LIST_ERROR
     }
 
     /** settings-dialog.tsx:1216-1220 SYNC_MODE_OPTIONS. */
     fun modeLabel(mode: ClaudeSyncMode): String = when (mode) {
-        ClaudeSyncMode.All -> "Sync everything"
-        ClaudeSyncMode.Selected -> "Sync selected categories"
-        ClaudeSyncMode.None -> "Don't sync"
-        ClaudeSyncMode.Unknown -> "Unknown"
+        ClaudeSyncMode.All -> tr("Sync everything")
+        ClaudeSyncMode.Selected -> tr("Sync selected categories")
+        ClaudeSyncMode.None -> tr("Don't sync")
+        ClaudeSyncMode.Unknown -> tr("Unknown")
     }
 
     /**
@@ -340,11 +341,11 @@ object ClaudeAccountsPresentation {
         val config = sync.config
         val primaryMissing = config.mode != ClaudeSyncMode.None && config.primaryAccountId == null
         val rows = buildList {
-            add(Value("Sync across accounts", "Share plugins, skills, MCP servers, and hooks between your Claude accounts", modeLabel(config.mode), RowId.SyncMode))
+            add(Value(tr("Sync across accounts"), tr("Share plugins, skills, MCP servers, and hooks between your Claude accounts"), modeLabel(config.mode), RowId.SyncMode))
             if (config.mode == ClaudeSyncMode.Selected) {
                 val c = config.categories
-                val on = listOfNotNull("Plugins".takeIf { c.plugins }, "Skills".takeIf { c.skills }, "MCP servers".takeIf { c.mcp }, "Hooks".takeIf { c.hooks })
-                add(Value("Categories", "Only these are kept in sync", on.joinToString(", ").ifEmpty { "None" }, RowId.Categories))
+                val on = listOfNotNull(tr("Plugins").takeIf { c.plugins }, tr("Skills").takeIf { c.skills }, tr("MCP servers").takeIf { c.mcp }, tr("Hooks").takeIf { c.hooks })
+                add(Value(tr("Categories"), tr("Only these are kept in sync"), on.joinToString(", ").ifEmpty { tr("None") }, RowId.Categories))
             }
             if (config.mode != ClaudeSyncMode.None) {
                 val primary = capable.firstOrNull { it.id == config.primaryAccountId }
@@ -355,16 +356,16 @@ object ClaudeAccountsPresentation {
                     primary != null -> accounts.indexOf(primary).let { i ->
                         if (i in alike) "${titles[i]} · ${LabelText.visibleValue(primary.id)}" else titles[i]
                     }
-                    primaryMissing -> "Choose a primary account…"
-                    else -> "None"
+                    primaryMissing -> tr("Choose a primary account…")
+                    else -> tr("None")
                 }
-                add(Value("Primary account", "Its plugins/skills/hooks/MCP servers are what the others receive", value, RowId.PrimaryAccount))
+                add(Value(tr("Primary account"), tr("Its plugins/skills/hooks/MCP servers are what the others receive"), value, RowId.PrimaryAccount))
             }
         }
         return SyncView(
             rows = rows,
             warning = if (primaryMissing) {
-                "No primary account is set (its previous primary may have been removed) — synced content is still backed up, but nothing new will sync until you choose one."
+                tr("No primary account is set (its previous primary may have been removed) — synced content is still backed up, but nothing new will sync until you choose one.")
             } else null,
             summary = summary(sync.lastResult, timeOf),
             // `disabled={running || config.mode === "none"}` (ta-7rh: and a mode this client does not know).
@@ -374,11 +375,11 @@ object ClaudeAccountsPresentation {
 
     /** settings-dialog.tsx:1229-1239 `summarizeSyncResult`. */
     fun summary(result: ClaudeSyncResult?, timeOf: (Long) -> String): String {
-        if (result == null) return "Never synced yet."
+        if (result == null) return tr("Never synced yet.")
         when (result.status) {
-            "disabled" -> return "Sync is off."
-            "not-enough-accounts" -> return "Needs at least 2 accounts."
-            "no-primary" -> return "Choose a primary account below."
+            "disabled" -> return tr("Sync is off.")
+            "not-enough-accounts" -> return tr("Needs at least 2 accounts.")
+            "no-primary" -> return tr("Choose a primary account below.")
             "error" -> return "Last sync failed: ${result.error?.let(LabelText::error)?.takeIf { it.isNotEmpty() } ?: "unknown error"}"
         }
         val whenText = result.ranAt?.let(timeOf).orEmpty()
