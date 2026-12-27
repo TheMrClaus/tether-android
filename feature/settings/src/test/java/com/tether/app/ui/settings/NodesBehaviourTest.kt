@@ -202,7 +202,7 @@ class NodesBehaviourTest {
             "New peer",
         ).map(::at)
         assertEquals(order.sorted(), order)
-        assertTrue(texts().any { it == NodesCopy.CAPTION_HEAD + NodesCopy.CAPTION_CODE + NodesCopy.CAPTION_TAIL })
+        assertTrue(texts().any { it == NodesCopy.CAPTION.replace("{command}", NodesCopy.CAPTION_CODE) })
         // status · url · v<version> · last seen <relative>
         fun line(id: String) = tag(NodeTags.status(id)).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
         assertEquals("Reachable · http://10.0.0.2:4173 · v0.14.2 · last seen 5m", line("node_ws"))

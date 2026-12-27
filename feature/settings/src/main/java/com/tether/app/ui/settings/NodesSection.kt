@@ -94,9 +94,8 @@ object NodeTags {
 /** The web's words (nodes-settings.tsx), and the app's own where the web has none. */
 object NodesCopy {
     val TITLE: String get() = tr("Nodes")
-    val CAPTION_HEAD: String get() = tr("Other Tether installs you can see from this console. Mint a credential on the other host (")
     const val CAPTION_CODE = "tether-control-token mint --kind node"
-    val CAPTION_TAIL: String get() = tr(") and paste its bundle below. Federated session listing and creation arrive in a later phase.")
+    val CAPTION: String get() = tr("Other Tether installs you can see from this console. Mint a credential on the other host ({command}) and paste its bundle below. Federated session listing and creation arrive in a later phase.")
     val ADD_HEADING: String get() = tr("Add a node")
     val LABEL_PLACEHOLDER: String get() = tr("Label (e.g. workstation)")
     val BASE_URL_PLACEHOLDER: String get() = tr("Base URL (optional — e.g. http://10.0.0.2:4173)")
@@ -374,9 +373,7 @@ internal fun NodesSection(binding: NodesBinding, narrow: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val caption = buildAnnotatedString {
-        append(NodesCopy.CAPTION_HEAD)
-        withStyle(SpanStyle(fontFamily = type.mono, color = t.ink)) { append(NodesCopy.CAPTION_CODE) }
-        append(NodesCopy.CAPTION_TAIL)
+        appendSlots(NodesCopy.CAPTION, "command" to { withStyle(SpanStyle(fontFamily = type.mono, color = t.ink)) { append(NodesCopy.CAPTION_CODE) } })
     }
     SettingsSection(NodesCopy.TITLE, caption, narrow, modifier = Modifier.testTag(NodeTags.Section), last = true) {
         val origin = binding.origin ?: return@SettingsSection

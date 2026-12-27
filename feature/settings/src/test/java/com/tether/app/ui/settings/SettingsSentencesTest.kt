@@ -55,4 +55,12 @@ class SettingsSentencesTest {
             counts.map(::unreadFolders),
         )
     }
+
+    @Test fun nodesCaption() {
+        assertEquals(
+            "Other Tether installs you can see from this console. Mint a credential on the other host (tether-control-token mint --kind node) " +
+                "and paste its bundle below. Federated session listing and creation arrive in a later phase.",
+            NodesCopy.CAPTION.replace("{command}", NodesCopy.CAPTION_CODE),
+        )
+    }
 }
