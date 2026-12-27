@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 
 /**
@@ -66,7 +67,8 @@ object Handover {
     /** handoverReasonCopy: an unknown code (a newer server) reads generically, never a crash. */
     fun reasonCopy(code: String?, successorName: String? = null): String = when (code) {
         "handover_pending", "handover_in_progress" -> UNDER_WAY
-        "already_handed_off" -> "Already handed off to ${successorName?.takeIf { it.isNotEmpty() } ?: "another session"}."
+        "already_handed_off" -> successorName?.takeIf { it.isNotEmpty() }
+            ?.let { tr("Already handed off to {name}.", "name" to it) } ?: tr("Already handed off to another session.")
         "read_only" -> tr("Read-only — Tether isn't driving this session.")
         "ineligible_source" -> tr("Only a top-level session can hand over.")
         "archived" -> tr("Archived sessions can't hand over.")
@@ -191,8 +193,11 @@ object Handover {
     private val LINE_SCHEDULED: String get() = tr("Handover prompt written. The new session starts when this turn ends.")
     private val LINE_SCHEDULED_NOW: String get() = tr("Handover prompt written. The new session is starting.")
 
-    private fun waitingLine(n: Int) =
-        "Handover prompt written. Waiting for $n background ${if (n == 1) "task" else "tasks"} to finish, then the new session starts."
+    private fun waitingLine(n: Int) = trn(
+        n,
+        "Handover prompt written. Waiting for {n} background task to finish, then the new session starts.",
+        "Handover prompt written. Waiting for {n} background tasks to finish, then the new session starts.",
+    )
 
     /**
      * handoverStageView (hu:170-190), v151: null (no handover) or what the strip and the Stop row say. No timer anywhere.
@@ -308,9 +313,10 @@ object Handover {
     fun isUnderwayRefusal(message: String): Boolean = listOf("command", "delegate", "attachments").any { underwayCopy(it) == message }
 
     /** handoverUnderwayCopy: the composer's inline refusal by what the operator tried to send. [kind]: "command" | "delegate" | other. */
-    fun underwayCopy(kind: String): String {
-        val subject = when (kind) { "command" -> "Commands"; "delegate" -> tr("A delegation"); else -> "Attachments" }
-        return tr("{subject} can\u2019t wait for a handover. Stop handover first, or send text \u2014 it goes to the new session.", "subject" to subject)
+    fun underwayCopy(kind: String): String = when (kind) {
+        "command" -> tr("Commands can\u2019t wait for a handover. Stop handover first, or send text \u2014 it goes to the new session.")
+        "delegate" -> tr("A delegation can\u2019t wait for a handover. Stop handover first, or send text \u2014 it goes to the new session.")
+        else -> tr("Attachments can\u2019t wait for a handover. Stop handover first, or send text \u2014 it goes to the new session.")
     }
 
     /** handoverInterruptTitle: Interrupt's description per stage; null when the stage has no running turn to interrupt. */
@@ -403,6 +409,6 @@ object Handover {
     fun handedOffDescription(session: AgentSession, sessions: List<AgentSession>): String? {
         val to = session.handedOffTo ?: return null
         val name = sessions.firstOrNull { it.id == to }?.name?.let(LabelText::label)?.takeIf { it.isNotBlank() }
-        return "Handed off to ${name ?: "another session"}"
+        return if (name != null) tr("Handed off to {name}", "name" to name) else tr("Handed off to another session")
     }
 }
