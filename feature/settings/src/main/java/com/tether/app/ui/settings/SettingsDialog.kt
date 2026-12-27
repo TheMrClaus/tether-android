@@ -63,6 +63,7 @@ import com.tether.app.client.ProvidersList
 import com.tether.app.client.ServerSettingsView
 import com.tether.app.client.TetherClient
 import com.tether.app.client.serverOrigin
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
@@ -465,20 +466,20 @@ fun SettingsFrame(
             id = engine.id,
             label = engine.label,
             supporting = EngineRows.entityStatus(serverSettings.settings?.detection(engine)),
-            state = serverSettings.settings?.let { if (engine.id in it.headlessModes) "Enabled" else "Disabled" },
-            group = "Built-in engines",
+            state = serverSettings.settings?.let { if (engine.id in it.headlessModes) tr("Enabled") else tr("Disabled") },
+            group = tr("Built-in engines"),
         )
     } + listOf(
-        RuntimeDeskNavItem(RuntimeDeskEntities.CustomProfiles, "Custom profiles", "Alternate homes, commands, and models", group = "Engine settings"),
-        RuntimeDeskNavItem(RuntimeDeskEntities.HostConfig, "Host config", "Shared configuration from this host", group = "Engine settings"),
-        RuntimeDeskNavItem(RuntimeDeskEntities.ClaudeCli, "Claude CLI", "Version and binary selection", group = "Engine settings"),
+        RuntimeDeskNavItem(RuntimeDeskEntities.CustomProfiles, tr("Custom profiles"), tr("Alternate homes, commands, and models"), group = tr("Engine settings")),
+        RuntimeDeskNavItem(RuntimeDeskEntities.HostConfig, tr("Host config"), tr("Shared configuration from this host"), group = tr("Engine settings")),
+        RuntimeDeskNavItem(RuntimeDeskEntities.ClaudeCli, "Claude CLI", tr("Version and binary selection"), group = tr("Engine settings")),
     )
     Box(
         modifier
             .fillMaxSize()
             .background(t.graphite)
             .testTag(SettingsDialogTags.Dialog)
-            .semantics { paneTitle = "Settings" }
+            .semantics { paneTitle = tr("Settings") }
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         ClaudeAccountsHostContent(claudeAccounts, detailNarrow) { accountHost ->
@@ -488,9 +489,9 @@ fun SettingsFrame(
                 providers = providers.list,
             )
             val accountEntities = listOf(
-                RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, "Connect accounts", "Add a Claude account", group = "Account tasks"),
-                RuntimeDeskNavItem(RuntimeDeskEntities.AccountSync, "Account sync", "Sync configuration across accounts", group = "Account tasks"),
-                RuntimeDeskNavItem(RuntimeDeskEntities.LimitsBalance, "Limits & balance", "Usage, quotas, and balances", group = "Account tasks"),
+                RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, tr("Connect accounts"), tr("Add a Claude account"), group = tr("Account tasks")),
+                RuntimeDeskNavItem(RuntimeDeskEntities.AccountSync, tr("Account sync"), tr("Sync configuration across accounts"), group = tr("Account tasks")),
+                RuntimeDeskNavItem(RuntimeDeskEntities.LimitsBalance, tr("Limits & balance"), tr("Usage, quotas, and balances"), group = tr("Account tasks")),
             ) + accountProjection.entities
             val requestedAccountEntity = if (route.destination == RuntimeDeskDestinations.Accounts) {
                 accountProjection.canonicalEntity(route.entity ?: lastAccountEntity)
@@ -544,7 +545,7 @@ fun SettingsFrame(
                 // The server's name for a provider, else the utility page's own.
                 val title = providersInUse.controller?.overview?.providers?.firstOrNull { it.id == id }?.label
                     ?: engineEntities.firstOrNull { it.id == id }?.label ?: id
-                RuntimeDeskDrill(com.tether.app.ui.text.SafeText.line(title), "Providers")
+                RuntimeDeskDrill(com.tether.app.ui.text.SafeText.line(title), tr("Providers"))
             }
             RuntimeDeskScaffold(
                 drill = drill,
@@ -748,9 +749,9 @@ private fun RuntimeAccountsPanel(
         Column(Modifier.keepRuntimeDeskMounted(credentialsVisible)) {
             host.Connect()
             SettingsSection(
-                "Custom profiles",
+                tr("Custom profiles"),
                 androidx.compose.ui.text.AnnotatedString(
-                    "Profiles without a provider account stay under Engines, where their commands, homes, environment values, and models can be edited safely.",
+                    tr("Profiles without a provider account stay under Engines, where their commands, homes, environment values, and models can be edited safely."),
                 ),
                 narrow,
                 last = true,
@@ -758,7 +759,7 @@ private fun RuntimeAccountsPanel(
                 TetherKey(
                     onClick = onOpenCustomProfiles,
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Open Custom profiles",
+                    label = tr("Open Custom profiles"),
                 )
             }
         }
@@ -791,8 +792,8 @@ private fun RuntimeAccountsPanel(
                         AccountAccessUnavailable(narrow, mountedAccount.provider, accountProfile != null)
                     }
                     SettingsSection(
-                        "Usage",
-                        androidx.compose.ui.text.AnnotatedString("Limits, reset times, grants, balances, and freshness for this account."),
+                        tr("Usage"),
+                        androidx.compose.ui.text.AnnotatedString(tr("Limits, reset times, grants, balances, and freshness for this account.")),
                         narrow,
                     ) {
                         accountsLimits(
@@ -828,8 +829,8 @@ data class RuntimeDeskUsageTarget(
 @Composable
 private fun AccountAccessUnavailable(narrow: Boolean, provider: String, hasProfile: Boolean) {
     SettingsSection(
-        "Access",
-        androidx.compose.ui.text.AnnotatedString("Sign-in state, credential home, account actions, and terminal access for this provider account."),
+        tr("Access"),
+        androidx.compose.ui.text.AnnotatedString(tr("Sign-in state, credential home, account actions, and terminal access for this provider account.")),
         narrow,
     ) {
         SettingsRow(
@@ -837,10 +838,10 @@ private fun AccountAccessUnavailable(narrow: Boolean, provider: String, hasProfi
             narrow = narrow,
             text = { modifier ->
                 SettingsRowText(
-                    if (hasProfile) "Credentials unavailable" else "Usage only",
+                    if (hasProfile) tr("Credentials unavailable") else tr("Usage only"),
                     androidx.compose.ui.text.AnnotatedString(
-                        if (provider == "claude") "No credential counterpart is available for this provider reading."
-                        else "This provider exposes usage here but does not have account access controls.",
+                        if (provider == "claude") tr("No credential counterpart is available for this provider reading.")
+                        else tr("This provider exposes usage here but does not have account access controls."),
                     ),
                     modifier,
                 )
@@ -875,7 +876,7 @@ private fun SettingsHeader(narrow: Boolean, onClose: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Settings",
+                tr("Settings"),
                 color = t.white,
                 style = settingsText(type.ui, if (narrow) 20f else 22f, 700, lineHeight = 1.3f, trackingEm = -0.025f),
                 modifier = Modifier.weight(1f).semantics { heading() },
@@ -885,7 +886,7 @@ private fun SettingsHeader(narrow: Boolean, onClose: () -> Unit) {
                 classes = KeyClasses.IconButton,
                 icon = TetherIcons.X,
                 iconSize = 19.dp,
-                contentDescription = "Close",
+                contentDescription = tr("Close"),
                 modifier = Modifier.testTag(SettingsDialogTags.Close),
             )
         }
@@ -1009,13 +1010,13 @@ private fun SettingsFooter(narrow: Boolean, saveBlocked: Boolean, onDiscard: () 
         TetherKey(
             onClick = onDiscard,
             classes = KeyClasses.ButtonSecondary,
-            label = "Discard",
+            label = tr("Discard"),
             modifier = Modifier.testTag(SettingsDialogTags.Cancel),
         )
         TetherKey(
             onClick = onSave,
             classes = KeyClasses.ButtonPrimary,
-            label = "Save",
+            label = tr("Save"),
             icon = TetherIcons.Check,
             iconSize = 17.dp,
             enabled = !saveBlocked,
@@ -1030,7 +1031,7 @@ private const val BROWSER_VIEW_MODEL_KEY = "settings-browser-runtime"
 private const val PROVIDER_CLI_VIEW_MODEL_KEY = "settings-provider-cli"
 
 /** settings-dialog.tsx:2000, the banner's words. */
-const val RESTART_REQUIRED = "Some changes need a server restart to take effect."
+val RESTART_REQUIRED: String get() = tr("Some changes need a server restart to take effect.")
 
 /** T10.3: the app's [NodesWriter]: the client's origin-bound, requestId-matched node requests. */
 private class ClientNodesWriter(private val client: TetherClient) : NodesWriter {
