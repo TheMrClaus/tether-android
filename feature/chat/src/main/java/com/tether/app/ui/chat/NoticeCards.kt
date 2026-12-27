@@ -148,6 +148,12 @@ internal fun noticeRefusalCopy(result: NoticeResult): String? = when (result) {
     NoticeResult.Locked -> tr("This session can’t be changed from here.")
 }
 
+/** The auto-continue sentence, one template, cut where the clock is drawn. */
+internal fun resumeSentenceAroundClock(): Pair<String, String> {
+    val whole = tr("Schedule auto-continue to ask the agent to resume actual work at {resumeClock} — two minutes after the reset.")
+    return whole.substringBefore("{resumeClock}") to whole.substringAfter("{resumeClock}", "")
+}
+
 /** The words for a limit choice that sent nothing. */
 internal fun rateLimitRefusalCopy(result: ControlResult): String? = when (result) {
     ControlResult.Sent, ControlResult.NotConnected -> null
@@ -182,7 +188,7 @@ internal fun limitClockTime(
         else -> {
             val datePattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale)
             val monthFirst = datePattern.indexOf('M').let { m -> m >= 0 && m < datePattern.indexOf('d') }
-            if (monthFirst) tr("EEE, MMM d, ") else tr("EEE, d MMM, ")
+            if (monthFirst) "EEE, MMM d, " else "EEE, d MMM, "
         }
     }
     val formatter = DateTimeFormatter.ofPattern("$day$pattern z", locale)
@@ -457,9 +463,10 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
             )
             Text(
                 buildAnnotatedString {
-                    append(tr("Schedule auto-continue to ask the agent to resume actual work at "))
+                    val (before, after) = resumeSentenceAroundClock()
+                    append(before)
                     withStyle(SpanStyle(color = t.ink)) { append(resumeClock) }
-                    append(tr(" — two minutes after the reset."))
+                    append(after)
                 },
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f), lineHeight = rem(0.8f) * 1.5f),
                 color = t.muted,

@@ -14,7 +14,10 @@
 "Cannot destructure property 'sandboxPolicy' of '$shown' as it is ${jsToString(session)}."	JS error text mirrored from the web, not UI text
 "Cannot read properties of null (reading '$key')"	JS error text mirrored from the web, not UI text
 "Cannot read properties of null (reading 'configured')"	JS error text mirrored from the web, not UI text
+"EEE, MMM d, h:mm a"	date pattern
 "Invalid Date"	JS Date output mirrored from the web
+"MMM d"	date pattern
+"MMM d, yyyy, hh:mm a"	date pattern
 "Message from session "	prefix of server text, parsed
 "No sessions in any $harnessLabel account"	Office view is off
 "Nothing was listed to stop."	server error line, compared
@@ -30,6 +33,7 @@
 "formatSpawnMarker: invalid parentSessionId"	JS error text mirrored from the web, not UI text
 "formatSpawnMarker: invalid spawnKey"	JS error text mirrored from the web, not UI text
 "fullViewMinScale must be 1 or 2"	Office view is off
+"hh:mm a"	date pattern
 "leadCueAtScale1 must be \"outline\" or \"none\""	Office view is off
 "missing frame $name"	Office view is off
 "missing sprite sheet $key"	Office view is off

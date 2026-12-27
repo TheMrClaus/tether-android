@@ -251,7 +251,7 @@ object ClaudeResetGrantsView {
         // day: "numeric", hour: "numeric", minute: "2-digit" }) → en-US "Thu, Sep 24, 9:05 AM".
         val weekly = if (weeklyAt != null) {
             val date = jsDate(weeklyAt, zone)
-            val text = if (date == null) "Invalid Date" else DateTimeFormatter.ofPattern(tr("EEE, MMM d, h:mm a"), I18n.locale(locale)).format(date)
+            val text = if (date == null) "Invalid Date" else DateTimeFormatter.ofPattern("EEE, MMM d, h:mm a", I18n.locale(locale)).format(date)
             tr(" Your weekly reset day stays {date}.", "date" to text)
         } else {
             ""

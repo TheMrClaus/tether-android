@@ -169,7 +169,7 @@ internal fun ForkConfirmSheet(error: String?, onConfirm: () -> Unit, onDismiss: 
 
 /** The fork's origin band: "Forked from <source> · <time>" ([linkId] = the listed source it links to, else words only). */
 @Stable
-internal class ForkOriginView(val lead: String, val name: String, val linkId: String?, val time: String)
+internal class ForkOriginView(val lead: String, val name: String, val linkId: String?, val time: String, val tail: String = "")
 
 /** What the transcript draws for a fork: its origin band, and the turn the "Forked here" divider sits before (null = none yet). */
 @Stable
@@ -189,8 +189,10 @@ internal fun forkLineageOf(session: AgentSession?, projection: SessionProjection
     val origin = session?.forkOrigin ?: return null
     val source = sessions.firstOrNull { it.id == origin.sessionId }
     val name = source?.name?.let(LabelText::label)?.takeIf { it.isNotEmpty() } ?: origin.name?.takeIf { it.isNotEmpty() } ?: tr("the original session")
+    val sentence = if (session.sideChat != null) tr("Side chat of {name}") else tr("Forked from {name}")
     val view = ForkOriginView(
-        lead = if (session.sideChat != null) tr("Side chat of ") else tr("Forked from "),
+        lead = sentence.substringBefore("{name}"),
+        tail = sentence.substringAfter("{name}", ""),
         name = name,
         linkId = source?.takeIf { !it.runtimeArchived }?.id,
         time = forkTimeLabel(origin.at, zone),
@@ -239,6 +241,7 @@ internal fun ForkOriginBand(view: ForkOriginView, onOpenSession: (String) -> Uni
                 } else {
                     Text(view.name, style = nameStyle, color = t.ink, maxLines = 1, modifier = baseline.weight(1f, fill = false))
                 }
+                if (view.tail.isNotEmpty()) Text(view.tail, style = line, color = t.ink, modifier = baseline)
                 if (view.time.isNotEmpty()) {
                     Text(" · ", style = line, color = t.muted, modifier = baseline)
                     Text(view.time, style = line.copy(fontFamily = type.mono, fontSize = 11.sp), color = t.muted, maxLines = 1, modifier = baseline)

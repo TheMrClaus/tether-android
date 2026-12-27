@@ -64,7 +64,7 @@ object Format {
 
     // toLocaleDateString(undefined, { month: "short", day: "numeric" }) → en-US "Sep 24".
     private fun shortDate(timestamp: Double, locale: Locale, zone: ZoneId): String =
-        DateTimeFormatter.ofPattern(tr("MMM d"), locale).format(instant(timestamp, zone))
+        DateTimeFormatter.ofPattern("MMM d", locale).format(instant(timestamp, zone))
 
     // lib/format.ts:19 — the ≥ 7-day branch is host-locale formatted on the web (corpus-uncovered).
     fun relativeTime(
@@ -104,7 +104,7 @@ object Format {
     // toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit",
     // minute: "2-digit" }) → en-US "Sep 24, 2026, 09:05 AM".
     fun absoluteTime(timestamp: Double, locale: Locale = I18n.locale(Locale.getDefault()), zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern(tr("MMM d, yyyy, hh:mm a"), locale).format(instant(timestamp, zone))
+        DateTimeFormatter.ofPattern("MMM d, yyyy, hh:mm a", locale).format(instant(timestamp, zone))
 
     // lib/format.ts:43 — Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).
     fun compactNumber(value: JsValue?): String {
@@ -135,7 +135,7 @@ object Format {
     ): String {
         val ts = (timestamp as? JsNum)?.value
         if (ts == null || !ts.isFinite()) return ""
-        return DateTimeFormatter.ofPattern(tr("hh:mm a"), locale).format(instant(ts, zone))
+        return DateTimeFormatter.ofPattern("hh:mm a", locale).format(instant(ts, zone))
     }
 
     // lib/format.ts:64

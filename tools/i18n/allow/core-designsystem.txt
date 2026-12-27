@@ -1,5 +1,6 @@
 # core-designsystem: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"MMM d"	date pattern
 "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"	CSS font stack from the design tokens
 "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"	CSS font stack from the design tokens
 "\"Atkinson Hyperlegible Next\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"	CSS font stack from the design tokens
@@ -13,10 +14,10 @@
 "atkinson hyperlegible next"	font family name, compared
 "bad fill: $fill"	exception text, not shown
 "bad viewBox: $viewBox"	exception text, not shown
-"fira code"	font family name, compared
 "fira code variable"	font family name, compared
-"jetbrains mono"	font family name, compared
+"fira code"	font family name, compared
 "jetbrains mono variable"	font family name, compared
+"jetbrains mono"	font family name, compared
 "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(42, 69, 102, 0.36) 5%, rgba(18, 34, 56, 0.18) 52%, rgba(86, 204, 242, 0.14) 100%)"	CSS value from the design tokens
 "linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(42, 69, 102, 0.36) 5%, rgba(18, 34, 56, 0.18) 52%, rgba(86, 204, 242, 0.14) 100%)"	CSS value from the design tokens
 "linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 18%, rgba(224, 245, 254, 0.10) 58%, rgba(3, 105, 161, 0.08) 100%)"	CSS value from the design tokens

@@ -48,7 +48,7 @@ fun relativeTime(timestamp: Long, now: Long): String {
     if (hours < 24) return tr("{hours}h", "hours" to hours)
     val days = hours / 24
     if (days < 7) return tr("{days}d", "days" to days)
-    return SimpleDateFormat(tr("MMM d"), I18n.locale(Locale.getDefault())).format(Date(timestamp))
+    return SimpleDateFormat("MMM d", I18n.locale(Locale.getDefault())).format(Date(timestamp))
 }
 
 /** Compact elapsed label: "42s", "3m 7s", then a clock past an hour. */

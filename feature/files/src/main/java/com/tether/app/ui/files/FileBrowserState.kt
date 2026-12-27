@@ -50,6 +50,10 @@ data class BrowserNotice(val before: String, val name: String = "", val after: S
     val text: String get() = before + name + after
 }
 
+/** One translated sentence, cut at `{name}`: the name between the halves is drawn by the code rule. */
+internal fun aroundName(template: String): Pair<String, String> =
+    template.substringBefore("{name}") to template.substringAfter("{name}", "")
+
 enum class DestinationMode { Move, Copy }
 
 /** workspace-file-browser.tsx DestinationPickerState. */
@@ -795,7 +799,7 @@ class FileBrowserState(
         notice = null
         scope.launch {
             when (val result = platform.saveTo(files, entry, target)) {
-                is FilesResult.Ok -> notice = BrowserNotice(tr("Saved “"), entry.name, "”.")
+                is FilesResult.Ok -> notice = aroundName(tr("Saved “{name}”.")).let { (before, after) -> BrowserNotice(before, entry.name, after) }
                 is FilesResult.Failed -> mutationError = result.message
             }
         }

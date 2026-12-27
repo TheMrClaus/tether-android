@@ -473,9 +473,10 @@ private fun ListPane(
                 val style = tokenStyle(t)
                 val line = remember(name, style) {
                     buildAnnotatedString {
-                        append(tr("Uploading “"))
+                        val (before, after) = aroundName(tr("Uploading “{name}”…"))
+                        append(before)
                         appendSafe(name, SafeText.Rule.Line, style)
-                        append("”…")
+                        append(after)
                     }
                 }
                 Text(line, color = t.muted, style = ui(rem(0.7f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1048,7 +1049,7 @@ fun NamePromptContent(
     val title = when (prompt.mode) {
         NamePromptMode.NewFolder -> AnnotatedString(tr("New folder"))
         NamePromptMode.NewFile -> AnnotatedString(tr("New file"))
-        NamePromptMode.Rename -> nameTitle(tr("Rename "), prompt.entry?.name.orEmpty(), "", tokens)
+        NamePromptMode.Rename -> nameTitle(tr("Rename {name}"), prompt.entry?.name.orEmpty(), tokens)
     }
     TetherDialogSurface(
         modifier = modifier,
@@ -1094,7 +1095,7 @@ fun DeleteConfirmContent(
     val tokens = tokenStyle(LocalTetherTokens.current)
     TetherDialogSurface(
         modifier = modifier,
-        styledTitle = remember(entry.name, tokens) { nameTitle(tr("Delete "), entry.name, "?", tokens) },
+        styledTitle = remember(entry.name, tokens) { nameTitle(tr("Delete {name}?"), entry.name, tokens) },
         footer = {
             TetherKey(onClick = onCancel, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
             TetherKey(onClick = onConfirm, classes = KeyClasses.ButtonDanger, label = tr("Delete"), enabled = !submitting)
@@ -1128,7 +1129,8 @@ private fun ColumnScope.AlertText(message: String) {
  * words. ta-28i: the name holds no raw bidi control or invisible, so nothing in it can move the
  * words around it; its own RTL letters order as letters do.
  */
-internal fun nameTitle(before: String, name: String, after: String, tokens: SpanStyle): AnnotatedString = buildAnnotatedString {
+internal fun nameTitle(template: String, name: String, tokens: SpanStyle): AnnotatedString = buildAnnotatedString {
+    val (before, after) = aroundName(template)
     append(before)
     appendSafe(name, SafeText.Rule.Line, tokens)
     append(after)

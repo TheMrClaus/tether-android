@@ -436,7 +436,7 @@ internal fun rateResetLine(reset: String?, windowMins: Long?): String {
 
 /** `Intl.DateTimeFormat("en", {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"UTC", timeZoneName:"short"})`. */
 internal fun formatUtc(ms: Long): String {
-    val fmt = java.text.SimpleDateFormat(tr("MMM d, hh:mm a 'UTC'"), I18n.locale(java.util.Locale.ENGLISH))
+    val fmt = java.text.SimpleDateFormat("MMM d, hh:mm a 'UTC'", I18n.locale(java.util.Locale.ENGLISH))
     fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
     return fmt.format(java.util.Date(ms))
 }

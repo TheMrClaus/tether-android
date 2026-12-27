@@ -16,7 +16,6 @@ private fun PtTable.ptBrChat1() {
     text(" · agent", " · agente")
     text(" · exit {value}", " · código {value}")
     text(" · turn {turn} of {turnCount}", " · turno {turn} de {turnCount}")
-    text(" — two minutes after the reset.", " — dois minutos depois da renovação.")
     text("\"{name}\" is too large (max {size}).", "\"{name}\" é grande demais (máx. {size}).")
     text("(empty)", "(vazio)")
     text("(no selection)", "(nada selecionado)")
@@ -117,7 +116,7 @@ private fun PtTable.ptBrChat1() {
     text("Changes apply only after an explicit action.", "As alterações só valem depois de uma ação explícita.")
     text("Changes in {spoken}", "Alterações em {spoken}")
     text("Changing", "Alterando")
-    text("Changing the profile restarts the open browser on it.", "Trocar o perfil reinicia o navegador aberto com ele.")
+    text("Changing the profile restarts the open browser on it.", "Ao trocar o perfil, o navegador aberto reinicia com ele.")
     text("Choice sent. Waiting for the server.", "Escolha enviada. Aguardando o servidor.")
     text("Choose a tab", "Escolha uma aba")
     text("Choose provider and model", "Escolher provedor e modelo")
@@ -206,6 +205,7 @@ private fun PtTable.ptBrChat1() {
     text("Custom height", "Altura personalizada")
     text("Custom instructions", "Instruções personalizadas")
     text("Custom width", "Largura personalizada")
+    text("DENIED", "NEGADA")
     text("Decision sent. Waiting for the agent.", "Decisão enviada. Aguardando o agente.")
     text("Delegate mode", "Modo da delegação")
     text("Delegate model", "Modelo da delegação")
@@ -234,8 +234,6 @@ private fun PtTable.ptBrChat1() {
     text("Dismiss notice", "Dispensar aviso")
     text("Dismissed", "Dispensada")
     text("Do it here", "Fazer aqui")
-    text("EEE, MMM d, ", "EEE, d 'de' MMM, ")
-    text("EEE, d MMM, ", "EEE, d 'de' MMM, ")
     text("Edit queued message", "Editar mensagem na fila")
     text("Edited", "Editou")
     text("Editing", "Editando")
@@ -273,7 +271,7 @@ private fun PtTable.ptBrChat1() {
     text("Fork again", "Criar fork de novo")
     text("Fork from here", "Criar fork daqui")
     text("Fork into a new session?", "Criar fork em uma nova sessão?")
-    text("Forked from ", "Fork de ")
+    text("Forked from {name}", "Fork de {name}")
     text("Forked here", "Fork criado aqui")
     text("Forking", "Criando fork")
     text("Forking…", "Criando fork…")
@@ -350,7 +348,6 @@ private fun PtTable.ptBrChat1() {
     text("MCP progress", "Progresso MCP")
     text("MCP result", "Resultado MCP")
     text("MCP tool call", "Chamada de ferramenta MCP")
-    text("MMM d, hh:mm a 'UTC'", "d 'de' MMM, HH:mm 'UTC'")
     text("Main agent", "Agente principal")
     text("Manage", "Gerenciar")
     text("Mention a session or an agent", "Mencionar uma sessão ou um agente")
@@ -405,17 +402,17 @@ private fun PtTable.ptBrChat1() {
     text("No steps", "Nenhuma etapa")
     text("No summary or output file was reported for this task.", "Nenhum resumo ou arquivo de saída foi informado para esta tarefa.")
     text("No textual changes.", "Sem alterações de texto.")
-    text("No workspace directory for this session.", "Esta sessão não tem pasta no espaço de trabalho.")
+    text("No workspace directory for this session.", "Esta sessão não tem pasta de espaço de trabalho.")
     text("Not advertised by this Codex session.", "Não anunciado por esta sessão do Codex.")
     text("Not advertised by this opencode-serve session.", "Não anunciado por esta sessão opencode-serve.")
     text("Not available for a new session. Choose another {word}.", "Indisponível para uma nova sessão. Escolha outra opção ({word}).")
     text("Not available in this session.", "Indisponível nesta sessão.")
-}
-
-private fun PtTable.ptBrChat2() {
     text("Not available on this model.", "Indisponível neste modelo.")
     text("Not available right now.", "Indisponível no momento.")
     text("Not available through this connection.", "Indisponível por esta conexão.")
+}
+
+private fun PtTable.ptBrChat2() {
     text("Not connected — reconnecting. Try the takeover again in a moment.", "Sem conexão — reconectando. Tente assumir de novo daqui a pouco.")
     text("Not connected — the setting was not changed.", "Sem conexão — a configuração não foi alterada.")
     text("Not delivered", "Não entregue")
@@ -559,7 +556,7 @@ private fun PtTable.ptBrChat2() {
     text("Running in a new session.", "Em execução em uma nova sessão.")
     text("Running — interrupt it first", "Em execução — interrompa antes")
     text("SESSION TOTAL", "TOTAL DA SESSÃO")
-    text("Schedule auto-continue to ask the agent to resume actual work at ", "Agende a continuação automática para pedir ao agente que retome o trabalho às ")
+    text("Schedule auto-continue to ask the agent to resume actual work at {resumeClock} — two minutes after the reset.", "Agende a continuação automática para pedir ao agente que retome o trabalho às {resumeClock} — dois minutos depois da renovação.")
     text("Schedule auto-continue · {resumeClock}", "Agendar continuação automática · {resumeClock}")
     text("Screenshot on pick", "Captura de tela ao selecionar")
     text("Search issues and PRs…", "Buscar issues e PRs…")
@@ -609,7 +606,7 @@ private fun PtTable.ptBrChat2() {
     text("Show the message", "Mostrar a mensagem")
     text("Show {count} more steps", "Mostrar mais {count} etapas")
     text("Side chat", "Conversa paralela")
-    text("Side chat of ", "Conversa paralela de ")
+    text("Side chat of {name}", "Conversa paralela de {name}")
     text("Signed out — sign in again to load GitHub issues and pull requests.", "Você saiu — entre de novo para carregar issues e pull requests do GitHub.")
     text("Skills", "Skills")
     text("Skip", "Pular")
@@ -763,7 +760,7 @@ private fun PtTable.ptBrChat2() {
     text("Use /{name}", "Usar /{name}")
     text("Used", "Usou")
     text("Using", "Usando")
-    text("Using: {profileLabel}. Changing the profile restarts the open browser on it.", "Usando: {profileLabel}. Mudar o perfil reinicia o navegador aberto com ele.")
+    text("Using: {profileLabel}. Changing the profile restarts the open browser on it.", "Usando: {profileLabel}. Ao mudar o perfil, o navegador aberto reinicia com ele.")
     text("Video unavailable", "Vídeo indisponível")
     text("Video viewer", "Visualizador de vídeo")
     text("View image full size", "Ver imagem em tamanho real")
@@ -813,12 +810,12 @@ private fun PtTable.ptBrChat2() {
     text("Wrote", "Escreveu")
     text("You", "Você")
     text("You answered", "Você respondeu")
-}
-
-private fun PtTable.ptBrChat3() {
     text("You can attach up to {max} files at once.", "Você pode anexar até {max} arquivos de uma vez.")
     text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
+}
+
+private fun PtTable.ptBrChat3() {
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
     text("Zoom in", "Aumentar zoom")
     text("Zoom out", "Diminuir zoom")

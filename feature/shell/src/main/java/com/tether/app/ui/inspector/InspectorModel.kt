@@ -100,6 +100,15 @@ typealias Line = List<Seg>
 internal fun app(text: String): Seg = Seg(text, Rule.App)
 internal fun label(text: String?): Seg = Seg(LabelText.label(text), Rule.Label)
 
+/** One translated sentence, cut at [slot]: our words around the segments that carry their own rule. */
+internal fun slotted(template: String, slot: String, value: Line): Line = buildList {
+    val before = template.substringBefore(slot)
+    if (before.isNotEmpty()) add(app(before))
+    addAll(value)
+    val after = template.substringAfter(slot, "")
+    if (after.isNotEmpty()) add(app(after))
+}
+
 /** Longest code / prose value drawn (a path or a message; the server bounds them, this bounds the work). */
 internal const val MAX_CODE = 1_000
 internal const val MAX_PROSE = LabelText.MAX_ERROR
@@ -833,7 +842,7 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
         agentType?.let { add(SpecRow(tr("Agent type"), listOf(label(it)))) }
         if (served != null) {
             val note = if (requested != null && requested != served) {
-                listOf(Note(listOf(app(tr("Requested ")), code(requested), app(tr(", but this is what served it")))))
+                listOf(Note(slotted(tr("Requested {model}, but this is what served it"), "{model}", listOf(code(requested)))))
             } else {
                 emptyList()
             }
@@ -841,12 +850,12 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
         } else if (requested != null) {
             add(SpecRow(tr("Model"), listOf(code(requested)), listOf(Note(listOf(app(tr("Requested; served model not captured")))))))
         } else if (declaredModel != null) {
-            add(SpecRow(tr("Model"), listOf(code(declaredModel)), listOf(Note(listOf(app(tr("Declared by the ")), label(agentType), app(tr(" agent type; no served response yet")))))))
+            add(SpecRow(tr("Model"), listOf(code(declaredModel)), listOf(Note(slotted(tr("Declared by the {agentType} agent type; no served response yet"), "{agentType}", listOf(label(agentType)))))))
         }
         if (requestedEffort != null) {
             add(SpecRow(tr("Effort"), listOf(label(requestedEffort)), listOf(Note(listOf(app(tr("Requested on the Agent call")))))))
         } else if (declaredEffort != null) {
-            add(SpecRow(tr("Effort"), listOf(label(declaredEffort)), listOf(Note(listOf(app(tr("Declared by the ")), label(agentType), app(tr(" agent type")))))))
+            add(SpecRow(tr("Effort"), listOf(label(declaredEffort)), listOf(Note(slotted(tr("Declared by the {agentType} agent type"), "{agentType}", listOf(label(agentType)))))))
         }
     }
     return RunUsage(
@@ -954,7 +963,7 @@ private val SCRIPT_STATUS by perLanguage {
     mapOf(
         "idle" to tr("Idle"),
         "starting" to tr("Starting"),
-        "running" to tr("Running"),
+        "running" to tr("Running", ctx = "state"),
         "stopping" to tr("Stopping"),
         "exited" to tr("Stopped"),
         "failed" to tr("Failed"),
@@ -1116,9 +1125,9 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             )
             val base = w.baseRef?.takeIf { it.isNotEmpty() }?.let { ref ->
                 when (w.mode) {
-                    "checkout-pr" -> listOf(app(tr("Pull request #{number} from ", "number" to (w.prNumber?.toString() ?: "null"))), code(ref))
+                    "checkout-pr" -> slotted(tr("Pull request #{number} from {ref}", "number" to (w.prNumber?.toString() ?: "null")), "{ref}", listOf(code(ref)))
                     "checkout-branch" -> listOf(app(tr("Existing branch, checked out in its own directory")))
-                    else -> listOf(app(tr("Branched off ")), code(ref))
+                    else -> slotted(tr("Branched off {ref}"), "{ref}", listOf(code(ref)))
                 }
             }
             add(SpecRow(tr("Branch"), listOf(code(w.branch)), listOfNotNull(base?.let { Note(it) })))
@@ -1130,7 +1139,7 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
                 } else {
                     tr("Running this project's setup commands. The first turn starts when they finish.")
                 }
-                add(SpecRow(tr("Setup"), listOf(app(if (failed) tr("Failed") else tr("Running"))), listOf(Note(listOf(app(text)), status = true))))
+                add(SpecRow(tr("Setup"), listOf(app(if (failed) tr("Failed") else tr("Running", ctx = "state"))), listOf(Note(listOf(app(text)), status = true))))
             }
             // v143 (ta-6t1, inspector.tsx 1bf4a465): the hooks were stripped at create for want of a matching approval.
             w.setupSkipped?.let { reason ->
@@ -1178,8 +1187,8 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
                     tr("Inventory"),
                     listOf(app(inventoryCounts(commandCount, toolCount))),
                     names = listOf(
-                        listOf(app(tr("Commands: "))) + inventoryNames(commands.map { "/$it" }) + app(tr(" · Tether support is decided separately")),
-                        listOf(app(tr("Tools: "))) + inventoryNames(tools),
+                        slotted(tr("Commands: {names} · Tether support is decided separately"), "{names}", inventoryNames(commands.map { "/$it" })),
+                        slotted(tr("Tools: {names}"), "{names}", inventoryNames(tools)),
                     ),
                 ),
             )

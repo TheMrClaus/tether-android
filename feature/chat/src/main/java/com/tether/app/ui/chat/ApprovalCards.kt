@@ -1761,7 +1761,7 @@ internal fun PermissionDenialCard(denial: DenialView, target: DenialTarget?, run
                     color = t.ink,
                     modifier = Modifier.weight(1f),
                 )
-                Text("DENIED", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f), letterSpacing = 0.04.em), color = t.danger, modifier = Modifier.originalWords("denied"))
+                Text(tr("DENIED"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f), letterSpacing = 0.04.em), color = t.danger, modifier = Modifier.originalWords(tr("denied")))
             }
             Box(Modifier.padding(start = indent, top = t.css.spaceXs)) {
                 when {

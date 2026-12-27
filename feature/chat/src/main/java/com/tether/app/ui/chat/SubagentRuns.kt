@@ -292,7 +292,7 @@ private fun RunTab(
                 role = Role.Tab
                 this.selected = selected
                 contentDescription = description
-                if (isError) stateDescription = "error"
+                if (isError) stateDescription = tr("error")
                 testTag = tag
             }
             .padding(start = if (nested || phone) t.css.spaceSm else t.css.spaceMd, end = if (phone) t.css.spaceSm else t.css.spaceMd),
