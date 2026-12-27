@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.tether.app.protocol.i18n.tr
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -36,7 +37,7 @@ import java.util.UUID
  * deleted once read, on a cancelled capture, on any rejection by the intake ([AttachmentSource.discard]), and by any later capture once it is an hour old.
  */
 
-internal const val ATTACH_ROW_CAMERA = "Take photo"
+internal val ATTACH_ROW_CAMERA: String get() = tr("Take photo")
 
 /** Serves ONLY cache/attachment-capture/ (res/xml/attachment_capture_paths.xml), to the camera app. */
 class AttachmentCaptureProvider : FileProvider(com.tether.app.feature.chat.R.xml.attachment_capture_paths)
