@@ -600,7 +600,7 @@ fun ThinkingCard(block: TurnBlock, modifier: Modifier = Modifier) {
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { open = !open }
                 .semantics(mergeDescendants = true) {
                     contentDescription = tr("Thinking")
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
