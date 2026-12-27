@@ -199,7 +199,7 @@ class GitPanelController(
             markBusy(listOf(key), true)
             val reply = write(GitWriteFields(if (unstage) "unstage" else "stage", paths = paths))
             markBusy(listOf(key), false)
-            if (reply.ok) state.update { it.copy(slot = null, live = "${if (unstage) "Unstaged" else "Staged"} ${file.path}") }
+            if (reply.ok) state.update { it.copy(slot = null, live = if (unstage) tr("Unstaged {path}", "path" to file.path) else tr("Staged {path}", "path" to file.path)) }
             else state.update { it.copy(slot = failure(reply, "sec:${section.name}")) }
         }
     }
@@ -219,7 +219,8 @@ class GitPanelController(
         scope.launch {
             val reply = write(GitWriteFields(if (side == "staged") "unstage" else "stage", hunk = ClientMessage.GitHunkRef(file.path, side, index, hash)))
             if (reply.ok) {
-                state.update { it.copy(slot = null, live = "${if (side == "staged") "Unstaged" else "Staged"} a hunk of ${file.path}") }
+                val live = if (side == "staged") tr("Unstaged a hunk of {path}", "path" to file.path) else tr("Staged a hunk of {path}", "path" to file.path)
+                state.update { it.copy(slot = null, live = live) }
             } else {
                 val key = gitHunkKey(section, file.path)
                 state.update { it.copy(slot = failure(reply, "hunk:$key")) }
@@ -305,7 +306,7 @@ class GitPanelController(
             val reply = write(GitWriteFields("discard", path = target.path))
             state.update { it.copy(discarding = false, discard = null) }
             if (reply.ok) {
-                state.update { it.copy(slot = null, live = "${if (target.untracked) "Deleted" else "Discarded changes to"} ${target.path}") }
+                state.update { it.copy(slot = null, live = if (target.untracked) tr("Deleted {path}", "path" to target.path) else tr("Discarded changes to {path}", "path" to target.path)) }
             } else {
                 state.update { it.copy(slot = failure(reply, "sec:${if (target.untracked) GitSection.Untracked.name else GitSection.Unstaged.name}")) }
             }

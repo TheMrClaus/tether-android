@@ -5,6 +5,7 @@ import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.GitPanelFile
 import com.tether.app.protocol.model.GitPanelStatus
 import java.util.Locale
@@ -134,8 +135,6 @@ fun gitSyncText(status: GitPanelStatus): String = buildList {
     status.behind?.takeIf { it > 0 }?.let { add(tr("{count} to pull", "count" to it)) }
 }.joinToString(" · ")
 
-private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
-
 /** "fetched 4 min ago" style text from a timestamp the panel itself recorded. */
 fun gitAgo(then: Long?, now: Long): String {
     if (then == null) return tr("Not fetched yet")
@@ -143,7 +142,7 @@ fun gitAgo(then: Long?, now: Long): String {
     if (seconds < 45) return tr("fetched just now")
     val minutes = Math.round(seconds / 60.0)
     if (minutes < 60) return tr("fetched {minutes} min ago", "minutes" to minutes)
-    return "fetched ${plural(Math.round(minutes / 60.0).toInt(), "hour", "hours")} ago"
+    return trn(Math.round(minutes / 60.0).toInt(), "fetched {n} hour ago", "fetched {n} hours ago")
 }
 
 fun gitClock(ms: Long): String {
@@ -158,19 +157,21 @@ fun gitSuccessText(action: String, reply: ServerMessage.GitResult): String? {
         val f = reply.fetched
         val n = f?.newCommits
         if (f == null || n == null || n == 0) return tr("Fetched · nothing new")
-        return "Fetched · ${plural(n, "new commit", "new commits")}${f.upstream?.let { " on $it" } ?: ""}"
+        val upstream = f.upstream ?: return trn(n, "Fetched · {n} new commit", "Fetched · {n} new commits")
+        return trn(n, "Fetched · {n} new commit on {upstream}", "Fetched · {n} new commits on {upstream}", "upstream" to upstream)
     }
     if (action == "pull") {
         val p = reply.pulled
         if (p == null || p.upToDate) return tr("Already up to date")
-        return "Pulled ${plural(p.commits, "commit", "commits")} from ${p.upstream}"
+        return trn(p.commits, "Pulled {n} commit from {upstream}", "Pulled {n} commits from {upstream}", "upstream" to p.upstream)
     }
     if (action == "push") {
         val p = reply.pushed
         if (p == null || p.upToDate) return tr("Everything is already pushed")
         val to = p.upstream ?: tr("the remote")
         if (p.setUpstream) return tr("Pushed and set upstream to {to}", "to" to to)
-        return "Pushed ${p.commits?.let { plural(it, "commit", "commits") } ?: "commits"} to $to"
+        val commits = p.commits ?: return tr("Pushed commits to {to}", "to" to to)
+        return trn(commits, "Pushed {n} commit to {to}", "Pushed {n} commits to {to}", "to" to to)
     }
     if (action == "switch" || action == "create") {
         val s = reply.switched ?: return null
@@ -189,10 +190,20 @@ data class GitDiscardCopy(val title: String, val body: String, val warning: Stri
 fun gitDiscardCopy(path: String, untracked: Boolean, added: Int?, removed: Int?): GitDiscardCopy {
     val name = path.substringAfterLast('/')
     if (untracked) return GitDiscardCopy(tr("Delete {name}?", "name" to name), tr("{path} is not tracked by git, so deleting it cannot be undone.", "path" to path), null, tr("Delete file"))
-    val counts = if (added != null && removed != null) " ($added ${if (added == 1) "line" else "lines"} added, $removed removed)" else ""
+    val body = if (added != null && removed != null) {
+        trn(
+            added,
+            "This removes the unstaged edits in {path} ({n} line added, {removed} removed). Staged changes in this file are kept.",
+            "This removes the unstaged edits in {path} ({n} lines added, {removed} removed). Staged changes in this file are kept.",
+            "path" to path,
+            "removed" to removed,
+        )
+    } else {
+        tr("This removes the unstaged edits in {path}. Staged changes in this file are kept.", "path" to path)
+    }
     return GitDiscardCopy(
         tr("Discard changes to {name}?", "name" to name),
-        "This removes the unstaged edits in $path$counts. Staged changes in this file are kept.",
+        body,
         tr("Git cannot undo this."),
         tr("Discard changes"),
     )
@@ -206,7 +217,11 @@ fun gitCommitReason(stagedCount: Int, message: String): String? =
 fun gitOperationText(status: GitPanelStatus): String? {
     val op = status.operation ?: return null
     return if (op == "merge") {
-        "A merge is in progress (${status.conflicted} conflicted ${if (status.conflicted == 1) "file" else "files"}). Resolve the conflicts with the agent or in a terminal, then stage and commit here."
+        trn(
+            status.conflicted,
+            "A merge is in progress ({n} conflicted file). Resolve the conflicts with the agent or in a terminal, then stage and commit here.",
+            "A merge is in progress ({n} conflicted files). Resolve the conflicts with the agent or in a terminal, then stage and commit here.",
+        )
     } else {
         tr("A {op} is in progress. Continue or abort it with the agent or in a terminal.", "op" to op)
     }
