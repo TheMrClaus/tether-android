@@ -3,6 +3,8 @@ package com.tether.app.client
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.helpers.CodexModePresets
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
@@ -99,32 +101,32 @@ object HandoverDraftForm {
         return Seed(entry.key, model, effort, mode, source.cwd, current, extraModel, approvals)
     }
 
-    private val SANDBOX_WORDS = mapOf("workspace-write" to "workspace-write sandbox", "off" to "no sandbox")
-    private val APPROVAL_WORDS = mapOf(
-        "never" to "never asks",
-        "on-request" to "asks on request",
-        "on-failure" to "asks on failure",
-        "untrusted" to "asks for untrusted commands",
-    )
-    private val REVIEWER_WORDS = mapOf(
-        "user" to "you review",
-        "auto_review" to "the auto-reviewer reviews",
-        "guardian_subagent" to "the guardian subagent reviews",
-    )
+    private val SANDBOX_WORDS by perLanguage { mapOf("workspace-write" to tr("workspace-write sandbox"), "off" to tr("no sandbox")) }
+    private val APPROVAL_WORDS by perLanguage { mapOf(
+        "never" to tr("never asks"),
+        "on-request" to tr("asks on request"),
+        "on-failure" to tr("asks on failure"),
+        "untrusted" to tr("asks for untrusted commands"),
+    ) }
+    private val REVIEWER_WORDS by perLanguage { mapOf(
+        "user" to tr("you review"),
+        "auto_review" to tr("the auto-reviewer reviews"),
+        "guardian_subagent" to tr("the guardian subagent reviews"),
+    ) }
 
     /** df:886 codexCurrentModeOption: the "Current (custom)" Mode row, first in the list; danger only when unsandboxed. */
     data class CodexCurrentOption(val value: String, val label: String, val hint: String, val danger: Boolean)
 
     fun codexCurrentOption(current: CodexCurrent): CodexCurrentOption {
         val sandbox = SANDBOX_WORDS[current.sandboxPolicy.orEmpty()]
-            ?: current.sandboxPolicy?.takeIf { it.isNotEmpty() }?.let { "$it sandbox" }
-            ?: "its sandbox"
-        val approvals = APPROVAL_WORDS[current.approvalPolicy.orEmpty()] ?: "Codex's default approvals"
+            ?: current.sandboxPolicy?.takeIf { it.isNotEmpty() }?.let { tr("{policy} sandbox", "policy" to it) }
+            ?: tr("its sandbox")
+        val approvals = APPROVAL_WORDS[current.approvalPolicy.orEmpty()] ?: tr("Codex's default approvals")
         val reviewer = REVIEWER_WORDS[current.approvalsReviewer ?: "user"] ?: REVIEWER_WORDS.getValue("user")
         return CodexCurrentOption(
             value = CODEX_CURRENT_MODE,
-            label = "Current (custom)",
-            hint = "Kept from ${current.sourceName}: $sandbox, $approvals, $reviewer. Pick a mode to replace it.",
+            label = tr("Current (custom)"),
+            hint = tr("Kept from {sourceName}: {sandbox}, {approvals}, {reviewer}. Pick a mode to replace it.", "sourceName" to current.sourceName, "sandbox" to sandbox, "approvals" to approvals, "reviewer" to reviewer),
             danger = current.sandboxPolicy == "off",
         )
     }

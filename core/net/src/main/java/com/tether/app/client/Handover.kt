@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 
 /**
@@ -34,12 +35,11 @@ object Handover {
 
     fun interruptSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= INTERRUPT_PROTOCOL
 
-    const val GENERIC_REASON = "This session can't hand over right now."
-    const val UNDER_WAY = "Handover under way."
-    const val DIALOG_TITLE = "Hand this session over to a new session?"
-    const val DIALOG_BODY =
-        "Tether will ask this session to write a handover prompt and stop. A new session with the same settings and " +
-            "permissions will take over the run from that prompt. The current session becomes read-only."
+    val GENERIC_REASON: String get() = tr("This session can't hand over right now.")
+    val UNDER_WAY: String get() = tr("Handover under way.")
+    val DIALOG_TITLE: String get() = tr("Hand this session over to a new session?")
+    val DIALOG_BODY: String get() = tr("Tether will ask this session to write a handover prompt and stop. A new session with the same settings and " +
+            "permissions will take over the run from that prompt. The current session becomes read-only.")
 
     /** The web's recent-request window: a refusal-shaped error this soon after a request is the request's. */
     const val RECENT_REQUEST_MS = 5_000L
@@ -67,43 +67,43 @@ object Handover {
     fun reasonCopy(code: String?, successorName: String? = null): String = when (code) {
         "handover_pending", "handover_in_progress" -> UNDER_WAY
         "already_handed_off" -> "Already handed off to ${successorName?.takeIf { it.isNotEmpty() } ?: "another session"}."
-        "read_only" -> "Read-only — Tether isn't driving this session."
-        "ineligible_source" -> "Only a top-level session can hand over."
-        "archived" -> "Archived sessions can't hand over."
-        "provider_no_bridge", "unsupported_engine" -> "This engine can't hand over yet."
-        "handover_first_turn" -> "A turn started by a handover can't hand over again — try after the next turn."
-        "plan_mode" -> "Plan mode can't hand over — leave plan mode first."
-        "read_only_sandbox" -> "A read-only sandbox can't hand over."
-        "locked" -> "A Locked session can't hand over."
-        "handover_underway" -> "This can\u2019t wait for the handover. Stop handover first, or send text \u2014 it goes to the new session."
-        "invalid_settings" -> "Those settings aren't valid. Change them and try again."
-        "engine_unavailable" -> "Tether can't start that engine. Pick another and try again."
-        "profile_unavailable" -> "That provider profile isn't available. Pick another and try again."
-        "folder_unavailable" -> "Tether can't use that folder. Pick another folder and try again."
-        "override_unsupported" -> "This session can't take changed settings. Hand over as is instead."
+        "read_only" -> tr("Read-only — Tether isn't driving this session.")
+        "ineligible_source" -> tr("Only a top-level session can hand over.")
+        "archived" -> tr("Archived sessions can't hand over.")
+        "provider_no_bridge", "unsupported_engine" -> tr("This engine can't hand over yet.")
+        "handover_first_turn" -> tr("A turn started by a handover can't hand over again — try after the next turn.")
+        "plan_mode" -> tr("Plan mode can't hand over — leave plan mode first.")
+        "read_only_sandbox" -> tr("A read-only sandbox can't hand over.")
+        "locked" -> tr("A Locked session can't hand over.")
+        "handover_underway" -> tr("This can\u2019t wait for the handover. Stop handover first, or send text \u2014 it goes to the new session.")
+        "invalid_settings" -> tr("Those settings aren't valid. Change them and try again.")
+        "engine_unavailable" -> tr("Tether can't start that engine. Pick another and try again.")
+        "profile_unavailable" -> tr("That provider profile isn't available. Pick another and try again.")
+        "folder_unavailable" -> tr("Tether can't use that folder. Pick another folder and try again.")
+        "override_unsupported" -> tr("This session can't take changed settings. Hand over as is instead.")
         else -> GENERIC_REASON
     }
 
     /** handoverRefusalCopy (the handover composer's inline line and the abandoned composer's toast). */
-    const val GENERIC_REFUSAL = "Couldn't hand over with these settings. Change them and try again."
+    val GENERIC_REFUSAL: String get() = tr("Couldn't hand over with these settings. Change them and try again.")
 
     /** An unknown / absent code (a newer server) is [GENERIC_REFUSAL], never raw; a known one reads "Couldn't hand over: ...". */
     fun refusalCopy(code: String?): String =
-        if (code == null || code !in KNOWN_CODES_V151) GENERIC_REFUSAL else "Couldn't hand over: ${reasonCopy(code)}"
+        if (code == null || code !in KNOWN_CODES_V151) GENERIC_REFUSAL else tr("Couldn't hand over: {reasonCopy}", "reasonCopy" to reasonCopy(code))
 
     /**
      * handoverStopRefusalCopy: a refusal of `handover-cancel` ONLY (the same `handover_in_progress` reads "Handover under
      * way." on a request, so the two never share a function).
      */
     fun stopRefusalCopy(code: String?): String = when (code) {
-        "handover_in_progress" -> "Too late to stop \u2014 the new session is already starting."
-        "not_pending" -> "There\u2019s no handover to stop \u2014 it already ended."
+        "handover_in_progress" -> tr("Too late to stop \u2014 the new session is already starting.")
+        "not_pending" -> tr("There\u2019s no handover to stop \u2014 it already ended.")
         else -> GENERIC_REASON
     }
 
     /** handoverBlockedCopy: the composer's "source became ineligible while open" line. */
     fun blockedCopy(sourceName: String, code: String?, successorName: String? = null): String =
-        "\u201c$sourceName\u201d changed while you were choosing. ${reasonCopy(code, successorName)}"
+        tr("\u201c{sourceName}\u201d changed while you were choosing. {reasonCopy}", "sourceName" to sourceName, "reasonCopy" to reasonCopy(code, successorName))
 
     /** What the session menu's last row does. */
     sealed interface MenuState {
@@ -185,11 +185,11 @@ object Handover {
     /** [key] is what shows; [underlyingKey] the stage beneath a stopping flag (queue rows keep their pre-stop label). */
     data class StageView(val key: StageKey, val underlyingKey: StageKey, val line: String)
 
-    const val STOPPING_LINE = "Stopping the handover\u2026"
-    private const val LINE_REQUESTED_QUEUED = "Handover requested. Tether asks this session to write its handover prompt when this turn ends."
-    private const val LINE_REQUESTED_WRITING = "Handover under way. This session is writing its handover prompt."
-    private const val LINE_SCHEDULED = "Handover prompt written. The new session starts when this turn ends."
-    private const val LINE_SCHEDULED_NOW = "Handover prompt written. The new session is starting."
+    val STOPPING_LINE: String get() = tr("Stopping the handover\u2026")
+    private val LINE_REQUESTED_QUEUED: String get() = tr("Handover requested. Tether asks this session to write its handover prompt when this turn ends.")
+    private val LINE_REQUESTED_WRITING: String get() = tr("Handover under way. This session is writing its handover prompt.")
+    private val LINE_SCHEDULED: String get() = tr("Handover prompt written. The new session starts when this turn ends.")
+    private val LINE_SCHEDULED_NOW: String get() = tr("Handover prompt written. The new session is starting.")
 
     private fun waitingLine(n: Int) =
         "Handover prompt written. Waiting for $n background ${if (n == 1) "task" else "tasks"} to finish, then the new session starts."
@@ -250,45 +250,44 @@ object Handover {
     }
 
     /** The Stop row's effect line, under the stage line. */
-    const val STOP_EFFECT = "Nothing goes to a new session. Messages waiting for it run here."
-    const val STOP_LABEL = "Stop handover"
-    const val STOPPING_LABEL = "Stopping handover\u2026"
+    val STOP_EFFECT: String get() = tr("Nothing goes to a new session. Messages waiting for it run here.")
+    val STOP_LABEL: String get() = tr("Stop handover")
+    val STOPPING_LABEL: String get() = tr("Stopping handover\u2026")
 
     /** The strip's sub line (every stage but stopping). \u22ef is the web's "⋯"; the Android trigger is "Session links". */
-    const val STRIP_SUB = "New messages wait, then go to the new session. Stop handover in the Session links menu (\u22ef) cancels it."
+    val STRIP_SUB: String get() = tr("New messages wait, then go to the new session. Stop handover in the Session links menu (\u22ef) cancels it.")
 
     // ---- the 3-key dialog and the handover composer's copy (hu:8-44), verbatim ----
-    const val DIALOG_BODY_V151 =
-        "Tether asks this session to write a handover prompt and stop. A new session takes over the run from that prompt, and this one becomes read-only."
-    const val CHOICE_AS_IS = "Hand over as is"
-    const val CHOICE_CHANGE = "Change settings"
-    const val CHOICE_TAIL_AS_IS = " keeps the same settings and permissions. "
-    const val CHOICE_TAIL_CHANGE = " lets you pick them first \u2014 this session writes nothing until you confirm there."
-    const val CANCEL_LABEL = "Cancel"
-    const val CHANGE_LABEL = "Change settings\u2026"
-    const val AS_IS_LABEL = "Hand over as is"
-    const val NO_ENGINE_LINE = "This session\u2019s engine isn\u2019t available here, so its settings can\u2019t be changed. Hand over as is instead."
-    const val MODE_SUBTITLE = "The new session starts with this session's settings. Change anything, then hand over."
-    const val MODE_CLOSE_LABEL = "Close \u2014 nothing is handed over"
-    const val ISOLATION_NOTE = "Works in this folder \u2014 a handover never creates a worktree."
-    const val EXPLAINER_TITLE = "This session writes the first message"
-    const val PI_NOTE = "Pi can't hand over yet, so the new session won't be able to pass the run on."
-    const val CTA_LABEL = "Hand over"
+    val DIALOG_BODY_V151: String get() = tr("Tether asks this session to write a handover prompt and stop. A new session takes over the run from that prompt, and this one becomes read-only.")
+    val CHOICE_AS_IS: String get() = tr("Hand over as is")
+    val CHOICE_CHANGE: String get() = tr("Change settings")
+    val CHOICE_TAIL_AS_IS: String get() = tr(" keeps the same settings and permissions. ")
+    val CHOICE_TAIL_CHANGE: String get() = tr(" lets you pick them first \u2014 this session writes nothing until you confirm there.")
+    val CANCEL_LABEL: String get() = tr("Cancel")
+    val CHANGE_LABEL: String get() = tr("Change settings\u2026")
+    val AS_IS_LABEL: String get() = tr("Hand over as is")
+    val NO_ENGINE_LINE: String get() = tr("This session\u2019s engine isn\u2019t available here, so its settings can\u2019t be changed. Hand over as is instead.")
+    val MODE_SUBTITLE: String get() = tr("The new session starts with this session's settings. Change anything, then hand over.")
+    val MODE_CLOSE_LABEL: String get() = tr("Close \u2014 nothing is handed over")
+    val ISOLATION_NOTE: String get() = tr("Works in this folder \u2014 a handover never creates a worktree.")
+    val EXPLAINER_TITLE: String get() = tr("This session writes the first message")
+    val PI_NOTE: String get() = tr("Pi can't hand over yet, so the new session won't be able to pass the run on.")
+    val CTA_LABEL: String get() = tr("Hand over")
     /** ta-dznd (lib/handover-ui.ts HANDOVER_INTERRUPT_CTA_LABEL / _TITLE): the sheet's second action while the source's turn runs. */
-    const val INTERRUPT_CTA_LABEL = "Interrupt and hand over"
-    const val INTERRUPT_CTA_TITLE = "Stop the running turn now, as Stop does, and hand over next with these settings"
-    const val PENDING_LABEL = "Handing over\u2026"
-    const val NAME_FIELD_LABEL = "Session name"
-    const val NAME_PLACEHOLDER = "Leave empty to name it automatically"
+    val INTERRUPT_CTA_LABEL: String get() = tr("Interrupt and hand over")
+    val INTERRUPT_CTA_TITLE: String get() = tr("Stop the running turn now, as Stop does, and hand over next with these settings")
+    val PENDING_LABEL: String get() = tr("Handing over\u2026")
+    val NAME_FIELD_LABEL: String get() = tr("Session name")
+    val NAME_PLACEHOLDER: String get() = tr("Leave empty to name it automatically")
     const val NAME_MAX_LENGTH = 80
-    const val SUBMIT_NEED_PROVIDER = "That provider isn't available right now. Pick another and try again."
-    const val SUBMIT_NEED_CWD = "Choose a working directory."
-    const val SUBMIT_RECONNECTING = "The secure link is reconnecting \u2014 nothing was handed over."
+    val SUBMIT_NEED_PROVIDER: String get() = tr("That provider isn't available right now. Pick another and try again.")
+    val SUBMIT_NEED_CWD: String get() = tr("Choose a working directory.")
+    val SUBMIT_RECONNECTING: String get() = tr("The secure link is reconnecting \u2014 nothing was handed over.")
 
-    fun modeTitle(sourceName: String) = "Hand over \u201c$sourceName\u201d"
+    fun modeTitle(sourceName: String) = tr("Hand over \u201c{sourceName}\u201d", "sourceName" to sourceName)
     fun explainerBody(sourceName: String) =
-        "When you hand over, Tether asks \u201c$sourceName\u201d to write a handover prompt and stop; the new session starts from it. Close this window and nothing is sent."
-    fun autoNameHintLine(hint: String) = "Automatic name: $hint"
+        tr("When you hand over, Tether asks \u201c{sourceName}\u201d to write a handover prompt and stop; the new session starts from it. Close this window and nothing is sent.", "sourceName" to sourceName)
+    fun autoNameHintLine(hint: String) = tr("Automatic name: {hint}", "hint" to hint)
 
     /** nameHintView: the helper under the name field, only while the field is empty and a hint exists; null = hide. */
     fun nameHintView(value: String?, hint: String?): String? {
@@ -297,29 +296,28 @@ object Handover {
     }
 
     // ---- §4.5: the copy the web piece made false on Android, v151 only ----
-    const val QUEUE_LABEL = "Tether\u2019s handover instruction \u2014 runs when this turn ends."
-    const val QUEUE_MOVES = "Waits for the handover, then goes to the new session."
-    const val QUEUE_MOVES_PEER =
-        "From another session, not you. Waits for the handover, then goes to the new session; remove it to withdraw it."
-    const val PLACEHOLDER_FINE = "Handover under way \u2014 your message waits, then goes to the new session"
-    const val PLACEHOLDER_COARSE = "Message goes to the new session"
-    const val QUEUE_ARIA = "Queue message for the new session"
-    const val QUEUE_TITLE = "Queue this message (it goes to the new session after the handover)"
+    val QUEUE_LABEL: String get() = tr("Tether\u2019s handover instruction \u2014 runs when this turn ends.")
+    val QUEUE_MOVES: String get() = tr("Waits for the handover, then goes to the new session.")
+    val QUEUE_MOVES_PEER: String get() = tr("From another session, not you. Waits for the handover, then goes to the new session; remove it to withdraw it.")
+    val PLACEHOLDER_FINE: String get() = tr("Handover under way \u2014 your message waits, then goes to the new session")
+    val PLACEHOLDER_COARSE: String get() = tr("Message goes to the new session")
+    val QUEUE_ARIA: String get() = tr("Queue message for the new session")
+    val QUEUE_TITLE: String get() = tr("Queue this message (it goes to the new session after the handover)")
 
     /** True for one of the [underwayCopy] refusals (the composer draws the web's ⇄ on it). */
     fun isUnderwayRefusal(message: String): Boolean = listOf("command", "delegate", "attachments").any { underwayCopy(it) == message }
 
     /** handoverUnderwayCopy: the composer's inline refusal by what the operator tried to send. [kind]: "command" | "delegate" | other. */
     fun underwayCopy(kind: String): String {
-        val subject = when (kind) { "command" -> "Commands"; "delegate" -> "A delegation"; else -> "Attachments" }
-        return "$subject can\u2019t wait for a handover. Stop handover first, or send text \u2014 it goes to the new session."
+        val subject = when (kind) { "command" -> "Commands"; "delegate" -> tr("A delegation"); else -> "Attachments" }
+        return tr("{subject} can\u2019t wait for a handover. Stop handover first, or send text \u2014 it goes to the new session.", "subject" to subject)
     }
 
     /** handoverInterruptTitle: Interrupt's description per stage; null when the stage has no running turn to interrupt. */
     fun interruptTitle(key: StageKey): String? = when (key) {
-        StageKey.RequestedQueued -> "Interrupt the current turn \u2014 the handover instruction then runs"
-        StageKey.RequestedWriting -> "Interrupt \u2014 this session stops before writing its handover prompt, so the handover ends"
-        StageKey.Scheduled -> "Interrupt the current turn \u2014 the handover then starts right away"
+        StageKey.RequestedQueued -> tr("Interrupt the current turn \u2014 the handover instruction then runs")
+        StageKey.RequestedWriting -> tr("Interrupt \u2014 this session stops before writing its handover prompt, so the handover ends")
+        StageKey.Scheduled -> tr("Interrupt the current turn \u2014 the handover then starts right away")
         else -> null
     }
 
