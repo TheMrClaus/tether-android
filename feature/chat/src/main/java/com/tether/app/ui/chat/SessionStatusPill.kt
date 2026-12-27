@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import com.tether.app.protocol.helpers.SessionDisplayRule
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.FreshnessCopy
 import com.tether.app.ui.components.StatusTone
@@ -16,7 +17,7 @@ fun sessionStatusPill(session: AgentSession, listLive: Boolean, now: Long): Pair
     val words = SessionDisplayRule.words(display)
     return when (display.state) {
         SessionDisplayRule.State.Background ->
-            if (listLive) words!! to StatusTone.Active else "Was working in background" to StatusTone.History
+            if (listLive) words!! to StatusTone.Active else tr("Was working in background") to StatusTone.History
         SessionDisplayRule.State.Failed -> words!! to when {
             !listLive -> StatusTone.History
             SessionDisplayRule.isTurnError(display) -> StatusTone.Danger
