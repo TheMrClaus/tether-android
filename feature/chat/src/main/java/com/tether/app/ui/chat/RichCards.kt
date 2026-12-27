@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.widthMaxContent
 import com.tether.app.ui.components.CssBorder
@@ -239,17 +241,17 @@ private fun CodexCommandCard(block: JsObj, nested: Boolean) {
     val command = remember(block) { commandView(block) }
     val duration = formatDuration(command.durationMs)
     val meta = listOfNotNull(command.cwd, command.source, duration)
-    RichCard(command.failed, "Codex command", nested = nested) {
-        RichHead("Command", richStatusText(command.running, command.failed, command.status), command.failed) {
+    RichCard(command.failed, tr("Codex command"), nested = nested) {
+        RichHead(tr("Command"), richStatusText(command.running, command.failed, command.status), command.failed) {
             RichStatusIcon(command.running, command.failed)
             HeadIcon(TetherIcons.Terminal, t.muted)
         }
         RichPre(command.command, t.graphite)
         if (meta.isNotEmpty()) RichMeta(meta.map { null to it })
         if (command.output.isNotEmpty() || command.running) {
-            RichPre(command.output.ifEmpty { "Waiting for output…" }, t.tintXs, contentDescription = "Command output", live = command.running, terminal = true)
+            RichPre(command.output.ifEmpty { tr("Waiting for output…") }, t.tintXs, contentDescription = tr("Command output"), live = command.running, terminal = true)
         }
-        command.exitCode?.let { code -> ExitLine("Exit code $code") }
+        command.exitCode?.let { code -> ExitLine(tr("Exit code {code}", "code" to code)) }
     }
 }
 
@@ -272,8 +274,8 @@ private fun CodexFileChangeCard(block: JsObj, nested: Boolean) {
     val type = LocalTetherTypography.current
     val view = remember(block) { fileChangeView(block) }
     val plan = remember(view) { planDiffCard(view.changes.map { it.diff }, headerCost = 1) }
-    RichCard(view.failed, "Codex file changes", nested = nested) {
-        RichHead("File changes", richStatusText(view.running, view.failed, view.status), view.failed) {
+    RichCard(view.failed, tr("Codex file changes"), nested = nested) {
+        RichHead(tr("File changes"), richStatusText(view.running, view.failed, view.status), view.failed) {
             RichStatusIcon(view.running, view.failed)
             HeadIcon(TetherIcons.FileDiff, t.muted)
         }
@@ -310,9 +312,9 @@ private fun CodexFileChangeCard(block: JsObj, nested: Boolean) {
                 plan.more?.let { DiffMore(it) }
             }
         } else if (view.streamingOutput.isEmpty()) {
-            RichCopy("No file details were reported.")
+            RichCopy(tr("No file details were reported."))
         }
-        if (view.streamingOutput.isNotEmpty()) RichPre(view.streamingOutput, t.tintXs, contentDescription = "Streaming file changes", live = true)
+        if (view.streamingOutput.isNotEmpty()) RichPre(view.streamingOutput, t.tintXs, contentDescription = tr("Streaming file changes"), live = true)
     }
 }
 
@@ -321,7 +323,7 @@ private fun CodexMcpCallCard(block: JsObj, nested: Boolean) {
     val t = LocalTetherTokens.current
     val mcp = remember(block) { mcpView(block) }
     val duration = formatDuration(mcp.durationMs)
-    RichCard(mcp.failed, cutLine("MCP call ${mcp.server} ${mcp.tool}", PATH_MAX), nested = nested) {
+    RichCard(mcp.failed, cutLine(tr("MCP call {server} {tool}", "server" to mcp.server, "tool" to mcp.tool), PATH_MAX), nested = nested) {
         RichHead("${mcp.server} / ${mcp.tool}", richStatusText(mcp.running, mcp.failed, mcp.status), mcp.failed) {
             RichStatusIcon(mcp.running, mcp.failed)
             HeadIcon(TetherIcons.Network, t.muted)
@@ -329,16 +331,16 @@ private fun CodexMcpCallCard(block: JsObj, nested: Boolean) {
         if (mcp.appName != null || mcp.actionName != null || mcp.pluginId != null) {
             RichMeta(
                 listOfNotNull(
-                    mcp.appName?.let { TetherIcons.Box to "App · $it" },
-                    mcp.actionName?.let { null to "Action · $it" },
-                    mcp.pluginId?.let { TetherIcons.Package to "Plugin · $it" },
+                    mcp.appName?.let { TetherIcons.Box to tr("App · {value}", "value" to it) },
+                    mcp.actionName?.let { null to tr("Action · {value}", "value" to it) },
+                    mcp.pluginId?.let { TetherIcons.Package to tr("Plugin · {value}", "value" to it) },
                 ),
-                label = "MCP attribution",
+                label = tr("MCP attribution"),
             )
         }
-        if (mcp.arguments.isNotEmpty()) RichPre(mcp.arguments, Color.Transparent, contentDescription = "MCP arguments")
-        if (mcp.progress.isNotEmpty()) RichPre(mcp.progress, t.tintXs, contentDescription = "MCP progress", live = true)
-        if (mcp.result.isNotEmpty()) RichPre(mcp.result, t.tintXs, contentDescription = "MCP result")
+        if (mcp.arguments.isNotEmpty()) RichPre(mcp.arguments, Color.Transparent, contentDescription = tr("MCP arguments"))
+        if (mcp.progress.isNotEmpty()) RichPre(mcp.progress, t.tintXs, contentDescription = tr("MCP progress"), live = true)
+        if (mcp.result.isNotEmpty()) RichPre(mcp.result, t.tintXs, contentDescription = tr("MCP result"))
         mcp.error?.let { RichCopy(it, color = t.danger) }
         duration?.let { RichMeta(listOf(null to it)) }
     }
@@ -349,20 +351,20 @@ private fun CodexCollaborationCard(block: JsObj, nested: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val view = remember(block) { collaborationView(block) }
-    RichCard(view.failed, cutLine("Collaboration ${view.action}", PATH_MAX), nested = nested) {
+    RichCard(view.failed, cutLine(tr("Collaboration {action}", "action" to view.action), PATH_MAX), nested = nested) {
         RichHead(view.action, richStatusText(view.running, view.failed, view.status), view.failed) {
             RichStatusIcon(view.running, view.failed)
             HeadIcon(TetherIcons.Bot, t.muted)
         }
         if (view.model != null || view.reasoningEffort != null) {
-            RichMeta(listOfNotNull(view.model?.let { null to "Model · $it" }, view.reasoningEffort?.let { null to "Effort · $it" }))
+            RichMeta(listOfNotNull(view.model?.let { null to tr("Model · {value}", "value" to it) }, view.reasoningEffort?.let { null to tr("Effort · {value}", "value" to it) }))
         }
         view.prompt?.let { RichCopy(it) }
         if (view.receivers.isNotEmpty()) {
-            RichCopy("${view.receivers.size} recipient thread${if (view.receivers.size == 1) "" else "s"}")
+            RichCopy(recipientThreadsLabel(view.receivers.size))
         }
         if (view.agents.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = "Agent states" }) {
+            Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = tr("Agent states") }) {
                 view.agents.forEach { agent ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
@@ -376,7 +378,7 @@ private fun CodexCollaborationCard(block: JsObj, nested: Boolean) {
                 if (view.agentsTotal > view.agents.size) {
                     val more = view.agentsTotal - view.agents.size
                     Text(
-                        "+${localeCount(more)} more agent${if (more == 1) "" else "s"}",
+                        moreAgentsLabel(more),
                         style = TextStyle(fontFamily = type.mono, fontSize = rem(0.68f)),
                         color = t.faint,
                         modifier = Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs).testTag("agents-more"),
@@ -391,12 +393,12 @@ private fun CodexCollaborationCard(block: JsObj, nested: Boolean) {
 private fun CodexSubagentActivityCard(block: JsObj, nested: Boolean) {
     val t = LocalTetherTokens.current
     val view = remember(block) { subagentView(block) }
-    RichCard(view.failed, "Subagent activity", nested = nested) {
-        RichHead("Subagent", view.kind, view.failed) {
+    RichCard(view.failed, tr("Subagent activity"), nested = nested) {
+        RichHead(tr("Subagent"), view.kind, view.failed) {
             RichStatusIcon(view.running, view.failed)
             HeadIcon(TetherIcons.Bot, t.muted)
         }
-        view.path?.let { RichCopy("Agent path · $it") }
+        view.path?.let { RichCopy(tr("Agent path · {value}", "value" to it)) }
     }
 }
 
@@ -415,7 +417,7 @@ internal fun DiffFile(file: DiffFileView, fallbackLabel: String, rowLimit: Int =
     val label = cutLine(file.newPath ?: file.oldPath ?: fallbackLabel, PATH_MAX)
     // ta-blf: the path is code everywhere it shows, TalkBack's words included.
     val spoken = remember(label) { SafeText.code(label) }
-    Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = "Changes in $spoken" }) {
+    Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).semantics { contentDescription = tr("Changes in {spoken}", "spoken" to spoken) }) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
@@ -459,7 +461,7 @@ private fun UnifiedDiffRows(allRows: List<UnifiedDiffRow>, label: String, limit:
             .fillMaxWidth()
             .topRule(line)
             .padding(top = 1.dp)
-            .semantics { contentDescription = "Unified diff for $label" }
+            .semantics { contentDescription = tr("Unified diff for {label}", "label" to label) }
             .testTag("unified-diff"),
     ) {
         val viewport = maxWidth - marker
@@ -521,17 +523,18 @@ private fun DiffMore(text: String) {
  * "Turn changes" and its file count — then each file.
  */
 @Composable
-internal fun CodexUnifiedDiff(unifiedDiff: String, label: String = "Turn changes") {
+internal fun CodexUnifiedDiff(unifiedDiff: String) {
     val t = LocalTetherTokens.current
+    val label = tr("Turn changes")
     // Parsed once, bounded by the card's row budget (R4-M2).
     val plan = remember(unifiedDiff) { planDiffCard(listOf(unifiedDiff)) }
     val fileCount = plan.totalFiles
     if (fileCount == 0) return
     val open = rememberDetailsOpen(true)
     RichCard(false, label) {
-        RichHead(label, "${localeCount(fileCount)} file${if (fileCount == 1) "" else "s"}", false, Modifier
+        RichHead(label, diffFilesLabel(fileCount), false, Modifier
             .clickable(role = Role.Button) { open.toggle() }
-            .semantics { stateDescription = if (open.value) "Expanded" else "Collapsed" }) {
+            .semantics { stateDescription = if (open.value) tr("Expanded") else tr("Collapsed") }) {
             HeadIcon(TetherIcons.FileDiff, t.muted, 15.dp)
         }
         if (open.value) {
@@ -556,8 +559,8 @@ internal fun CodexPlanCard(plan: PlanView) {
     val type = LocalTetherTypography.current
     // ta-09ca E3: codex-rich-renderers.module.css:397 `(max-width: 42rem)` = 672 dp, not the shell's 48rem.
     val narrow = windowWidthDp() <= 672
-    RichCard(false, "Codex plan") {
-        RichHead("Plan", planCount(plan), false) { HeadIcon(TetherIcons.ClipboardCheck, t.muted, 15.dp) }
+    RichCard(false, tr("Codex plan")) {
+        RichHead(tr("Plan"), planCount(plan), false) { HeadIcon(TetherIcons.ClipboardCheck, t.muted, 15.dp) }
         plan.explanation?.let { RichCopy(it) }
         if (plan.steps.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp)) {
@@ -607,11 +610,11 @@ internal fun CodexPlanCard(plan: PlanView) {
 @Composable
 internal fun CodexReviewCard(review: ReviewView) {
     val t = LocalTetherTokens.current
-    RichCard(review.failed, "Review ${review.statusLabel}") {
-        RichHead("Review", review.statusLabel, review.failed) {
+    RichCard(review.failed, tr("Review {statusLabel}", "statusLabel" to review.statusLabel)) {
+        RichHead(tr("Review"), review.statusLabel, review.failed) {
             if (review.cancelled) HeadIcon(TetherIcons.CircleStop, t.muted) else RichStatusIcon(review.running, review.failed)
         }
-        review.target?.let { RichCopy(it, label = "Target") }
+        review.target?.let { RichCopy(it, label = tr("Target")) }
         review.result?.let { RichCopy(it, background = t.tintXs) }
     }
 }
@@ -630,18 +633,18 @@ internal fun OpencodeRichToolCard(block: JsObj, nested: Boolean = false): Boolea
 private fun OpencodeTaskCard(block: JsObj, nested: Boolean) {
     val t = LocalTetherTokens.current
     val task = remember(block) { taskView(block) }
-    RichCard(task.failed, "opencode subagent task", nested = nested) {
-        RichHead(task.description ?: "Subagent task", richStatusText(task.running, task.failed), task.failed) {
+    RichCard(task.failed, tr("opencode subagent task"), nested = nested) {
+        RichHead(task.description ?: tr("Subagent task"), richStatusText(task.running, task.failed), task.failed) {
             RichStatusIcon(task.running, task.failed)
             HeadIcon(TetherIcons.Bot, t.muted)
         }
-        task.subagentType?.let { RichMeta(listOf(null to "Agent · $it")) }
-        task.prompt?.let { RichPre(it, t.graphite, contentDescription = "Subagent prompt") }
+        task.subagentType?.let { RichMeta(listOf(null to tr("Agent · {value}", "value" to it))) }
+        task.prompt?.let { RichPre(it, t.graphite, contentDescription = tr("Subagent prompt")) }
         if (task.output.isNotEmpty() || task.running || task.failed) {
             RichPre(
-                task.output.ifEmpty { if (task.running) "Waiting for the subagent…" else "No error detail from the subagent." },
+                task.output.ifEmpty { if (task.running) tr("Waiting for the subagent…") else tr("No error detail from the subagent.") },
                 t.tintXs,
-                contentDescription = "Subagent result",
+                contentDescription = tr("Subagent result"),
                 live = task.running,
             )
         }
@@ -653,3 +656,9 @@ internal val RichDetailsGap: Dp @Composable get() = LocalTetherTokens.current.cs
 
 /** T6.7 r2: a Codex diff row's +/- marker (never selected). */
 internal const val DIFF_MARKER_TAG = "codex-diff-marker"
+
+internal fun recipientThreadsLabel(count: Int): String = trn(count, "{n} recipient thread", "{n} recipient threads")
+
+internal fun moreAgentsLabel(count: Int): String = trn(count, "+{n} more agent", "+{n} more agents", "n" to localeCount(count))
+
+internal fun diffFilesLabel(count: Int): String = trn(count, "{n} file", "{n} files", "n" to localeCount(count))

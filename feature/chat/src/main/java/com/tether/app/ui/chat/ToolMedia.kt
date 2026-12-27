@@ -1,5 +1,7 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.runtime.mutableIntStateOf
@@ -147,11 +149,11 @@ sealed interface MediaVideo {
  * nothing from the gateway's answer is ever shown. Every other failure keeps its one line.
  */
 internal object MediaCopy {
-    const val BLOCKED = "Blocked by a sign-in page"
-    const val BLOCKED_DETAIL = "A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/tool-media/ for paired devices."
-    const val IMAGE_TOO_LARGE = "Image too large to show"
-    const val IMAGE_UNAVAILABLE = "Image unavailable"
-    const val VIDEO_UNAVAILABLE = "Video unavailable"
+    val BLOCKED: String get() = tr("Blocked by a sign-in page")
+    val BLOCKED_DETAIL: String get() = tr("A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/tool-media/ for paired devices.")
+    val IMAGE_TOO_LARGE: String get() = tr("Image too large to show")
+    val IMAGE_UNAVAILABLE: String get() = tr("Image unavailable")
+    val VIDEO_UNAVAILABLE: String get() = tr("Video unavailable")
 }
 
 /** The seam the transcript loads media through (a fake in tests and goldens). */
@@ -816,12 +818,12 @@ private fun MoreTile(count: Int, onOpen: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(t.radiusMd)
-    val label = "+${localeCount(count)} more"
+    val label = tr("+{count} more", "count" to localeCount(count))
     Box(
         Modifier
             .clip(shape)
-            .clickable(role = Role.Button, onClickLabel = "View $count more", onClick = onOpen)
-            .semantics { contentDescription = "$label pictures" }
+            .clickable(role = Role.Button, onClickLabel = tr("View {count} more", "count" to count), onClick = onOpen)
+            .semantics { contentDescription = morePicturesLabel(count) }
             .size(44.dp)
             .background(t.tintMd)
             .testTag("tool-media-more"),
@@ -835,7 +837,7 @@ private fun MoreTile(count: Int, onOpen: () -> Unit) {
 private fun MediaTile(item: ToolMediaItem, onOpen: () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(t.radiusMd)
-    val label = "View image full size"
+    val label = tr("View image full size")
     val clickable = Modifier
         .clip(shape)
         .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
@@ -943,7 +945,7 @@ private fun FramedPicture(item: ToolMediaItem, state: MediaImage?, clickable: Mo
     }
 }
 
-private fun Modifier.retry(onRetry: () -> Unit): Modifier = clickable(role = Role.Button, onClickLabel = "Try again", onClick = onRetry)
+private fun Modifier.retry(onRetry: () -> Unit): Modifier = clickable(role = Role.Button, onClickLabel = tr("Try again"), onClick = onRetry)
 
 @Composable
 private fun ImageUnavailable(state: MediaImage, clickable: Modifier) = when (state) {
@@ -1051,7 +1053,7 @@ internal fun MediaLightbox(
                 // The dialog is edge to edge (decorFitsSystemWindows = false): without this the Close key sat UNDER the
                 // status bar, which takes the touches there, and a tap on Close never reached it (device finding).
                 .windowInsetsPadding(insets)
-                .semantics { contentDescription = if (item.isVideo) "Video viewer" else "Image viewer" }
+                .semantics { contentDescription = if (item.isVideo) tr("Video viewer") else tr("Image viewer") }
                 .testTag("media-lightbox"),
         ) {
             val line = t.line
@@ -1064,21 +1066,21 @@ internal fun MediaLightbox(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!item.isVideo) {
-                    ViewerKey(TetherIcons.ZoomOut, "Zoom out", enabled = scale > MIN_SCALE) { zoomBy(1 / 1.4f) }
+                    ViewerKey(TetherIcons.ZoomOut, tr("Zoom out"), enabled = scale > MIN_SCALE) { zoomBy(1 / 1.4f) }
                     Text(
                         zoomLabel(scale),
                         style = TextStyle(fontFamily = type.mono, fontSize = 11.52.sp, textAlign = TextAlign.Center),
                         color = t.muted,
                         modifier = Modifier.widthIn(min = 51.2.dp).padding(horizontal = t.css.spaceXs),
                     )
-                    ViewerKey(TetherIcons.ZoomIn, "Zoom in", enabled = scale < MAX_SCALE) { zoomBy(1.4f) }
-                    ViewerKey(TetherIcons.RotateCcw, "Reset zoom", enabled = scale > MIN_SCALE) {
+                    ViewerKey(TetherIcons.ZoomIn, tr("Zoom in"), enabled = scale < MAX_SCALE) { zoomBy(1.4f) }
+                    ViewerKey(TetherIcons.RotateCcw, tr("Reset zoom"), enabled = scale > MIN_SCALE) {
                         scale = MIN_SCALE
                         offset = Offset.Zero
                     }
                     Spacer(Modifier.size(t.css.spaceMd - t.css.spaceXs))
                 }
-                ViewerKey(TetherIcons.X, "Close", enabled = true, onClick = onClose)
+                ViewerKey(TetherIcons.X, tr("Close"), enabled = true, onClick = onClose)
             }
             Box(
                 Modifier
@@ -1128,10 +1130,10 @@ internal fun MediaLightbox(
                     }
                 }
                 if (canPrev) {
-                    NavKey(TetherIcons.ChevronLeft, "Previous media", Modifier.align(Alignment.CenterStart)) { onIndexChange(index - 1) }
+                    NavKey(TetherIcons.ChevronLeft, tr("Previous media"), Modifier.align(Alignment.CenterStart)) { onIndexChange(index - 1) }
                 }
                 if (canNext) {
-                    NavKey(TetherIcons.ChevronRight, "Next media", Modifier.align(Alignment.CenterEnd)) { onIndexChange(index + 1) }
+                    NavKey(TetherIcons.ChevronRight, tr("Next media"), Modifier.align(Alignment.CenterEnd)) { onIndexChange(index + 1) }
                 }
             }
         }
@@ -1211,3 +1213,5 @@ fun SpawnedRunMedia(media: com.tether.app.protocol.tree.JsValue?, source: String
         ToolMediaRow(items, bare = true)
     }
 }
+
+internal fun morePicturesLabel(count: Int): String = trn(count, "+{n} more pictures", "+{n} more pictures", "n" to localeCount(count))

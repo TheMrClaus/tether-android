@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.helpers.ConversationStoryPoints
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsObj
 import java.time.ZoneId
 import kotlin.math.abs
@@ -55,14 +56,14 @@ internal object TimelineModel {
     const val READING_LINE = 0.4f
     const val JUMP_LINE = 0.28f
 
-    const val LABEL = "Conversation prompts"
-    const val ATTACHMENT_SENT = "Attachment sent"
-    const val REPLY_PENDING = "Agent reply pending…"
+    val LABEL: String get() = tr("Conversation prompts")
+    val ATTACHMENT_SENT: String get() = tr("Attachment sent")
+    val REPLY_PENDING: String get() = tr("Agent reply pending…")
 
     /** T13.2: a copy that is not live must not say a reply is on its way. */
-    const val REPLY_NOT_SAVED = "No reply in the saved copy"
+    val REPLY_NOT_SAVED: String get() = tr("No reply in the saved copy")
     const val NO_TIME = "—"
-    const val CURRENT = "Current step"
+    val CURRENT: String get() = tr("Current step")
 
     /** The story points of [tree] (T2.2's faithful port at the owner's limits), cleaned for display. */
     fun points(tree: JsObj?): List<TimelinePoint> =
@@ -157,7 +158,9 @@ internal object TimelineModel {
     /** conversation-timeline.tsx:375: the mark's accessible name. */
     fun markLabel(point: TimelinePoint, zone: ZoneId): String {
         val time = timeLabel(point.ts, zone)
-        return "Jump to your message${if (time.isNotEmpty()) " at $time" else ""}: ${point.prompt.ifEmpty { "attachment" }}"
+        val prompt = point.prompt.ifEmpty { tr("attachment") }
+        return if (time.isNotEmpty()) tr("Jump to your message at {time}: {prompt}", "time" to time, "prompt" to prompt)
+        else tr("Jump to your message: {prompt}", "prompt" to prompt)
     }
 
     /** The bubble's readout: when it was sent ("—" unknown), and "n / N". */

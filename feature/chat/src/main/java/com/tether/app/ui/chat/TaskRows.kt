@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.helpers.BackgroundWorkGlyph
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
@@ -197,8 +198,8 @@ internal fun TaskRow(model: TaskRowModel, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .testTag("task-row")
                 .focusRequester(focus)
-                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Show details") { opener?.onOpen?.invoke(key) }
-                .clearAndSetSemantics { contentDescription = description; stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = tr("Show details")) { opener?.onOpen?.invoke(key) }
+                .clearAndSetSemantics { contentDescription = description; stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") }
                 .heightIn(min = TaskRowFloor)
                 .cssSurface(
                     RoundedCornerShape(t.radiusSm),
@@ -280,7 +281,7 @@ internal fun TaskCopyKey(action: StepCopyAction, tagPrefix: String = "task-copy"
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val label = if (phase == CopyPhase.Failed) "Copy failed" else action.label
+    val label = if (phase == CopyPhase.Failed) tr("Copy failed") else action.label
     Row(
         Modifier
             .testTag("$tagPrefix-${action.noun}")
@@ -288,7 +289,7 @@ internal fun TaskCopyKey(action: StepCopyAction, tagPrefix: String = "task-copy"
                 val ok = copier.copy(action.text)
                 phase = if (ok) CopyPhase.Copied else CopyPhase.Failed
                 press++
-                onResult(if (ok) action.done else "Copy failed")
+                onResult(if (ok) action.done else tr("Copy failed"))
             }
             .clearAndSetSemantics { contentDescription = label }
             .heightIn(min = TaskRowFloor)
@@ -324,7 +325,7 @@ internal fun TaskDetail(task: JsObj, state: JsObj) {
     Column(Modifier.fillMaxWidth().testTag("task-detail")) {
         TaskFactGrid(facts, model)
         if (summary.isNotEmpty()) {
-            TaskSection("Summary") {
+            TaskSection(tr("Summary")) {
                 Text(
                     proseText(summary),
                     style = TextStyle(fontFamily = type.ui, fontSize = 14.sp, fontWeight = FontWeight(500), lineHeight = 1.55.em),
@@ -335,11 +336,11 @@ internal fun TaskDetail(task: JsObj, state: JsObj) {
         }
         if (outputFile.isNotEmpty()) {
             Box(Modifier.padding(top = if (summary.isNotEmpty()) 16.dp else 0.dp))
-            TaskSection("Output file") { TaskPath(outputFile) }
+            TaskSection(tr("Output file")) { TaskPath(outputFile) }
         }
         if (summary.isEmpty() && outputFile.isEmpty()) {
             Text(
-                "No summary or output file was reported for this task.",
+                tr("No summary or output file was reported for this task."),
                 style = TextStyle(fontFamily = type.ui, fontSize = 13.sp, fontWeight = FontWeight(500), lineHeight = 1.4.em),
                 color = t.muted,
                 modifier = Modifier.testTag("task-empty"),
@@ -386,7 +387,7 @@ private fun TaskPath(path: String) {
         onTextLayout = { layout = it },
         modifier = Modifier
             .testTag("task-path")
-            .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Open file") { opener.open(path) }
+            .clickable(interaction, indication = null, role = Role.Button, onClickLabel = tr("Open file")) { opener.open(path) }
             .cssSurface(RoundedCornerShape(2.dp), if (pressed) t.tintMd else Color.Transparent)
             .drawBehind {
                 val l = layout ?: return@drawBehind

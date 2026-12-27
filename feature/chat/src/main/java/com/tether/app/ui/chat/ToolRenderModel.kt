@@ -1,6 +1,9 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsCodec
@@ -127,7 +130,7 @@ internal fun summarize(value: JsValue?, max: Int = 600): String {
 }
 
 /** `toLocaleString()` of a count (the web runs in the reader's locale). */
-internal fun localeCount(n: Int, locale: Locale = Locale.getDefault()): String = NumberFormat.getIntegerInstance(locale).format(n)
+internal fun localeCount(n: Int, locale: Locale = I18n.locale(Locale.getDefault())): String = NumberFormat.getIntegerInstance(locale).format(n)
 
 // --- Tool media (v94 media_ref, v112 attachments, legacy base64 image blocks) -----------------
 
@@ -308,7 +311,7 @@ internal fun capEdits(diffs: List<List<EditDiffRow>>, totals: List<Int> = diffs.
 }
 
 /** "+1,204 more lines" / "+1 more line". */
-internal fun moreLinesLabel(hidden: Int): String = "+${localeCount(hidden)} more line${if (hidden == 1) "" else "s"}"
+internal fun moreLinesLabel(hidden: Int): String = trn(hidden, "+{n} more line", "+{n} more lines", "n" to localeCount(hidden))
 
 /** What `ToolInput` (chat-tool-render.tsx:437-477) draws for a block's input. */
 @Immutable
@@ -327,14 +330,14 @@ internal fun toolInputModel(name: String?, input: JsValue?): ToolInputModel {
         if (name == "Write") {
             val content = asString(record["content"]) ?: ""
             val (rows, total) = addedLines(content, MAX_DIFF_ROWS)
-            return ToolInputModel.Edit(filePath, "new / overwrite", listOf(rows), listOf(total))
+            return ToolInputModel.Edit(filePath, tr("new / overwrite"), listOf(rows), listOf(total))
         }
         if (name == "Edit") {
             val oldStr = asString(record["old_string"])
             val newStr = asString(record["new_string"])
             if (oldStr != null && newStr != null && oldStr.length.toLong() + newStr.length <= EDIT_DIFF_MAX_CHARS) {
                 val (rows, total) = lineDiffBounded(oldStr, newStr, MAX_DIFF_ROWS)
-                return ToolInputModel.Edit(filePath, if (record["replace_all"].jsTruthy()) "all matches" else null, listOf(rows), listOf(total))
+                return ToolInputModel.Edit(filePath, if (record["replace_all"].jsTruthy()) tr("all matches") else null, listOf(rows), listOf(total))
             }
         }
         val edits = record["edits"]
@@ -346,7 +349,7 @@ internal fun toolInputModel(name: String?, input: JsValue?): ToolInputModel {
                 val diffs = valid.map { (o, n) -> lineDiffBounded(o!!, n!!, MAX_DIFF_ROWS) }
                 return ToolInputModel.Edit(
                     filePath,
-                    "${valid.size} edit${if (valid.size > 1) "s" else ""}",
+                    editsLabel(valid.size),
                     diffs.map { it.first },
                     diffs.map { it.second },
                 )
@@ -358,7 +361,7 @@ internal fun toolInputModel(name: String?, input: JsValue?): ToolInputModel {
 }
 
 /** The note a refused Edit / MultiEdit shows over its raw input. */
-internal const val TOO_LARGE_TO_DIFF = "Too large to diff"
+internal val TOO_LARGE_TO_DIFF: String get() = tr("Too large to diff")
 
 /** Whether a well-formed Edit / MultiEdit fell back to raw only because of [EDIT_DIFF_MAX_CHARS]. */
 private fun editTooLarge(name: String, record: JsObj): Boolean {
@@ -384,33 +387,35 @@ internal enum class ToolCategory {
 
     val noun: String
         get() = when (this) {
-            ShellCommand -> "shell command"
-            FileRead -> "file read"
-            FileEdit -> "file edit"
-            FileWrite -> "file write"
-            Search -> "search"
-            Agent -> "agent"
-            WebRequest -> "web request"
-            FileChange -> "file change"
-            McpToolCall -> "MCP tool call"
-            Collaboration -> "collaboration"
-            ToolCall -> "tool call"
+            ShellCommand -> tr("shell command")
+            FileRead -> tr("file read")
+            FileEdit -> tr("file edit")
+            FileWrite -> tr("file write")
+            Search -> tr("search")
+            Agent -> tr("agent")
+            WebRequest -> tr("web request")
+            FileChange -> tr("file change")
+            McpToolCall -> tr("MCP tool call")
+            Collaboration -> tr("collaboration")
+            ToolCall -> tr("tool call")
         }
 
     fun counted(n: Int): String = when (this) {
-        ShellCommand -> if (n == 1) "1 shell command" else "$n shell commands"
-        FileRead -> if (n == 1) "1 file read" else "$n file reads"
-        FileEdit -> if (n == 1) "1 file edit" else "$n file edits"
-        FileWrite -> if (n == 1) "1 file write" else "$n file writes"
-        Search -> if (n == 1) "1 search" else "$n searches"
-        Agent -> if (n == 1) "1 agent" else "$n agents"
-        WebRequest -> if (n == 1) "1 web request" else "$n web requests"
-        FileChange -> if (n == 1) "1 file change" else "$n file changes"
-        McpToolCall -> if (n == 1) "1 MCP tool call" else "$n MCP tool calls"
-        Collaboration -> if (n == 1) "1 collaboration" else "$n collaborations"
-        ToolCall -> if (n == 1) "1 tool call" else "$n tool calls"
+        ShellCommand -> trn(n, "{n} shell command", "{n} shell commands")
+        FileRead -> trn(n, "{n} file read", "{n} file reads")
+        FileEdit -> trn(n, "{n} file edit", "{n} file edits")
+        FileWrite -> trn(n, "{n} file write", "{n} file writes")
+        Search -> trn(n, "{n} search", "{n} searches")
+        Agent -> trn(n, "{n} agent", "{n} agents")
+        WebRequest -> trn(n, "{n} web request", "{n} web requests")
+        FileChange -> trn(n, "{n} file change", "{n} file changes")
+        McpToolCall -> trn(n, "{n} MCP tool call", "{n} MCP tool calls")
+        Collaboration -> trn(n, "{n} collaboration", "{n} collaborations")
+        ToolCall -> trn(n, "{n} tool call", "{n} tool calls")
     }
 }
+
+internal fun editsLabel(count: Int): String = trn(count, "{n} edit", "{n} edits")
 
 /** The kind of a tool name; null = not summarised. */
 internal fun toolKind(name: String?): ToolCategory? {
@@ -460,10 +465,10 @@ internal fun activitySummary(blocks: List<JsObj>): String {
         val cat = toolKind(block.toolName()) ?: continue
         counts[cat] = (counts[cat] ?: 0) + 1
     }
-    if (counts.isEmpty()) return "Ran tools"
+    if (counts.isEmpty()) return tr("Ran tools")
     val parts = counts.map { (cat, count) -> cat.counted(count) }
     val interrupted = blocks.count { it.isToolBlock() && it.isDone() && it.isInterrupted() }
-    return if (interrupted > 0) "${parts.joinToString(", ")} · $interrupted interrupted" else parts.joinToString(", ")
+    return if (interrupted > 0) tr("{parts} · {interrupted} interrupted", "parts" to parts.joinToString(", "), "interrupted" to interrupted) else parts.joinToString(", ")
 }
 
 /** `isGroupableBlock`: a tool call (not AskUserQuestion) whose output carries no media. */

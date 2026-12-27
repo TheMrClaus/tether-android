@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import com.tether.app.client.ControlResult
 import com.tether.app.client.NoticeResult
 import com.tether.app.client.SessionControl
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherLayoutClass
@@ -137,21 +139,21 @@ internal val LocalNoticeTrailingActionClearance = staticCompositionLocalOf { 0.d
  * ta-coik.23 r2: the client's NotLive now means only "drawn for another server"; the app's words for
  * that elsewhere (settings' NOT_SENT / NOT_SENT_OTHER).
  */
-internal const val OTHER_SERVER_NOT_SENT = "Nothing was sent: the app is now signed in to another server."
+internal val OTHER_SERVER_NOT_SENT: String get() = tr("Nothing was sent: the app is now signed in to another server.")
 
 /** The words for a dismissal that sent nothing (null: nothing to say — the notice is already gone, or the client said it). */
 internal fun noticeRefusalCopy(result: NoticeResult): String? = when (result) {
     NoticeResult.Sent, NoticeResult.AlreadySent, NoticeResult.NotShown, NoticeResult.NotConnected -> null
     NoticeResult.NotLive -> OTHER_SERVER_NOT_SENT
-    NoticeResult.Locked -> "This session can’t be changed from here."
+    NoticeResult.Locked -> tr("This session can’t be changed from here.")
 }
 
 /** The words for a limit choice that sent nothing. */
 internal fun rateLimitRefusalCopy(result: ControlResult): String? = when (result) {
     ControlResult.Sent, ControlResult.NotConnected -> null
     ControlResult.NotLive -> OTHER_SERVER_NOT_SENT
-    ControlResult.Locked -> "This session can’t be changed from here."
-    ControlResult.NotOffered -> "That limit prompt is no longer active — nothing was sent."
+    ControlResult.Locked -> tr("This session can’t be changed from here.")
+    ControlResult.NotOffered -> tr("That limit prompt is no longer active — nothing was sent.")
 }
 
 /**
@@ -165,7 +167,7 @@ internal fun rateLimitRefusalCopy(result: ControlResult): String? = when (result
  */
 internal fun limitClockTime(
     epochMs: Long,
-    locale: Locale = Locale.getDefault(),
+    locale: Locale = I18n.locale(Locale.getDefault()),
     zone: ZoneId = ZoneId.systemDefault(),
     nowMs: Long = System.currentTimeMillis(),
 ): String {
@@ -180,7 +182,7 @@ internal fun limitClockTime(
         else -> {
             val datePattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale)
             val monthFirst = datePattern.indexOf('M').let { m -> m >= 0 && m < datePattern.indexOf('d') }
-            if (monthFirst) "EEE, MMM d, " else "EEE, d MMM, "
+            if (monthFirst) tr("EEE, MMM d, ") else tr("EEE, d MMM, ")
         }
     }
     val formatter = DateTimeFormatter.ofPattern("$day$pattern z", locale)
@@ -263,9 +265,9 @@ fun ProviderNoticeRow(view: ProviderNoticeView, modifier: Modifier = Modifier) {
         else -> t.muted
     }
     val levelWord = when (view.level) {
-        "info" -> "Info"
-        "error" -> "Error"
-        else -> "Warning"
+        "info" -> tr("Info")
+        "error" -> tr("Error")
+        else -> tr("Warning")
     }
     NoticeBox(edge, modifier.testTag("provider-notice")) {
         Icon(
@@ -302,14 +304,14 @@ internal fun CompactionRow(view: CompactionView, modifier: Modifier = Modifier, 
             Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy((0.12f * TetherTypography.SP_PER_REM).dp),
         ) {
-            NoticeHeading("Context compacted")
+            NoticeHeading(tr("Context compacted"))
             Text(
                 compactionSentence(providerLabel),
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f), lineHeight = rem(0.78f) * 1.45f),
                 color = t.muted,
             )
         }
-        view.dismissKey?.let { NoticeDismissButton(it, "Dismiss context-compacted notice") }
+        view.dismissKey?.let { NoticeDismissButton(it, tr("Dismiss context-compacted notice")) }
     }
 }
 
@@ -390,7 +392,7 @@ internal fun SessionNoticeRow(view: SessionNoticeView, modifier: Modifier = Modi
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()) {
+internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = I18n.locale(Locale.getDefault())) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val actions = LocalNoticeActions.current
@@ -434,37 +436,37 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
                     shadows = emptyList(),
                 )
                 .padding(20.dp)
-                .semantics { paneTitle = "Limit hit" }
+                .semantics { paneTitle = tr("Limit hit") }
                 .testTag("rate-limit-card"),
             verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 Icon(TetherIcons.Clock, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(15.dp))
                 Text(
-                    "Limit hit",
+                    tr("Limit hit"),
                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.98f), fontWeight = FontWeight(700), letterSpacing = (-0.01).em),
                     color = t.white,
                     modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                 )
             }
             Text(
-                "Resets at $resetClock.",
+                tr("Resets at {resetClock}.", "resetClock" to resetClock),
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)),
                 color = t.ink,
                 modifier = Modifier.padding(vertical = (0.85f * TetherTypography.SP_PER_REM).dp),
             )
             Text(
                 buildAnnotatedString {
-                    append("Schedule auto-continue to ask the agent to resume actual work at ")
+                    append(tr("Schedule auto-continue to ask the agent to resume actual work at "))
                     withStyle(SpanStyle(color = t.ink)) { append(resumeClock) }
-                    append(" — two minutes after the reset.")
+                    append(tr(" — two minutes after the reset."))
                 },
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f), lineHeight = rem(0.8f) * 1.5f),
                 color = t.muted,
             )
             val status = when {
                 overlayBlocked && sent == null -> OVERLAY_COPY.replace("answer", "choose")
-                sent != null -> "Choice sent. Waiting for the server."
+                sent != null -> tr("Choice sent. Waiting for the server.")
                 else -> null
             }
             status?.let {
@@ -486,7 +488,7 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
                 TetherKey(
                     onClick = { choose("schedule") },
                     classes = KeyClasses.ButtonPrimary,
-                    label = "Schedule auto-continue · $resumeClock",
+                    label = tr("Schedule auto-continue · {resumeClock}", "resumeClock" to resumeClock),
                     icon = TetherIcons.Clock,
                     enabled = armed,
                     modifier = keyModifier.testTag("rate-limit-schedule"),
@@ -494,7 +496,7 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
                 TetherKey(
                     onClick = { choose("resume-now") },
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Resume now",
+                    label = tr("Resume now"),
                     icon = TetherIcons.Play,
                     enabled = armed,
                     modifier = keyModifier.testTag("rate-limit-resume-now"),
@@ -502,7 +504,7 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
                 TetherKey(
                     onClick = { choose("dismiss") },
                     classes = KeyClasses.ButtonSecondary,
-                    label = "Dismiss",
+                    label = tr("Dismiss"),
                     icon = TetherIcons.Ban,
                     enabled = armed,
                     modifier = keyModifier.testTag("rate-limit-dismiss"),
@@ -512,7 +514,7 @@ internal fun RateLimitCard(view: RateLimitPromptView, modifier: Modifier = Modif
                     TetherKey(
                         onClick = takeOver,
                         classes = KeyClasses.ButtonSecondary,
-                        label = "Take over in a new session",
+                        label = tr("Take over in a new session"),
                         icon = TetherIcons.ArrowRightLeft,
                         modifier = keyModifier.testTag("rate-limit-take-over"),
                     )
@@ -535,7 +537,7 @@ internal const val RATE_LIMIT_RETRY_MS = 4_000L
  * handed-off sessions included (the server answers a read-only one with an `error`, shown).
  */
 @Composable
-internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()) {
+internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = I18n.locale(Locale.getDefault())) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val actions = LocalNoticeActions.current
@@ -544,7 +546,7 @@ internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = 
     // ta-coik.13: the first tap cancels, as on the web (chat-view.tsx 90fbb9f :3707-3714, no arm
     // delay); a press across a change of prompt is dropped ([StaleTapGuard]); no overlay taps.
     // ta-coik.22: no "Cancelling…" latch, as on the web (chat-view.tsx 90fbb9f :3707-3714): each tap sends.
-    val label = "Cancel scheduled resume"
+    val label = tr("Cancel scheduled resume")
     val tap = {
         val result = actions.onRateLimit(SessionControl.RateLimitResume(view.resetsAt, "dismiss"))
         if (result != ControlResult.Sent) rateLimitRefusalCopy(result)?.let(actions.onRefused)
@@ -556,7 +558,7 @@ internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = 
     ) {
         Icon(TetherIcons.Clock, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp).alpha(0.8f))
         Text(
-            "Automatic resume scheduled for ${limitClockTime(view.resumeAt, locale, zone)}.",
+            tr("Automatic resume scheduled for {limitClockTime}.", "limitClockTime" to limitClockTime(view.resumeAt, locale, zone)),
             style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.72f)),
             color = t.muted,
             modifier = Modifier.alpha(0.8f).weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
@@ -582,4 +584,4 @@ internal fun ScheduledResumeRow(view: RateLimitPromptView, modifier: Modifier = 
 }
 
 /** codex-rich-renderers.tsx:398: the compaction row's sentence names the session's engine (`noticeProviderLabel(session.provider)`). */
-internal fun compactionSentence(providerLabel: String): String = "$providerLabel condensed earlier context to continue this turn."
+internal fun compactionSentence(providerLabel: String): String = tr("{providerLabel} condensed earlier context to continue this turn.", "providerLabel" to providerLabel)

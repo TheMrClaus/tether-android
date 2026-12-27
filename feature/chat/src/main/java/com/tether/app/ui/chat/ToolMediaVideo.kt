@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.Spinner
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
@@ -151,11 +152,11 @@ internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
                     .then(
                         if (state is ClipState.Idle && view != null) {
                             Modifier
-                                .clickable(role = Role.Button, onClickLabel = "Play video") { view.play() }
-                                .semantics { contentDescription = "Play video" }
+                                .clickable(role = Role.Button, onClickLabel = tr("Play video")) { view.play() }
+                                .semantics { contentDescription = tr("Play video") }
                         } else if (state is ClipState.Error && view != null) {
                             // A failed clip is played again, as the web's <video> can be (ta-coik.68): a fresh download.
-                            Modifier.clickable(role = Role.Button, onClickLabel = "Play video again") { view.play() }
+                            Modifier.clickable(role = Role.Button, onClickLabel = tr("Play video again")) { view.play() }
                         } else {
                             Modifier
                         },
@@ -174,7 +175,7 @@ internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
                     ClipState.Idle -> Box(Modifier.size(44.dp).background(opaqueScrim, CircleShape), contentAlignment = Alignment.Center) {
                         Icon(TetherIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                    ClipState.Loading -> Box(Modifier.semantics { contentDescription = "Loading video" }) { Spinner(22.dp, t.faint) }
+                    ClipState.Loading -> Box(Modifier.semantics { contentDescription = tr("Loading video") }) { Spinner(22.dp, t.faint) }
                     is ClipState.Ready -> if (player?.buffering == true) Spinner(22.dp, t.faint)
                     is ClipState.Error -> VideoUnavailable(state.kind, Modifier, plain = true)
                 }
@@ -185,7 +186,7 @@ internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
                     .align(Alignment.TopEnd)
                     .size(44.dp)
                     .clickable(role = Role.Button, onClick = onOpen)
-                    .semantics { contentDescription = "View video full size" }
+                    .semantics { contentDescription = tr("View video full size") }
                     .testTag("tool-media-expand"),
                 contentAlignment = Alignment.TopEnd,
             ) {
@@ -235,7 +236,7 @@ internal fun ViewerVideo(item: ToolMediaItem) {
         val state = view.state
         if (state is ClipState.Error) {
             // Tapping it plays the clip again with a fresh download (the web's failed <video> can be played again).
-            VideoUnavailable(state.kind, Modifier.clickable(role = Role.Button, onClickLabel = "Play video again") { view.play() }, plain = false)
+            VideoUnavailable(state.kind, Modifier.clickable(role = Role.Button, onClickLabel = tr("Play video again")) { view.play() }, plain = false)
             return@BoxWithConstraints
         }
         val ready = state as? ClipState.Ready
@@ -289,6 +290,6 @@ internal fun ViewerVideo(item: ToolMediaItem) {
                     .testTag("viewer-video-loading"),
             )
         }
-        if (ready == null) SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp, contentDescription = "Loading video")
+        if (ready == null) SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp, contentDescription = tr("Loading video"))
     }
 }

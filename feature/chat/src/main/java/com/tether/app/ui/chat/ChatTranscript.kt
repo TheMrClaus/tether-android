@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.CompositionLocalProvider
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.text.CopyNoticeHost
 import com.tether.app.ui.text.CopyNotices
 import com.tether.app.ui.text.LocalCopyNotices
@@ -653,7 +654,7 @@ private fun ChatTranscriptBody(
                 classes = KeyClasses.ChatJump,
                 icon = TetherIcons.ArrowDown,
                 iconSize = 18.dp,
-                contentDescription = "Jump to latest",
+                contentDescription = tr("Jump to latest"),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = t.css.spaceLg, bottom = t.css.spaceLg),
             )
         }

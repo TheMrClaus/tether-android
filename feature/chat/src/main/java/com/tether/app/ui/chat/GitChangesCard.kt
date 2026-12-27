@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.widthMaxContent
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
@@ -100,40 +102,42 @@ fun worktreeDiffSummary(diff: JsonObject?): WorktreeDiffSummaryView? {
 }
 
 /** `COMMITTED_WORD`: a name-status letter as a word. */
-private val COMMITTED_WORD = mapOf(
-    "A" to "Added",
-    "M" to "Modified",
-    "D" to "Deleted",
-    "R" to "Renamed",
-    "C" to "Copied",
-    "T" to "Type changed",
-    "U" to "Unmerged",
-)
+private val COMMITTED_WORD by perLanguage {
+    mapOf(
+        "A" to tr("Added"),
+        "M" to tr("Modified"),
+        "D" to tr("Deleted"),
+        "R" to tr("Renamed"),
+        "C" to tr("Copied"),
+        "T" to tr("Type changed"),
+        "U" to tr("Unmerged"),
+    )
+}
 
 /** `committedWord`: the first letter's word, else the status verbatim. */
 internal fun committedWord(status: String): String = COMMITTED_WORD[status.take(1)] ?: status
 
 /** `uncommittedWord`: porcelain v1's two columns as "Staged modified · Unstaged deleted"; `??` = Untracked. */
 internal fun uncommittedWord(status: String): String {
-    if (status == "??") return "Untracked"
+    if (status == "??") return tr("Untracked")
     val padded = status.padEnd(2, ' ')
     val index = padded.substring(0, 1)
     val tree = padded.substring(1, 2)
     val parts = ArrayList<String>()
-    if (index.isNotBlankJs()) parts.add("Staged ${COMMITTED_WORD[index]?.lowercase(Locale.ROOT) ?: index}")
-    if (tree.isNotBlankJs()) parts.add("Unstaged ${COMMITTED_WORD[tree]?.lowercase(Locale.ROOT) ?: tree}")
-    return parts.joinToString(" · ").ifEmpty { "Changed" }
+    if (index.isNotBlankJs()) parts.add(tr("Staged {change}", "change" to (COMMITTED_WORD[index]?.lowercase(Locale.ROOT) ?: index)))
+    if (tree.isNotBlankJs()) parts.add(tr("Unstaged {change}", "change" to (COMMITTED_WORD[tree]?.lowercase(Locale.ROOT) ?: tree)))
+    return parts.joinToString(" · ").ifEmpty { tr("Changed") }
 }
 
 private fun String.isNotBlankJs(): Boolean = jsTrim(this).isNotEmpty()
 
 /** "3 ahead" / "vs base". */
 internal fun changesCount(diff: WorktreeDiffSummaryView): String =
-    if (diff.commitsAhead > 0) "${com.tether.app.protocol.tree.JsNumberFormat.toJsString(diff.commitsAhead)} ahead" else "vs base"
+    if (diff.commitsAhead > 0) tr("{commitsAhead} ahead", "commitsAhead" to com.tether.app.protocol.tree.JsNumberFormat.toJsString(diff.commitsAhead)) else tr("vs base")
 
 /** "No changes vs origin/main" / "Compared against origin/main". */
 internal fun changesBase(diff: WorktreeDiffSummaryView): String =
-    if (diff.nothing) "No changes vs ${diff.baseRef}" else "Compared against ${diff.baseRef}"
+    if (diff.nothing) tr("No changes vs {baseRef}", "baseRef" to diff.baseRef) else tr("Compared against {baseRef}", "baseRef" to diff.baseRef)
 
 /** The hunk line's kind (`hunkLineClass`): the glyph AND a tint, never colour alone. */
 internal fun hunkLineKind(line: String): String = when {
@@ -176,7 +180,7 @@ fun GitChangesCard(
                 .cssSurface(shape, background = t.mineralDeep, border = CssBorder(1.dp, t.line))
                 .padding(1.dp)
                 .clip(RoundedCornerShape(t.radiusMd - 1.dp))
-                .semantics { contentDescription = "Changes" }
+                .semantics { contentDescription = tr("Changes") }
                 .testTag("git-changes-card"),
         ) {
             Row(
@@ -185,7 +189,7 @@ fun GitChangesCard(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 HeadIcon(TetherIcons.FileDiff, t.muted)
-                Text("Changes", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.78f), fontWeight = FontWeight(650)), color = t.ink)
+                Text(tr("Changes"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.78f), fontWeight = FontWeight(650)), color = t.ink)
                 Spacer(Modifier.weight(1f))
                 val count = changesCount(diff)
                 Text(
@@ -202,14 +206,14 @@ fun GitChangesCard(
                 modifier = Modifier.padding(start = t.css.spaceMd, end = t.css.spaceMd, bottom = t.css.spaceSm),
             )
             if (diff.committed.isNotEmpty()) {
-                GroupLabel("Committed (${diff.committed.size})")
+                GroupLabel(tr("Committed ({size})", "size" to diff.committed.size))
                 diff.committed.take(GIT_MAX_FILES).forEach { entry ->
                     FileRow(entry.path, committedWord(entry.status), expanded == entry.path, fileDiffs?.get(entry.path), toggle)
                 }
                 if (diff.committed.size > GIT_MAX_FILES) MoreFiles(diff.committed.size - GIT_MAX_FILES)
             }
             if (diff.uncommitted.isNotEmpty()) {
-                GroupLabel("Working tree (${diff.uncommitted.size})")
+                GroupLabel(tr("Working tree ({size})", "size" to diff.uncommitted.size))
                 diff.uncommitted.take(GIT_MAX_FILES).forEach { entry ->
                     FileRow(entry.path, uncommittedWord(entry.status), expanded == entry.path, fileDiffs?.get(entry.path), toggle)
                 }
@@ -227,7 +231,7 @@ private fun MoreFiles(count: Int) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Text(
-        "+${localeCount(count)} more file${if (count == 1) "" else "s"}",
+        moreFilesLabel(count),
         style = type.body.copy(fontSize = rem(0.72f)),
         color = t.muted,
         modifier = Modifier.fillMaxWidth().topRule(t.line).padding(top = 1.dp).padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -271,7 +275,7 @@ private fun FileRow(fullPath: String, word: String, open: Boolean, fileDiff: Ser
                 .clickable(role = Role.Button) { onToggle(fullPath) }
                 .semantics(mergeDescendants = true) {
                     contentDescription = "$word $path"
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs)
@@ -297,14 +301,14 @@ private fun FileRow(fullPath: String, word: String, open: Boolean, fileDiff: Ser
         if (open) {
             Column(Modifier.fillMaxWidth().background(t.mineralDeep).topRule(t.line).padding(top = 1.dp)) {
                 when {
-                    fileDiff == null -> HunkNote("Loading diff…")
+                    fileDiff == null -> HunkNote(tr("Loading diff…"))
                     !fileDiff.error.isNullOrEmpty() -> HunkNote(fileDiff.error!!, server = true)
-                    fileDiff.binary -> HunkNote("Binary file — no text diff.")
+                    fileDiff.binary -> HunkNote(tr("Binary file — no text diff."))
                     fileDiff.hunks.isNotEmpty() -> {
                         HunkPre(fileDiff.hunks)
-                        if (fileDiff.truncated) HunkNote("Diff truncated at the size limit.")
+                        if (fileDiff.truncated) HunkNote(tr("Diff truncated at the size limit."))
                     }
-                    else -> HunkNote("No textual changes.")
+                    else -> HunkNote(tr("No textual changes."))
                 }
             }
         }
@@ -333,7 +337,7 @@ private fun HunkPre(hunks: String) {
             .heightIn(max = 352.dp)
             .verticalScroll(rememberScrollState())
             .horizontalScroll(rememberScrollState())
-            .semantics { contentDescription = "Diff hunks" }
+            .semantics { contentDescription = tr("Diff hunks") }
             .testTag("git-hunks"),
     ) {
         Column(Modifier.widthMaxContent().padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)) {

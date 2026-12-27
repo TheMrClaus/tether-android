@@ -2,6 +2,9 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsCodec
@@ -265,7 +268,7 @@ private fun runTitle(input: JsValue?, agentType: String?, label: String): String
     if (!agentType.isNullOrEmpty()) return agentType
     val fromPrompt = record?.let { promptTitle(it["prompt"]) }
     if (fromPrompt != null) return fromPrompt
-    return "Sub-agent $label"
+    return tr("Sub-agent {label}", "label" to label)
 }
 
 /** An agy `invoke_subagent` launch's own capitalised fields (the web's `agyLaunchFields`). */
@@ -286,7 +289,7 @@ private fun agyRunTitle(input: JsObj?, agentType: String?, label: String): Strin
     val role = input?.let { str(it["Role"])?.let(::jsTrim) }.orEmpty()
     if (role.isNotEmpty()) return role
     if (!agentType.isNullOrEmpty()) return agentType
-    return input?.let { promptTitle(it["Prompt"]) } ?: "Sub-agent $label"
+    return input?.let { promptTitle(it["Prompt"]) } ?: tr("Sub-agent {label}", "label" to label)
 }
 
 private fun runOutput(provider: String?, output: JsValue?): JsValue? =
@@ -310,7 +313,7 @@ private fun delegateResultOutput(output: JsValue?): JsValue? {
         val reason = str(record["cancelReason"])
         parts.add("[outcome: $outcome${if (reason != null) " ($reason)" else ""}]")
     }
-    if (files.isNotEmpty()) parts.add("Files touched: ${files.joinToString(", ")}")
+    if (files.isNotEmpty()) parts.add(tr("Files touched: {files}", "files" to files.joinToString(", ")))
     return JsStr(parts.joinToString("\n"))
 }
 
@@ -415,7 +418,7 @@ private fun spawnedRunEntry(run: JsObj, turnId: String, index: Int): SubagentRun
         toolId = str(run["toolId"]) ?: runId,
         turnId = turnId,
         index = index,
-        title = str(run["title"]) ?: promptTitle(run["prompt"]) ?: "Spawned ${provider ?: "agent"} $index",
+        title = str(run["title"]) ?: promptTitle(run["prompt"]) ?: spawnedTitle(provider, index),
         agentType = null,
         prompt = str(run["prompt"]),
         requestedModel = str(run["model"]),
@@ -609,7 +612,7 @@ private fun threadRun(row: LifecycleRow, turnId: String, index: Int, parent: Sub
         toolId = row.threadId,
         turnId = turnId,
         index = index,
-        title = agentPathName(row.path) ?: "Sub-agent $label",
+        title = agentPathName(row.path) ?: tr("Sub-agent {label}", "label" to label),
         agentType = null,
         prompt = null,
         requestedModel = null,
@@ -668,8 +671,8 @@ internal fun subagentRunEntries(run: SubagentRun?, showThinking: Boolean): List<
 
 // --- Labels (subagent-runs.tsx) --------------------------------------------------------------
 
-val STATUS_TEXT = mapOf(RUN_RUNNING to "running", RUN_STOPPED to "stopped", RUN_ERROR to "error", RUN_DONE to "done")
-internal const val UNCONFIRMED_STATUS_TEXT = "running (unconfirmed)"
+val STATUS_TEXT by perLanguage { mapOf(RUN_RUNNING to tr("running"), RUN_STOPPED to tr("stopped"), RUN_ERROR to tr("error"), RUN_DONE to tr("done")) }
+internal val UNCONFIRMED_STATUS_TEXT: String get() = tr("running (unconfirmed)")
 
 /** `statusLabel`: an unconfirmed running run says so in words (never by colour or icon alone). */
 fun statusLabel(run: SubagentRun): String =
@@ -682,18 +685,19 @@ fun runStatusText(run: SubagentRun): String =
 /** `harnessLabel`: how a tab / roster row names the harness that produced the run. */
 internal fun harnessLabel(run: SubagentRun): String? {
     val provider = run.provider?.takeIf { it.isNotEmpty() } ?: return null
-    if (run.source == RunSource.DELEGATE) return "$provider delegate"
-    run.spawned?.let { return if (it.origin == "discovered") "$provider run (linked by marker)" else "$provider spawned" }
-    return "$provider sub-agent"
+    if (run.source == RunSource.DELEGATE) return tr("{provider} delegate", "provider" to provider)
+    run.spawned?.let { return if (it.origin == "discovered") tr("{provider} run (linked by marker)", "provider" to provider) else tr("{provider} spawned", "provider" to provider) }
+    return tr("{provider} sub-agent", "provider" to provider)
 }
 
 /** `usageGapReason`: why a run has no token reading. */
 fun usageGapReason(run: SubagentRun): String = when {
-    run.spawned != null -> "A spawned ${run.provider?.takeIf { it.isNotEmpty() } ?: "CLI"} child records its token usage in its own native session"
+    run.spawned != null -> tr("A spawned {provider} child records its token usage in its own native session", "provider" to (run.provider?.takeIf { it.isNotEmpty() } ?: "CLI"))
     run.source == RunSource.THREAD ->
-        "${run.provider?.takeIf { it.isNotEmpty() } ?: "The harness"} reports this sub-agent's token usage on its own thread, which is not streamed to this session"
-    run.depth > 1 -> "A nested sub-agent's token usage is not reported separately from the run that spawned it"
-    else -> "Sub-agent token counts are not captured for resumed sessions"
+        run.provider?.takeIf { it.isNotEmpty() }?.let { tr("{provider} reports this sub-agent's token usage on its own thread, which is not streamed to this session", "provider" to it) }
+            ?: tr("The harness reports this sub-agent's token usage on its own thread, which is not streamed to this session")
+    run.depth > 1 -> tr("A nested sub-agent's token usage is not reported separately from the run that spawned it")
+    else -> tr("Sub-agent token counts are not captured for resumed sessions")
 }
 
 /** `runTabTitle`: the tab's full description (the web's `title`; here its accessibility label). */
@@ -704,7 +708,7 @@ internal fun runTabTitle(run: SubagentRun, runsById: Map<String, SubagentRun>): 
         run.agentType,
         harnessLabel(run),
         run.delegateMode,
-        parent?.let { "spawned by ${it.title}" },
+        parent?.let { tr("spawned by {title}", "title" to it.title) },
         runStatusText(run),
     ).filter { it.isNotEmpty() }.joinToString(" · ")
 }
@@ -716,15 +720,18 @@ internal fun runTabMeta(run: SubagentRun): String = when {
     else -> stepsLabel(run.steps)
 }
 
-internal fun stepsLabel(steps: Int): String = "$steps step${if (steps == 1) "" else "s"}"
+internal fun stepsLabel(steps: Int): String = trn(steps, "{n} step", "{n} steps")
 
 /** The roster head's summary: "2 running · 1 stopped · 1 failed · 12K tok" (only the parts that apply; subagent-runs.tsx:303-309). */
 internal fun rosterSummaryText(summary: SubagentRosterSummary, compact: (Double) -> String): String = buildString {
-    if (summary.running > 0) append("${summary.running} running")
+    if (summary.running > 0) append(trn(summary.running, "{n} running", "{n} running"))
     if (summary.running > 0 && (summary.stopped > 0 || summary.errored > 0 || summary.tokens != null)) append(" · ")
-    if (summary.stopped > 0) append("${summary.stopped} stopped")
+    if (summary.stopped > 0) append(trn(summary.stopped, "{n} stopped", "{n} stopped"))
     if (summary.stopped > 0 && (summary.errored > 0 || summary.tokens != null)) append(" · ")
-    if (summary.errored > 0) append("${summary.errored} failed")
+    if (summary.errored > 0) append(trn(summary.errored, "{n} failed", "{n} failed"))
     if (summary.errored > 0 && summary.tokens != null) append(" · ")
     summary.tokens?.let { append("${compact(it)} tok") }
 }
+
+internal fun spawnedTitle(provider: String?, index: Int): String =
+    if (provider == null) tr("Spawned agent {index}", "index" to index) else tr("Spawned {provider} {index}", "provider" to provider, "index" to index)

@@ -1,6 +1,8 @@
 package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -73,13 +75,13 @@ internal fun selectProgress(state: JsObj?): ProgressView? {
 
 /** The collapsed bar's line: the current item, else "All tasks complete" / "N tasks". */
 internal fun progressSummary(progress: ProgressView): String =
-    progress.activeLabel ?: if (progress.completed >= progress.total) "All tasks complete" else "${progress.total} task${if (progress.total == 1) "" else "s"}"
+    progress.activeLabel ?: if (progress.completed >= progress.total) tr("All tasks complete") else tasksLabel(progress.total)
 
 /** `STATUS_WORD`: the item state in words. */
 internal fun progressStatusWord(status: String): String = when (status) {
-    ProgressStatus.PENDING -> "to do"
-    ProgressStatus.IN_PROGRESS -> "in progress"
-    ProgressStatus.COMPLETED -> "done"
+    ProgressStatus.PENDING -> tr("to do")
+    ProgressStatus.IN_PROGRESS -> tr("in progress")
+    ProgressStatus.COMPLETED -> tr("done")
     else -> status
 }
 
@@ -136,11 +138,11 @@ internal fun finishedBackgroundCommands(state: JsObj?): List<BackgroundCommandVi
 
 /** `backgroundCommandStatusLabel`: the outcome always in words. */
 internal fun backgroundCommandStatusLabel(command: BackgroundCommandView): String = when (command.status) {
-    "running" -> "running"
-    "finished" -> "exit ${command.exitCode ?: 0}"
-    "stopped" -> "stopped"
-    "error" -> if (!command.signal.isNullOrEmpty()) "signal ${command.signal}" else "exit ${command.exitCode ?: 1}"
-    "interrupted" -> "interrupted"
+    "running" -> tr("running")
+    "finished" -> tr("exit {code}", "code" to (command.exitCode ?: 0))
+    "stopped" -> tr("stopped")
+    "error" -> if (!command.signal.isNullOrEmpty()) tr("signal {signal}", "signal" to command.signal) else tr("exit {code}", "code" to (command.exitCode ?: 1))
+    "interrupted" -> tr("interrupted")
     else -> command.status
 }
 
@@ -188,3 +190,5 @@ internal fun outputTail(segments: List<OutputSegment>, max: Int = COMMAND_SHEET_
     }
     return OutputTail(kept.toList(), dropped)
 }
+
+internal fun tasksLabel(count: Int): String = trn(count, "{n} task", "{n} tasks")

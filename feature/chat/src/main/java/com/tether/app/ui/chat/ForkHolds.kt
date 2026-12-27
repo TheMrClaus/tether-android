@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,8 +53,8 @@ const val FORK_FAILED_HOLD_TAG = "fork-failed-hold"
 const val FORK_AGAIN_TAG = "fork-again"
 
 /** chat-view.tsx :5361-5368: the hold while this device's fork of THIS session is being made. */
-const val FORKING_LEAD = "Forking…"
-const val FORKING_BODY = "The new session opens when it is ready."
+val FORKING_LEAD: String get() = tr("Forking…")
+val FORKING_BODY: String get() = tr("The new session opens when it is ready.")
 
 /** The `.chat-hold` frame (globals.css :7437-7443): a bordered raised row above the well. */
 @Composable
@@ -134,7 +135,7 @@ fun ForkFailedHold(reason: String?, onForkAgain: (() -> Unit)?, forkAgainFocus: 
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "Fork again",
+                    tr("Fork again"),
                     color = t.accentInk,
                     style = TextStyle(fontFamily = type.body.fontFamily, fontWeight = FontWeight.SemiBold, fontSize = (0.8125f * TetherTypography.SP_PER_REM).sp),
                 )

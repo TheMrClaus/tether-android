@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.ReplyChip
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.components.CssBorder
@@ -80,13 +82,13 @@ const val SIDE_CHAT_KEEP_TAG = "side-chat-keep"
 const val SIDE_CHAT_CLOSE_TAG = "side-chat-close"
 const val SIDE_CHAT_RETRY_TAG = "side-chat-retry"
 const val SIDE_CHAT_PREFIX_TAG = "side-chat-prefix"
-const val SIDE_CHAT_STARTING = "Starting side chat…"
-const val SIDE_CHAT_NOTE = "Temporary fork of this session · Close archives it"
-const val SIDE_CHAT_CLOSE_DESCRIPTION = "Close side chat"
-const val SIDE_CHAT_EMPTY_TITLE = "Ask about the selection"
-const val SIDE_CHAT_EMPTY_HINT = "Your main chat stays as it is."
-const val SIDE_CHAT_PLACEHOLDER_FIRST = "Ask about the selection…"
-const val SIDE_CHAT_PLACEHOLDER_NEXT = "Message the side chat…"
+val SIDE_CHAT_STARTING: String get() = tr("Starting side chat…")
+val SIDE_CHAT_NOTE: String get() = tr("Temporary fork of this session · Close archives it")
+val SIDE_CHAT_CLOSE_DESCRIPTION: String get() = tr("Close side chat")
+val SIDE_CHAT_EMPTY_TITLE: String get() = tr("Ask about the selection")
+val SIDE_CHAT_EMPTY_HINT: String get() = tr("Your main chat stays as it is.")
+val SIDE_CHAT_PLACEHOLDER_FIRST: String get() = tr("Ask about the selection…")
+val SIDE_CHAT_PLACEHOLDER_NEXT: String get() = tr("Message the side chat…")
 
 /** side-chat-panel.tsx :81: a handle drag past this closes the side chat; less springs back. */
 val SIDE_CHAT_DRAG_CLOSE = 48.dp
@@ -119,7 +121,11 @@ val LocalStageCovered = androidx.compose.runtime.compositionLocalOf { false }
 /** chat-view.tsx :4538-4554: "Conversation up to HH:MM · N turns" (N = the through-turn's place, from 1). */
 internal fun sidePrefixLabel(forkAt: Long?, turns: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
     val time = forkAt?.let { forkTimeLabel(it, zone).substringAfter(", ") }
-    return "Conversation up to " + (time ?: "") + (if (time != null) " · " else "") + "$turns turn" + if (turns == 1) "" else "s"
+    return if (time != null) {
+        trn(turns, "Conversation up to {time} · {n} turn", "Conversation up to {time} · {n} turns", "time" to time)
+    } else {
+        trn(turns, "Conversation up to {n} turn", "Conversation up to {n} turns")
+    }
 }
 
 /** The side chat's copied turns: those up to and including `throughTurnId` (hidden until the prefix line is opened). */
@@ -140,7 +146,7 @@ internal fun SideChatPrefix(label: String, open: Boolean, onToggle: () -> Unit, 
             .heightIn(min = 32.dp)
             .cssSurface(RoundedCornerShape(t.css.rMd), border = CssBorder(1.dp, t.line))
             .clickable(role = Role.Button, onClick = onToggle)
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
             .padding(horizontal = 10.dp)
             .testTag(SIDE_CHAT_PREFIX_TAG),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,7 +208,7 @@ fun SideChatSheet(
                 .offset { androidx.compose.ui.unit.IntOffset(0, drag.toInt().coerceAtLeast(0)) }
                 .cssSurface(RoundedCornerShape(topStart = t.radiusLg, topEnd = t.radiusLg), background = t.css.bgPanel, border = null)
                 .topBorder(t.lineStrong, t.radiusLg)
-                .semantics { paneTitle = "Side chat" }
+                .semantics { paneTitle = tr("Side chat") }
                 .testTag(SIDE_CHAT_SHEET_TAG),
         ) {
             Box(
@@ -232,8 +238,8 @@ fun SideChatSheet(
             ) {
                 Icon(TetherIcons.MessagesSquare, contentDescription = null, tint = t.white, modifier = Modifier.size(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Side chat", color = t.white, style = type.body.copy(fontSize = 16.sp, fontWeight = FontWeight(650)), modifier = Modifier.semantics { heading() })
-                    Text("from $sourceName", color = t.muted, style = type.body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("Side chat"), color = t.white, style = type.body.copy(fontSize = 16.sp, fontWeight = FontWeight(650)), modifier = Modifier.semantics { heading() })
+                    Text(tr("from {sourceName}", "sourceName" to sourceName), color = t.muted, style = type.body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val canKeep = body is SideChatBody.Open
                 Row(
@@ -248,7 +254,7 @@ fun SideChatSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(TetherIcons.BookmarkPlus, contentDescription = null, tint = t.white, modifier = Modifier.size(14.dp))
-                    Text("Keep as session", color = t.white, style = type.body.copy(fontSize = 13.sp, fontWeight = FontWeight(600)), maxLines = 1)
+                    Text(tr("Keep as session"), color = t.white, style = type.body.copy(fontSize = 13.sp, fontWeight = FontWeight(600)), maxLines = 1)
                 }
                 Box(
                     Modifier
@@ -292,7 +298,7 @@ fun SideChatSheet(
                                     .cssSurface(RoundedCornerShape(t.css.rMd), border = CssBorder(1.dp, t.lineStrong))
                                     .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.Center,
-                            ) { Text("Try again", color = t.white, style = type.body.copy(fontSize = 13.sp, fontWeight = FontWeight(600))) }
+                            ) { Text(tr("Try again"), color = t.white, style = type.body.copy(fontSize = 13.sp, fontWeight = FontWeight(600))) }
                         }
                     }
                     SideChatBody.Open -> content()
@@ -330,7 +336,7 @@ private fun Modifier.drawBottomLine(color: androidx.compose.ui.graphics.Color): 
 val LocalMainComposerFocusSeq = staticCompositionLocalOf { 0 }
 
 /** The words Keep announces (dashboard.tsx:1081, polite), and the tag of the 1dp node that carries them. */
-const val SIDE_CHAT_KEPT_ANNOUNCEMENT = "Kept as a session"
+val SIDE_CHAT_KEPT_ANNOUNCEMENT: String get() = tr("Kept as a session")
 const val SIDE_CHAT_ANNOUNCE_TAG = "side-chat-announce"
 
 /** The side chat model's two counters turned into what the screen does (dashboard.tsx:1078-1094, 2883): see [MainSideChatSignals]. */
@@ -392,7 +398,7 @@ fun SideChatHost(
         side != null -> SideChatBody.Open
         else -> SideChatBody.Starting
     }
-    val name = activeSession.name?.takeIf { it.isNotBlank() } ?: "this session"
+    val name = activeSession.name?.takeIf { it.isNotBlank() } ?: tr("this session")
     val trees by vm.client.projectionTrees.collectAsStateWithLifecycle()
     val mainWork = rememberBackgroundWork(vm, activeSession, trees[activeSession.id])
     // dashboard.tsx key={sideChat.sourceId}: another source is another panel.

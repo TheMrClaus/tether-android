@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import com.tether.app.protocol.fold.jsTrim
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.Vocab
@@ -196,9 +197,9 @@ internal data class FindCount(val primary: String, val turn: String)
 
 internal fun findCount(needle: String, results: FindResults, index: Int): FindCount {
     if (needle.length < FIND_MIN_NEEDLE) return FindCount("", "")
-    if (results.hits.isEmpty()) return FindCount("No matches", "")
+    if (results.hits.isEmpty()) return FindCount(tr("No matches"), "")
     val active = activeHitIndex(results, index)
-    return FindCount("${active + 1} of ${results.hits.size}", " · turn ${activeTurnOrdinal(results, active)} of ${results.turnCount}")
+    return FindCount(tr("{active} of {size}", "active" to (active + 1), "size" to results.hits.size), tr(" · turn {turn} of {turnCount}", "turn" to activeTurnOrdinal(results, active), "turnCount" to results.turnCount))
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.tr
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
@@ -50,7 +51,7 @@ internal fun imageBasename(target: String): String {
     } else {
         target.replace(Regex("[?#].*\\z", RegexOption.DOT_MATCHES_ALL), "")
     }
-    return path.split('/').lastOrNull { it.isNotEmpty() } ?: "image"
+    return path.split('/').lastOrNull { it.isNotEmpty() } ?: tr("image")
 }
 
 /** The absolute path a served `/api/files?path=<encoded>` URL names (null: not one, or a bad escape). */
