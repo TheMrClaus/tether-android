@@ -63,4 +63,13 @@ class SettingsSentencesTest {
             NodesCopy.CAPTION.replace("{command}", NodesCopy.CAPTION_CODE),
         )
     }
+
+    @Test fun serverUpdateRow() {
+        assertEquals("Updating", ServerUpdateRowCopy.updating(null))
+        assertEquals("Updating to v0.2.7", ServerUpdateRowCopy.updating("v0.2.7"))
+        assertEquals(
+            listOf("Took 0:00.", "Took 0:01.", "Took 0:02.", "Took 25:00."),
+            counts.map { ServerUpdateRowCopy.took(it.toLong()) },
+        )
+    }
 }

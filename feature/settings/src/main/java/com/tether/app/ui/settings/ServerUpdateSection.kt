@@ -109,6 +109,13 @@ internal fun ServerUpdateSection(narrow: Boolean) {
 /** How long a reveal stays pending for the tab's content to settle. */
 private const val REVEAL_MS = 2_500L
 
+/** The Settings row's own sentences for a run. */
+internal object ServerUpdateRowCopy {
+    fun updating(version: String?): String = if (version != null) tr("Updating to {version}", "version" to version) else tr("Updating")
+
+    fun took(seconds: Long): String = tr("Took {time}.", "time" to "${seconds / 60}:${"%02d".format(seconds % 60)}")
+}
+
 /** The rows for [state]: the goldens and behaviour tests draw this directly. */
 @Composable
 internal fun ServerUpdateRows(
@@ -199,7 +206,7 @@ internal fun ServerUpdateRows(
                     text = { m ->
                         Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SettingsRowText(
-                                "Updating${view.version?.let { " to $it" }.orEmpty()}",
+                                ServerUpdateRowCopy.updating(view.version),
                                 AnnotatedString(tr("{head} · Step {step} of {count}", "head" to head, "step" to view.index + 1, "count" to view.count)),
                                 Modifier.testTag(ServerUpdateTags.Status).semantics { liveRegion = LiveRegionMode.Polite },
                             )
@@ -215,7 +222,7 @@ internal fun ServerUpdateRows(
             }
             is UpdateView.Done -> statusRow(
                 ServerUpdateCopy.updated(view.version),
-                ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version) + (view.tookSec?.let { " Took ${it / 60}:${"%02d".format(it % 60)}." } ?: ""),
+                ServerUpdateCopy.nowOn(doc.currentVersion ?: view.version) + (view.tookSec?.let { " " + ServerUpdateRowCopy.took(it) } ?: ""),
                 TetherIcons.Check to LocalTetherTokens.current.running,
             ) { m ->
                 TetherKey(onClick = onFinish, classes = KeyClasses.ButtonPrimary, label = ServerUpdateCopy.DONE_KEY, modifier = m.testTag(ServerUpdateTags.Dismiss))
