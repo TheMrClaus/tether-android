@@ -380,10 +380,14 @@ object ClaudeAccountsPresentation {
             "disabled" -> return tr("Sync is off.")
             "not-enough-accounts" -> return tr("Needs at least 2 accounts.")
             "no-primary" -> return tr("Choose a primary account below.")
-            "error" -> return "Last sync failed: ${result.error?.let(LabelText::error)?.takeIf { it.isNotEmpty() } ?: "unknown error"}"
+            "error" -> return tr("Last sync failed: {error}", "error" to (result.error?.let(LabelText::error)?.takeIf { it.isNotEmpty() } ?: tr("unknown error")))
         }
         val whenText = result.ranAt?.let(timeOf).orEmpty()
-        return "Last synced ${if (whenText.isNotEmpty()) "at $whenText — " else ""}${result.changed} updated, ${result.upToDate} already current."
+        return if (whenText.isNotEmpty()) {
+            tr("Last synced at {when} — {changed} updated, {upToDate} already current.", "when" to whenText, "changed" to result.changed, "upToDate" to result.upToDate)
+        } else {
+            tr("Last synced {changed} updated, {upToDate} already current.", "changed" to result.changed, "upToDate" to result.upToDate)
+        }
     }
 }
 

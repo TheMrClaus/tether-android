@@ -1,6 +1,7 @@
 package com.tether.app.ui.settings
 
 import androidx.compose.ui.text.SpanStyle
+import com.tether.app.client.ClaudeSyncResult
 import com.tether.app.client.GitHubConnectionStatus
 import com.tether.app.client.SignInActivityEvent
 import org.junit.Assert.assertEquals
@@ -21,6 +22,17 @@ class AccountsSentencesTest {
     @Test fun gitHubStatusLine() {
         val status = GitHubConnectionStatus(ghInstalled = true, authenticated = true, account = "octo", ghVersion = "2.0", scopes = listOf("repo", "gist"), managedToken = true)
         assertEquals("Connected as @octo · managed token · gh 2.0 · repo, gist", GitHubCopy.statusLine(status))
+    }
+
+    @Test fun syncSummary() {
+        fun of(ranAt: Long?, status: String, n: Int, error: String? = null) =
+            ClaudeAccountsPresentation.summary(ClaudeSyncResult(ranAt, status, n, n, error)) { "10:13:20" }
+        for (n in counts) {
+            assertEquals("Last synced at 10:13:20 — $n updated, $n already current.", of(5L, "ok", n))
+            assertEquals("Last synced $n updated, $n already current.", of(null, "ok", n))
+        }
+        assertEquals("Last sync failed: EACCES", of(5L, "error", 0, "EACCES"))
+        assertEquals("Last sync failed: unknown error", of(5L, "error", 0))
     }
 
     @Test fun gitHubTokenCaption() {
