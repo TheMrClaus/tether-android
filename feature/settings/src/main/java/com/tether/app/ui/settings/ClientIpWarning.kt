@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.ClientIpCopy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -80,11 +81,11 @@ internal fun ClientIpWarning(mode: String?, modifier: Modifier = Modifier, open:
                     .testTag(ClientIpWarningTags.Fix)
                     .heightIn(min = 44.dp)
                     .clickable(role = Role.Button) { expanded = !expanded }
-                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+                    .semantics { stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    "See how to fix it",
+                    tr("See how to fix it"),
                     color = t.ink,
                     style = settingsText(type.ui, 13f, 630, lineHeight = 1.6f),
                     textDecoration = TextDecoration.Underline,

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.BrowseStatus
 import com.tether.app.client.WorkspaceSelectStatus
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.DirectoryListing
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
@@ -74,19 +75,19 @@ import kotlinx.coroutines.flow.first
 
 /** The picker's words, as folder-picker-dialog.tsx 90fbb9f writes them. */
 object FolderPickerCopy {
-    const val DEFAULT_TITLE = "Choose a folder"
-    const val CREATE_TOGGLE = "Create a new folder"
-    const val NEW_FOLDER_NAME = "New folder name"
-    const val CREATE = "Create"
-    const val CANCEL = "Cancel"
-    const val CLOSE = "Close"
-    const val PARENT = "Parent folder"
-    const val PARENT_DETAIL = "Go up one level"
-    const val EMPTY = "No folders are available here."
-    const val LOAD_ERROR = "Couldn’t load this folder — the secure link is reconnecting. It will load automatically."
-    const val OPEN_ERROR = "Couldn’t open this workspace yet — the secure link is reconnecting. It will open automatically."
-    const val USE = "Use this folder"
-    const val OPENING = "Opening…"
+    val DEFAULT_TITLE: String get() = tr("Choose a folder")
+    val CREATE_TOGGLE: String get() = tr("Create a new folder")
+    val NEW_FOLDER_NAME: String get() = tr("New folder name")
+    val CREATE: String get() = tr("Create")
+    val CANCEL: String get() = tr("Cancel")
+    val CLOSE: String get() = tr("Close")
+    val PARENT: String get() = tr("Parent folder")
+    val PARENT_DETAIL: String get() = tr("Go up one level")
+    val EMPTY: String get() = tr("No folders are available here.")
+    val LOAD_ERROR: String get() = tr("Couldn’t load this folder — the secure link is reconnecting. It will load automatically.")
+    val OPEN_ERROR: String get() = tr("Couldn’t open this workspace yet — the secure link is reconnecting. It will open automatically.")
+    val USE: String get() = tr("Use this folder")
+    val OPENING: String get() = tr("Opening…")
 
     /** :87 `maxLength={200}`. */
     const val NAME_MAX_LENGTH = 200

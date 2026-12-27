@@ -22,6 +22,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.ServerSetting
 import com.tether.app.client.ServerSettingsPatch
 import com.tether.app.client.ServerSettingsView
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.TetherSelect
 import com.tether.app.ui.components.TetherSelectOption
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -33,15 +34,15 @@ object ClientIpSourceTags {
 
 /** settings-dialog.tsx:2309-2312 and :128-190, :302-331: the copy words of the two rows. */
 internal object ClientIpRowCopy {
-    const val TITLE = "Client IP source"
-    const val MANAGED = "Managed by environment."
-    const val HEADER_TITLE = "Header name"
-    const val HEADER_DESCRIPTION = "The header your proxy adds with the visitor's address"
+    val TITLE: String get() = tr("Client IP source")
+    val MANAGED: String get() = tr("Managed by environment.")
+    val HEADER_TITLE: String get() = tr("Header name")
+    val HEADER_DESCRIPTION: String get() = tr("The header your proxy adds with the visitor's address")
     val HEADER_PLACEHOLDER: String get() = ClientIpCopy.HEADER_PLACEHOLDER
 
     /** `source === "auto" ? "Detected on each request. Now: …." : the instruction` (backtick parts are code). */
     fun description(source: String, view: ServerSettingsView): String =
-        if (source == "auto") "Detected on each request. Now: ${ClientIpCopy.signInLimitsFromStatus(view.clientIpStatus)}." else ClientIpCopy.instruction(source, settings = true)
+        if (source == "auto") tr("Detected on each request. Now: {signInLimitsFromStatus}.", "signInLimitsFromStatus" to ClientIpCopy.signInLimitsFromStatus(view.clientIpStatus)) else ClientIpCopy.instruction(source, settings = true)
 }
 
 /**

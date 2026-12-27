@@ -40,6 +40,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.push.PushRegistration
 import com.tether.app.push.PushRegistrationStatus
 import com.tether.app.push.PushScope
@@ -186,9 +187,9 @@ internal fun PushNotificationsRow(prefs: UiPrefs, narrow: Boolean) {
                 ) {
                     Text(
                         when (choice) {
-                            PushScope.All -> "All sessions"
-                            PushScope.Attached -> "Sessions opened on this phone"
-                            PushScope.Pinned -> "Pinned sessions"
+                            PushScope.All -> tr("All sessions")
+                            PushScope.Attached -> tr("Sessions opened on this phone")
+                            PushScope.Pinned -> tr("Pinned sessions")
                         },
                         color = if (chosen) t.white else t.ink,
                         fontFamily = Manrope,
