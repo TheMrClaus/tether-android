@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.components.TetherLayoutClass
@@ -43,7 +44,7 @@ import com.tether.app.ui.theme.LocalTetherTypography
 internal const val BG_LINE_TAG = "composer-bg-line"
 internal const val BG_CHIP_TAG = "composer-bg-chip"
 internal const val BG_LINE_MANAGE = "Manage"
-internal const val BG_LINE_DESCRIPTION = "Opens Telemetry, where each one has a Stop."
+internal val BG_LINE_DESCRIPTION: String get() = tr("Opens Telemetry, where each one has a Stop.")
 
 /**
  * Below 48rem = 768dp, the web's CSS gate (globals.css:11604-11607): the line there, [BackgroundWorkChip] from there up. The same width
