@@ -72,3 +72,40 @@ server.sent.status.needsAuthentication	Needs authentication
 server.sent.status.ready	Ready
 server.sent.status.limitReached	Limit reached
 server.sent.status.available	Available
+server.sent.approval.allowOnce	Allow once
+server.sent.approval.allowForSession	Allow for session
+server.sent.approval.alwaysAllow	Always allow
+server.sent.approval.deny	Deny
+server.sent.approval.cancel	Cancel
+server.sent.approval.reject	Reject
+server.sent.approval.allowCommandRule	Allow command rule
+server.sent.approval.allowHost	Allow host for session
+server.sent.approval.denyHost	Deny host for session
+server.sent.approval.grantForTurn	Grant for turn
+server.sent.approval.grantForSession	Grant for session
+server.sent.approval.runCommandOnce	Run this command once.
+server.sent.approval.allowCommands	Allow matching commands for this Codex session.
+server.sent.approval.denyCommand	Deny this command and continue.
+server.sent.approval.cancelCommand	Cancel this command request.
+server.sent.approval.commandRule	Apply the exact command rule proposed by Codex.
+server.sent.approval.networkRule	Apply the exact network rule proposed by Codex.
+server.sent.approval.fileOnce	Apply this file change once.
+server.sent.approval.allowFiles	Allow matching file changes for this Codex session.
+server.sent.approval.denyFile	Deny this file change and continue.
+server.sent.approval.cancelFile	Cancel this file-change request.
+server.sent.approval.toolOnce	Run this tool call once.
+server.sent.approval.toolSession	Allow this tool for the rest of this Codex session.
+server.sent.approval.toolAlways	Allow this tool from now on; Codex remembers it in its own config.
+server.sent.approval.denyTool	Deny this tool call and continue.
+server.sent.approval.cancelTool	Cancel this tool call.
+server.sent.approval.grantTurnDetail	Grant the selected requested permissions for this turn.
+server.sent.approval.grantSessionDetail	Grant the selected requested permissions for this session.
+server.sent.approval.grantNone	Grant no additional permissions.
+server.sent.approval.requestOnce	Run this request once.
+server.sent.approval.rejectRequest	Reject this request. OpenCode also rejects every other pending request in this session.
+server.sent.approval.remember	Remember this choice
+server.sent.approval.command	Command
+server.sent.approval.fileChange	File change
+server.sent.approval.networkAccess	Network access
+server.sent.approval.additionalPermissions	Additional permissions
+server.sent.approval.extensionPrompt	Extension prompt
