@@ -4,7 +4,7 @@ import com.tether.app.protocol.i18n.PtTable
 
 /** pt-BR entries for feature/sidebar. Keep each function at 400 entries or fewer (JVM method size). */
 internal fun PtTable.ptBrSidebar() {
-    text(", changed since you last looked", ", alterada desde a última vez que você viu")
+    text(", changed since you last looked", ", mudou desde a última vez que você olhou")
     text(", chat", ", conversa")
     text(", current workspace", ", espaço de trabalho atual")
     text(", handed off", ", transferida")
@@ -105,7 +105,7 @@ internal fun PtTable.ptBrSidebar() {
     text("{label} of {headName}", "{label} de {headName}")
     plural(" session idle for more than {days} days will be archived.", " sessions idle for more than {days} days will be archived.", " sessão ociosa há mais de {days} dias será arquivada.", " sessões ociosas há mais de {days} dias serão arquivadas.", ptZero = " sessões ociosas há mais de {days} dias serão arquivadas.")
     plural(", {n} active", ", {n} active", ", {n} ativa", ", {n} ativas", ptZero = ", {n} ativas")
-    plural(", {n} new turn since you left", ", {n} new turns since you left", ", {n} novo turno desde que você saiu", ", {n} novos turnos desde que você saiu", ptZero = ", {n} novos turnos desde que você saiu")
+    plural(", {n} new turn since you left", ", {n} new turns since you left", ", {n} turno novo desde sua última visita", ", {n} turnos novos desde sua última visita", ptZero = ", {n} turnos novos desde sua última visita")
     plural(", {n} waiting", ", {n} waiting", ", {n} aguardando", ", {n} aguardando", ptZero = ", {n} aguardando")
     plural(", {n} was active", ", {n} were active", ", {n} estava ativa", ", {n} estavam ativas", ptZero = ", {n} estavam ativas")
     plural(", {n} was waiting", ", {n} were waiting", ", {n} estava aguardando", ", {n} estavam aguardando", ptZero = ", {n} estavam aguardando")
