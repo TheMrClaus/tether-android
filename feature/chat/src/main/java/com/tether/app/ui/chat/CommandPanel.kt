@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -93,7 +94,7 @@ internal data class CommandOutputView(
     val status: String get() = when {
         running -> "running…"
         killed -> "stopped"
-        timedOut -> "timed out"
+        timedOut -> tr("timed out")
         signal != null -> "signal ${LabelText.label(signal).ifEmpty { LabelText.visibleValue(signal) }}"
         else -> "exit ${exitCode ?: 0}"
     }
@@ -229,7 +230,7 @@ internal fun CommandOutputPanel(view: CommandOutputView) {
                     .fillMaxWidth()
                     .drawBehind { drawRect(line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }
                     .padding(start = t.css.spaceSm + 1.dp, end = t.css.spaceSm, top = t.css.spaceXs, bottom = t.css.spaceXs)
-                    .semantics(mergeDescendants = true) { contentDescription = "Command $label, ${view.status}" },
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Command {label}, {status}", "label" to label, "status" to view.status) },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
             ) {
@@ -254,10 +255,10 @@ internal fun CommandOutputPanel(view: CommandOutputView) {
                     .testTag("command-panel-body"),
             ) {
                 if (text.dropped > 0) {
-                    Text("… (earlier output not shown here — the full output is in the log file)", style = mono, color = t.faint)
+                    Text(tr("… (earlier output not shown here — the full output is in the log file)"), style = mono, color = t.faint)
                 }
                 if (text.segments.isEmpty() && view.running) {
-                    Text("waiting for output…", style = mono, color = t.muted)
+                    Text(tr("waiting for output…"), style = mono, color = t.muted)
                 } else if (body.isNotEmpty()) {
                     Text(body, style = mono, color = t.ink, modifier = Modifier.fillMaxWidth())
                 }
@@ -273,7 +274,7 @@ internal fun CommandOutputPanel(view: CommandOutputView) {
                 ) {
                     Text(
                         buildAnnotatedString {
-                            append(if (view.outputTruncated) "Output truncated above — full log: " else "Full output: ")
+                            append(if (view.outputTruncated) tr("Output truncated above — full log: ") else tr("Full output: "))
                             withStyle(SpanStyle(fontFamily = type.mono)) { append(pathText) }
                         },
                         style = TextStyle(fontFamily = type.ui, fontSize = rem(0.68f)),
