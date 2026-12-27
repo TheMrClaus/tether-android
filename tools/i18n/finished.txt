@@ -14,3 +14,4 @@ core/designsystem
 core/data
 core/protocol
 app
+feature/chat

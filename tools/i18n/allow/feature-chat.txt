@@ -2,16 +2,9 @@
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
 "%.1f MB"	number format with the unit, Locale.ROOT
 "Auto approve"	sheet row test-tag id (SheetRowIds)
-"Connecting to the session…"	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
 "DeepSeek Harness"	product name
-"Headless agent"	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
 "Message from session ${sanitizePeerName(name)} ($sessionId): "	the server's message prefix (rebuilt and compared)
-"No session selected"	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
-"Open the menu to pick or create a session."	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
 "Provider controls"	sheet row test-tag id (SheetRowIds)
-"Send a message to start the conversation."	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
-"Sessions"	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
-"Tools that need permission will surface an approval here before they run."	ChatScreen composable body: nothing added (w127 A2c); move into its own composables first (design note par. 8)
 "^Message from session (.+?) \\(([A-Za-z0-9_-]{8,64})\\): "	the server's message prefix (rebuilt and compared)
 "a rebuild failed; the last rows stay"	log text
 "an approval segment is drawn inside ProvideApprovalState (its host list)"	developer error message, never shown

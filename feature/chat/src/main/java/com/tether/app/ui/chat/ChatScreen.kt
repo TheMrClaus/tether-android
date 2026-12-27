@@ -746,10 +746,10 @@ internal fun WithSendBubbles(sends: SendBubbles, content: @Composable () -> Unit
 @Composable
 private fun NoSessionState(onOpenDrawer: () -> Unit) {
     EmptyCentered(
-        title = "No session selected",
-        hint = "Open the menu to pick or create a session.",
+        title = tr("No session selected"),
+        hint = tr("Open the menu to pick or create a session."),
     ) {
-        TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = "Sessions")
+        TetherKey(onClick = onOpenDrawer, classes = KeyClasses.ButtonSecondary, label = tr("Sessions"))
     }
 }
 
@@ -764,7 +764,7 @@ private fun ConnectingState() {
         SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 18.dp)
         Spacer(Modifier.height(10.dp))
         Text(
-            "Connecting to the session…",
+            tr("Connecting to the session…"),
             color = t.muted,
             fontFamily = Manrope,
             fontWeight = TetherWeights.body,
@@ -776,9 +776,9 @@ private fun ConnectingState() {
 @Composable
 private fun FreshSessionState() {
     EmptyCentered(
-        label = "Headless agent",
-        title = "Send a message to start the conversation.",
-        hint = "Tools that need permission will surface an approval here before they run.",
+        label = tr("Headless agent"),
+        title = tr("Send a message to start the conversation."),
+        hint = tr("Tools that need permission will surface an approval here before they run."),
     )
 }
 
