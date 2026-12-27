@@ -11,6 +11,7 @@ import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.ModelPicker
+import com.tether.app.protocol.i18n.perLanguage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
@@ -250,7 +251,7 @@ data class RunSetting(val text: Seg, val source: String) {
         const val DECLARED = "declared"
 
         /** inspector.tsx:400 SOURCE_NOTE. */
-        val SOURCE_NOTE = mapOf(SERVED to "", REQUESTED to "asked", DECLARED to "declared")
+        val SOURCE_NOTE by perLanguage { mapOf(SERVED to "", REQUESTED to tr("asked"), DECLARED to tr("declared")) }
     }
 }
 
@@ -538,7 +539,7 @@ internal fun header(session: AgentSession, state: SessionView?): Header {
     val task = taskReading(state?.todo)
     val effort = capitalized(metrics?.effort)
     return Header(
-        model = if (readingLabel == "—" || readingLabel.isEmpty()) listOf(app("Not reported yet")) else listOf(code(readingLabel)),
+        model = if (readingLabel == "—" || readingLabel.isEmpty()) listOf(app(tr("Not reported yet"))) else listOf(code(readingLabel)),
         lastServed = strOf(reading["lastServed"])?.let(::code),
         effort = if (effort.isEmpty()) app("—") else label(effort),
         // The account identity is an id: the one-line rule, so a look-alike shows its hidden code points.
@@ -606,21 +607,21 @@ internal fun contextBand(session: AgentSession, metrics: TelemetryMetrics?, env:
     val context = contextReading(metrics, env)
     val snapshot = contextSnapshotReading(metrics, env)
     val aside = when {
-        session.metrics == null -> "Waiting"
-        snapshot != null -> "Snapshot · ${snapshot.asOf}"
-        else -> "Live"
+        session.metrics == null -> tr("Waiting")
+        snapshot != null -> tr("Snapshot · {asOf}", "asOf" to snapshot.asOf)
+        else -> tr("Live")
     }
     val gauge = when {
         session.metrics == null -> null
         context != null -> GaugeRow(
-            "Used", context.percent, "${context.percent}%", context.caption,
+            tr("Used"), context.percent, "${context.percent}%", context.caption,
             tone = context.tone.takeIf { context.autoCompactMark != null }, mark = context.autoCompactMark, nowrap = context.autoCompactLabel,
         )
-        snapshot != null -> GaugeRow("Used", null, Format.compactNumber(snapshot.tokens), "Snapshot · ${snapshot.asOf} · window size not reported")
+        snapshot != null -> GaugeRow(tr("Used"), null, Format.compactNumber(snapshot.tokens), tr("Snapshot · {asOf} · window size not reported", "asOf" to snapshot.asOf))
         else -> null
     }
     return ContextBand(
-        aside = if (runSelected) "Session · $aside" else aside,
+        aside = if (runSelected) tr("Session · {aside}", "aside" to aside) else aside,
         awaiting = session.metrics == null,
         gauge = gauge,
         noWindow = session.metrics != null && gauge == null,
@@ -662,14 +663,14 @@ internal fun tokensBand(session: AgentSession, state: SessionView?, runs: List<S
     val usage = latest?.second
     val rows = buildList {
         raw?.totalTokens?.let { total ->
-            add(LedgerRow(if (split) "Processed" else "Tokens", Format.compactNumber(total.toDouble()), note = "Current session"))
-            cacheRead?.let { add(LedgerRow("Cache reads", Format.compactNumber(it), sub = true)) }
-            cacheMiss?.let { add(LedgerRow("Fresh input", Format.compactNumber(it), sub = true)) }
+            add(LedgerRow(if (split) tr("Processed") else tr("Tokens"), Format.compactNumber(total.toDouble()), note = tr("Current session")))
+            cacheRead?.let { add(LedgerRow(tr("Cache reads"), Format.compactNumber(it), sub = true)) }
+            cacheMiss?.let { add(LedgerRow(tr("Fresh input"), Format.compactNumber(it), sub = true)) }
         }
-        finiteOf(usage?.get("perTurnTokens"))?.let { add(LedgerRow("Last turn", Format.compactNumber(it), note = "Whole-tree tokens")) }
+        finiteOf(usage?.get("perTurnTokens"))?.let { add(LedgerRow(tr("Last turn"), Format.compactNumber(it), note = tr("Whole-tree tokens"))) }
         // The window SIZE prints in the context meter's caption once that reading exists.
         if (contextReading(metrics, env) == null) {
-            raw?.contextWindow?.let { add(LedgerRow("Context window", Format.compactNumber(it.toDouble()))) }
+            raw?.contextWindow?.let { add(LedgerRow(tr("Context window"), Format.compactNumber(it.toDouble()))) }
         }
     }
     val lastTurnRuns = latest?.let { (turnId, _) -> runs.filter { it.turnId == turnId } }.orEmpty()
@@ -690,7 +691,7 @@ internal fun modelUsageContributors(entry: JsObj, runs: List<SubagentRun>, mainM
         return !canonical.isNullOrEmpty() && value == canonical
     }
     val labels = ArrayList<UsageContributor>()
-    if (matches(mainRawModel) || matches(mainModel)) labels.add(UsageContributor("Main session", isApp = true))
+    if (matches(mainRawModel) || matches(mainModel)) labels.add(UsageContributor(tr("Main session"), isApp = true))
     for (run in runs) if (matches(strOf(run.usage?.get("model")))) labels.add(UsageContributor(run.title, isApp = false))
     if (labels.isEmpty()) labels.add(UsageContributor(if (runs.isEmpty()) tr("Main session") else tr("Unidentified sub-agent"), isApp = true))
     return labels
@@ -704,7 +705,7 @@ internal fun modelUsageRow(entry: JsObj, runs: List<SubagentRun>, mainModel: Str
     val canonical = strOf(entry["canonicalModel"])?.takeIf { it.isNotEmpty() }
     val provider = strOf(entry["provider"])?.takeIf { it.isNotEmpty() }
     val providerLine = buildList {
-        add(if (provider != null) label(provider) else app("Provider not reported"))
+        add(if (provider != null) label(provider) else app(tr("Provider not reported")))
         if (canonical != null && canonical != model) {
             add(app(" · raw "))
             add(code(model))
@@ -715,13 +716,13 @@ internal fun modelUsageRow(entry: JsObj, runs: List<SubagentRun>, mainModel: Str
         contributors = modelUsageContributors(entry, runs, mainModel, mainRawModel).map { if (it.isApp) app(it.text) else label(it.text) },
         provider = providerLine,
         ledger = listOf(
-            LedgerRow("Input", usageNumber(entry["inputTokens"])),
-            LedgerRow("Output", usageNumber(entry["outputTokens"])),
-            LedgerRow("Cache read", usageNumber(entry["cacheReadInputTokens"])),
-            LedgerRow("Cache write", usageNumber(entry["cacheCreationInputTokens"])),
-            LedgerRow("Web searches", usageNumber(entry["webSearchRequests"])),
-            LedgerRow("Window", usageNumber(entry["contextWindow"])),
-            LedgerRow("Max output", usageNumber(entry["maxOutputTokens"])),
+            LedgerRow(tr("Input"), usageNumber(entry["inputTokens"])),
+            LedgerRow(tr("Output"), usageNumber(entry["outputTokens"])),
+            LedgerRow(tr("Cache read"), usageNumber(entry["cacheReadInputTokens"])),
+            LedgerRow(tr("Cache write"), usageNumber(entry["cacheCreationInputTokens"])),
+            LedgerRow(tr("Web searches"), usageNumber(entry["webSearchRequests"])),
+            LedgerRow(tr("Window"), usageNumber(entry["contextWindow"])),
+            LedgerRow(tr("Max output"), usageNumber(entry["maxOutputTokens"])),
         ),
     )
 }
@@ -826,25 +827,25 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
     val declaredEffort = declared?.effort
     val specs = buildList {
         run.provider?.takeIf { it.isNotEmpty() }?.let { provider ->
-            add(SpecRow("Harness", listOf(label(provider)), if (run.source == RunSource.DELEGATE) listOf(Note(listOf(app("Delegated Tether session")))) else emptyList()))
+            add(SpecRow(tr("Harness"), listOf(label(provider)), if (run.source == RunSource.DELEGATE) listOf(Note(listOf(app(tr("Delegated Tether session"))))) else emptyList()))
         }
-        agentType?.let { add(SpecRow("Agent type", listOf(label(it)))) }
+        agentType?.let { add(SpecRow(tr("Agent type"), listOf(label(it)))) }
         if (served != null) {
             val note = if (requested != null && requested != served) {
-                listOf(Note(listOf(app("Requested "), code(requested), app(", but this is what served it"))))
+                listOf(Note(listOf(app(tr("Requested ")), code(requested), app(tr(", but this is what served it")))))
             } else {
                 emptyList()
             }
-            add(SpecRow("Model", listOf(code(served)), note))
+            add(SpecRow(tr("Model"), listOf(code(served)), note))
         } else if (requested != null) {
-            add(SpecRow("Model", listOf(code(requested)), listOf(Note(listOf(app("Requested; served model not captured"))))))
+            add(SpecRow(tr("Model"), listOf(code(requested)), listOf(Note(listOf(app(tr("Requested; served model not captured")))))))
         } else if (declaredModel != null) {
-            add(SpecRow("Model", listOf(code(declaredModel)), listOf(Note(listOf(app("Declared by the "), label(agentType), app(" agent type; no served response yet"))))))
+            add(SpecRow(tr("Model"), listOf(code(declaredModel)), listOf(Note(listOf(app(tr("Declared by the ")), label(agentType), app(tr(" agent type; no served response yet")))))))
         }
         if (requestedEffort != null) {
-            add(SpecRow("Effort", listOf(label(requestedEffort)), listOf(Note(listOf(app("Requested on the Agent call"))))))
+            add(SpecRow(tr("Effort"), listOf(label(requestedEffort)), listOf(Note(listOf(app(tr("Requested on the Agent call")))))))
         } else if (declaredEffort != null) {
-            add(SpecRow("Effort", listOf(label(declaredEffort)), listOf(Note(listOf(app("Declared by the "), label(agentType), app(" agent type"))))))
+            add(SpecRow(tr("Effort"), listOf(label(declaredEffort)), listOf(Note(listOf(app(tr("Declared by the ")), label(agentType), app(tr(" agent type")))))))
         }
     }
     return RunUsage(
@@ -852,9 +853,9 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
         title = label(run.title),
         status = STATUS_TEXT[run.status] ?: run.status,
         ledger = listOf(
-            LedgerRow("Tokens", if (measured) Format.compactNumber(run.totalTokens!!) else "—", note = if (measured) tr("This sub-agent only") else tr("Not captured")),
+            LedgerRow(tr("Tokens"), if (measured) Format.compactNumber(run.totalTokens!!) else "—", note = if (measured) tr("This sub-agent only") else tr("Not captured")),
             // Issue #172: a child run in its own native thread streams no steps here.
-            LedgerRow("Steps", if (thread) "—" else run.steps.toString(), note = if (thread) tr("Not streamed") else "Recorded"),
+            LedgerRow(tr("Steps"), if (thread) "—" else run.steps.toString(), note = if (thread) tr("Not streamed") else tr("Recorded")),
         ),
         gap = if (measured) null else "${usageGapReason(run)}.",
         specs = specs,
@@ -863,8 +864,8 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
 
 // ---- Repository
 
-private val CR_STATE = mapOf("OPEN" to "Open", "MERGED" to "Merged", "CLOSED" to "Closed")
-private val CR_REVIEW = mapOf("APPROVED" to "Approved", "CHANGES_REQUESTED" to "Changes requested", "REVIEW_REQUIRED" to "Review required")
+private val CR_STATE by perLanguage { mapOf("OPEN" to tr("Open"), "MERGED" to tr("Merged"), "CLOSED" to tr("Closed")) }
+private val CR_REVIEW by perLanguage { mapOf("APPROVED" to tr("Approved"), "CHANGES_REQUESTED" to tr("Changes requested"), "REVIEW_REQUIRED" to tr("Review required")) }
 
 private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
@@ -875,20 +876,20 @@ internal fun changeRequestLine(cr: JsonObject): String {
     val state = cr.string("state")
     return listOfNotNull(
         state?.let { CR_STATE[it] ?: LabelText.label(it) },
-        if (cr.flag("isDraft") && state == "OPEN") "Draft" else null,
+        if (cr.flag("isDraft") && state == "OPEN") tr("Draft") else null,
         // An unknown decision is dropped, as the web's `CR_REVIEW[x]` is undefined and filtered out.
         cr.string("reviewDecision")?.let { CR_REVIEW[it] },
-        if (cr.string("mergeable") == "CONFLICTING") "Conflicts" else null,
+        if (cr.string("mergeable") == "CONFLICTING") tr("Conflicts") else null,
     ).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 internal fun pullRequestLine(reading: ChangeRequestReading, consoleOrigin: String? = null): PullRequestLine {
-    if (reading.unknown) return PullRequestLine("PR status unavailable", null)
-    val cr = reading.changeRequest ?: return PullRequestLine("No pull request", null)
+    if (reading.unknown) return PullRequestLine(tr("PR status unavailable"), null)
+    val cr = reading.changeRequest ?: return PullRequestLine(tr("No pull request"), null)
     val number = cr.number("number")?.let(::numberToString) ?: "?"
     // repository-panel.tsx:56: a link when `cr.url` is set, any address but React's blocked javascript: (ta-coik.18).
     val url = pullRequestHref(cr.string("url"), consoleOrigin)
-    return PullRequestLine("Pull request #$number", changeRequestLine(cr).ifEmpty { null }, url)
+    return PullRequestLine(tr("Pull request #{number}", "number" to number), changeRequestLine(cr).ifEmpty { null }, url)
 }
 
 internal fun repository(
@@ -924,7 +925,7 @@ internal fun limits(session: AgentSession, env: ReadingEnv): LimitsSection {
     val metrics = session.metrics
     val t = TelemetryMetrics.from(metrics)
     val gauges = buildList {
-        for ((label, window) in listOf("5 hour" to t?.fiveHour, "Weekly" to t?.weekly, "Fable" to t?.fable)) {
+        for ((label, window) in listOf(tr("5 hour") to t?.fiveHour, tr("Weekly") to t?.weekly, "Fable" to t?.fable)) {
             if (window == null) continue
             val reading = windowReading(window, env)
             add(GaugeRow(label, reading.percent, reading.percent?.let { "$it%" } ?: "—", reading.caption))
@@ -934,7 +935,7 @@ internal fun limits(session: AgentSession, env: ReadingEnv): LimitsSection {
     val resetGrants = grants?.let { summary ->
         val headline = runCatching { ClaudeResetGrantsView.resetGrantsHeadline(jsOf(summary), env.nowMs) }.getOrNull() ?: return@let null
         val atLimit = (summary as JsonObject).flag("atLimit")
-        headline to "${if (atLimit) "At the limit now" else "Not at a limit"} · use a reset from Usage"
+        headline to "${if (atLimit) tr("At the limit now") else tr("Not at a limit")} · use a reset from Usage"
     }
     val credits = if (session.provider == "codex") metrics?.codexResetCredits as? JsonObject else null
     val available = credits?.number("availableCount")?.takeIf { it > 0 }
@@ -948,20 +949,24 @@ internal fun limits(session: AgentSession, env: ReadingEnv): LimitsSection {
 
 // ---- Worktree services
 
-private val SCRIPT_STATUS = mapOf(
-    "idle" to "Idle",
-    "starting" to "Starting",
-    "running" to "Running",
-    "stopping" to "Stopping",
-    "exited" to "Stopped",
-    "failed" to "Failed",
-)
+private val SCRIPT_STATUS by perLanguage {
+    mapOf(
+        "idle" to tr("Idle"),
+        "starting" to tr("Starting"),
+        "running" to tr("Running"),
+        "stopping" to tr("Stopping"),
+        "exited" to tr("Stopped"),
+        "failed" to tr("Failed"),
+    )
+}
 
-private val UNAVAILABLE_COPY = mapOf(
-    "not-configured" to "Own address not configured — set TETHER_SERVICE_ORIGIN (see docs/worktrees.md).",
-    "label-too-long" to "No own address: its hostname would exceed 63 characters. Shorten the script name or slug.",
-    "label-invalid" to "No own address: its script name or worktree slug is not a valid hostname part.",
-)
+private val UNAVAILABLE_COPY by perLanguage {
+    mapOf(
+        "not-configured" to tr("Own address not configured — set TETHER_SERVICE_ORIGIN (see docs/worktrees.md)."),
+        "label-too-long" to tr("No own address: its hostname would exceed 63 characters. Shorten the script name or slug."),
+        "label-invalid" to tr("No own address: its script name or worktree slug is not a valid hostname part."),
+    )
+}
 
 private fun JsonObject.strings(key: String): List<String> =
     (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
@@ -1024,7 +1029,7 @@ private fun serviceRow(o: JsonObject, sessionId: String?, serverOrigin: String?)
     val words = buildString {
         append(SCRIPT_STATUS[status] ?: LabelText.label(status))
         if (service && port != null) append(" · :${numberToString(port)}")
-        if (failed && exit != null) append(" · exit ${numberToString(exit)}")
+        if (failed && exit != null) append(tr(" · exit {exit}", "exit" to numberToString(exit)))
     }
     // The web shows "Open" (and its "not configured" text) for a RUNNING service only.
     val live = service && status == "running"
@@ -1071,7 +1076,7 @@ private fun serviceOpen(o: JsonObject, name: String, sessionId: String?, serverO
 
 /** inspector.tsx:148-152: the first [limit] names, then ", +N more"; "None" when empty. */
 internal fun inventoryNames(names: List<String>, limit: Int = 8): Line {
-    if (names.isEmpty()) return listOf(app("None"))
+    if (names.isEmpty()) return listOf(app(tr("None")))
     val out = ArrayList<Seg>()
     names.take(limit).forEachIndexed { i, name ->
         if (i > 0) out.add(app(", "))
@@ -1090,7 +1095,7 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             val v2 = session.engineGeneration == "codex-app-server-v2"
             add(
                 SpecRow(
-                    "Engine",
+                    tr("Engine"),
                     listOf(app(if (v2) tr("App server v2") else tr("Legacy exec v1"))),
                     listOf(Note(listOf(app(if (v2) tr("Persistent, interactive Codex session") else tr("Preserved without automatic migration"))))),
                 ),
@@ -1099,7 +1104,7 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
         session.worktree?.let { w ->
             add(
                 SpecRow(
-                    "Worktree",
+                    tr("Worktree"),
                     listOf(label(w.status)),
                     listOfNotNull(
                         Note(listOf(code(w.path))),
@@ -1110,12 +1115,12 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             )
             val base = w.baseRef?.takeIf { it.isNotEmpty() }?.let { ref ->
                 when (w.mode) {
-                    "checkout-pr" -> listOf(app("Pull request #${w.prNumber?.toString() ?: "null"} from "), code(ref))
-                    "checkout-branch" -> listOf(app("Existing branch, checked out in its own directory"))
-                    else -> listOf(app("Branched off "), code(ref))
+                    "checkout-pr" -> listOf(app(tr("Pull request #{number} from ", "number" to (w.prNumber?.toString() ?: "null"))), code(ref))
+                    "checkout-branch" -> listOf(app(tr("Existing branch, checked out in its own directory")))
+                    else -> listOf(app(tr("Branched off ")), code(ref))
                 }
             }
-            add(SpecRow("Branch", listOf(code(w.branch)), listOfNotNull(base?.let { Note(it) })))
+            add(SpecRow(tr("Branch"), listOf(code(w.branch)), listOfNotNull(base?.let { Note(it) })))
             val setup = w.setupStatus
             if (setup != null && setup != "none" && setup != "ok") {
                 val failed = setup == "failed"
@@ -1124,26 +1129,26 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
                 } else {
                     tr("Running this project's setup commands. The first turn starts when they finish.")
                 }
-                add(SpecRow("Setup", listOf(app(if (failed) "Failed" else "Running")), listOf(Note(listOf(app(text)), status = true))))
+                add(SpecRow(tr("Setup"), listOf(app(if (failed) tr("Failed") else tr("Running"))), listOf(Note(listOf(app(text)), status = true))))
             }
             // v143 (ta-6t1, inspector.tsx 1bf4a465): the hooks were stripped at create for want of a matching approval.
             w.setupSkipped?.let { reason ->
-                add(SpecRow("Setup", listOf(app("Not run")), listOf(Note(listOf(app(WorktreeSkipCopy.setup(reason))), status = true))))
+                add(SpecRow(tr("Setup"), listOf(app(tr("Not run"))), listOf(Note(listOf(app(WorktreeSkipCopy.setup(reason))), status = true))))
             }
             // v143 r2: a declared teardown was refused at archive.
             w.teardownSkipped?.let { reason ->
-                add(SpecRow("Teardown", listOf(app("Not run")), listOf(Note(listOf(app(WorktreeSkipCopy.teardown(reason))), status = true))))
+                add(SpecRow(tr("Teardown"), listOf(app(tr("Not run"))), listOf(Note(listOf(app(WorktreeSkipCopy.teardown(reason))), status = true))))
             }
             w.configWarningList.take(LabelText.MAX_ITEMS).forEach { warning ->
-                add(SpecRow("Config", emptyList(), listOf(Note(listOf(prose(warning)), status = true))))
+                add(SpecRow(tr("Config"), emptyList(), listOf(Note(listOf(prose(warning)), status = true))))
             }
         }
         if (session.provider == "acp") {
             add(
                 SpecRow(
-                    "ACP agent",
+                    tr("ACP agent"),
                     listOf(session.acpAgentId?.takeIf { it.isNotEmpty() }?.let(::code) ?: app("—")),
-                    listOf(Note(listOf(app("generic ACP v1 engine")))),
+                    listOf(Note(listOf(app(tr("generic ACP v1 engine"))))),
                 ),
             )
         }
@@ -1169,11 +1174,11 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             val toolCount = (inventory["tools"] as? JsArr)?.size ?: 0
             add(
                 SpecRow(
-                    "Inventory",
+                    tr("Inventory"),
                     listOf(app("$commandCount commands · $toolCount tools")),
                     names = listOf(
-                        listOf(app("Commands: ")) + inventoryNames(commands.map { "/$it" }) + app(" · Tether support is decided separately"),
-                        listOf(app("Tools: ")) + inventoryNames(tools),
+                        listOf(app(tr("Commands: "))) + inventoryNames(commands.map { "/$it" }) + app(tr(" · Tether support is decided separately")),
+                        listOf(app(tr("Tools: "))) + inventoryNames(tools),
                     ),
                 ),
             )
@@ -1186,10 +1191,10 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
 internal fun acpCapabilities(providers: List<ProviderInfo>): List<Pair<String, Boolean>>? {
     val c = providers.firstOrNull { it.id == "acp" }?.capabilities ?: return null
     return listOf(
-        "Approvals" to c.interactiveApprovals,
-        "Questions" to c.interactiveQuestions,
-        "Sandbox" to c.sandboxChoices,
-        "Plans" to c.plans,
-        "Model / mode pickers" to c.modelSelection,
+        tr("Approvals") to c.interactiveApprovals,
+        tr("Questions") to c.interactiveQuestions,
+        tr("Sandbox") to c.sandboxChoices,
+        tr("Plans") to c.plans,
+        tr("Model / mode pickers") to c.modelSelection,
     )
 }
