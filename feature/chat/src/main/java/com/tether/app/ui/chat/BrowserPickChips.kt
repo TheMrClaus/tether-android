@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.tether.app.client.AttachmentSendResult
 import com.tether.app.client.BrowserPick
 import com.tether.app.protocol.Attachment
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -97,7 +98,7 @@ fun BrowserPickChip(pick: BrowserPick, onRemove: () -> Unit) {
             classes = KeyClasses.IconButton,
             icon = TetherIcons.X,
             iconSize = 14.dp,
-            contentDescription = "Remove selected ${SafeText.line(d.tag)}",
+            contentDescription = tr("Remove selected {tag}", "tag" to SafeText.line(d.tag)),
             modifier = Modifier.testTag(BrowserPickTags.Remove),
         )
     }
