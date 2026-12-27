@@ -1,6 +1,7 @@
 package com.tether.app.ui.settings
 
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -46,7 +47,8 @@ enum class YearTokenShot(val id: String, val seed: YearTokenSeed) {
     InUse("in-use", YearTokenSeed(reading(340, inUse = ClaudeCredential.YearToken))),
     Replace("replace", YearTokenSeed(reading(340), replacing = ID)),
     Remove("remove", YearTokenSeed(reading(340), removing = ID)),
-    Paste("paste", YearTokenSeed(reading(null), pasting = ID)),
+    // Opened by its button, so the day the app offers is in the picture.
+    Paste("paste", YearTokenSeed(reading(null))),
     PendingUrl("pending-url", YearTokenSeed(reading(null), flows = mapOf(ID to YearTokenPanel(YearTokenStep.PendingUrl)))),
     Code("awaiting-code", flow(YearTokenStep.AwaitingCode)),
     Checking("checking", flow(YearTokenStep.Checking)),
@@ -84,6 +86,14 @@ class ClaudeYearTokenScreenshotTest(private val shot: YearTokenShot, private val
         part.performScrollTo()
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
+        if (shot == YearTokenShot.Paste) {
+            rule.onNodeWithTag(YearTokenTags.paste(ID), useUnmergedTree = true).performScrollTo().performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.waitForIdle()
+            part.performScrollTo()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.waitForIdle()
+        }
         part.captureRoboImage(
             "src/test/screenshots/claude-year-token-${shot.id}/${skin.id}-phone.png",
             roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
