@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsCodec
@@ -683,7 +684,7 @@ fun runStatusText(run: SubagentRun): String =
 internal fun harnessLabel(run: SubagentRun): String? {
     val provider = run.provider?.takeIf { it.isNotEmpty() } ?: return null
     if (run.source == RunSource.DELEGATE) return "$provider delegate"
-    run.spawned?.let { return if (it.origin == "discovered") "$provider run (linked by marker)" else "$provider spawned" }
+    run.spawned?.let { return if (it.origin == "discovered") tr("{provider} run (linked by marker)", "provider" to provider) else "$provider spawned" }
     return "$provider sub-agent"
 }
 
@@ -692,8 +693,8 @@ fun usageGapReason(run: SubagentRun): String = when {
     run.spawned != null -> "A spawned ${run.provider?.takeIf { it.isNotEmpty() } ?: "CLI"} child records its token usage in its own native session"
     run.source == RunSource.THREAD ->
         "${run.provider?.takeIf { it.isNotEmpty() } ?: "The harness"} reports this sub-agent's token usage on its own thread, which is not streamed to this session"
-    run.depth > 1 -> "A nested sub-agent's token usage is not reported separately from the run that spawned it"
-    else -> "Sub-agent token counts are not captured for resumed sessions"
+    run.depth > 1 -> tr("A nested sub-agent's token usage is not reported separately from the run that spawned it")
+    else -> tr("Sub-agent token counts are not captured for resumed sessions")
 }
 
 /** `runTabTitle`: the tab's full description (the web's `title`; here its accessibility label). */
@@ -704,7 +705,7 @@ internal fun runTabTitle(run: SubagentRun, runsById: Map<String, SubagentRun>): 
         run.agentType,
         harnessLabel(run),
         run.delegateMode,
-        parent?.let { "spawned by ${it.title}" },
+        parent?.let { tr("spawned by {title}", "title" to it.title) },
         runStatusText(run),
     ).filter { it.isNotEmpty() }.joinToString(" · ")
 }
