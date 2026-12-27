@@ -111,11 +111,16 @@ private fun Intro(variant: ClientIpModel.Variant, detection: ClientIpModel.Detec
     val text = buildAnnotatedString {
         when (variant) {
             ClientIpModel.Variant.Confirm -> {
-                if (detection.suggestedSource == "none") {
-                    append("Visitors reach Tether "); withStyle(bold) { append("directly") }; append(".")
+                val direct = detection.suggestedSource == "none"
+                // One whole sentence each; the bold word goes where the translation puts its placeholder.
+                val (slot, sentence) = if (direct) {
+                    "{directly}" to tr("Visitors reach Tether {directly}.")
                 } else {
-                    append("Visitors reach Tether through "); withStyle(bold) { append(ClientIpModel.proxyLabel(detection.suggestedSource)) }; append(".")
+                    "{proxy}" to tr("Visitors reach Tether through {proxy}.")
                 }
+                append(sentence.substringBefore(slot))
+                withStyle(bold) { append(if (direct) tr("directly") else ClientIpModel.proxyLabel(detection.suggestedSource)) }
+                append(sentence.substringAfter(slot, ""))
                 append(tr(" Tether will use each visitor's own address, so one person's failed sign-ins don't affect anyone else."))
             }
             ClientIpModel.Variant.Found -> append(tr("Tether can see a proxy in front of it, but not which one. Pick it below so each visitor gets their own limit."))

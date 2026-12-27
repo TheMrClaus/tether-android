@@ -482,8 +482,7 @@ private fun StaleNote(updatedAt: Long?, now: Long) {
     ) {
         FreshnessPill(TetherIcons.History, age?.let { tr("{saved} · updated {age}", "saved" to FreshnessCopy.SAVED, "age" to it) } ?: FreshnessCopy.SAVED)
         Text(
-            "Reconnecting — showing the last update" + (updatedAt?.let { " from ${OverviewFormat.clock(it)}" } ?: "") +
-                ". Nothing here is live until the link returns.",
+            OverviewPhrases.reconnecting(updatedAt?.let { OverviewFormat.clock(it) }),
             style = css(type.ui, 0.84f, 400, lineHeight = 1.45f),
             color = t.ink,
         )
@@ -523,7 +522,7 @@ internal fun PanelTitle(text: String, badge: Int? = null, trailing: @Composable 
         Row(
             Modifier.semantics(mergeDescendants = true) {
                 heading()
-                contentDescription = if (badge != null && badge > 0) "$text, $badge ${if (badge == 1) "request" else "requests"}" else text
+                contentDescription = if (badge != null && badge > 0) OverviewPhrases.panelRequests(text, badge) else text
             },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.6.dp),
@@ -590,7 +589,7 @@ private fun PendingPanel(
                 .focusable()
                 .semantics {
                     heading()
-                    contentDescription = "Needs your attention: $total ${if (total == 1) "request" else "requests"}"
+                    contentDescription = OverviewPhrases.needsAttention(total)
                 },
         )
         if (total == 0) {
@@ -623,7 +622,7 @@ private fun PendingPanel(
         }
         if (sessionTotal > items.size) {
             Text(
-                "${OverviewFormat.plural(sessionTotal - items.size, "more request")} — open their sessions from the cards.",
+                OverviewPhrases.moreRequests(sessionTotal - items.size),
                 style = css(type.ui, 0.75f, 400),
                 color = t.faint,
                 modifier = Modifier.padding(top = 8.dp),
@@ -639,7 +638,7 @@ private fun PendingPanel(
                 horizontalArrangement = Arrangement.spacedBy(6.4.dp),
             ) {
                 Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(14.dp))
-                Text("${OverviewFormat.plural(outside, "request")} waiting outside these filters — show all", style = css(type.ui, 0.86f, 650), color = t.attentionInk)
+                Text(OverviewPhrases.outsideRequests(outside), style = css(type.ui, 0.86f, 650), color = t.attentionInk)
             }
         }
     }
@@ -723,7 +722,7 @@ private fun PendingItem(item: OverviewPending, now: Long, onReview: (String, Str
                         .testTag(OverviewTags.waitChip(item.sessionId, item.requestId))
                         .cssSurface(RoundedCornerShape(t.radiusSm), androidx.compose.ui.graphics.Color.Transparent, CssBorder(1.dp, t.attentionBorder))
                         .padding(horizontal = 8.8.dp, vertical = 2.4.dp)
-                        .semantics { if (age != null) contentDescription = "${if (approval) "Waiting for you" else "Question"}, waiting ${OverviewFormat.describeDuration(age)}" },
+                        .semantics { if (age != null) contentDescription = OverviewPhrases.waitSpoken(approval, OverviewFormat.describeDuration(age)) },
                 )
                 Box(Modifier.clearAndSetSemantics { }) { ProviderMark(item.provider) }
                 Text(sessionTitle, style = css(type.ui, 1.05f, 700, trackingEm = -0.015f, lineHeight = 1.3f), color = t.white)
@@ -732,7 +731,7 @@ private fun PendingItem(item: OverviewPending, now: Long, onReview: (String, Str
                         val mono = css(type.mono, 0.8f, 500)
                         workspace?.let { Text(codeText(it, breakAnywhere = true), style = mono, color = t.muted) }
                         if (workspace != null && branch != null) Text(" · ", style = mono, color = t.faint, modifier = Modifier.clearAndSetSemantics { })
-                        branch?.let { Text(codeText(it, breakAnywhere = true), style = mono, color = t.muted, modifier = Modifier.semantics { contentDescription = "branch $it" }) }
+                        branch?.let { Text(codeText(it, breakAnywhere = true), style = mono, color = t.muted, modifier = Modifier.semantics { contentDescription = OverviewPhrases.branch(it) }) }
                     }
                 }
             }
@@ -785,7 +784,7 @@ private fun BannerPointer(count: Int) {
     ) {
         Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(14.dp))
         Text(
-            "${OverviewFormat.plural(count, "waiting session")} ${if (count == 1) "is" else "are"} in the banner above, ready to review.",
+            OverviewPhrases.waitingInBanner(count),
             style = css(type.ui, 0.86f, 500),
             color = t.muted,
         )
@@ -911,7 +910,7 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
                 card.branch?.takeIf { it.isNotEmpty() }?.let { OverviewPresentation.capped(it, OverviewPresentation.LABEL_CHARS) }?.let { branch ->
                     Text("·", style = meta, color = t.faint, modifier = Modifier.clearAndSetSemantics { })
                     Row(
-                        Modifier.semantics(mergeDescendants = true) { contentDescription = "branch ${SafeText.code(branch)}" },
+                        Modifier.semantics(mergeDescendants = true) { contentDescription = OverviewPhrases.branch(SafeText.code(branch)) },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -949,7 +948,7 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
             card.progress?.let { p ->
                 Text("${p.done} / ${p.total}" + (p.label?.let { " ${prose(it)}" } ?: ""), style = note, color = t.muted)
             }
-            card.spawnedRunsActive?.takeIf { it > 0 }?.let { Text("${OverviewFormat.plural(it, "agent run")} in progress", style = note, color = t.muted) }
+            card.spawnedRunsActive?.takeIf { it > 0 }?.let { Text(OverviewPhrases.agentRuns(it), style = note, color = t.muted) }
         }
         if (request != null) {
             Spacer(Modifier.height(16.dp))
@@ -1002,7 +1001,7 @@ private fun StatusChip(status: CardStatus, qualified: String?, elapsed: Long?, c
                 color = ink,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.semantics { contentDescription = "${OverviewPresentation.durationVerb(card)} ${OverviewFormat.describeDuration(elapsed)}" },
+                modifier = Modifier.semantics { contentDescription = OverviewPhrases.durationSpoken(card.status, OverviewFormat.describeDuration(elapsed)) },
             )
         }
     }
@@ -1097,7 +1096,7 @@ private fun Pagination(page: Int, pageCount: Int, shown: Int, total: Int, onPage
     ) {
         TetherKey(onClick = { onPage(maxOf(0, page - 1)) }, label = tr("Previous"), icon = TetherIcons.ChevronLeft, iconSize = 16.dp, enabled = page > 0)
         Text(
-            "$first–$last of $total · page ${page + 1} of $pageCount",
+            OverviewPhrases.pageLine(first, last, total, page + 1, pageCount),
             style = css(type.mono, 0.8f, 500),
             color = t.muted,
             modifier = Modifier.align(Alignment.CenterVertically),

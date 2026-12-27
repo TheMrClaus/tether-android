@@ -1,17 +1,2 @@
 # feature-overview: main-source literals not yet in tr(). One line per occurrence: "literal", or
 # "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
-"${OverviewFormat.plural(count, "waiting session")} ${if (count == 1) "is" else "are"} in the banner above, ready to review."
-"${OverviewFormat.plural(it, "agent run")} in progress"
-"${OverviewFormat.plural(outside, "request")} waiting outside these filters — show all"
-"${OverviewFormat.plural(sessionTotal - items.size, "more request")} — open their sessions from the cards."
-". Nothing here is live until the link returns."
-"Needs your attention: $total ${if (total == 1) "request" else "requests"}"
-"Reconnecting — showing the last update"
-"Visitors reach Tether "
-"Visitors reach Tether through "
-"Waiting for you"
-"active workspace"
-"agent run"
-"approval request"
-"more request"
-"waiting session"

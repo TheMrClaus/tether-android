@@ -166,10 +166,10 @@ object OverviewPresentation {
             listOf(CountPart(if (offline) tr("Waiting for the secure link…") else tr("Loading sessions…")))
         } else {
             buildList {
-                add(CountPart(tr("{count} running", "count" to counts.running)))
-                add(CountPart(tr("{count} waiting for you", "count" to counts.waiting), waiting = counts.waiting > 0))
-                add(CountPart(tr("{count} ready", "count" to counts.ready)))
-                if (wide) add(CountPart(OverviewFormat.plural(counts.workspaces, "active workspace")))
+                add(CountPart(OverviewPhrases.running(counts.running)))
+                add(CountPart(OverviewPhrases.waiting(counts.waiting), waiting = counts.waiting > 0))
+                add(CountPart(OverviewPhrases.ready(counts.ready)))
+                if (wide) add(CountPart(OverviewPhrases.activeWorkspaces(counts.workspaces)))
             }
         }
 
@@ -180,7 +180,7 @@ object OverviewPresentation {
         val ready = counts != null && choice.status != StatusTab.Ready && counts.ready > 0
         val hint = buildString {
             if (choice.filtered) append(tr("Other workspaces or providers have sessions."))
-            if (ready) append(" ${OverviewFormat.plural(counts!!.ready, "session")} ${if (counts.ready == 1) "is" else "are"} ready.")
+            if (ready) append(" ").append(OverviewPhrases.sessionsReady(counts!!.ready))
         }.trim()
         return EmptyPage(
             title = when {
@@ -212,10 +212,10 @@ object OverviewPresentation {
             fresh.isEmpty() -> ""
             // r2: spoken from the values the panel draws (never the raw server text), bounded.
             fresh.size == 1 -> LabelText.clean(
-                "New ${if (fresh[0].kind == "approval") "approval request" else "question"} from ${title(fresh[0].title)}: ${requestSummary(fresh[0])}",
+                OverviewPhrases.newRequest(fresh[0].kind == "approval", title(fresh[0].title), requestSummary(fresh[0])),
                 ANNOUNCEMENT_CHARS,
             )
-            else -> tr("{size} new requests need your attention.", "size" to fresh.size)
+            else -> OverviewPhrases.newRequests(fresh.size)
         }
         // overview.tsx:137-163: console items (#258) are announced on ARRIVAL only, never on the first snapshot.
         val consoleText = if (previousKeys == null) "" else consoleItems.filter { consoleKey(it) !in previousKeys }.joinToString(" ") {
