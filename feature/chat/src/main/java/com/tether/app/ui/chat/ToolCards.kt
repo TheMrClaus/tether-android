@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.helpers.Elapsed
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
@@ -380,7 +381,7 @@ internal fun EditDiffBlock(capped: CappedDiff, heavyRule: Boolean = false) {
                 .fillMaxWidth()
                 .topRule(t.line, if (heavyRule) 2.dp else 1.dp)
                 .padding(top = if (heavyRule) 2.dp else 1.dp)
-                .semantics(mergeDescendants = false) { contentDescription = "File change diff" }
+                .semantics(mergeDescendants = false) { contentDescription = tr("File change diff") }
                 .testTag("chat-diff"),
         ) {
             for (row in capped.shown) {
@@ -498,7 +499,7 @@ internal fun InterruptedEvidence(output: com.tether.app.protocol.tree.JsValue?) 
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("What the CLI reported", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint)
+            Text(tr("What the CLI reported"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint)
         }
         if (open) ToolIoPre(text, output = true)
     }
