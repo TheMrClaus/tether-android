@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.helpers.DraftForm
 import com.tether.app.protocol.ModelVariantOption
@@ -16,39 +18,49 @@ object ModeVocabulary {
     const val AUTO = "bypassPermissions"
 
     /** v100: `bypassPermissions`/"Auto" is a real row; `dontAsk`/"Locked" is no longer offered. */
-    val PERMISSION: List<ModeChoice> = listOf(
-        ModeChoice("default", "Manual", "Prompts before every gated tool (Bash, Write, Edit…)"),
-        ModeChoice("acceptEdits", "Accept Edits", "Auto-accepts file edits; still prompts for other tools"),
-        ModeChoice("plan", "Plan", "Researches and proposes a plan without making changes"),
-        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
-    )
+    val PERMISSION: List<ModeChoice> by perLanguage {
+        listOf(
+            ModeChoice("default", tr("Manual"), tr("Prompts before every gated tool (Bash, Write, Edit…)")),
+            ModeChoice("acceptEdits", tr("Accept Edits"), tr("Auto-accepts file edits; still prompts for other tools")),
+            ModeChoice("plan", tr("Plan"), tr("Researches and proposes a plan without making changes")),
+            ModeChoice(AUTO, tr("Auto"), tr("Runs tools without asking"), danger = true),
+        )
+    }
 
     /** The static fallback before / without the v62 discovered agents. */
-    val OPENCODE: List<ModeChoice> = listOf(
-        ModeChoice("default", "Build", "opencode's build agent — edits and runs tools freely"),
-        ModeChoice("plan", "Plan", "opencode's plan agent — writes plans only, edits denied"),
-    )
+    val OPENCODE: List<ModeChoice> by perLanguage {
+        listOf(
+            ModeChoice("default", tr("Build"), tr("opencode's build agent — edits and runs tools freely")),
+            ModeChoice("plan", tr("Plan"), tr("opencode's plan agent — writes plans only, edits denied")),
+        )
+    }
 
-    val REASONIX: List<ModeChoice> = listOf(
-        ModeChoice("default", "Ask", "Prompts before every gated tool (bash, edits…) via approval chips"),
-        ModeChoice("plan", "Plan", "Reasonix plan mode — plans only, edits denied"),
-        ModeChoice(AUTO, "YOLO", "Runs tools without asking", danger = true),
-    )
+    val REASONIX: List<ModeChoice> by perLanguage {
+        listOf(
+            ModeChoice("default", tr("Ask"), tr("Prompts before every gated tool (bash, edits…) via approval chips")),
+            ModeChoice("plan", tr("Plan"), tr("Reasonix plan mode — plans only, edits denied")),
+            ModeChoice(AUTO, "YOLO", tr("Runs tools without asking"), danger = true),
+        )
+    }
 
     /** lib/antigravity-modes.ts ANTIGRAVITY_MODE_OPTIONS (tether 15f74ecd): agy's own words plus the Tether-side Auto row (bypassPermissions). */
-    val ANTIGRAVITY: List<ModeChoice> = listOf(
-        ModeChoice("default", "Manual", "Ask before edits and commands, per your permission settings."),
-        ModeChoice("acceptEdits", "Accept Edits", "Approve file edits in the workspace without asking."),
-        ModeChoice("plan", "Plan", "Plan carefully before executing a task. Antigravity's plan mode may still edit files."),
-        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
-    )
+    val ANTIGRAVITY: List<ModeChoice> by perLanguage {
+        listOf(
+            ModeChoice("default", tr("Manual"), tr("Ask before edits and commands, per your permission settings.")),
+            ModeChoice("acceptEdits", tr("Accept Edits"), tr("Approve file edits in the workspace without asking.")),
+            ModeChoice("plan", tr("Plan"), tr("Plan carefully before executing a task. Antigravity's plan mode may still edit files.")),
+            ModeChoice(AUTO, tr("Auto"), tr("Runs tools without asking"), danger = true),
+        )
+    }
 
-    val PI: List<ModeChoice> = listOf(
-        ModeChoice("default", "Manual", "Prompts before every gated tool (bash, write, edit…)"),
-        ModeChoice("acceptEdits", "Accept Edits", "Auto-accepts file writes/edits; still prompts for bash"),
-        ModeChoice("plan", "Plan", "Blocks every mutating tool with a plan-mode reason"),
-        ModeChoice(AUTO, "Auto", "Runs tools without asking", danger = true),
-    )
+    val PI: List<ModeChoice> by perLanguage {
+        listOf(
+            ModeChoice("default", tr("Manual"), tr("Prompts before every gated tool (bash, write, edit…)")),
+            ModeChoice("acceptEdits", tr("Accept Edits"), tr("Auto-accepts file writes/edits; still prompts for bash")),
+            ModeChoice("plan", tr("Plan"), tr("Blocks every mutating tool with a plan-mode reason")),
+            ModeChoice(AUTO, tr("Auto"), tr("Runs tools without asking"), danger = true),
+        )
+    }
 }
 
 /** One selectable row of a composer control. */
@@ -215,7 +227,7 @@ object ComposerControlsModel {
         if (clean.isEmpty()) {
             if (value in OPENCODE_BUILTIN_AGENTS) return value
             val looksBuiltIn = LabelText.label(value).lowercase() in OPENCODE_BUILTIN_LABELS
-            return if (looksBuiltIn) "Custom agent ($shown)" else shown
+            return if (looksBuiltIn) tr("Custom agent ({shown})", "shown" to shown) else shown
         }
         val l = clean.lowercase()
         if ((value to l) in OPENCODE_BUILTIN_PAIRS) return clean
@@ -224,7 +236,7 @@ object ComposerControlsModel {
         return if (collides || clean != value) "$clean ($shown)" else clean
     }
 
-    const val UNKNOWN_MODE_HINT = "This app doesn't know this mode; it may run tools without asking"
+    val UNKNOWN_MODE_HINT: String get() = tr("This app doesn't know this mode; it may run tools without asking")
 
     /**
      * chat-view.tsx:2278-2289: the row in force — the operator's pin, else the CLI default the
@@ -276,9 +288,9 @@ object ComposerControlsModel {
         val unknownPolicy = session.approvalPolicy?.takeIf { provider == "opencode" && it != "never" }
         val unknown = when {
             !modeProviders -> null
-            unknownPolicy != null -> ModeChoice(UNKNOWN_POLICY_VALUE, "Unknown approval policy (${LabelText.visibleValue(unknownPolicy)})", UNKNOWN_MODE_HINT, danger = true)
+            unknownPolicy != null -> ModeChoice(UNKNOWN_POLICY_VALUE, tr("Unknown approval policy ({value})", "value" to LabelText.visibleValue(unknownPolicy)), UNKNOWN_MODE_HINT, danger = true)
             offeredModes.none { it.value == stored } && !autoByPolicy ->
-                ModeChoice(stored, "Unknown mode (${LabelText.visibleValue(stored)})", UNKNOWN_MODE_HINT, danger = true)
+                ModeChoice(stored, tr("Unknown mode ({value})", "value" to LabelText.visibleValue(stored)), UNKNOWN_MODE_HINT, danger = true)
             else -> null
         }
         val modeChoices = if (unknown != null) offeredModes + unknown else offeredModes
@@ -293,7 +305,7 @@ object ComposerControlsModel {
         val autoOn = if (codexV2 || provider == "opencode") session.approvalPolicy == "never" else session.permissionMode == ModeVocabulary.AUTO
         val autoHint = when {
             codexV2 -> CODEX_AUTO_HINT
-            else -> "Runs tools without asking"
+            else -> tr("Runs tools without asking")
         }
         val auto = if (autoSupported && provider != "claude") AutoToggle(autoOn, autoHint) else null
 
@@ -305,7 +317,7 @@ object ComposerControlsModel {
         if (codexV2) {
             val snap = codex?.snapshot
             fun placeholder(status: String?) = listOf(
-                ControlOption("", if (snap == null || codex.busy) "Loading…" else if (status == "unsupported") "Not supported" else "Unavailable", disabled = true),
+                ControlOption("", if (snap == null || codex.busy) tr("Loading…") else if (status == "unsupported") tr("Not supported") else tr("Unavailable"), disabled = true),
             )
             val catalog = snap?.models?.takeIf { it.ready }
             // chat-view.tsx:2977-3005 (v179): the Model select names the PIN only ("Default" while nothing is pinned); the served model
@@ -345,7 +357,7 @@ object ComposerControlsModel {
                     val rows = variants.take(LabelText.MAX_ITEMS).map { ControlOption(it.value, LabelText.label(it.label).ifEmpty { LabelText.label(it.value) }.ifEmpty { LabelText.visibleValue(it.value) }) }
                     effort = SelectControl(
                         value = effortValue,
-                        options = if (effortValue.isNotEmpty()) rows else listOf(ControlOption("", "Default", "The model's default reasoning effort")) + rows,
+                        options = if (effortValue.isNotEmpty()) rows else listOf(ControlOption("", tr("Default"), tr("The model's default reasoning effort"))) + rows,
                     )
                     currentEffortLabel = effort.current?.label ?: ""
                 } else {
@@ -357,7 +369,7 @@ object ComposerControlsModel {
                     } else if (state == DraftForm.EffortState.Gap) {
                         val rows = DraftForm.draftEffortOptions(state, session.reasoningEffort.orEmpty()).map {
                             if (it.value.isEmpty()) {
-                                ControlOption("", it.label, "The model's default reasoning effort")
+                                ControlOption("", it.label, tr("The model's default reasoning effort"))
                             } else {
                                 ControlOption(it.value, LabelText.label(it.label).ifEmpty { LabelText.visibleValue(it.value) })
                             }
@@ -395,7 +407,7 @@ object ComposerControlsModel {
             model = if (live) model else null,
             effort = if (live) effort else null,
             mode = if (live) mode else null,
-            modeAriaLabel = if (provider == "opencode" || provider == "reasonix" || codexV2) "Mode" else "Permission mode",
+            modeAriaLabel = if (provider == "opencode" || provider == "reasonix" || codexV2) tr("Mode") else tr("Permission mode"),
             auto = if (live) auto else null,
             fastMode = fastMode,
             // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
@@ -419,7 +431,7 @@ object ComposerControlsModel {
     }
 
     /** lib/model-picker.ts:443 `CODEX_DEFAULT_MODEL_LABEL`: the row that selects no model (Codex runs its own configured one). */
-    const val CODEX_DEFAULT_MODEL_LABEL = "Default"
+    val CODEX_DEFAULT_MODEL_LABEL: String get() = tr("Default")
 
     /**
      * lib/model-picker.ts:452-465 `codexModelSelectOptions`: "Default" (value "") always leads; a pinned id the catalog no longer lists follows it as typed;
@@ -427,9 +439,9 @@ object ComposerControlsModel {
      */
     fun codexModelSelectOptions(items: List<CodexModel>, selected: CodexModel?, pinned: String?): List<ControlOption> {
         val rows = items.map { ControlOption(it.id, it.name.ifEmpty { LabelText.visibleValue(it.id) }, it.description.ifEmpty { null }) }
-        val defaultRow = ControlOption("", CODEX_DEFAULT_MODEL_LABEL, "The model Codex is configured to use")
+        val defaultRow = ControlOption("", CODEX_DEFAULT_MODEL_LABEL, tr("The model Codex is configured to use"))
         if (selected == null && !pinned.isNullOrEmpty()) {
-            return listOf(defaultRow, ControlOption(pinned, LabelText.visibleValue(pinned), "Not in the current model list")) + rows
+            return listOf(defaultRow, ControlOption(pinned, LabelText.visibleValue(pinned), tr("Not in the current model list"))) + rows
         }
         return listOf(defaultRow) + rows
     }
@@ -459,7 +471,7 @@ object ComposerControlsModel {
         fun toOption(m: SessionModelOption) = ControlOption(
             value = m.value,
             label = LabelText.label(m.displayName).ifEmpty { LabelText.label(m.value) }.ifEmpty { LabelText.visibleValue(m.value) },
-            description = m.description?.let(LabelText::hint)?.ifEmpty { null } ?: if (m.value == "" || m.value == "default") "The CLI's default model" else null,
+            description = m.description?.let(LabelText::hint)?.ifEmpty { null } ?: if (m.value == "" || m.value == "default") tr("The CLI's default model") else null,
             tag = LabelText.label(m.providerLabel).ifEmpty { null },
         )
         val live = models.take(LabelText.MAX_ITEMS).filter { it.legacy != true }.map(::toOption)
@@ -479,14 +491,14 @@ object ComposerControlsModel {
     /** The synthetic row's value for an unknown opencode approval policy (never a real mode). */
     const val UNKNOWN_POLICY_VALUE = "__unknown_approval_policy__"
 
-    const val LEGACY_NOTE = "Not advertised by your CLI, so this list can be out of date and may include " +
-        "models your account cannot use — the CLI validates on the next turn."
+    val LEGACY_NOTE: String get() = tr("Not advertised by your CLI, so this list can be out of date and may include " +
+        "models your account cannot use — the CLI validates on the next turn.")
 }
 
 /** lib/auto-continue-providers.ts: the engines that run Auto-continue; keep in step with the server list. */
 private val AUTO_CONTINUE_PROVIDERS = setOf("claude", "codex", "antigravity")
 
 /** Same words as the web client's CODEX_AUTO_COPY.sheetHint / the Codex Auto hint. */
-const val CODEX_AUTO_HINT = "Runs tools without asking and with no Codex sandbox"
-const val CODEX_AUTO_SHEET_HINT = "When on, Codex runs in Full access: tools run without asking and with no Codex sandbox. Turning it off puts back what you had. Your collaboration mode stays the same."
-const val AUTO_SHEET_HINT = "When on, the agent runs tools without asking. Your collaboration mode stays the same."
+val CODEX_AUTO_HINT: String get() = tr("Runs tools without asking and with no Codex sandbox")
+val CODEX_AUTO_SHEET_HINT: String get() = tr("When on, Codex runs in Full access: tools run without asking and with no Codex sandbox. Turning it off puts back what you had. Your collaboration mode stays the same.")
+val AUTO_SHEET_HINT: String get() = tr("When on, the agent runs tools without asking. Your collaboration mode stays the same.")
