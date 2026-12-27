@@ -1228,7 +1228,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
         if (slot in store.question(cfp).skipped) return
         // Two or more: mark and clear (kept for Undo skip), stay, never send.
         update { applySkip(it, slot) }
-        announce("${labels[pageIndex]} skipped.")
+        announce(tr("{label} skipped.", "label" to labels[pageIndex]))
         wishFocus(FocusKind.Primary)
     }
 
