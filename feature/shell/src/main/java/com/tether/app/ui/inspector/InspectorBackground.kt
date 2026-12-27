@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.tether.app.protocol.helpers.BackgroundWorkGlyph
 import com.tether.app.protocol.helpers.BackgroundWorkRow
 import com.tether.app.protocol.helpers.BgStopState
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.chat.BackgroundWorkUi
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
@@ -57,8 +58,8 @@ import com.tether.app.ui.theme.LocalTetherTypography
  * band's work rows, Stop keys and state lines.
  */
 
-internal const val STOP_STATE_STOPPING = "stopping…"
-internal const val STOP_STATE_FAILED = "could not be stopped"
+internal val STOP_STATE_STOPPING: String get() = tr("stopping…")
+internal val STOP_STATE_FAILED: String get() = tr("could not be stopped")
 
 /** H.1.9: where focus goes when the focused Stop's row leaves: the next row's Stop, else the previous, else the band heading. */
 @Stable
@@ -108,7 +109,7 @@ internal fun BgWorkRowView(row: BackgroundWorkRow) {
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .padding(start = 8.dp, end = 8.dp, top = 7.2.dp, bottom = 7.2.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$name, running" }
+            .semantics(mergeDescendants = true) { contentDescription = tr("{name}, running", "name" to name) }
             .testTag(InspectorTags.BgWorkRow),
         verticalArrangement = Arrangement.spacedBy(3.2.dp),
     ) {
@@ -122,7 +123,7 @@ internal fun BgWorkRowView(row: BackgroundWorkRow) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text("running", style = cssText(type.ui, 0.66f, 400), color = t.muted, modifier = Modifier.padding(start = 18.4.dp))
+        Text(tr("running"), style = cssText(type.ui, 0.66f, 400), color = t.muted, modifier = Modifier.padding(start = 18.4.dp))
     }
 }
 
@@ -157,7 +158,7 @@ internal fun BgStopKey(row: BackgroundWorkRow, state: BgStopState?, work: Backgr
                 .clickable(interactionSource = source, indication = null, role = Role.Button) { work.tap(row) }
                 .semantics {
                     contentDescription = row.stopName
-                    stateDescription = if (stopping) "stopping" else row.nextWords
+                    stateDescription = if (stopping) tr("stopping") else row.nextWords
                 }
                 .padding(horizontal = 10.dp)
                 .testTag(InspectorTags.BgStop),
@@ -165,7 +166,7 @@ internal fun BgStopKey(row: BackgroundWorkRow, state: BgStopState?, work: Backgr
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(TetherIcons.CircleStop, contentDescription = null, tint = t.danger, modifier = Modifier.size(11.dp))
-            Text("Stop", style = cssText(type.ui, 0.72f, 600), color = t.danger, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
+            Text(tr("Stop"), style = cssText(type.ui, 0.72f, 600), color = t.danger, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
         }
     }
 }

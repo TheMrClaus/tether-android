@@ -45,6 +45,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.LabelText
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionView
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -72,10 +75,12 @@ import kotlin.math.max
 private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 
 /** inspector.tsx RATE_LIMIT_COPY. */
-private val RATE_LIMIT_COPY = mapOf(
-    "allowed_warning" to "Approaching the rate limit",
-    "rejected" to "Rate limited — requests are being rejected",
-)
+private val RATE_LIMIT_COPY by perLanguage {
+    mapOf(
+        "allowed_warning" to tr("Approaching the rate limit"),
+        "rejected" to tr("Rate limited — requests are being rejected"),
+    )
+}
 
 /**
  * `RateLimitNotice`'s words: "<status copy>[ (<limit type>)][ — resets in …]", or null when the
@@ -108,13 +113,13 @@ data class McpServerView(val name: String, val status: String, val error: String
 
 /** mcp-health-card.tsx HEALTH_COPY. */
 fun mcpStatusCopy(status: String): String = when (status) {
-    "starting" -> "Starting"
-    "ready" -> "Ready"
-    "failed" -> "Failed"
-    "cancelled" -> "Cancelled"
-    "needs-auth" -> "Needs authentication"
-    "disabled" -> "Disabled"
-    else -> "Unknown"
+    "starting" -> tr("Starting")
+    "ready" -> tr("Ready")
+    "failed" -> tr("Failed")
+    "cancelled" -> tr("Cancelled")
+    "needs-auth" -> tr("Needs authentication")
+    "disabled" -> tr("Disabled")
+    else -> tr("Unknown")
 }
 
 /** `Object.values(state.mcpHealth)` sorted by name (bounded to the display cap). */
@@ -134,9 +139,16 @@ fun mcpServers(state: SessionView?): List<McpServerView> {
 /** The compact card's count: "N issue(s)" while any server is failed / needs auth, else "r/n ready". */
 fun mcpCountText(servers: List<McpServerView>): String {
     val problems = servers.count { it.problem }
-    if (problems > 0) return "$problems ${if (problems == 1) "issue" else "issues"}"
-    return "${servers.count { it.status == "ready" }}/${servers.size} ready"
+    if (problems > 0) return trn(problems, "{n} issue", "{n} issues")
+    val ready = servers.count { it.status == "ready" }
+    return trn(ready, "{ready}/{total} ready", "{ready}/{total} ready", "ready" to ready, "total" to servers.size)
 }
+
+/** The full card's count. */
+internal fun mcpServerCountText(n: Int): String = trn(n, "{n} server", "{n} servers")
+
+/** The opencode "Plugins" card's count. */
+internal fun mcpLoadedCountText(n: Int): String = trn(n, "{n} loaded", "{n} loaded")
 
 /**
  * `McpHealthCard` (compact in the inspector, full as opencode's "Plugins" card): hidden when there
@@ -150,7 +162,7 @@ fun McpHealthCard(
     label: String,
     modifier: Modifier = Modifier,
     compact: Boolean = true,
-    count: (Int) -> String = { n -> "$n server${if (n == 1) "" else "s"}" },
+    count: (Int) -> String = ::mcpServerCountText,
     /**
      * ta-coik.10: inside the telemetry panel the compact card reads as a band head
      * (telemetry-panel.css 331-333): the band gap above its rule, no glyph, the label as the
@@ -184,10 +196,10 @@ fun McpHealthCard(
                 .then(
                     if (compact) {
                         Modifier
-                            .clickable(role = Role.Button, onClickLabel = if (open) "Collapse" else "Expand") { open = !open }
+                            .clickable(role = Role.Button, onClickLabel = if (open) tr("Collapse") else tr("Expand")) { open = !open }
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "$label, $countText"
-                                stateDescription = if (open) "Expanded" else "Collapsed"
+                                stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                             }
                     } else {
                         Modifier.padding(horizontal = t.css.spaceMd).semantics(mergeDescendants = true) { contentDescription = "$label, $countText" }
@@ -261,13 +273,13 @@ private fun McpServerRow(server: McpServerView, compact: Boolean, last: Boolean)
             val errorStyle = TextStyle(fontFamily = type.ui, fontSize = rem(if (compact) 0.7f else 0.76f), lineHeight = 1.4.em)
             if (compact) {
                 Text(
-                    "View error",
+                    tr("View error"),
                     style = TextStyle(fontFamily = type.ui, fontSize = rem(0.68f)),
                     color = t.warning,
                     modifier = Modifier
                         .heightIn(min = 44.dp)
                         .clickable(role = Role.Button) { errorOpen = !errorOpen }
-                        .semantics { stateDescription = if (errorOpen) "Expanded" else "Collapsed" }
+                        .semantics { stateDescription = if (errorOpen) tr("Expanded") else tr("Collapsed") }
                         .padding(vertical = 12.dp),
                 )
                 if (errorOpen) Text(proseText(error), style = errorStyle, color = statusColor, modifier = Modifier.padding(bottom = t.css.spaceSm))
@@ -286,7 +298,7 @@ private fun McpServerRow(server: McpServerView, compact: Boolean, last: Boolean)
 fun InspectorMcpHealth(provider: String, engineGeneration: String?, state: SessionView?, modifier: Modifier = Modifier) {
     val servers = remember(state) { mcpServers(state) }
     when {
-        provider != "opencode" -> McpHealthCard(servers, "MCP health", modifier, compact = true)
-        engineGeneration == "opencode-serve-v2" -> McpHealthCard(servers, "Plugins", modifier, compact = false, count = { n -> "$n loaded" })
+        provider != "opencode" -> McpHealthCard(servers, tr("MCP health"), modifier, compact = true)
+        engineGeneration == "opencode-serve-v2" -> McpHealthCard(servers, tr("Plugins"), modifier, compact = false, count = ::mcpLoadedCountText)
     }
 }
