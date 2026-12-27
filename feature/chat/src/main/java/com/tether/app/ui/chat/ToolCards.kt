@@ -494,7 +494,7 @@ internal fun InterruptedEvidence(output: com.tether.app.protocol.tree.JsValue?) 
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button) { open = !open }
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
@@ -528,7 +528,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button) { open.toggle() }
-                .semantics(mergeDescendants = true) { stateDescription = if (open.value) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open.value) tr("Expanded") else tr("Collapsed") }
                 .heightIn(min = 44.dp)
                 .then(if (open.value) Modifier.drawBehind { drawRect(t.line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) } else Modifier)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -734,7 +734,7 @@ internal fun ToolActivityHeader(summary: String, running: Boolean, hasErrors: Bo
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     contentDescription = summary
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs)
