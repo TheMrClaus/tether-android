@@ -39,7 +39,6 @@
 "Network, auth, storage, GitHub"
 "New folder name"
 "No folders are available here."
-"Not started"
 "Notification permission was not granted."
 "Notifications are blocked in this device’s settings."
 "Off on this device. Enable to receive approval and turn-completion alerts."
@@ -63,7 +62,6 @@
 "Secure Tether sign-in; manage passkeys, signed-in sessions, and paired devices"
 "See how to fix it"
 "Server settings"
-"Server update"
 "Session behavior"
 "Session settings"
 "Sessions opened on this phone"
@@ -75,17 +73,13 @@
 "Show tip"
 "Sign-in screen"
 "Sign-in screen"
-"Signed out"
-"Step ${index + 1} of $count: ${UpdatePhases.label(index)}"
 "Tether pairing code"
 "The folder pre-selected when you create a new session. Click 'Use current' to set it to your current workspace. Leave empty to use the server's workspace root."
 "The header your proxy adds with the visitor's address"
 "The server’s push key changed. Re-enable notifications on this device."
 "These profiles belong to provider accounts. Open the canonical account detail to manage access, usage, and advanced execution settings together."
-"Updating…"
 "Use current"
 "Use this folder"
-"What's changed"
 "^Claude Code \\((.*)\\)$"	regex that reads the server label
 "host install"	wire value compared with the server's detection source
 "host install (auto)"	wire value compared with the server's effectiveSource
