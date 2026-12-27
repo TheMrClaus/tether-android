@@ -11,6 +11,7 @@ import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.helpers.ModelPicker
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.protocol.model.SessionView
@@ -691,7 +692,7 @@ internal fun modelUsageContributors(entry: JsObj, runs: List<SubagentRun>, mainM
     val labels = ArrayList<UsageContributor>()
     if (matches(mainRawModel) || matches(mainModel)) labels.add(UsageContributor("Main session", isApp = true))
     for (run in runs) if (matches(strOf(run.usage?.get("model")))) labels.add(UsageContributor(run.title, isApp = false))
-    if (labels.isEmpty()) labels.add(UsageContributor(if (runs.isEmpty()) "Main session" else "Unidentified sub-agent", isApp = true))
+    if (labels.isEmpty()) labels.add(UsageContributor(if (runs.isEmpty()) tr("Main session") else tr("Unidentified sub-agent"), isApp = true))
     return labels
 }
 
@@ -758,9 +759,9 @@ internal fun runModelReading(run: SubagentRun, declared: SubagentDefault?): Pair
  */
 internal fun effortMissingReason(agentType: String?): String =
     if (!agentType.isNullOrEmpty()) {
-        "The Agent call set no effort, and no effort declaration was found for the \"$agentType\" agent type (looked in the session's project and Claude home agent files)"
+        tr("The Agent call set no effort, and no effort declaration was found for the \"{agentType}\" agent type (looked in the session's project and Claude home agent files)", "agentType" to agentType)
     } else {
-        "The Agent call set no effort, and the run names no agent type to look a declaration up for"
+        tr("The Agent call set no effort, and the run names no agent type to look a declaration up for")
     }
 
 internal fun subagentsBand(
@@ -808,7 +809,7 @@ internal fun subagentsBand(
         aside = aside,
         rows = rows,
         moreOpen = rows.drop(SubagentsBand.VISIBLE_RUNS).any { it.active },
-        partialNote = if (summary.partial && summary.measured > 0) "Tokens captured for ${summary.measured} of ${summary.total} runs." else null,
+        partialNote = if (summary.partial && summary.measured > 0) tr("Tokens captured for {measured} of {total} runs.", "measured" to summary.measured, "total" to summary.total) else null,
         unmatched = unmatched,
     )
 }
@@ -851,9 +852,9 @@ internal fun runUsage(run: SubagentRun, declared: SubagentDefault? = null): RunU
         title = label(run.title),
         status = STATUS_TEXT[run.status] ?: run.status,
         ledger = listOf(
-            LedgerRow("Tokens", if (measured) Format.compactNumber(run.totalTokens!!) else "—", note = if (measured) "This sub-agent only" else "Not captured"),
+            LedgerRow("Tokens", if (measured) Format.compactNumber(run.totalTokens!!) else "—", note = if (measured) tr("This sub-agent only") else tr("Not captured")),
             // Issue #172: a child run in its own native thread streams no steps here.
-            LedgerRow("Steps", if (thread) "—" else run.steps.toString(), note = if (thread) "Not streamed" else "Recorded"),
+            LedgerRow("Steps", if (thread) "—" else run.steps.toString(), note = if (thread) tr("Not streamed") else "Recorded"),
         ),
         gap = if (measured) null else "${usageGapReason(run)}.",
         specs = specs,
@@ -993,9 +994,9 @@ internal fun services(
     val setup = if (running || failed) {
         ServiceSetup(
             text = if (running) {
-                "Running this project's setup commands — the first turn starts when they finish."
+                tr("Running this project's setup commands — the first turn starts when they finish.")
             } else {
-                "This project's setup commands failed. The checkout is still usable."
+                tr("This project's setup commands failed. The checkout is still usable.")
             },
             failed = failed,
             log = log.takeIf { it.isNotEmpty() }?.let { Seg(bound(it.joinToString("\n"), MAX_PROSE * 4), Rule.Code) },
@@ -1004,7 +1005,7 @@ internal fun services(
         null
     }
     return ServicesSection(
-        count = if (scripts.isEmpty()) "none declared" else "${scripts.size} declared",
+        count = if (scripts.isEmpty()) tr("none declared") else "${scripts.size} declared",
         setup = setup,
         skipped = skipped,
         configWarnings = warnings.map(::prose),
@@ -1090,8 +1091,8 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             add(
                 SpecRow(
                     "Engine",
-                    listOf(app(if (v2) "App server v2" else "Legacy exec v1")),
-                    listOf(Note(listOf(app(if (v2) "Persistent, interactive Codex session" else "Preserved without automatic migration")))),
+                    listOf(app(if (v2) tr("App server v2") else tr("Legacy exec v1"))),
+                    listOf(Note(listOf(app(if (v2) tr("Persistent, interactive Codex session") else tr("Preserved without automatic migration"))))),
                 ),
             )
         }
@@ -1119,9 +1120,9 @@ internal fun runtime(session: AgentSession, state: SessionView?): RuntimeSection
             if (setup != null && setup != "none" && setup != "ok") {
                 val failed = setup == "failed"
                 val text = if (failed) {
-                    "This project's setup commands did not finish. The checkout is still usable — see the Services panel for the log."
+                    tr("This project's setup commands did not finish. The checkout is still usable — see the Services panel for the log.")
                 } else {
-                    "Running this project's setup commands. The first turn starts when they finish."
+                    tr("Running this project's setup commands. The first turn starts when they finish.")
                 }
                 add(SpecRow("Setup", listOf(app(if (failed) "Failed" else "Running")), listOf(Note(listOf(app(text)), status = true))))
             }
