@@ -1,6 +1,7 @@
 package com.tether.app.ui.chat
 
 import com.tether.app.protocol.helpers.Elapsed
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.Vocab
@@ -216,7 +217,7 @@ private fun classify(block: JsObj, ctx: StepRowContext): Classified {
             val limit = num(input["limit"])
             val meta = when {
                 offset != null && limit != null -> "L${numText(offset)}\u2013${numText(offset + limit - 1)}"
-                offset != null -> "from L${numText(offset)}"
+                offset != null -> tr("from L{numText}", "numText" to numText(offset))
                 else -> ""
             }
             return mk(StepKind.Read, StepGlyph.FileText, "Read", "Reading", pathArg(firstPath(input), cwd), meta)
