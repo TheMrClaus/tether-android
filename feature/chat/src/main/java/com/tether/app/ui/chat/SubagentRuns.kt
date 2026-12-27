@@ -345,8 +345,8 @@ fun SubagentRunStats(run: SubagentRun) {
         run.childProvider?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it) }
         run.delegateMode?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it) }
         served?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Served by {value}", "value" to it)) }
-        if (showRequested) SubrunChip("asked $requested")
-        run.requestedEffort?.takeIf { it.isNotEmpty() }?.let { SubrunChip("$it effort") }
+        if (showRequested) SubrunChip(tr("asked {requested}", "requested" to requested))
+        run.requestedEffort?.takeIf { it.isNotEmpty() }?.let { SubrunChip(tr("{value} effort", "value" to it)) }
         val tokens = run.totalTokens
         if (tokens != null) {
             SubrunChip("${Format.compactNumber(tokens)} tok")
@@ -733,7 +733,7 @@ internal fun runHeadStatus(run: SubagentRun): String {
     val elapsed = Elapsed.elapsedLabel(run.elapsedSeconds?.let(::JsNum))
     return runStatusText(run) +
         (if (run.status == RUN_RUNNING && elapsed.isNotEmpty()) " · $elapsed" else "") +
-        (run.spawned?.exitCode?.let { " · exit $it" } ?: "")
+        (run.spawned?.exitCode?.let { tr(" · exit {value}", "value" to it) } ?: "")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
