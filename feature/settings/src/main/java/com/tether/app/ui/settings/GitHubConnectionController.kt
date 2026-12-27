@@ -90,7 +90,7 @@ object GitHubCopy {
         val version = status.ghVersion?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
         val scopes = status.scopes.map(LabelText::label).filter { it.isNotEmpty() }
         return buildString {
-            append("Connected as @").append(account)
+            append(tr("Connected as @{account}", "account" to account))
             append(if (status.managedToken) tr(" · managed token") else tr(" · host gh login"))
             if (version != null) append(" · gh ").append(version)
             if (scopes.isNotEmpty()) append(" · ").append(scopes.joinToString(", "))

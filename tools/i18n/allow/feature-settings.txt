@@ -210,7 +210,6 @@
 "Connect accounts"
 "Connect and manage the provider accounts Tether uses, then review their limits and balances."
 "Connect provider accounts; sync and review limits and balances"
-"Connected as @"
 "Control metadata, lifecycle, session defaults, and contextual providers"
 "Copy code"
 "Copy code"
