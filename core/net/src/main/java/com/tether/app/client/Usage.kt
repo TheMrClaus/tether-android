@@ -69,7 +69,26 @@ data class UsageTotals(
     val costPartial: Boolean,
     val avgTokensPerSession: Double,
     val cacheEfficiencyPct: Double,
+    val cacheSavingsUSD: Double = 0.0,
+    val pricedTokens: Double = 0.0,
+    val costCoveragePct: Double = 100.0,
+    val outputTokensPerTurn: Double = 0.0,
 )
+
+/** `PreviousPeriod`: comparison against the equal-length window immediately before `since`. */
+data class UsagePreviousPeriod(
+    val days: Double,
+    val sinceDay: String,
+    val untilDay: String,
+    val tokens: Double,
+    val costUSD: Double,
+    val sessions: Double,
+    val turns: Double,
+    val cacheEfficiencyPct: Double,
+)
+
+/** `UnpricedModel`: model with tokens that had no public price card. */
+data class UsageUnpricedModel(val key: String, val tokens: Double, val sessions: Double)
 
 /** `TopEntry`: [key] is raw server text (bounded). */
 data class UsageTopEntry(val key: String, val value: Double, val sharePct: Double)
@@ -77,7 +96,14 @@ data class UsageTopEntry(val key: String, val value: Double, val sharePct: Doubl
 data class UsageMostUsed(val harness: UsageTopEntry?, val provider: UsageTopEntry?, val agent: UsageTopEntry?, val model: UsageTopEntry?)
 
 /** `DimObj` / `ModelDim`: [key] is raw server text (bounded). */
-data class UsageDimension(val key: String, val tokens: Double, val sessions: Double, val turns: Double)
+data class UsageDimension(
+    val key: String,
+    val tokens: Double,
+    val sessions: Double,
+    val turns: Double,
+    val costUSD: Double = 0.0,
+    val cacheEfficiencyPct: Double = 0.0,
+)
 
 /** `Scalar`. */
 data class UsageCount(val key: String, val count: Double)
@@ -92,6 +118,7 @@ data class UsageDay(
     val output: Double,
     val cacheRead: Double,
     val cacheCreation: Double,
+    val costUSD: Double = 0.0,
 )
 
 data class UsageComposition(val input: Double, val output: Double, val cacheRead: Double, val cacheCreation: Double)
@@ -108,6 +135,9 @@ data class UsageSession(
     val cacheCreation: Double,
     val costUSD: Double,
     val costPartial: Boolean,
+    val harness: String = "",
+    val account: String? = null,
+    val cacheEfficiencyPct: Double = 0.0,
 )
 
 /** usage-dashboard.tsx `UsagePayload`, the parts the page draws. */
@@ -128,6 +158,9 @@ data class UsageAnalytics(
     val effort: List<Pair<String, Double>>,
     val tokenComposition: UsageComposition,
     val topSessions: List<UsageSession>,
+    val byAccount: List<UsageDimension> = emptyList(),
+    val unpricedModels: List<UsageUnpricedModel> = emptyList(),
+    val previousPeriod: UsagePreviousPeriod? = null,
 )
 
 // ---- GET /api/usage/accounts -----------------------------------------------------------------
@@ -442,6 +475,10 @@ object UsageJson {
                 costPartial = truthy(totals["costPartial"]),
                 avgTokensPerSession = num(totals["avgTokensPerSession"]),
                 cacheEfficiencyPct = num(totals["cacheEfficiencyPct"]),
+                cacheSavingsUSD = num(totals["cacheSavingsUSD"]),
+                pricedTokens = num(totals["pricedTokens"]),
+                costCoveragePct = finite(totals["costCoveragePct"]) ?: 100.0,
+                outputTokensPerTurn = num(totals["outputTokensPerTurn"]),
             ),
             mostUsed = UsageMostUsed(
                 harness = top(mostUsed?.get("harness")),
@@ -465,6 +502,7 @@ object UsageJson {
                     output = num(o["output"]),
                     cacheRead = num(o["cacheRead"]),
                     cacheCreation = num(o["cacheCreation"]),
+                    costUSD = num(o["costUSD"]),
                 )
             },
             heat = (obj["heat"] as? JsonArray).orEmpty().take(HEAT_CELLS).map(::num),
@@ -487,6 +525,31 @@ object UsageJson {
                     cacheCreation = num(o["cacheCreation"]),
                     costUSD = num(o["costUSD"]),
                     costPartial = truthy(o["costPartial"]),
+                    harness = text(o["harness"], MAX_CODE).orEmpty(),
+                    account = text(o["account"], MAX_TEXT),
+                    cacheEfficiencyPct = num(o["cacheEfficiencyPct"]),
+                )
+            },
+            byAccount = rows(obj["byAccount"], ::dimension),
+            unpricedModels = rows(obj["unpricedModels"]) { o ->
+                UsageUnpricedModel(
+                    key = text(o["key"], MAX_TEXT) ?: return@rows null,
+                    tokens = num(o["tokens"]),
+                    sessions = num(o["sessions"]),
+                )
+            },
+            previousPeriod = (obj["previousPeriod"] as? JsonObject)?.let { p ->
+                val sinceDay = text(p["sinceDay"], 32) ?: return@let null
+                val untilDay = text(p["untilDay"], 32) ?: return@let null
+                UsagePreviousPeriod(
+                    days = num(p["days"]),
+                    sinceDay = sinceDay,
+                    untilDay = untilDay,
+                    tokens = num(p["tokens"]),
+                    costUSD = num(p["costUSD"]),
+                    sessions = num(p["sessions"]),
+                    turns = num(p["turns"]),
+                    cacheEfficiencyPct = num(p["cacheEfficiencyPct"]),
                 )
             },
         )
@@ -648,6 +711,8 @@ object UsageJson {
         tokens = num(o["tokens"]),
         sessions = num(o["sessions"]),
         turns = num(o["turns"]),
+        costUSD = num(o["costUSD"]),
+        cacheEfficiencyPct = num(o["cacheEfficiencyPct"]),
     )
 
     private fun count(o: JsonObject): UsageCount? = UsageCount(text(o["key"], MAX_TEXT) ?: return null, num(o["count"]))
