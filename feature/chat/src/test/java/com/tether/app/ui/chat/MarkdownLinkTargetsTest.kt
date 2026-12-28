@@ -56,9 +56,8 @@ class MarkdownLinkTargetsTest {
     }
 
     @Test fun otherShapesAfterTheSchemeAreNotPaths() {
-        // `sandbox:/` is the folder `/`, which the app's file link takes as it takes `/`.
         val targets = listOf(
-            "sandbox://host/x.png", "sandbox:////x.png", "sandbox:x.png", "sandbox:", "sandbox:%2Fetc%2Fpasswd",
+            "sandbox:/", "sandbox://host/x.png", "sandbox:////x.png", "sandbox:x.png", "sandbox:", "sandbox:%2Fetc%2Fpasswd",
             "xsandbox:/a/b.ts", "sandbox:javascript:alert", "sandbox:/%2F%2Fhost/x.png", "\u017Fandbox:/a/b.ts",
         )
         for (target in targets) {
@@ -127,7 +126,8 @@ class MarkdownLinkTargetsTest {
     }
 
     @Test fun aVeryLongTargetDoesNotOverflow() {
-        assertEquals(1, parseInline("[a](" + "(b)".repeat(6000) + ")").size)
+        val target = "(b)".repeat(6000)
+        assertEquals(listOf(inert(target, "a")), parseInline("[a]($target)"))
     }
 
     @Test fun findCountsWhatIsPaintedLabelAndTarget() {

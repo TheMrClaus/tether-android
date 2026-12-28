@@ -258,17 +258,26 @@ internal fun inlineAnnotated(
     onLink: (MdInline.Link) -> Unit,
     cursor: FindCursor? = null,
     files: FileLinkDraw? = null,
-): AnnotatedString = buildAnnotatedString { appendInline(nodes, t, type, baseWeight, onLink, cursor, linePlan(nodes), files) }
+): AnnotatedString = buildAnnotatedString {
+    appendInline(nodes, t, type, baseWeight, onLink, cursor, linePlan(nodes, showPaths = files == null), files)
+}
 
 /** The line's pieces in reading order (inline code drawn by the code rule), for its [ProsePlan]. */
-internal fun linePlan(nodes: List<MdInline>): ProsePlan {
+internal fun linePlan(nodes: List<MdInline>, showPaths: Boolean): ProsePlan {
     val segments = ArrayList<ProsePlan.Segment>()
     fun walk(list: List<MdInline>) {
         for (node in list) when (node) {
             is MdInline.Text -> segments.add(ProsePlan.Segment(node.text))
             is MdInline.Code -> segments.add(ProsePlan.Segment(node.text, code = true))
             is MdInline.Link -> walk(node.children)
-            is MdInline.FileLink -> walk(node.children)
+            is MdInline.FileLink -> {
+                walk(node.children)
+                if (showPaths && showsPath(node)) {
+                    segments.add(ProsePlan.Segment(" ("))
+                    segments.add(ProsePlan.Segment(shortTarget(node.path), code = true))
+                    segments.add(ProsePlan.Segment(")"))
+                }
+            }
             is MdInline.Span -> walk(node.children)
             is MdInline.Target -> {
                 if (node.paren) segments.add(ProsePlan.Segment(" ("))
@@ -320,9 +329,11 @@ private fun AnnotatedString.Builder.appendInline(
                     linkInteractionListener = { onLink(node) },
                 ),
             ) { appendInline(node.children, t, type, weight, onLink, cursor, plan) }
-            // ta-9jnm: a markdown link to a path is a link only where the host can open it, else its label.
+            // ta-9jnm: a markdown link to a path is a link only where the host can open it; elsewhere its label, then the
+            // path, quiet and inert (no find marks: [countInlineMatches] counts the label only).
             is MdInline.FileLink -> if (files == null) {
                 appendInline(node.children, t, type, weight, onLink, cursor, plan)
+                if (showsPath(node)) appendTarget(node.path, paren = true, cursor = null, t = t, plan = plan)
             } else {
                 withLink(
                     LinkAnnotation.Clickable(
@@ -347,6 +358,9 @@ private fun AnnotatedString.Builder.appendInline(
         }
     }
 }
+
+/** A label that already is the path says where it goes. */
+private fun showsPath(link: MdInline.FileLink): Boolean = !isSameAsTarget(link.children.plainText(), link.path)
 
 /**
  * tth-8vog: where an inert link or picture pointed: quiet text in its own left-to-right isolate (its own controls are

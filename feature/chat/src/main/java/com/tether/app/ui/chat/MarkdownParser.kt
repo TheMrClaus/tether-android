@@ -47,7 +47,7 @@ sealed interface MdInline {
     /**
      * ta-9jnm: `[label](/abs/path)` or `[label](file:///abs/path)`: a link to a file on the machine the session
      * runs on ([path] absolute, decoded, any line suffix removed). It is drawn as a link only where the host
-     * can open a file; anywhere else it is its label alone.
+     * can open a file; anywhere else it is its label and then the path, inert.
      */
     data class FileLink(val path: String, val children: List<MdInline>) : MdInline
 

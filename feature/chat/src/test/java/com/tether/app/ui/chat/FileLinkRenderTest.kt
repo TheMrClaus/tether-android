@@ -122,14 +122,19 @@ class FileLinkRenderTest {
         }
     }
 
-    @Test fun aFileLinkNodeDrawsAsItsLabelWithNoOpener() {
+    @Test fun aFileLinkNodeWithNoOpenerShowsItsPathInert() {
         theme()
         val line = parseInline("see [the notes](/home/u/n.md)")
         val s = draw(line, linked = false)
-        assertEquals("see the notes", s.text)
+        assertEquals("see the notes (\u2066/home/u/n.md\u2069)", s.text)
         assertEquals(0, s.getLinkAnnotations(0, s.length).size)
         val l = draw(line, linked = true)
         assertEquals("see the notes", l.text)
         assertEquals(1, l.getLinkAnnotations(0, l.length).size)
+    }
+
+    @Test fun aLabelThatIsThePathShowsOnce() {
+        theme()
+        assertEquals("/home/u/n.md", draw(parseInline("[/home/u/n.md](/home/u/n.md)"), linked = false).text.trim())
     }
 }

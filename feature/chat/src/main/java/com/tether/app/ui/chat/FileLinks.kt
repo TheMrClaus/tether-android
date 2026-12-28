@@ -134,24 +134,61 @@ object FileLinks {
     private fun isSeparator(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\u00A0'
 
     /**
-     * An href from a markdown link: `/abs/path` or `file:///abs/path` (percent-encoded), any path (the
-     * author chose it; a folder opens as a folder). Returns the resolved absolute path, or null.
+     * An href from a markdown link, by the web's rules (tether lib/file-mentions.ts `scanHref`): `/abs/path`,
+     * `file:///abs/path` or `sandbox:/abs/path`; the whole string is the path, with nothing stripped from its ends.
+     * A `#L` / `:L` suffix, or else any `#` or `?` tail, is cut, then the path is percent-decoded (a bad escape keeps the
+     * raw text). Returns the resolved absolute path, or null. On top of the web, a path with a hidden character is refused.
      */
     internal fun hrefPath(target: String): String? {
-        val href = sandboxPath(target) ?: target
-        var s = 0
-        var e = href.length
-        while (s < e && href[s] in LEADING) s++
-        e = stripTrailing(href, s, e)
-        var body = href.substring(s, e)
-        if (body.length > MAX_TOKEN) return null
-        if (body.startsWith("file://")) body = body.removePrefix("file://")
-        if (!body.startsWith("/")) return null
-        body = percentDecode(body) ?: return null
-        val path = body.removeSuffixLine()
-        if (rejected(path)) return null
-        return normalize(path)
+        var rest = sandboxPath(target) ?: target
+        if (rest.startsWith("file:///")) {
+            rest = rest.substring("file://".length)
+        } else if (!rest.startsWith("/") || rest.startsWith("//")) {
+            return null
+        }
+        val fragment = HREF_FRAGMENT.find(rest)
+        rest = if (fragment != null) {
+            rest.substring(0, fragment.range.first)
+        } else {
+            val tail = rest.indexOfFirst { it == '#' || it == '?' }
+            (if (tail >= 0) rest.substring(0, tail) else rest).replace(HREF_LINE_COL, "")
+        }
+        val path = percentDecode(rest) ?: rest
+        if (!acceptableHref(path)) return null
+        // Lexical, and never above the root: a `..` there is dropped, as on the web.
+        val parts = ArrayList<String>()
+        for (seg in path.split('/')) {
+            when (seg) {
+                "", "." -> Unit
+                ".." -> parts.removeLastOrNull()
+                else -> parts.add(seg)
+            }
+        }
+        return "/" + parts.joinToString("/")
     }
+
+    /** lib/file-mentions.ts `acceptableAbsolute`: no folder spelling, no date, a lone segment only with a known extension. */
+    private fun acceptableHref(path: String): Boolean {
+        if (path.length < 2 || path[0] != '/' || path.contains("//") || path.endsWith("/")) return false
+        if (path.codePoints().anyMatch { hidden(it) }) return false
+        val segments = path.substring(1).split('/')
+        if (segments.all { seg -> seg.all { it in '0'..'9' } }) return false
+        if (segments.size >= 2) return true
+        val dot = segments[0].lastIndexOf('.')
+        return dot > 0 && segments[0].substring(dot + 1).lowercase(java.util.Locale.ROOT) in HREF_BARE_EXTENSIONS
+    }
+
+    private val HREF_FRAGMENT = Regex("#L\\d+(?:-L?\\d+)?\\z")
+    private val HREF_LINE_COL = Regex(":\\d+(?::\\d+|-\\d+)?\\z")
+
+    /** lib/file-mentions.ts `KNOWN_EXTENSIONS`: what makes a one-segment href (`/notes.md`) a file rather than a route. */
+    private val HREF_BARE_EXTENSIONS: Set<String> = setOf(
+        "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "json", "jsonc", "json5", "md", "mdx", "markdown", "txt", "rst",
+        "py", "rb", "go", "rs", "java", "kt", "kts", "swift", "c", "h", "cc", "cpp", "hpp", "cs", "php", "lua", "sh", "bash",
+        "zsh", "fish", "ps1", "sql", "css", "scss", "sass", "less", "html", "htm", "xml", "svg", "yml", "yaml", "toml", "ini",
+        "env", "conf", "cfg", "lock", "log", "csv", "tsv", "diff", "patch", "vue", "svelte", "astro", "gradle", "proto",
+        "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "pdf", "zip", "tar", "gz", "wasm", "ipynb", "properties",
+    )
 
     /**
      * The path part (still percent-encoded) of `sandbox:/abs` or `sandbox:///abs`, how some agents write a path on the

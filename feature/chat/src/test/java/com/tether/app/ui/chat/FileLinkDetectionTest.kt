@@ -128,7 +128,8 @@ class FileLinkDetectionTest {
 
     @Test fun aClimbOutOfTheRootIsRefused() {
         assertEquals(emptyList<String>(), paths("../../../x.md", FileLinkSource.Code))
-        assertNull(FileLinks.hrefPath("/../x.md"))
+        // A link target follows the web: a climb above the root stays at the root.
+        assertEquals("/x.md", FileLinks.hrefPath("/../x.md"))
     }
 
     @Test fun aHiddenCharacterRefusesTheToken() {
@@ -140,9 +141,22 @@ class FileLinkDetectionTest {
         assertEquals(emptyList<String>(), paths("/a/*.png /a/b|c.png /a/<b>.png"))
     }
 
-    @Test fun aBadPercentEscapeRefusesTheHref() {
-        assertNull(FileLinks.hrefPath("file:///a/%zz.md"))
-        assertNull(FileLinks.hrefPath("file:///a/%E0%A4%A.md"))
+    @Test fun aBadPercentEscapeKeepsTheRawText() {
+        assertEquals("/a/%zz.md", FileLinks.hrefPath("file:///a/%zz.md"))
+        assertEquals("/a/%E0%A4%A.md", FileLinks.hrefPath("file:///a/%E0%A4%A.md"))
+    }
+
+    @Test fun aHrefFollowsTheWebsRules() {
+        val links = listOf(
+            "/a/b.md#usage" to "/a/b.md", "/a/b.md?x=1" to "/a/b.md", "/a/100%.md" to "/a/100%.md",
+            "/../../etc/passwd" to "/etc/passwd", "/app/file(1)" to "/app/file(1)", "/a/b.ts:12-20" to "/a/b.ts",
+            "/notes.md" to "/notes.md", "/a/b.md." to "/a/b.md.",
+        )
+        for ((href, path) in links) assertEquals(href, path, FileLinks.hrefPath(href))
+        for (href in listOf("/", "/tmp", "/mnt/x/", "/10/09", "/a//b.md")) assertNull(href, FileLinks.hrefPath(href))
+    }
+
+    @Test fun otherSchemesAreNoPath() {
         assertNull(FileLinks.hrefPath("file://host/a.md"))
         assertNull(FileLinks.hrefPath("a/b.md"))
         assertNull(FileLinks.hrefPath("//cdn/a.md"))
