@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,9 +46,9 @@ class UsageViewStateTest {
     private var shown: UsageDashboardState? = null
     private var width by mutableStateOf(412.dp)
 
-    private fun page(json: String): @androidx.compose.runtime.Composable () -> Unit = {
+    private fun page(json: String, env: UsageEnv = UsageFixtures.env): @androidx.compose.runtime.Composable () -> Unit = {
         TetherTheme(ThemeMode.Dark) {
-            CompositionLocalProvider(LocalUsageEnv provides UsageFixtures.env) {
+            CompositionLocalProvider(LocalUsageEnv provides env) {
                 val state = rememberUsageDashboardState()
                 shown = state
                 LaunchedEffect(state) { state.onResult(state.range, UsageCall.Ok(UsageFixtures.analytics(json), UsageFixtures.ORIGIN)) }
@@ -163,6 +166,17 @@ class UsageViewStateTest {
             )
             assertEquals("2,1 mi via subagentes · ${UsageFormat.compact(1175.0)} de saída/\u2060turno", averageSub("2,1 mi", 1175.0))
             assertEquals("Gerado em agora · As estimativas de custo cobrem os modelos conhecidos. ", usageFootnote("agora", partial = false))
+        }
+    }
+
+    @Test
+    fun theWidestTableCellIsDrawnWhole() = I18n.use("pt-BR") {
+        rule.setContent(page(extendedUsageJson(), UsageFixtures.env.copy(locale = java.util.Locale.forLanguageTag("pt-BR"))))
+        rule.onNodeWithTag(UsageTags.tab(UsageTab.Sessions)).performClick()
+        for (text in listOf("estimativa indisponível", "900\u00a0mil")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onAllNodesWithText(text, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(text, false, layouts.single().isLineEllipsized(0))
         }
     }
 

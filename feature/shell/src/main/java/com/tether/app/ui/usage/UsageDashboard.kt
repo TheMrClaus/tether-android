@@ -871,7 +871,9 @@ private fun PhoneLeaders(data: UsageAnalytics) {
         Triple(tr("Provider"), mu.provider?.key, mu.provider?.let { "${UsageFormat.js(it.sharePct)}%" }),
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(UsageTags.Leaders), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(2).forEach { row ->
+        // Large text in Portuguese leaves half a row too narrow for the longer labels and the name: one leader per row.
+        val perRow = if (I18n.locale(java.util.Locale.US) != java.util.Locale.US && LocalDensity.current.fontScale > 1.15f) 1 else 2
+        items.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (label, value, detail) ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -887,7 +889,7 @@ private fun PhoneLeaders(data: UsageAnalytics) {
                         detail?.let { Text(it, color = t.ink, maxLines = 1, style = px(type.mono, 12f, 700)) }
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                if (row.size < perRow) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -1645,7 +1647,8 @@ private fun TopSessionsTable(view: UsageDashboardState, data: UsageAnalytics, la
         heads.indices.map { c ->
             val head = measurer.measure(heads[c], headStyle).size.width
             val cells = rows.maxOfOrNull { r -> measurer.measure(r[c], if (c in numeric) numStyle else if (c < 3) monoStyle else cellStyle).size.width } ?: 0
-            with(density) { (maxOf(head, cells).toDp() + padH * 2).let { if (c < 3) minOf(it, maxMono + padH * 2) else it } }
+            // The cell's padding rounds each side to whole pixels: add it the same way, or the widest text loses a pixel.
+            with(density) { (maxOf(head, cells) + padH.roundToPx() * 2).toDp().let { if (c < 3) minOf(it, maxMono + padH * 2) else it } }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = tr("Top sessions by token usage") }.testTag(UsageTags.Table)) {
