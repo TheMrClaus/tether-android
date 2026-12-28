@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -3867,6 +3868,7 @@ class RealTetherClient(
                     return
                 }
                 if (takeForkRefusal(message)) return
+                if (takeSlashRefusal(webSocket, message)) return
                 // v154: `supervisor_down` naming a pending send / queue-add is FINAL for it: failed at once, text
                 // kept, never redelivered (the record leaves the store and its key is tombstoned).
                 if (message.code == ERROR_CODE_SUPERVISOR_DOWN) refuseSupervisorDown(webSocket, message.recordKey)
@@ -5133,6 +5135,28 @@ class RealTetherClient(
             // one already failed, keeps what it had); the bound then runs on this write's total.
             if (retainedFailed.retainNew(before, failedSendsState.value, givenUp.records)) reconcileRetainedLocked()
         }
+    }
+
+    /**
+     * W129 (use-tether.ts, `slash_*`): a slash command refused at admission. The record leaves the store (so no drain sends it
+     * again) and its text is handed back through [refusedCommands]. False (the error reads as any other) without a record.
+     */
+    private fun takeSlashRefusal(webSocket: WebSocket, message: ServerMessage.ErrorFrame): Boolean {
+        val code = message.code?.takeIf { it.startsWith("slash_") } ?: return false
+        val sessionId = message.sessionId ?: return false
+        val key = message.recordKey ?: return false
+        var refused: RefusedCommand? = null
+        ifCurrent(webSocket) {
+            val record = pendingStore.records.firstOrNull { it.key == key && it.sessionId == sessionId } ?: return@ifCurrent
+            val origin = socketOrigin ?: return@ifCurrent
+            pendingStore = PendingInput.discardKey(pendingStore, key).store
+            forgetLocked(listOf(key))
+            refused = RefusedCommand(sessionId, record.text, origin, code, LabelText.label(message.commandName), LabelText.error(message.message))
+        }
+        val command = refused ?: return false
+        refusedCommandChannel.trySend(command)
+        persistPending()
+        return true
     }
 
     /** v154: the pending record [key] is refused as `supervisor_down` on [webSocket]: failed now, never redelivered. */
@@ -6691,6 +6715,8 @@ class RealTetherClient(
 
     /** use-tether.ts:1984-1987: the clock reading of the last handover-request that went out (never: far in the past). */
     @Volatile private var handoverRequestedAt = Long.MIN_VALUE / 2
+    private val refusedCommandChannel = kotlinx.coroutines.channels.Channel<RefusedCommand>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+    override val refusedCommands: kotlinx.coroutines.flow.Flow<RefusedCommand> = refusedCommandChannel.receiveAsFlow()
     private val handoverRefusalsFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val handoverRefusals: SharedFlow<Unit> = handoverRefusalsFlow
 

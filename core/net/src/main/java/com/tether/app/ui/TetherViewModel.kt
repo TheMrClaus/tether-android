@@ -310,6 +310,33 @@ class TetherViewModel(
         draftOrigin?.let { draftWrites.trySend(DraftWrite(it, sessionId, text)) }
     }
 
+    /**
+     * W129: a refused slash command's text goes back to its chat, after whatever was typed since, never over it. The chat on
+     * screen (or the open side chat) takes it in its composer; any other chat gets it in its stored draft, and the message
+     * then names the command.
+     */
+    private suspend fun restoreRefusedCommand(refused: com.tether.app.client.RefusedCommand) {
+        val id = refused.sessionId
+        val here = refused.origin == draftOrigin
+        val live = here && (id == _selectedSessionId.value || id == sideChat.state.value?.sessionId)
+        if (live) {
+            insertIntoComposer(id, refused.text)
+        } else {
+            val stored = if (here) _drafts.value[id] else null
+            val read = stored ?: draftStore.read(refused.origin, id)
+            // Typed or loaded while the store was read: that text is the newer one.
+            val current = (if (refused.origin == draftOrigin) _drafts.value[id] else null) ?: read
+            val next = if (current.isBlank()) refused.text else appendDraftText(current, refused.text)
+            if (refused.origin == draftOrigin) setDraft(id, next) else draftStore.write(refused.origin, id, next)
+        }
+        val words = if (live) {
+            com.tether.app.protocol.reduce.SlashReasons.known(refused.code)
+        } else {
+            com.tether.app.protocol.reduce.SlashReasons.queued(refused.code, refused.name)
+        }
+        if (words != null) showToast(words, fromServer = false) else onServerError(com.tether.app.client.ServerErrorText(refused.message, refused.origin))
+    }
+
     private val _replyChips = MutableStateFlow<Map<String, com.tether.app.client.ReplyChip>>(emptyMap())
 
     /**
@@ -785,6 +812,7 @@ class TetherViewModel(
         viewModelScope.launch {
             client.serverErrors.collect { error -> onServerError(error) }
         }
+        viewModelScope.launch { client.refusedCommands.collect { restoreRefusedCommand(it) } }
         viewModelScope.launch {
             // T6.7 r2: the link moved to another server: that server's words are not this one's.
             // T7.4: nor are the attachments staged for the other one.

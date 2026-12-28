@@ -2,6 +2,7 @@ package com.tether.app.protocol.fold
 
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNull
+import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
 import com.tether.app.protocol.tree.JsValue
@@ -82,6 +83,12 @@ private fun foldProviderNotice(state: JsObj, event: JsObj): JsObj {
     )
     val code = boundedDisplayText(event["code"], Limits.PROVIDER_PROJECTION_LIMITS.labelChars)
     if (code != null) notice = notice.put("code", js(code))
+    // W129: the values a translated notice fills in (strings bounded, numbers as they are).
+    val params = event["params"].obj?.entries?.mapNotNull { (key, value) ->
+        val kept = if (value is JsNum) value else boundedDisplayText(value, Limits.PROVIDER_PROJECTION_LIMITS.labelChars)?.let(::JsStr)
+        kept?.let { key to it }
+    }.orEmpty()
+    if (params.isNotEmpty()) notice = notice.put("params", JsObj.of(*params.toTypedArray()))
     val dismissKey = providerNoticeDismissKey(event["turnId"], js(noticeId))
     notice = notice.put("dismissKey", js(dismissKey))
     if (isNoticeDismissed(state, dismissKey)) return state

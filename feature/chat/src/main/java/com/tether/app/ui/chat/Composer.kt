@@ -103,7 +103,10 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.typedModelAllowed
 import com.tether.app.client.looksLikeModelId
 import com.tether.app.protocol.reduce.composerCommandList
-import com.tether.app.protocol.reduce.TETHER_BLOCKED_COMMANDS
+import com.tether.app.protocol.reduce.ComposerSlash
+import com.tether.app.protocol.reduce.SlashModel
+import com.tether.app.protocol.reduce.SlashReasons
+import com.tether.app.protocol.reduce.composerSlash
 import com.tether.app.protocol.reduce.TETHER_DESYNC_COMMANDS
 import com.tether.app.client.CommandGuard
 import com.tether.app.client.RunCommandResult
@@ -615,17 +618,19 @@ fun Composer(
     // globals.css :11673-11677 (design B2): the side chat keeps the compact control row at every width; the live mode row is off.
     val wideRow = LocalSideChat.current == null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
     var sheetAt by rememberSaveable(session?.id, stateSaver = SheetViewSaver) { mutableStateOf<SheetView?>(null) }
-    // T7.3 (chat-view.tsx:2249-2273): Codex has no command catalog of its own; the one action Tether
-    // can run from the palette is compaction, once the live catalog says it is dispatchable.
+    // W129: the list is the server's rows, for every provider. Tether's own Codex compaction is a row only while the server
+    // lists no `compact`; a server that lists nothing for Codex (older than 200) keeps that row alone.
     val codexCompactReady = session?.provider == "codex" && session.engineGeneration == com.tether.app.client.CODEX_V2 &&
         controlActions.codex?.snapshot?.compactionStatus == "ready"
     val collator = remember { IcuJsCollator.forLocale() }
-    val commands = remember(projection?.cliInventory, controls, session?.provider, codexCompactReady, collator) {
-        if (session?.provider == "codex") {
-            if (codexCompactReady) listOf(SessionCommandOption("compact", tr("Summarize conversation to prevent hitting the context limit"), "", supported = true)) else emptyList()
-        } else {
-            composerCommandList(projection?.cliInventory?.commands, controls?.commands ?: emptyList(), collator)
-        }.filter(::offerableCommand)
+    val codex = session?.provider == "codex"
+    val serverListsCommands = !controls?.commands.isNullOrEmpty() || !projection?.cliInventory?.commands.isNullOrEmpty()
+    val localCompact = codexCompactReady &&
+        controls?.commands.orEmpty().none { it.name == "compact" } && projection?.cliInventory?.commands.orEmpty().none { it.name == "compact" }
+    val commands = remember(projection?.cliInventory, controls, session?.provider, localCompact, collator) {
+        val rows = if (codex && !serverListsCommands) emptyList() else composerCommandList(projection?.cliInventory?.commands, controls?.commands ?: emptyList(), collator)
+        val own = if (localCompact) listOf(SessionCommandOption("compact", tr("Summarize conversation to prevent hitting the context limit"), "", supported = true)) else emptyList()
+        (rows + own).filter(::offerableCommand)
     }
 
     // The command-name fragment being typed ("/mod" -> "mod"), or null when the
@@ -643,7 +648,7 @@ fun Composer(
     }
     val slashQuery = slashQueryOf(draft)
     val menuMatches = remember(slashQuery, commands) { matchesFor(slashQuery) }
-    val menuOpen = slashQuery != null && !menuDismissed && menuMatches.isNotEmpty() && !busy
+    val menuOpen = slashQuery != null && !menuDismissed && menuMatches.isNotEmpty()
     // v96 (chat-view.tsx:2707-2710): once per palette open, ask for the live list with `warm`.
     val slashActive = slashQuery != null
     LaunchedEffect(slashActive, readOnly) { if (slashActive && !readOnly) onWarmControls() }
@@ -656,7 +661,7 @@ fun Composer(
     fun liveMenu(): List<SessionCommandOption>? {
         val query = slashQueryOf(field.text) ?: return null
         val matches = matchesFor(query)
-        return if (!menuDismissed && matches.isNotEmpty() && !busy) matches else null
+        return if (!menuDismissed && matches.isNotEmpty()) matches else null
     }
 
     /**
@@ -671,30 +676,32 @@ fun Composer(
         return result == ControlResult.Sent
     }
 
-    fun codexChooseModel(modelId: String) {
-        val s = session ?: return
-        val snapshot = controlActions.codex?.snapshot ?: return
+    fun codexChooseModel(modelId: String): Boolean {
+        val s = session ?: return false
+        val snapshot = controlActions.codex?.snapshot ?: return false
         if (modelId.isEmpty()) {
             // chat-view.tsx:3030-3044 (v179): "Default" unpins a pinned session, keeping its effort; a no-op when nothing is pinned.
-            if (s.model.isNullOrEmpty()) return
+            if (s.model.isNullOrEmpty()) return false
             val source = ComposerControlsModel.codexEffortModel(snapshot.models.items, ComposerControlsModel.codexPickerModel(snapshot.models.items, s.model, s.metrics?.model))
             val effortId = (s.reasoningEffort ?: source?.defaultReasoningEffort).orEmpty()
-            if (effortId.isEmpty()) return
-            sendControl(SessionControl.CodexModelSelection(null, effortId, snapshot.revision))
-            return
+            if (effortId.isEmpty()) return false
+            return sendControl(SessionControl.CodexModelSelection(null, effortId, snapshot.revision))
         }
-        val model = snapshot.models.items.firstOrNull { it.id == modelId } ?: return
+        val model = snapshot.models.items.firstOrNull { it.id == modelId } ?: return false
         // chat-view.tsx:2368-2372: keep the effort when the new model supports it, else its default.
         val wanted = s.reasoningEffort ?: model.defaultReasoningEffort
         val effortId = if (model.reasoningEfforts.any { it.id == wanted }) wanted else model.defaultReasoningEffort
-        sendControl(SessionControl.CodexModelSelection(modelId, effortId, snapshot.revision))
+        return sendControl(SessionControl.CodexModelSelection(modelId, effortId, snapshot.revision))
     }
 
     /** chat-view.tsx:2896-2921. [unlisted]: a typed `/model` id the list does not carry. */
     fun chooseModel(value: String, unlisted: Boolean = false) {
         val s = session ?: return
         val c = composerControls ?: return
-        if (c.codexV2) return codexChooseModel(value)
+        if (c.codexV2) {
+            codexChooseModel(value)
+            return
+        }
         if (value == LEGACY_GROUP_VALUE) return
         val model = models.firstOrNull { it.value == value }
         // Round 3 (F1): the flash reads the cleaned name, never raw server text.
@@ -828,53 +835,59 @@ fun Composer(
     }
 
     /**
-     * T7.3 (chat-view.tsx:2978-3056) runSlashCommand: true when the command was CONSUMED here (handled
-     * natively, dispatched as a guarded control, or refused); false to let [submit] forward the raw
-     * text to the CLI as an ordinary prompt — the web's passthrough: the CLI advertises exactly what it
-     * can dispatch headless, and a leading "/" in prompt text is its own to parse.
+     * T7.3 / W129 (chat-view.tsx runSlashCommand): true when [submit] must not send the text (run here as a guarded control,
+     * or refused); false to send it as typed. What a name is and whether it can run is [composerSlash], the server's rule over
+     * its rows. A command that cannot run keeps the typed text.
      */
-    fun runSlashCommand(raw: String): Boolean {
+    fun runSlashCommand(raw: String, hasAttachments: Boolean, hasPicks: Boolean): Boolean {
         val s = session ?: return false
-        val body = raw.drop(1)
-        val parts = body.split(Regex("\\s+"))
-        val name = parts.first()
-        val arg = parts.drop(1).joinToString(" ").trim()
-        val info = commands.find { it.name == name || it.aliases.orEmpty().contains(name) }
-        val canonical = info?.name ?: name
-
-        // `/model <name>` mutates what Tether owns: a guarded control (T7.2), never on Codex. Bare
-        // `/model` is a read and is forwarded to the CLI like any other command (chat-view.tsx 29537e0
-        // :3081 `&& arg`, :193-198): the operator sees the CLI's own list of the ids it accepts.
-        if (canonical == "model" || name == "model") {
-            if (arg.isEmpty()) return false
-            if (s.provider == "codex") return false
-            if (!typedModelAllowed(s.provider) || composerControls?.model == null) return false
-            modelCommand(arg)
-            return true
+        val catalog = controlActions.codex?.snapshot?.models?.items?.map { SlashModel(it.id, it.name) }
+        return when (val action = composerSlash(commands, raw, hasAttachments, hasPicks, localCompact, codex, catalog)) {
+            is ComposerSlash.Unavailable -> {
+                flash(SlashReasons.reason(action.reason))
+                true
+            }
+            is ComposerSlash.Blocked -> {
+                flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to LabelText.label(action.name)))
+                true
+            }
+            is ComposerSlash.Model -> when {
+                action.id != null -> {
+                    if (codexChooseModel(action.id!!)) setDraft("")
+                    true
+                }
+                !typedModelAllowed(s.provider) || composerControls?.model == null -> false
+                else -> {
+                    modelCommand(action.arg)
+                    true
+                }
+            }
+            // The same guarded provider action as "Compact context".
+            ComposerSlash.Compact -> {
+                val revision = controlActions.codex?.snapshot?.revision
+                if (revision != null && sendControl(SessionControl.CodexCompaction(revision))) setDraft("")
+                true
+            }
+            is ComposerSlash.Send -> {
+                val name = action.name.orEmpty()
+                if (name in TETHER_DESYNC_COMMANDS) {
+                    flash(tr("/{name} changes what the model has in context — the transcript above is kept, but no longer matches it.", "name" to LabelText.label(name)))
+                }
+                false
+            }
         }
-        // Codex's one dispatchable command: the same guarded provider action as "Compact context".
-        if (canonical == "compact" && codexCompactReady) {
-            val revision = controlActions.codex?.snapshot?.revision ?: return true
-            if (sendControl(SessionControl.CodexCompaction(revision))) setDraft("")
-            return true
-        }
-        if (canonical in TETHER_BLOCKED_COMMANDS || info?.supported == false) {
-            flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to LabelText.label(canonical)))
-            setDraft("")
-            return true
-        }
-        if (canonical in TETHER_DESYNC_COMMANDS) {
-            flash(tr("/{name} changes what the model has in context — the transcript above is kept, but no longer matches it.", "name" to LabelText.label(canonical)))
-        }
-        return false
     }
 
     /** chat-view.tsx 29537e0 :3126-3134 acceptCommand: completing the name leaves the draft ready for an argument. */
     fun acceptCommand(command: SessionCommandOption) {
         menuDismissed = true
+        val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }
+        if (reason != null) {
+            flash(SlashReasons.reason(reason))
+            return
+        }
         if (!command.supported) {
             flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to LabelText.label(command.name)))
-            setDraft("")
             return
         }
         // /model is not special-cased (chat-view.tsx 29537e0 :3126-3134): `/model ` invites the id the
@@ -904,7 +917,7 @@ fun Composer(
             dispatchCommand(false)
             return
         }
-        if (text.startsWith("/") && !hasAttachments && runSlashCommand(text)) return
+        if (text.startsWith("/") && runSlashCommand(text, hasAttachments, hasPicks)) return
         // #162 (chat-view.tsx 90fbb9f :3190-3210): picked elements ride the next prompt as a delimited
         // descriptor block, their screenshots as attachments. Idle only, never queued (a pick is
         // reference content for THIS prompt, not a standing instruction).

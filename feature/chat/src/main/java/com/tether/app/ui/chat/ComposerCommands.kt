@@ -52,6 +52,7 @@ import com.tether.app.protocol.DelegateMention
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.reduce.SlashReasons
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.ProviderTile
@@ -192,8 +193,14 @@ fun SlashCommandMenu(
         matches.forEachIndexed { index, command ->
             val name = LabelText.label(command.name).ifEmpty { LabelText.visibleValue(command.name) }
             val hint = LabelText.label(command.argumentHint)
-            val description = LabelText.hint(command.description)
-            val tag = if (command.supported) "Tether" else tr("terminal only")
+            // W129: a command that cannot run here says why in place of its description, and carries no tag.
+            val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }?.let { SlashReasons.reason(it) }
+            val tag = when {
+                reason != null -> ""
+                command.supported -> "Tether"
+                else -> tr("terminal only")
+            }
+            val description = reason ?: LabelText.hint(command.description)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -215,7 +222,7 @@ fun SlashCommandMenu(
                     if (hint.isNotEmpty()) Text(" $hint", style = type.body.copy(fontSize = rem(0.82f)), color = t.faint, maxLines = 1)
                 }
                 Text(description, style = type.body.copy(fontSize = rem(0.82f)), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                MenuTag(tag, violet = command.supported, icon = if (command.supported) null else TetherIcons.Terminal)
+                if (reason == null) MenuTag(tag, violet = command.supported, icon = if (command.supported) null else TetherIcons.Terminal)
             }
             if (index < matches.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         }
