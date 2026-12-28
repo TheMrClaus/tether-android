@@ -194,6 +194,7 @@ private fun PtTable.ptBrNet1() {
     text("No reply from the server — the change may not have been saved. Reopen Settings to check.", "O servidor não respondeu — a alteração talvez não tenha sido salva. Reabra as Configurações para verificar.")
     text("Not connected — reconnecting. Try the command again in a moment.", "Sem conexão — reconectando. Tente o comando de novo daqui a pouco.")
     text("Not connected — the message and its attachments were not sent.", "Sem conexão — a mensagem e os anexos não foram enviados.")
+    text("The refused command's text could not be saved on this device yet. It stays queued here and is tried again.", "Ainda não foi possível salvar neste aparelho o texto do comando recusado. Ele continua na fila aqui e será tentado de novo.")
     text("Not fetched yet", "Ainda sem fetch")
     text("Not in the current model list", "Fora da lista atual de modelos")
     text("Not on a branch. You can commit here, but to keep these commits, create a branch.", "Fora de uma branch. Você pode fazer commit aqui, mas, para manter esses commits, crie uma branch.")

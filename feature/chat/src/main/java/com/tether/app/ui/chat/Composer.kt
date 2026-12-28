@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -299,8 +299,8 @@ fun Composer(
     supervisorDown: Boolean = false,
     /** T8.4: the attach sheet's "Add issue or PR" reads (null: the row is not drawn). */
     github: ComposerGitHub? = null,
-    /** T11.2: text shared from another app for this session, added to the end of the draft once it is hydrated. */
-    inserts: kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow(),
+    /** T11.2 / W129: what arrives for this session's draft once it is hydrated: shared text, and refused commands. */
+    inserts: kotlinx.coroutines.flow.Flow<com.tether.app.ui.ComposerArrival> = kotlinx.coroutines.flow.emptyFlow(),
     /** T8.5: the `@` picker's Sessions and the takeover draft (null: neither is offered). */
     takeover: ComposerTakeover? = null,
     /** T8.6 part 2: the elements picked in the browser pane, riding the next send (null: none can be). */
@@ -316,32 +316,46 @@ fun Composer(
     val forkAgainFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val t = LocalTetherTokens.current
     val metrics = composerMetrics()
-    // ta-coik.20: the typed draft (and its cursor) survives a rotation, as a browser resize keeps the textarea.
-    var field by rememberSaveable(session?.id, stateSaver = TextFieldValue.Saver) {
-        val text = initialDraft ?: ""
-        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+    // ta-coik.20: the cursor survives a rotation. The TEXT is the draft owner's ([initialDraft], [awaitDraft]) and is never
+    // saved here (W129): saved instance state can be older than the stored draft, a refused command added since.
+    var cursor by rememberSaveable(session?.id) { mutableStateOf<ArrayList<Int>?>(null) }
+    val restoredCursor = remember(session?.id) { cursor }
+    fun opened(text: String): TextFieldValue {
+        val at = restoredCursor?.let { TextRange(it[0].coerceAtMost(text.length), it[1].coerceAtMost(text.length)) }
+        return TextFieldValue(text, at ?: TextRange(text.length))
     }
+    var field by remember(session?.id) { mutableStateOf(opened(initialDraft ?: "")) }
+    var edited by remember(session?.id) { mutableStateOf(false) }
+    SideEffect { if (edited || field.text.isNotEmpty()) cursor = arrayListOf(field.selection.start, field.selection.end) }
     val draft = field.text
-    fun setDraft(text: String) {
-        field = TextFieldValue(text, TextRange(text.length))
+    /** An edit made here (typed, or by a key press): told to the draft owner at once. */
+    fun edit(next: TextFieldValue) {
+        val differs = next.text != field.text
+        field = next
+        if (differs) {
+            edited = true
+            onDraftChange(next.text)
+        }
     }
+    fun setDraft(text: String) = edit(TextFieldValue(text, TextRange(text.length)))
     // v188: the suggested next message. The row is the one source ([PromptSuggestionChip.textOf] reads null once a row arrives without
     // it); typing, or taking it, dismisses THAT text (a different suggestion shows again).
     // chat-view.tsx :1734 (variant "side"): the combined chip + Send only; no attach, no suggestion, no Forking hold, no Fork again key.
     val sideChat = LocalSideChat.current
     val suggestionText = if (sideChat != null) null else PromptSuggestionChip.textOf(session)
     var dismissedSuggestion by rememberSaveable(session?.id) { mutableStateOf<String?>(null) }
-    val currentOnDraftChange by rememberUpdatedState(onDraftChange)
     val currentAwaitDraft by rememberUpdatedState(awaitDraft)
     val currentInserts by rememberUpdatedState(inserts)
     LaunchedEffect(session?.id) {
-        launch { snapshotFlow { field.text }.drop(1).collect { currentOnDraftChange(it) } }
+        // Hydration and refused texts come FROM the draft owner: shown, never told back to it.
         val stored = currentAwaitDraft()
-        if (field.text.isEmpty() && stored.isNotEmpty()) setDraft(stored)
-        currentInserts.collect { text ->
-            setDraft(com.tether.app.ui.appendDraftText(field.text, text))
-            // Mirrored at once: the change observer above may not have read its first value yet (drop(1)).
-            currentOnDraftChange(field.text)
+        if (!edited && stored.isNotEmpty() && stored != field.text) field = opened(stored)
+        currentInserts.collect { arrival ->
+            if (arrival.refused.isNotEmpty()) {
+                val text = arrival.refused.fold(field.text) { draftText, entry -> com.tether.app.ui.prefs.appendRefusedText(draftText, entry.text) }
+                field = TextFieldValue(text, TextRange(text.length))
+            }
+            if (arrival.shared.isNotEmpty()) setDraft(com.tether.app.ui.appendDraftText(field.text, arrival.shared))
         }
     }
     val picked = attachments.staged
@@ -1058,7 +1072,7 @@ fun Composer(
             ComposerEnter.Newline -> {
                 if (menuDismissed) menuDismissed = false
                 if (atDismissed) atDismissed = false
-                field = field.insertNewline()
+                edit(field.insertNewline())
                 true
             }
             ComposerEnter.Swallow -> true
@@ -1379,7 +1393,7 @@ fun Composer(
                             if (next.text != field.text && menuDismissed) menuDismissed = false
                             if (next.text != field.text && atDismissed) atDismissed = false
                             dismissedSuggestion = PromptSuggestionChip.dismissedAfterInput(next.text, suggestionText, dismissedSuggestion)
-                            field = next
+                            edit(next)
                         },
                         placeholder = when {
                             handoverHolding -> if (metrics.phone) com.tether.app.client.Handover.PLACEHOLDER_COARSE else com.tether.app.client.Handover.PLACEHOLDER_FINE

@@ -122,6 +122,10 @@ private const val TRIM_MEMORY_RUNNING_LOW = 10
 /** use-tether.ts:339, the web's word for any frame its `send` could not put on the link. */
 private val LINK_RECONNECTING: String get() = tr("The secure link is reconnecting. Your input was not sent.")
 
+/** W129: how long a refused text that could not be stored waits for its next try (doubling, up to the maximum). */
+private const val REFUSAL_RETRY_MS = 500L
+private const val REFUSAL_RETRY_MAX_MS = 30_000L
+
 /** At most one consent-refusal full resync per session in this window (tth-9hvv, #5). */
 private const val CONSENT_RESYNC_DEBOUNCE_MS = 10_000L
 
@@ -1953,10 +1957,18 @@ class RealTetherClient(
         val origin = target ?: return
         // A stop() whose disk wipe has not landed yet: what is there is dead.
         val raw = if (synchronized(lock) { wipeLanded != pendingWipe }) null else readQuietly { settings.readPendingInput(origin) }
+        // W129: a key whose text is already in a draft (the process ended before the record was dropped) is never sent again.
+        val stored = try {
+            refusedDrafts?.refusedKeys(origin).orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptySet()
+        }
         var photoLost = GivenUp.NONE
         val expired = synchronized(lock) {
             if (pendingLoaded || pendingOrigin != origin || currentOriginLocked() != origin) return
-            val restore = restorePendingLocked(raw, setAside.remove(origin))
+            val restore = restorePendingLocked(raw, setAside.remove(origin), stored)
             photoLost = givenUpLocked(restore.lost)
             givenUpLocked(restore.expired)
         }
@@ -4692,7 +4704,7 @@ class RealTetherClient(
                 return@synchronized AttachmentSendResult.NotLive
             }
             val inlineFrame = if (uploadIds.isEmpty()) frame else ClientMessage.Send(sessionId, text, key, attachments, mention, context = context).encode()
-            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).mapNotNull { record ->
+            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).filter { it.key !in refusing }.mapNotNull { record ->
                 // Not bound to uploads: the inline frame built above. Bound: whatever its uploads allow now.
                 if (record.key == key && !bound) return@mapNotNull record.key to inlineFrame
                 frameForRecord(record)?.let { record.key to it.encode() }
@@ -4888,6 +4900,7 @@ class RealTetherClient(
             ws = socket ?: return
             // A2: a record whose photos are still uploading is held (no frame), not marked as tried.
             val sendable = PendingInput.sendableRecords(pendingStore, reconciledSessions)
+                .filter { it.key !in refusing }
                 .mapNotNull { record -> frameForRecord(record)?.let { record to it } }
             if (sendable.isEmpty()) return
             pendingStore = PendingInput.markSent(pendingStore, sendable.map { it.first.key }, clock())
@@ -5161,31 +5174,43 @@ class RealTetherClient(
             refused = RefusedCommand(sessionId, record.text, origin, code, LabelText.label(message.commandName), LabelText.error(message.message))
         }
         val command = refused ?: return handled
-        scope.launch {
-            val stored = try {
-                refusedDrafts?.update(command.origin, sessionId) { com.tether.app.ui.restoredDraft(it, command.text) }
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-            synchronized(lock) {
-                refusing.remove(key)
-                if (stored) {
-                    pendingStore = PendingInput.discardKey(pendingStore, key).store
-                    forgetLocked(listOf(key))
-                }
-            }
-            if (!stored) return@launch
-            persistPending()
-            refusedCommandChannel.trySend(command)
-        }
+        refusals.trySend(command to key)
         return true
     }
 
-    // Guarded by [lock]: the refused keys whose text is being stored.
+    // Guarded by [lock]: the refused keys whose text is being stored. Held: no drain sends them meanwhile.
     private val refusing = HashSet<String>()
+
+    /** W129: one worker, so refused texts reach the draft store in the order they were refused. */
+    private val refusals: kotlinx.coroutines.channels.Channel<Pair<RefusedCommand, String>> by lazy {
+        kotlinx.coroutines.channels.Channel<Pair<RefusedCommand, String>>(kotlinx.coroutines.channels.Channel.UNLIMITED).also { queue ->
+            scope.launch { for ((command, key) in queue) storeRefusal(command, key) }
+        }
+    }
+
+    /** The record leaves the pending store only once its text is in the draft; a failed write is said once and tried again. */
+    private suspend fun storeRefusal(command: RefusedCommand, key: String) {
+        var wait = REFUSAL_RETRY_MS
+        while (true) {
+            try {
+                refusedDrafts?.appendRefused(command.origin, command.sessionId, key, command.text)
+                break
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (wait == REFUSAL_RETRY_MS) emitError(tr("The refused command's text could not be saved on this device yet. It stays queued here and is tried again."))
+                delay(wait)
+                wait = (wait * 2).coerceAtMost(REFUSAL_RETRY_MAX_MS)
+            }
+        }
+        synchronized(lock) {
+            refusing.remove(key)
+            pendingStore = PendingInput.discardKey(pendingStore, key).store
+            forgetLocked(listOf(key))
+        }
+        persistPending()
+        refusedCommandChannel.trySend(command)
+    }
 
     /** v154: the pending record [key] is refused as `supervisor_down` on [webSocket]: failed now, never redelivered. */
     private fun refuseSupervisorDown(webSocket: WebSocket, key: String?) {
@@ -5327,11 +5352,12 @@ class RealTetherClient(
      */
     private class Restore(val expired: List<PendingRecord>, val lost: List<PendingRecord>)
 
-    private fun restorePendingLocked(raw: String?, overlay: SetAsideStore?): Restore {
+    private fun restorePendingLocked(raw: String?, overlay: SetAsideStore?, refusedStored: Set<String> = emptySet()): Restore {
         val persistedCleared = PendingInput.clearedFromPersisted(raw)
         val cleared = LinkedHashSet(persistedCleared)
         overlay?.let { cleared.addAll(it.cleared) }
         cleared.addAll(clearedKeys)
+        cleared.addAll(refusedStored)
         clearedKeys = LinkedHashSet(cleared.toList().takeLast(PendingInput.MAX_TOMBSTONES))
         var mine = pendingStore
         if (overlay != null) mine = PendingInput.mergeStores(mine, overlay.store, clearedKeys)

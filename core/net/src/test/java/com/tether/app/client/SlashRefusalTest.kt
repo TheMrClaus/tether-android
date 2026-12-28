@@ -74,9 +74,9 @@ class SlashRefusalTest {
         val gate = CompletableDeferred<Unit>()
         val inner = InMemoryDraftStore()
         val drafts = object : DraftStore by inner {
-            override suspend fun update(origin: String, sessionId: String, transform: (String) -> String) {
+            override suspend fun appendRefused(origin: String, sessionId: String, key: String, text: String): Boolean {
                 gate.await()
-                inner.update(origin, sessionId, transform)
+                return inner.appendRefused(origin, sessionId, key, text)
             }
         }
         val ws = connected(drafts)
