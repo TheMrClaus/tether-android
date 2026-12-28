@@ -132,9 +132,21 @@ class FileLinkDetectionTest {
         assertEquals("/x.md", FileLinks.hrefPath("/../x.md"))
     }
 
-    @Test fun aHiddenCharacterRefusesTheToken() {
-        assertEquals(emptyList<String>(), paths("/a/b\u202E.png and /a/c\u200B.png and /a/d\u0007.png"))
-        assertNull(FileLinks.hrefPath("/a/b\u202Egnp.md"))
+    /** lib/file-mentions.ts: only NUL and line breaks refuse a path; what it calls white space ends a prose token. */
+    @Test fun aHiddenCharacterLinksWhereTheWebLinksIt() {
+        assertEquals(listOf("/a/b\u202E.png", "/a/c\u200B.png", "/a/d\u0007.png"), paths("/a/b\u202E.png and /a/c\u200B.png and /a/d\u0007.png"))
+        assertEquals("/a/b\u202Egnp.md", FileLinks.hrefPath("/a/b\u202Egnp.md"))
+        assertEquals(listOf("/a/b.md"), paths("see /a/b.md\u202Fnow"))
+        assertEquals(listOf("/a/b.md"), paths("see\u2003/a/b.md"))
+        for (bad in listOf("%00", "%0A", "%0D")) assertNull(bad, FileLinks.hrefPath("/a/b$bad.md"))
+        assertEquals(emptyList<String>(), paths("/a/b\u0000.png", FileLinkSource.Code))
+    }
+
+    @Test fun aMacScreenshotNameWithANarrowSpaceOpens() {
+        val path = "/a/Screenshot at 10.30\u202FPM.png"
+        assertEquals(listOf(path), paths(path, FileLinkSource.Code))
+        assertEquals(path, FileLinks.hrefPath(path))
+        assertEquals(path, FileLinks.hrefPath("/a/Screenshot%20at%2010.30%E2%80%AFPM.png"))
     }
 
     @Test fun aWildcardOrAShellMetacharacterRefusesTheToken() {

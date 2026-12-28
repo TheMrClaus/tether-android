@@ -233,11 +233,31 @@ private fun scanTarget(text: String, start: Int, at: Int, label: String): LinkMa
 private const val TARGET_HEAD = 40
 private const val TARGET_TAIL = 16
 
-/** A long target cut in the middle, by code points (a cut never splits a surrogate pair). */
+private val BIDI_CONTROLS = Regex("[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]")
+
+/** One unit of a shown target: the escapes of one UTF-8 character, a lone escape, or a code point. */
+private val TARGET_UNITS = Regex("%[c-f][0-9a-f](?:%[89ab][0-9a-f]){1,3}|%[0-9a-f]{2}|[\\s\\S]", RegexOption.IGNORE_CASE)
+
+/**
+ * A target as it is shown (components/markdown.tsx `inert` + `shortTarget`): bidi controls percent-encoded, a long one cut
+ * in the middle. Lengths are code points, and a cut never splits a surrogate pair or a percent escape.
+ */
 internal fun shortTarget(target: String): String {
-    if (target.codePointCount(0, target.length) <= TARGET_HEAD + TARGET_TAIL + 1) return target
-    val head = target.substring(0, target.offsetByCodePoints(0, TARGET_HEAD))
-    return head + "…" + target.substring(target.offsetByCodePoints(target.length, -TARGET_TAIL))
+    val safe = BIDI_CONTROLS.replace(target) { m -> m.value.toByteArray().joinToString("") { "%%%02X".format(it.toInt() and 0xFF) } }
+    if (safe.codePointCount(0, safe.length) <= TARGET_HEAD + TARGET_TAIL + 1) return safe
+    // The slices are wide enough that an escape broken by the slice itself lies beyond what is kept.
+    val head = whole(TARGET_UNITS.findAll(safe.take(TARGET_HEAD * 2 + 12)).map { it.value }.toList(), TARGET_HEAD)
+    val tail = whole(TARGET_UNITS.findAll(safe.takeLast(TARGET_TAIL * 2 + 12)).map { it.value }.toList().asReversed(), TARGET_TAIL)
+    return head.joinToString("") + "…" + tail.asReversed().joinToString("")
+}
+
+/** The leading units that fit in [room] code points. */
+private fun whole(units: List<String>, room: Int): List<String> {
+    var left = room
+    return units.takeWhile { unit ->
+        left -= unit.codePointCount(0, unit.length)
+        left >= 0
+    }
 }
 
 /** Is [label] the target itself (backticks around it ignored), so that showing both would only repeat it? */

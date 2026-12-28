@@ -408,7 +408,8 @@ internal fun buildChatItems(
         val chunks = proposalChunks(turn.blocks, proposals) { id ->
             val block = turn.blocksById[id]
             val raw = rawFor(id)
-            if (block?.kind != Vocab.BLOCK_TOOL || !isProposeSessionTool(block.name) || raw?.isErrorBlock() == true || raw?.isInterrupted() == true) null
+            // A cut (interrupted) call may still have made its proposal: it takes one like a call with no result. A failed call takes none.
+            if (block?.kind != Vocab.BLOCK_TOOL || !isProposeSessionTool(block.name) || (raw?.isErrorBlock() == true && !raw.isInterrupted())) null
             else when (val output = raw?.get("output")) {
                 null -> ""
                 is JsStr -> output.value
@@ -567,7 +568,7 @@ private val OTHER_RESULT = Regex("""error\\*"\s*:\s*\\*"|proposalId""")
 
 /**
  * proposal-card-model.ts pairProposals. [callOutput] is null for a block that is no propose call which went through (another tool,
- * failed, interrupted), else the call's result as text ("" while it has none). A result names its proposalId; a call with no
+ * failed without being cut), else the call's result as text ("" while it has none). A result names its proposalId; a call with no
  * readable result takes the next proposal in order.
  */
 internal fun pairProposals(blocks: List<String>, proposals: List<ProposalView>, callOutput: (String) -> String?): ProposalPlaces {

@@ -104,6 +104,22 @@ class MarkdownLinkTargetsTest {
         assertEquals("l ($short)", parseInline("[l]($target)").plainText())
     }
 
+    /** web tests/markdown-link-targets.test.mjs "a cut never splits a percent escape, at either end". */
+    @Test fun aCutNeverSplitsAPercentEscapeAtEitherEnd() {
+        for (pad in 0 until 10) {
+            val short = shortTarget("data:" + "a".repeat(pad) + "\u202E".repeat(30) + "b".repeat(pad))
+            val (head, tail) = short.split("…")
+            for (part in listOf(head.substring(5 + pad), tail.substring(0, tail.length - pad))) {
+                assertTrue("$pad: $short", Regex("(%E2%80%AE)*").matches(part))
+            }
+        }
+    }
+
+    @Test fun aBidiControlInATargetIsShownEncoded() {
+        assertEquals("data:%E2%81%A9%E2%80%AEgnp.exe", shortTarget("data:\u2069\u202Egnp.exe"))
+        assertEquals("%D8%9C%E2%80%8E%E2%80%8F", shortTarget("\u061C\u200E\u200F"))
+    }
+
     @Test fun angleBracketsAllowSpacesForFilesSandboxAndImages() {
         for (target in listOf("</mnt/x/1440 overview.png>", "<sandbox:/mnt/x/1440 overview.png>")) {
             assertEquals(target, listOf("/mnt/x/1440 overview.png"), hrefs("[Desktop]($target)"))

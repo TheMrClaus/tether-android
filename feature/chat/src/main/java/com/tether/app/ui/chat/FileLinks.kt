@@ -93,8 +93,7 @@ object FileLinks {
     private val LINE_SUFFIX = Regex("(?::\\d+(?::\\d+|-\\d+)?|#L\\d+(?:C\\d+)?(?:-L?\\d+(?:C\\d+)?)?|\\(\\d+(?:,\\d+)?\\))\\z")
 
     /**
-     * The links in [text]. [Text][FileLinkSource.Text]: every space, tab, line-feed or no-break-space
-     * separated token. [Code][FileLinkSource.Code]: the whole trimmed span. A relative path
+     * The links in [text]. [Text][FileLinkSource.Text]: every token between white space (the web's). [Code][FileLinkSource.Code]: the whole trimmed span. A relative path
      * only links from inline code, and only when [cwd] is known.
      *
      * [exists] answers, for the absolute path a relative mention resolves to, what the server said about it: an explicit
@@ -131,13 +130,13 @@ object FileLinks {
         return out
     }
 
-    private fun isSeparator(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\u00A0'
+    private fun isSeparator(c: Char) = isJsWhitespace(c)
 
     /**
      * An href from a markdown link, by the web's rules (tether lib/file-mentions.ts `scanHref`): `/abs/path`,
      * `file:///abs/path` or `sandbox:/abs/path`; the whole string is the path, with nothing stripped from its ends.
      * A `#L` / `:L` suffix, or else any `#` or `?` tail, is cut, then the path is percent-decoded (a bad escape keeps the
-     * raw text). Returns the resolved absolute path, or null. On top of the web, a path with a hidden character is refused.
+     * raw text). Returns the resolved absolute path, or null.
      */
     internal fun hrefPath(target: String): String? {
         var rest = sandboxPath(target) ?: target
@@ -170,7 +169,7 @@ object FileLinks {
     /** lib/file-mentions.ts `acceptableAbsolute`: no folder spelling, no date, a lone segment only with a known extension. */
     private fun acceptableHref(path: String): Boolean {
         if (path.length < 2 || path[0] != '/' || path.contains("//") || path.endsWith("/")) return false
-        if (path.codePoints().anyMatch { hidden(it) }) return false
+        if (path.any(::breaksPath)) return false
         val segments = path.substring(1).split('/')
         if (segments.all { seg -> seg.all { it in '0'..'9' } }) return false
         if (segments.size >= 2) return true
@@ -276,25 +275,14 @@ object FileLinks {
         if (path.isEmpty() || path.length > MAX_TOKEN) return true
         if (path.contains("://") || path.startsWith("//")) return true
         if (path[0] == '~' || path[0] == '-') return true
-        var i = 0
-        while (i < path.length) {
-            val cp = path.codePointAt(i)
-            if ((cp < 0x10000 && cp.toChar() in REJECT_CHARS) || hidden(cp)) return true
-            i += Character.charCount(cp)
-        }
-        return false
+        return path.any { it in REJECT_CHARS || breaksPath(it) }
     }
 
-    /** A control, bidi, invisible, separator or unassigned code point: never part of a path the reader can see. */
-    private fun hidden(cp: Int): Boolean {
-        if (cp == ' '.code) return false // spaces inside a code span are allowed
-        if (Character.isISOControl(cp) || Character.isWhitespace(cp) || Character.isSpaceChar(cp)) return true
-        return when (Character.getType(cp)) {
-            Character.FORMAT.toInt(), Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt(),
-            Character.UNASSIGNED.toInt(), Character.PRIVATE_USE.toInt(), Character.SURROGATE.toInt() -> true
-            else -> false
-        }
-    }
+    /**
+     * lib/file-mentions.ts `acceptableAbsolute`: NUL and line breaks are all that refuse a path. Other hidden characters
+     * link, as on the web (SafeText draws them as tokens, so none can reorder the text).
+     */
+    private fun breaksPath(c: Char) = c == '\u0000' || c == '\n' || c == '\r'
 
     private fun knownFile(path: String): Boolean {
         val name = path.substringAfterLast('/')
