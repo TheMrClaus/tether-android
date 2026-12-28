@@ -30,7 +30,6 @@ internal fun extendedUsageJson(): String = UsageFixtures.ANALYTICS_JSON
             "unpricedModels":[{"key":"qwen3-coder","tokens":30000,"sessions":1},{"key":"kimi-k2","tokens":20000,"sessions":1}],""",
     )
     .replace("\"totals\":{", "\"totals\":{\"cacheSavingsUSD\":1260,\"outputTokensPerTurn\":1175,\"costCoveragePct\":99.8,")
-    .replace("\"cacheCreation\":40000}", "\"cacheCreation\":40000,\"costUSD\":17.5}")
     .replace("\"verifier\"", "\"(unspecified)\"")
     .replace("\"cacheRead\":790000,\"cacheCreation\":0,\"costUSD\":0.42", "\"cacheRead\":790000,\"cacheCreation\":0,\"costUSD\":0")
 

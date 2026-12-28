@@ -292,7 +292,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     var usageOpen by rememberSaveable { mutableStateOf(false) }
     // The Usage page's state lives here so the phone bar's range switch (usage-dashboard.tsx:155 `phoneSlot`) and the page share it;
     // keyed to the visit, so each open starts on 30d like the web's per-route `useState("30d")` (usage-dashboard.tsx:80).
-    val usageState = remember(configuredServer, usageOpen) { com.tether.app.ui.usage.UsageDashboardState() }
+    val usageState = com.tether.app.ui.usage.rememberUsageDashboardState(configuredServer, usageOpen)
     var showEnded by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val navigateTo: (DashboardView) -> Unit = { next ->
         usageOpen = false

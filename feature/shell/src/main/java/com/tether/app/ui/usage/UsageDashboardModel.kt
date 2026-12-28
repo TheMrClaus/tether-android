@@ -1,9 +1,13 @@
 package com.tether.app.ui.usage
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.tether.app.client.ServiceOpenSource
 import com.tether.app.client.UsageAnalytics
@@ -23,8 +27,8 @@ enum class UsageRange(val key: String, val days: Int?) {
 
     val label: String
         get() = when (this) {
-            Week -> "7d"
-            Month -> "30d"
+            Week -> tr("7d")
+            Month -> tr("30d")
             All -> tr("All")
         }
 
@@ -57,6 +61,13 @@ class UsageDashboardState(range: UsageRange = UsageRange.Month) {
     var loadedRange by mutableStateOf<UsageRange?>(null)
         private set
 
+    // The view choices live here, not in the phone or the wide layout, so a tab change, a width
+    // that switches layouts and a recreated activity (rotation, language) all keep them.
+    internal var trendMode by mutableStateOf(TrendMode.Tokens)
+    internal var heatLocal by mutableStateOf(false)
+    internal var sortCol by mutableIntStateOf(7)
+    internal var sortDesc by mutableStateOf(true)
+
     /** Bumped by Refresh and Try again (the web's `refresh` counter, part of the fetch effect's keys). */
     var refresh by mutableIntStateOf(0)
         private set
@@ -86,7 +97,27 @@ class UsageDashboardState(range: UsageRange = UsageRange.Month) {
             is UsageCall.Failed -> UsageDashboardModel.errorText(call.failure)?.let { error = it }
         }
     }
+
+    companion object {
+        /** The operator's choices only: the readings are fetched again. */
+        val Saver: Saver<UsageDashboardState, Any> = listSaver(
+            save = { listOf(it.range.key, it.trendMode.key, it.heatLocal, it.sortCol, it.sortDesc) },
+            restore = { saved ->
+                UsageDashboardState(UsageRange.of(saved[0] as String)).apply {
+                    trendMode = TrendMode.entries.firstOrNull { it.key == saved[1] } ?: TrendMode.Tokens
+                    heatLocal = saved[2] as Boolean
+                    sortCol = saved[3] as Int
+                    sortDesc = saved[4] as Boolean
+                }
+            },
+        )
+    }
 }
+
+/** A state that is saved with the activity and starts over when [inputs] change (another server, a new visit). */
+@Composable
+fun rememberUsageDashboardState(vararg inputs: Any?): UsageDashboardState =
+    rememberSaveable(*inputs, saver = UsageDashboardState.Saver) { UsageDashboardState() }
 
 object UsageDashboardModel {
     /** usage-dashboard.tsx:86: the page polls at the server TTL (USAGE_TTL_MS) while it is shown. */
