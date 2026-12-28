@@ -311,25 +311,29 @@ class TetherViewModel(
     }
 
     /**
-     * W129: a refused slash command's text goes back to its chat, after whatever was typed since, never over it. The chat on
-     * screen (or the open side chat) takes it in its composer; any other chat gets it in its stored draft, and the message
-     * then names the command.
+     * W129: a refused slash command's text goes back to its chat, after whatever was typed since, never over it. A chat whose
+     * view is on screen (or its open side chat) takes it in its composer; any other chat, the selected one behind another
+     * screen included, gets it in its stored draft, and the message then names the command. The client has stored it already
+     * ([restoredDraft] adds it once).
      */
     private suspend fun restoreRefusedCommand(refused: com.tether.app.client.RefusedCommand) {
         val id = refused.sessionId
-        val here = refused.origin == draftOrigin
-        val live = here && (id == _selectedSessionId.value || id == sideChat.state.value?.sessionId)
-        if (live) {
-            insertIntoComposer(id, refused.text)
-        } else {
-            val stored = if (here) _drafts.value[id] else null
-            val read = stored ?: draftStore.read(refused.origin, id)
-            // Typed or loaded while the store was read: that text is the newer one.
-            val current = (if (refused.origin == draftOrigin) _drafts.value[id] else null) ?: read
-            val next = if (current.isBlank()) refused.text else appendDraftText(current, refused.text)
-            if (refused.origin == draftOrigin) setDraft(id, next) else draftStore.write(refused.origin, id, next)
+        var stored: String? = null
+        if (refused.origin != draftOrigin) {
+            draftStore.update(refused.origin, id) { restoredDraft(it, refused.text) }
+        } else if (id !in _drafts.value) {
+            stored = draftStore.read(refused.origin, id)
         }
-        val words = if (live) {
+        // Nothing suspends from here on: what is on screen and what is loaded stay as read.
+        val here = refused.origin == draftOrigin
+        val current = if (here) _drafts.value[id] else null
+        val shown = current != null && (id == mountedChat || (mountedChat != null && id == sideChat.state.value?.sessionId))
+        val base = current ?: stored.takeIf { here }
+        if (base != null) {
+            val next = restoredDraft(base, refused.text)
+            if (!shown) setDraft(id, next) else if (next != base) insertIntoComposer(id, refused.text)
+        }
+        val words = if (shown) {
             com.tether.app.protocol.reduce.SlashReasons.known(refused.code)
         } else {
             com.tether.app.protocol.reduce.SlashReasons.queued(refused.code, refused.name)
@@ -1272,7 +1276,7 @@ class TetherViewModel(
      */
     private fun replyContext(sessionId: String, text: String): com.tether.app.protocol.MessageContext? =
         _replyChips.value[sessionId]
-            ?.takeIf { !text.startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
+            ?.takeIf { !text.trimStart().startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
             ?.context(sessionId)
 
     /**
@@ -1598,6 +1602,13 @@ private const val FORK_REQUEST_IDS_KEPT = 16
 
 /** T6.7: an error toast's words, and whether a server wrote them ([TetherViewModel.toast]). */
 data class Toast(val text: String, val fromServer: Boolean, val origin: String? = null)
+
+/** W129: [draft] with a refused [text] put back: after newer text, and once however often it is put back. */
+fun restoredDraft(draft: String, text: String): String = when {
+    draft == text || draft.endsWith("\n$text") -> draft
+    draft.isBlank() -> text
+    else -> appendDraftText(draft, text)
+}
 
 /**
  * T11.2: [added] (text shared from another app) after what the draft already holds: on a line of its

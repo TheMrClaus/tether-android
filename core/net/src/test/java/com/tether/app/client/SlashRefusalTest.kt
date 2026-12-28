@@ -1,6 +1,9 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.reduce.composerCommandList
+import com.tether.app.ui.prefs.DraftStore
+import com.tether.app.ui.prefs.InMemoryDraftStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -19,8 +22,8 @@ class SlashRefusalTest {
     @After
     fun tearDown() = h.close()
 
-    private fun connected(): WebSocket {
-        val client = h.newClient()
+    private fun connected(drafts: DraftStore? = null): WebSocket {
+        val client = h.newClient(refusedDrafts = drafts)
         h.enqueueConnect()
         client.start()
         val ws = h.nextSocket()
@@ -52,6 +55,39 @@ class SlashRefusalTest {
         h.serverBarrier(ws)
         assertTrue(h.client.pendingSends.value.isEmpty())
         assertTrue(h.client.failedSends.value.isEmpty())
+    }
+
+    @Test
+    fun theTextIsInTheStoredDraftWithNobodyCollecting() {
+        val drafts = InMemoryDraftStore()
+        val origin = { serverOrigin(h.server.url("/").toString())!! }
+        val ws = connected(drafts)
+        runBlocking { drafts.write(origin(), "s1", "next idea") }
+        h.client.send("s1", "/panel")
+        ws.send(refusal("idempotencyKey", h.expectFrame("send")["idempotencyKey"]!!.jsonPrimitive.content))
+        h.await(h.client.pendingSends) { it.isEmpty() }
+        assertEquals("next idea\n/panel", runBlocking { drafts.read(origin(), "s1") })
+    }
+
+    @Test
+    fun theRecordStaysUntilTheDraftIsStored() {
+        val gate = CompletableDeferred<Unit>()
+        val inner = InMemoryDraftStore()
+        val drafts = object : DraftStore by inner {
+            override suspend fun update(origin: String, sessionId: String, transform: (String) -> String) {
+                gate.await()
+                inner.update(origin, sessionId, transform)
+            }
+        }
+        val ws = connected(drafts)
+        h.client.send("s1", "/panel")
+        ws.send(refusal("idempotencyKey", h.expectFrame("send")["idempotencyKey"]!!.jsonPrimitive.content))
+        h.serverBarrier(ws)
+        // Process death here: the record is still the store's.
+        assertEquals(listOf("/panel"), h.client.pendingSends.value.map { it.text })
+        gate.complete(Unit)
+        assertEquals("/panel", nextRefused().text)
+        assertTrue(h.client.pendingSends.value.isEmpty())
     }
 
     @Test

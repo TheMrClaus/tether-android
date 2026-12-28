@@ -59,6 +59,10 @@ interface DraftStore {
 
     suspend fun clear(origin: String, sessionId: String) = write(origin, sessionId, "")
 
+    /** W129: replace the stored draft by [transform] of it. */
+    suspend fun update(origin: String, sessionId: String, transform: (String) -> String) =
+        write(origin, sessionId, transform(read(origin, sessionId)))
+
     /** lib/draft-preferences.mjs readDraftPreferences, for [origin]: a non-object or junk value reads as {}. */
     suspend fun readDraftPreferences(origin: String): JsObj
 
@@ -105,6 +109,16 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
         store.edit { prefs ->
             dropLegacy(prefs)
             if (text.isEmpty()) prefs.remove(key) else prefs[key] = text
+        }
+    }
+
+    /** One edit: no other write lands between the read and the write. */
+    override suspend fun update(origin: String, sessionId: String, transform: (String) -> String) {
+        val key = stringPreferencesKey(DraftStore.key(origin, sessionId))
+        store.edit { prefs ->
+            dropLegacy(prefs)
+            val next = transform(prefs[key] ?: "")
+            if (next.isEmpty()) prefs.remove(key) else prefs[key] = next
         }
     }
 

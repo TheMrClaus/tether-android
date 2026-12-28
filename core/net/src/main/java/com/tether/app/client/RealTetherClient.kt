@@ -410,6 +410,11 @@ class RealTetherClient(
      * attachment goes inline on the `send` frame, as before.
      */
     private val attachmentUploads: AttachmentUploads? = null,
+    /**
+     * W129: the composer drafts. A refused slash command's text is stored here before its pending record goes, so it is
+     * never only in memory (no screen alive, process death). Null = off (tests): [refusedCommands] alone carries it.
+     */
+    private val refusedDrafts: com.tether.app.ui.prefs.DraftStore? = null,
 ) : TetherClient {
 
     override val uploads: AttachmentUploads? get() = attachmentUploads
@@ -5138,26 +5143,49 @@ class RealTetherClient(
     }
 
     /**
-     * W129 (use-tether.ts, `slash_*`): a slash command refused at admission. The record leaves the store (so no drain sends it
-     * again) and its text is handed back through [refusedCommands]. False (the error reads as any other) without a record.
+     * W129 (use-tether.ts, `slash_*`): a slash command refused at admission. Its text is stored as that chat's draft, then
+     * the record leaves the pending store (so no drain sends it again) and the text is handed to [refusedCommands]. A draft
+     * that cannot be written keeps the record. False (the error reads as any other) without a record.
      */
     private fun takeSlashRefusal(webSocket: WebSocket, message: ServerMessage.ErrorFrame): Boolean {
         val code = message.code?.takeIf { it.startsWith("slash_") } ?: return false
         val sessionId = message.sessionId ?: return false
         val key = message.recordKey ?: return false
         var refused: RefusedCommand? = null
+        var handled = false
         ifCurrent(webSocket) {
             val record = pendingStore.records.firstOrNull { it.key == key && it.sessionId == sessionId } ?: return@ifCurrent
             val origin = socketOrigin ?: return@ifCurrent
-            pendingStore = PendingInput.discardKey(pendingStore, key).store
-            forgetLocked(listOf(key))
+            handled = true
+            if (!refusing.add(key)) return@ifCurrent
             refused = RefusedCommand(sessionId, record.text, origin, code, LabelText.label(message.commandName), LabelText.error(message.message))
         }
-        val command = refused ?: return false
-        refusedCommandChannel.trySend(command)
-        persistPending()
+        val command = refused ?: return handled
+        scope.launch {
+            val stored = try {
+                refusedDrafts?.update(command.origin, sessionId) { com.tether.app.ui.restoredDraft(it, command.text) }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            synchronized(lock) {
+                refusing.remove(key)
+                if (stored) {
+                    pendingStore = PendingInput.discardKey(pendingStore, key).store
+                    forgetLocked(listOf(key))
+                }
+            }
+            if (!stored) return@launch
+            persistPending()
+            refusedCommandChannel.trySend(command)
+        }
         return true
     }
+
+    // Guarded by [lock]: the refused keys whose text is being stored.
+    private val refusing = HashSet<String>()
 
     /** v154: the pending record [key] is refused as `supervisor_down` on [webSocket]: failed now, never redelivered. */
     private fun refuseSupervisorDown(webSocket: WebSocket, key: String?) {

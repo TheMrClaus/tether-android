@@ -67,7 +67,9 @@ class TetherViewModelReplyTest {
         val vm = vm(client)
         vm.replyTo("a", chip)
         vm.sendOrQueue("a", "/compact")
-        assertNull(client.sent.single().second)
+        // A leading space makes it a message, still never framed (the server does not frame one either).
+        vm.sendOrQueue("a", " /compact")
+        assertEquals(listOf("/compact" to null, " /compact" to null), client.sent)
         assertEquals(chip, vm.replyChips.value["a"])
     }
 

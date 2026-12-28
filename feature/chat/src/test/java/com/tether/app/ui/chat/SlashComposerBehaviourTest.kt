@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import com.tether.app.client.ControlResult
 import com.tether.app.client.SessionControl
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.SessionCommandOption
@@ -40,6 +41,7 @@ class SlashComposerBehaviourTest {
 
     private val sends = mutableListOf<String>()
     private val controlsRec = SessionControlFixtures.Recorder()
+    private val runRec = CommandFixtures.Recorder()
     private val reason = "This command only works in the harness's own terminal screen."
 
     private fun controls(vararg commands: SessionCommandOption) =
@@ -53,6 +55,7 @@ class SlashComposerBehaviourTest {
         session: AgentSession = ComposerFixtures.session,
         controls: ServerMessage.SessionControls? = controls(greet, panel),
         codex: Boolean = false,
+        agents: Boolean = false,
     ) {
         rule.setContent {
             ComposerHost(TetherSkin.StudioDark) {
@@ -69,6 +72,7 @@ class SlashComposerBehaviourTest {
                     liveness = ComposerLiveness.Live,
                     tree = start.tree,
                     controlActions = controlsRec.actions(codex = if (codex) SessionControlFixtures.codexState else null),
+                    runActions = runRec.actions(commandMode = true, agents = if (agents) CommandFixtures.catalog else emptyList()),
                 )
             }
         }
@@ -128,6 +132,66 @@ class SlashComposerBehaviourTest {
         assertEquals(listOf("/home/me/notes.txt", "/panel is broken, why?"), sends)
     }
 
+    private fun send() {
+        rule.onNodeWithContentDescription("Send message").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aLeadingSpaceIsSentAsTypedByEnterAndSend() {
+        show(controls = controls(greet, panel, SessionCommandOption("goal", "Set a goal", null, null, true)))
+        type(" /panel")
+        enter()
+        type(" /goal x  ")
+        send()
+        assertEquals(listOf(" /panel", " /goal x"), sends)
+        assertEquals("", inputText())
+    }
+
+    @Test
+    fun aLeadingSpaceIsKeptOnTheQueueWhileTheAgentWorks() {
+        show(ComposerFixtures.busy)
+        type(" /panel")
+        enter()
+        assertEquals(listOf(" /panel"), sends)
+    }
+
+    @Test
+    fun aDelegationIsNotReadAsACommand() {
+        show(agents = true)
+        input().performTextInput("@cla")
+        rule.waitForIdle()
+        enter()
+        input().performTextInput("/panel")
+        rule.waitForIdle()
+        // The first Enter belongs to the open "/" list; Send goes to the delegate.
+        send()
+        assertEquals(listOf("/panel"), runRec.delegations.map { it.first })
+    }
+
+    @Test
+    fun codexCommandsThatDoNotGoOutKeepTheText() {
+        controlsRec.result = ControlResult.NotConnected
+        show(session = SessionControlFixtures.codex, controls = controls(), codex = true)
+        type("/compact")
+        enter()
+        send()
+        // The first Enter completed the name.
+        assertEquals("/compact ", inputText())
+        val id = SessionControlFixtures.codexState.snapshot!!.models.items.first().id
+        type("/model $id")
+        send()
+        assertEquals("/model $id", inputText())
+        assertEquals(emptyList<String>(), sends)
+    }
+
+    @Test
+    fun aQueuedEditKeepsItsLeadingSpace() {
+        assertEquals(QueueCommit.Save(" /panel"), queueCommit(" /panel  ", "old"))
+        assertEquals(QueueCommit.Nothing, queueCommit(" /panel", " /panel"))
+        assertEquals(QueueCommit.Remove, queueCommit("   ", "old"))
+    }
+
     @Test
     fun codexListsTheServersRows() {
         val compact = SessionCommandOption("compact", "Compact the chat", null, null, true)
@@ -145,9 +209,11 @@ class SlashComposerBehaviourTest {
 
     @Test
     fun codexOnAnOlderServerKeepsItsOwnCompact() {
-        show(session = SessionControlFixtures.codex, controls = controls(), codex = true)
+        val model = SessionCommandOption("model", "Switch the model for this session", "[model]", null, true)
+        show(session = SessionControlFixtures.codex, controls = controls(model), codex = true)
         type("/")
         rule.onNodeWithContentDescription("/compact, Summarize conversation to prevent hitting the context limit, Tether").assertExists()
+        rule.onNodeWithContentDescription("/model [model], Switch the model for this session, Tether").assertDoesNotExist()
         rule.onAllNodesWithTag("composer-slash-menu").assertCountEquals(1)
         type("/compact")
         enter()

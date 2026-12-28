@@ -619,12 +619,12 @@ fun Composer(
     val wideRow = LocalSideChat.current == null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024
     var sheetAt by rememberSaveable(session?.id, stateSaver = SheetViewSaver) { mutableStateOf<SheetView?>(null) }
     // W129: the list is the server's rows, for every provider. Tether's own Codex compaction is a row only while the server
-    // lists no `compact`; a server that lists nothing for Codex (older than 200) keeps that row alone.
+    // lists no `compact`; a server with no Codex list (older than 200: nothing, or its own `model` row alone) keeps that row alone.
     val codexCompactReady = session?.provider == "codex" && session.engineGeneration == com.tether.app.client.CODEX_V2 &&
         controlActions.codex?.snapshot?.compactionStatus == "ready"
     val collator = remember { IcuJsCollator.forLocale() }
     val codex = session?.provider == "codex"
-    val serverListsCommands = !controls?.commands.isNullOrEmpty() || !projection?.cliInventory?.commands.isNullOrEmpty()
+    val serverListsCommands = controls?.commands.orEmpty().any { it.name != "model" } || !projection?.cliInventory?.commands.isNullOrEmpty()
     val localCompact = codexCompactReady &&
         controls?.commands.orEmpty().none { it.name == "compact" } && projection?.cliInventory?.commands.orEmpty().none { it.name == "compact" }
     val commands = remember(projection?.cliInventory, controls, session?.provider, localCompact, collator) {
@@ -902,7 +902,8 @@ fun Composer(
             return
         }
         // The live field, not the composition-time [draft] (see [liveMenu]).
-        val text = field.text.trim()
+        // Leading space is part of the message (the server reads " /x" as text), so it is decided on and sent as typed (W129 R9).
+        val text = field.text.trimEnd()
         val hasAttachments = picked.isNotEmpty()
         val pickItems = browserPicks?.items.orEmpty()
         val hasPicks = pickItems.isNotEmpty()
@@ -917,7 +918,8 @@ fun Composer(
             dispatchCommand(false)
             return
         }
-        if (text.startsWith("/") && runSlashCommand(text, hasAttachments, hasPicks)) return
+        // A delegation is not a command: the server rewrites the engine text.
+        if (delegateMention == null && text.startsWith("/") && runSlashCommand(text, hasAttachments, hasPicks)) return
         // #162 (chat-view.tsx 90fbb9f :3190-3210): picked elements ride the next prompt as a delimited
         // descriptor block, their screenshots as attachments. Idle only, never queued (a pick is
         // reference content for THIS prompt, not a standing instruction).

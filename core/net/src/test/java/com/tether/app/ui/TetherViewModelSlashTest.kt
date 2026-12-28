@@ -4,7 +4,9 @@ import com.tether.app.client.ConnectionState
 import com.tether.app.client.RefusedCommand
 import com.tether.app.client.serverOrigin
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.ui.prefs.DraftStore
 import com.tether.app.ui.prefs.InMemoryDraftStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -62,11 +64,70 @@ class TetherViewModelSlashTest {
     }
 
     @Test
+    fun aSelectedChatWhoseViewIsNotShownGetsItInItsStoredDraft() = runTest(dispatcher) {
+        val client = Client(origin)
+        val store = InMemoryDraftStore()
+        val vm = TetherViewModel(client, store, monotonicClock = { testScheduler.currentTime })
+        runCurrent()
+        vm.selectSession("a")
+        vm.chatViewShown("a")
+        runCurrent()
+        vm.chatViewShown(null) // Overview
+        client.refused.trySend(refusal("a"))
+        runCurrent()
+        assertEquals("/panel", store.read(origin, "a"))
+        assertEquals("/panel", vm.loadedDraft("a"))
+        assertNull(vm.takeComposerInsert("a"))
+    }
+
+    @Test
+    fun aChatOpenedWhileItsDraftIsReadKeepsTheText() = runTest(dispatcher) {
+        val client = Client(origin)
+        val inner = InMemoryDraftStore()
+        inner.write(origin, "a", "next idea")
+        val gate = CompletableDeferred<Unit>()
+        var reads = 0
+        // The first read (the refusal's) is held; the one the open makes answers at once.
+        val store = object : DraftStore by inner {
+            override suspend fun read(origin: String, sessionId: String): String {
+                val value = inner.read(origin, sessionId)
+                if (reads++ == 0) gate.await()
+                return value
+            }
+        }
+        val vm = TetherViewModel(client, store, monotonicClock = { testScheduler.currentTime })
+        runCurrent()
+        client.refused.trySend(refusal("a"))
+        runCurrent()
+        vm.selectSession("a")
+        vm.chatViewShown("a")
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        // Shown and loaded by now: the composer takes it, once.
+        assertEquals("/panel", vm.takeComposerInsert("a"))
+    }
+
+    @Test
+    fun aTextTheClientAlreadyStoredIsNotAddedTwice() = runTest(dispatcher) {
+        val client = Client(origin)
+        val store = InMemoryDraftStore()
+        store.write(origin, "a", "next idea\n/panel")
+        val vm = TetherViewModel(client, store, monotonicClock = { testScheduler.currentTime })
+        runCurrent()
+        client.refused.trySend(refusal("a"))
+        runCurrent()
+        assertEquals("next idea\n/panel", store.read(origin, "a"))
+        assertEquals("next idea\n/panel", vm.loadedDraft("a"))
+    }
+
+    @Test
     fun theChatOnScreenTakesItInItsComposer() = runTest(dispatcher) {
         val client = Client(origin)
         val vm = TetherViewModel(client, InMemoryDraftStore(), monotonicClock = { testScheduler.currentTime })
         runCurrent()
         vm.selectSession("a")
+        vm.chatViewShown("a")
         runCurrent()
         client.refused.trySend(refusal("a"))
         runCurrent()

@@ -287,7 +287,7 @@ private fun ColumnScope.QueuedMessageSheetBody(
                     verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                 ) {
                     if (removable) SheetAction(withdrawLabel, onRemove)
-                    if (canSendAgain) SheetAction(QUEUE_SHEET_SEND_AGAIN_LABEL, { onSave(edit.value.trim()); edit.dirty = false; onClose() }, enabled = edit.value.isNotBlank())
+                    if (canSendAgain) SheetAction(QUEUE_SHEET_SEND_AGAIN_LABEL, { onSave(edit.value.trimEnd()); edit.dirty = false; onClose() }, enabled = edit.value.isNotBlank())
                     if (offerInterruptAndSend && rowAction == QueueWait.RowAction.Steer) {
                         QueueRowActionPill(
                             action = QueueWait.RowAction.Steer,
