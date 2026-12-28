@@ -1022,19 +1022,28 @@ private fun TileBank(layout: UsageLayout, tiles: List<TileSpec>, footer: (@Compo
                 .padding(1.dp)
                 .testTag(UsageTags.Tiles),
         ) {
+            // The minimum-intrinsic height comes out short when a tile's delta pill wraps, and cuts the line under it
+            // (seen in Portuguese at 1.3x). There the row takes its measured height and draws the dividers itself.
+            val english = I18n.locale(java.util.Locale.US) == java.util.Locale.US
             tiles.chunked(columns).forEachIndexed { r, row ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .then(if (r > 0) Modifier.drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(top = 1.dp) else Modifier),
+                        .then(if (english) Modifier.height(IntrinsicSize.Min) else Modifier)
+                        .then(if (r > 0) Modifier.drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(top = 1.dp) else Modifier)
+                        .then(
+                            if (english) Modifier else Modifier.drawBehind {
+                                for (c in 1 until row.size) drawRect(t.line, Offset(size.width * c / row.size, 0f), Size(1.dp.toPx(), size.height))
+                            },
+                        ),
                 ) {
                     row.forEachIndexed { c, tile ->
                         Box(
                             Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
-                                .then(if (c > 0) Modifier.drawBehind { drawRect(t.line, Offset.Zero, Size(1.dp.toPx(), size.height)) }.padding(start = 1.dp) else Modifier),
+                                .then(if (english) Modifier.fillMaxHeight() else Modifier)
+                                .then(if (c > 0 && english) Modifier.drawBehind { drawRect(t.line, Offset.Zero, Size(1.dp.toPx(), size.height)) } else Modifier)
+                                .then(if (c > 0) Modifier.padding(start = 1.dp) else Modifier),
                         ) {
                             Tile(tile, Modifier.padding(horizontal = pad.first, vertical = pad.second), big = true, layout = layout)
                         }
