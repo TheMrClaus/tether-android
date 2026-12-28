@@ -71,6 +71,8 @@ internal fun countInlineMatches(nodes: List<MdInline>, needle: String): Int = no
         is MdInline.Link -> countInlineMatches(node.children, needle)
         is MdInline.FileLink -> countInlineMatches(node.children, needle)
         is MdInline.Span -> countInlineMatches(node.children, needle)
+        // The target as drawn (shortened); its parentheses are not marked.
+        is MdInline.Target -> countPlainMatches(shortTarget(node.target), needle)
         is MdInline.Strong -> countInlineMatches(node.children, needle)
         is MdInline.Em -> countInlineMatches(node.children, needle)
         // markdown.tsx: the alt text is an attribute, never a text leaf: not marked.

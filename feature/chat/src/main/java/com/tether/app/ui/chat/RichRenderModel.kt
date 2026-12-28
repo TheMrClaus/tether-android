@@ -240,11 +240,14 @@ internal fun hasInlineFileChangeDiffs(turn: JsObj?): Boolean {
     }
 }
 
+/** The JS `\\s` class (and what `String.prototype.trim` removes). */
+internal fun isJsWhitespace(c: Char): Boolean = c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r' || c == ' ' || c == '\u00A0' ||
+    c == '\u1680' || c in '\u2000'..'\u200A' || c == '\u2028' || c == '\u2029' || c == '\u202F' || c == '\u205F' ||
+    c == '\u3000' || c == '\uFEFF'
+
 /** `String.prototype.trim`: JS WhiteSpace + LineTerminator (U+FEFF yes, U+0085 no). */
 internal fun jsTrim(s: String): String {
-    fun ws(c: Char) = c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r' || c == ' ' || c == '\u00A0' ||
-        c == '\u1680' || c in '\u2000'..'\u200A' || c == '\u2028' || c == '\u2029' || c == '\u202F' || c == '\u205F' ||
-        c == '\u3000' || c == '\uFEFF'
+    val ws = ::isJsWhitespace
     var a = 0
     var b = s.length
     while (a < b && ws(s[a])) a++

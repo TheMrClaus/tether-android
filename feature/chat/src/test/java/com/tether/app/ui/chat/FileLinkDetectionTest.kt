@@ -172,13 +172,13 @@ class FileLinkDetectionTest {
             parseInline("[n](file:///home/u/n%20x.md)"),
         )
         assertEquals(listOf(MdInline.FileLink("/home/u/n.md", listOf(MdInline.Text("n")))), parseInline("[n](/home/u/n.md)"))
-        assertEquals(listOf(MdInline.Span(listOf(MdInline.Text("n")))), parseInline("[n](docs/n.md)"))
+        assertEquals(listOf(MdInline.Span(listOf(MdInline.Text("n"), MdInline.Target("docs/n.md", paren = true)))), parseInline("[n](docs/n.md)"))
         assertEquals(listOf(MdInline.Link("https://x.test/a.md", listOf(MdInline.Text("n")))), parseInline("[n](https://x.test/a.md)"))
     }
 
     @Test fun anImageKeepsItsPictureAndItsFallbackSpan() {
         assertTrue(parseInline("![shot](/tmp/a.png)").single() is MdInline.Image)
-        assertEquals(listOf(MdInline.Span(listOf(MdInline.Text("shot")))), parseInline("![shot](ftp://h/x.png)"))
+        assertEquals(listOf(MdInline.Span(listOf(MdInline.Text("shot"), MdInline.Target("ftp://h/x.png", paren = true)))), parseInline("![shot](ftp://h/x.png)"))
     }
 
     // ---- the server's existence answer ----------------------------------------------------------
