@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.UsageCall
@@ -93,7 +94,7 @@ class UsageViewStateTest {
         rule.onNodeWithTag(UsageTags.tab(UsageTab.Heatmap)).performClick()
         rule.onNodeWithText("Local").performClick()
         rule.onNodeWithTag(UsageTags.tab(UsageTab.Sessions)).performClick()
-        rule.onNodeWithText("Turns").performClick()
+        rule.onNodeWithText("Turns").performScrollTo().performClick() // off to the right at 412 dp
         rule.onNodeWithTag(UsageTags.tab(UsageTab.Heatmap)).performClick()
         rule.onNodeWithText("Local").assertIsSelected()
         assertEquals(3, shown!!.sortCol)
