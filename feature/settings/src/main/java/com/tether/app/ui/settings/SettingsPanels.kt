@@ -523,7 +523,11 @@ private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding
             ServerNumberRow(AdvancedRows.warmSweepMs, view, binding, narrow)
             ServerNumberRow(AdvancedRows.shutdownDrainMs, view, binding, narrow)
             if (com.tether.app.client.restartResumeSupported(binding.serverProtocol, view)) {
-                ServerToggleRow(AdvancedRows.restartResumeMessage, view, binding, narrow)
+                val stalls = view.has(ServerSetting.SilentToolLimitMinutes)
+                ServerToggleRow(if (stalls) AdvancedRows.restartResumeMessage else AdvancedRows.restartResumeMessageBeforeStalls, view, binding, narrow)
+            }
+            if (view.has(ServerSetting.SilentToolLimitMinutes)) {
+                ServerNumberRow(AdvancedRows.silentToolLimitMinutes, view, binding, narrow)
             }
             if (com.tether.app.client.queueSteerSupported(binding.serverProtocol)) {
                 ServerSelectRow(AdvancedRows.queueSteerMode, AdvancedRows.queueSteerModes, view, binding, narrow, fallback = com.tether.app.client.QUEUE_STEER_MODE_DEFAULT)

@@ -1169,6 +1169,15 @@ fun Composer(
                 if (session != null) RunningCommandsBar(runningCommands, commandActions)
                 // R2 (background-work.tsx:206-245): the phone line, after the running commands bar and before the notices/queue.
                 if (session != null) BackgroundWorkLine(backgroundWork, telemetryOpen, onOpenBackgroundBand)
+                // v199: a running turn silent for 30 minutes or more. Stop is the composer's Stop.
+                val silentSince = session?.silentSince
+                if (busy && silentSince != null) SilentTurnNotice(
+                    silentSince,
+                    serverNow,
+                    onStop = if (supervisorDown) null else {
+                        { if (stopPanelEligible) openConfirm = OpenConfirm.Stop(interruptTurnId, false) else interruptTurnId?.let { interruptTurn(it) } }
+                    },
+                )
                 // #273: "Handover under way" (the composer stays usable: new messages go to the new lead).
                 if (session != null && !handedOffNow && handoverStage != null) HandoffNotice(HandoffVariant.Pending, null, onOpenSession, stage = handoverStage)
                 else if (session != null && !handedOffNow && handoverUnderWay) HandoffNotice(HandoffVariant.Pending, null, onOpenSession)

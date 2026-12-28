@@ -62,6 +62,7 @@ internal fun PtTable.ptBrProtocol() {
     text("Messages are still waiting for this session; delivering them first. Send again after they have gone.", "Ainda há mensagens aguardando nesta sessão; elas estão sendo entregues primeiro. Envie de novo depois que forem entregues.")
     text("Needs authentication", "Exige autenticação", ctx = "server-status")
     text("Network access", "Acesso à rede")
+    text("No output for 30 minutes", "Sem saída há 30 minutos")
     text("No such Claude account.", "Essa conta do Claude não existe.")
     text("No token came back for that code. Check the code and start again. You can run claude setup-token in a terminal and paste the token here instead.", "Nenhum token foi retornado para esse código. Confira o código e comece de novo. Você pode executar claude setup-token em um terminal e colar o token aqui.")
     text("No token is waiting for a confirmation.", "Nenhum token está aguardando confirmação.")
@@ -126,4 +127,5 @@ internal fun PtTable.ptBrProtocol() {
     text("Visitors seem to reach Tether through Cloudflare. Is that right?", "Os visitantes parecem acessar o Tether pelo Cloudflare. Está certo?")
     text("Your proxy isn't sending the visitor's address, so limits are shared.", "Seu proxy não está enviando o endereço do visitante, então os limites são compartilhados.")
     text("claude setup-token ended before it gave a token. Start again, or you can run claude setup-token in a terminal and paste the token here instead.", "claude setup-token terminou antes de entregar um token. Comece de novo ou execute claude setup-token em um terminal e cole o token aqui.")
+    plural("No output for {n} hour", "No output for {n} hours", "Sem saída há {n} hora", "Sem saída há {n} horas", ptZero = "Sem saída há {n} horas")
 }

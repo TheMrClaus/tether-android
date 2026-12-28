@@ -79,6 +79,7 @@ internal fun PtTable.ptBrOverview() {
     text("Open session: {cardTitle}", "Abrir sessão: {cardTitle}")
     text("Other workspaces or providers have sessions.", "Outros espaços de trabalho ou provedores têm sessões.")
     text("Outcome unknown — an engine restart ended the turn", "Resultado desconhecido — um reinício da engine encerrou o turno")
+    text("Outcome unknown — the agent process stopped", "Resultado desconhecido — o processo do agente parou")
     text("Outcome unknown — the server restarted mid-turn", "Resultado desconhecido — o servidor reiniciou no meio do turno")
     text("Override: TETHER_TRUSTED_PROXY", "Substituição: TETHER_TRUSTED_PROXY")
     text("Overview", "Visão geral")

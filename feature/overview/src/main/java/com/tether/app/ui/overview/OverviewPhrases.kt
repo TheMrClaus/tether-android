@@ -39,6 +39,7 @@ internal object OverviewPhrases {
             "turn_failed" -> if (detail != null) tr("Turn failed: {detail}", "detail" to serverSentence(detail)) else tr("Turn failed")
             "restart_unknown" -> tr("Outcome unknown — an engine restart ended the turn")
             "outcome_unknown" -> tr("Outcome unknown — the server restarted mid-turn")
+            "process_stopped_unknown" -> tr("Outcome unknown — the agent process stopped")
             "rate_limit" -> tr("Rate limit reached")
             else -> return record.text
         }
@@ -66,6 +67,7 @@ internal object OverviewPhrases {
         "Usage limit reached" -> tr("Usage limit reached")
         "Outcome unknown — an engine restart ended the turn" -> tr("Outcome unknown — an engine restart ended the turn")
         "Outcome unknown — the server restarted mid-turn" -> tr("Outcome unknown — the server restarted mid-turn")
+        "Outcome unknown — the agent process stopped" -> tr("Outcome unknown — the agent process stopped")
         "Interrupted by the watchdog" -> tr("Interrupted by the watchdog")
         "Interrupted by shutdown" -> tr("Interrupted by shutdown")
         "Turn failed" -> tr("Turn failed")

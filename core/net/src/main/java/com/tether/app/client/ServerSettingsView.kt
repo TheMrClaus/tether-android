@@ -59,6 +59,8 @@ enum class ServerSetting(val key: String, val kind: SettingKind, val maxBytes: I
     WarmBgHardCapMs("warmBgHardCapMs", SettingKind.Number),
     WarmSweepMs("warmSweepMs", SettingKind.Number),
     ShutdownDrainMs("shutdownDrainMs", SettingKind.Number),
+    /** v199: minutes, 0 = no limit. An older server sends no key, and the row is not drawn. */
+    SilentToolLimitMinutes("silentToolLimitMinutes", SettingKind.Number),
     MessageInterruptMode("messageInterruptMode", SettingKind.Choice),
     ClaudeModelFallback("claudeModelFallback", SettingKind.Choice),
     /** v165: "auto" (default; a message queued during a turn goes in on its own) or "hold" (it waits for Steer or the turn end). */

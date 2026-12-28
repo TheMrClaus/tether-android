@@ -115,6 +115,7 @@ class OverviewPhrasesTest {
             """{"code":"restart_unknown"}""" to "Outcome unknown — an engine restart ended the turn",
             """{"code":"outcome_unknown"}""" to "Outcome unknown — the server restarted mid-turn",
             """{"code":"rate_limit"}""" to "Rate limit reached",
+            """{"code":"process_stopped_unknown"}""" to "Outcome unknown — the agent process stopped",
         )
         for ((json, english) in cases) assertEquals(english, OverviewPhrases.activity(record(json)))
         for (json in listOf("""{"code":"new_code","detail":"x"}""", """{"name":"Bash"}""", "\"usage_limit\"", "null")) {

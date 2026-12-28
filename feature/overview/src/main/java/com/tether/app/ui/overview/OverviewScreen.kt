@@ -68,6 +68,7 @@ import com.composables.icons.lucide.MessageSquareText
 import com.composables.icons.lucide.CirclePlay
 import com.composables.icons.lucide.OctagonPause
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.silentNoticeText
 import com.tether.app.ui.theme.VisualStyle
 import com.tether.app.protocol.model.OverviewActivity
 import com.tether.app.protocol.model.OverviewCard
@@ -940,6 +941,8 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
             val bodyStyle = css(type.ui, 0.92f, 400, lineHeight = 1.5f)
             val detail = card.attention?.takeIf { card.status != "running" && status.detail != null }
                 ?.let { prose(OverviewPhrases.attention(it.kind, it.label)) }?.takeIf { it.isNotEmpty() }
+                // v199: a running turn silent for 30 minutes or more says so in the same place.
+                ?: card.silentSince?.takeIf { card.status == "running" }?.let { silentNoticeText(it, now) }
             detail?.let { Text(it, style = bodyStyle, color = t.ink, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             excerpt?.let { shown ->
                 val e = shown.copy(text = OverviewPresentation.capped(OverviewPhrases.excerpt(card, shown), OverviewPresentation.EXCERPT_CHARS))
