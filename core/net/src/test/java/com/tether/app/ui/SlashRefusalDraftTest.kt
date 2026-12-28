@@ -67,7 +67,10 @@ class SlashRefusalDraftTest {
     /** Send [text] and have the server refuse it; returns once the pending record is gone (the draft is written by then). */
     private fun refused(text: String) {
         h.client.send("s1", text)
-        val key = h.expectFrame("send")["idempotencyKey"]!!.jsonPrimitive.content
+        // Opening the chat in a view model attaches it too: read on to the send.
+        var frame = h.frame()
+        while (frame["type"]!!.jsonPrimitive.content != "send") frame = h.frame()
+        val key = frame["idempotencyKey"]!!.jsonPrimitive.content
         ws.send("""{"type":"error","message":"x","code":"slash_terminal_only","params":{"name":"panel"},"sessionId":"s1","idempotencyKey":"$key"}""")
         h.await(h.client.pendingSends) { pending -> pending.none { it.key == key } }
     }
