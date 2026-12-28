@@ -136,6 +136,11 @@ class FileLinkRenderTest {
         assertEquals(1, l.getLinkAnnotations(0, l.length).size)
     }
 
+    @Test fun withNoOpenerTheLocationSurvives() {
+        theme()
+        assertEquals("n (\u2066/w/a.ts#L10\u2069)", draw(parseInline("[n](/w/a.ts#L10)"), linked = false).text)
+    }
+
     @Test fun aLabelThatIsThePathShowsOnce() {
         theme()
         assertEquals("/home/u/n.md", draw(parseInline("[/home/u/n.md](/home/u/n.md)"), linked = false).text.trim())

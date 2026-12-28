@@ -135,24 +135,35 @@ object FileLinks {
     /**
      * An href from a markdown link, by the web's rules (tether lib/file-mentions.ts `scanHref`): `/abs/path`,
      * `file:///abs/path` or `sandbox:/abs/path`; the whole string is the path, with nothing stripped from its ends.
-     * A `#L` / `:L` suffix, or else any `#` or `?` tail, is cut, then the path is percent-decoded (a bad escape keeps the
-     * raw text). Returns the resolved absolute path, or null.
+     * A `#L` / `:L` suffix (kept as the location), or else any `#` or `?` tail, is cut, and only then is the path
+     * percent-decoded (a bad escape keeps the raw text). Returns the resolved absolute path and location, or null.
      */
-    internal fun hrefPath(target: String): String? {
+    internal fun hrefTarget(target: String): FileTarget? {
         var rest = sandboxPath(target) ?: target
         if (rest.startsWith("file:///")) {
             rest = rest.substring("file://".length)
         } else if (!rest.startsWith("/") || rest.startsWith("//")) {
             return null
         }
+        var line: Int? = null
+        var col: Int? = null
+        var lineEnd: Int? = null
         val fragment = HREF_FRAGMENT.find(rest)
-        rest = if (fragment != null) {
-            rest.substring(0, fragment.range.first)
+        if (fragment != null) {
+            line = fragment.groupValues[1].toIntOrNull()
+            lineEnd = fragment.groups[2]?.value?.toIntOrNull()
+            rest = rest.substring(0, fragment.range.first)
         } else {
             val tail = rest.indexOfFirst { it == '#' || it == '?' }
-            (if (tail >= 0) rest.substring(0, tail) else rest).replace(HREF_LINE_COL, "")
+            if (tail >= 0) rest = rest.substring(0, tail)
+            HREF_LINE_COL.find(rest)?.let { m ->
+                line = m.groupValues[1].toIntOrNull()
+                col = m.groups[2]?.value?.toIntOrNull()
+                lineEnd = m.groups[3]?.value?.toIntOrNull()
+                rest = rest.substring(0, m.range.first)
+            }
         }
-        val path = percentDecode(rest) ?: rest
+        val path = decodeUriComponent(rest) ?: rest
         if (!acceptableHref(path)) return null
         // Lexical, and never above the root: a `..` there is dropped, as on the web.
         val parts = ArrayList<String>()
@@ -163,7 +174,8 @@ object FileLinks {
                 else -> parts.add(seg)
             }
         }
-        return "/" + parts.joinToString("/")
+        // A line 0 names no line.
+        return FileTarget("/" + parts.joinToString("/"), line?.takeIf { it > 0 }, col, lineEnd)
     }
 
     /** lib/file-mentions.ts `acceptableAbsolute`: no folder spelling, no date, a lone segment only with a known extension. */
@@ -177,8 +189,8 @@ object FileLinks {
         return dot > 0 && segments[0].substring(dot + 1).lowercase(java.util.Locale.ROOT) in HREF_BARE_EXTENSIONS
     }
 
-    private val HREF_FRAGMENT = Regex("#L\\d+(?:-L?\\d+)?\\z")
-    private val HREF_LINE_COL = Regex(":\\d+(?::\\d+|-\\d+)?\\z")
+    private val HREF_FRAGMENT = Regex("#L(\\d+)(?:-L?(\\d+))?\\z")
+    private val HREF_LINE_COL = Regex(":(\\d+)(?::(\\d+)|-(\\d+))?\\z")
 
     /** lib/file-mentions.ts `KNOWN_EXTENSIONS`: what makes a one-segment href (`/notes.md`) a file rather than a route. */
     private val HREF_BARE_EXTENSIONS: Set<String> = setOf(
@@ -215,6 +227,8 @@ object FileLinks {
             normalize(path) ?: return null
         } else {
             if (source != FileLinkSource.Code || cwd.isEmpty() || !cwd.startsWith("/")) return null
+            // A `sandbox:` URL that is not one absolute path is no file name under the working directory.
+            if (path.startsWithAsciiIgnoreCase("sandbox:")) return null
             if (path.endsWith("/") || !knownFile(path)) return null
             mention = mentionOf(path)
             val abs = normalize("$cwd/$path") ?: return null
@@ -302,34 +316,5 @@ object FileLinks {
             }
         }
         return "/" + parts.joinToString("/")
-    }
-
-    /** `%XX` UTF-8 decoding; a bad escape (or invalid UTF-8) is null. */
-    private fun percentDecode(s: String): String? {
-        if (s.indexOf('%') < 0) return s
-        val bytes = java.io.ByteArrayOutputStream(s.length)
-        var i = 0
-        while (i < s.length) {
-            val c = s[i]
-            if (c == '%') {
-                if (i + 2 >= s.length) return null
-                val hi = Character.digit(s[i + 1], 16)
-                val lo = Character.digit(s[i + 2], 16)
-                if (hi < 0 || lo < 0) return null
-                bytes.write(hi * 16 + lo)
-                i += 3
-            } else {
-                for (b in c.toString().toByteArray(Charsets.UTF_8)) bytes.write(b.toInt())
-                i++
-            }
-        }
-        val decoder = Charsets.UTF_8.newDecoder()
-            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-        return try {
-            decoder.decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString()
-        } catch (_: java.nio.charset.CharacterCodingException) {
-            null
-        }
     }
 }

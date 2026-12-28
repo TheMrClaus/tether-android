@@ -274,7 +274,7 @@ internal fun linePlan(nodes: List<MdInline>, showPaths: Boolean): ProsePlan {
                 walk(node.children)
                 if (showPaths && showsPath(node)) {
                     segments.add(ProsePlan.Segment(" ("))
-                    segments.add(ProsePlan.Segment(shortTarget(node.path), code = true))
+                    segments.add(ProsePlan.Segment(shortTarget(node.href), code = true))
                     segments.add(ProsePlan.Segment(")"))
                 }
             }
@@ -333,13 +333,13 @@ private fun AnnotatedString.Builder.appendInline(
             // path, quiet and inert (no find marks: [countInlineMatches] counts the label only).
             is MdInline.FileLink -> if (files == null) {
                 appendInline(node.children, t, type, weight, onLink, cursor, plan)
-                if (showsPath(node)) appendTarget(node.path, paren = true, cursor = null, t = t, plan = plan)
+                if (showsPath(node)) appendTarget(node.href, paren = true, cursor = null, t = t, plan = plan)
             } else {
                 withLink(
                     LinkAnnotation.Clickable(
-                        tag = FILE_LINK_TAG + node.path,
+                        tag = FILE_LINK_TAG + node.target.path,
                         styles = TextLinkStyles(SpanStyle(color = t.violet, textDecoration = TextDecoration.Underline)),
-                        linkInteractionListener = { files?.host?.open?.invoke(node.path) },
+                        linkInteractionListener = { files.host.openTarget(node.target) },
                     ),
                 ) { appendInline(node.children, t, type, weight, onLink, cursor, plan) }
             }
@@ -360,7 +360,7 @@ private fun AnnotatedString.Builder.appendInline(
 }
 
 /** A label that already is the path says where it goes. */
-private fun showsPath(link: MdInline.FileLink): Boolean = !isSameAsTarget(link.children.plainText(), link.path)
+private fun showsPath(link: MdInline.FileLink): Boolean = !isSameAsTarget(link.children.plainText(), link.href)
 
 /**
  * tth-8vog: where an inert link or picture pointed: quiet text in its own left-to-right isolate (its own controls are

@@ -46,10 +46,10 @@ sealed interface MdInline {
 
     /**
      * ta-9jnm: `[label](/abs/path)` or `[label](file:///abs/path)`: a link to a file on the machine the session
-     * runs on ([path] absolute, decoded, any line suffix removed). It is drawn as a link only where the host
-     * can open a file; anywhere else it is its label and then the path, inert.
+     * runs on ([target]: the absolute, decoded path and the line the suffix named). It is drawn as a link only where
+     * the host can open a file; anywhere else it is its label and then [href], the target as written, inert.
      */
-    data class FileLink(val path: String, val children: List<MdInline>) : MdInline
+    data class FileLink(val target: FileTarget, val href: String, val children: List<MdInline>) : MdInline
 
     /** A link or picture that goes nowhere: `<span>` of its label and its [Target], never a link and never parsed for paths. */
     data class Span(val children: List<MdInline>) : MdInline
@@ -307,8 +307,8 @@ private fun firstInlineMatch(text: String): InlineMatch? {
             if (isSafeHref(m.target)) {
                 MdInline.Link(m.target, parseInline(m.label))
             } else {
-                val path = FileLinks.hrefPath(m.target)
-                if (path != null) MdInline.FileLink(path, parseInline(m.label)) else withTarget(m.label, m.target)
+                val file = FileLinks.hrefTarget(m.target)
+                if (file != null) MdInline.FileLink(file, m.target, parseInline(m.label)) else withTarget(m.label, m.target)
             }
         }
     ) return best

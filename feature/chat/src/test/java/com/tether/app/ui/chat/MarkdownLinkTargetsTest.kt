@@ -26,7 +26,7 @@ class MarkdownLinkTargetsTest {
     private fun hrefs(text: String): List<String> = parseInline(text).mapNotNull {
         when (it) {
             is MdInline.Link -> it.href
-            is MdInline.FileLink -> it.path
+            is MdInline.FileLink -> it.target.path
             is MdInline.Image -> it.src
             else -> null
         }
@@ -43,8 +43,9 @@ class MarkdownLinkTargetsTest {
             "sandbox:/mnt/x/%2e%2e/%2e%2e/etc/passwd" to "/mnt/x/%2e%2e/%2e%2e/etc/passwd",
         )
         for ((target, plain) in cases) {
-            assertTrue(target, parseInline("[x]($target)").single() is MdInline.FileLink)
-            assertEquals(target, parseInline("[x]($plain)"), parseInline("[x]($target)"))
+            val link = parseInline("[x]($target)").single() as MdInline.FileLink
+            assertEquals(target, (parseInline("[x]($plain)").single() as MdInline.FileLink).target, link.target)
+            assertEquals(target, target, link.href)
         }
     }
 

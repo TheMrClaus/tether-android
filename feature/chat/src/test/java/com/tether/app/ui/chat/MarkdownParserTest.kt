@@ -257,7 +257,7 @@ class MarkdownParserTest {
         assertEquals(listOf(inert("d", "data:text/html,x")), parseInline("[d](data:text/html,x)"))
         assertEquals(listOf(inert("rel", "docs/x")), parseInline("[rel](docs/x)"))
         // ta-9jnm: an absolute path is a link to a file (drawn only where the host can open one), no longer inert.
-        assertEquals(listOf(MdInline.FileLink("/a/docs", t("rel"))), parseInline("[rel](/a/docs)"))
+        assertEquals(listOf(MdInline.FileLink(FileTarget("/a/docs"), "/a/docs", t("rel"))), parseInline("[rel](/a/docs)"))
         assertEquals(listOf(Link("MAILTO:a@b.test", t("m"))), parseInline("[m](MAILTO:a@b.test)"))
         assertEquals(listOf(Link("HTTP://X.TEST", t("u"))), parseInline("[u](HTTP://X.TEST)"))
     }

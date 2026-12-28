@@ -36,10 +36,10 @@ class FileLinkDetectionTest {
     }
 
     @Test fun aMarkdownHrefIsAnyAbsolutePath() {
-        assertEquals("/home/u/n.md", FileLinks.hrefPath("/home/u/n.md"))
-        assertEquals("/home/u/n x.md", FileLinks.hrefPath("file:///home/u/n%20x.md"))
-        assertEquals("/home/u/src", FileLinks.hrefPath("/home/u/src"))
-        assertEquals("/a/b.kt", FileLinks.hrefPath("/a/b.kt#L10-L20"))
+        assertEquals("/home/u/n.md", FileLinks.hrefTarget("/home/u/n.md")?.path)
+        assertEquals("/home/u/n x.md", FileLinks.hrefTarget("file:///home/u/n%20x.md")?.path)
+        assertEquals("/home/u/src", FileLinks.hrefTarget("/home/u/src")?.path)
+        assertEquals("/a/b.kt", FileLinks.hrefTarget("/a/b.kt#L10-L20")?.path)
     }
 
     @Test fun aLineSuffixIsDrawnInTheLinkButNotInTheTarget() {
@@ -129,33 +129,56 @@ class FileLinkDetectionTest {
     @Test fun aClimbOutOfTheRootIsRefused() {
         assertEquals(emptyList<String>(), paths("../../../x.md", FileLinkSource.Code))
         // A link target follows the web: a climb above the root stays at the root.
-        assertEquals("/x.md", FileLinks.hrefPath("/../x.md"))
+        assertEquals("/x.md", FileLinks.hrefTarget("/../x.md")?.path)
     }
 
     /** lib/file-mentions.ts: only NUL and line breaks refuse a path; what it calls white space ends a prose token. */
     @Test fun aHiddenCharacterLinksWhereTheWebLinksIt() {
         assertEquals(listOf("/a/b\u202E.png", "/a/c\u200B.png", "/a/d\u0007.png"), paths("/a/b\u202E.png and /a/c\u200B.png and /a/d\u0007.png"))
-        assertEquals("/a/b\u202Egnp.md", FileLinks.hrefPath("/a/b\u202Egnp.md"))
+        assertEquals("/a/b\u202Egnp.md", FileLinks.hrefTarget("/a/b\u202Egnp.md")?.path)
         assertEquals(listOf("/a/b.md"), paths("see /a/b.md\u202Fnow"))
         assertEquals(listOf("/a/b.md"), paths("see\u2003/a/b.md"))
-        for (bad in listOf("%00", "%0A", "%0D")) assertNull(bad, FileLinks.hrefPath("/a/b$bad.md"))
+        for (bad in listOf("%00", "%0A", "%0D")) assertNull(bad, FileLinks.hrefTarget("/a/b$bad.md")?.path)
         assertEquals(emptyList<String>(), paths("/a/b\u0000.png", FileLinkSource.Code))
     }
 
     @Test fun aMacScreenshotNameWithANarrowSpaceOpens() {
         val path = "/a/Screenshot at 10.30\u202FPM.png"
         assertEquals(listOf(path), paths(path, FileLinkSource.Code))
-        assertEquals(path, FileLinks.hrefPath(path))
-        assertEquals(path, FileLinks.hrefPath("/a/Screenshot%20at%2010.30%E2%80%AFPM.png"))
+        assertEquals(path, FileLinks.hrefTarget(path)?.path)
+        assertEquals(path, FileLinks.hrefTarget("/a/Screenshot%20at%2010.30%E2%80%AFPM.png")?.path)
     }
 
     @Test fun aWildcardOrAShellMetacharacterRefusesTheToken() {
         assertEquals(emptyList<String>(), paths("/a/*.png /a/b|c.png /a/<b>.png"))
     }
 
+    @Test fun aSandboxUrlIsNoFileNameUnderTheWorkingDirectory() {
+        for (url in listOf("sandbox:x.png", "SANDBOX:x.png", "sandbox:sub/x.md")) assertEquals(url, emptyList<String>(), paths(url, FileLinkSource.Code))
+    }
+
+    @Test fun onlyAsciiDigitsAreAPercentEscape() {
+        // Fullwidth F F: a digit to `Character.digit`, not to the web.
+        assertEquals("/a/%\uFF26\uFF26.md", FileLinks.hrefTarget("/a/%\uFF26\uFF26.md")?.path)
+    }
+
+    @Test fun aHrefKeepsTheLocationItsSuffixNames() {
+        val cases = listOf(
+            "/a/b.kt:12" to FileTarget("/a/b.kt", 12),
+            "/a/b.kt:12:3" to FileTarget("/a/b.kt", 12, 3),
+            "/a/b.kt:12-14" to FileTarget("/a/b.kt", 12, lineEnd = 14),
+            "/a/b.kt#L10-L20" to FileTarget("/a/b.kt", 10, lineEnd = 20),
+            "/a/b.kt:12?raw" to FileTarget("/a/b.kt", 12),
+            "/a/b.kt#top" to FileTarget("/a/b.kt"),
+            "/a/b.kt:0" to FileTarget("/a/b.kt"),
+            "/a/b.kt%3A12" to FileTarget("/a/b.kt:12"),
+        )
+        for ((href, target) in cases) assertEquals(href, target, FileLinks.hrefTarget(href))
+    }
+
     @Test fun aBadPercentEscapeKeepsTheRawText() {
-        assertEquals("/a/%zz.md", FileLinks.hrefPath("file:///a/%zz.md"))
-        assertEquals("/a/%E0%A4%A.md", FileLinks.hrefPath("file:///a/%E0%A4%A.md"))
+        assertEquals("/a/%zz.md", FileLinks.hrefTarget("file:///a/%zz.md")?.path)
+        assertEquals("/a/%E0%A4%A.md", FileLinks.hrefTarget("file:///a/%E0%A4%A.md")?.path)
     }
 
     @Test fun aHrefFollowsTheWebsRules() {
@@ -164,15 +187,15 @@ class FileLinkDetectionTest {
             "/../../etc/passwd" to "/etc/passwd", "/app/file(1)" to "/app/file(1)", "/a/b.ts:12-20" to "/a/b.ts",
             "/notes.md" to "/notes.md", "/a/b.md." to "/a/b.md.",
         )
-        for ((href, path) in links) assertEquals(href, path, FileLinks.hrefPath(href))
-        for (href in listOf("/", "/tmp", "/mnt/x/", "/10/09", "/a//b.md")) assertNull(href, FileLinks.hrefPath(href))
+        for ((href, path) in links) assertEquals(href, path, FileLinks.hrefTarget(href)?.path)
+        for (href in listOf("/", "/tmp", "/mnt/x/", "/10/09", "/a//b.md")) assertNull(href, FileLinks.hrefTarget(href))
     }
 
     @Test fun otherSchemesAreNoPath() {
-        assertNull(FileLinks.hrefPath("file://host/a.md"))
-        assertNull(FileLinks.hrefPath("a/b.md"))
-        assertNull(FileLinks.hrefPath("//cdn/a.md"))
-        assertNull(FileLinks.hrefPath("https://x/a.md"))
+        assertNull(FileLinks.hrefTarget("file://host/a.md")?.path)
+        assertNull(FileLinks.hrefTarget("a/b.md")?.path)
+        assertNull(FileLinks.hrefTarget("//cdn/a.md")?.path)
+        assertNull(FileLinks.hrefTarget("https://x/a.md")?.path)
     }
 
     @Test fun aHugeTokenIsRefused() {
@@ -194,10 +217,10 @@ class FileLinkDetectionTest {
 
     @Test fun aPathHrefParsesToAFileLinkAndAnythingElseStaysInert() {
         assertEquals(
-            listOf(MdInline.FileLink("/home/u/n x.md", listOf(MdInline.Text("n")))),
+            listOf(MdInline.FileLink(FileTarget("/home/u/n x.md"), "file:///home/u/n%20x.md", listOf(MdInline.Text("n")))),
             parseInline("[n](file:///home/u/n%20x.md)"),
         )
-        assertEquals(listOf(MdInline.FileLink("/home/u/n.md", listOf(MdInline.Text("n")))), parseInline("[n](/home/u/n.md)"))
+        assertEquals(listOf(MdInline.FileLink(FileTarget("/home/u/n.md"), "/home/u/n.md", listOf(MdInline.Text("n")))), parseInline("[n](/home/u/n.md)"))
         assertEquals(listOf(MdInline.Span(listOf(MdInline.Text("n"), MdInline.Target("docs/n.md", paren = true)))), parseInline("[n](docs/n.md)"))
         assertEquals(listOf(MdInline.Link("https://x.test/a.md", listOf(MdInline.Text("n")))), parseInline("[n](https://x.test/a.md)"))
     }

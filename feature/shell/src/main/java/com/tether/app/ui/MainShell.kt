@@ -469,11 +469,10 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val fileLinkCwd = session?.cwd.orEmpty()
     // D3-27: a tapped path opens the file viewer sheet over the chat (not the browser), at the line the mention named.
     val fileViewer = rememberFileViewerState(vm.client)
+    // An absolute path links without a working directory, as on the web; only a relative one needs it.
     val fileLinks = remember(fileLinkCwd, fileViewer) {
-        fileLinkCwd.takeIf { it.isNotEmpty() }?.let { cwd ->
-            WorkspaceFileLinks(cwd) { path -> fileViewer.open(FileViewerRequest(path)) }.apply {
-                openTarget = { target -> fileViewer.open(FileViewerRequest(target.path, target.line, target.col, target.lineEnd, target.relative)) }
-            }
+        WorkspaceFileLinks(fileLinkCwd) { path -> fileViewer.open(FileViewerRequest(path)) }.apply {
+            openTarget = { target -> fileViewer.open(FileViewerRequest(target.path, target.line, target.col, target.lineEnd, target.relative)) }
         }
     }
     val viewerContext = LocalContext.current

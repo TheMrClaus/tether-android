@@ -79,14 +79,15 @@ internal fun encodeUriComponent(value: String): String = buildString {
 
 /** JS `decodeURIComponent`: null where it throws (a malformed escape, or bytes that are not UTF-8). */
 internal fun decodeUriComponent(value: String): String? {
+    if ('%' !in value) return value
     val out = java.io.ByteArrayOutputStream(value.length)
     var i = 0
     while (i < value.length) {
         val cp = value.codePointAt(i)
         if (cp == '%'.code) {
             if (i + 3 > value.length) return null
-            val hi = Character.digit(value[i + 1], 16)
-            val lo = Character.digit(value[i + 2], 16)
+            val hi = asciiHex(value[i + 1])
+            val lo = asciiHex(value[i + 2])
             if (hi < 0 || lo < 0) return null
             out.write(hi * 16 + lo)
             i += 3
@@ -97,6 +98,9 @@ internal fun decodeUriComponent(value: String): String? {
     }
     return strictUtf8(out.toByteArray())
 }
+
+/** ASCII hex only: [Character.digit] also reads fullwidth and other digits, which JS refuses. */
+private fun asciiHex(c: Char): Int = if (c.code < 0x80) Character.digit(c, 16) else -1
 
 private fun strictUtf8(bytes: ByteArray): String? = try {
     Charsets.UTF_8.newDecoder()
