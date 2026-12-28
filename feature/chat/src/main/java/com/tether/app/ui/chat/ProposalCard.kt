@@ -391,7 +391,7 @@ private fun ProposalRecord(view: ProposalView, modifier: Modifier, onShowPrompt:
         else -> TetherIcons.Clock to if (view.closedNote != null) tr("Closed") else tr("Expired")
     }
     FlowRow(
-        modifier.fillMaxWidth().border(1.dp, t.border, shape).background(t.tintSm, shape).padding(horizontal = 12.dp)
+        modifier.fillMaxWidth().border(1.dp, t.line, shape).background(t.tintSm, shape).padding(horizontal = 12.dp)
             .semantics { contentDescription = tr("New session: {title}", "title" to title) }
             .testTag("proposal-card"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
