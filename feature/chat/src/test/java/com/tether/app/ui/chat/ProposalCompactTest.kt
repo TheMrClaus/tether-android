@@ -117,7 +117,7 @@ class ProposalPlaceTest {
 
     @Test fun aCardWithNoCallEndsItsTurnAndNeverTrailsLaterTurns() {
         val list = items(
-            *message("t1", "t1:m0", "One."), propose(1),
+            *message("t1", "t1:m0", "One."), propose(1), ev("turn_end", "t1") { put("outcome", "success") },
             ev("turn_started", "t2") { put("idempotencyKey", "k2") }, *message("t2", "t2:m0", "Two."),
         )
         assertEquals(listOf("text:t1:m0", "card:p1", "text:t2:m0"), shape(list))

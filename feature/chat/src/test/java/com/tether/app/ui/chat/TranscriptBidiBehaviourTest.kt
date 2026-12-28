@@ -809,6 +809,8 @@ class TranscriptBidiBehaviourTest {
             ev("session_proposal", "t1", ts = 1) { put("proposalId", "p-1"); put("title", "title $h"); put("prompt", "prompt $h") },
             ev("tool_end", "t1", ts = 1) { put("toolId", "tp"); put("output", "proposed"); put("isError", false) },
             evNullTurn("session_proposal_updated", seq = 89, ts = 2) { put("proposalId", "p-1"); put("state", "started"); put("startedSessionId", "s9"); put("startedSessionName", "name $h") },
+            // A decided card draws no prompt text; a pending one does.
+            ev("session_proposal", "t1", ts = 1) { put("proposalId", "p-2"); put("title", "title $h"); put("prompt", "prompt $h") },
             evNullTurn("external_advancement", seq = 90, ts = 2) { put("noticeId", "ext-1"); put("count", 2) },
             // Within the reducer's horizon (an hour after the event).
             evNullTurn("limit_hit", seq = 91, ts = 2) { put("resetAt", 2L + 3_600_000L); put("limitType", "five_hour") },

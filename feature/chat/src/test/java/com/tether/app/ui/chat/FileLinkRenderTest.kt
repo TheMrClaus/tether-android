@@ -31,6 +31,9 @@ class FileLinkRenderTest {
     private lateinit var t: TetherTokens
     private lateinit var type: TetherTypography
 
+    /** The quiet path a link to a file shows after its label where the file cannot be opened. */
+    private val SHOWN_PATH = Regex(" \\(\u2066[^\u2069]*\u2069\\)")
+
     private fun theme() {
         rule.setContent {
             TetherTheme(choiceFor(TetherSkin.StudioDark)) {
@@ -56,13 +59,12 @@ class FileLinkRenderTest {
         for (line in lines()) {
             val plain = draw(line, linked = false)
             val linked = draw(line, linked = true)
-            assertEquals(plain.text, linked.text)
+            // With no opener the path follows its label; nothing else differs.
+            assertEquals(plain.text.replace(SHOWN_PATH, ""), linked.text)
             drawnLinks += linked.getLinkAnnotations(0, linked.length).size
             // The inline-code chips are where they were.
-            assertEquals(
-                plain.getStringAnnotations("md-code", 0, plain.length).map { Triple(it.start, it.end, it.item) },
-                linked.getStringAnnotations("md-code", 0, linked.length).map { Triple(it.start, it.end, it.item) },
-            )
+            fun chips(s: AnnotatedString) = s.getStringAnnotations("md-code", 0, s.length).map { s.text.substring(it.start, it.end) to it.item }
+            assertEquals(chips(plain), chips(linked))
         }
         // Presence: links were drawn at all (a renderer that drew none would pass the equalities).
         assertEquals(FileLinkFixtures.OPENED.size, drawnLinks)
@@ -99,11 +101,12 @@ class FileLinkRenderTest {
         val line = lines().first { l -> l.any { it is MdInline.Code && it.text == "src/app/Main.kt" } }
         val plain = draw(line, linked = false, needle = "Main")
         val linked = draw(line, linked = true, needle = "Main")
-        assertEquals(plain.text, linked.text)
-        fun marks(s: AnnotatedString) = s.getStringAnnotations(FIND_TAG, 0, s.length).map { Triple(it.start, it.end, it.item) }
+        assertEquals(plain.text.replace(SHOWN_PATH, ""), linked.text)
+        fun marks(s: AnnotatedString) = s.getStringAnnotations(FIND_TAG, 0, s.length).map { s.text.substring(it.start, it.end) to it.item }
         assertEquals(1, marks(linked).size)
         assertEquals(marks(plain), marks(linked))
-        val (start, end, _) = marks(linked).single()
+        val mark = linked.getStringAnnotations(FIND_TAG, 0, linked.length).single()
+        val (start, end) = mark.start to mark.end
         // The mark lies inside the link, and its ink is painted after the link's, so it wins.
         val link = linked.getLinkAnnotations(0, linked.length).single { it.start <= start && it.end >= end }
         assertTrue(link.start <= start && link.end >= end)

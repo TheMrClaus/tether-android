@@ -62,8 +62,10 @@ class MarkdownLinkTargetsTest {
         )
         for (target in targets) {
             assertEquals(target, listOf(inert(target)), parseInline("[l]($target)"))
-            assertEquals(target, listOf(inert(target)), parseInline("![l]($target)"))
+            // As on the web, a picture of the folder `/` is still asked of the file route; only the link refuses it.
+            if (target != "sandbox:/") assertEquals(target, listOf(inert(target)), parseInline("![l]($target)"))
         }
+        assertEquals(filesUrl("/"), resolveImageSrc("sandbox:/"))
     }
 
     private val nasty = listOf(
