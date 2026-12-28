@@ -132,6 +132,16 @@ class OverviewPhrasesTest {
         }
     }
 
+    /** v199: the attention label of a turn cut because the agent process was gone. */
+    @Test
+    fun theStoppedProcessLabelDrawsInBothLanguages() {
+        val label = "Outcome unknown — the agent process stopped"
+        assertEquals(label, OverviewPhrases.attention("outcome_unknown", label))
+        I18n.use("pt-BR") {
+            assertEquals("Resultado desconhecido — o processo do agente parou", OverviewPhrases.attention("outcome_unknown", label))
+        }
+    }
+
     /** The field is read off the wire, and a shape this app does not know keeps the row. */
     @Test
     fun activityDecodesWithAnyPhrase() {

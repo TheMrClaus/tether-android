@@ -438,4 +438,11 @@ class NoticeModelTest {
         assertEquals("line1 line2", rows[1].message)
         assertNull("an over-long key is never offered", rows[1].dismissKey)
     }
+
+    @Test
+    fun aStoppedProcessOrUnknownCauseReadsAsThePlainOutcome() {
+        for (cause in listOf("agent_process_stopped", "a_cause_from_a_newer_server")) {
+            assertEquals(OUTCOME_COPY["outcome_unknown"], outcomeText("outcome_unknown", null, null, cause = cause))
+        }
+    }
 }
