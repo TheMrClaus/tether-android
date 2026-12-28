@@ -250,7 +250,7 @@ private fun ViewerBody(state: FileViewerState) {
             TetherIcons.FileX2, tr("Tether could not open this file"),
             buildString {
                 p.status?.let { append(it).append(' ') }
-                append(serverSentence(p.message))
+                append(serverSentence(SafeText.exact(p.message)))
                 if (state.request?.relative == true) append(tr("\nThis link assumed the file sits under the session folder."))
             },
             preview = true, iconSize = 30.dp, alert = true,

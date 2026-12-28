@@ -16,12 +16,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.LinkAnnotation
 import com.tether.app.ui.chat.LocalWorkspaceFileOpener
 import com.tether.app.ui.chat.MarkdownBody
-import com.tether.app.ui.chat.WorkspaceFileLinks
 import com.tether.app.ui.chat.parseMarkdown
 import com.tether.app.ui.files.AndroidBrowserPlatform
-import com.tether.app.ui.files.FileViewerRequest
 import com.tether.app.ui.files.FileViewerSheet
 import com.tether.app.ui.files.FileViewerState
+import com.tether.app.ui.viewerFileLinks
 import com.tether.app.ui.files.FileViewerTags
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -87,9 +86,7 @@ class FileLinkMatrixTest {
     @Test fun theMatrix() {
         var row by mutableStateOf(rows.first())
         val viewer = FileViewerState(files, AndroidBrowserPlatform(ApplicationProvider.getApplicationContext()), CoroutineScope(Dispatchers.Unconfined))
-        val opener = WorkspaceFileLinks("/w") { viewer.open(FileViewerRequest(it)) }.apply {
-            openTarget = { viewer.open(FileViewerRequest(it.path, it.line, it.col, it.lineEnd, it.relative)) }
-        }
+        val opener = viewerFileLinks("/w", viewer::open)
         rule.setContent {
             TetherTheme {
                 Column {
