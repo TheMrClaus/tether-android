@@ -93,7 +93,7 @@ internal fun hasImage(nodes: List<MdInline>): Boolean = nodes.any { node ->
         is MdInline.Span -> hasImage(node.children)
         is MdInline.Strong -> hasImage(node.children)
         is MdInline.Em -> hasImage(node.children)
-        is MdInline.Text, is MdInline.Code -> false
+        is MdInline.Text, is MdInline.Code, is MdInline.Target -> false
     }
 }
 
@@ -353,13 +353,21 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
         // tries again (ta-7qtd).
         else -> {
             val words = if (state == MediaImage.Stalled) imageStalledText(image.alt) else imageUnavailableText(image.alt)
+            // tth-8vog: a picture that cannot be shown still says where it pointed.
+            val target = image.target.takeUnless { isSameAsTarget(image.alt, it) }
+            val spoken = if (target == null) words else "$words (${shortTarget(target)})"
             MdText(
-                remember(words, t) { buildAnnotatedString { appendMarked(words, null, t, plan = ProsePlan.of(words)) } },
+                remember(words, target, t) {
+                    buildAnnotatedString {
+                        appendMarked(words, null, t, plan = ProsePlan.of(words))
+                        if (target != null) appendTarget(target, paren = true, null, t)
+                    }
+                },
                 style,
                 t.muted,
                 Modifier.clickable(role = Role.Button, onClickLabel = tr("Try again")) { attempt++ }
                     .testTag("md-image-missing")
-                    .semantics { contentDescription = words },
+                    .semantics { contentDescription = spoken },
             )
         }
     }

@@ -47,12 +47,18 @@ sealed interface MdInline {
     /**
      * ta-9jnm: `[label](/abs/path)` or `[label](file:///abs/path)`: a link to a file on the machine the session
      * runs on ([path] absolute, decoded, any line suffix removed). It is drawn as a link only where the host
-     * can open a file; anywhere else it is a [Span] of its label, as every non-web href always was.
+     * can open a file; anywhere else it is its label alone.
      */
     data class FileLink(val path: String, val children: List<MdInline>) : MdInline
 
-    /** A link whose href failed the allowlist: `<span>` of its label, no link. */
+    /** A link or picture that goes nowhere: `<span>` of its label and its [Target], never a link and never parsed for paths. */
     data class Span(val children: List<MdInline>) : MdInline
+
+    /**
+     * Where an inert link or picture pointed (tth-8vog), drawn quiet and inert after its label, in parentheses when
+     * [paren]. [target] is the whole target; what is drawn is [shortTarget] of it.
+     */
+    data class Target(val target: String, val paren: Boolean) : MdInline
 
     /** `<strong>` (`**x**` / `__x__`). */
     data class Strong(val children: List<MdInline>) : MdInline
@@ -64,9 +70,10 @@ sealed interface MdInline {
      * ta-coik.58 (#242): `![alt](target)` whose target passed [resolveImageSrc] — the web's
      * `<MarkdownImage src alt>`. [src] is the RESOLVED source (an absolute http(s) URL, a served
      * `/api/tool-media/…` or `/api/files?path=…` URL); [alt] is the trimmed alt text, or the target's
-     * file name when it is empty. An unsafe target is a [Span] of its alt text instead.
+     * file name when it is empty; [target] is the target as written, shown if the picture cannot be loaded. An unsafe
+     * target is a [Span] of its alt text and [Target] instead.
      */
-    data class Image(val src: String, val alt: String) : MdInline
+    data class Image(val src: String, val alt: String, val target: String = src) : MdInline
 }
 
 /** A table column's alignment from the delimiter row (`null` = default, rendered left). */
@@ -128,11 +135,10 @@ private val DELIMITER_CELL = Regex("^:?-+:?\\z")
 
 // ── Inline rules, in precedence order (markdown.tsx 158-176) ────────────────────────────────
 private val INLINE_CODE = Regex("`([^`\\n]+)`")
-/** The JS whitespace class's members, for use inside a negated class (no nested classes). */
-private val JS_WS_MEMBERS = JS_WS.removeSurrounding("[", "]")
-private val INLINE_LINK = Regex("\\[([^\\]\\n]+)]\\(([^)$JS_WS_MEMBERS]+)\\)")
-/** markdown.tsx:243 `!\[([^\]\n]*)\]\(([^)\s]+)\)`: before the link rule, which would match one character later. */
-private val INLINE_IMAGE = Regex("!\\[([^\\]\\n]*)]\\(([^)$JS_WS_MEMBERS]+)\\)")
+/** `[label](`: the target after it is read by [scanTarget]. */
+private val INLINE_LINK = Regex("\\[([^\\]\\n]+)]\\(")
+/** `![alt](`: before the link rule, which would match one character later. */
+private val INLINE_IMAGE = Regex("!\\[([^\\]\\n]*)]\\(")
 private val INLINE_STRONG = Regex("\\*\\*([^\\n]+?)\\*\\*|__([^\\n]+?)__")
 private val INLINE_EM = Regex("\\*([^*\\n]+?)\\*|_([^_\\n]+?)_")
 
@@ -175,6 +181,78 @@ internal fun String.startsWithAsciiIgnoreCase(lowercasePrefix: String): Boolean 
     return true
 }
 
+/** A `[label](target)` or `![alt](target)` found in a line; [end] is past its closing parenthesis. */
+private class LinkMatch(val start: Int, val end: Int, val label: String, val target: String)
+
+/** The first [prefix] in [text] that a well-formed target follows. */
+private fun findLink(prefix: Regex, text: String): LinkMatch? {
+    var from = 0
+    while (true) {
+        val m = prefix.find(text, from) ?: return null
+        val link = scanTarget(text, m.range.first, m.range.last + 1, m.groupValues[1])
+        if (link != null) return link
+        from = m.range.first + 1
+    }
+}
+
+/**
+ * The inside of a link's parentheses, from [at], as the web's `LINK_TARGET`: `<target>` (spaces allowed), or a bare
+ * target without spaces in which one level of balanced parentheses belongs to the target; an unbalanced one ends at
+ * the first `)`. Read by hand: a repeated group overflows the regex engine's stack on a long target.
+ */
+private fun scanTarget(text: String, start: Int, at: Int, label: String): LinkMatch? {
+    if (at < text.length && text[at] == '<') {
+        var i = at + 1
+        while (i < text.length && text[i] != '<' && text[i] != '>' && text[i] != '\n') i++
+        if (i > at + 1 && i + 1 < text.length && text[i] == '>' && text[i + 1] == ')') {
+            return LinkMatch(start, i + 2, label, text.substring(at + 1, i))
+        }
+    }
+    fun plain(i: Int) = i < text.length && text[i] != '(' && text[i] != ')' && !isJsWhitespace(text[i])
+    var i = at
+    while (true) {
+        if (plain(i)) {
+            i++
+        } else if (i < text.length && text[i] == '(') {
+            var close = i + 1
+            while (plain(close)) close++
+            if (close >= text.length || text[close] != ')') break
+            i = close + 1
+        } else {
+            break
+        }
+    }
+    if (i == at || i >= text.length || text[i] != ')') {
+        i = at
+        while (i < text.length && text[i] != ')' && !isJsWhitespace(text[i])) i++
+        if (i == at || i >= text.length || text[i] != ')') return null
+    }
+    return LinkMatch(start, i + 1, label, text.substring(at, i))
+}
+
+private const val TARGET_HEAD = 40
+private const val TARGET_TAIL = 16
+
+/** A long target cut in the middle, by code points (a cut never splits a surrogate pair). */
+internal fun shortTarget(target: String): String {
+    if (target.codePointCount(0, target.length) <= TARGET_HEAD + TARGET_TAIL + 1) return target
+    val head = target.substring(0, target.offsetByCodePoints(0, TARGET_HEAD))
+    return head + "…" + target.substring(target.offsetByCodePoints(target.length, -TARGET_TAIL))
+}
+
+/** Is [label] the target itself (backticks around it ignored), so that showing both would only repeat it? */
+internal fun isSameAsTarget(label: String, target: String): Boolean =
+    jsTrim(if (label.length >= 2 && label.startsWith('`') && label.endsWith('`')) label.substring(1, label.length - 1) else label) == target
+
+/** `label (target)`; the label alone when it already is the target, the target alone without a label. */
+private fun withTarget(label: String, target: String): MdInline = MdInline.Span(
+    when {
+        isSameAsTarget(label, target) -> parseInline(label)
+        jsTrim(label).isEmpty() -> listOf(MdInline.Target(target, paren = false))
+        else -> parseInline(label) + MdInline.Target(target, paren = true)
+    },
+)
+
 private class InlineMatch(val index: Int, val length: Int, val node: MdInline)
 
 /** `firstInlineMatch`: the earliest match of any rule; ties go to the earlier rule. */
@@ -190,23 +268,27 @@ private fun firstInlineMatch(text: String): InlineMatch? {
         return false
     }
     if (offer(INLINE_CODE.find(text)) { MdInline.Code(it.groupValues[1]) }) return best
-    if (offer(INLINE_IMAGE.find(text)) { m ->
-            val alt = m.groupValues[1]
-            val target = m.groupValues[2]
-            val src = resolveImageSrc(target)
-            // An unsafe target degrades to its alt text (or, with no alt, the literal target: inert text).
-            if (src != null) MdInline.Image(src, jsTrim(alt).ifEmpty { imageBasename(target) })
-            else MdInline.Span(if (alt.isNotEmpty()) parseInline(alt) else listOf(MdInline.Text(target)))
+    fun offerLink(link: LinkMatch?, make: (LinkMatch) -> MdInline): Boolean {
+        if (link == null) return false
+        val current = best
+        if (current == null || link.start < current.index) {
+            best = InlineMatch(link.start, link.end - link.start, make(link))
+            if (link.start == 0) return true
+        }
+        return false
+    }
+    if (offerLink(findLink(INLINE_IMAGE, text)) { m ->
+            val src = resolveImageSrc(m.target)
+            if (src != null) MdInline.Image(src, jsTrim(m.label).ifEmpty { imageBasename(m.target) }, m.target)
+            else withTarget(m.label, m.target)
         }
     ) return best
-    if (offer(INLINE_LINK.find(text)) { m ->
-            val label = parseInline(m.groupValues[1])
-            val href = m.groupValues[2]
-            if (isSafeHref(href)) {
-                MdInline.Link(href, label)
+    if (offerLink(findLink(INLINE_LINK, text)) { m ->
+            if (isSafeHref(m.target)) {
+                MdInline.Link(m.target, parseInline(m.label))
             } else {
-                val path = FileLinks.hrefPath(href)
-                if (path != null) MdInline.FileLink(path, label) else MdInline.Span(label)
+                val path = FileLinks.hrefPath(m.target)
+                if (path != null) MdInline.FileLink(path, parseInline(m.label)) else withTarget(m.label, m.target)
             }
         }
     ) return best
@@ -382,6 +464,7 @@ private fun StringBuilder.appendPlain(nodes: List<MdInline>) {
         is MdInline.Link -> appendPlain(node.children)
         is MdInline.FileLink -> appendPlain(node.children)
         is MdInline.Span -> appendPlain(node.children)
+        is MdInline.Target -> if (node.paren) append(" (").append(shortTarget(node.target)).append(')') else append(shortTarget(node.target))
         is MdInline.Strong -> appendPlain(node.children)
         is MdInline.Em -> appendPlain(node.children)
         is MdInline.Image -> append(node.alt)

@@ -137,7 +137,8 @@ object FileLinks {
      * An href from a markdown link: `/abs/path` or `file:///abs/path` (percent-encoded), any path (the
      * author chose it; a folder opens as a folder). Returns the resolved absolute path, or null.
      */
-    internal fun hrefPath(href: String): String? {
+    internal fun hrefPath(target: String): String? {
+        val href = sandboxPath(target) ?: target
         var s = 0
         var e = href.length
         while (s < e && href[s] in LEADING) s++
@@ -150,6 +151,16 @@ object FileLinks {
         val path = body.removeSuffixLine()
         if (rejected(path)) return null
         return normalize(path)
+    }
+
+    /**
+     * The path part (still percent-encoded) of `sandbox:/abs` or `sandbox:///abs`, how some agents write a path on the
+     * host; null for anything else (`sandbox://host/x`, `sandbox:rel`). Link and image targets only, never prose.
+     */
+    internal fun sandboxPath(target: String): String? {
+        if (!target.startsWithAsciiIgnoreCase("sandbox:")) return null
+        val rest = target.substring("sandbox:".length).let { if (it.startsWith("///")) it.substring(2) else it }
+        return rest.takeIf { it.startsWith("/") && !it.startsWith("//") }
     }
 
     private fun analyse(text: String, from: Int, to: Int, source: FileLinkSource, cwd: String, exists: ((String) -> Boolean?)?): FileLinkRange? {
