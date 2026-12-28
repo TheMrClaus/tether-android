@@ -1177,7 +1177,8 @@ fun Composer(
                     onStop = if (supervisorDown) null else {
                         { if (stopPanelEligible) openConfirm = OpenConfirm.Stop(interruptTurnId, false) else interruptTurnId?.let { interruptTurn(it) } }
                     },
-                    stopEnabled = interruptLock == null,
+                    stopLock = interruptLock,
+                    stopIdentity = Triple("silent-stop", session?.id, interruptTurnId),
                 )
                 // #273: "Handover under way" (the composer stays usable: new messages go to the new lead).
                 if (session != null && !handedOffNow && handoverStage != null) HandoffNotice(HandoffVariant.Pending, null, onOpenSession, stage = handoverStage)

@@ -136,6 +136,6 @@ class SilentToolLimitRowTest {
         val row = AdvancedRows.silentToolLimitMinutes
         assertEquals("Limite de tempo para ferramentas sem saída (minutos)", row.label)
         assertEquals("0 = sem limite (padrão)", row.description)
-        assertEquals("Avisar os agentes após um reinício ou uma parada", AdvancedRows.restartResumeMessage.label)
+        assertEquals("Avisar os agentes após um reinício ou um travamento", AdvancedRows.restartResumeMessage.label)
     }
 }

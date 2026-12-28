@@ -3,7 +3,9 @@ package com.tether.app.ui.chat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -117,6 +119,22 @@ class SilentTurnNoticeTest {
         rule.onNodeWithTag(SILENT_TURN_STOP_TAG).assertIsNotEnabled().performClick()
         rule.waitForIdle()
         assertEquals(emptyList<String>(), interrupts)
+    }
+
+    @Test fun aFailedInterruptGivesStopBack() {
+        liveness = ComposerLiveness(interruptLock = null, stale = null, failedInterruptTurn = "t1")
+        show()
+        fixture = cancelling()
+        rule.waitForIdle()
+        rule.onNodeWithTag(SILENT_TURN_STOP_TAG).assertIsEnabled().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("t1"), interrupts)
+    }
+
+    @Test fun aLockedStopSaysWhy() {
+        liveness = ComposerLiveness(interruptLock = "Not connected", stale = null)
+        show()
+        rule.onNodeWithTag(SILENT_TURN_STOP_TAG).assertContentDescriptionEquals("Stop the current turn, unavailable: Not connected")
     }
 
     @Test fun aSavedCopySaysNothing() {
