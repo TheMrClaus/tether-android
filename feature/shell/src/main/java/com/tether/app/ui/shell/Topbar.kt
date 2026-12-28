@@ -1,5 +1,16 @@
 package com.tether.app.ui.shell
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Layout
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -320,8 +331,8 @@ fun TetherTopbar(
             .testTag(ShellTags.Topbar),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier
+        val slotted = !wide && session == null && phoneSlot != null
+        val barModifier = Modifier
                 .fillMaxSize()
                 .then(
                     if (wide && !classic) Modifier
@@ -329,14 +340,11 @@ fun TetherTopbar(
                     else Modifier,
                 )
                 // `padding-inline: 1rem`; narrow `0.625rem`; more where a cutout reaches further in.
-                .windowInsetsPadding(topbarSides(wide, t)),
-            verticalAlignment = Alignment.CenterVertically,
-            // `gap: 1rem`; narrow `0.4rem`.
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 6.4.dp),
-        ) {
+                .windowInsetsPadding(topbarSides(wide, t))
+        val lead: @Composable (Modifier) -> Unit = { leadModifier ->
             // `.drawerButton { margin-right: -0.25rem }`: it sits 0.15rem from the brand.
             Row(
-                modifier = if (wide) Modifier else Modifier.weight(1f),
+                modifier = leadModifier,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.4.dp),
             ) {
@@ -358,40 +366,9 @@ fun TetherTopbar(
                     // `.brand { margin-right: 2.5rem }` (1rem at ≤ 74rem, 0 narrow); the Row's gap is added.
                     modifier = Modifier.padding(end = if (!wide) 0.dp else if (tight) 16.dp else 40.dp),
                 )
-                // topbar.tsx:383 + topbar.module.css:539-541: the slot sits right after the brand (the actions' own margin takes
-                // the space after it); it keeps its size, the brand yields first. ta-bah1.
-                if (!wide && session == null && phoneSlot != null) {
-                    Box(Modifier.padding(start = 2.8.dp).testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot() }
-                }
             }
-            if (wide) {
-                // `<nav aria-label="Primary">`: takes the room left between the brand and the
-                // actions (never more), so a tight window cannot push Settings off the bar.
-                FoldingNav(
-                    // `.nav { gap: 0.25rem }`, 0 up to 74rem (topbar.module.css:62, :452-454).
-                    gap = if (tight) 0.dp else 4.dp,
-                    fold = fold,
-                    items = actions.barItems,
-                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().semantics { paneTitle = tr("Primary") },
-                ) { item, probe ->
-                    val destination = item.destination
-                    val files = actions.onOpenFiles.takeIf { !state.fileBrowserDisabled }
-                    val (label, host, reason, tag) = when {
-                        destination != null -> Quad(destination.label, actions.hostOf(destination), TopbarReasons.NOT_YET, ShellTags.nav(destination))
-                        item == BarItem.Files -> Quad(tr("Files"), files, TopbarReasons.FILES, ShellTags.FilesKey)
-                        else -> Quad(tr("Accounts"), actions.onOpenUsage, TopbarReasons.NOT_YET, ShellTags.AccountsKey)
-                    }
-                    NavLink(
-                        label = label,
-                        active = destination != null && destination == state.current,
-                        host = host,
-                        reason = reason,
-                        viewportWidth = state.viewportWidth,
-                        // A measuring probe is never placed; it carries no tag and no semantics.
-                        modifier = if (probe) Modifier.clearAndSetSemantics { } else Modifier.testTag(tag),
-                    )
-                }
-            }
+        }
+        val keys: @Composable () -> Unit = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 // `.actions { gap: 0.5rem }`; narrow `0.15rem`.
@@ -404,7 +381,8 @@ fun TetherTopbar(
                     ConnectionReadout(state.link, showWord = wide || state.viewportWidth >= TOPBAR_LINK_WORD_MIN)
                 }
                 // D1-06 (topbar.tsx:421-423, topbar.module.css 160-177, 544): the one filled control on the bar.
-                if (session == null) actions.onNewSession?.let { NewSessionKey(wide = wide, onClick = it) } // topbar.tsx:421 `onNewSession && !sessionBar`
+                // Beside a slot the key is measured after its neighbours, so it is its word that gives way to them.
+                if (session == null) actions.onNewSession?.let { NewSessionKey(wide = wide, onClick = it, modifier = if (slotted) Modifier.weight(1f, fill = false) else Modifier) } // topbar.tsx:421 `onNewSession && !sessionBar`
                 if (wide) {
                     // `.divider`: 1px × 1.75rem `--line`, `margin: 0 0.25rem`; hidden narrow.
                     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(28.dp).drawBehind { drawRect(t.line) })
@@ -441,6 +419,51 @@ fun TetherTopbar(
                         null
                     },
                 )
+            }
+        }
+        if (slotted) {
+            SlotBar(barModifier, drawerKey = state.drawerKey, lead = { lead(Modifier) }, slot = {
+                // topbar.tsx:383 + topbar.module.css:539-541: the slot sits right after the brand (the actions' own margin takes
+                // the space after it); it keeps its size, the brand yields first. ta-bah1.
+                Box(Modifier.testTag(ShellTags.PhoneSlot), contentAlignment = Alignment.Center) { phoneSlot?.invoke() }
+            }, keys = keys)
+        } else {
+            Row(
+                barModifier,
+                verticalAlignment = Alignment.CenterVertically,
+                // `gap: 1rem`; narrow `0.4rem`.
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 6.4.dp),
+            ) {
+                lead(if (wide) Modifier else Modifier.weight(1f))
+                if (wide) {
+                    // `<nav aria-label="Primary">`: takes the room left between the brand and the
+                    // actions (never more), so a tight window cannot push Settings off the bar.
+                    FoldingNav(
+                        // `.nav { gap: 0.25rem }`, 0 up to 74rem (topbar.module.css:62, :452-454).
+                        gap = if (tight) 0.dp else 4.dp,
+                        fold = fold,
+                        items = actions.barItems,
+                        modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().semantics { paneTitle = tr("Primary") },
+                    ) { item, probe ->
+                        val destination = item.destination
+                        val files = actions.onOpenFiles.takeIf { !state.fileBrowserDisabled }
+                        val (label, host, reason, tag) = when {
+                            destination != null -> Quad(destination.label, actions.hostOf(destination), TopbarReasons.NOT_YET, ShellTags.nav(destination))
+                            item == BarItem.Files -> Quad(tr("Files"), files, TopbarReasons.FILES, ShellTags.FilesKey)
+                            else -> Quad(tr("Accounts"), actions.onOpenUsage, TopbarReasons.NOT_YET, ShellTags.AccountsKey)
+                        }
+                        NavLink(
+                            label = label,
+                            active = destination != null && destination == state.current,
+                            host = host,
+                            reason = reason,
+                            viewportWidth = state.viewportWidth,
+                            // A measuring probe is never placed; it carries no tag and no semantics.
+                            modifier = if (probe) Modifier.clearAndSetSemantics { } else Modifier.testTag(tag),
+                        )
+                    }
+                }
+                keys()
             }
         }
     }
@@ -648,21 +671,82 @@ private fun BrandLink(wide: Boolean, workspaceLabel: String, onClick: (() -> Uni
             .focusRing(focused, RoundedCornerShape(t.radiusSm), t.violet),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 11.2.dp else 8.dp)) {
+        val name = if (wide) "tether" else workspaceLabel
+        val nameStyle = when {
+            wide -> cssText(type.ui, 1.24f, 770, trackingEm = -0.04f)
+            else -> cssText(type.ui, 1.1f, 770, trackingEm = -0.04f)
+        }.copy(textDirection = proseDirection)
+        // Less than one letter and the "…" says nothing: the name then goes altogether.
+        val measurer = rememberTextMeasurer()
+        val least = remember(name, nameStyle, measurer) {
+            if (name.isEmpty()) 0 else measurer.measure(name.substring(0, name.offsetByCodePoints(0, 1)) + "…", nameStyle, maxLines = 1).size.width
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             // D1-05 (topbar.tsx:378-380, topbar.module.css 530-538): the phone's brand tile before the workspace name.
             BrandMark(t, studioSize = if (wide) 29.6.dp else 25.6.dp)
-            Text(
-                if (wide) "tether" else workspaceLabel,
-                color = t.white,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-                style = when {
-                    wide -> cssText(type.ui, 1.24f, 770, trackingEm = -0.04f)
-                    else -> cssText(type.ui, 1.1f, 770, trackingEm = -0.04f)
-                }.copy(textDirection = proseDirection),
-            )
+            Droppable(gap = if (wide) 11.2.dp else 8.dp, least = least, modifier = Modifier.weight(1f, fill = false)) {
+                Text(name, color = t.white, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = nameStyle)
+            }
+        }
+    }
+}
+
+/** [content] with its [gap] before it, cut to no less than [least] px (or its own width, if smaller); short of that, nothing at all. */
+@Composable
+private fun Droppable(gap: Dp, least: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier, remember(gap, least) { DroppablePolicy(gap, least) })
+}
+
+private class DroppablePolicy(val gap: Dp, val least: Int) : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val child = measurables.single()
+        val before = gap.roundToPx()
+        if (constraints.maxWidth - before < minOf(least, child.maxIntrinsicWidth(constraints.maxHeight))) return layout(0, 0) {}
+        val placeable = child.measure(constraints.copy(minWidth = 0).offset(horizontal = -before))
+        return layout(before + placeable.width, placeable.height) { placeable.placeRelative(before, 0) }
+    }
+
+    /** It can always go, so no parent has to make room for it. */
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        gap.roundToPx() + measurables.single().maxIntrinsicWidth(height)
+}
+
+/**
+ * The phone bar while it carries a page's slot: [keys] at the end, never narrower than with their words dropped; then the
+ * [slot] at its own width; [lead] (drawer key and brand) takes what is left, at least its keys' 44dp each.
+ */
+@Composable
+private fun SlotBar(
+    modifier: Modifier,
+    drawerKey: Boolean,
+    lead: @Composable () -> Unit,
+    slot: @Composable () -> Unit,
+    keys: @Composable () -> Unit,
+) {
+    Layout(listOf(lead, slot, keys), modifier) { (leads, slots, ends), constraints ->
+        val gap = 6.4.dp.roundToPx()
+        // The bar's 2.4dp plus the slot's own 2.8dp; the first thing to close up when the slot is short of room.
+        val before = 2.4.dp.roundToPx() + 2.8.dp.roundToPx()
+        val leadLeast = 44.dp.roundToPx() + if (drawerKey) 44.dp.roundToPx() + 2.4.dp.roundToPx() else 0
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        fun upTo(width: Int) = loose.copy(maxWidth = width.coerceAtLeast(0))
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val slotWish = slots.single().maxIntrinsicWidth(height)
+        val end = ends.single()
+        val endRoom = maxOf(width - gap - leadLeast - before - slotWish, end.minIntrinsicWidth(height))
+        val placedEnd = end.measure(upTo(endRoom.coerceAtMost(width)))
+        val slotRoom = width - gap - leadLeast - placedEnd.width
+        val between = before.coerceAtMost((slotRoom - slotWish).coerceAtLeast(0))
+        val placedSlot = slots.single().measure(upTo(slotRoom - between))
+        val placedLead = leads.single().measure(upTo(width - gap - between - placedEnd.width - placedSlot.width))
+        layout(width, height) {
+            fun Placeable.at(x: Int) = placeRelative(x, (height - this.height) / 2)
+            placedLead.at(0)
+            placedSlot.at(placedLead.width + between)
+            placedEnd.at(width - placedEnd.width)
         }
     }
 }
@@ -1122,9 +1206,12 @@ internal fun NewSessionKey(wide: Boolean, onClick: () -> Unit, modifier: Modifie
             }
             .padding(horizontal = if (wide) 13.6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.6.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.Center,
     ) {
         Icon(TetherIcons.Plus, contentDescription = null, tint = t.css.accentInk, modifier = Modifier.size(15.dp))
-        Text(if (wide) tr("New session") else tr("New"), color = t.css.accentInk, maxLines = 1, style = cssText(type.ui, 0.8125f, 650))
+        // Whole or not there: a key short of room is the plus alone.
+        Droppable(gap = 5.6.dp, least = Int.MAX_VALUE) {
+            Text(if (wide) tr("New session") else tr("New"), color = t.css.accentInk, maxLines = 1, style = cssText(type.ui, 0.8125f, 650))
+        }
     }
 }

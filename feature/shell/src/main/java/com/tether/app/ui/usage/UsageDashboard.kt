@@ -1,6 +1,8 @@
 package com.tether.app.ui.usage
 
 import com.tether.app.protocol.i18n.axisDay
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1309,6 +1311,13 @@ private fun BarList(
     }
 }
 
+/** `space-between` that wraps before two entries come closer than 4dp (the English legend sits just over that). */
+private val SpreadApart = object : Arrangement.Horizontal {
+    override val spacing = 4.dp
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) =
+        with(Arrangement.SpaceBetween) { arrange(totalSize, sizes, layoutDirection, outPositions) }
+}
+
 /** `.legend` (usage-dashboard.module.css:158-161, phone :242): wrapped swatches with their words, 0.15rem / 1rem gaps, spread on the phone. */
 @Composable
 private fun Legend(items: List<Pair<String, Color>>, values: List<String>? = null, compact: Boolean = false) {
@@ -1316,7 +1325,7 @@ private fun Legend(items: List<Pair<String, Color>>, values: List<String>? = nul
     val type = LocalTetherTypography.current
     FlowRow(
         Modifier.fillMaxWidth().testTag(UsageTags.Legend),
-        horizontalArrangement = if (compact) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp),
+        horizontalArrangement = if (compact) SpreadApart else Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(2.4.dp),
     ) {
         items.forEachIndexed { i, (label, color) ->
