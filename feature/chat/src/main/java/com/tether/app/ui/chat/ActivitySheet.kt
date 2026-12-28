@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverToolLabel
 import com.tether.app.ui.components.SheetHeader
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
@@ -106,8 +108,8 @@ internal fun ActivityTarget.stepView(ctx: StepRowContext): StepRowView? = when (
 /** step-sheet.tsx:60-64 `metaLabel`: `MCP · <server>` for an MCP call, "Thinking", else the tool name as the engine reported it. */
 internal fun stepMetaLabel(view: StepRowView): String = when (view.kind) {
     StepKind.Mcp -> "MCP \u00b7 " + view.head.split(" \u00b7 ")[0]
-    StepKind.Thinking -> "Thinking"
-    else -> view.name
+    StepKind.Thinking -> tr("Thinking")
+    else -> serverToolLabel(view.name)
 }
 
 /** The meta line (step-sheet.tsx:236-243): a tool's name and `·` (never a task's), the state glyph and its word. */

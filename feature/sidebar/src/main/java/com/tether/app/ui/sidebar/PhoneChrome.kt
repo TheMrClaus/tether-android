@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.ClassicKeyRadius
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
@@ -102,7 +103,7 @@ private val KeyFace = 44.dp
 /** `@container rail (max-width: 21.9375rem)` (studio.css:1815-1818): below 22rem of content the Scheduled label is the short one. */
 internal object PhoneScheduled {
     const val LongMinContentDp = 352f
-    fun label(contentWidthDp: Float): String = if (contentWidthDp >= LongMinContentDp) "Scheduled actions" else "Scheduled"
+    fun label(contentWidthDp: Float): String = if (contentWidthDp >= LongMinContentDp) tr("Scheduled actions") else tr("Scheduled")
 }
 
 /**
@@ -140,7 +141,7 @@ internal fun PhoneHeader(
                     .clickable(role = Role.Button, onClick = onNewSession)
                     .clearAndSetSemantics {
                         testTag = SidebarTags.NewSession
-                        contentDescription = "New session"
+                        contentDescription = tr("New session")
                         role = Role.Button
                         onClick { onNewSession(); true }
                     },
@@ -155,7 +156,7 @@ internal fun PhoneHeader(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SmallIcon(TetherIcons.Plus, keyInk, 16.dp)
-                    Text("New session", style = css(type.ui, 0.8125f, 680), color = keyInk, maxLines = 1, softWrap = false)
+                    Text(tr("New session"), style = css(type.ui, 0.8125f, 680), color = keyInk, maxLines = 1, softWrap = false)
                 }
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +171,7 @@ internal fun PhoneHeader(
                         .then(if (scheduledActive) Modifier.background(t.graphiteRaised, navShape) else Modifier)
                         .semantics(mergeDescendants = true) {
                             role = Role.Button
-                            contentDescription = if (scheduledCount > 0) "Scheduled actions, $scheduledCount" else "Scheduled actions"
+                            contentDescription = if (scheduledCount > 0) tr("Scheduled actions, {scheduledCount}", "scheduledCount" to scheduledCount) else tr("Scheduled actions")
                             if (scheduledActive) selected = true
                         }
                         .clickable(enabled = onScheduled != null, role = Role.Button) { onScheduled?.invoke() }
@@ -189,7 +190,7 @@ internal fun PhoneHeader(
                     Modifier
                         .size(PhoneDrawer.Floor)
                         .clickable(role = Role.Button, onClickLabel = null, onClick = onClose)
-                        .semantics { contentDescription = "Close sessions" },
+                        .semantics { contentDescription = tr("Close sessions") },
                     contentAlignment = Alignment.Center,
                 ) { SmallIcon(TetherIcons.X, t.muted, 20.dp) }
             }
@@ -220,23 +221,23 @@ internal fun PhoneTitleRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { heading(); contentDescription = "Workspaces, $workspaceCount open" },
+            Modifier.weight(1f).semantics(mergeDescendants = true) { heading(); contentDescription = SidebarWords.workspacesOpen(workspaceCount) },
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(0.4f.rem),
         ) {
-            Text("Workspaces", style = css(type.ui, 0.8125f, 650), color = t.ink, maxLines = 1, softWrap = false)
+            Text(tr("Workspaces"), style = css(type.ui, 0.8125f, 650), color = t.ink, maxLines = 1, softWrap = false)
             Text("$workspaceCount", style = css(type.ui, 0.75f, 500), color = t.faint, maxLines = 1, softWrap = false)
         }
         Box {
             val harnessLabel = state.harness?.let { id -> Web.SIDEBAR_HARNESSES.firstOrNull { it.first == id }?.second }
             PhoneToolKey(
                 TetherIcons.Filter, state.harness != null, "harness",
-                if (harnessLabel != null) "Filtered to $harnessLabel — tap to change" else "Filter sessions by harness",
+                if (harnessLabel != null) tr("Filtered to {harnessLabel} — tap to change", "harnessLabel" to harnessLabel) else tr("Filter sessions by harness"),
                 switchState = null, expanded = harnessOpen,
             ) { onHarnessOpen(!harnessOpen) }
             if (harnessOpen) {
-                SidebarMenu(onDismiss = { onHarnessOpen(false) }, alignStart = false, label = "Filter by harness") {
-                    MenuItem("All harnesses", checked = state.harness == null) { actions.onHarnessFilterChange(null); onHarnessOpen(false) }
+                SidebarMenu(onDismiss = { onHarnessOpen(false) }, alignStart = false, label = tr("Filter by harness")) {
+                    MenuItem(tr("All harnesses"), checked = state.harness == null) { actions.onHarnessFilterChange(null); onHarnessOpen(false) }
                     Web.SIDEBAR_HARNESSES.forEach { (id, label) ->
                         MenuItem(label, checked = state.harness == id, leading = { ProviderCap(id, 1.5f.rem, inRow = false, letterRem = 0.65f) }) {
                             actions.onHarnessFilterChange(id)
@@ -247,18 +248,18 @@ internal fun PhoneTitleRow(
             }
         }
         Box {
-            val sortLabel = if (state.sort == SidebarSort.Created) "Created Date" else "Last Active"
-            PhoneToolKey(TetherIcons.ArrowDownUp, false, "sort", "Sort sessions by $sortLabel", switchState = null, expanded = sortOpen) { onSortOpen(!sortOpen) }
+            val sortLabel = if (state.sort == SidebarSort.Created) tr("Created Date") else tr("Last Active")
+            PhoneToolKey(TetherIcons.ArrowDownUp, false, "sort", tr("Sort sessions by {sortLabel}", "sortLabel" to sortLabel), switchState = null, expanded = sortOpen) { onSortOpen(!sortOpen) }
             if (sortOpen) {
-                SidebarMenu(onDismiss = { onSortOpen(false) }, alignStart = false, label = "Sort sessions") {
-                    MenuItem("Created Date", checked = state.sort == SidebarSort.Created, trailingCheck = true) { actions.onSortModeChange(SidebarSort.Created); onSortOpen(false) }
-                    MenuItem("Last Active", checked = state.sort == SidebarSort.LastActive, trailingCheck = true) { actions.onSortModeChange(SidebarSort.LastActive); onSortOpen(false) }
+                SidebarMenu(onDismiss = { onSortOpen(false) }, alignStart = false, label = tr("Sort sessions")) {
+                    MenuItem(tr("Created Date"), checked = state.sort == SidebarSort.Created, trailingCheck = true) { actions.onSortModeChange(SidebarSort.Created); onSortOpen(false) }
+                    MenuItem(tr("Last Active"), checked = state.sort == SidebarSort.LastActive, trailingCheck = true) { actions.onSortModeChange(SidebarSort.LastActive); onSortOpen(false) }
                 }
             }
         }
         PhoneToolKey(
-            TetherIcons.BotOff, state.hideAgentRuns, "hide-runs", "Hide runs",
-            switchState = if (state.hideAgentRuns) "Hiding background CLI runs launched by agents" else "Hide background CLI runs launched by agents",
+            TetherIcons.BotOff, state.hideAgentRuns, "hide-runs", tr("Hide runs"),
+            switchState = if (state.hideAgentRuns) tr("Hiding background CLI runs launched by agents") else tr("Hide background CLI runs launched by agents"),
             onClick = actions.onToggleHideAgentRuns,
         )
     }
@@ -286,10 +287,10 @@ private fun PhoneToolKey(
                 contentDescription = description
                 if (switchState != null) {
                     role = Role.Switch
-                    stateDescription = (if (on) "On. " else "Off. ") + switchState
+                    stateDescription = SidebarWords.switchState(on, switchState)
                 } else {
                     role = Role.Button
-                    if (expanded != null) stateDescription = if (expanded) "Menu open" else "Menu closed"
+                    if (expanded != null) stateDescription = if (expanded) tr("Menu open") else tr("Menu closed")
                 }
                 if (on) selected = true
             }
@@ -341,11 +342,11 @@ internal fun PhoneSearchBar(
                     .heightIn(min = PhoneDrawer.Floor)
                     .clickable(enabled = onOpenGlobal != null, role = Role.Button) { onOpenGlobal?.invoke() }
                     .semantics {
-                        contentDescription = "Search all conversations"
+                        contentDescription = tr("Search all conversations")
                         if (onOpenGlobal == null) disabled()
                     },
                 contentAlignment = Alignment.CenterStart,
-            ) { Text("Search all conversations…", style = fieldStyle.ltrWords(), color = t.faint, maxLines = 1) }
+            ) { Text(tr("Search all conversations…"), style = fieldStyle.ltrWords(), color = t.faint, maxLines = 1) }
         } else {
             BasicTextField(
                 value = query,
@@ -358,10 +359,10 @@ internal fun PhoneSearchBar(
                     .weight(1f)
                     .heightIn(min = PhoneDrawer.Floor)
                     .focusRequester(focus)
-                    .semantics { contentDescription = "Filter sessions" },
+                    .semantics { contentDescription = tr("Filter sessions") },
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text("Filter sessions…", style = fieldStyle.ltrWords(), color = t.faint, maxLines = 1)
+                        if (query.isEmpty()) Text(tr("Filter sessions…"), style = fieldStyle.ltrWords(), color = t.faint, maxLines = 1)
                         inner()
                     }
                 },
@@ -378,8 +379,8 @@ internal fun PhoneSearchBar(
                     testTag = PhoneChromeTags.SearchScope
                     role = Role.Button
                     // session-sidebar.tsx:1371: the visible prefix first, then the scope sentence.
-                    contentDescription = if (allScope) "All · $workspaceCount ws, search scope: all conversations — switch to filtering this list"
-                    else "Filter, search scope: this list — switch to searching all conversations"
+                    contentDescription = if (allScope) tr("All · {workspaceCount} ws, search scope: all conversations — switch to filtering this list", "workspaceCount" to workspaceCount)
+                    else tr("Filter, search scope: this list — switch to searching all conversations")
                 },
             contentAlignment = Alignment.Center,
         ) {
@@ -395,7 +396,7 @@ internal fun PhoneSearchBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (allScope) "All · $workspaceCount ws" else "Filter",
+                    if (allScope) tr("All · {workspaceCount} ws", "workspaceCount" to workspaceCount) else tr("Filter"),
                     style = css(type.ui, 0.6875f, 600).ltrWords(),
                     color = if (allScope) t.accent else t.css.inkMuted,
                     maxLines = 1,
@@ -430,7 +431,7 @@ private fun PhoneChip(
                 contentDescription = description
                 if (switchState != null) {
                     role = Role.Switch
-                    stateDescription = (if (on) "On. " else "Off. ") + switchState
+                    stateDescription = SidebarWords.switchState(on, switchState)
                 } else {
                     role = Role.Button
                 }
@@ -477,21 +478,21 @@ internal fun PhoneChipRow(
         horizontalArrangement = Arrangement.spacedBy(LocalTetherTokens.current.css.spaceSm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PhoneChip("all", "All", null, none, null) {
+        PhoneChip("all", tr("All", ctx = "sessions"), null, none, null) {
             if (state.activeOnly) actions.onToggleActiveOnly()
             if (state.unreadOnly) actions.onToggleUnreadOnly()
         }
         PhoneChip(
-            "running", "Active", runningCountText, state.activeOnly,
-            if (state.activeOnly) "Showing sessions that are running or waiting for you" else "Show sessions that are running or waiting for you",
+            "running", tr("Active", ctx = "filter"), runningCountText, state.activeOnly,
+            if (state.activeOnly) tr("Showing sessions that are running or waiting for you") else tr("Show sessions that are running or waiting for you"),
             onClick = actions.onToggleActiveOnly,
         )
         PhoneChip(
-            "unread", "Unread", unreadCountText, state.unreadOnly,
-            if (state.unreadOnly) "Showing sessions with unread reports" else "Show sessions with unread reports",
+            "unread", tr("Unread"), unreadCountText, state.unreadOnly,
+            if (state.unreadOnly) tr("Showing sessions with unread reports") else tr("Show sessions with unread reports"),
             onClick = actions.onToggleUnreadOnly,
         )
-        PhoneChip("hide-ended", "Hide ended", null, !state.showEndedSessions, null, onClick = actions.onToggleShowEnded)
+        PhoneChip("hide-ended", tr("Hide ended"), null, !state.showEndedSessions, null, onClick = actions.onToggleShowEnded)
     }
 }
 
@@ -513,7 +514,7 @@ internal fun PhoneFooter(onOpenSettings: () -> Unit) {
             Row(
                 Modifier
                     .heightIn(min = PhoneDrawer.Floor)
-                    .semantics(mergeDescendants = true) { contentDescription = "Open settings" }
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Open settings") }
                     .clickable(role = Role.Button, onClick = onOpenSettings)
                     .padding(horizontal = 8.dp)
                     .testTag(PhoneChromeTags.FooterSettings),
@@ -521,7 +522,7 @@ internal fun PhoneFooter(onOpenSettings: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SmallIcon(TetherIcons.Settings, t.muted, 17.dp)
-                Text("Settings", style = css(type.ui, 0.8125f, 550), color = t.ink, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                Text(tr("Settings"), style = css(type.ui, 0.8125f, 550), color = t.ink, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
             }
             Row(
                 Modifier.padding(start = 8.dp, end = 4.dp).testTag(PhoneChromeTags.FooterStatus),
@@ -529,7 +530,7 @@ internal fun PhoneFooter(onOpenSettings: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 StatusDot(t.running, size = 0.4f.rem)
-                Text("Private runtime", style = css(type.ui, 0.6875f, 500).ltrWords(), color = t.muted, maxLines = 2)
+                Text(tr("Private runtime"), style = css(type.ui, 0.6875f, 500).ltrWords(), color = t.muted, maxLines = 2)
             }
         }
     }

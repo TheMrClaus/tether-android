@@ -1,6 +1,11 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.protocol.fold.numberToString
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNull
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsStr
@@ -10,7 +15,6 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -27,12 +31,14 @@ import kotlin.math.max
 object Format {
 
     // lib/format.ts:3
-    val statusCopy: Map<String, String> = linkedMapOf(
-        "ready" to "Ready",
-        "active" to "Active",
-        "waiting" to "Needs you",
-        "exited" to "Ended",
-    )
+    val statusCopy: Map<String, String> by perLanguage {
+        linkedMapOf(
+            "ready" to tr("Ready"),
+            "active" to tr("Active"),
+            "waiting" to tr("Needs you"),
+            "exited" to tr("Ended"),
+        )
+    }
 
     // lib/format.ts:10
     fun compactPath(value: String, root: String): String {
@@ -42,7 +48,7 @@ object Format {
     }
 
     // lib/format.ts:15
-    fun projectName(value: String): String = value.split("/").lastOrNull { it.isNotEmpty() } ?: "Root"
+    fun projectName(value: String): String = value.split("/").lastOrNull { it.isNotEmpty() } ?: tr("Root")
 
     /** lib/format.ts:22-34 relativeParts: null = "now" (< 1 min); else unit + count; unit "date" = 7 days or more. */
     private fun relativeBucket(timestamp: Double, nowMs: Double): Pair<Char, Double>? {
@@ -59,35 +65,47 @@ object Format {
 
     // toLocaleDateString(undefined, { month: "short", day: "numeric" }) → en-US "Sep 24".
     private fun shortDate(timestamp: Double, locale: Locale, zone: ZoneId): String =
-        DateTimeFormatter.ofPattern("MMM d", locale).format(instant(timestamp, zone))
+        dateFormatter(DateKind.DayMonth, "MMM d", locale).format(instant(timestamp, zone))
 
     // lib/format.ts:19 — the ≥ 7-day branch is host-locale formatted on the web (corpus-uncovered).
     fun relativeTime(
         timestamp: Double,
         nowMs: Double = System.currentTimeMillis().toDouble(),
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return "now"
-        return if (unit == 'D') shortDate(timestamp, locale, zone) else "${numberToString(n)}$unit"
+        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return tr("now")
+        val count = numberToString(n)
+        return when (unit) {
+            'm' -> tr("{minutes}m", "minutes" to count)
+            'h' -> tr("{hours}h", "hours" to count)
+            'd' -> tr("{days}d", "days" to count)
+            else -> shortDate(timestamp, locale, zone)
+        }
     }
 
     // lib/format.ts:53 relativeTimeAgo (GH #271): "just now", "5m ago", and a bare date from 7 days (no suffix).
     fun relativeTimeAgo(
         timestamp: Double,
         nowMs: Double = System.currentTimeMillis().toDouble(),
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return "just now"
-        return if (unit == 'D') shortDate(timestamp, locale, zone) else "${numberToString(n)}$unit ago"
+        val (unit, n) = relativeBucket(timestamp, nowMs) ?: return tr("just now")
+        val count = numberToString(n)
+        return when (unit) {
+            'm' -> tr("{minutes}m ago", "minutes" to count)
+            'h' -> tr("{hours}h ago", "hours" to count)
+            'd' -> tr("{days}d ago", "days" to count)
+            else -> shortDate(timestamp, locale, zone)
+        }
     }
 
     // lib/format.ts:37 — host-locale formatted on the web (corpus-uncovered).
     // toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit",
     // minute: "2-digit" }) → en-US "Sep 24, 2026, 09:05 AM".
-    fun absoluteTime(timestamp: Double, locale: Locale = Locale.getDefault(), zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern("MMM d, yyyy, hh:mm a", locale).format(instant(timestamp, zone))
+    fun absoluteTime(timestamp: Double, locale: Locale = I18n.locale(Locale.getDefault()), zone: ZoneId = ZoneId.systemDefault()): String =
+        dateFormatter(DateKind.DayMonthYearTime, "MMM d, yyyy, hh:mm a", locale).format(instant(timestamp, zone))
 
     // lib/format.ts:43 — Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).
     fun compactNumber(value: JsValue?): String {
@@ -103,22 +121,23 @@ object Format {
         val ts = (timestamp as? JsNum)?.value
         if (ts == null || !ts.isFinite()) return ""
         val minutes = max(0.0, ceil((ts - nowMs) / 60_000))
-        if (minutes < 60) return "resets in ${numberToString(minutes)}m"
+        if (minutes == 0.0) return tr("resets in 0m")
+        if (minutes < 60) return tr("resets in {minutes}m", "minutes" to numberToString(minutes))
         val hours = floor(minutes / 60)
-        if (hours < 24) return "resets in ${numberToString(hours)}h ${numberToString(minutes % 60)}m"
-        return "resets in ${numberToString(floor(hours / 24))}d ${numberToString(hours % 24)}h"
+        if (hours < 24) return tr("resets in {hours}h {minutes}m", "hours" to numberToString(hours), "minutes" to numberToString(minutes % 60))
+        return tr("resets in {days}d {hours}h", "days" to numberToString(floor(hours / 24)), "hours" to numberToString(hours % 24))
     }
 
     // lib/format.ts:59 — the finite branch is host-locale formatted on the web (corpus-uncovered).
     // toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) → en-US "09:05 AM".
     fun clockTime(
         timestamp: JsValue?,
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = I18n.locale(Locale.getDefault()),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val ts = (timestamp as? JsNum)?.value
         if (ts == null || !ts.isFinite()) return ""
-        return DateTimeFormatter.ofPattern("hh:mm a", locale).format(instant(ts, zone))
+        return dateFormatter(DateKind.Time, "hh:mm a", locale).format(instant(ts, zone))
     }
 
     // lib/format.ts:64
@@ -144,6 +163,9 @@ object Format {
     // half-expand to one fraction digit, and re-bucketed when rounding carries it to 1000 of a unit.
     private val SUFFIXES = listOf("", "K", "M", "B", "T")
 
+    /** Intl "pt-BR" compact's units, each after a no-break space: 1,3 mil; 28,4 mi. */
+    private val PT_SUFFIXES = listOf("", "\u00a0mil", "\u00a0mi", "\u00a0bi", "\u00a0tri")
+
     private fun compactEn(value: Double): String {
         val decimal = BigDecimal(numberToString(kotlin.math.abs(value))) // shortest digits, as ICU sees them
         var unit = if (decimal.signum() == 0) 0 else ((decimal.precision() - decimal.scale() - 1) / 3).coerceIn(0, SUFFIXES.size - 1)
@@ -156,10 +178,11 @@ object Format {
         // Compact notation groups with ICU's "min2" strategy: a separator only once the integer part
         // has 5+ digits, so "1000T" but "10,000T" (only the T range can get there).
         val integer = plain.substringBefore('.')
-        val grouped = if (integer.length >= 5) integer.reversed().chunked(3).joinToString(",").reversed() else integer
-        val digits = grouped + plain.substring(integer.length)
+        val portuguese = I18n.locale(Locale.US) != Locale.US
+        val grouped = if (integer.length >= 5) integer.reversed().chunked(3).joinToString(if (portuguese) "." else ",").reversed() else integer
+        val digits = grouped + I18n.decimalText(plain.substring(integer.length))
         // ECMA-402 signDisplay "auto": a sign for every negative number, negative zero included.
         val sign = if (value < 0 || (value == 0.0 && 1 / value < 0)) "-" else ""
-        return sign + digits + SUFFIXES[unit]
+        return sign + digits + (if (portuguese) PT_SUFFIXES else SUFFIXES)[unit]
     }
 }

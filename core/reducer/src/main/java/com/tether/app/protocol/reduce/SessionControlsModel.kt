@@ -2,6 +2,7 @@ package com.tether.app.protocol.reduce
 
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.SessionModelOption
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.CliCommand
 
 /**
@@ -38,7 +39,7 @@ fun pickerModels(models: List<SessionModelOption>, sessionModel: String?): List<
     val list = if (models.any(::isDefaultModelRow)) {
         models
     } else {
-        listOf(SessionModelOption(value = "", displayName = "Default", description = "The CLI's default model")) + models
+        listOf(SessionModelOption(value = "", displayName = tr("Default"), description = tr("The CLI's default model"))) + models
     }
     val labeled = list.map { model ->
         if (!isDefaultModelRow(model)) return@map model
@@ -48,7 +49,7 @@ fun pickerModels(models: List<SessionModelOption>, sessionModel: String?): List<
                 ?: list.firstOrNull { !isDefaultModelRow(it) && it.value.isNotEmpty() && !modelsDiverge(it.value, r) }
         }
         val name = match?.displayName ?: resolved
-        model.copy(displayName = if (!name.isNullOrEmpty()) "CLI Default ($name)" else "CLI Default")
+        model.copy(displayName = if (!name.isNullOrEmpty()) tr("CLI Default ({name})", "name" to name) else tr("CLI Default"))
     }
     if (sessionModel.isNullOrEmpty() && labeled.none { it.current == true }) {
         return labeled.map { if (isDefaultModelRow(it)) it.copy(current = true) else it }
@@ -100,7 +101,7 @@ fun composerCommandList(
             0,
             SessionCommandOption(
                 name = "model",
-                description = "Switch the model for this session",
+                description = tr("Switch the model for this session"),
                 argumentHint = "[model]",
                 aliases = null,
                 supported = true,

@@ -74,6 +74,8 @@ import com.tether.app.client.OpencodeSnapshot
 import com.tether.app.client.ProviderControlsState
 import com.tether.app.client.SelectControl
 import com.tether.app.client.SessionControl
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.DisabledOpacity
 import com.tether.app.ui.components.KeyClasses
@@ -122,42 +124,44 @@ class SessionControlActions(
 /** Why a control cannot be used right now, in words (status is never colour alone). */
 internal fun controlLockCopy(lock: ConsentLock?): String? = when (lock) {
     null -> null
-    ConsentLock.Offline -> "Connect to change session settings."
-    ConsentLock.ReadOnly -> "Read-only: Tether isn’t driving this conversation."
-    ConsentLock.HandedOff -> "This session was handed off."
+    ConsentLock.Offline -> tr("Connect to change session settings.")
+    ConsentLock.ReadOnly -> tr("Read-only: Tether isn’t driving this conversation.")
+    ConsentLock.HandedOff -> tr("This session was handed off.")
 }
 
 /** What the operator is told when a tap sent nothing. */
 internal fun controlRefusalCopy(result: ControlResult): String? = when (result) {
     ControlResult.Sent -> null
-    ControlResult.NotConnected -> "Not connected — the setting was not changed."
+    ControlResult.NotConnected -> tr("Not connected — the setting was not changed.")
     // ta-coik.24: the client's NotLive means only "drawn for another server" (RealTetherClient
     // sessionControl); the session's liveness gates nothing, as on the web (use-tether.ts 90fbb9f :337-344).
     ControlResult.NotLive -> OTHER_SERVER_NOT_SENT
-    ControlResult.Locked -> "This session can’t be changed from here."
-    ControlResult.NotOffered -> "That option is no longer offered — the setting was not changed."
+    ControlResult.Locked -> tr("This session can’t be changed from here.")
+    ControlResult.NotOffered -> tr("That option is no longer offered — the setting was not changed.")
 }
 
 /** v95 fast-mode reason copy (session-settings-sheet.tsx:39-55), never the raw enum string. */
 internal fun fastModeReasonCopy(reason: String?): String? {
     if (reason.isNullOrEmpty()) return null
-    return FAST_MODE_REASON_COPY[reason] ?: "Not available right now."
+    return FAST_MODE_REASON_COPY[reason] ?: tr("Not available right now.")
 }
 
-private val FAST_MODE_REASON_COPY = mapOf(
-    "free" to "Not included on your current plan.",
-    "preference" to "Turned off in your account preferences.",
-    "extra_usage_disabled" to "Requires extra usage to be enabled on your account.",
-    "network_error" to "Couldn't reach the network just now — try again shortly.",
-    "unknown" to "Not available right now.",
-    "not_first_party" to "Not available through this connection.",
-    "disabled_by_env" to "Disabled for this deployment.",
-    "model_not_allowed" to "Not available on this model.",
-    "sdk_opt_in_required" to "Not available in this session.",
-    "pending" to "Turning on…",
-)
+private val FAST_MODE_REASON_COPY by perLanguage {
+    mapOf(
+        "free" to tr("Not included on your current plan."),
+        "preference" to tr("Turned off in your account preferences."),
+        "extra_usage_disabled" to tr("Requires extra usage to be enabled on your account."),
+        "network_error" to tr("Couldn't reach the network just now — try again shortly."),
+        "unknown" to tr("Not available right now."),
+        "not_first_party" to tr("Not available through this connection."),
+        "disabled_by_env" to tr("Disabled for this deployment."),
+        "model_not_allowed" to tr("Not available on this model."),
+        "sdk_opt_in_required" to tr("Not available in this session."),
+        "pending" to tr("Turning on…"),
+    )
+}
 
-internal const val FAST_MODE_COST_HINT = "Responds faster, but uses more of your usage allowance per turn."
+internal val FAST_MODE_COST_HINT: String get() = tr("Responds faster, but uses more of your usage allowance per turn.")
 
 /**
  * ta-coik.9: a session control acts on its FIRST tap, as on the web (chat-view.tsx:4352-4413, the
@@ -234,7 +238,7 @@ internal fun ComposerOptionsRow(
             RowIcon(TetherIcons.Cpu)
             ControlSelect(
                 control = model,
-                name = "Model",
+                name = tr("Model"),
                 enabled = enabled && model.enabled,
                 lockCopy = controlLockCopy(lock),
                 glyphProvider = provider,
@@ -248,7 +252,7 @@ internal fun ComposerOptionsRow(
             RowIcon(TetherIcons.Brain)
             ControlSelect(
                 control = effort,
-                name = "Reasoning effort",
+                name = tr("Reasoning effort"),
                 enabled = enabled && effort.enabled,
                 lockCopy = controlLockCopy(lock),
                 onSelect = handlers.chooseEffort,
@@ -258,7 +262,7 @@ internal fun ComposerOptionsRow(
         controls.effortNoneHint?.let { hint ->
             // #292 (`.chat-mode-select.is-unavailable`): the reason is the pill's own text.
             RowIcon(TetherIcons.Brain)
-            ControlPill(label = hint, enabled = true, contentDescription = "Reasoning effort: $hint", onClick = {}, chevron = false, unavailable = true, testTag = "control-effort")
+            ControlPill(label = hint, enabled = true, contentDescription = tr("Reasoning effort: {hint}", "hint" to hint), onClick = {}, chevron = false, unavailable = true, testTag = "control-effort")
         }
         controls.mode?.let { mode ->
             RowIcon(TetherIcons.Shield)
@@ -288,7 +292,7 @@ internal fun ComposerOptionsRow(
                     chevron = false,
                     role = Role.Checkbox,
                     contentDescription = AskFirstCopy.ARIA_LABEL,
-                    stateDescription = controlLockCopy(lock) ?: if (af.on) "On" else "Off",
+                    stateDescription = controlLockCopy(lock) ?: if (af.on) tr("On") else tr("Off"),
                     onClick = { handlers.setAskFirst(!af.on) },
                     testTag = "control-ask-first",
                 )
@@ -298,16 +302,16 @@ internal fun ComposerOptionsRow(
         // as a key that opens the sheet's Fast list (the only place the web sets it).
         controls.fastMode?.let { fast ->
             val value = when (fast.state) {
-                "on" -> "On"
-                "cooldown" -> "Cooldown"
-                else -> "Off"
+                "on" -> tr("On")
+                "cooldown" -> tr("Cooldown")
+                else -> tr("Off")
             }
             ControlPill(
-                label = "Fast: $value",
+                label = tr("Fast: {value}", "value" to value),
                 icon = TetherIcons.Zap,
                 enabled = enabled,
                 active = fast.state == "on",
-                contentDescription = "Fast mode: $value",
+                contentDescription = tr("Fast mode: {value}", "value" to value),
                 stateDescription = controlLockCopy(lock),
                 onClick = { handlers.openSheet(SheetView.Fast) },
                 testTag = "control-fast",
@@ -318,15 +322,15 @@ internal fun ComposerOptionsRow(
             // ta-coik.9: the first tap acts (chat-view.tsx:4401-4405); a press on the other state is dropped.
             StaleTapGuard("auto-continue" to ac.on) { guard ->
                 ControlPill(
-                    label = "Auto-continue",
+                    label = tr("Auto-continue"),
                     icon = if (ac.on) TetherIcons.Check else TetherIcons.Clock,
                     enabled = enabled,
                     modifier = guard,
                     active = ac.on,
                     chevron = false,
                     role = Role.Checkbox,
-                    contentDescription = "Auto-continue when the limit resets",
-                    stateDescription = controlLockCopy(lock) ?: if (ac.on) "On" else "Off",
+                    contentDescription = tr("Auto-continue when the limit resets"),
+                    stateDescription = controlLockCopy(lock) ?: if (ac.on) tr("On") else tr("Off"),
                     onClick = { handlers.setAutoContinue(!ac.on) },
                     testTag = "control-auto-continue",
                 )
@@ -344,7 +348,7 @@ internal fun ComposerOptionsRow(
                     chevron = false,
                     role = Role.Checkbox,
                     contentDescription = PromptSuggestionCopy.LABEL,
-                    stateDescription = controlLockCopy(lock) ?: if (ps.on) "On" else "Off",
+                    stateDescription = controlLockCopy(lock) ?: if (ps.on) tr("On") else tr("Off"),
                     onClick = { handlers.setPromptSuggestions(!ps.on) },
                     testTag = "control-prompt-suggestions",
                 )
@@ -352,10 +356,10 @@ internal fun ComposerOptionsRow(
         }
         handlers.openProviderControls?.let { open ->
             ControlPill(
-                label = "Provider controls",
+                label = tr("Provider controls"),
                 icon = TetherIcons.SlidersHorizontal,
                 enabled = true,
-                contentDescription = "Provider controls",
+                contentDescription = tr("Provider controls"),
                 onClick = open,
                 chevron = false,
             )
@@ -540,7 +544,7 @@ fun ControlSelect(
                 label = label,
                 enabled = enabled,
                 contentDescription = "$name: $label",
-                stateDescription = lockCopy ?: if (open) "Expanded" else "Collapsed",
+                stateDescription = lockCopy ?: if (open) tr("Expanded") else tr("Collapsed"),
                 onClick = { open = !open },
                 glyphProvider = glyphProvider,
                 danger = danger,
@@ -618,7 +622,7 @@ internal fun ControlOptionList(
         ControlOptionRow(option, option.value == selectedOverride, armedRows, divider = divided && (index < control.options.lastIndex || control.legacy.isNotEmpty()), onPin = pinOf(option)) { onSelect(option.value) }
     }
     if (control.legacy.isNotEmpty()) {
-        SectionLabel("Legacy models")
+        SectionLabel(tr("Legacy models"))
         control.legacyNote?.let { SheetHint(it) }
         control.legacy.forEachIndexed { index, option ->
             ControlOptionRow(option, option.value == selectedOverride, armedRows, divider = divided && index < control.legacy.lastIndex, onPin = pinOf(option)) { onSelect(option.value) }
@@ -779,7 +783,7 @@ private fun ModelPinKey(option: ControlOption, onPin: () -> Unit) {
     val t = LocalTetherTokens.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val name = if (option.pinned) "Unpin ${option.label}" else "Pin ${option.label}"
+    val name = if (option.pinned) tr("Unpin {label}", "label" to option.label) else tr("Pin {label}", "label" to option.label)
     Box(
         Modifier
             .size(48.dp)
@@ -817,14 +821,14 @@ private fun ModelPinKey(option: ControlOption, onPin: () -> Unit) {
 private fun AutoChip(on: Boolean, enabled: Boolean, lockCopy: String?, onToggle: () -> Unit) {
     StaleTapGuard("auto" to on) { guard ->
         ControlPill(
-            label = "Auto",
+            label = tr("Auto"),
             icon = TetherIcons.Zap,
             enabled = enabled,
             danger = on,
             chevron = false,
             role = Role.Switch,
-            contentDescription = "Auto mode",
-            stateDescription = lockCopy ?: if (on) "On — runs tools without asking" else "Off",
+            contentDescription = tr("Auto mode"),
+            stateDescription = lockCopy ?: if (on) tr("On — runs tools without asking") else tr("Off"),
             onClick = onToggle,
             modifier = guard,
             testTag = "control-auto",
@@ -868,9 +872,9 @@ internal fun SessionSettingsTrigger(
     val shape = if (pill || glassKey) RoundedCornerShape(percent = 50) else RoundedCornerShape(t.radiusKey) // classic: globals.css:11200 `--radius-key`
     val warn = autoOn || unknownMode
     val name = if (hasOtherSettings) {
-        "Session settings: $label${if (autoOn) ", Auto approve on" else ""}${if (unknownMode) ", unknown mode" else ""}"
+        sessionSettingsName(label, autoOn, unknownMode)
     } else {
-        "Choose provider and model"
+        tr("Choose provider and model")
     }
     Row(
         modifier
@@ -914,20 +918,35 @@ internal fun SessionSettingsTrigger(
             overflow = TextOverflow.Ellipsis,
             modifier = if (pill) Modifier.weight(1f, fill = false) else Modifier.weight(1f),
         )
-        if (autoOn) Text("Auto", style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
-        if (unknownMode) Text("Unknown", style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
+        if (autoOn) Text(tr("Auto"), style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
+        if (unknownMode) Text(tr("Unknown"), style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
         Icon(TetherIcons.SlidersHorizontal, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
     }
 }
 
 /** The sheet's views (session-settings-sheet.tsx SheetView, plus Android's provider-controls view). */
+/** The stable part of each hub row's test tag (`sheet-row-<id>`), independent of the row's label. */
+object SheetRowIds {
+    const val Model = "Model"
+    const val Effort = "Effort"
+    const val Mode = "Mode"
+    const val AutoApprove = "Auto approve"
+    const val Fast = "Fast"
+    const val AutoContinue = "Auto-continue"
+    const val SuggestedMessage = "Suggested message"
+    const val AskFirst = "Ask first"
+    const val ProviderControls = "Provider controls"
+    const val Approvals = "Approvals"
+}
+
 /** v190 (tth-l9im): the OpenCode "Ask first" copy, web chat-view.tsx:1531-1542 and session-settings-sheet.tsx:809-815. */
 object AskFirstCopy {
-    const val LABEL = "Ask first"
-    const val ARIA_LABEL = "Ask first (ask before acting)"
-    const val HINT = "Off: OpenCode\u2019s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed."
-    const val BUSY_TAIL = " A change applies when this turn ends."
-    fun hint(appliesNextMessage: Boolean): String = HINT + if (appliesNextMessage) BUSY_TAIL else ""
+    val LABEL: String get() = tr("Ask first")
+    val ARIA_LABEL: String get() = tr("Ask first (ask before acting)")
+    val HINT: String get() = tr("Off: OpenCode\u2019s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed.")
+    fun hint(appliesNextMessage: Boolean): String =
+        if (appliesNextMessage) tr("Off: OpenCode\u2019s own permission rules decide when it asks, as in the opencode CLI. On: OpenCode asks before commands and edits you have not already allowed. A change applies when this turn ends.")
+        else HINT
 }
 
 enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, PromptSuggestions, AskFirst }
@@ -952,14 +971,14 @@ internal fun SessionSettingsSheet(
     val canStepBack = view != SheetView.Root && view != entry
     fun done() = if (view == entry) onDismiss() else { view = SheetView.Root }
     val title = when (view) {
-        SheetView.Root -> "Session settings"
-        SheetView.Model -> "Model"
-        SheetView.Effort -> "Effort"
-        SheetView.Mode -> "Mode"
-        SheetView.Fast -> "Fast mode"
-        SheetView.Approval -> "Auto approve"
-        SheetView.Provider -> "Provider controls"
-        SheetView.AutoContinue -> "Auto-continue"
+        SheetView.Root -> tr("Session settings")
+        SheetView.Model -> tr("Model")
+        SheetView.Effort -> tr("Effort")
+        SheetView.Mode -> tr("Mode")
+        SheetView.Fast -> tr("Fast mode")
+        SheetView.Approval -> tr("Auto approve")
+        SheetView.Provider -> tr("Provider controls")
+        SheetView.AutoContinue -> tr("Auto-continue")
         SheetView.PromptSuggestions -> PromptSuggestionCopy.SESSION_ROW
         SheetView.AskFirst -> AskFirstCopy.LABEL
     }
@@ -968,12 +987,12 @@ internal fun SessionSettingsSheet(
         onDismiss = onDismiss,
         title = title,
         onBack = if (view != SheetView.Root) ({ if (canStepBack) view = SheetView.Root else onDismiss() }) else null,
-        backLabel = "Back to session settings",
+        backLabel = tr("Back to session settings"),
         cardWidth = 460.dp,
         header = SheetHeader.Settings,
         // R7 (session-settings-sheet.tsx:508-520, 546-548): the search lives in the header of every Root view; the one rule shows
         // on Root with nothing typed; the Model view's rows run edge to edge.
-        headerExtra = if (view == SheetView.Root) ({ SheetSearchField(search, { search = it }, "Search models…", "Search models") }) else null,
+        headerExtra = if (view == SheetView.Root) ({ SheetSearchField(search, { search = it }, tr("Search models…"), tr("Search models")) }) else null,
         showDivider = view == SheetView.Root && search.isBlank(),
         bodyFlush = view == SheetView.Model,
     ) {
@@ -986,43 +1005,43 @@ internal fun SessionSettingsSheet(
                     if (search.isNotBlank() && model != null) {
                         val q = search.trim().lowercase()
                         val matches = (model.options + model.legacy).filter { it.label.lowercase().contains(q) || it.value.lowercase().contains(q) }
-                        if (matches.isEmpty()) SheetHint("No matches") else matches.forEach { option ->
+                        if (matches.isEmpty()) SheetHint(tr("No matches")) else matches.forEach { option ->
                             ControlOptionRow(option, option.value == model.value, armedRow = false, divider = false) {
                                 if (enabled) handlers.chooseModel(option.value)
                                 search = ""
                             }
                         }
                     } else {
-                        model?.let { HubRow(TetherIcons.Cpu, "Model", it.label.ifEmpty { "Select model" }) { view = SheetView.Model } }
-                        controls.effort?.let { HubRow(TetherIcons.Brain, "Effort", it.label.ifEmpty { "Default" }) { view = SheetView.Effort } }
-                        controls.effortNoneHint?.let { UnavailableHubRow(TetherIcons.Brain, "Effort", it) }
+                        model?.let { HubRow(TetherIcons.Cpu, SheetRowIds.Model, tr("Model"), it.label.ifEmpty { tr("Select model") }) { view = SheetView.Model } }
+                        controls.effort?.let { HubRow(TetherIcons.Brain, SheetRowIds.Effort, tr("Effort"), it.label.ifEmpty { tr("Default") }) { view = SheetView.Effort } }
+                        controls.effortNoneHint?.let { UnavailableHubRow(TetherIcons.Brain, SheetRowIds.Effort, tr("Effort"), it) }
                         controls.mode?.let { mode ->
                             val autoOn = controls.auto?.on == true && !controls.codexV2
-                            HubRow(TetherIcons.Shield, "Mode", if (autoOn) "Auto" else mode.label, danger = autoOn || mode.current?.danger == true) { view = SheetView.Mode }
+                            HubRow(TetherIcons.Shield, SheetRowIds.Mode, tr("Mode"), if (autoOn) tr("Auto") else mode.label, danger = autoOn || mode.current?.danger == true) { view = SheetView.Mode }
                         }
                         if (controls.codexV2 && controls.auto != null) {
-                            HubRow(TetherIcons.Shield, "Auto approve", if (controls.auto!!.on) "On" else "Off", danger = controls.auto!!.on) { view = SheetView.Approval }
+                            HubRow(TetherIcons.Shield, SheetRowIds.AutoApprove, tr("Auto approve"), if (controls.auto!!.on) tr("On") else tr("Off"), danger = controls.auto!!.on) { view = SheetView.Approval }
                         }
                         controls.fastMode?.let { fast ->
                             val value = when (fast.state) {
-                                "on" -> "On"
-                                "cooldown" -> "Cooldown"
-                                else -> fastModeReasonCopy(fast.disabledReason) ?: "Off"
+                                "on" -> tr("On")
+                                "cooldown" -> tr("Cooldown")
+                                else -> fastModeReasonCopy(fast.disabledReason) ?: tr("Off")
                             }
-                            HubRow(TetherIcons.Zap, "Fast", value) { view = SheetView.Fast }
+                            HubRow(TetherIcons.Zap, SheetRowIds.Fast, tr("Fast"), value) { view = SheetView.Fast }
                         }
                         controls.autoContinue?.let { ac ->
-                            HubRow(TetherIcons.Clock, "Auto-continue", if (ac.on) "On" else "Off") { view = SheetView.AutoContinue }
+                            HubRow(TetherIcons.Clock, SheetRowIds.AutoContinue, tr("Auto-continue"), if (ac.on) tr("On", ctx = "auto-continue") else tr("Off", ctx = "auto-continue")) { view = SheetView.AutoContinue }
                         }
                         controls.promptSuggestions?.let { ps ->
-                            HubRow(TetherIcons.TextQuote, PromptSuggestionCopy.SESSION_ROW, if (ps.on) "On" else "Off") { view = SheetView.PromptSuggestions }
+                            HubRow(TetherIcons.TextQuote, SheetRowIds.SuggestedMessage, PromptSuggestionCopy.SESSION_ROW, if (ps.on) tr("On") else tr("Off")) { view = SheetView.PromptSuggestions }
                         }
                         // session-settings-sheet.tsx:629-636.
                         controls.askFirst?.let { af ->
-                            HubRow(TetherIcons.ShieldCheck, AskFirstCopy.LABEL, if (af.on) "On" else "Off") { view = SheetView.AskFirst }
+                            HubRow(TetherIcons.ShieldCheck, SheetRowIds.AskFirst, AskFirstCopy.LABEL, if (af.on) tr("On") else tr("Off")) { view = SheetView.AskFirst }
                         }
                         if (providerPanel != null) {
-                            HubRow(TetherIcons.SlidersHorizontal, "Provider controls", "") {
+                            HubRow(TetherIcons.SlidersHorizontal, SheetRowIds.ProviderControls, tr("Provider controls"), "") {
                                 handlers.requestProviderControls()
                                 view = SheetView.Provider
                             }
@@ -1050,7 +1069,7 @@ internal fun SessionSettingsSheet(
                     val auto = controls.auto
                     if (auto != null && !controls.codexV2) {
                         ControlOptionRow(
-                            ControlOption("__auto__", "Auto", auto.hint, danger = true),
+                            ControlOption("__auto__", tr("Auto"), auto.hint, danger = true),
                             selected = auto.on,
                             armedRow = true,
                             divider = false,
@@ -1063,7 +1082,7 @@ internal fun SessionSettingsSheet(
                 SheetView.Approval -> controls.auto?.let { auto ->
                     SheetHint(if (controls.codexV2) CODEX_AUTO_SHEET_HINT else AUTO_SHEET_HINT)
                     listOf(false, true).forEach { on ->
-                        ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", danger = on), selected = auto.on == on, armedRow = true, divider = false) {
+                        ControlOptionRow(ControlOption(on.toString(), if (on) tr("On") else tr("Off"), danger = on), selected = auto.on == on, armedRow = true, divider = false) {
                             if (enabled && auto.on != on) handlers.setAutoApprove(on)
                             done()
                         }
@@ -1071,15 +1090,15 @@ internal fun SessionSettingsSheet(
                 }
                 SheetView.Fast -> controls.fastMode?.let { fast ->
                     SheetHint(FAST_MODE_COST_HINT)
-                    if (fast.state == "cooldown") SheetHint("Cooling down after a rate limit — your preference resumes automatically once it clears.", warning = true)
+                    if (fast.state == "cooldown") SheetHint(tr("Cooling down after a rate limit — your preference resumes automatically once it clears."), warning = true)
                     ControlOptionRow(
-                        ControlOption("off", "Off", if (fast.state == "off") fastModeReasonCopy(fast.disabledReason) else null),
+                        ControlOption("off", tr("Off"), if (fast.state == "off") fastModeReasonCopy(fast.disabledReason) else null),
                         selected = fast.state == "off", armedRow = true, divider = false,
                     ) {
                         if (enabled && fast.state != "off") handlers.setFast(false)
                         done()
                     }
-                    ControlOptionRow(ControlOption("on", "On"), selected = fast.state == "on", armedRow = true, divider = false) {
+                    ControlOptionRow(ControlOption("on", tr("On")), selected = fast.state == "on", armedRow = true, divider = false) {
                         if (enabled && fast.state != "on") handlers.setFast(true)
                         done()
                     }
@@ -1089,7 +1108,7 @@ internal fun SessionSettingsSheet(
                 SheetView.PromptSuggestions -> controls.promptSuggestions?.let { ps ->
                     SheetHint(PromptSuggestionCopy.SESSION_HINT)
                     listOf(false, true).forEach { on ->
-                        ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", disabled = !enabled), selected = ps.on == on, armedRow = true, divider = false) {
+                        ControlOptionRow(ControlOption(on.toString(), if (on) tr("On") else tr("Off"), disabled = !enabled), selected = ps.on == on, armedRow = true, divider = false) {
                             if (enabled && ps.on != on) handlers.setPromptSuggestions(on)
                             done()
                         }
@@ -1099,7 +1118,7 @@ internal fun SessionSettingsSheet(
                 SheetView.AskFirst -> controls.askFirst?.let { af ->
                     SheetHint(AskFirstCopy.hint(af.appliesNextMessage))
                     listOf(false, true).forEach { on ->
-                        ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", disabled = !enabled), selected = af.on == on, armedRow = true, divider = false) {
+                        ControlOptionRow(ControlOption(on.toString(), if (on) tr("On") else tr("Off"), disabled = !enabled), selected = af.on == on, armedRow = true, divider = false) {
                             if (enabled && af.on != on) handlers.setAskFirst(on)
                             done()
                         }
@@ -1107,10 +1126,10 @@ internal fun SessionSettingsSheet(
                 }
                 // session-settings-sheet.tsx:632-658: an Off / On list, like Fast.
                 SheetView.AutoContinue -> controls.autoContinue?.let { ac ->
-                    SheetHint("When on, a rate/usage limit hit in this session schedules its own continuation for right after the reset instead of just showing the prompt.")
+                    SheetHint(tr("When on, a rate/usage limit hit in this session schedules its own continuation for right after the reset instead of just showing the prompt."))
                     listOf(false, true).forEach { on ->
                         // r3: a locked session (offline, or a copy that is not live) draws both rows inert.
-                        ControlOptionRow(ControlOption(on.toString(), if (on) "On" else "Off", disabled = !enabled), selected = ac.on == on, armedRow = true, divider = false) {
+                        ControlOptionRow(ControlOption(on.toString(), if (on) tr("On") else tr("Off"), disabled = !enabled), selected = ac.on == on, armedRow = true, divider = false) {
                             if (enabled && ac.on != on) handlers.setAutoContinue(on)
                             done()
                         }
@@ -1130,7 +1149,7 @@ private fun t() = LocalTetherTokens.current
  * em dash as the value; icon, label, value and chevron at the sheet's disabled opacity. A tap does nothing.
  */
 @Composable
-fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
+fun UnavailableHubRow(icon: ImageVector, id: String, label: String, hint: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
@@ -1141,7 +1160,7 @@ fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
                 role = Role.Button
                 contentDescription = "$label: $hint"
                 disabled()
-                testTag = "sheet-row-$label"
+                testTag = "sheet-row-$id"
             }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1158,7 +1177,7 @@ fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
                 color = t.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("sheet-row-$label-hint"),
+                modifier = Modifier.testTag("sheet-row-$id-hint"),
             )
         }
         Text("\u2014", style = type.body.copy(fontSize = 12.sp, fontWeight = FontWeight(500)), color = t.muted, modifier = Modifier.graphicsLayer { alpha = DisabledOpacity })
@@ -1172,7 +1191,7 @@ fun UnavailableHubRow(icon: ImageVector, label: String, hint: String) {
  * `is-danger` swaps the edge to `--warning`; the value says "Auto"/"On" in words.
  */
 @Composable
-fun HubRow(icon: ImageVector, label: String, value: String, danger: Boolean = false, onClick: () -> Unit) {
+fun HubRow(icon: ImageVector, id: String, label: String, value: String, danger: Boolean = false, onClick: () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
@@ -1184,7 +1203,7 @@ fun HubRow(icon: ImageVector, label: String, value: String, danger: Boolean = fa
                 role = Role.Button
                 contentDescription = if (value.isEmpty()) label else "$label: $value"
                 onClick(label) { onClick(); true }
-                testTag = "sheet-row-$label"
+                testTag = "sheet-row-$id"
             }
             .cssSurface(
                 RoundedCornerShape(8.dp),
@@ -1252,7 +1271,7 @@ internal fun LegacyCodexHintRow(provider: String) {
             ProviderInlineGlyph(provider, fallback = providerGlyph(provider), color = t.faint, markSize = 14.dp, letterSize = 9.6.sp)
         }
         Text(
-            "Model, effort, and mode are set outside Tether for this legacy Codex thread — a session on the app server exposes them here.",
+            tr("Model, effort, and mode are set outside Tether for this legacy Codex thread — a session on the app server exposes them here."),
             style = type.body.copy(fontSize = 11.52.sp),
             color = t.faint,
         )
@@ -1265,22 +1284,30 @@ internal fun RestoredSettingsRow(provider: String, restored: com.tether.app.clie
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = false) { contentDescription = "Restored native session settings" },
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = false) { contentDescription = tr("Restored native session settings") },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
     ) {
         restored.model?.let {
             RowIcon(TetherIcons.Cpu)
-            ControlPill(it, enabled = false, contentDescription = "Restored model: $it", onClick = {}, glyphProvider = provider, maxWidth = 176.dp)
+            ControlPill(it, enabled = false, contentDescription = tr("Restored model: {value}", "value" to it), onClick = {}, glyphProvider = provider, maxWidth = 176.dp)
         }
         restored.effort?.let {
             RowIcon(TetherIcons.Brain)
-            ControlPill(it, enabled = false, contentDescription = "Restored reasoning effort: $it", onClick = {})
+            ControlPill(it, enabled = false, contentDescription = tr("Restored reasoning effort: {value}", "value" to it), onClick = {})
         }
         restored.mode?.let {
             RowIcon(TetherIcons.Shield)
-            ControlPill(it, enabled = false, contentDescription = "Restored permission mode: $it", onClick = {})
+            ControlPill(it, enabled = false, contentDescription = tr("Restored permission mode: {value}", "value" to it), onClick = {})
         }
-        Text("Restored from the latest native turn", style = type.body.copy(fontSize = 11.52.sp), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(tr("Restored from the latest native turn"), style = type.body.copy(fontSize = 11.52.sp), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
+}
+
+/** The session-settings key's spoken name, one sentence per state. */
+internal fun sessionSettingsName(label: String, autoOn: Boolean, unknownMode: Boolean): String = when {
+    autoOn && unknownMode -> tr("Session settings: {label}, Auto approve on, unknown mode", "label" to label)
+    autoOn -> tr("Session settings: {label}, Auto approve on", "label" to label)
+    unknownMode -> tr("Session settings: {label}, unknown mode", "label" to label)
+    else -> tr("Session settings: {label}", "label" to label)
 }

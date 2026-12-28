@@ -1,5 +1,6 @@
 package com.tether.app.ui.inspector
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.util.RecompositionProbe
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -73,7 +74,7 @@ fun ColumnScope.InspectorHost(
         GitPanelSource(
             api = gitApi,
             protocol = protocol,
-            repoName = session.cwd.trimEnd('/').substringAfterLast('/').ifEmpty { "repository" },
+            repoName = session.cwd.trimEnd('/').substringAfterLast('/').ifEmpty { tr("repository") },
             isolatedBranch = session.worktree?.branch?.takeIf { it.isNotEmpty() },
             working = session.status == "active",
             refreshKey = diffs[session.id],

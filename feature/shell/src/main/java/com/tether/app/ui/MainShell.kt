@@ -1,5 +1,7 @@
 package com.tether.app.ui
 
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.util.RecompositionProbe
 import android.content.Context
 import androidx.compose.foundation.border
@@ -173,7 +175,7 @@ internal fun resolvedWorkspaceLabel(
     workspaceRoot: String?,
 ): String = com.tether.app.ui.sidebar.SidebarController.resolveCurrentWorkspace(picked, preferences, workspaceRoot)
     ?.let(Format::projectName)
-    ?: "Workspace"
+    ?: tr("Workspace", ctx = "title")
 
 /** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its list home (the [cwd] passed in) (the kept ones, then the current one), else the cwd itself. */
 internal fun sessionWorkspaceName(
@@ -290,7 +292,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     var usageOpen by rememberSaveable { mutableStateOf(false) }
     // The Usage page's state lives here so the phone bar's range switch (usage-dashboard.tsx:155 `phoneSlot`) and the page share it;
     // keyed to the visit, so each open starts on 30d like the web's per-route `useState("30d")` (usage-dashboard.tsx:80).
-    val usageState = remember(configuredServer, usageOpen) { com.tether.app.ui.usage.UsageDashboardState() }
+    val usageState = com.tether.app.ui.usage.rememberUsageDashboardState(configuredServer, usageOpen)
     var showEnded by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val navigateTo: (DashboardView) -> Unit = { next ->
         usageOpen = false
@@ -768,18 +770,18 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 onTogglePinned = { session?.let { vm.client.pin(it.id, !it.pinned) } },
                 onCopyPath = {
                     session?.let {
-                        if (copyExact(context, SafeText.line(it.cwd), copyNotices, raw = it.cwd, label = "Working directory", strict = true)) copiedPath = true
+                        if (copyExact(context, SafeText.line(it.cwd), copyNotices, raw = it.cwd, label = tr("Working directory"), strict = true)) copiedPath = true
                     }
                 },
                 onCopyTetherId = {
                     session?.let {
-                        if (copyExact(context, SafeText.line(it.id), copyNotices, raw = it.id, label = "Tether session id", strict = true)) copiedTetherId = true
+                        if (copyExact(context, SafeText.line(it.id), copyNotices, raw = it.id, label = tr("Tether session id"), strict = true)) copiedTetherId = true
                     }
                 },
                 // dashboard.tsx copyResumeCommand: the server-built command, exactly, nothing when there is none.
                 onCopyResumeCommand = {
                     session?.resumeCommand?.let { cmd ->
-                        if (copyExact(context, SafeText.exact(cmd), copyNotices, raw = cmd, label = "Resume command", strict = true)) copiedResumeCommand = true
+                        if (copyExact(context, SafeText.exact(cmd), copyNotices, raw = cmd, label = tr("Resume command"), strict = true)) copiedResumeCommand = true
                     }
                 },
             )
@@ -883,7 +885,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         pill = host.pill,
                         ctxPill = host.ctxPill,
                         // dashboard.tsx:2355: the gauge's name when no context is reported.
-                        title = if (host.pill) "Session details (context not reported)" else null,
+                        title = if (host.pill) tr("Session details (context not reported)") else null,
                     )
                 },
                 statusline = { expanded ->
@@ -1177,10 +1179,10 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         }
         TetherDialog(
             onDismiss = { renaming = null },
-            title = "Rename session",
+            title = tr("Rename session"),
             footer = {
-                TetherKey(onClick = { renaming = null }, classes = KeyClasses.ButtonSecondary, label = "Cancel")
-                TetherKey(onClick = submit, classes = KeyClasses.ButtonPrimary, label = "Rename", enabled = name.isNotBlank())
+                TetherKey(onClick = { renaming = null }, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
+                TetherKey(onClick = submit, classes = KeyClasses.ButtonPrimary, label = tr("Rename"), enabled = name.isNotBlank())
             },
         ) {
             TetherInputWell(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1262,19 +1264,19 @@ private fun ShellSettings(
             add(
                 com.tether.app.ui.settings.RuntimeDeskNavItem(
                     com.tether.app.ui.settings.RuntimeDeskEntities.usage("claude", account.id),
-                    com.tether.app.client.LabelText.label(account.label).ifEmpty { if (account.id == "default") "Claude Code (default)" else "Claude account" },
-                    "Usage only",
+                    com.tether.app.client.LabelText.label(account.label).ifEmpty { if (account.id == "default") tr("Claude Code (default)") else tr("Claude account") },
+                    tr("Usage only"),
                 ),
             )
         }
         accounts.data?.codex.orEmpty().forEach { account ->
-            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("codex", account.id), com.tether.app.client.LabelText.label(account.label).ifEmpty { "Codex" }, "Usage only"))
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("codex", account.id), com.tether.app.client.LabelText.label(account.label).ifEmpty { "Codex" }, tr("Usage only")))
         }
         accounts.data?.deepseek?.accounts.orEmpty().forEachIndexed { index, account ->
-            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("deepseek", account.id), "DeepSeek ${index + 1}", "Usage only"))
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("deepseek", account.id), "DeepSeek ${index + 1}", tr("Usage only")))
         }
         accounts.data?.antigravity.orEmpty().forEach { account ->
-            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("antigravity", account.id), "Antigravity", "Usage only"))
+            add(com.tether.app.ui.settings.RuntimeDeskNavItem(com.tether.app.ui.settings.RuntimeDeskEntities.usage("antigravity", account.id), "Antigravity", tr("Usage only")))
         }
     }
     com.tether.app.ui.settings.SettingsScreen(
@@ -1318,7 +1320,7 @@ private fun AccountsLinkEffect(vm: TetherViewModel, open: () -> Unit) {
 }
 
 /** T6.7: the caption over an error toast whose words a server wrote. */
-const val SERVER_ERROR_CAPTION = "From the server"
+val SERVER_ERROR_CAPTION: String get() = tr("From the server")
 
 /** T6.7: the error toast's tag (its words are its semantics). */
 const val ERROR_TOAST_TAG = "error-toast"
@@ -1336,7 +1338,7 @@ fun ErrorToast(message: String, onClose: () -> Unit, modifier: Modifier = Modifi
     val t = LocalTetherTokens.current
     // ta-28i r2: the words (a server's, often) are prose: every explicit bidi control a token, drawn
     // and read alike, laid out in their content's direction.
-    val drawn = proseText(message)
+    val drawn = proseText(serverSentence(message))
     Row(
         modifier = modifier
             .widthIn(max = 480.dp)
@@ -1364,7 +1366,7 @@ fun ErrorToast(message: String, onClose: () -> Unit, modifier: Modifier = Modifi
             Modifier
                 .weight(1f)
                 .clearAndSetSemantics {
-                    contentDescription = if (fromServer) "Server error: ${drawn.text}" else "Error: ${drawn.text}"
+                    contentDescription = if (fromServer) tr("Server error: {text}", "text" to drawn.text) else tr("Error: {text}", "text" to drawn.text)
                     liveRegion = LiveRegionMode.Assertive
                 },
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1388,7 +1390,7 @@ fun ErrorToast(message: String, onClose: () -> Unit, modifier: Modifier = Modifi
             )
         }
         IconButton(onClick = onClose, modifier = Modifier.size(TetherDimens.touchTargetDp)) {
-            Icon(TetherIcons.X, contentDescription = "Dismiss error", tint = t.muted, modifier = Modifier.size(16.dp))
+            Icon(TetherIcons.X, contentDescription = tr("Dismiss error"), tint = t.muted, modifier = Modifier.size(16.dp))
         }
     }
 }

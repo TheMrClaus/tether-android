@@ -43,6 +43,11 @@ import java.lang.ref.WeakReference
 class MainActivity : ComponentActivity() {
     private var launchIntent by mutableStateOf<Intent?>(null)
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppLanguage.follow(newBase, newBase.resources.configuration)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

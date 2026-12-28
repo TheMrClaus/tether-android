@@ -1,5 +1,6 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -83,6 +84,24 @@ class HelperLocaleBranchesTest {
         assertEquals("", Format.clockTime(null, us, utc))
     }
 
+    // W127-A8: what Node's Intl "pt-BR" prints, the web's form for a Portuguese console.
+    @Test
+    fun compactNumbersAndSizesTakeThePortugueseForm() {
+        val numbers = listOf(999.0, 1260.0, 999_950.0, 28_400_000.0, 1_234_567_890.0, 1e15, 1e16, -1500.0)
+        assertEquals(
+            listOf("999", "1.3K", "1M", "28.4M", "1.2B", "1000T", "10,000T", "-1.5K"),
+            numbers.map { Format.compactNumber(it) },
+        )
+        assertEquals("1.5 MB", AttachmentDraft.humanSize(1_572_864.0))
+        I18n.use("pt-BR") {
+            assertEquals(
+                listOf("999", "1,3\u00a0mil", "1\u00a0mi", "28,4\u00a0mi", "1,2\u00a0bi", "1000\u00a0tri", "10.000\u00a0tri", "-1,5\u00a0mil"),
+                numbers.map { Format.compactNumber(it) },
+            )
+            assertEquals("1,5 MB", AttachmentDraft.humanSize(1_572_864.0))
+        }
+    }
+
     @Test
     fun claimOutcomeCopyStatesTheWeeklyResetDay() {
         val response = JsObj.of(
@@ -97,5 +116,29 @@ class HelperLocaleBranchesTest {
             (copy["text"] as JsStr).value,
         )
         assertEquals("Thu, Sep 24, 9:25 AM", javaTime("EEE, MMM d, h:mm a", 1790241900000L))
+    }
+
+    @Test
+    fun relativeWordsAreTheSameEnglishPerUnit() {
+        for ((unit, ms) in listOf("m" to 60_000L, "h" to 3_600_000L, "d" to 86_400_000L)) {
+            for (n in listOf(0, 1, 2, 1500)) {
+                val ts = now - n * ms
+                val seconds = n * ms / 1000
+                val word = when {
+                    seconds < 60 -> null
+                    seconds < 3_600 -> "${seconds / 60}m"
+                    seconds < 86_400 -> "${seconds / 3_600}h"
+                    seconds < 7 * 86_400 -> "${seconds / 86_400}d"
+                    else -> javaTime("MMM d", ts.toLong())
+                }
+                val ago = when {
+                    word == null -> "just now"
+                    seconds < 7 * 86_400 -> "$word ago"
+                    else -> word
+                }
+                assertEquals("$n$unit", word ?: "now", Format.relativeTime(ts, now, us, utc))
+                assertEquals("$n$unit", ago, Format.relativeTimeAgo(ts, now, us, utc))
+            }
+        }
     }
 }

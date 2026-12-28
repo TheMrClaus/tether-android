@@ -1,5 +1,6 @@
 package com.tether.app.protocol.office
 
+import com.tether.app.protocol.i18n.tr
 import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 
@@ -120,7 +121,7 @@ fun officeWorkspaceEntry(search: String, workspaces: Int, key: String? = null, p
     return OfficeEntry(
         href = if (key == null) base else "$base&ws=${encodeUriComponent(key)}",
         name = "Open the workspace view (${count(workspaces, "workspace")})",
-        label = "Workspaces",
+        label = tr("Workspaces"),
     )
 }
 

@@ -1,5 +1,7 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.protocol.serverSentence
+import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,9 +45,11 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.tether.app.client.FileEditCopy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.EditSave
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialogSurface
 import com.tether.app.ui.components.TetherInputWell
@@ -74,29 +78,25 @@ object FileEditorSheetTags {
     const val MixedDismiss = "file-editor-mixed-dismiss"
 }
 
-internal const val MixedEolCopy =
-    "This file mixes Windows (CRLF) and Unix (LF) line endings. Each line keeps its ending; Windows endings show as ␍. New lines use LF."
-internal const val ConflictTitle = "This file changed on disk since you opened it."
-internal const val GoneTitle = "This file was deleted or moved since you opened it."
-internal const val GoneBody = "Your edits are still here. Save them to the same path to create the file again, or save them as a copy."
-internal const val ErrorTitle = "Tether could not save this file."
-internal const val ConflictRow = "Changed on disk. Not saved."
-internal const val GoneRow = "Deleted or moved. Not saved."
+internal val MixedEolCopy: String get() = tr("This file mixes Windows (CRLF) and Unix (LF) line endings. Each line keeps its ending; Windows endings show as ␍. New lines use LF.")
+internal val ConflictTitle: String get() = tr("This file changed on disk since you opened it.")
+internal val GoneTitle: String get() = tr("This file was deleted or moved since you opened it.")
+internal val GoneBody: String get() = tr("Your edits are still here. Save them to the same path to create the file again, or save them as a copy.")
+internal val ErrorTitle: String get() = tr("Tether could not save this file.")
+internal val ConflictRow: String get() = tr("Changed on disk. Not saved.")
+internal val GoneRow: String get() = tr("Deleted or moved. Not saved.")
 
 /** The sentence under "Tether could not save this file." (components/file-edit-panel.tsx:435: the three self-explaining ones stay as they are). */
-internal fun errorBody(sentence: String): String =
-    if (sentence.contains("Your edits are still here")) sentence else "$sentence Your edits are still here."
+internal fun errorBody(sentence: String, network: String = FileEditCopy.NETWORK): String =
+    // [network] already says so in its own words; the literal below is for the server's text.
+    if (sentence == network || sentence.contains("Your edits are still here")) serverSentence(sentence) else tr("{sentence} Your edits are still here.", "sentence" to serverSentence(sentence))
 
-private fun conflictBody(c: EditSave.Conflict): String {
-    val reason = when (c.reason) {
-        com.tether.app.client.EditViewOnly.TooLarge -> " The file on disk is now larger than 5 MB, so the two versions cannot be compared here."
-        com.tether.app.client.EditViewOnly.NotUtf8 -> " The file on disk is now not UTF-8 text, so the two versions cannot be compared here."
-        else -> ""
-    }
+private fun conflictBody(c: EditSave.Conflict): String = FilesPhrases.conflict(
     // components/file-edit-panel.tsx:411: Compare is offered only when the disk's text came with the conflict.
-    val choice = if (c.text != null) "Compare the two versions, or choose which one to keep." else "Choose which version to keep."
-    return "Your edits are still here and nothing was saved. $choice$reason"
-}
+    compare = c.text != null,
+    tooLarge = c.reason == com.tether.app.client.EditViewOnly.TooLarge,
+    notUtf8 = c.reason == com.tether.app.client.EditViewOnly.NotUtf8,
+)
 
 /** The band slot under the top bar: the unresolved save answer as one row, and the mixed-endings notice. */
 @Composable
@@ -140,9 +140,9 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
                 }
             }
             if (choose) {
-                RowAction("Choose…", state::reopenSheet, t.attentionInk, Modifier.testTag(FileEditorSheetTags.Choose))
+                RowAction(tr("Choose…"), state::reopenSheet, t.attentionInk, Modifier.testTag(FileEditorSheetTags.Choose))
             } else {
-                RowAction("Save a copy…", state::openCopyPrompt, t.white, Modifier.testTag(FileEditorSheetTags.SaveCopy))
+                RowAction(tr("Save a copy…"), state::openCopyPrompt, t.white, Modifier.testTag(FileEditorSheetTags.SaveCopy))
             }
         }
     }
@@ -164,7 +164,7 @@ internal fun BandSlot(state: FileEditorState, mixedDismissed: Boolean, onDismiss
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                 style = TextStyle(fontFamily = type.ui, fontSize = 13.sp),
             )
-            IconKey(TetherIcons.CircleX, "Dismiss the line endings notice", t.muted, onDismissMixed, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorSheetTags.MixedDismiss), iconSize = 18.dp)
+            IconKey(TetherIcons.CircleX, tr("Dismiss the line endings notice"), t.muted, onDismissMixed, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorSheetTags.MixedDismiss), iconSize = 18.dp)
         }
     }
 }
@@ -200,7 +200,7 @@ internal fun ChoiceSheet(state: FileEditorState, modifier: Modifier = Modifier) 
                 .fillMaxSize()
                 .background(dialogScrim(t))
                 .testTag(FileEditorSheetTags.SheetScrim)
-                .semantics { onClick(label = "Keep editing") { state.dismissSheet(); true } }
+                .semantics { onClick(label = tr("Keep editing")) { state.dismissSheet(); true } }
                 .pointerInput(Unit) { detectTapGestures { state.dismissSheet() } },
         )
         Column(
@@ -250,14 +250,14 @@ internal fun ChoiceSheet(state: FileEditorState, modifier: Modifier = Modifier) 
             if (conflict != null) {
                 // Compare is the primary when the disk's text can be compared; without it Save a copy leads.
                 if (state.canCompare) {
-                    WideButton("Compare", primary = true, onClick = state::openCompare, modifier = Modifier.fillMaxWidth().testTag(FileEditorMoreTags.SheetCompare))
+                    WideButton(tr("Compare"), primary = true, onClick = state::openCompare, modifier = Modifier.fillMaxWidth().testTag(FileEditorMoreTags.SheetCompare))
                 }
-                WideButton("Save a copy…", primary = !state.canCompare, onClick = state::openCopyPrompt, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveCopy))
-                WideButton("Reload from disk", primary = false, onClick = state::reloadFromDisk, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.Reload))
-                WideButton("Save over it", primary = false, onClick = state::saveOver, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveOver))
+                WideButton(tr("Save a copy…"), primary = !state.canCompare, onClick = state::openCopyPrompt, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveCopy))
+                WideButton(tr("Reload from disk"), primary = false, onClick = state::reloadFromDisk, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.Reload))
+                WideButton(tr("Save over it"), primary = false, onClick = state::saveOver, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveOver))
             } else {
-                WideButton("Save to the same path", primary = true, onClick = state::saveToSamePath, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveToSamePath))
-                WideButton("Save a copy…", primary = false, onClick = state::openCopyPrompt, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveCopy))
+                WideButton(tr("Save to the same path"), primary = true, onClick = state::saveToSamePath, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveToSamePath))
+                WideButton(tr("Save a copy…"), primary = false, onClick = state::openCopyPrompt, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.SaveCopy))
             }
         }
     }
@@ -283,24 +283,24 @@ internal fun GuardDialog(state: FileEditorState, modifier: Modifier = Modifier) 
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(24.dp)
                 .testTag(FileEditorSheetTags.Guard)
-                .semantics { paneTitle = "Save your changes to ${state.name}?"; isTraversalGroup = true },
+                .semantics { paneTitle = tr("Save your changes to {name}?", "name" to state.name); isTraversalGroup = true },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Save your changes to ${state.name}?",
+                tr("Save your changes to {name}?", "name" to state.name),
                 color = t.white,
                 style = TextStyle(fontFamily = type.ui, fontSize = 18.sp, lineHeight = 23.4.sp, fontWeight = FontWeight(650)),
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                "You have unsaved edits. If you leave without saving they are lost.",
+                tr("You have unsaved edits. If you leave without saving they are lost."),
                 color = t.white,
                 style = TextStyle(fontFamily = type.ui, fontSize = 14.sp, lineHeight = 21.sp),
             )
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WideButton("Save and leave", primary = true, onClick = state::saveAndLeave, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardSave))
-                WideButton("Leave without saving", primary = false, onClick = state::leaveWithoutSaving, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardLeave))
-                WideButton("Keep editing", primary = false, onClick = state::keepEditing, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardKeep))
+                WideButton(tr("Save and leave"), primary = true, onClick = state::saveAndLeave, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardSave))
+                WideButton(tr("Leave without saving"), primary = false, onClick = state::leaveWithoutSaving, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardLeave))
+                WideButton(tr("Keep editing"), primary = false, onClick = state::keepEditing, modifier = Modifier.fillMaxWidth().testTag(FileEditorSheetTags.GuardKeep))
             }
         }
     }
@@ -319,13 +319,13 @@ internal fun NamePromptOverlay(state: FileEditorState, prompt: EditorNamePrompt,
     ) {
         TetherDialogSurface(
             modifier = Modifier.pointerInput(Unit) { detectTapGestures { } }.testTag(FileEditorSheetTags.NamePrompt),
-            title = "Save a copy",
+            title = tr("Save a copy"),
             footer = {
-                TetherKey(onClick = state::closeNamePrompt, classes = KeyClasses.ButtonSecondary, label = "Cancel")
+                TetherKey(onClick = state::closeNamePrompt, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
                 TetherKey(
                     onClick = state::submitNamePrompt,
                     classes = KeyClasses.ButtonPrimary,
-                    label = "Save copy",
+                    label = tr("Save copy"),
                     enabled = prompt.value.isNotBlank() && !prompt.submitting,
                 )
             },
@@ -334,12 +334,12 @@ internal fun NamePromptOverlay(state: FileEditorState, prompt: EditorNamePrompt,
                 value = prompt.value,
                 onValueChange = state::updateNamePrompt,
                 singleLine = true,
-                placeholder = "File name",
+                placeholder = tr("File name"),
                 modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceMd),
             )
             if (prompt.error.isNotEmpty()) {
                 Text(
-                    prompt.error,
+                    serverSentence(prompt.error),
                     color = t.danger,
                     style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp),
                     modifier = Modifier

@@ -48,6 +48,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.semantics.Role
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.components.dialogScrim
@@ -157,7 +159,7 @@ private fun ViewerHeader(state: FileViewerState) {
                 style = fbText(18f, 700, 1.3f, -0.02f),
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            ViewerIconKey(TetherIcons.X, "Close file viewer", 18.dp, state::close, Modifier.testTag(FileViewerTags.Close))
+            ViewerIconKey(TetherIcons.X, tr("Close file viewer"), 18.dp, state::close, Modifier.testTag(FileViewerTags.Close))
         }
         // studio.css 896: `.file-viewer-path-row { align-items: flex-start }`, so the key sits by the path's first line.
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -166,7 +168,7 @@ private fun ViewerHeader(state: FileViewerState) {
             }
             ViewerIconKey(
                 if (state.copied) TetherIcons.Check else TetherIcons.Copy,
-                if (state.copied) "Path copied" else "Copy path",
+                if (state.copied) tr("Path copied") else tr("Copy path"),
                 16.dp,
                 {
                     scope.launch {
@@ -221,25 +223,25 @@ private fun ViewerBody(state: FileViewerState) {
     val t = LocalTetherTokens.current
     val name = state.name
     when (val p = state.probe) {
-        is ViewerProbe.Loading -> PhoneState(null, null, "Opening $name…", spinner = true, preview = true)
-        is ViewerProbe.Empty -> PhoneState(TetherIcons.File, "This file is empty", "0 B.", preview = true, iconSize = 30.dp)
-        is ViewerProbe.Binary -> PhoneState(TetherIcons.File, "This file is not text", "It contains binary data, so it is not shown.", preview = true, iconSize = 30.dp)
-        is ViewerProbe.Other -> PhoneState(TetherIcons.File, "No preview for this file type", "Download it to open it with another app.", preview = true, iconSize = 30.dp)
+        is ViewerProbe.Loading -> PhoneState(null, null, tr("Opening {name}…", "name" to name), spinner = true, preview = true)
+        is ViewerProbe.Empty -> PhoneState(TetherIcons.File, tr("This file is empty"), "0 B.", preview = true, iconSize = 30.dp)
+        is ViewerProbe.Binary -> PhoneState(TetherIcons.File, tr("This file is not text"), tr("It contains binary data, so it is not shown."), preview = true, iconSize = 30.dp)
+        is ViewerProbe.Other -> PhoneState(TetherIcons.File, tr("No preview for this file type"), tr("Download it to open it with another app."), preview = true, iconSize = 30.dp)
         is ViewerProbe.Network -> PhoneState(
-            TetherIcons.FileX2, "Tether could not be reached", "Check the connection, then try again.", preview = true, iconSize = 30.dp, alert = true,
-            action = { TetherKey(onClick = state::retry, label = "Try again", modifier = Modifier.testTag(FileViewerTags.Retry)) },
+            TetherIcons.FileX2, tr("Tether could not be reached"), tr("Check the connection, then try again."), preview = true, iconSize = 30.dp, alert = true,
+            action = { TetherKey(onClick = state::retry, label = tr("Try again"), modifier = Modifier.testTag(FileViewerTags.Retry)) },
         )
         is ViewerProbe.Error -> PhoneState(
-            TetherIcons.FileX2, "Tether could not open this file",
+            TetherIcons.FileX2, tr("Tether could not open this file"),
             buildString {
                 p.status?.let { append(it).append(' ') }
-                append(p.message)
-                if (state.request?.relative == true) append("\nThis link assumed the file sits under the session folder.")
+                append(serverSentence(p.message))
+                if (state.request?.relative == true) append(tr("\nThis link assumed the file sits under the session folder."))
             },
             preview = true, iconSize = 30.dp, alert = true,
         )
         is ViewerProbe.Image -> if (state.imageFailed) {
-            PhoneState(TetherIcons.FileImage, "This image could not be shown", "The browser could not decode it. Download it to open it elsewhere.", preview = true, iconSize = 30.dp)
+            PhoneState(TetherIcons.FileImage, tr("This image could not be shown"), tr("The browser could not decode it. Download it to open it elsewhere."), preview = true, iconSize = 30.dp)
         } else {
             Box(Modifier.fillMaxWidth().heightIn(min = 192.dp).padding(12.dp), contentAlignment = Alignment.Center) {
                 ImagePreviewOf(state.image, state.svg, name, loading = true, noError = true, onSvgFailed = state::svgDrawFailed, motion = state.imageMotion)
@@ -258,14 +260,14 @@ private fun ViewerFooter(state: FileViewerState, onDownload: () -> Unit, onOpenP
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val edit = state.canEdit
-        TetherKey(onClick = onDownload, label = "Download", modifier = Modifier.weight(1f).testTag(FileViewerTags.Download), classes = KeyClasses.ButtonSecondary)
+        TetherKey(onClick = onDownload, label = tr("Download"), modifier = Modifier.weight(1f).testTag(FileViewerTags.Download), classes = KeyClasses.ButtonSecondary)
         if (state.canPreview) {
             TetherKey(
-                onClick = onOpenPreview, label = "Open preview", icon = TetherIcons.ExternalLink, iconAfter = true, maxLines = 2,
+                onClick = onOpenPreview, label = tr("Open preview"), icon = TetherIcons.ExternalLink, iconAfter = true, maxLines = 2,
                 modifier = Modifier.weight(1f).testTag(FileViewerTags.Preview),
                 classes = if (edit) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
             )
         }
-        if (edit) TetherKey(onClick = state::openEditor, label = "Edit", icon = TetherIcons.Pencil, modifier = Modifier.weight(1f).testTag(FileViewerTags.Edit), classes = KeyClasses.ButtonPrimary)
+        if (edit) TetherKey(onClick = state::openEditor, label = tr("Edit"), icon = TetherIcons.Pencil, modifier = Modifier.weight(1f).testTag(FileViewerTags.Edit), classes = KeyClasses.ButtonPrimary)
     }
 }

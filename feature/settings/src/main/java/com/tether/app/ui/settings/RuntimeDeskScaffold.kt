@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.accountLabelText
+import com.tether.app.protocol.i18n.tr
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
@@ -131,8 +133,8 @@ fun RuntimeDeskScaffold(
     detail: @Composable (Dp) -> Unit,
 ) {
     val t = LocalTetherTokens.current
-    val selectedDestination = items.firstOrNull { it.id == selected }?.label ?: "Settings"
-    val selectedDetail = entities.firstOrNull { it.id == selectedEntity }?.label ?: selectedDestination
+    val selectedDestination = items.firstOrNull { it.id == selected }?.label ?: tr("Settings")
+    val selectedDetail = entities.firstOrNull { it.id == selectedEntity }?.label?.let(::accountLabelText) ?: selectedDestination
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val compactBack = {
@@ -278,7 +280,7 @@ private fun RuntimeDeskDestinationRail(
     ) {
         RuntimeDeskReturnRow(onReturn)
         Text(
-            "Settings",
+            tr("Settings"),
             color = t.muted,
             style = settingsText(LocalTetherTypography.current.ui, 12f, 650, lineHeight = 1.55f, trackingEm = 0.025f),
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
@@ -301,14 +303,14 @@ private fun RuntimeDeskReturnRow(onReturn: () -> Unit) {
             .heightIn(min = RuntimeDeskStyle.TouchTarget)
             .clip(RoundedCornerShape(RuntimeDeskStyle.ItemRadius))
             .clickable(role = Role.Button, onClick = onReturn)
-            .semantics { contentDescription = "Return to workspace" }
+            .semantics { contentDescription = tr("Return to workspace") }
             .testTag(RuntimeDeskTags.Return)
             .padding(horizontal = 12.dp, vertical = 9.6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.4.dp),
     ) {
         Icon(TetherIcons.PanelLeftOpen, contentDescription = null, tint = t.white, modifier = Modifier.size(20.dp))
-        Text("Return to workspace", color = t.white, style = settingsText(LocalTetherTypography.current.ui, 12.64f, 650, lineHeight = 1.45f))
+        Text(tr("Return to workspace"), color = t.white, style = settingsText(LocalTetherTypography.current.ui, 12.64f, 650, lineHeight = 1.45f))
     }
 }
 
@@ -334,7 +336,7 @@ private fun CompactRuntimeDesk(
     val t = LocalTetherTokens.current
     val effectiveLevel = if (level == RuntimeDeskLevel.Entities && entities.isEmpty()) RuntimeDeskLevel.Detail else level
     val title = when (effectiveLevel) {
-        RuntimeDeskLevel.Destinations -> "Settings"
+        RuntimeDeskLevel.Destinations -> tr("Settings")
         RuntimeDeskLevel.Entities -> selectedDestination
         RuntimeDeskLevel.Detail -> drill?.title ?: selectedDetail
     }
@@ -351,7 +353,7 @@ private fun CompactRuntimeDesk(
     val barSlot = remember { RuntimeDeskBarSlot() }
     CompositionLocalProvider(LocalRuntimeDeskBarSlot provides barSlot) {
     Column(Modifier.fillMaxSize().background(t.graphite).semantics { paneTitle = title }) {
-        val backLabel = drill?.backLabel ?: if (effectiveLevel == RuntimeDeskLevel.Detail && entities.isNotEmpty()) selectedDestination else "Settings"
+        val backLabel = drill?.backLabel ?: if (effectiveLevel == RuntimeDeskLevel.Detail && entities.isNotEmpty()) selectedDestination else tr("Settings")
         RuntimeDeskTopBar(
             title,
             effectiveLevel != RuntimeDeskLevel.Destinations,
@@ -413,7 +415,7 @@ private fun RuntimeDeskTopBar(
                 classes = KeyClasses.IconButton,
                 icon = TetherIcons.ChevronLeft,
                 iconSize = 20.dp,
-                contentDescription = "Back to $backLabel",
+                contentDescription = tr("Back to {backLabel}", "backLabel" to backLabel),
                 modifier = Modifier.size(RuntimeDeskStyle.TouchTarget),
             )
         } else {
@@ -437,7 +439,7 @@ private fun RuntimeDeskTopBar(
             classes = KeyClasses.IconButton,
             icon = TetherIcons.PanelLeftOpen,
             iconSize = 20.dp,
-            contentDescription = "Return to workspace",
+            contentDescription = tr("Return to workspace"),
             modifier = Modifier.size(RuntimeDeskStyle.TouchTarget),
         )
     }
@@ -451,7 +453,7 @@ private fun PaneHeading(title: String) {
         Modifier.fillMaxWidth().heightIn(min = RuntimeDeskStyle.HeaderHeight).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Settings", color = t.muted, style = runtimeDeskSupportingStyle())
+        Text(tr("Settings"), color = t.muted, style = runtimeDeskSupportingStyle())
         Text(title, color = t.ink, style = runtimeDeskPaneTitleStyle(), modifier = Modifier.semantics { heading() })
     }
     HorizontalRule()
@@ -624,7 +626,7 @@ internal fun RuntimeDeskItem(
     ) {
         item.icon?.let { Icon(it, contentDescription = null, tint = if (active) activeText else idleText, modifier = Modifier.size(20.dp)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.label, color = if (active) activeText else idleText, style = runtimeDeskItemStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(accountLabelText(item.label), color = if (active) activeText else idleText, style = runtimeDeskItemStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             item.supporting?.let { Text(it, color = supporting, style = runtimeDeskSupportingStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         item.state?.let {

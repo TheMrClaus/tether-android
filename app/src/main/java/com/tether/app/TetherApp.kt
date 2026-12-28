@@ -2,6 +2,7 @@ package com.tether.app
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.util.Log
 import androidx.lifecycle.Lifecycle
@@ -24,6 +25,7 @@ import com.tether.app.mirror.JournalMirror
 import com.tether.app.mirror.MirrorKeyStore
 import com.tether.app.net.AndroidLocalNetworkAccess
 import com.tether.app.net.ProcessNetworkWatch
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.push.PushChannels
 import com.tether.app.push.PushController
 import com.tether.app.ui.ClientLocator
@@ -47,6 +49,8 @@ class TetherApp : Application() {
      */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        // The process's first language: covers a start by FCM or a worker, with no activity.
+        I18n.follow(base.resources.configuration.locales.toLanguageTags())
         runCatching {
             CrashRecordHandler.install(
                 store = CrashRecordStore(CrashRecordHandler.fileIn(base.noBackupFilesDir)),
@@ -58,6 +62,11 @@ class TetherApp : Application() {
                 ),
             )
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.follow(this, newConfig)
     }
 
     /**

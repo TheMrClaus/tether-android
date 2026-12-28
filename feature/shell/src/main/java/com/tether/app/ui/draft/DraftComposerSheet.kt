@@ -107,6 +107,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
+import com.tether.app.protocol.accountLabelText
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.chat.GitHubWorkCopy
 import com.tether.app.ui.components.focusRing
 import androidx.compose.foundation.focusable
@@ -238,7 +242,7 @@ object DraftComposerTags {
     const val HarnessCaption = "draft-harness-caption"
     const val PasteHint = "draft-paste-hint"
     const val SendBusy = "draft-send-busy"
-    /** ta-m7ef: the setup check's "Checking what this project's setup would run…" line. */
+    /** ta-m7ef: the setup check's tr("Checking what this project's setup would run…") line. */
     const val SetupChecking = "draft-setup-checking"
     /** ta-m7ef: the setup confirmation panel and its keys. */
     const val SetupConfirm = "draft-setup-confirm"
@@ -296,16 +300,16 @@ private val DRAFT_CARD_GUTTER = 48.dp
 private val DRAFT_GLASS_CORNER = 20.dp
 
 /** dashboard.tsx `.draft-dialog-head`. */
-internal const val DRAFT_TITLE = "New session"
-internal const val DRAFT_SUBTITLE = "Choose harness, account, model and folder, then send the first message."
+internal val DRAFT_TITLE: String get() = tr("New session")
+internal val DRAFT_SUBTITLE: String get() = tr("Choose harness, account, model and folder, then send the first message.")
 
 /** draft-composer.tsx textarea: placeholder and accessible name. */
-internal const val DRAFT_PLACEHOLDER = "Message the new session…"
-internal const val DRAFT_INPUT_LABEL = "Message the new session"
+internal val DRAFT_PLACEHOLDER: String get() = tr("Message the new session…")
+internal val DRAFT_INPUT_LABEL: String get() = tr("Message the new session")
 
 /** ta-y3dw: the hint under the field says the rule that is true for the keyboard in use. */
-internal const val DRAFT_HINT_HARDWARE = "Enter send · Shift Enter new line"
-internal const val DRAFT_HINT_TOUCH = "Enter new line"
+internal val DRAFT_HINT_HARDWARE: String get() = tr("Enter send · Shift Enter new line")
+internal val DRAFT_HINT_TOUCH: String get() = tr("Enter new line")
 
 /** ta-y3dw: the hint for the keyboard in use: a physical, exposed QWERTY keyboard sends on Enter; a touch keyboard does not. */
 internal fun draftHintFor(config: android.content.res.Configuration): String =
@@ -349,7 +353,7 @@ fun workspaceQuickPicks(pinned: List<String>, defaultWorkspace: String?, current
 
 /** dashboard.tsx draftProviderLabel: the row's label, else its engine's, else the engine id; "agent" with none. */
 fun draftProviderLabel(row: NewSessionRow?, providers: List<ProviderInfo>): String {
-    if (row == null) return "agent"
+    if (row == null) return tr("agent")
     val entryLabel = row.label?.let { com.tether.app.client.LabelText.label(it) }?.takeIf { it.isNotEmpty() }
     return entryLabel ?: providers.firstOrNull { it.id == row.choice.provider }?.label?.let { com.tether.app.client.LabelText.label(it) }?.takeIf { it.isNotEmpty() } ?: row.choice.provider
 }
@@ -620,7 +624,7 @@ private fun DraftComposerDialog(
                 browsing = false
                 composer.setCwd(cwd)
             },
-            title = "Choose a working folder",
+            title = tr("Choose a working folder"),
             // T8.2 (draft-composer.tsx 90fbb9f :921): the same "Create a new folder".
             onCreateFolder = { cwd, name -> client.createFolder(cwd, name) },
         )
@@ -852,7 +856,7 @@ private fun DraftHeader(narrow: Boolean, card: Boolean, border: Dp, onClose: () 
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.size(DRAFT_CLOSE_TARGET)) {
-                DraftCloseButton(onClose, if (handover != null) com.tether.app.client.Handover.MODE_CLOSE_LABEL else "Close new session", onCloseTarget)
+                DraftCloseButton(onClose, if (handover != null) com.tether.app.client.Handover.MODE_CLOSE_LABEL else tr("Close new session"), onCloseTarget)
             }
             Column(Modifier.weight(1f).padding(vertical = if (subtitle != null) 8.dp else 0.dp)) {
                 Text(
@@ -952,8 +956,8 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // 1 · Harness
         Column {
             // harness-strip.tsx:26,41 `lnc-block-caption`: "N configured".
-            LauncherBlockHead("1 · Harness", caption = if (harnesses.isEmpty()) null else ({
-                Text("${harnesses.size} configured", style = launcherLabelStyle(), modifier = Modifier.testTag(DraftComposerTags.HarnessCaption))
+            LauncherBlockHead(tr("1 · Harness"), caption = if (harnesses.isEmpty()) null else ({
+                Text(configuredCaption(harnesses.size), style = launcherLabelStyle(), modifier = Modifier.testTag(DraftComposerTags.HarnessCaption))
             }))
             Box(Modifier.height(2.dp))
             if (inputs.browser.catalogPending || harnesses.isEmpty()) {
@@ -974,7 +978,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // 2 · {Harness} account
         if (selected != null && showCards) {
             Column {
-                LauncherBlockHead("2 · ${selected.label} account", caption = { AccountsCaption(selected) })
+                LauncherBlockHead(tr("2 · {label} account", "label" to selected.label), caption = { AccountsCaption(selected) })
                 Box(Modifier.height(6.dp))
                 AccountCards(
                     harness = selected,
@@ -987,8 +991,8 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
         // N · Model (with Effort)
         LauncherModelPanel(
             number = if (showCards) 3 else 2,
-            accountLabel = selected?.accounts?.firstOrNull { it.key == key }?.label ?: "Default",
-            modelLabel = modelSelectorLabel(inputs.browser.entries, inputs.browser.selectedKey, inputs.browser.selectedModel).ifEmpty { "Select model" },
+            accountLabel = selected?.accounts?.firstOrNull { it.key == key }?.label?.let(::accountLabelText) ?: tr("Default"),
+            modelLabel = modelSelectorLabel(inputs.browser.entries, inputs.browser.selectedKey, inputs.browser.selectedModel).ifEmpty { tr("Select model") },
             open = inputs.browserOpen,
             onOpenBrowser = actions.onModelChip,
             effort = options.effort,
@@ -1022,7 +1026,7 @@ private fun DraftComposerOptions(inputs: DraftSheetInputs, actions: DraftSheetAc
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = t.css.spaceSm)
-                .semantics { contentDescription = "Attachments to send" }
+                .semantics { contentDescription = tr("Attachments to send") }
                 .testTag(DraftComposerTags.Attachments),
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
             verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
@@ -1042,14 +1046,14 @@ private fun DraftComposerStatus(inputs: DraftSheetInputs) {
     val draft = inputs.draft
     val handover = draft.handover
     if (draft.setupChecking) {
-        StatusLine(TetherIcons.Loader, "Checking what this project's setup would run…", DraftComposerTags.SetupChecking)
+        StatusLine(TetherIcons.Loader, tr("Checking what this project's setup would run…"), DraftComposerTags.SetupChecking)
     }
     // W34 (dc:584-592): the source changed while choosing (polite), then the refusal (ASSERTIVE in this mode).
     handover?.blockedLine?.let { StatusLine(TetherIcons.TriangleAlert, it, DraftComposerTags.Blocked, topAligned = true) }
     if (draft.error.isNotEmpty()) {
-        StatusLine(TetherIcons.TriangleAlert, draft.error, DraftComposerTags.Error, assertive = handover != null, topAligned = inputs.v151 || handover != null)
+        StatusLine(TetherIcons.TriangleAlert, serverSentence(draft.error), DraftComposerTags.Error, assertive = handover != null, topAligned = inputs.v151 || handover != null)
     } else if (inputs.notice != null) {
-        StatusLine(TetherIcons.Paperclip, inputs.notice, DraftComposerTags.Notice)
+        StatusLine(TetherIcons.Paperclip, serverSentence(inputs.notice), DraftComposerTags.Notice)
     }
     if (worktreeNotRepo(inputs)) {
         WorktreeNoteLine(WorktreeCopy.notARepo((draft.form["cwd"] as? JsStr)?.value.orEmpty()))
@@ -1086,8 +1090,8 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
     val handover = draft.handover
     val pending = handover?.pending == true
     val options = inputs.options
-    val isoLabel = WorktreeModes.control(draft.form).let { it.current?.label ?: it.options.firstOrNull()?.label ?: "Local" }
-    val workspace = compactPath(draft.cwd(), inputs.workspaceRoot).ifEmpty { "Folder" }
+    val isoLabel = WorktreeModes.control(draft.form).let { it.current?.label ?: it.options.firstOrNull()?.label ?: tr("Local") }
+    val workspace = compactPath(draft.cwd(), inputs.workspaceRoot).ifEmpty { tr("Folder") }
     val hint = handover?.let { com.tether.app.client.Handover.nameHintView(draft.name, it.hint) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LauncherSettingsGrid(
@@ -1145,7 +1149,7 @@ private fun DraftSettingsGrid(inputs: DraftSheetInputs, actions: DraftSheetActio
                 LauncherCellKind.Approvals -> options.approvals?.let { approvals ->
                     ControlSelect(
                         control = approvals.select,
-                        name = "Approvals",
+                        name = tr("Approvals"),
                         enabled = !draft.creating,
                         lockCopy = null,
                         onSelect = { actions.onSelectToolApproval(it, options.provider) },
@@ -1210,18 +1214,18 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
             TetherKey(
                 onClick = actions.onClose,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Cancel",
+                label = tr("Cancel"),
                 minHeight = 44.dp,
                 modifier = Modifier.testTag(DraftComposerTags.Cancel),
             )
         }
         val label = when {
-            draft.creating -> "Creating…"
-            draft.setupChecking -> "Checking…"
-            expanded -> "Launch session"
-            else -> "Launch"
+            draft.creating -> tr("Creating…")
+            draft.setupChecking -> tr("Checking…")
+            expanded -> tr("Launch session")
+            else -> tr("Launch")
         }
-        val description = if (draft.creating) "Creating session…" else if (draft.setupChecking) "Checking the project's setup…" else "Launch session — start session and send"
+        val description = if (draft.creating) tr("Creating session…") else if (draft.setupChecking) tr("Checking the project's setup…") else tr("Launch session — start session and send")
         if (disabled) {
             // Spec section 7: disabled = `slate` with a `faint` label, solid (no alpha, no border); the reason is the readiness line above.
             Box(
@@ -1264,8 +1268,8 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
 }
 
 /** The footer's short labels (spec §7); the buttons' accessible names stay the GitHub copy. */
-private const val FOOTER_ISSUES = "Issues"
-private const val FOOTER_PULL_REQUESTS = "PRs"
+private val FOOTER_ISSUES: String get() = tr("Issues")
+private val FOOTER_PULL_REQUESTS: String get() = tr("PRs")
 
 /** `.section-label`: mono 0.62rem / 650, tracked, uppercase, `--faint`. */
 @Composable
@@ -1317,19 +1321,19 @@ internal fun WorkspaceSelector(
     trigger: (@Composable (label: String, open: Boolean, onToggle: () -> Unit) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown = compactPath(cwd, root).ifEmpty { "Folder" }
+    val shown = compactPath(cwd, root).ifEmpty { tr("Folder") }
     Box {
         if (trigger != null) trigger(shown, open) { open = !open } else ControlPill(
             label = SafeText.line(shown),
             enabled = true,
-            contentDescription = if (cwd.isEmpty()) "Session working folder, none chosen" else "Session working folder, ${SafeText.line(cwd)}",
+            contentDescription = if (cwd.isEmpty()) tr("Session working folder, none chosen") else tr("Session working folder, {line}", "line" to SafeText.line(cwd)),
             onClick = { open = !open },
             icon = TetherIcons.Folder,
             active = open,
             maxWidth = ROW_WS_MAX,
             // ta-y3dw: a squeezed path keeps its leaf folder (the end), as the compacted path reads.
             labelOverflow = TextOverflow.StartEllipsis,
-            stateDescription = if (open) "Expanded" else "Collapsed",
+            stateDescription = if (open) tr("Expanded") else tr("Collapsed"),
             testTag = DraftComposerTags.WorkspaceChip,
         )
         if (open) {
@@ -1369,10 +1373,10 @@ internal fun WorkspacePopover(cwd: String, quickPicks: List<WorkspaceQuickPick>,
             .heightIn(max = 416.dp)
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.lineStrong), t.css.shadowMenu)
             .clip(shape)
-            .semantics { paneTitle = "Session working folder" }
+            .semantics { paneTitle = tr("Session working folder") }
             .testTag(DraftComposerTags.WorkspacePopover),
     ) {
-        Box(Modifier.padding(start = t.css.spaceMd, end = t.css.spaceMd, top = t.css.spaceMd)) { SectionLabel("Working folder") }
+        Box(Modifier.padding(start = t.css.spaceMd, end = t.css.spaceMd, top = t.css.spaceMd)) { SectionLabel(tr("Working folder")) }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             quickPicks.forEach { pick ->
                 val selected = pick.path == cwd
@@ -1387,7 +1391,7 @@ internal fun WorkspacePopover(cwd: String, quickPicks: List<WorkspaceQuickPick>,
                             role = Role.RadioButton
                             contentDescription = label
                             this.selected = selected
-                            onClick("Use this folder") { onPick(pick.path); true }
+                            onClick(tr("Use this folder")) { onPick(pick.path); true }
                             testTagProperty = DraftComposerTags.quickPick(pick.path)
                         }
                         .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -1407,14 +1411,14 @@ internal fun WorkspacePopover(cwd: String, quickPicks: List<WorkspaceQuickPick>,
                 .fillMaxWidth()
                 .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
                 .heightIn(min = 44.dp)
-                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Browse for another folder", onClick = onBrowse)
+                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = tr("Browse for another folder"), onClick = onBrowse)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
                 .testTag(DraftComposerTags.Browse),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Icon(TetherIcons.FolderOpen, contentDescription = null, tint = t.faint, modifier = Modifier.size(14.dp))
-            Text("Browse for another folder…", color = t.muted, style = type.body.copy(fontSize = 12.8.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
+            Text(tr("Browse for another folder…"), color = t.muted, style = type.body.copy(fontSize = 12.8.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
         }
     }
 }
@@ -1455,7 +1459,7 @@ fun DraftLaunching(text: String, attachments: List<com.tether.app.protocol.Attac
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Icon(TetherIcons.Loader, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
-            Text("Opening the $providerLabel session…", color = t.muted, style = type.body.copy(fontSize = 13.12.sp))
+            Text(tr("Opening the {providerLabel} session…", "providerLabel" to providerLabel), color = t.muted, style = type.body.copy(fontSize = 13.12.sp))
         }
     }
 }
@@ -1586,3 +1590,6 @@ private fun HandoverWell(handover: HandoverDraftState, provider: String, narrow:
         }
     }
 }
+
+/** The harness block's caption: how many harnesses this server has. */
+internal fun configuredCaption(n: Int): String = trn(n, "{n} configured", "{n} configured")

@@ -27,3 +27,18 @@ tasks.withType<Test>().configureEach {
     systemProperty("tether.parityMatrix", matrix.absolutePath)
     testLogging { showStandardStreams = true }
 }
+
+// I18nGuardTest reads every module's main sources and tools/i18n. Declared as inputs so a change
+// there is never skipped as up to date.
+tasks.withType<Test>().configureEach {
+    val scanned = listOf(
+        "app",
+        "core/data", "core/designsystem", "core/net", "core/protocol", "core/reducer",
+        "feature/auth", "feature/chat", "feature/files", "feature/office", "feature/overview",
+        "feature/scheduled", "feature/settings", "feature/setup", "feature/shell", "feature/sidebar",
+    ).map { rootProject.file("$it/src/main") }
+    inputs.files(scanned.map { fileTree(it) }).withPropertyName("i18nSources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(rootProject.file("tools/i18n")) { exclude("**/__pycache__/**") })
+        .withPropertyName("i18nLists").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("tether.repoRoot", rootProject.projectDir.absolutePath)
+}

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.SelectControl
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -73,7 +74,7 @@ fun SegmentedEffort(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             // `.lnc-block-label` is uppercase (components/launcher/segmented-effort.tsx:26), like "2 · MODEL".
-            "Effort".uppercase(),
+            tr("Effort").uppercase(),
             style = launcherLabelStyle(),
             onTextLayout = { sink?.invoke("effort", it.layoutInput.style) },
             modifier = Modifier.semantics { invisibleToUser() },
@@ -87,7 +88,7 @@ fun SegmentedEffort(
                     .clip(RoundedCornerShape(8.dp))
                     .background(t.slate)
                     .padding(horizontal = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "Effort. $noneHint" }
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Effort. {noneHint}", "noneHint" to noneHint) }
                     .testTag(LauncherEffortTags.None),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -101,7 +102,7 @@ fun SegmentedEffort(
                     .border(1.dp, t.line, RoundedCornerShape(8.dp))
                     .padding(2.dp)
                     .selectableGroup()
-                    .semantics { contentDescription = "Effort" }
+                    .semantics { contentDescription = tr("Effort") }
                     .testTag(LauncherEffortTags.Group),
             ) {
                 for (o in effort.options) {

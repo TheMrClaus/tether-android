@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.helpers.CodexModePresets
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsNum
@@ -37,7 +38,7 @@ object ProposalSeed {
         val provider = suggestions.s("provider") ?: session.provider
         val sameHarness = provider == session.provider
         val profileId = suggestions.s("profileId") ?: if (suggestions.s("provider") == null || sameHarness) session.profileId else null
-        val probe = AgentSession(id = "proposal", provider = provider, name = "the proposal", cwd = "", status = "idle", startedAt = 0, updatedAt = 0, profileId = profileId)
+        val probe = AgentSession(id = "proposal", provider = provider, name = tr("the proposal"), cwd = "", status = "idle", startedAt = 0, updatedAt = 0, profileId = profileId)
         val entry = Handover.entryForSource(entries, probe) ?: return null
         val fromSession = sameHarness && (entry.profileId.orEmpty()) == session.profileId.orEmpty()
         val model = suggestions.s("model") ?: if (fromSession) session.model.orEmpty() else ""
@@ -50,7 +51,7 @@ object ProposalSeed {
         val baseReviewer = (base["approvalsReviewer"] as? JsStr)?.value
         val reviewer = suggestions.s("approvalsReviewer") ?: baseReviewer
         val source = AgentSession(
-            id = "proposal", provider = entry.provider, name = "the proposal", cwd = cwd, status = "idle", startedAt = 0, updatedAt = 0,
+            id = "proposal", provider = entry.provider, name = tr("the proposal"), cwd = cwd, status = "idle", startedAt = 0, updatedAt = 0,
             profileId = entry.profileId, model = model, reasoningEffort = effort,
             permissionMode = suggestions.s("permissionMode") ?: opMode,
             sandboxPolicy = suggestions.s("sandboxPolicy") ?: baseSandbox,

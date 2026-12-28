@@ -1,6 +1,7 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.numberToString
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -20,9 +21,9 @@ object AttachmentDraft {
 
     // lib/attachment-draft.ts:98
     fun humanSize(bytes: Double): String {
-        if (bytes < 1024) return "${numberToString(bytes)} B"
+        if (bytes < 1024) return "${I18n.decimalText(numberToString(bytes))} B"
         if (bytes < 1024 * 1024) return "${jsToFixed(bytes / 1024, 0)} KB"
-        return "${jsToFixed(bytes / (1024 * 1024), 1)} MB"
+        return "${I18n.decimalText(jsToFixed(bytes / (1024 * 1024), 1))} MB"
     }
 
     // lib/attachment-draft.ts:104

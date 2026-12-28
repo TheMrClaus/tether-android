@@ -58,6 +58,7 @@ import com.tether.app.client.ChipKind
 import com.tether.app.client.ForkActions
 import com.tether.app.client.ReplyChip
 import com.tether.app.client.forkSupported
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.protocol.model.SessionProjection
@@ -82,10 +83,10 @@ import kotlin.math.roundToInt
 // CompositionLocal.
 
 /** chat-view.tsx:4755 / fork-actions.ts FORK_WAIT_TEXT: Ask while the running turn must end first. */
-internal const val FORK_WAIT_TEXT = "Available when this turn ends"
+internal val FORK_WAIT_TEXT: String get() = tr("Available when this turn ends")
 
 /** selection-menu.tsx: the action's words. */
-internal const val ASK_IN_SIDE_CHAT = "Ask in side chat"
+internal val ASK_IN_SIDE_CHAT: String get() = tr("Ask in side chat")
 
 /** What the chip does and says: [waitText] non-null = shown disabled with that text; [onAsk] = the R7 Ask for this session. */
 @Stable

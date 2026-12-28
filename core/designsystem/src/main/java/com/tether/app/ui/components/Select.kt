@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
@@ -105,7 +106,7 @@ fun TetherSelectTrigger(
             .semantics(mergeDescendants = true) {
                 role = Role.DropdownList
                 this.contentDescription = contentDescription ?: label
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
+                stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
             }
             .clickable(interaction, indication = null, enabled = enabled, onClick = onClick)
             .graphicsLayer {

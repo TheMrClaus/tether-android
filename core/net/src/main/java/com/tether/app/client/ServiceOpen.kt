@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -63,11 +64,11 @@ interface ServiceOpenSource {
         const val MAX_BODY_BYTES = 16_384L
         const val MAX_ERROR = 300
 
-        const val SIGNED_OUT = "Sign in to Tether to open this service."
-        const val LOCAL_NETWORK = "Tether can't reach this server: local network access is off for the app."
-        const val UNREACHABLE = "The console did not answer. Try again."
-        const val GATEWAY = "A sign-in page answered instead of Tether, so the service could not be opened."
-        const val NOT_OPENED = "The console could not open this service."
+        val SIGNED_OUT: String get() = tr("Sign in to Tether to open this service.")
+        val LOCAL_NETWORK: String get() = tr("Tether can't reach this server: local network access is off for the app.")
+        val UNREACHABLE: String get() = tr("The console did not answer. Try again.")
+        val GATEWAY: String get() = tr("A sign-in page answered instead of Tether, so the service could not be opened.")
+        val NOT_OPENED: String get() = tr("The console could not open this service.")
 
         /** server.mjs: the handoff is `randomBytes(32).toString("base64url")`; a bound well above it. */
         private val TOKEN = Regex("^[A-Za-z0-9_-]{16,512}$")

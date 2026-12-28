@@ -1,5 +1,9 @@
 package com.tether.app.ui.usage
 
+import kotlinx.serialization.json.Json
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView.ResetLineKind
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView.ResetLine
+import com.tether.app.protocol.helpers.ClaudeResetGrantsView
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageFailure
 import com.tether.app.ui.usage.UsageFixtures.NOW
@@ -13,6 +17,18 @@ import org.junit.Test
 /** T9.2: the Usage surfaces' words and numbers, each against the web's own (file:line in each test). */
 class UsageModelTest {
     // usage-dashboard.tsx:52-58
+    /** W127-A8: Intl "pt-BR", as the web shows a Portuguese console. */
+    @Test fun numbersTakeThePortugueseForm() {
+        com.tether.app.protocol.i18n.I18n.use("pt-BR") {
+            assertEquals("28,4\u00a0mi", UsageFormat.compact(28_400_000.0))
+            assertEquals("1.260", UsageFormat.whole(1260.0))
+            assertEquals("0,5", UsageFormat.whole(0.5))
+            assertEquals("US$\u00a01.235", UsageFormat.money(1234.5))
+            assertEquals("US$\u00a061,40", UsageFormat.money2(61.4))
+            assertEquals("96,2", UsageFormat.js(96.2))
+        }
+    }
+
     @Test fun numbersFormatAsTheWebsIntlFormatters() {
         assertEquals("28.4M", UsageFormat.compact(28_400_000.0))
         assertEquals("0", UsageFormat.compact(0.0))
@@ -172,14 +188,37 @@ class UsageModelTest {
     }
 
     @Test fun theGrantSummaryIsOneRowAndKeepsTheAdvisoryLines() {
+        // The sentences are Portuguese on purpose: the headline is built from the parts, never read out of them.
         val (headline, advisory) = UsageAccountsModel.grantSummary(
-            "1 reset left",
-            listOf("Clears 5 h + weekly", "Expires unused in 15 d", "Usable once a limit is hit"),
+            grant(
+                "resta 1 redefinição", "1",
+                ResetLine(ResetLineKind.Clears, "Limpa 5 h + semanal", windows = listOf("five_hour", "seven_day")),
+                ResetLine(ResetLineKind.ExpiresUnused, "Expira sem uso em 15 d", duration = ClaudeResetGrantsView.ResetDuration("15", null, null)),
+                ResetLine(ResetLineKind.Advisory, "Usable once a limit is hit"),
+            ),
         )
         assertEquals("1 left · Clears 5h + weekly · expires 15d", headline)
         assertEquals(listOf("Usable once a limit is hit"), advisory)
-        assertEquals("3 left", UsageAccountsModel.grantSummary("3 resets left", emptyList()).first)
+        assertEquals("3 left", UsageAccountsModel.grantSummary(grant("3 resets left", "3")).first)
+        assertEquals("2 left · paused", UsageAccountsModel.grantSummary(grant("2 resets left · paused", "2", paused = true)).first)
+        assertEquals("Already used", UsageAccountsModel.grantSummary(grant("Already used", null)).first)
     }
+
+    /** The structure the reducer makes, through to the headline: "45min" and "2d 4h" as before. */
+    @Test fun theGrantHeadlineFromAGrantKeepsTheShortForms() {
+        fun headline(ms: Long) = UsageAccountsModel.grantSummary(
+            ClaudeResetGrantsView.resetGrant(
+                UsageAccountsModel.js(Json.parseToJsonElement("""{"resetsLeft":2,"endsAt":$ms,"clears":["five_hour","seven_day_opus"]}""")),
+                UsageAccountsModel.js(Json.parseToJsonElement("{}")),
+                0.0,
+            ),
+        ).first
+        assertEquals("2 left · Clears 5h + weekly Opus · expires 45min", headline(45 * 60_000L))
+        assertEquals("2 left · Clears 5h + weekly Opus · expires 2d 4h", headline(52 * 3_600_000L))
+    }
+
+    private fun grant(status: String, left: String?, vararg lines: ResetLine, paused: Boolean = false) =
+        ClaudeResetGrantsView.ResetGrant("available", status, left, paused, lines.toList(), next = false)
 
     @Test fun theHeadBadgeFollowsTheUsageToneThresholds() {
         fun entry(five: Int?, weekly: Int?) = UsageFixtures.accounts().claude.first().let { base ->

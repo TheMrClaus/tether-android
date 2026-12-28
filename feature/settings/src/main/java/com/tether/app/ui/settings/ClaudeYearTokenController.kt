@@ -18,6 +18,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.SecurityResult
 import com.tether.app.client.UsageCall
 import com.tether.app.client.UsageSource
+import com.tether.app.protocol.i18n.tr
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -47,38 +48,38 @@ data class YearTokenSeed(
 )
 
 object YearTokenCopy {
-    const val TITLE = "One-year token"
-    const val NONE = "No one-year token."
-    const val READING = "Reading…"
-    const val UNREAD = "Tether could not read the token's end date."
-    const val EXPLAIN = "Tether uses it by itself when the normal sign-in has ended. While it is in use, Remote Control " +
-        "and claude.ai connectors do not work and limits are as of the last answer. Use a browser signed in to this account."
-    const val MAKE = "Make one"
-    const val PASTE = "Paste one"
-    const val REPLACE = "Replace"
-    const val REMOVE = "Remove"
-    const val CONFIRM_REMOVE = "Confirm remove"
-    const val KEEP = "Keep it"
-    const val CANCEL = "Cancel"
-    const val CLOSE = "Close"
-    const val SAVE = "Save"
-    const val SUBMIT = "Submit"
-    const val USE_ANYWAY = "Use it anyway"
-    const val SETUP = "Token setup"
-    const val STARTING = "Starting…"
-    const val WAITING = "Waiting for the link…"
-    const val PASTE_CODE = "Open the link, approve, then paste the code."
-    const val CHECKING = "Checking…"
-    const val OTHER_ACCOUNT = "This token may belong to another account."
-    const val SAVED = "The one-year token is saved."
-    const val FAILED = "The token could not be set up."
-    const val GONE = "The token setup is no longer running. Start it again."
-    const val TOKEN = "Token"
-    const val MADE_ON = "Day it was made (YYYY-MM-DD)"
-    const val BAD_DATE = "Use the form YYYY-MM-DD, not later than today."
-    const val OLD_DATE = "The day cannot be more than 365 days back."
-    const val REMOVE_FAILED = "The token was not removed."
-    fun removeQuestion(title: String) = "Remove the one-year token of $title?"
+    val TITLE: String get() = tr("One-year token")
+    val NONE: String get() = tr("No one-year token.")
+    val READING: String get() = tr("Reading…")
+    val UNREAD: String get() = tr("Tether could not read the token's end date.")
+    val EXPLAIN: String get() = tr("Tether uses it by itself when the normal sign-in has ended. While it is in use, Remote Control " +
+        "and claude.ai connectors do not work and limits are as of the last answer. Use a browser signed in to this account.")
+    val MAKE: String get() = tr("Make one")
+    val PASTE: String get() = tr("Paste one")
+    val REPLACE: String get() = tr("Replace")
+    val REMOVE: String get() = tr("Remove")
+    val CONFIRM_REMOVE: String get() = tr("Confirm remove")
+    val KEEP: String get() = tr("Keep it")
+    val CANCEL: String get() = tr("Cancel")
+    val CLOSE: String get() = tr("Close")
+    val SAVE: String get() = tr("Save")
+    val SUBMIT: String get() = tr("Submit")
+    val USE_ANYWAY: String get() = tr("Use it anyway")
+    val SETUP: String get() = tr("Token setup")
+    val STARTING: String get() = tr("Starting…")
+    val WAITING: String get() = tr("Waiting for the link…")
+    val PASTE_CODE: String get() = tr("Open the link, approve, then paste the code.")
+    val CHECKING: String get() = tr("Checking…")
+    val OTHER_ACCOUNT: String get() = tr("This token may belong to another account.")
+    val SAVED: String get() = tr("The one-year token is saved.")
+    val FAILED: String get() = tr("The token could not be set up.")
+    val GONE: String get() = tr("The token setup is no longer running. Start it again.")
+    val TOKEN: String get() = tr("Token")
+    val MADE_ON: String get() = tr("Day it was made (YYYY-MM-DD)")
+    val BAD_DATE: String get() = tr("Use the form YYYY-MM-DD, not later than today.")
+    val OLD_DATE: String get() = tr("The day cannot be more than 365 days back.")
+    val REMOVE_FAILED: String get() = tr("The token was not removed.")
+    fun removeQuestion(title: String) = tr("Remove the one-year token of {title}?", "title" to title)
 }
 
 /**

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.tether.app.client.GitHubWorkPrompt
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,10 +90,10 @@ import kotlinx.coroutines.withContext
  */
 
 internal const val ATTACH_SHEET_TAG = "attach-sheet"
-internal const val ATTACH_ROW_IMAGES = "Add image"
-internal const val ATTACH_ROW_PASTE = "Paste image"
-internal const val ATTACH_ROW_FILES = "Upload file"
-internal const val ATTACH_SHEET_TITLE = "Add attachment"
+internal val ATTACH_ROW_IMAGES: String get() = tr("Add image")
+internal val ATTACH_ROW_PASTE: String get() = tr("Paste image")
+internal val ATTACH_ROW_FILES: String get() = tr("Upload file")
+internal val ATTACH_SHEET_TITLE: String get() = tr("Add attachment")
 
 internal const val ATTACH_ROW_GITHUB_TAG = "attach-row-github"
 internal const val ATTACH_GITHUB_TAG = "attach-github"
@@ -353,16 +354,16 @@ class AttachmentStager(
 /** Why a Send with attachments sent nothing (null: it was sent, or there was nothing to send). */
 internal fun attachmentRefusalCopy(result: AttachmentSendResult): String? = when (result) {
     AttachmentSendResult.Sent, AttachmentSendResult.Empty -> null
-    AttachmentSendResult.NotConnected -> "The secure link is reconnecting — your attachments were not sent. Try again in a moment."
+    AttachmentSendResult.NotConnected -> tr("The secure link is reconnecting — your attachments were not sent. Try again in a moment.")
     // ta-coik.25: NotLive means only "drawn for another server" (RealTetherClient sendAttachments); the
     // web sends on any open link, a session still catching up included.
     AttachmentSendResult.NotLive -> OTHER_SERVER_NOT_SENT
-    AttachmentSendResult.Locked -> "This session can’t take messages from here — the attachments were not sent."
+    AttachmentSendResult.Locked -> tr("This session can’t take messages from here — the attachments were not sent.")
     // A3: only a photo that cannot ride a queue-add (no upload, or a delegation); a busy session otherwise queues them.
-    AttachmentSendResult.NotQueueable -> "Attachments that were not uploaded can’t be queued while the agent is working — nothing was sent. Send when this turn ends."
-    AttachmentSendResult.TooLarge -> "This message is too large to send in one piece (at most ${AttachmentCopy.size(com.tether.app.client.AttachmentFrame.MAX_SEND_FRAME_BYTES)} encoded). Remove an attachment and try again."
-    AttachmentSendResult.LinkBusy -> "Still sending your previous attachments — try again when that finishes."
-    AttachmentSendResult.NotOffered -> "That agent isn’t offered for this session any more — nothing was sent."
+    AttachmentSendResult.NotQueueable -> tr("Attachments that were not uploaded can’t be queued while the agent is working — nothing was sent. Send when this turn ends.")
+    AttachmentSendResult.TooLarge -> tr("This message is too large to send in one piece (at most {size} encoded). Remove an attachment and try again.", "size" to AttachmentCopy.size(com.tether.app.client.AttachmentFrame.MAX_SEND_FRAME_BYTES))
+    AttachmentSendResult.LinkBusy -> tr("Still sending your previous attachments — try again when that finishes.")
+    AttachmentSendResult.NotOffered -> tr("That agent isn’t offered for this session any more — nothing was sent.")
 }
 
 /**
@@ -413,7 +414,7 @@ fun StagedAttachmentChip(item: StagedAttachment, onRemove: () -> Unit) {
             classes = KeyClasses.IconButton,
             icon = TetherIcons.X,
             iconSize = 14.dp,
-            contentDescription = "Remove ${SafeText.line(item.attachment.name)}",
+            contentDescription = tr("Remove {name}", "name" to SafeText.line(item.attachment.name)),
         )
     }
 }

@@ -5,6 +5,7 @@ import com.tether.app.protocol.fold.isNullish
 import com.tether.app.protocol.fold.jsToString
 import com.tether.app.protocol.fold.strictEquals
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
@@ -29,7 +30,7 @@ object ModelBrowserView {
         "provider" to entry["provider"],
         "providerLabel" to coalesce(entry["label"], entry["provider"]),
         "modelId" to JsStr(""),
-        "modelLabel" to JsStr("Default"),
+        "modelLabel" to JsStr(tr("Default")),
         "description" to null,
         "isDefault" to JsBool.TRUE,
     )
@@ -133,6 +134,6 @@ object ModelBrowserView {
         }
         return rows.firstOrNull { it["isDefault"] == JsBool.TRUE }?.get("modelLabel")
             ?: rows.firstOrNull()?.get("modelLabel")
-            ?: JsStr("Default")
+            ?: JsStr(tr("Default"))
     }
 }

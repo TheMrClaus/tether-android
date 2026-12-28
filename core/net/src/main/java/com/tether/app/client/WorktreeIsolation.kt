@@ -1,6 +1,9 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.helpers.DraftForm
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsBool
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -32,19 +35,19 @@ object WorktreeModes {
     const val CHECKOUT_PR = "checkout-pr"
 
     /** WORKTREE_MODE_LABELS. */
-    val LABELS: Map<String, String> = linkedMapOf(
-        BRANCH_OFF to "New branch",
-        CHECKOUT_BRANCH to "Existing branch",
-        CHECKOUT_PR to "Pull request",
-    )
+    val LABELS: Map<String, String> by perLanguage { linkedMapOf(
+        BRANCH_OFF to tr("New branch"),
+        CHECKOUT_BRANCH to tr("Existing branch"),
+        CHECKOUT_PR to tr("Pull request"),
+    ) }
 
     /** The select's rows, in the web's order (Local first and the default). */
-    val OPTIONS: List<ControlOption> = listOf(
-        ControlOption(LOCAL, "Local", "Work directly in the folder above — changes land on its current branch right away."),
-        ControlOption(BRANCH_OFF, LABELS.getValue(BRANCH_OFF), "Cut a new branch in its own checkout. Starts from the remote's default branch unless you name another base."),
-        ControlOption(CHECKOUT_BRANCH, LABELS.getValue(CHECKOUT_BRANCH), "Open a branch that already exists in its own checkout, so this session continues that work."),
-        ControlOption(CHECKOUT_PR, LABELS.getValue(CHECKOUT_PR), "Fetch a pull request's head into its own checkout for review."),
-    )
+    val OPTIONS: List<ControlOption> by perLanguage { listOf(
+        ControlOption(LOCAL, tr("Local"), tr("Work directly in the folder above — changes land on its current branch right away.")),
+        ControlOption(BRANCH_OFF, LABELS.getValue(BRANCH_OFF), tr("Cut a new branch in its own checkout. Starts from the remote's default branch unless you name another base.")),
+        ControlOption(CHECKOUT_BRANCH, LABELS.getValue(CHECKOUT_BRANCH), tr("Open a branch that already exists in its own checkout, so this session continues that work.")),
+        ControlOption(CHECKOUT_PR, LABELS.getValue(CHECKOUT_PR), tr("Fetch a pull request's head into its own checkout for review.")),
+    ) }
 
     /** One of the three isolation modes (never "local", which is `useWorktree: false`). */
     fun isMode(value: String): Boolean = value in LABELS
@@ -176,31 +179,45 @@ object WorktreeDraft {
 
 /** draft-composer.tsx WorktreeDetails' words. */
 object WorktreeCopy {
-    const val ROW_LABEL = "Worktree options"
-    const val SELECT_NAME = "Workspace isolation"
-    const val BASE = "Base"
-    const val BRANCH = "Branch"
-    const val PR = "Pull request"
-    const val NEW_BRANCH = "New branch"
-    const val NAME = "Name"
+    val ROW_LABEL: String get() = tr("Worktree options")
+    val SELECT_NAME: String get() = tr("Workspace isolation")
+    val BASE: String get() = tr("Base")
+    val BRANCH: String get() = tr("Branch")
+    val PR: String get() = tr("Pull request")
+    val NEW_BRANCH: String get() = tr("New branch")
+    val NAME: String get() = tr("Name")
     const val BASE_PLACEHOLDER = "origin/main"
     const val BRANCH_PLACEHOLDER = "feature/existing"
     const val PR_PLACEHOLDER = "2186"
     const val NEW_BRANCH_PLACEHOLDER = "tether/<name>"
-    const val NAME_PLACEHOLDER = "auto"
+    val NAME_PLACEHOLDER: String get() = tr("auto")
 
     /** `{form.cwd || "That folder"} is not a Git repository, so it cannot host an isolated session.` */
-    fun notARepo(cwd: String): String = "${cwd.ifEmpty { "That folder" }} is not a Git repository, so it cannot host an isolated session."
+    fun notARepo(cwd: String): String = tr(
+        "{folder} is not a Git repository, so it cannot host an isolated session.",
+        "folder" to cwd.ifEmpty { tr("That folder") },
+    )
 
     /**
      * The setup / scripts note, or null when the web draws none (no committed config, or one with
-     * neither setup nor scripts). Verbatim, the web's sentence assembly included.
+     * neither setup nor scripts). The web's sentences, verbatim in English.
      */
     fun setupNote(source: WorktreeSourceInfo): String? {
         if (!source.configPresent || (!source.hasSetup && source.declaredScripts.isEmpty())) return null
         val n = source.declaredScripts.size
-        val lead = if (source.hasSetup) "Runs this project's setup before the first turn" else "This project declares"
-        val scripts = if (n > 0) "${if (source.hasSetup) "; " else " "}$n script${if (n == 1) "" else "s"} you can run in the session" else ""
-        return "$lead$scripts."
+        // Whole sentences, so each language orders its own words. n == 0 implies setup (the return above).
+        return when {
+            n == 0 -> tr("Runs this project's setup before the first turn.")
+            source.hasSetup -> trn(
+                n,
+                "Runs this project's setup before the first turn; {n} script you can run in the session.",
+                "Runs this project's setup before the first turn; {n} scripts you can run in the session.",
+            )
+            else -> trn(
+                n,
+                "This project declares {n} script you can run in the session.",
+                "This project declares {n} scripts you can run in the session.",
+            )
+        }
     }
 }

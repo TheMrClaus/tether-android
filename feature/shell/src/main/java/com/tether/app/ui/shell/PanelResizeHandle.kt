@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.LocalTetherTokens
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -194,14 +195,14 @@ fun PanelResizeHandle(
             }
             .semantics {
                 contentDescription = kind.label
-                stateDescription = "$now of ${bounds.min} to ${bounds.max}"
+                stateDescription = tr("{now} of {min} to {max}", "now" to now, "min" to bounds.min, "max" to bounds.max)
                 progressBarRangeInfo = ProgressBarRangeInfo(now.toFloat(), bounds.min.toFloat()..bounds.max.toFloat())
                 setProgress { target ->
                     val next = PanelWidthGeometry.clamp(kind, target.toDouble(), viewportWidth)
                     if (next != now) commit(next)
                     true
                 }
-                customActions = listOf(CustomAccessibilityAction("Reset to default width") { reset(); true })
+                customActions = listOf(CustomAccessibilityAction(tr("Reset to default width")) { reset(); true })
             }
             .testTag(if (kind == PanelKind.Rail) ShellTags.RailHandle else ShellTags.InspectorHandle),
     )

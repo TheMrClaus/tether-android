@@ -37,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.focusRing
 import com.tether.app.ui.theme.CssLineHeight
@@ -76,7 +77,7 @@ internal val CtxKeyHeight = 32.dp
 fun ContextGauge(
     metrics: TelemetryMetrics?,
     modifier: Modifier = Modifier,
-    label: String = "Telemetry",
+    label: String = tr("Telemetry"),
     showLabel: Boolean = false,
     /** The drawer's open state; null where the gauge is not a drawer handle (tooltip-only). */
     pressed: Boolean? = null,
@@ -143,14 +144,14 @@ fun ContextGauge(
     // The printed label of the two pill forms (dashboard.tsx:2422, workspace-header.tsx:77). The older form has no production caller.
     val printed = when {
         pill -> reading.percent?.let { "$it%" } ?: "—"
-        ctx -> "${reading.percent?.let { "$it%" } ?: "—"} ctx"
+        ctx -> tr("{percent} ctx", "percent" to (reading.percent?.let { "$it%" } ?: "—"))
         else -> null
     }
     // context-gauge.tsx:42-44: a label with words stays in the name, printed or not (the wordless step clips it only); a bare dash does not.
     val name = if (printed != null && printed.any { it.isLetterOrDigit() }) "$printed · ${reading.text}" else reading.text
     val semanticsMod = Modifier.semantics {
         contentDescription = if (stale == null) name else "$name, $stale"
-        if (pressed != null) stateDescription = if (pressed) "Pressed" else "Not pressed"
+        if (pressed != null) stateDescription = if (pressed) tr("Pressed") else tr("Not pressed")
     }
     val ringMod = if (ctx && open) {
         // `box-shadow: inset 0 0 0 1px var(--accent-border)`: the pressed mark that is not colour alone.

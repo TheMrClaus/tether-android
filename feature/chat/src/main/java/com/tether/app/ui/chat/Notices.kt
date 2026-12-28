@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.ApiRetryState
 import com.tether.app.protocol.model.TurnProjection
 import com.tether.app.protocol.model.Vocab
@@ -87,7 +88,8 @@ internal fun SessionErrorRow(text: String, ts: Double? = null, zone: java.time.Z
             .padding(horizontal = 8.dp, vertical = 4.dp)
             // T6.7 r2: said as what it is (the web's row has only the glyph; no caption is added).
             .clearAndSetSemantics {
-                contentDescription = "Session error: $text" + (if (stamp.isEmpty()) "" else " at $stamp")
+                contentDescription = if (stamp.isEmpty()) tr("Session error: {text}", "text" to text)
+                else tr("Session error: {text} at {stamp}", "text" to text, "stamp" to stamp)
                 testTag = SESSION_ERROR_TAG
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -105,7 +107,7 @@ internal const val SESSION_ERROR_TAG = "chat-session-error"
 /** "continued after background work" marker (delivery-state.ts:60, chat-view.tsx:4279) on continuation turns. */
 @Composable
 fun ContinuationMarker(modifier: Modifier = Modifier) {
-    MarkerRow(text = "continued after background work", modifier = modifier)
+    MarkerRow(text = tr("continued after background work"), modifier = modifier)
 }
 
 /** API retry marker: "retrying (attempt N of M)". */

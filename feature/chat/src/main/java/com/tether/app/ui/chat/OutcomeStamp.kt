@@ -1,5 +1,8 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
+import com.tether.app.protocol.i18n.I18n
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,13 +37,15 @@ internal fun messageStamp(
     val today = Instant.ofEpochMilli(nowMs).atZone(zone)
     if (date.toLocalDate() == today.toLocalDate()) return clock
     val skeleton = if (date.year == today.year) "MMMd" else "yMMMd"
-    return "${DateTimeFormatter.ofPattern(datePattern(locale, skeleton), locale).format(date)}, $clock"
+    val kind = if (date.year == today.year) DateKind.DayMonth else DateKind.DayMonthYear
+    val pattern = portugueseDatePattern(kind) ?: datePattern(locale, skeleton)
+    return "${DateTimeFormatter.ofPattern(pattern, I18n.locale(locale)).format(date)}, $clock"
 }
 
 /** The clock and locale a stamp reads; the screenshot harness pins both next to the zone. */
 internal class StampClock(val nowMs: () -> Long, val locale: () -> Locale)
 
-internal val LocalStampClock = staticCompositionLocalOf { StampClock({ System.currentTimeMillis() }, { Locale.getDefault() }) }
+internal val LocalStampClock = staticCompositionLocalOf { StampClock({ System.currentTimeMillis() }, { I18n.locale(Locale.getDefault()) }) }
 
 /** `.chat-outcome-time`: the muted 0.65rem stamp (tabular figures), none when [ts] has none. */
 @Composable

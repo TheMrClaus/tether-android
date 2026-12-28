@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.TetherExpandableBlock
 import com.tether.app.ui.components.expandPeek
@@ -939,7 +940,7 @@ private fun CopyKey(copied: Boolean, onClick: () -> Unit, modifier: Modifier = M
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(t.radiusSm)
-    val label = if (copied) "Copied" else "Copy code"
+    val label = if (copied) tr("Copied") else tr("Copy code")
     Box(
         modifier
             .alpha(0.85f)

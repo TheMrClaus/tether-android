@@ -1,0 +1,80 @@
+# core-reducer: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+" ($notDrawn not drawn)"	Office view is off
+" · +$leadsCounted idle >12 h not drawn"	Office view is off
+"$f is required"	Office view is off
+"${com.tether.app.protocol.fold.typeOf(v)} is not iterable"	JS error text mirrored from the web, not UI text
+"${jsToString(v)}.trim is not a function"	JS error text mirrored from the web, not UI text
+"${n("attention")} needs attention"	Office view is off
+"${n("waiting")} waiting on you"	Office view is off
+"${states.size} more room${if (states.size == 1) "" else "s"} · ${parts.joinToString(", ")}"	Office view is off
+"${waiting.size} waiting on you${if (waiting.isNotEmpty()) ": ${waiting.joinToString(", ") { it.title }}" else ""}"	Office view is off
+"+${count(n, "lead")} idle >12 h not drawn"	Office view is off
+"Cannot destructure property '$firstProperty' of 'object null' as it is null."	JS error text mirrored from the web, not UI text
+"Cannot destructure property 'sandboxPolicy' of '$shown' as it is ${jsToString(session)}."	JS error text mirrored from the web, not UI text
+"Cannot read properties of null (reading '$key')"	JS error text mirrored from the web, not UI text
+"Cannot read properties of null (reading 'configured')"	JS error text mirrored from the web, not UI text
+"EEE, MMM d, h:mm a"	date pattern
+"Invalid Date"	JS Date output mirrored from the web
+"MMM d"	date pattern
+"MMM d, yyyy, hh:mm a"	date pattern
+"Message from session "	prefix of server text, parsed
+"No sessions in any $harnessLabel account"	Office view is off
+"Nothing was listed to stop."	server error line, compared
+"Open the $harnessLabel office (${count(accounts, "account")})"	Office view is off
+"Open the workspace view (${count(workspaces, "workspace")})"	Office view is off
+"Pinned, no sessions: ${empty.joinToString(", ") { plates[it] ?: it }}"	Office view is off
+"Unparseable version comparison: ${stringify(a)} vs ${stringify(b)}"	JS error text mirrored from the web, not UI text
+"[object Object]"	JS string coercion mirrored from the web, not UI text
+"a room frame needs room.layout"	Office view is off
+"an idle or empty room needs opts.dim"	Office view is off
+"candidate.trim is not a function"	JS error text mirrored from the web, not UI text
+"clamp(${n(limits.minRem)}rem, ${n(stored)}px, min(${n(limits.maxRem)}rem, ${n(limits.maxVw)}vw))"	CSS value, not UI text
+"formatSpawnMarker: invalid parentSessionId"	JS error text mirrored from the web, not UI text
+"formatSpawnMarker: invalid spawnKey"	JS error text mirrored from the web, not UI text
+"fullViewMinScale must be 1 or 2"	Office view is off
+"hh:mm a"	date pattern
+"leadCueAtScale1 must be \"outline\" or \"none\""	Office view is off
+"missing frame $name"	Office view is off
+"missing sprite sheet $key"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"no sessions"	Office view is off
+"not running"	server reason code, compared
+"not running"	server reason code, compared
+"not running"	server reason code, compared
+"object null"	JS error text mirrored from the web, not UI text
+"office manifest entry is malformed: $name"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office manifest is malformed"	Office view is off
+"office policy is required"	Office view is off
+"office policy leadCueAtScale1 is required"	Office view is off
+"office recolour failed: $id"	Office view is off
+"office sheet not loaded: $src"	Office view is off
+"office sheet not loaded: $src"	Office view is off
+"office sidecar is malformed"	Office view is off
+"office sidecar is malformed"	Office view is off
+"office sidecar is malformed"	Office view is off
+"office sidecar key colours are malformed"	Office view is off
+"office-fit: invalid policy: $what"	Office view is off
+"office-fit: unknown view kind: $kind"	Office view is off
+"office-walk: a track needs a last segment"	Office view is off
+"office-walk: index out of range"	Office view is off
+"roomsPerFullView must be an integer >= 1"	Office view is off
+"sprite sheet has no row for $pose"	Office view is off
+"store.records is not iterable"	JS error text mirrored from the web, not UI text
+"the lead outline needs opts.leadRim"	Office view is off
+"the lead outline needs the sheet's alpha plane"	Office view is off
+"the policy record is required"	Office view is off
+"turn active"	server reason code, compared
+"turn active"	server reason code, compared
+"turn active"	server reason code, compared
+"unknown panel kind: ${jsToString(kind)}"	JS error text mirrored from the web, not UI text

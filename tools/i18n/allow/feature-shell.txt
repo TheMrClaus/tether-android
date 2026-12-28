@@ -1,0 +1,55 @@
+# feature-shell: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"EEE hh:mm a z"	date pattern
+"EEE, MMM d, h:mm a"	date pattern
+"Effort mix"	id of a usage bar list (tags and saved state), never drawn
+"Effort mix"	id of a usage bar list (tags and saved state), never drawn
+"M/d/yyyy, h:mm:ss a"	date pattern
+"MMM d"	date pattern
+"MMM d, yyyy, hh:mm:ss a"	date pattern
+"Most-used agents"	id of a usage bar list (tags and saved state), never drawn
+"Most-used agents"	id of a usage bar list (tags and saved state), never drawn
+"Most-used tools"	id of a usage bar list (tags and saved state), never drawn
+"Most-used tools"	id of a usage bar list (tags and saved state), never drawn
+"Sessions by harness"	id of a usage bar list (tags and saved state), never drawn
+"Tether"	product name
+"Tokens by harness"	id of a usage bar list (tags and saved state), never drawn
+"Tokens by harness"	id of a usage bar list (tags and saved state), never drawn
+"Tokens by model"	id of a usage bar list (tags and saved state), never drawn
+"Tokens by model"	id of a usage bar list (tags and saved state), never drawn
+"Tokens by provider"	id of a usage bar list (tags and saved state), never drawn
+"Tokens by provider"	id of a usage bar list (tags and saved state), never drawn
+"Top projects"	id of a usage bar list (tags and saved state), never drawn
+"Top projects"	id of a usage bar list (tags and saved state), never drawn
+"Turns by harness"	id of a usage bar list (tags and saved state), never drawn
+"h:mm:ss a"	date pattern
+"handled above"	internal error text, not shown
+"hh:mm a"	date pattern
+"hh:mm a"	date pattern
+"hh:mm a z"	date pattern
+"hh:mm:ss a"	date pattern
+"Unknown reason"	copied crash report, stays English for whoever fixes the app
+"Exited itself"	copied crash report, stays English for whoever fixes the app
+"Killed by signal"	copied crash report, stays English for whoever fixes the app
+"Low memory"	copied crash report, stays English for whoever fixes the app
+"Native crash"	copied crash report, stays English for whoever fixes the app
+"Not responding (ANR)"	copied crash report, stays English for whoever fixes the app
+"Startup failure"	copied crash report, stays English for whoever fixes the app
+"Permission changed"	copied crash report, stays English for whoever fixes the app
+"Excessive resource use"	copied crash report, stays English for whoever fixes the app
+"Stopped by user request"	copied crash report, stays English for whoever fixes the app
+"Stopped from task manager"	copied crash report, stays English for whoever fixes the app
+"A dependency died"	copied crash report, stays English for whoever fixes the app
+"Other system reason"	copied crash report, stays English for whoever fixes the app
+"Killed while frozen"	copied crash report, stays English for whoever fixes the app
+"Package state changed"	copied crash report, stays English for whoever fixes the app
+"App updated"	copied crash report, stays English for whoever fixes the app
+"Over memory limit"	copied crash report, stays English for whoever fixes the app
+"Killed for an anomaly"	copied crash report, stays English for whoever fixes the app
+"in foreground"	copied crash report, stays English for whoever fixes the app
+"in background"	copied crash report, stays English for whoever fixes the app
+"exit code ${exit.status}"	copied crash report, stays English for whoever fixes the app
+"Last crash"	copied crash report, stays English for whoever fixes the app
+"App version: ${version(crash)}"	copied crash report, stays English for whoever fixes the app
+"Retrace with the mapping file of version ${version(crash)}."	copied crash report, stays English for whoever fixes the app
+"Recent exits"	copied crash report, stays English for whoever fixes the app

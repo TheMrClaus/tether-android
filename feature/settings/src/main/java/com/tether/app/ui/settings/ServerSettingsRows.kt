@@ -71,6 +71,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonObject
 import com.tether.app.client.LabelText
 import com.tether.app.client.ServerSetting
@@ -253,7 +254,7 @@ sealed interface CommitOutcome {
     data class Refused(val message: String) : CommitOutcome
 
     companion object {
-        const val NOT_CONNECTED = "Not saved: not connected to the server. Try again."
+        val NOT_CONNECTED: String get() = tr("Not saved: not connected to the server. Try again.")
     }
 }
 
@@ -404,7 +405,7 @@ internal val NoCopyGuard: Modifier = Modifier
 /** The words of the guard. */
 internal object NoCopyGuardCopy {
     /** The name TalkBack gives a secret field's (inert) Copy and Cut actions. */
-    const val ACTION_LABEL = "Copying is off for this field"
+    val ACTION_LABEL: String get() = tr("Copying is off for this field")
 }
 
 /** The new text menu's items a secret field keeps: none of them reads the text. */
@@ -659,7 +660,7 @@ internal fun ServerRootsRow(row: AdvancedRows.RootsRow, view: ServerSettingsView
                                 classes = KeyClasses.IconButton,
                                 icon = TetherIcons.X,
                                 iconSize = 14.dp,
-                                contentDescription = "Remove ${LabelText.visibleValue(path)}",
+                                contentDescription = tr("Remove {visibleValue}", "visibleValue" to LabelText.visibleValue(path)),
                                 modifier = Modifier.testTag(ServerSettingsTags.remove(s, path)),
                             )
                         }
@@ -678,7 +679,7 @@ internal fun ServerRootsRow(row: AdvancedRows.RootsRow, view: ServerSettingsView
                         TetherKey(
                             onClick = add,
                             classes = KeyClasses.ButtonSecondary,
-                            label = "Add",
+                            label = tr("Add"),
                             contentDescription = row.addLabel,
                             modifier = Modifier.testTag(ServerSettingsTags.add(s)),
                         )
@@ -731,6 +732,16 @@ private fun AddPathField(value: String, onChange: (String) -> Unit, label: Strin
     )
 }
 
+/** The Claude CLI warning, one sentence template with its three emphasised words. */
+internal fun AnnotatedString.Builder.appendCliWarning(strong: SpanStyle) {
+    appendSlots(
+        tr("Which Claude CLI this app runs. {auto} uses the newest version you have installed on this host (so Tether tracks your own CLI); it falls back to the SDK-bundled CLI when none is installed. Pick a specific version or {bundled} only if you need to — a CLI that doesn't match the built-in SDK can make turns fail, or {approvals}. If anything misbehaves, switch back to Auto."),
+        "auto" to { withStyle(strong) { append(tr("Auto")) } },
+        "bundled" to { withStyle(strong) { append(tr("Bundled")) } },
+        "approvals" to { withStyle(strong) { append(tr("silently disable the approval prompts")) } },
+    )
+}
+
 /**
  * The Claude CLI section (settings-dialog.tsx:2426-2449): `.settings-warning` (Studio: the attention
  * wash, studio.css 612), then the env-forced row, or the version picker (disabled until the server's
@@ -745,13 +756,7 @@ internal fun ClaudeCliSection(binding: ServerSettingsBinding, narrow: Boolean) {
     SettingsSection(ClaudeCliCopy.TITLE, null, narrow, modifier = Modifier.testTag(ServerSettingsTags.section("cli")), last = true) {
         val warning = buildAnnotatedString {
             val strong = SpanStyle(fontWeight = FontWeight(630), color = t.ink)
-            append("Which Claude CLI this app runs. ")
-            withStyle(strong) { append("Auto") }
-            append(" uses the newest version you have installed on this host (so Tether tracks your own CLI); it falls back to the SDK-bundled CLI when none is installed. Pick a specific version or ")
-            withStyle(strong) { append("Bundled") }
-            append(" only if you need to — a CLI that doesn't match the built-in SDK can make turns fail, or ")
-            withStyle(strong) { append("silently disable the approval prompts") }
-            append(". If anything misbehaves, switch back to Auto.")
+            appendCliWarning(strong)
         }
         Row(
             Modifier

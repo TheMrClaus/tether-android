@@ -2,6 +2,7 @@ package com.tether.app.push
 
 import com.tether.app.client.Credential
 import com.tether.app.client.InMemorySettings
+import com.tether.app.protocol.i18n.I18n
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -72,6 +73,28 @@ class PushRegistrarTest {
         assertTrue(body.contains("\"pinnedSessions\":[\"p1\"]"))
         // The POST replaces the server row, so the opt-in is never left out.
         assertTrue(body.contains("\"syncHints\":false"))
+    }
+
+    @Test
+    fun postAndPatchCarryTheAppsLanguage() = runBlocking {
+        for (tag in listOf("en", "pt-BR")) {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"configured":true}"""))
+            server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ok":true}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+            I18n.use(tag) {
+                runBlocking {
+                    registrar().sync(PushScope.All, emptySet(), emptySet(), syncHints = false)
+                    registrar().update(PushScope.All, emptySet(), emptySet(), syncHints = false)
+                }
+            }
+            server.takeRequest() // config
+            for (method in listOf("POST", "PATCH")) {
+                val request = server.takeRequest()
+                assertEquals(method, request.method)
+                val body = request.body.readUtf8()
+                assertTrue(body, body.contains("\"locale\":\"$tag\""))
+            }
+        }
     }
 
     /** Counts calls whose exchange completed; an unclosed response never gets here. */
@@ -183,7 +206,7 @@ class PushRegistrarTest {
     fun updateReturnsErrorOn404() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"No FCM registration for this device."}"""))
         val result = registrar().update(PushScope.All, emptySet(), emptySet(), syncHints = false)
-        assertTrue(result is PushRegistrarResult.Error)
+        assertEquals(PushRegistrarResult.NotRegistered, result)
     }
 
     @Test

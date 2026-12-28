@@ -4,6 +4,8 @@ import com.tether.app.client.Credential
 import com.tether.app.client.LOGOUT_CALL_TIMEOUT_MS
 import com.tether.app.client.SettingsStore
 import com.tether.app.protocol.TetherJson
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.SerializationException
@@ -33,6 +35,11 @@ sealed interface PushRegistrarResult {
     /** The server reports FCM is not configured — the app shows "not configured". */
     data object ServerUnconfigured : PushRegistrarResult
     data class Error(val message: String) : PushRegistrarResult
+
+    /** PATCH found no row for this device (404): the caller POSTs the whole row instead. */
+    data object NotRegistered : PushRegistrarResult {
+        val message: String get() = tr("Not registered yet.")
+    }
 
     /**
      * This server now names a different Firebase project than the one the
@@ -117,15 +124,15 @@ open class PushRegistrar(
         withContext(Dispatchers.IO) {
             // One consistent (URL, credential) snapshot: never URL A + token B.
             val session = settings.session()
-            val base = session.baseUrl?.toHttpUrlOrNull() ?: return@withContext PushRegistrarResult.Error("No server configured.")
-            val credential = session.credential ?: return@withContext PushRegistrarResult.Error("Not signed in.")
+            val base = session.baseUrl?.toHttpUrlOrNull() ?: return@withContext PushRegistrarResult.Error(tr("No server configured."))
+            val credential = session.credential ?: return@withContext PushRegistrarResult.Error(tr("Not signed in."))
             // A cookie (password) login has no deviceId; FCM registration is a
             // per-device concept. Treat as unconfigured from the app's POV.
             if (credential !is Credential.DeviceToken) {
-                return@withContext PushRegistrarResult.Error("FCM registration requires a paired device.")
+                return@withContext PushRegistrarResult.Error(tr("FCM registration requires a paired device."))
             }
 
-            val config = fetchConfig(base, credential) ?: return@withContext PushRegistrarResult.Error("Push config unreachable.")
+            val config = fetchConfig(base, credential) ?: return@withContext PushRegistrarResult.Error(tr("Push config unreachable."))
             if (!config.configured) return@withContext PushRegistrarResult.ServerUnconfigured
             // FirebaseApp must be up before a token exists. Its options come from
             // this server (fcm-config `client`), bound to its origin; see
@@ -133,17 +140,18 @@ open class PushRegistrar(
             when (firebase.ensure(config.client, originOf(base))) {
                 FirebaseSetup.Ready -> Unit
                 FirebaseSetup.Unavailable ->
-                    return@withContext PushRegistrarResult.Error("Firebase client config unavailable.")
+                    return@withContext PushRegistrarResult.Error(tr("Firebase client config unavailable."))
                 FirebaseSetup.ProjectChanged -> return@withContext PushRegistrarResult.ProjectChanged
             }
 
-            val fcmToken = tokenProvider.token() ?: return@withContext PushRegistrarResult.Error("FCM token unavailable.")
+            val fcmToken = tokenProvider.token() ?: return@withContext PushRegistrarResult.Error(tr("FCM token unavailable."))
             val body = buildJsonObject {
                 put("fcmToken", fcmToken)
                 put("scope", scope.wire)
                 put("attachedSessions", toJsonArray(attached))
                 put("pinnedSessions", toJsonArray(pinned))
                 put("syncHints", syncHints)
+                put("locale", I18n.current)
             }.toString()
             val response = send(
                 base = base,
@@ -151,13 +159,13 @@ open class PushRegistrar(
                 method = "POST",
                 path = "/api/push/fcm-register",
                 body = body,
-            ) ?: return@withContext PushRegistrarResult.Error("Push register request failed.")
+            ) ?: return@withContext PushRegistrarResult.Error(tr("Push register request failed."))
             // Closed on every path, so the connection goes back to the pool.
             response.use {
                 when (it.code) {
                     200, 201 -> PushRegistrarResult.Success
                     503 -> PushRegistrarResult.ServerUnconfigured
-                    else -> PushRegistrarResult.Error("Push register returned HTTP ${it.code}.")
+                    else -> PushRegistrarResult.Error(tr("Push register returned HTTP {code}.", "code" to it.code))
                 }
             }
         }
@@ -177,16 +185,17 @@ open class PushRegistrar(
         withContext(Dispatchers.IO) {
             // One consistent (URL, credential) snapshot: never URL A + token B.
             val session = settings.session()
-            val base = session.baseUrl?.toHttpUrlOrNull() ?: return@withContext PushRegistrarResult.Error("No server configured.")
-            val credential = session.credential ?: return@withContext PushRegistrarResult.Error("Not signed in.")
+            val base = session.baseUrl?.toHttpUrlOrNull() ?: return@withContext PushRegistrarResult.Error(tr("No server configured."))
+            val credential = session.credential ?: return@withContext PushRegistrarResult.Error(tr("Not signed in."))
             if (credential !is Credential.DeviceToken) {
-                return@withContext PushRegistrarResult.Error("FCM registration requires a paired device.")
+                return@withContext PushRegistrarResult.Error(tr("FCM registration requires a paired device."))
             }
             val body = buildJsonObject {
                 put("scope", scope.wire)
                 put("attachedSessions", toJsonArray(attached))
                 put("pinnedSessions", toJsonArray(pinned))
                 put("syncHints", syncHints)
+                put("locale", I18n.current)
             }.toString()
             val response = send(
                 base = base,
@@ -194,13 +203,13 @@ open class PushRegistrar(
                 method = "PATCH",
                 path = "/api/push/fcm-register",
                 body = body,
-            ) ?: return@withContext PushRegistrarResult.Error("Push update request failed.")
+            ) ?: return@withContext PushRegistrarResult.Error(tr("Push update request failed."))
             response.use {
                 when (it.code) {
                     200, 201 -> PushRegistrarResult.Success
-                    404 -> PushRegistrarResult.Error("Not registered yet.")
+                    404 -> PushRegistrarResult.NotRegistered
                     503 -> PushRegistrarResult.ServerUnconfigured
-                    else -> PushRegistrarResult.Error("Push update returned HTTP ${it.code}.")
+                    else -> PushRegistrarResult.Error(tr("Push update returned HTTP {code}.", "code" to it.code))
                 }
             }
         }
@@ -233,11 +242,11 @@ open class PushRegistrar(
             path = "/api/push/fcm-register",
             body = "",
             client = unregisterHttp,
-        ) ?: return PushRegistrarResult.Error("Push unregister request failed.")
+        ) ?: return PushRegistrarResult.Error(tr("Push unregister request failed."))
         return response.use {
             when (it.code) {
                 200 -> PushRegistrarResult.Success
-                else -> PushRegistrarResult.Error("Push unregister returned HTTP ${it.code}.")
+                else -> PushRegistrarResult.Error(tr("Push unregister returned HTTP {code}.", "code" to it.code))
             }
         }
     }

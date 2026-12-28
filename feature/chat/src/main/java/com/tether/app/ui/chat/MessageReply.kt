@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.TetherIcons
@@ -37,13 +38,13 @@ class ComposerReply(val excerpt: String, val onClear: () -> Unit)
 
 internal const val COMPOSER_REPLY_TAG = "composer-reply"
 internal const val COMPOSER_REPLY_REMOVE_TAG = "composer-reply-remove"
-internal const val COMPOSER_REPLY_REMOVE_DESCRIPTION = "Remove reply"
-internal const val COMPOSER_SELECTION_REMOVE_DESCRIPTION = "Remove selection"
+internal val COMPOSER_REPLY_REMOVE_DESCRIPTION: String get() = tr("Remove reply")
+internal val COMPOSER_SELECTION_REMOVE_DESCRIPTION: String get() = tr("Remove selection")
 internal const val COMPOSER_REPLY_JUMP_TAG = "composer-reply-jump"
 internal const val COMPOSER_CONTEXT_ICON_SELECTION_TAG = "context-icon-selection"
 internal const val COMPOSER_CONTEXT_ICON_REPLY_TAG = "context-icon-reply"
-internal const val SHOW_THE_MESSAGE = "Show the message"
-internal const val ASKING_ABOUT = "Asking about"
+internal val SHOW_THE_MESSAGE: String get() = tr("Show the message")
+internal val ASKING_ABOUT: String get() = tr("Asking about")
 
 /**
  * globals.css f9ac19b4 .composer-context (pointer: coarse): the well's first row, one 40dp chip on the raised surface, the Reply

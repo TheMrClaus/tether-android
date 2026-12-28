@@ -449,6 +449,7 @@ class SideChatBehaviourTest {
         )
         val lineage = forkLineageOf(kept, sideTranscript(true).projection, listOf(source), ZoneOffset.UTC)
         assertEquals("Side chat of ", lineage?.origin?.lead)
+        assertEquals("", lineage?.origin?.tail)
         assertEquals("Forked from ", forkLineageOf(kept.copy(sideChat = null), sideTranscript(true).projection, listOf(source), ZoneOffset.UTC)?.origin?.lead)
     }
 }

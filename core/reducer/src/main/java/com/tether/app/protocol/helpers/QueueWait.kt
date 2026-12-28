@@ -1,5 +1,7 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.QueuedMessage
 import com.tether.app.protocol.tree.JsStr
 
@@ -18,9 +20,8 @@ object QueueWait {
         }
     }
 
-    // lib/queue-wait.mjs:13
-    private fun plural(count: Int, singular: String, pluralForm: String): String =
-        "$count ${if (count == 1) singular else pluralForm}"
+    private fun both(items: List<String>): String =
+        if (items.size <= 1) items.joinToString("") else tr("{head} and {last}", "head" to items.dropLast(1).joinToString(", "), "last" to items.last())
 
     // lib/queue-wait.mjs:17
     private fun count(value: Int): Int = if (value > 0) value else 0
@@ -183,16 +184,15 @@ object QueueWait {
     fun stopItems(stoppable: BackgroundStoppable?): String {
         val items = ArrayList<String>(3)
         if (stoppable != null) {
-            if (count(stoppable.tasks) > 0) items.add(plural(count(stoppable.tasks), "background task", "background tasks"))
-            if (count(stoppable.terminals) > 0) items.add(plural(count(stoppable.terminals), "background terminal", "background terminals"))
-            if (count(stoppable.spawned) > 0) items.add(plural(count(stoppable.spawned), "spawned agent", "spawned agents"))
+            if (count(stoppable.tasks) > 0) items.add(trn(count(stoppable.tasks), "{n} background task", "{n} background tasks"))
+            if (count(stoppable.terminals) > 0) items.add(trn(count(stoppable.terminals), "{n} background terminal", "{n} background terminals"))
+            if (count(stoppable.spawned) > 0) items.add(trn(count(stoppable.spawned), "{n} spawned agent", "{n} spawned agents"))
         }
-        if (items.size <= 1) return items.joinToString("")
-        return items.dropLast(1).joinToString(", ") + " and " + items.last()
+        return both(items)
     }
 
     /** The box label: `Also stop {items}`, no full stop. */
-    fun alsoStopLabel(stoppable: BackgroundStoppable?): String = "Also stop ${stopItems(stoppable)}"
+    fun alsoStopLabel(stoppable: BackgroundStoppable?): String = tr("Also stop {items}", "items" to stopItems(stoppable))
 
     /**
      * The ONE cost sentence of Stop and of Interrupt and send (spec §4.1 + §4.1f B.3), word for word lib/queue-wait.ts `interruptCostCopy`.
@@ -209,27 +209,28 @@ object QueueWait {
         val spared = backgroundVisible && backgroundSpared
         val tools = count(work.openTools)
         val bg = count(work.outstandingBackground)
-        val toolText = plural(tools, "running tool call", "running tool calls")
-        val bgText = plural(bg, "background task", "background tasks")
+        val toolText = trn(tools, "{n} running tool call", "{n} running tool calls")
+        val bgText = trn(bg, "{n} background task", "{n} background tasks")
         val covered = count(alsoStop?.tasks ?: 0) > 0
         val alsoItems = stopItems(alsoStop)
         val certain = ArrayList<String>(2).apply {
-            add("the current response")
+            add(tr("the current response"))
             if (foregroundCertain && tools > 0) add(toolText)
         }
         val maybe = ArrayList<String>(2).apply {
             if (!foregroundCertain && tools > 0) add(toolText)
             if (backgroundVisible && !spared && !covered && bg > 0) add(bgText)
         }
-        return "Stops " + certain.joinToString(" and ") +
-            (if (maybe.isNotEmpty()) ", and may stop " + maybe.joinToString(" and ") else "") + "." +
-            (if (alsoItems.isNotEmpty()) " It also stops $alsoItems." else "") +
-            (if (covered) (if (count(alsoStop?.tasks ?: 0) == 1) " Claude is told the task stopped and may reply right away." else " Claude is told the tasks stopped and may reply right away.") else "") +
-            (if (spared && !covered && bg > 0) (if (bg == 1) " 1 background task keeps running." else " $bg background tasks keep running.") else "") +
+        val stops = if (maybe.isEmpty()) tr("Stops {certain}.", "certain" to both(certain))
+        else tr("Stops {certain}, and may stop {maybe}.", "certain" to both(certain), "maybe" to both(maybe))
+        return stops +
+            (if (alsoItems.isNotEmpty()) tr(" It also stops {alsoItems}.", "alsoItems" to alsoItems) else "") +
+            (if (covered) trn(count(alsoStop?.tasks ?: 0), " Claude is told the task stopped and may reply right away.", " Claude is told the tasks stopped and may reply right away.") else "") +
+            (if (spared && !covered && bg > 0) trn(bg, " {n} background task keeps running.", " {n} background tasks keep running.") else "") +
             (if (backgroundVisible) "" else if (backgroundTail == BackgroundTail.KeepsRunning) {
-                if (alsoItems.isNotEmpty()) " Other background work the agent started keeps running." else " Background work the agent started keeps running."
+                if (alsoItems.isNotEmpty()) tr(" Other background work the agent started keeps running.") else tr(" Background work the agent started keeps running.")
             } else {
-                if (alsoItems.isNotEmpty()) " It may also stop other background work the agent started." else " It may also stop background work the agent started."
+                if (alsoItems.isNotEmpty()) tr(" It may also stop other background work the agent started.") else tr(" It may also stop background work the agent started.")
             })
     }
 
@@ -239,12 +240,10 @@ object QueueWait {
      */
     fun steeredStopCopy(provider: String?, steered: Int): String {
         if (steered < 1) return ""
-        val one = steered == 1
-        val subject = if (one) "The message you sent into this turn" else "The $steered messages you sent into this turn"
         return when (provider) {
-            "claude" -> "$subject may still run after Stop."
-            "opencode" -> "$subject may wait and go with your next message."
-            "codex", "pi" -> "$subject may go back to the queue, after any newer messages."
+            "claude" -> trn(steered, "The message you sent into this turn may still run after Stop.", "The {n} messages you sent into this turn may still run after Stop.")
+            "opencode" -> trn(steered, "The message you sent into this turn may wait and go with your next message.", "The {n} messages you sent into this turn may wait and go with your next message.")
+            "codex", "pi" -> trn(steered, "The message you sent into this turn may go back to the queue, after any newer messages.", "The {n} messages you sent into this turn may go back to the queue, after any newer messages.")
             else -> ""
         }
     }
@@ -254,13 +253,13 @@ object QueueWait {
 
     // ---- spec §1 V4/V5, §3.2 --------------------------------------------------------------------------
 
-    const val QUEUED_TURN_END_COPY = "Queued on the server \u00B7 sends when this turn ends"
-    const val QUEUED_STEER_COPY = "Queued on the server \u00B7 goes into this turn at the agent\u2019s next step"
-    const val QUEUED_HOLD_COPY = "Queued on the server \u00B7 waits for Steer or the end of this turn"
-    const val QUEUED_NOT_STEERED_COPY = "Queued on the server \u00B7 the agent could not take it into this turn; it sends when this turn ends"
-    const val NOT_STEERED_LABEL = "Not steered"
-    const val NOT_STEERED_META = "Not steered \u00B7 sends when this turn ends"
-    const val HOLD_META = "Waits for Steer or the turn end"
+    val QUEUED_TURN_END_COPY: String get() = tr("Queued on the server \u00B7 sends when this turn ends")
+    val QUEUED_STEER_COPY: String get() = tr("Queued on the server \u00B7 goes into this turn at the agent\u2019s next step")
+    val QUEUED_HOLD_COPY: String get() = tr("Queued on the server \u00B7 waits for Steer or the end of this turn")
+    val QUEUED_NOT_STEERED_COPY: String get() = tr("Queued on the server \u00B7 the agent could not take it into this turn; it sends when this turn ends")
+    val NOT_STEERED_LABEL: String get() = tr("Not steered")
+    val NOT_STEERED_META: String get() = tr("Not steered \u00B7 sends when this turn ends")
+    val HOLD_META: String get() = tr("Waits for Steer or the turn end")
 
     /**
      * THE one V5 predicate (label and glyph both read it): the engine can steer, the row has no attachments (never steered in the
@@ -284,19 +283,19 @@ object QueueWait {
 
     /** The reason lead of a held row: `open_failed` or absent, `steer_uncertain`, `attachment_missing`; any other value reads "Not sent.". */
     fun heldReasonLead(reason: String?): String = when (reason) {
-        null, "open_failed" -> "Not sent: the session failed to open."
-        "steer_uncertain" -> "May not have reached the agent; it was not sent again."
-        "attachment_missing" -> "Not sent: an attachment was missing when it was time to send."
-        else -> "Not sent."
+        null, "open_failed" -> tr("Not sent: the session failed to open.")
+        "steer_uncertain" -> tr("May not have reached the agent; it was not sent again.")
+        "attachment_missing" -> tr("Not sent: an attachment was missing when it was time to send.")
+        else -> tr("Not sent.")
     }
 
     /** The row's hint: names only what works, by row kind and reason. */
     fun heldHint(reason: String?, peer: Boolean, handoverRequest: Boolean): String = when {
-        handoverRequest -> "Stop handover in the Session links menu (\u22EF) cancels it."
-        peer -> "This message from another session cannot be edited; remove it."
-        reason == "steer_uncertain" -> "Edit to resend it, or remove it."
-        reason == "attachment_missing" -> "Edit to send the text without it, or remove this message."
-        else -> "Edit to send it again, or remove it."
+        handoverRequest -> tr("Stop handover in the Session links menu (\u22EF) cancels it.")
+        peer -> tr("This message from another session cannot be edited; remove it.")
+        reason == "steer_uncertain" -> tr("Edit to resend it, or remove it.")
+        reason == "attachment_missing" -> tr("Edit to send the text without it, or remove this message.")
+        else -> tr("Edit to send it again, or remove it.")
     }
 
     /** Label = reason lead + " " + hint (exact). [message] must be [QueuedMessage.held]. */
@@ -337,8 +336,7 @@ object QueueWait {
 
     private fun attachmentWords(count: Int, images: Int): String {
         if (count <= 0) return ""
-        val noun = if (images == count) "image" else "file"
-        return "$count $noun${if (count == 1) "" else "s"}"
+        return if (images == count) trn(count, "{n} image", "{n} images") else trn(count, "{n} file", "{n} files")
     }
 
     private fun oneLine(text: String): String = text.replace(Regex("\\s+"), " ").trim().take(QUEUE_PREVIEW_CAP)
@@ -351,7 +349,7 @@ object QueueWait {
             val at = text.indexOf(marker, PEER_HEAD.length)
             if (at >= 0) return text.substring(PEER_HEAD.length, at) to text.substring(at + marker.length)
         }
-        return (fromSessionName?.takeIf { it.isNotEmpty() } ?: "another session") to text
+        return (fromSessionName?.takeIf { it.isNotEmpty() } ?: tr("another session")) to text
     }
 
     /**
@@ -380,39 +378,39 @@ object QueueWait {
         if (message.isHandoverRequest) {
             return QueueRowSummary(
                 if (heldLike) QueueRowGlyph.AlertTriangle else QueueRowGlyph.ArrowRightLeft,
-                if (heldLike) "Not sent" else "Handover",
+                if (heldLike) tr("Not sent") else tr("Handover"),
                 if (heldLike) QueueLeadTone.Danger else QueueLeadTone.Muted,
-                previewOf(message.text), "", "Tether\u2019s handover instruction", "Handover instruction",
-                if (heldLike) "Not sent" else "Runs when this turn ends",
+                previewOf(message.text), "", tr("Tether\u2019s handover instruction"), tr("Handover instruction"),
+                if (heldLike) tr("Not sent") else tr("Runs when this turn ends"),
             )
         }
         if (message.isPeer) {
             val (name, body) = peerSplit(message.text, message.fromSessionId, message.fromSessionName)
-            val kindName = "Message from session $name, another agent, not you"
+            val kindName = tr("Message from session {name}, another agent, not you", "name" to name)
             return if (heldLike) {
-                QueueRowSummary(QueueRowGlyph.AlertTriangle, "Not sent", QueueLeadTone.Danger, previewOf(message.text), "", kindName, "From $name", "Not sent")
+                QueueRowSummary(QueueRowGlyph.AlertTriangle, tr("Not sent"), QueueLeadTone.Danger, previewOf(message.text), "", kindName, tr("From {name}", "name" to name), tr("Not sent"))
             } else {
-                QueueRowSummary(QueueRowGlyph.Clock, "From $name", QueueLeadTone.Ink, previewOf(body), "", kindName, "From $name", "Another session, not you")
+                QueueRowSummary(QueueRowGlyph.Clock, tr("From {name}", "name" to name), QueueLeadTone.Ink, previewOf(body), "", kindName, tr("From {name}", "name" to name), tr("Another session, not you"))
             }
         }
         check(operator)
         if (heldLike) {
             val uncertain = message.held && message.heldReasonValue == "steer_uncertain"
             return QueueRowSummary(
-                QueueRowGlyph.AlertTriangle, if (uncertain) "Unconfirmed" else "Not sent", QueueLeadTone.Danger, previewOf(message.text), files,
-                withFiles(if (uncertain) "Your queued message, unconfirmed" else "Your message, not sent"),
-                "Queued message", if (uncertain) "Maybe not delivered" else "Not sent",
+                QueueRowGlyph.AlertTriangle, if (uncertain) tr("Unconfirmed") else tr("Not sent"), QueueLeadTone.Danger, previewOf(message.text), files,
+                withFiles(if (uncertain) tr("Your queued message, unconfirmed") else tr("Your message, not sent")),
+                tr("Queued message"), if (uncertain) tr("Maybe not delivered") else tr("Not sent"),
             )
         }
         if (movesToNewSession) {
-            return QueueRowSummary(QueueRowGlyph.Clock, "To new session", QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message"), "Queued message", "Goes to the new session")
+            return QueueRowSummary(QueueRowGlyph.Clock, tr("To new session"), QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message")), tr("Queued message"), tr("Goes to the new session"))
         }
         if (steerRefused) {
-            return QueueRowSummary(QueueRowGlyph.Clock, NOT_STEERED_LABEL, QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message, not steered"), "Queued message", NOT_STEERED_META)
+            return QueueRowSummary(QueueRowGlyph.Clock, NOT_STEERED_LABEL, QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message, not steered")), tr("Queued message"), NOT_STEERED_META)
         }
         if (steer) {
-            return QueueRowSummary(QueueRowGlyph.CornerDownRight, "Into this turn", QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message"), "Queued message", "Goes into this turn")
+            return QueueRowSummary(QueueRowGlyph.CornerDownRight, tr("Into this turn"), QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message")), tr("Queued message"), tr("Goes into this turn"))
         }
-        return QueueRowSummary(QueueRowGlyph.Clock, "", QueueLeadTone.Muted, previewOf(message.text), files, withFiles("Your queued message"), "Queued message", if (holdByMode) HOLD_META else "Sends when this turn ends")
+        return QueueRowSummary(QueueRowGlyph.Clock, "", QueueLeadTone.Muted, previewOf(message.text), files, withFiles(tr("Your queued message")), tr("Queued message"), if (holdByMode) HOLD_META else tr("Sends when this turn ends"))
     }
 }

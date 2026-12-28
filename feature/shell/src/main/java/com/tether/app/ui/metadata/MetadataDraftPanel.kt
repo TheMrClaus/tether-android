@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.PendingMetadataDraft
 import com.tether.app.client.TetherClient
 import com.tether.app.protocol.MetadataDraft
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
@@ -81,18 +82,18 @@ object MetadataDraftTags {
 
 /** The words of metadata-draft-panel.tsx, verbatim. */
 object MetadataDraftCopy {
-    const val COMMIT_TITLE = "Draft commit message"
-    const val PULL_REQUEST_TITLE = "Draft pull request"
-    const val FAILED_TITLE = "Draft failed"
-    const val DISMISS = "Dismiss"
-    const val FALLBACK_ERROR = "The draft could not be generated."
-    const val COPY_MESSAGE = "Copy message"
-    const val COPY_MESSAGE_FAILED = "Copy failed — try again"
-    const val COPY = "Copy"
-    const val COPY_FAILED = "Failed"
-    const val COPIED = "Copied"
-    const val TITLE = "Title"
-    const val BODY = "Body"
+    val COMMIT_TITLE: String get() = tr("Draft commit message")
+    val PULL_REQUEST_TITLE: String get() = tr("Draft pull request")
+    val FAILED_TITLE: String get() = tr("Draft failed")
+    val DISMISS: String get() = tr("Dismiss")
+    val FALLBACK_ERROR: String get() = tr("The draft could not be generated.")
+    val COPY_MESSAGE: String get() = tr("Copy message")
+    val COPY_MESSAGE_FAILED: String get() = tr("Copy failed — try again")
+    val COPY: String get() = tr("Copy")
+    val COPY_FAILED: String get() = tr("Failed")
+    val COPIED: String get() = tr("Copied")
+    val TITLE: String get() = tr("Title")
+    val BODY: String get() = tr("Body")
 
     /** :60-62. */
     fun title(draft: MetadataDraft): String = when (draft) {
@@ -190,7 +191,7 @@ private fun ColumnScope.MetadataDraftBody(pending: PendingMetadataDraft, copy: C
                             text = draft.text,
                             idle = MetadataDraftCopy.COPY_MESSAGE,
                             failed = MetadataDraftCopy.COPY_MESSAGE_FAILED,
-                            label = "commit message",
+                            label = tr("commit message"),
                             copy = copy,
                             tag = MetadataDraftTags.CopyMessage,
                         )
@@ -198,8 +199,8 @@ private fun ColumnScope.MetadataDraftBody(pending: PendingMetadataDraft, copy: C
                 }
                 is MetadataDraft.PullRequest -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(t.css.spaceLg)) {
                     // :97-131: Title and Body, each with its own Copy.
-                    Field(MetadataDraftCopy.TITLE, "${pending.requestId}::title", draft.title, "pull request title", copy, MetadataDraftTags.CopyTitle, MetadataDraftTags.PrTitle)
-                    Field(MetadataDraftCopy.BODY, "${pending.requestId}::body", draft.body, "pull request body", copy, MetadataDraftTags.CopyBody, MetadataDraftTags.PrBody)
+                    Field(MetadataDraftCopy.TITLE, "${pending.requestId}::title", draft.title, tr("pull request title"), copy, MetadataDraftTags.CopyTitle, MetadataDraftTags.PrTitle)
+                    Field(MetadataDraftCopy.BODY, "${pending.requestId}::body", draft.body, tr("pull request body"), copy, MetadataDraftTags.CopyBody, MetadataDraftTags.PrBody)
                 }
             }
         }

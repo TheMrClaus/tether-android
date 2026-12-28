@@ -1,0 +1,29 @@
+# feature-files: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"Your edits are still here"	compared with the server error text
+"abstract as async await break case catch class const continue debugger declare default delete do else enum export extends "	syntax highlighter keyword set, not prose
+"and as assert async await break class continue def del elif else except finally for from global if import in is lambda "	syntax highlighter keyword set, not prose
+"console Array Promise Object Map Set Date Error JSON Math Number String Boolean RegExp Symbol WeakMap WeakSet Buffer "	syntax highlighter keyword set, not prose
+"could not create a capture file"	exception text, not shown
+"could not create a share directory"	exception text, not shown
+"file browser job failed: ${error.javaClass.name}"	log line
+"finally for from function get if implements import in instanceof interface is keyof let namespace new of override private protected "	syntax highlighter keyword set, not prose
+"if then else elif fi for while until do done case esac in function select time export local return exit set unset source alias echo cd"	syntax highlighter keyword set, not prose
+"negative position"	exception text, not shown
+"nonlocal not or pass raise return try while with yield self print"	syntax highlighter keyword set, not prose
+"public readonly return satisfies set static super switch this throw try type typeof var void while with yield"	syntax highlighter keyword set, not prose
+"search cancelled"	exception text, not shown
+"search cancelled"	exception text, not shown
+"search cancelled"	exception text, not shown
+"search cancelled"	exception text, not shown
+"string number boolean any unknown never object bigint"	syntax highlighter keyword set, not prose
+"the file changed"	exception text, not shown
+"the picked document could not be opened"	exception text, not shown
+"the picked document could not be opened"	exception text, not shown
+"the provider gave no stream"	exception text, not shown
+"the server changed"	exception text, not shown
+"the video could not be read"	exception text, not shown
+"the video was closed"	exception text, not shown
+"the video was closed"	exception text, not shown
+"tnum, liga 0, calt 0"	CSS font features
+"unsafe local name"	exception text, not shown

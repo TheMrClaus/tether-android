@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
@@ -49,20 +51,20 @@ object ShareTargetTags {
 }
 
 object ShareTargetCopy {
-    const val TITLE = "Share to Tether"
-    const val NEW_SESSION = "New session"
-    const val NEW_SESSION_DETAIL = "Start a session with this"
-    const val SESSIONS = "Or add to a session"
-    const val NO_SESSIONS = "No sessions are running."
-    const val CANCEL = "Cancel"
+    val TITLE: String get() = tr("Share to Tether")
+    val NEW_SESSION: String get() = tr("New session")
+    val NEW_SESSION_DETAIL: String get() = tr("Start a session with this")
+    val SESSIONS: String get() = tr("Or add to a session")
+    val NO_SESSIONS: String get() = tr("No sessions are running.")
+    val CANCEL: String get() = tr("Cancel")
 
     /** What came in: "Text", "1 file", "Text and 3 files". */
     fun summary(hasText: Boolean, files: Int): String {
-        val f = if (files == 1) "1 file" else "$files files"
+        val f = trn(files, "{n} file", "{n} files")
         return when {
-            hasText && files > 0 -> "Text and $f"
+            hasText && files > 0 -> tr("Text and {f}", "f" to f)
             files > 0 -> f
-            else -> "Text"
+            else -> tr("Text")
         }
     }
 }

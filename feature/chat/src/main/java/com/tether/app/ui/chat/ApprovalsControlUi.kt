@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.tether.app.client.ApprovalsControl
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 
 /**
@@ -17,7 +18,7 @@ import com.tether.app.ui.icons.TetherIcons
  */
 object ApprovalsControlTags {
     const val Pill = "draft-approvals"
-    const val HubLabel = "Approvals"
+    val HubLabel: String get() = tr("Approvals")
 }
 
 /** The leading glyph of the chosen row: ShieldCheck Ask, Shield Auto, Zap YOLO (approvals-select.tsx ApprovalIcon). */
@@ -37,7 +38,7 @@ fun ApprovalsPill(
 ) {
     ControlSelect(
         control = control.select,
-        name = "Approvals",
+        name = tr("Approvals"),
         enabled = enabled,
         lockCopy = null,
         onSelect = onSelect,
@@ -50,7 +51,7 @@ fun ApprovalsPill(
 /** The settings hub's row: the shield glyph, "Approvals" and the chosen word; [onOpen] opens the options view. */
 @Composable
 fun ApprovalsHubRow(control: ApprovalsControl, onOpen: () -> Unit) {
-    HubRow(approvalsIcon(control.value), ApprovalsControlTags.HubLabel, control.word, danger = control.danger, onClick = onOpen)
+    HubRow(approvalsIcon(control.value), SheetRowIds.Approvals, ApprovalsControlTags.HubLabel, control.word, danger = control.danger, onClick = onOpen)
 }
 
 /** The options view's rows: a pick other than the current one goes to [onSelect]; [onDone] runs after any tap. */

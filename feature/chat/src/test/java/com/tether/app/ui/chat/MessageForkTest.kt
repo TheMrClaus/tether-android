@@ -203,7 +203,7 @@ class MessageForkBehaviourTest {
             ChatHost(TetherSkin.Studio) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ForkOriginBand(origin, { opened += it }, Modifier.testTag("linked"))
-                    ForkOriginBand(ForkOriginView(origin.lead, origin.name, null, origin.time), {}, Modifier.testTag("words"))
+                    ForkOriginBand(ForkOriginView(origin.lead, origin.name, null, origin.time, origin.tail), {}, Modifier.testTag("words"))
                 }
             }
         }

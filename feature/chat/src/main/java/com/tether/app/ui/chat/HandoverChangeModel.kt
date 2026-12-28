@@ -3,6 +3,7 @@ package com.tether.app.ui.chat
 import com.tether.app.protocol.ModelVariantOption
 import com.tether.app.protocol.SessionModelOption
 import com.tether.app.protocol.helpers.ModelPicker
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -18,7 +19,7 @@ data class HandoverChangeItem(val label: String, val from: String, val to: Strin
 data class HandoverChangeView(val items: List<HandoverChangeItem>, val reason: String?) {
     /** The words a screen reader reads for the change block: "Model A to B. Effort C to D. Reason: ...". */
     val spoken: String
-        get() = (items.map { "${it.label} ${it.from} to ${it.to}." } + listOfNotNull(reason?.let { "Reason: $it" })).joinToString(" ")
+        get() = (items.map { tr("{label} {from} to {to}.", "label" to it.label, "from" to it.from, "to" to it.to) } + listOfNotNull(reason?.let { tr("Reason: {reason}", "reason" to it) })).joinToString(" ")
 }
 
 /**
@@ -71,8 +72,8 @@ internal object HandoverChangeModel {
             val equal = fromValue != null && toValue != null && canonicalModel(fromValue, models) == canonicalModel(toValue, models)
             if (!equal) {
                 val rows = modelRows(models)
-                val name = { v: String? -> if (v != null) ModelPicker.modelDisplayName(JsObj.of("value" to JsStr(v)), rows) else "Default" }
-                items += HandoverChangeItem("Model", name(fromValue), name(toValue))
+                val name = { v: String? -> if (v != null) ModelPicker.modelDisplayName(JsObj.of("value" to JsStr(v)), rows) else tr("Default") }
+                items += HandoverChangeItem(tr("Model"), name(fromValue), name(toValue))
             }
         }
         pair(obj, "effort")?.let { (from, to) ->
@@ -84,12 +85,12 @@ internal object HandoverChangeModel {
                 val variants: List<ModelVariantOption> = models.flatMap { it.variants.orEmpty() }
                 val name = { v: String? ->
                     when {
-                        v == null -> "Default"
+                        v == null -> tr("Default")
                         else -> variants.firstOrNull { it.value == v }?.label?.takeIf { it.isNotEmpty() }
                             ?: if (provider == "claude") (ModelPicker.CLAUDE_EFFORT_LABELS[v] ?: v) else v
                     }
                 }
-                items += HandoverChangeItem("Effort", name(fromValue), name(toValue))
+                items += HandoverChangeItem(tr("Effort"), name(fromValue), name(toValue))
             }
         }
         if (items.isEmpty()) return null

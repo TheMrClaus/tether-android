@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.TetherIcons
@@ -60,9 +61,9 @@ internal const val MESSAGE_FOOTER_TAG = "message-footer"
 internal const val MESSAGE_COPY_TAG = "message-copy"
 internal const val MESSAGE_COPY_CHIP_TAG = "message-copy-chip"
 internal const val MESSAGE_TIME_TAG = "message-time"
-internal const val MESSAGE_COPY_DESCRIPTION = "Copy message"
-internal const val MESSAGE_COPIED = "Copied"
-internal const val MESSAGE_COPY_FAILED = "Copy failed"
+internal val MESSAGE_COPY_DESCRIPTION: String get() = tr("Copy message")
+internal val MESSAGE_COPIED: String get() = tr("Copied")
+internal val MESSAGE_COPY_FAILED: String get() = tr("Copy failed")
 internal const val MESSAGE_COPIED_MS = 1500L
 internal const val MESSAGE_COPY_FAILED_MS = 2000L
 
@@ -76,9 +77,9 @@ internal val MessageKeyGap = 32.dp
 private enum class CopyState { Idle, Copied, Failed }
 
 internal const val MESSAGE_REPLY_TAG = "message-reply"
-internal const val MESSAGE_REPLY_DESCRIPTION = "Reply to message"
+internal val MESSAGE_REPLY_DESCRIPTION: String get() = tr("Reply to message")
 internal const val MESSAGE_FORK_TAG = "message-fork"
-internal const val MESSAGE_FORK_DESCRIPTION = "Fork from here"
+internal val MESSAGE_FORK_DESCRIPTION: String get() = tr("Fork from here")
 
 /** W110 (message-copy.tsx f9ac19b4 MessageReplyAction): [active] = this message is the one in the composer's "Replying to" chip. */
 internal class MessageReplyAction(val active: Boolean, val onReply: () -> Unit)
@@ -155,8 +156,8 @@ private fun MessageActionKey(icon: androidx.compose.ui.graphics.vector.ImageVect
                     .testTag(tag)
                     .semantics {
                         contentDescription = description
-                        if (active) stateDescription = "Replying"
-                        if (busy) stateDescription = "Forking"
+                        if (active) stateDescription = tr("Replying")
+                        if (busy) stateDescription = tr("Forking")
                     },
                 contentAlignment = Alignment.Center,
             ) {

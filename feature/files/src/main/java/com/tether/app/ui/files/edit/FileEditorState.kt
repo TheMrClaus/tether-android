@@ -10,6 +10,7 @@ import com.tether.app.client.EditSave
 import com.tether.app.client.FileEditCopy
 import com.tether.app.client.MAX_EDIT_BYTES
 import com.tether.app.client.WorkspaceFiles
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -202,10 +203,10 @@ class FileEditorState(
                     everSaved = true
                     isNew = false
                     snack = when {
-                        force != null -> "Saved over the changed file at ${hhmm()}"
-                        create -> "Saved at ${hhmm()} \u00B7 the file was created again"
-                        result.inPlace -> "Saved at ${hhmm()} \u00B7 written in place to keep its links and owner"
-                        else -> "Saved at ${hhmm()} \u00B7 line endings and file mode kept"
+                        force != null -> tr("Saved over the changed file at {hhmm}", "hhmm" to hhmm())
+                        create -> tr("Saved at {hhmm} \u00B7 the file was created again", "hhmm" to hhmm())
+                        result.inPlace -> tr("Saved at {hhmm} \u00B7 written in place to keep its links and owner", "hhmm" to hhmm())
+                        else -> tr("Saved at {hhmm} \u00B7 line endings and file mode kept", "hhmm" to hhmm())
                     }
                     snackUndo = null
                     snackSeq++
@@ -384,7 +385,7 @@ class FileEditorState(
         saveRow = null
         lastSave = null
         sheetOpen = false
-        snack = "Changes discarded."
+        snack = tr("Changes discarded.")
         snackUndo = {
             val d = document
             if (d != null) {
@@ -420,7 +421,7 @@ class FileEditorState(
                     lastSave = null
                     sheetOpen = false
                     compareOpen = false
-                    snack = if (hadEdits) "Reloaded from disk. Your edits were replaced." else "Reloaded from disk."
+                    snack = if (hadEdits) tr("Reloaded from disk. Your edits were replaced.") else tr("Reloaded from disk.")
                     snackUndo = if (!hadEdits) null else {
                         {
                             val back = EditorDocument(edits, oldEol)
@@ -503,7 +504,7 @@ class FileEditorState(
         val value = prompt.value.trim()
         if (value.isEmpty() || prompt.submitting) return
         if (value.contains('/') || value.contains('\\')) {
-            namePrompt = prompt.copy(value = value, error = "A file name cannot contain a slash.")
+            namePrompt = prompt.copy(value = value, error = tr("A file name cannot contain a slash."))
             return
         }
         namePrompt = prompt.copy(submitting = true, error = "")
@@ -532,13 +533,13 @@ class FileEditorState(
                     lastSave = null
                     sheetOpen = false
                     namePrompt = null
-                    snack = "Saved as $value. The original is unchanged."
+                    snack = tr("Saved as {value}. The original is unchanged.", "value" to value)
                     snackUndo = null
                     snackSeq++
                 }
                 is EditSave.Exists -> namePrompt = namePrompt?.copy(submitting = false, error = result.message)
-                is EditSave.Error -> namePrompt = namePrompt?.copy(submitting = false, error = result.message.ifEmpty { "That file could not be saved." })
-                else -> namePrompt = namePrompt?.copy(submitting = false, error = "That file could not be saved.")
+                is EditSave.Error -> namePrompt = namePrompt?.copy(submitting = false, error = result.message.ifEmpty { tr("That file could not be saved.") })
+                else -> namePrompt = namePrompt?.copy(submitting = false, error = tr("That file could not be saved."))
             }
             touch()
         }

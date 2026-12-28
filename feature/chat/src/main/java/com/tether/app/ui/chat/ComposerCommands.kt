@@ -50,6 +50,8 @@ import com.tether.app.client.RunCommandResult
 import com.tether.app.client.SelectControl
 import com.tether.app.protocol.DelegateMention
 import com.tether.app.protocol.SessionCommandOption
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.ProviderTile
@@ -100,22 +102,22 @@ internal fun runRefusalCopy(result: RunCommandResult): String? = when (result) {
     RunCommandResult.Sent, RunCommandResult.NotConnected -> null
     // ta-coik.24: NotLive means only "drawn for another server" (RealTetherClient runCommand).
     RunCommandResult.NotLive -> OTHER_SERVER_NOT_SENT
-    RunCommandResult.Locked -> "This session can’t run commands from here."
-    RunCommandResult.NotOffered -> "Command mode isn’t offered for this session — the command was not run."
-    RunCommandResult.Invalid -> "The command is empty or over the 16 KiB limit — it was not run."
-    RunCommandResult.Busy -> "Wait for the current turn to finish, or use “Send to background”."
+    RunCommandResult.Locked -> tr("This session can’t run commands from here.")
+    RunCommandResult.NotOffered -> tr("Command mode isn’t offered for this session — the command was not run.")
+    RunCommandResult.Invalid -> tr("The command is empty or over the 16 KiB limit — it was not run.")
+    RunCommandResult.Busy -> tr("Wait for the current turn to finish, or use “Send to background”.")
 }
 
 internal fun backgroundRefusalCopy(result: BackgroundCommandResult): String? = when (result) {
     BackgroundCommandResult.Sent, BackgroundCommandResult.NotConnected -> null
     // ta-coik.24: NotLive means only "drawn for another server" (RealTetherClient backgroundCommand).
     BackgroundCommandResult.NotLive -> OTHER_SERVER_NOT_SENT
-    BackgroundCommandResult.Locked -> "This session can’t be changed from here."
-    BackgroundCommandResult.NotRunning -> "That command already finished — nothing was moved to the background."
+    BackgroundCommandResult.Locked -> tr("This session can’t be changed from here.")
+    BackgroundCommandResult.NotRunning -> tr("That command already finished — nothing was moved to the background.")
 }
 
 /** T7.3 r2: a command over the server's limit (protocol-validate.mjs LIMITS.COMMAND_BYTES) says so. */
-internal const val COMMAND_TOO_LONG_COPY = "That command is over the 16 KiB limit — shorten it to run it."
+internal val COMMAND_TOO_LONG_COPY: String get() = tr("That command is over the 16 KiB limit — shorten it to run it.")
 
 /**
  * T7.3 r2: the palette offers a command only when its name is already clean (what the menu draws
@@ -126,7 +128,7 @@ internal fun offerableCommand(command: SessionCommandOption): Boolean =
     command.name.isNotEmpty() && LabelText.label(command.name) == command.name && command.name.none { it.isWhitespace() }
 
 /** chat-view.tsx:3841. */
-internal const val COMMAND_MODE_FLAG = "Command mode — runs in the session directory; the agent watches and comments on the output."
+internal val COMMAND_MODE_FLAG: String get() = tr("Command mode — runs in the session directory; the agent watches and comments on the output.")
 
 internal const val COMMAND_FLAG_TAG = "composer-command-flag"
 internal const val RUN_KEY_TAG = "composer-run-command"
@@ -184,23 +186,23 @@ fun SlashCommandMenu(
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.keySide), t.css.shadowMenuUp)
             .padding(1.dp)
             .verticalScroll(rememberScrollState())
-            .semantics { contentDescription = "Slash commands" }
+            .semantics { contentDescription = tr("Slash commands") }
             .testTag("composer-slash-menu"),
     ) {
         matches.forEachIndexed { index, command ->
             val name = LabelText.label(command.name).ifEmpty { LabelText.visibleValue(command.name) }
             val hint = LabelText.label(command.argumentHint)
             val description = LabelText.hint(command.description)
-            val tag = if (command.supported) "Tether" else "terminal only"
+            val tag = if (command.supported) "Tether" else tr("terminal only")
             Row(
                 Modifier
                     .fillMaxWidth()
                     .then(if (index == 0) Modifier.background(t.violetWash) else Modifier)
-                    .clickable(role = Role.Button, onClickLabel = "Use /$name") { onAccept(command) }
+                    .clickable(role = Role.Button, onClickLabel = tr("Use /{name}", "name" to name)) { onAccept(command) }
                     .clearAndSetSemantics {
                         role = Role.Button
                         contentDescription = listOf("/$name" + (if (hint.isNotEmpty()) " $hint" else ""), description, tag).filter { it.isNotEmpty() }.joinToString(", ")
-                        onClick("Use /$name") { onAccept(command); true }
+                        onClick(tr("Use /{name}", "name" to name)) { onAccept(command); true }
                     }
                     .heightIn(min = 44.dp)
                     .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
@@ -292,10 +294,10 @@ internal fun MentionMenu(
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.keySide), t.css.shadowMenuUp)
             .padding(1.dp)
             .verticalScroll(rememberScrollState())
-            .semantics { contentDescription = "Mention a session or an agent" }
+            .semantics { contentDescription = tr("Mention a session or an agent") }
             .testTag(MENTION_MENU_TAG),
     ) {
-        if (agents.isNotEmpty()) MentionSectionLabel("Agents")
+        if (agents.isNotEmpty()) MentionSectionLabel(tr("Agents"))
         agents.forEachIndexed { index, entry ->
             val name = agentName(entry)
             val status = agentStatus(entry)
@@ -304,11 +306,11 @@ internal fun MentionMenu(
                 Modifier
                     .fillMaxWidth()
                     .then(if (index == 0) Modifier.background(t.violetWash) else Modifier)
-                    .clickable(role = Role.Button, onClickLabel = "Delegate the next message to $name") { onPick(entry) }
+                    .clickable(role = Role.Button, onClickLabel = tr("Delegate the next message to {name}", "name" to name)) { onPick(entry) }
                     .clearAndSetSemantics {
                         role = Role.Button
-                        contentDescription = "$name, $status, delegate"
-                        onClick("Delegate the next message to $name") { onPick(entry); true }
+                        contentDescription = tr("{name}, {status}, delegate", "name" to name, "status" to status)
+                        onClick(tr("Delegate the next message to {name}", "name" to name)) { onPick(entry); true }
                         testTag = "mention-agent-${entry.key}"
                     }
                     .heightIn(min = 44.dp)
@@ -322,10 +324,10 @@ internal fun MentionMenu(
                     Text(name, style = type.body.copy(fontSize = rem(0.82f), fontWeight = FontWeight(650)), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(status, style = type.body.copy(fontSize = rem(0.72f)), color = if (entry.status == "ready" && modelName(entry) != null) t.faint else t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                MenuTag("delegate", violet = true)
+                MenuTag(tr("delegate"), violet = true)
             }
         }
-        if (sessions.isNotEmpty()) MentionSectionLabel("Sessions on this project")
+        if (sessions.isNotEmpty()) MentionSectionLabel(tr("Sessions on this project"))
         sessions.forEachIndexed { index, candidate ->
             MentionSessionRow(candidate, active = agents.isEmpty() && index == 0, now = now, onPick = onPickSession)
         }
@@ -340,9 +342,9 @@ private fun modelName(entry: ProviderCatalogEntry): String? {
 
 /** chat-view.tsx:3892-3898: the agent's status line, in words. */
 internal fun agentStatus(entry: ProviderCatalogEntry): String = when (entry.status) {
-    "loading" -> "loading models…"
-    "error" -> "model list unavailable"
-    else -> modelName(entry) ?: if (entry.models.isNotEmpty()) "${entry.models.size} models" else "default model"
+    "loading" -> tr("loading models…")
+    "error" -> tr("model list unavailable")
+    else -> modelName(entry) ?: if (entry.models.isNotEmpty()) trn(entry.models.size, "{n} models", "{n} models") else tr("default model")
 }
 
 /**
@@ -370,7 +372,7 @@ internal fun DelegateBar(
             .fillMaxWidth()
             .cssSurface(RoundedCornerShape(t.radiusMd), t.mineralDeep, CssBorder(1.dp, t.lineStrong))
             .padding(horizontal = t.css.spaceSm, vertical = t.css.spaceXs)
-            .semantics { contentDescription = "Delegating to an agent" }
+            .semantics { contentDescription = tr("Delegating to an agent") }
             .testTag(DELEGATE_BAR_TAG),
         horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         verticalArrangement = Arrangement.Center,
@@ -386,7 +388,7 @@ internal fun DelegateBar(
                 Modifier
                     .cssSurface(RoundedCornerShape(t.radiusMd), t.mineral, CssBorder(1.dp, t.line))
                     .padding(start = t.css.spaceSm, end = 2.dp, top = 2.dp, bottom = 2.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "Delegate to $name" + (modelLabel?.let { ", $it" } ?: "") + ", ${mention.mode}" },
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Delegate to {name}", "name" to name) + (modelLabel?.let { ", $it" } ?: "") + ", ${mention.mode}" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
             ) {
@@ -400,8 +402,8 @@ internal fun DelegateBar(
                 Box(
                     Modifier
                         .size(36.dp)
-                        .clickable(role = Role.Button, onClickLabel = "Remove", onClick = onRemove)
-                        .semantics { contentDescription = "Remove the delegate mention" }
+                        .clickable(role = Role.Button, onClickLabel = tr("Remove"), onClick = onRemove)
+                        .semantics { contentDescription = tr("Remove the delegate mention") }
                         .testTag("delegate-remove"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -412,18 +414,18 @@ internal fun DelegateBar(
         if (entry != null) {
             val models = delegateModelControl(entry, mention)
             if (models.options.size > 1) {
-                ControlSelect(models, name = "Delegate model", enabled = true, lockCopy = null, testTag = "delegate-model", onSelect = { value ->
+                ControlSelect(models, name = tr("Delegate model"), enabled = true, lockCopy = null, testTag = "delegate-model", onSelect = { value ->
                     onChange(mention.copy(model = value.ifEmpty { null }, reasoningEffort = null))
                 })
             }
             val efforts = delegateEffortControl(entry, mention)
             if (efforts.options.size > 1) {
-                ControlSelect(efforts, name = "Delegate reasoning effort", enabled = true, lockCopy = null, testTag = "delegate-effort", onSelect = { value ->
+                ControlSelect(efforts, name = tr("Delegate reasoning effort"), enabled = true, lockCopy = null, testTag = "delegate-effort", onSelect = { value ->
                     onChange(mention.copy(reasoningEffort = value.ifEmpty { null }))
                 })
             }
         }
-        ControlSelect(delegateModeControl(mention), name = "Delegate mode", enabled = true, lockCopy = null, testTag = "delegate-mode", onSelect = { value ->
+        ControlSelect(delegateModeControl(mention), name = tr("Delegate mode"), enabled = true, lockCopy = null, testTag = "delegate-mode", onSelect = { value ->
             onChange(mention.copy(mode = if (value == "build") "build" else "review"))
         })
     }
@@ -433,7 +435,7 @@ internal fun DelegateBar(
 internal fun delegateModelControl(entry: ProviderCatalogEntry, mention: DelegateMention): SelectControl =
     SelectControl(
         value = mention.model ?: "",
-        options = listOf(ControlOption("", "Default")) + entry.models.map { m ->
+        options = listOf(ControlOption("", tr("Default"))) + entry.models.map { m ->
             ControlOption(m.value, LabelText.label(m.displayName).ifEmpty { LabelText.visibleValue(m.value) })
         },
     )
@@ -444,7 +446,7 @@ internal fun delegateEffortControl(entry: ProviderCatalogEntry, mention: Delegat
     val variants = model?.variants.orEmpty()
     return SelectControl(
         value = mention.reasoningEffort ?: "",
-        options = if (model == null) emptyList() else listOf(ControlOption("", "Default")) + variants.map { v ->
+        options = if (model == null) emptyList() else listOf(ControlOption("", tr("Default"))) + variants.map { v ->
             ControlOption(v.value, LabelText.label(v.label).ifEmpty { LabelText.visibleValue(v.value) })
         },
     )
@@ -454,7 +456,7 @@ internal fun delegateEffortControl(entry: ProviderCatalogEntry, mention: Delegat
 internal fun delegateModeControl(mention: DelegateMention): SelectControl = SelectControl(
     value = mention.mode,
     options = listOf(
-        ControlOption("review", "review", description = "The delegate reports findings (plan mode)."),
-        ControlOption("build", "build", description = "The delegate may edit, in this session’s own mode."),
+        ControlOption("review", "review", description = tr("The delegate reports findings (plan mode).")),
+        ControlOption("build", "build", description = tr("The delegate may edit, in this session’s own mode.")),
     ),
 )

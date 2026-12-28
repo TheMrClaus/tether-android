@@ -28,6 +28,8 @@ dependencies {
     implementation(libs.okhttp)
     // T2.3: the ported lib/panel-widths.mjs parse (PanelWidths) for the stored column widths.
     implementation(project(":core:reducer"))
+    // I18n.tr for this module's own text.
+    implementation(project(":core:protocol"))
 
     // api: MirrorDatabase (a RoomDatabase) is part of the mirror API.
     api(libs.room.runtime)

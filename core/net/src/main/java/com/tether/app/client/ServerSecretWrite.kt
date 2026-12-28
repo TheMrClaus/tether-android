@@ -1,5 +1,7 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
+
 /**
  * v144 (use-tether.ts:1208-1213, 1940-1963; lib/console-credentials.ts): what became of one credential write
  * (`set-server-settings` with `currentPassword` + `requestId`). The server answers with `server-settings-result`;
@@ -21,9 +23,9 @@ sealed interface ServerSecretOutcome {
         const val NO_REPLY_TIMEOUT_MS = 20_000L
 
         const val REFUSED_FALLBACK_REASON = "weak"
-        const val REFUSED_FALLBACK_MESSAGE = "The change was refused."
+        val REFUSED_FALLBACK_MESSAGE: String get() = tr("The change was refused.")
 
         /** The client's own words for [NoReply] (use-tether.ts, verbatim). */
-        const val NO_REPLY_MESSAGE = "No reply from the server — the change may not have been saved. Reopen Settings to check."
+        val NO_REPLY_MESSAGE: String get() = tr("No reply from the server — the change may not have been saved. Reopen Settings to check.")
     }
 }

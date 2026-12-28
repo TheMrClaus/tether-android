@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.push.PushRegistrationStatus
 
 /**
@@ -25,29 +26,35 @@ internal data class PushRowState(
 internal enum class PushPermission { Granted, Askable, Blocked }
 
 /** The row's one button (settings-dialog.tsx:2073-2096). */
-internal enum class PushAction(val label: String) {
-    ReEnable("Re-enable"),
-    Disable("Disable"),
-    Enable("Enable"),
+internal enum class PushAction {
+    ReEnable,
+    Disable,
+    Enable,
     ;
 
+    val label: String get() = when (this) {
+        ReEnable -> tr("Re-enable")
+        Disable -> tr("Disable")
+        Enable -> tr("Enable")
+    }
+
     /** The busy label (`Enabling…` / `Disabling…`). */
-    val busyLabel: String get() = if (this == Disable) "Disabling…" else "Enabling…"
+    val busyLabel: String get() = if (this == Disable) tr("Disabling…") else tr("Enabling…")
 }
 
 internal object PushCopy {
-    const val TITLE = "Push notifications"
-    const val TIP = "Push notifications for approvals, agent questions, and completed turns. Notifications are private and generic — they never reveal session content."
+    val TITLE: String get() = tr("Push notifications")
+    val TIP: String get() = tr("Push notifications for approvals, agent questions, and completed turns. Notifications are private and generic — they never reveal session content.")
 
     // use-push-notifications.ts, each line's device counterpart.
-    const val LOADING = "Checking this device and server…" // :31
-    const val NO_DEVICE = "Push needs a paired device. This sign-in is not one, so the server cannot register it." // :106, unsupported
-    const val UNCONFIGURED = "Push is not configured on this Tether server." // :145
-    const val DENIED = "Notifications are blocked in this device’s settings." // :152
-    const val NOT_GRANTED = "Notification permission was not granted." // :220
-    const val DISABLED = "Off on this device. Enable to receive approval and turn-completion alerts." // :161
-    const val STALE = "The server’s push key changed. Re-enable notifications on this device." // :173
-    const val ENABLED = "On for this device, including when Tether is closed." // :182
+    val LOADING: String get() = tr("Checking this device and server…") // :31
+    val NO_DEVICE: String get() = tr("Push needs a paired device. This sign-in is not one, so the server cannot register it.") // :106, unsupported
+    val UNCONFIGURED: String get() = tr("Push is not configured on this Tether server.") // :145
+    val DENIED: String get() = tr("Notifications are blocked in this device’s settings.") // :152
+    val NOT_GRANTED: String get() = tr("Notification permission was not granted.") // :220
+    val DISABLED: String get() = tr("Off on this device. Enable to receive approval and turn-completion alerts.") // :161
+    val STALE: String get() = tr("The server’s push key changed. Re-enable notifications on this device.") // :173
+    val ENABLED: String get() = tr("On for this device, including when Tether is closed.") // :182
 }
 
 internal object PushNotificationsModel {

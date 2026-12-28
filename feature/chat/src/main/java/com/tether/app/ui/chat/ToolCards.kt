@@ -53,7 +53,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.helpers.Elapsed
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.TurnBlock
+import com.tether.app.protocol.serverToolLabel
 import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -164,11 +167,11 @@ internal fun ToolFrame(state: ToolState, modifier: Modifier = Modifier, nested: 
 internal fun toolStatusText(block: JsObj): String = when (toolStateOf(block)) {
     ToolState.Running -> {
         val elapsed = Elapsed.elapsedLabel(block["elapsedSeconds"])
-        if (elapsed.isNotEmpty()) "running · $elapsed" else "running"
+        if (elapsed.isNotEmpty()) tr("running · {elapsed}", "elapsed" to elapsed) else tr("running")
     }
-    ToolState.Interrupted -> "interrupted"
-    ToolState.Error -> "error"
-    ToolState.Done -> "done"
+    ToolState.Interrupted -> tr("interrupted")
+    ToolState.Error -> tr("error")
+    ToolState.Done -> tr("done")
 }
 
 /**
@@ -380,7 +383,7 @@ internal fun EditDiffBlock(capped: CappedDiff, heavyRule: Boolean = false) {
                 .fillMaxWidth()
                 .topRule(t.line, if (heavyRule) 2.dp else 1.dp)
                 .padding(top = if (heavyRule) 2.dp else 1.dp)
-                .semantics(mergeDescendants = false) { contentDescription = "File change diff" }
+                .semantics(mergeDescendants = false) { contentDescription = tr("File change diff") }
                 .testTag("chat-diff"),
         ) {
             for (row in capped.shown) {
@@ -450,7 +453,7 @@ internal fun ToolCard(block: JsObj, showThinking: Boolean, modifier: Modifier = 
     ToolFrame(state, modifier.testTag("tool-card"), nested, fullWidth) {
         ToolHead(
             icon = { ToolStateIcon(state) },
-            name = name,
+            name = name?.let(::serverToolLabel),
             status = toolStatusText(block),
             errorStatus = state == ToolState.Error,
         )
@@ -493,12 +496,12 @@ internal fun InterruptedEvidence(output: com.tether.app.protocol.tree.JsValue?) 
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button) { open = !open }
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("What the CLI reported", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint)
+            Text(tr("What the CLI reported"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint)
         }
         if (open) ToolIoPre(text, output = true)
     }
@@ -527,7 +530,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button) { open.toggle() }
-                .semantics(mergeDescendants = true) { stateDescription = if (open.value) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open.value) tr("Expanded") else tr("Collapsed") }
                 .heightIn(min = 44.dp)
                 .then(if (open.value) Modifier.drawBehind { drawRect(t.line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) } else Modifier)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -535,7 +538,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             HeadIcon(TetherIcons.Bot, t.muted, 13.dp)
-            Text("Subagent · $steps step${if (steps == 1) "" else "s"}", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.76f)), color = t.muted)
+            Text(subagentStepsLabel(steps), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.76f)), color = t.muted)
         }
         if (open.value) {
             val rail = t.lineStrong
@@ -548,7 +551,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
                     .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
                 verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
-                if (window.earlier > 0) StepsMore("+${localeCount(window.earlier)} earlier step${if (window.earlier == 1) "" else "s"}", onMore)
+                if (window.earlier > 0) StepsMore(earlierStepsLabel(window.earlier), onMore)
                 entries.forEach { entry ->
                     when (asString(entry["kind"])) {
                         "message" -> asString(entry["text"])?.takeIf { it.isNotEmpty() }?.let { text ->
@@ -559,7 +562,7 @@ internal fun SubagentThread(window: SubagentWindow, open: DetailsOpen, showThink
                         else -> SubagentToolCard(entry, tileLimits[asString(entry["key"])] ?: 0)
                     }
                 }
-                if (window.later > 0) StepsMore("+${localeCount(window.later)} more step${if (window.later == 1) "" else "s"}", onMore)
+                if (window.later > 0) StepsMore(moreStepsLabel(window.later), onMore)
             }
         }
     }
@@ -653,7 +656,7 @@ private fun StepsMore(text: String, onMore: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clickable(role = Role.Button, onClickLabel = "Show $SUBAGENT_ROWS_MAX more steps", onClick = onMore)
+            .clickable(role = Role.Button, onClickLabel = tr("Show {count} more steps", "count" to SUBAGENT_ROWS_MAX), onClick = onMore)
             .testTag("steps-more"),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -733,7 +736,7 @@ internal fun ToolActivityHeader(summary: String, running: Boolean, hasErrors: Bo
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     contentDescription = summary
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs)
@@ -751,3 +754,9 @@ internal fun ToolActivityHeader(summary: String, running: Boolean, hasErrors: Bo
         }
     }
 }
+
+internal fun subagentStepsLabel(count: Int): String = trn(count, "Subagent · {n} step", "Subagent · {n} steps")
+
+internal fun earlierStepsLabel(count: Int): String = trn(count, "+{n} earlier step", "+{n} earlier steps", "n" to localeCount(count))
+
+internal fun moreStepsLabel(count: Int): String = trn(count, "+{n} more step", "+{n} more steps", "n" to localeCount(count))

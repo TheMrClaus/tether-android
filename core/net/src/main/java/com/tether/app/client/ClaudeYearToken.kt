@@ -1,5 +1,9 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,23 +34,29 @@ object ClaudeYearTokenText {
 
     const val SOON_DAYS = 7L
     private const val DAY_MS = 86_400_000.0
-    private val DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
+    private val DATE: DateTimeFormatter get() = dateFormatter(DateKind.DayMonthYear, "MMM d, yyyy", Locale.US)
 
     fun ends(token: ClaudeYearToken, now: Double, zone: ZoneId = ZoneId.systemDefault()): Line {
         val date = DATE.format(Instant.ofEpochMilli(token.endsAt.toLong()).atZone(zone))
-        val about = if (token.endsAtKnown) "" else "about "
-        if (token.ended || now >= token.endsAt) return Line("One-year token ended $about$date.", Tone.Ended)
+        // Whole sentences: a known end date and an estimated one ("about") are separate templates.
+        if (token.ended || now >= token.endsAt) {
+            val ended = if (token.endsAtKnown) tr("One-year token ended {date}.", "date" to date) else tr("One-year token ended about {date}.", "date" to date)
+            return Line(ended, Tone.Ended)
+        }
         val days = ceil((token.endsAt - now) / DAY_MS).toLong()
-        return Line(
-            "One-year token ends $about$date, in $days ${if (days == 1L) "day" else "days"}.",
-            if (days <= SOON_DAYS) Tone.Soon else Tone.Calm,
-        )
+        val count = days.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val ends = if (token.endsAtKnown) {
+            trn(count, "One-year token ends {date}, in {n} day.", "One-year token ends {date}, in {n} days.", "date" to date, "n" to days)
+        } else {
+            trn(count, "One-year token ends about {date}, in {n} day.", "One-year token ends about {date}, in {n} days.", "date" to date, "n" to days)
+        }
+        return Line(ends, if (days <= SOON_DAYS) Tone.Soon else Tone.Calm)
     }
 
     fun inUse(credential: ClaudeCredential?): String? = when (credential) {
-        ClaudeCredential.YearToken -> "In use now: the one-year token. Sign in again to use the normal sign-in."
-        ClaudeCredential.Login -> "In use now: the normal sign-in."
-        ClaudeCredential.None -> "In use now: nothing. Sign in again."
+        ClaudeCredential.YearToken -> tr("In use now: the one-year token. Sign in again to use the normal sign-in.")
+        ClaudeCredential.Login -> tr("In use now: the normal sign-in.")
+        ClaudeCredential.None -> tr("In use now: nothing. Sign in again.")
         null -> null
     }
 }

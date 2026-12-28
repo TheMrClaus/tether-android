@@ -48,6 +48,7 @@ import com.tether.app.client.OverviewMetricsResult
 import com.tether.app.client.OverviewUsage
 import com.tether.app.client.TetherClient
 import com.tether.app.client.serverOrigin
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.FreshnessPill
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.components.rememberTickingNow
@@ -153,7 +154,7 @@ fun HostUsagePanel(tile: HostUsagePresentation.Tile, modifier: Modifier = Modifi
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text("View usage", style = css(type.ui, 0.86f, 650), color = t.violet)
+                    Text(tr("View usage"), style = css(type.ui, 0.86f, 650), color = t.violet)
                     Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(14.dp))
                 }
             }
@@ -194,7 +195,7 @@ fun HostUsagePanel(tile: HostUsagePresentation.Tile, modifier: Modifier = Modifi
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(top = 4.dp)
-                .semantics { contentDescription = "Readings are ${tile.scope}, for this Tether node only" }
+                .semantics { contentDescription = tr("Readings are {scope}, for this Tether node only", "scope" to tile.scope) }
                 .testTag(HostUsageTags.Scope),
         )
     }
@@ -240,7 +241,7 @@ private fun Meters(tile: HostUsagePresentation.Tile) {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .semantics { if (tile.busy) stateDescription = "Loading" },
+            .semantics { if (tile.busy) stateDescription = tr("Loading") },
     ) {
         // overview.module.css `@media (max-width: 22.5rem)`: a 360dp screen leaves this much inside the panel.
         val width = maxWidth
@@ -266,13 +267,13 @@ private fun Meters(tile: HostUsagePresentation.Tile) {
 
 /** `Meter`: label, track (role=meter: 0..100, the printed figure as its value text), value or reason. */
 @Composable
-private fun MeterCell(meter: HostUsagePresentation.Meter, narrow: Boolean, modifier: Modifier, fillHeight: Boolean) {
+internal fun MeterCell(meter: HostUsagePresentation.Meter, narrow: Boolean, modifier: Modifier, fillHeight: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val fill: Color = when (meter.tone) {
         HostUsagePresentation.Tone.Danger -> t.danger
         HostUsagePresentation.Tone.Warning -> t.warning
-        else -> if (meter.label == "Memory") t.running else t.violet
+        else -> if (meter.memory) t.running else t.violet
     }
     // m03: the figure takes the tone (87% disk in amber), else white.
     val valueInk: Color = when (meter.tone) {
@@ -284,7 +285,7 @@ private fun MeterCell(meter: HostUsagePresentation.Meter, narrow: Boolean, modif
         modifier
             // P8D-FIX3: only the side-by-side row has a bounded height to fill; in the stacked column fillMaxHeight swallowed the other meters.
             .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
-            .testTag(HostUsageTags.meter(meter.label))
+            .testTag(HostUsageTags.meter(meter.kind.id))
             .clearAndSetSemantics {
                 contentDescription = meter.label
                 stateDescription = meter.spoken
@@ -307,7 +308,7 @@ private fun MeterCell(meter: HostUsagePresentation.Meter, narrow: Boolean, modif
         }
         // The track sits at the cell's bottom edge, so the three tracks share a baseline whatever the value's length.
         Spacer(Modifier.height(7.2.dp))
-        Box(Modifier.fillMaxWidth().height(6.4.dp).cssSurface(RoundedCornerShape(percent = 50), t.slate).testTag(HostUsageTags.track(meter.label))) {
+        Box(Modifier.fillMaxWidth().height(6.4.dp).cssSurface(RoundedCornerShape(percent = 50), t.slate).testTag(HostUsageTags.track(meter.kind.id))) {
             val clamped = meter.clamped
             if (clamped != null && clamped > 0) {
                 Box(Modifier.fillMaxWidth((clamped / 100).toFloat()).fillMaxHeight().cssSurface(RoundedCornerShape(percent = 50), fill))

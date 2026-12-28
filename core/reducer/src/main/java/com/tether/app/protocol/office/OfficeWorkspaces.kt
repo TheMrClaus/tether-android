@@ -1,5 +1,7 @@
 package com.tether.app.protocol.office
 
+import com.tether.app.protocol.i18n.tr
+
 // 1:1 port of lib/office-workspaces.ts (andpar-ref 83ac0ea5): the workspace view's pure helpers. No Android, no clock, no I/O.
 
 const val PINNED_WORKSPACES_CAP = 32
@@ -48,7 +50,7 @@ fun workspacePlates(keys: List<String>): Map<String, String> {
         val maxN = (group.maxOf { parents[it]?.size ?: 0 }) + 1
         for (k in group) {
             var qualifier: String? = null
-            if (k == "") qualifier = "no folder"
+            if (k == "") qualifier = tr("no folder")
             else {
                 var n = 1
                 while (n <= maxN && qualifier == null) {

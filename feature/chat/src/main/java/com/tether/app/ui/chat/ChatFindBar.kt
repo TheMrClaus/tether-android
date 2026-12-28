@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.TetherIcons
@@ -176,10 +177,10 @@ internal fun ChatFindBar(
                     }
                 }
                 .testTag(ChatFindTags.Input)
-                .semantics { contentDescription = "Find in conversation" },
+                .semantics { contentDescription = tr("Find in conversation") },
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.text.isEmpty()) Text("Find in conversation", style = style, color = t.faint, maxLines = 1)
+                    if (query.text.isEmpty()) Text(tr("Find in conversation"), style = style, color = t.faint, maxLines = 1)
                     inner()
                 }
             },
@@ -200,9 +201,9 @@ internal fun ChatFindBar(
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag(ChatFindTags.Count),
         )
-        FindKey(TetherIcons.ChevronUp, "Previous match", canStep, ChatFindTags.Previous) { onStep(-1) }
-        FindKey(TetherIcons.ChevronDown, "Next match", canStep, ChatFindTags.Next) { onStep(1) }
-        FindKey(TetherIcons.X, "Close find", true, ChatFindTags.Close, onClose)
+        FindKey(TetherIcons.ChevronUp, tr("Previous match"), canStep, ChatFindTags.Previous) { onStep(-1) }
+        FindKey(TetherIcons.ChevronDown, tr("Next match"), canStep, ChatFindTags.Next) { onStep(1) }
+        FindKey(TetherIcons.X, tr("Close find"), true, ChatFindTags.Close, onClose)
     }
 }
 

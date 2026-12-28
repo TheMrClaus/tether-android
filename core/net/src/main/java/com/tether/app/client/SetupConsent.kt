@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -28,11 +29,11 @@ internal val SETUP_DIGEST_RE = Regex("^sha256:[0-9a-f]{64}$")
 fun isSetupConsentValue(value: String?): Boolean = value == SETUP_CONSENT_NONE || (value != null && SETUP_DIGEST_RE.matches(value))
 
 /** draft-form.ts: the web's words for a check that could not be read. */
-const val SETUP_CHECK_FAILED_COPY: String = "Tether could not check this project's setup. Try again."
+val SETUP_CHECK_FAILED_COPY: String get() = tr("Tether could not check this project's setup. Try again.")
 
 /** draft-form.ts teardownConsentStep's words. */
-const val TEARDOWN_CHECK_FAILED_COPY: String = "Tether could not check this session's teardown."
-const val TEARDOWN_TAMPERED_COPY: String = "This checkout's .git file was changed, so its teardown will not run."
+val TEARDOWN_CHECK_FAILED_COPY: String get() = tr("Tether could not check this session's teardown.")
+val TEARDOWN_TAMPERED_COPY: String get() = tr("This checkout's .git file was changed, so its teardown will not run.")
 
 private const val MAX_COMMANDS = 64
 private const val MAX_COMMAND_CHARS = 16_384
@@ -149,7 +150,7 @@ object SetupConsentSteps {
 
     /** lib/draft-form.ts setupConsentStep. [info] is the `worktree-source` answer to this create's intent inspect. */
     fun create(info: WorktreeSourceInfo?): SetupConsentStep {
-        if (info == null || !info.isRepo) return SetupConsentStep.Refuse("That folder is not a Git repository, so it cannot host an isolated session.")
+        if (info == null || !info.isRepo) return SetupConsentStep.Refuse(tr("That folder is not a Git repository, so it cannot host an isolated session."))
         val p = info.setupPreview ?: return SetupConsentStep.Refuse(SETUP_CHECK_FAILED_COPY)
         if (!p.error.isNullOrEmpty()) return SetupConsentStep.Refuse(p.error)
         if (p.consent == SETUP_CONSENT_NONE) {
@@ -174,7 +175,7 @@ object SetupConsentSteps {
 
     /** lib/draft-form.ts scheduleConsentStep: the answer to the schedule save's setup check. */
     fun schedule(info: WorktreeSourceInfo?): ScheduleConsentStep {
-        if (info == null || !info.isRepo) return ScheduleConsentStep.Refuse("That folder is not a Git repository, so an isolated schedule cannot run there.")
+        if (info == null || !info.isRepo) return ScheduleConsentStep.Refuse(tr("That folder is not a Git repository, so an isolated schedule cannot run there."))
         val p = info.setupPreview ?: return ScheduleConsentStep.Refuse(SETUP_CHECK_FAILED_COPY)
         if (!p.error.isNullOrEmpty()) return ScheduleConsentStep.Refuse(p.error)
         if (p.scheduleConsent == SETUP_CONSENT_NONE) {

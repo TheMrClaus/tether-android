@@ -28,7 +28,7 @@ object UsageFixtures {
     private val days = (1..12).joinToString(",") { d ->
         val day = "2026-10-%02d".format(d)
         val read = 800_000 + d * 210_000
-        """{"day":"$day","tokens":${read + 40_000 + 60_000 * (d % 4) + 20_000},"turns":${10 + d},"sessions":${1 + d % 3},"input":20000,"output":${60_000 * (d % 4)},"cacheRead":$read,"cacheCreation":40000}"""
+        """{"day":"$day","tokens":${read + 40_000 + 60_000 * (d % 4) + 20_000},"turns":${10 + d},"sessions":${1 + d % 3},"input":20000,"output":${60_000 * (d % 4)},"cacheRead":$read,"cacheCreation":40000,"costUSD":${1 + d % 4}.5}"""
     }
 
     val ANALYTICS_JSON: String = """

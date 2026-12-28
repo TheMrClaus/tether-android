@@ -253,9 +253,9 @@ class ClaudeAccountsModelTest {
         val view = ClaudeAccountsPresentation.sync(list, sync, time)!!
         assertEquals(
             listOf(
-                ClaudeAccountsPresentation.Value("Sync across accounts", "Share plugins, skills, MCP servers, and hooks between your Claude accounts", "Sync selected categories"),
-                ClaudeAccountsPresentation.Value("Categories", "Only these are kept in sync", "Plugins, Skills, MCP servers"),
-                ClaudeAccountsPresentation.Value("Primary account", "Its plugins/skills/hooks/MCP servers are what the others receive", "Claude Code (default)"),
+                ClaudeAccountsPresentation.Value("Sync across accounts", "Share plugins, skills, MCP servers, and hooks between your Claude accounts", "Sync selected categories", ClaudeAccountsPresentation.RowId.SyncMode),
+                ClaudeAccountsPresentation.Value("Categories", "Only these are kept in sync", "Plugins, Skills, MCP servers", ClaudeAccountsPresentation.RowId.Categories),
+                ClaudeAccountsPresentation.Value("Primary account", "Its plugins/skills/hooks/MCP servers are what the others receive", "Claude Code (default)", ClaudeAccountsPresentation.RowId.PrimaryAccount),
             ),
             view.rows,
         )

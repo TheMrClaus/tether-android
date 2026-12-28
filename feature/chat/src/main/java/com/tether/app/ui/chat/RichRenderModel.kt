@@ -1,6 +1,9 @@
 package com.tether.app.ui.chat
 
+import com.tether.app.protocol.i18n.I18n
 import androidx.compose.runtime.Immutable
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
@@ -48,14 +51,14 @@ private fun safeCut(text: String, index: Int): Int =
 internal fun capHead(text: String, max: Int = DISPLAY_MAX): String {
     if (text.length <= max) return text
     val cut = safeCut(text, max)
-    return "${text.substring(0, cut)}\n… ${localeCount(text.length - cut)} more characters"
+    return tr("{substring}\n… {localeCount} more characters", "substring" to text.substring(0, cut), "localeCount" to localeCount(text.length - cut))
 }
 
 /** While a payload streams, only its newest [max] characters are laid out (each delta re-lays it out). */
 internal fun capTail(text: String, max: Int = DISPLAY_MAX): String {
     if (text.length <= max) return text
     val cut = safeCut(text, text.length - max)
-    return "… ${localeCount(cut)} earlier characters\n${text.substring(cut)}"
+    return tr("… {localeCount} earlier characters\n{substring}", "localeCount" to localeCount(cut), "substring" to text.substring(cut))
 }
 
 /** The first [max] lines of [text] (a `split("\n")` prefix, walked with indexOf) and how many lines it has. */
@@ -105,8 +108,8 @@ internal class DiffCardPlan(val files: List<List<PlannedFile>>, val groupsDrawn:
     val more: String? get() = when {
         hiddenFiles <= 0 -> null
         // A hidden change with no diff has no lines to count: "+1 more file" alone.
-        hiddenRows <= 0 -> "+${localeCount(hiddenFiles)} more file${if (hiddenFiles == 1) "" else "s"}"
-        else -> "${moreLinesLabel(hiddenRows)} · +${localeCount(hiddenFiles)} more file${if (hiddenFiles == 1) "" else "s"}"
+        hiddenRows <= 0 -> moreFilesLabel(hiddenFiles)
+        else -> "${moreLinesLabel(hiddenRows)} · ${moreFilesLabel(hiddenFiles)}"
     }
 }
 
@@ -135,7 +138,7 @@ internal fun planDiffCard(diffs: List<String>, budget: Int = DIFF_CARD_MAX_ROWS,
         hiddenRows += parse.hiddenRows
         hiddenFiles += parse.hiddenFiles
         left -= parse.files.sumOf { it.rows.size }
-        parse.files.mapIndexed { index, file -> PlannedFile(file, file.newPath ?: file.oldPath ?: "Patch ${index + 1}", file.rows.size) }
+        parse.files.mapIndexed { index, file -> PlannedFile(file, file.newPath ?: file.oldPath ?: tr("Patch {index}", "index" to (index + 1)), file.rows.size) }
     }
     return DiffCardPlan(out, groupsDrawn, hiddenRows, hiddenFiles)
 }
@@ -180,7 +183,7 @@ internal fun commandView(block: JsObj): CommandView {
     val output = record(block["output"])
     val streaming = block["output"] as? JsStr
     return CommandView(
-        command = text(input["command"]).ifEmpty { "Command" },
+        command = text(input["command"]).ifEmpty { tr("Command") },
         cwd = optionalText(input["cwd"]),
         source = optionalText(input["source"]),
         output = streaming?.value ?: text(output["text"]),
@@ -508,9 +511,9 @@ internal fun subagentView(block: JsObj): SubagentActivityView {
 
 /** `statusText` (codex-rich-renderers.tsx:43). */
 internal fun richStatusText(running: Boolean, failed: Boolean, status: String? = null): String = when {
-    running -> "running"
-    failed -> status?.ifEmpty { null } ?: "failed"
-    else -> status?.ifEmpty { null } ?: "completed"
+    running -> tr("running")
+    failed -> status?.ifEmpty { null } ?: tr("failed")
+    else -> status?.ifEmpty { null } ?: tr("completed")
 }
 
 /** `formatDuration`: "420 ms", "4.2 s", "12 s" (`toFixed` rounds half away from zero). */
@@ -519,7 +522,7 @@ internal fun formatDuration(durationMs: Double?): String? {
     if (durationMs < 1_000) return "${jsRound(durationMs).let { com.tether.app.protocol.tree.JsNumberFormat.toJsString(it) }} ms"
     val seconds = durationMs / 1_000
     val digits = if (durationMs < 10_000) 1 else 0
-    return "${toFixed(seconds, digits)} s"
+    return "${I18n.decimalText(toFixed(seconds, digits))} s"
 }
 
 /** `Math.round`: half toward +∞. */
@@ -551,15 +554,15 @@ internal fun transcriptPlan(turn: JsObj): PlanView? {
 
 /** `PLAN_LABELS`. */
 internal fun planLabel(status: String): String = when (status) {
-    "pending" -> "Pending"
-    "in_progress" -> "In progress"
-    "completed" -> "Completed"
+    "pending" -> tr("Pending")
+    "in_progress" -> tr("In progress")
+    "completed" -> tr("Completed")
     else -> ""
 }
 
 /** "2 of 3 complete" / "No steps". */
 internal fun planCount(plan: PlanView): String =
-    if (plan.steps.isEmpty()) "No steps" else "${plan.completed} of ${plan.steps.size} complete"
+    if (plan.steps.isEmpty()) tr("No steps") else "${plan.completed} of ${plan.steps.size} complete"
 
 /** `CodexPlanCard` renders nothing for an empty plan with no explanation. */
 internal fun planShows(plan: PlanView?): Boolean = plan != null && (plan.steps.isNotEmpty() || plan.explanation != null)
@@ -571,7 +574,7 @@ data class ReviewView(val reviewId: String, val status: String, val target: Stri
     val cancelled: Boolean get() = status == "cancelled"
 
     /** `reviewStatus`: "in progress" while started, else the status verbatim. */
-    val statusLabel: String get() = if (status == "started") "in progress" else status
+    val statusLabel: String get() = if (status == "started") tr("in progress") else status
 }
 
 internal fun reviews(turn: JsObj): List<ReviewView> = (turn["reviews"] as? JsArr)?.mapNotNull { v ->
@@ -639,3 +642,5 @@ internal fun taskView(block: JsObj): TaskView {
         failed = block.isErrorBlock(),
     )
 }
+
+internal fun moreFilesLabel(count: Int): String = trn(count, "+{n} more file", "+{n} more files", "n" to localeCount(count))

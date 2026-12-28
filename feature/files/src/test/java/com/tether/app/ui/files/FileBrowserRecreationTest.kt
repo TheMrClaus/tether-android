@@ -127,12 +127,27 @@ class FileBrowserRecreationTest {
      * generous because the fake server is real sockets on a shared, often heavily loaded host; a passing
      * wait returns as soon as its condition holds, so this costs nothing when green (ta-u2n verifier, low 1).
      */
-    private fun waitFor(condition: () -> Boolean) = compose.waitUntil(WAIT_MS) {
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        condition()
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        try {
+            compose.waitUntil(WAIT_MS) {
+                // A condition that reads no compose node (the chooser, the cache) must still publish state written
+                // off a frame: without this a finished share sat unnoticed until the wait ran out.
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                condition()
+            }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            // What the browser and the server saw, so a timeout under load names its own cause.
+            val s = state
+            throw AssertionError(
+                "timed out waiting for $what: open=${s?.isOpen} dir=${s?.currentDir} pendingShare=${s?.pendingShare != null} " +
+                    "error=${s?.mutationError} shares=${shareDirs().size} requests=${seen.map { "${it.method} ${it.path}" }}",
+                e,
+            )
+        }
     }
 
-    private fun waitForText(text: String) = waitFor { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForText(text: String) = waitFor("\"$text\"") { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     private fun openInDocs() {
         compose.runOnIdle { state!!.open() }
@@ -155,7 +170,7 @@ class FileBrowserRecreationTest {
         compose.onNodeWithContentDescription("Actions for README.md").performClick()
         compose.onNodeWithText("Share…").performClick()
         // The copy is made and the share sheet started; the claim runs in the same main-thread step.
-        waitFor { chooserStarted() && state!!.pendingShare == null }
+        waitFor("the share sheet") { chooserStarted() && state!!.pendingShare == null }
         assertEquals(1, shareDirs().size)
     }
 
@@ -187,7 +202,7 @@ class FileBrowserRecreationTest {
         val picked = Uri.parse("content://picker.example/document/42")
         shadowOf(context.contentResolver).registerInputStream(picked, ByteArrayInputStream(byteArrayOf(1, 2, 3)))
         scenario.onActivity { it.activityResultRegistry.dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(picked)) }
-        waitFor { seen.any { it.method == "PUT" } }
+        waitFor("the upload") { seen.any { it.method == "PUT" } }
     }
 
     private fun putFolder() = seen.first { it.method == "PUT" }.requestUrl!!.queryParameter("path")
@@ -215,7 +230,7 @@ class FileBrowserRecreationTest {
         shareReadme()
         val before = state
         identity.value = null
-        waitFor { shareDirs().isEmpty() }
+        waitFor("the sweep") { shareDirs().isEmpty() }
         compose.waitForIdle()
         assertNotSame("the signed-out session's browser is gone", before, state)
         assertFalse(state!!.isOpen)
@@ -225,7 +240,7 @@ class FileBrowserRecreationTest {
     @Test fun anotherServerAlsoEndsTheSession() {
         shareReadme()
         identity.value = "another-server"
-        waitFor { shareDirs().isEmpty() }
+        waitFor("the sweep") { shareDirs().isEmpty() }
     }
 }
 

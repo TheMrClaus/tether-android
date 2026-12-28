@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.layout.layout
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.TetherDimens
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -176,13 +177,7 @@ internal fun BubbleBox(look: BubbleLook, alignEnd: Boolean, modifier: Modifier, 
 @Composable
 private fun HandoverAttributionLabel(attribution: UserAttribution, ink: Color) {
     val type = LocalTetherTypography.current
-    val shown = when (attribution.kind) {
-        UserAttribution.Kind.Instruction -> androidx.compose.ui.text.AnnotatedString(attribution.label.uppercase())
-        UserAttribution.Kind.Prompt -> androidx.compose.ui.text.buildAnnotatedString {
-            append(HANDOVER_PROMPT_LABEL_PREFIX.uppercase())
-            append(attribution.label.removePrefix(HANDOVER_PROMPT_LABEL_PREFIX))
-        }
-    }
+    val shown = handoverDrawnLabel(attribution)
     Text(
         shown,
         style = type.chatBody.copy(fontSize = 11.2.sp, fontWeight = FontWeight(400), letterSpacing = 0.04.em, lineHeight = 1.35.em),
@@ -212,7 +207,7 @@ internal fun YouLabel() {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Text(
-        "You",
+        tr("You"),
         style = type.ui.let { TextStyle(fontFamily = it, fontSize = 12.sp, fontWeight = FontWeight(600), lineHeight = 1.35.em) },
         color = t.css.inkMuted,
         maxLines = 1,
@@ -298,7 +293,7 @@ internal fun UserBubble(block: TurnBlock, modifier: Modifier = Modifier, timeLab
 }
 
 internal const val REPLY_STUB_TAG = "reply-stub"
-internal const val REPLYING_TO = "Replying to"
+internal val REPLYING_TO: String get() = tr("Replying to")
 
 /**
  * W110 (globals.css f9ac19b4 .chat-reply-stub): the sent "Replying to" stub: a 2dp rule at the start, the Reply glyph, the label
@@ -319,7 +314,7 @@ private fun ReplyStub(context: com.tether.app.protocol.model.MessageContextExcer
             .padding(top = 2.dp, bottom = 6.dp)
             .overflowTouchHeight(TetherDimens.touchTargetDp)
             .clickable(role = Role.Button) { jump?.invoke(context.sourceTurnId.orEmpty(), context.sourceBlockId.orEmpty()) }
-            .semantics(mergeDescendants = true) { contentDescription = "$label: $excerpt. Show message" }
+            .semantics(mergeDescendants = true) { contentDescription = tr("{label}: {excerpt}. Show message", "label" to label, "excerpt" to excerpt) }
             .testTag(REPLY_STUB_TAG),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -344,7 +339,7 @@ private fun Modifier.overflowTouchHeight(min: androidx.compose.ui.unit.Dp): Modi
 }
 
 /** Spec §1 V6: a queued message delivered INTO the running turn says so: `CornerDownRight` + [STEERED_STAMP]. A turn-end delivery has no stamp. */
-internal const val STEERED_STAMP = "Sent during the turn"
+internal val STEERED_STAMP: String get() = tr("Sent during the turn")
 internal const val STEERED_STAMP_TAG = "steered-stamp"
 
 /**
@@ -354,8 +349,8 @@ internal const val STEERED_STAMP_TAG = "steered-stamp"
  */
 internal const val PENDING_STEER_BLOCK_PREFIX = "pending-steer:"
 internal const val PENDING_STEER_TAG = "pending-steer"
-internal const val PENDING_STEER_NOTE = "Waiting — OpenCode runs this after you answer the request above."
-internal const val PENDING_STEER_NEXT_NOTE = "Waiting — OpenCode sends this with your next message."
+internal val PENDING_STEER_NOTE: String get() = tr("Waiting — OpenCode runs this after you answer the request above.")
+internal val PENDING_STEER_NEXT_NOTE: String get() = tr("Waiting — OpenCode sends this with your next message.")
 internal const val PENDING_STEER_NEXT_BLOCK_PREFIX = "pending-steer-next:"
 
 /** lib/delivery-state.ts:38 pendingSteerNote: the waiting note of a pending-steer block id, null for any other block. */
@@ -576,7 +571,7 @@ internal fun StreamingCaret(style: TextStyle) {
                 .size(width = 8.dp, height = 16.dp)
                 .graphicsLayer { this.alpha = alpha }
                 .background(t.violet)
-                .semantics { contentDescription = "Streaming" },
+                .semantics { contentDescription = tr("Streaming") },
         )
     }
 }
@@ -604,8 +599,8 @@ fun ThinkingCard(block: TurnBlock, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { open = !open }
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "Thinking"
-                    stateDescription = if (open) "Expanded" else "Collapsed"
+                    contentDescription = tr("Thinking")
+                    stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +611,7 @@ fun ThinkingCard(block: TurnBlock, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(t.css.spaceSm))
             // T6.7: `.chat-thinking-head { user-select: none }`.
             androidx.compose.foundation.text.selection.DisableSelection {
-                Text("Thinking", style = type.codeBlock.copy(fontSize = 12.48.sp, lineHeight = TextUnit.Unspecified), color = t.muted, modifier = Modifier.weight(1f))
+                Text(tr("Thinking"), style = type.codeBlock.copy(fontSize = 12.48.sp, lineHeight = TextUnit.Unspecified), color = t.muted, modifier = Modifier.weight(1f))
             }
         }
         if (open) {
@@ -666,7 +661,7 @@ internal fun BubbleAttachments(attachments: List<com.tether.app.protocol.model.A
         split.chips.forEach { attachment -> BubbleAttachmentChip(attachment, look) }
         if (split.media.isNotEmpty() && split.sentAsPath) {
             Text(
-                "Sent to the agent as a file path, not an image.",
+                tr("Sent to the agent as a file path, not an image."),
                 style = look.style.copy(fontSize = 11.2.sp),
                 color = t.muted,
                 modifier = Modifier.fillMaxWidth(),
@@ -703,7 +698,7 @@ private fun BubbleAttachmentChip(attachment: com.tether.app.protocol.model.Attac
             modifier = Modifier.weight(1f, fill = false),
         )
         if (attachment.delivery == "path") {
-            Text("sent as a path", style = look.style.copy(fontSize = 10.88.sp), color = t.muted, maxLines = 1)
+            Text(tr("sent as a path"), style = look.style.copy(fontSize = 10.88.sp), color = t.muted, maxLines = 1)
         }
     }
 }

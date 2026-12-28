@@ -1,14 +1,20 @@
 package com.tether.app.ui.usage
 
-import androidx.compose.runtime.staticCompositionLocalOf
+import com.tether.app.protocol.i18n.dateFormatter
+import com.tether.app.protocol.i18n.DateKind
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.Format
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** The plural form to take for a JS number: its own value when it is a small whole number, else the "other" form. */
+internal fun pluralOf(value: Double): Int = if (value % 1.0 == 0.0 && value >= 0 && value <= Int.MAX_VALUE) value.toInt() else 2
 
 /**
  * T9.2: the clock, locale and zone the Usage surfaces read. Production reads the device's; tests
@@ -22,7 +28,8 @@ data class UsageEnv(
     val fixedNow: Long? = null,
 )
 
-val LocalUsageEnv = staticCompositionLocalOf { UsageEnv() }
+/** Unprovided, every read builds a fresh env, so the phone's zone is read as it is now, not once per process. */
+val LocalUsageEnv = compositionLocalWithComputedDefaultOf { UsageEnv() }
 
 /**
  * The web's number and date formats on these surfaces (usage-dashboard.tsx:52-58, the dialogs'
@@ -40,41 +47,46 @@ object UsageFormat {
     }
 
     /** `money.format(n)`: USD, no fraction digits ("$1,235"). */
-    fun money(n: Double): String = sign(n) + "$" + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(0, RoundingMode.HALF_UP))
+    fun money(n: Double): String = sign(n) + dollar() + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(0, RoundingMode.HALF_UP))
 
     /** `money2.format(n)`: USD, two fraction digits ("$12.35"). */
-    fun money2(n: Double): String = sign(n) + "$" + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(2, RoundingMode.HALF_UP))
+    fun money2(n: Double): String = sign(n) + dollar() + group(BigDecimal(numberToString(kotlin.math.abs(safe(n)))).setScale(2, RoundingMode.HALF_UP))
 
     /** A JS number's own text (`${pct}%`, `${sharePct}%`). */
-    fun js(n: Double): String = numberToString(n)
+    fun js(n: Double): String = I18n.decimalText(numberToString(n))
 
     /** `toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })` → "09:05 AM". */
-    fun clock(ms: Double, env: UsageEnv): String = pattern("hh:mm a", ms, env)
+    fun clock(ms: Double, env: UsageEnv): String = pattern(DateKind.Time, "hh:mm a", ms, env)
 
     /** `toLocaleTimeString()` → "9:05:12 AM". */
-    fun longClock(ms: Double, env: UsageEnv): String = pattern("h:mm:ss a", ms, env)
+    fun longClock(ms: Double, env: UsageEnv): String = pattern(DateKind.TimeSeconds, "h:mm:ss a", ms, env)
 
     /** `toLocaleString()` → "10/3/2026, 9:05:12 AM". */
-    fun dateTime(ms: Double, env: UsageEnv): String = pattern("M/d/yyyy, h:mm:ss a", ms, env)
+    fun dateTime(ms: Double, env: UsageEnv): String = pattern(DateKind.NumericDateTimeSeconds, "M/d/yyyy, h:mm:ss a", ms, env)
 
     /** `toLocaleDateString(undefined, { month: "short", day: "numeric" })` → "Sep 24". */
-    fun monthDay(ms: Double, env: UsageEnv): String = pattern("MMM d", ms, env)
+    fun monthDay(ms: Double, env: UsageEnv): String = pattern(DateKind.DayMonth, "MMM d", ms, env)
 
     /** claude-reset-grant-dialog.tsx `when()`: "Thu, Sep 24, 9:05 AM". */
-    fun weekdayDateTime(ms: Double, env: UsageEnv): String = pattern("EEE, MMM d, h:mm a", ms, env)
+    fun weekdayDateTime(ms: Double, env: UsageEnv): String = pattern(DateKind.WeekdayDayMonthTime, "EEE, MMM d, h:mm a", ms, env)
 
-    private fun pattern(p: String, ms: Double, env: UsageEnv): String =
-        if (!ms.isFinite()) "Invalid Date" else DateTimeFormatter.ofPattern(p, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
+    private fun pattern(kind: DateKind, english: String, ms: Double, env: UsageEnv): String =
+        if (!ms.isFinite()) tr("Invalid Date") else dateFormatter(kind, english, env.locale).format(Instant.ofEpochMilli(ms.toLong()).atZone(env.zone))
 
     private fun safe(n: Double) = if (n.isFinite()) n else 0.0
 
     private fun sign(n: Double) = if (n < 0) "-" else ""
 
+    /** Intl's US dollar sign: "$" in English, "US$" and a no-break space in Portuguese. */
+    private fun dollar() = if (portuguese()) "US$\u00a0" else "$"
+
+    private fun portuguese() = I18n.locale(Locale.US) != Locale.US
+
     private fun group(value: BigDecimal): String {
         val plain = value.toPlainString()
         val integer = plain.substringBefore('.')
-        val grouped = integer.reversed().chunked(3).joinToString(",").reversed()
-        return grouped + plain.substring(integer.length)
+        val grouped = integer.reversed().chunked(3).joinToString(if (portuguese()) "." else ",").reversed()
+        return grouped + I18n.decimalText(plain.substring(integer.length))
     }
 
     /** usage-dashboard.tsx `shortPath`: "—", the path itself, or "…/<last two>". */

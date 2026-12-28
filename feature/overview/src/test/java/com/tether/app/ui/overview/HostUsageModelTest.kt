@@ -126,11 +126,11 @@ class HostUsageModelTest {
         assertEquals(Tone.Warning, HostUsagePresentation.meterTone(89.99))
         assertEquals(Tone.Danger, HostUsagePresentation.meterTone(90.0))
         assertEquals(Tone.Danger, HostUsagePresentation.meterTone(100.0))
-        val m = HostUsagePresentation.Meter("CPU", 140.0, "140%", null)
+        val m = HostUsagePresentation.Meter(HostUsagePresentation.MeterKind.Cpu, "CPU", 140.0, "140%", null)
         assertEquals(100.0, m.clamped!!, 0.0)
         assertEquals(Tone.Danger, m.tone)
-        assertEquals(0.0, HostUsagePresentation.Meter("CPU", -3.0, "", null).clamped!!, 0.0)
-        assertEquals(Tone.None, HostUsagePresentation.Meter("CPU", null, "", "Measuring…").tone)
+        assertEquals(0.0, HostUsagePresentation.Meter(HostUsagePresentation.MeterKind.Cpu, "CPU", -3.0, "", null).clamped!!, 0.0)
+        assertEquals(Tone.None, HostUsagePresentation.Meter(HostUsagePresentation.MeterKind.Cpu, "CPU", null, "", "Measuring…").tone)
     }
 
     @Test fun anUnavailableReadingSaysWhyAndIsNeverZero() {

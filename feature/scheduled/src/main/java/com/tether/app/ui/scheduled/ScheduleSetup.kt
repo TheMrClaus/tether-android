@@ -7,6 +7,7 @@ import com.tether.app.client.SetupConsentSteps
 import com.tether.app.client.WorktreeSourceReply
 import com.tether.app.protocol.OrNull
 import com.tether.app.protocol.ScheduledActionInput
+import com.tether.app.protocol.i18n.tr
 
 /*
  * ta-m7ef (tether PR #241, PROTOCOL 143 r3): an isolated schedule runs its project's setup only if the owner
@@ -49,16 +50,15 @@ sealed interface ScheduleSetupOutcome {
 }
 
 object ScheduleSetup {
-    const val LINK_DOWN_COPY = "The secure link is reconnecting — the schedule was not saved."
-    const val CHECKING = "Checking what this project's setup would run…"
-    const val CONFIRM_LABEL = "Approve this project's setup for the schedule"
-    const val TITLE = "This project's setup will run on this host before each run"
-    const val BACK = "Back"
-    const val SAVE_WITHOUT = "Save without setup"
-    const val APPROVE = "Approve setup and save"
-    const val SETUP_LABEL = "Setup — runs before each run's first turn"
-    const val PORT_SCRIPT_LABEL =
-        "Service port script — executed when a service of a run is started (only while its contents still match what you approve)"
+    val LINK_DOWN_COPY: String get() = tr("The secure link is reconnecting — the schedule was not saved.")
+    val CHECKING: String get() = tr("Checking what this project's setup would run…")
+    val CONFIRM_LABEL: String get() = tr("Approve this project's setup for the schedule")
+    val TITLE: String get() = tr("This project's setup will run on this host before each run")
+    val BACK: String get() = tr("Back")
+    val SAVE_WITHOUT: String get() = tr("Save without setup")
+    val APPROVE: String get() = tr("Approve setup and save")
+    val SETUP_LABEL: String get() = tr("Setup — runs before each run's first turn")
+    val PORT_SCRIPT_LABEL: String get() = tr("Service port script — executed when a service of a run is started (only while its contents still match what you approve)")
 
     /** The saved input with its consent: an explicit null when none is given (the web's `setupConsent: null`). */
     fun withConsent(input: ScheduledActionInput, consent: String?): ScheduledActionInput = input.copy(setupConsent = OrNull(consent))

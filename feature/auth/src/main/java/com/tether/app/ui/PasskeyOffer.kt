@@ -37,6 +37,7 @@ import com.tether.app.client.PasskeyRegistered
 import com.tether.app.client.PasskeyRegistration
 import com.tether.app.client.SecurityResult
 import com.tether.app.client.SignInMethod
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherDialogSurface
@@ -59,19 +60,19 @@ import kotlinx.coroutines.withContext
 // ─────────────────────────────────────────────────────────────────────────────
 
 object PasskeyOfferCopy {
-    const val TITLE = "Add a passkey?"
-    const val BODY = "Next time, sign in to this console with your phone's screen lock instead of the password."
-    const val ADD = "Add passkey"
-    const val ADDING = "Waiting for your passkey…"
-    const val NOT_NOW = "Not now"
-    const val DONT_ASK = "Don't ask again"
-    const val CLOSE = "Close"
-    const val ADDED = "Passkey added. Next time, continue with your passkey."
-    const val ALREADY = "This phone already has a passkey for this console."
-    const val FAILED = "This phone could not create a passkey for this console, so Tether will not offer it again here. " +
-        "You can still add one in Settings."
-    const val ORPHANED = "The passkey was created on this phone but not saved on the server; you can remove it from your passkey manager."
-    const val SERVER_FAILED = "The passkey could not be added. You can add one later in Settings."
+    val TITLE: String get() = tr("Add a passkey?")
+    val BODY: String get() = tr("Next time, sign in to this console with your phone's screen lock instead of the password.")
+    val ADD: String get() = tr("Add passkey")
+    val ADDING: String get() = tr("Waiting for your passkey…")
+    val NOT_NOW: String get() = tr("Not now")
+    val DONT_ASK: String get() = tr("Don't ask again")
+    val CLOSE: String get() = tr("Close")
+    val ADDED: String get() = tr("Passkey added. Next time, continue with your passkey.")
+    val ALREADY: String get() = tr("This phone already has a passkey for this console.")
+    val FAILED: String get() = tr("This phone could not create a passkey for this console, so Tether will not offer it again here. " +
+        "You can still add one in Settings.")
+    val ORPHANED: String get() = tr("The passkey was created on this phone but not saved on the server; you can remove it from your passkey manager.")
+    val SERVER_FAILED: String get() = tr("The passkey could not be added. You can add one later in Settings.")
     const val DEFAULT_LABEL = "Passkey"
 }
 

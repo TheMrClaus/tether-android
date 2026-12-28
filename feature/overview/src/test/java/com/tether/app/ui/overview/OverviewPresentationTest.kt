@@ -1,5 +1,6 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.model.OverviewAttention
 import com.tether.app.protocol.model.OverviewCard
 import com.tether.app.protocol.model.OverviewCounts
@@ -45,8 +46,8 @@ class OverviewPresentationTest {
         assertEquals("", OverviewFormat.ago(null, 5))
         assertEquals("just now", OverviewFormat.ago(1_000, 30_000))
         assertEquals("3m ago", OverviewFormat.ago(1_000, 1_000 + 3 * 60_000L))
-        assertEquals("1 workspace", OverviewFormat.plural(1, "workspace"))
-        assertEquals("2 workspaces", OverviewFormat.plural(2, "workspace"))
+        assertEquals("1 active workspace", OverviewPhrases.activeWorkspaces(1))
+        assertEquals("2 active workspaces", OverviewPhrases.activeWorkspaces(2))
     }
 
     @Test fun `every status has words and a glyph of its own`() {
@@ -220,5 +221,22 @@ class OverviewPresentationTest {
         assertEquals(true, OverviewPresentation.reviewStillPending(tree(questions = mapOf("r1" to request)), "r1"))
         assertEquals(false, OverviewPresentation.reviewStillPending(tree(), "r1"))
         assertEquals("a closed turn holds no live request", false, OverviewPresentation.reviewStillPending(tree(approvals = mapOf("r1" to request), active = null), "r1"))
+    }
+
+    /** W127-A8: the glossary's units in Portuguese; the English above is the web's. */
+    @Test
+    fun durationsTakeThePortugueseUnits() {
+        I18n.use("pt-BR") {
+            assertEquals("<1 min", OverviewFormat.duration(59_999))
+            assertEquals("4 min", OverviewFormat.duration(4 * 60_000L))
+            assertEquals("2 h 14 min", OverviewFormat.duration((2 * 60 + 14) * 60_000L))
+            assertEquals("26 d", OverviewFormat.duration(26 * 86_400_000L))
+        }
+    }
+
+    /** W127 design finding 7: the tab counts sessions, so it is plural. */
+    @Test fun theActiveTabIsPluralInPortuguese() {
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.ENGLISH) { assertEquals("Active", StatusTab.Active.label) }
+        com.tether.app.protocol.i18n.I18n.use(com.tether.app.protocol.i18n.I18n.PT_BR) { assertEquals("Ativas", StatusTab.Active.label) }
     }
 }

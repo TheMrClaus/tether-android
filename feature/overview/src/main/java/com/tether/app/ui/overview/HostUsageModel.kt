@@ -1,10 +1,14 @@
 package com.tether.app.ui.overview
 
+import com.tether.app.protocol.hostUsageWords
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.HostMetrics
 import com.tether.app.client.HostReading
 import com.tether.app.client.LabelText
 import com.tether.app.client.OverviewMetricsResult
 import com.tether.app.client.OverviewUsage
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.FreshnessCopy
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -82,24 +86,24 @@ object HostUsageModel {
  * through the label rule here; the reasons are looked up, never drawn.
  */
 object HostUsagePresentation {
-    const val TITLE = "Host & usage"
-    const val MEASURING = "Measuring…"
-    const val UNAVAILABLE = "Unavailable"
-    const val THIS_NODE = "This node"
-    const val TOKENS_TODAY = "Tokens today"
-    const val BLOCKED = "Blocked by a sign-in page"
-    const val BLOCKED_DETAIL = "A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/overview/ for paired devices."
+    val TITLE: String get() = tr("Host & usage")
+    val MEASURING: String get() = tr("Measuring…")
+    val UNAVAILABLE: String get() = tr("Unavailable")
+    val THIS_NODE: String get() = tr("This node")
+    val TOKENS_TODAY: String get() = tr("Tokens today")
+    val BLOCKED: String get() = tr("Blocked by a sign-in page")
+    val BLOCKED_DETAIL: String get() = tr("A sign-in gateway (SSO or a proxy) answered instead of Tether. Exempt /api/overview/ for paired devices.")
 
     /** overview-host.tsx UNAVAILABLE_TEXT. */
-    val UNAVAILABLE_TEXT: Map<String, String> = mapOf(
+    val UNAVAILABLE_TEXT: Map<String, String> by perLanguage { mapOf(
         "warming_up" to MEASURING,
         "no_interval" to MEASURING,
         "not_sampled" to MEASURING,
-        "unsupported" to "Not available here",
-        "read_failed" to "Could not read",
-        "no_state_dir" to "No state volume",
-        "timeout" to "Timed out",
-    )
+        "unsupported" to tr("Not available here"),
+        "read_failed" to tr("Could not read"),
+        "no_state_dir" to tr("No state volume"),
+        "timeout" to tr("Timed out"),
+    ) }
 
     enum class Tone { None, Normal, Warning, Danger }
 
@@ -111,7 +115,12 @@ object HostUsagePresentation {
     }
 
     /** One `Meter`: [percent] null = no bar (unavailable or loading). */
-    data class Meter(val label: String, val percent: Double?, val value: String, val unavailable: String?, val compact: String = value) {
+    /** Which meter it is; [id] is what test tags are built from, never the drawn label. */
+    enum class MeterKind(val id: String) { Cpu("CPU"), Memory("Memory"), Disk("Disk") }
+
+    data class Meter(val kind: MeterKind, val label: String, val percent: Double?, val value: String, val unavailable: String?, val compact: String = value) {
+        /** The memory meter is drawn in the running ink. */
+        val memory: Boolean get() = kind == MeterKind.Memory
         /** `Math.min(100, Math.max(0, percent))`. */
         val clamped: Double? get() = percent?.coerceIn(0.0, 100.0)
         val tone: Tone get() = clamped?.let(::meterTone) ?: Tone.None
@@ -138,6 +147,9 @@ object HostUsagePresentation {
         val usageNote: String,
     )
 
+    /** The age the stale pill names: none for an age that reads as [justNow]. */
+    fun staleAge(age: String?, justNow: String = FreshnessCopy.JUST_NOW): String? = age?.takeIf { it != justNow }
+
     /** overview-host.tsx `hostStale`. */
     fun hostStale(host: MetricsReading<HostMetrics>, now: Long): Boolean {
         val data = host.data ?: return false
@@ -158,9 +170,10 @@ object HostUsagePresentation {
         }
 
         val meters = listOf(
-            Meter("CPU", cpu?.percent, cpu?.let { "${jsRound(it.percent)}%" }.orEmpty(), if (cpu != null) null else reason(data?.cpu)),
+            Meter(MeterKind.Cpu, "CPU", cpu?.percent, cpu?.let { "${jsRound(it.percent)}%" }.orEmpty(), if (cpu != null) null else reason(data?.cpu)),
             Meter(
-                "Memory",
+                MeterKind.Memory,
+                tr("Memory"),
                 memory?.let { it.usedBytes / it.totalBytes * 100 },
                 memory?.let { "${gigabytes(it.usedBytes)} / ${gigabytes(it.totalBytes)} GB" }.orEmpty(),
                 if (memory != null) null else reason(data?.memory),
@@ -168,7 +181,8 @@ object HostUsagePresentation {
                 compact = memory?.let { "${gigabytes(it.usedBytes)}/${gigabytes(it.totalBytes)}G" }.orEmpty(),
             ),
             Meter(
-                "Disk",
+                MeterKind.Disk,
+                tr("Disk"),
                 disk?.let { it.usedBytes / it.totalBytes * 100 },
                 disk?.let { "${jsRound(it.usedBytes / it.totalBytes * 100)}%" }.orEmpty(),
                 if (disk != null) null else reason(data?.disk),
@@ -178,14 +192,14 @@ object HostUsagePresentation {
         val blocked = host.fault is MetricsFault.Blocked || usage.fault is MetricsFault.Blocked
         val notice = when {
             blocked -> Notice(blocked = true, text = BLOCKED, detail = BLOCKED_DETAIL)
-            host.fault != null && data == null -> Notice(blocked = false, text = "Host readings unavailable: ${faultText(host.fault)}")
+            host.fault != null && data == null -> Notice(blocked = false, text = tr("Host readings unavailable: {fault}", "fault" to faultText(host.fault)))
             else -> null
         }
 
         val freshness = if (!stale) null else {
-            val age = FreshnessCopy.age(host.at, now)?.takeIf { it != "just now" }
-            val words = if (connected) "Stale" else "Offline"
-            Freshness(offline = !connected, label = age?.let { "$words · updated $it" } ?: words)
+            val age = staleAge(FreshnessCopy.age(host.at, now))
+            val words = if (connected) tr("Stale") else tr("Offline")
+            Freshness(offline = !connected, label = age?.let { tr("{words} · updated {age}", "words" to words, "age" to it) } ?: words)
         }
 
         val summary = usage.data
@@ -193,17 +207,17 @@ object HostUsagePresentation {
         val tokensValue = when {
             usage.fault != null && summary == null -> UNAVAILABLE
             summary == null -> "…"
-            today == null -> "Not reported"
+            today == null -> tr("Not reported")
             else -> tokens(today)
         }
         return Tile(
-            scope = data?.scopeLabel?.let { LabelText.title(it, LabelText.MAX_LABEL) }?.takeIf { it.isNotEmpty() } ?: THIS_NODE,
+            scope = data?.scopeLabel?.let { hostUsageWords(LabelText.title(it, LabelText.MAX_LABEL)) }?.takeIf { it.isNotEmpty() } ?: THIS_NODE,
             freshness = freshness,
             notice = notice,
             busy = data == null && host.fault == null,
             meters = meters,
-            diskNote = disk?.let { "Disk: state volume, ${gigabytes(it.availableBytes)} GB free" },
-            tokensLabel = summary?.label?.let { LabelText.title(it, LabelText.MAX_LABEL) }?.takeIf { it.isNotEmpty() } ?: TOKENS_TODAY,
+            diskNote = disk?.let { tr("Disk: state volume, {gigabytes} GB free", "gigabytes" to gigabytes(it.availableBytes)) },
+            tokensLabel = summary?.label?.let { hostUsageWords(LabelText.title(it, LabelText.MAX_LABEL)) }?.takeIf { it.isNotEmpty() } ?: TOKENS_TODAY,
             tokensValue = tokensValue,
             usageNote = usageNote(summary, usage.at, now),
         )
@@ -211,23 +225,23 @@ object HostUsagePresentation {
 
     /** overview-host.tsx's usage footnote: "UTC day · partial: … · not reported: … · just now". */
     fun usageNote(summary: OverviewUsage?, at: Long?, now: Long): String = buildString {
-        append("UTC day")
+        append(tr("UTC day"))
         val coverage = summary?.coverage.orEmpty()
         fun names(status: String) = coverage.filter { it.status == status }.map { LabelText.title(it.provider, LabelText.MAX_LABEL) }
-        names("partial").takeIf { it.isNotEmpty() }?.let { append(" · partial: ").append(it.joinToString(", ")) }
-        names("not_reported").takeIf { it.isNotEmpty() }?.let { append(" · not reported: ").append(it.joinToString(", ")) }
+        names("partial").takeIf { it.isNotEmpty() }?.let { append(tr(" · partial: ")).append(it.joinToString(", ")) }
+        names("not_reported").takeIf { it.isNotEmpty() }?.let { append(tr(" · not reported: ")).append(it.joinToString(", ")) }
         if (at != null && at != 0L) append(" · ").append(OverviewFormat.ago(at, now))
     }
 
     /** What a failed fetch says (overview-host.tsx: "Signed out" for a 401, else `HTTP <status>`). */
     fun faultText(fault: MetricsFault): String = when (fault) {
-        MetricsFault.SignedOut -> "Signed out"
+        MetricsFault.SignedOut -> tr("Signed out")
         MetricsFault.Forbidden -> "HTTP 403"
-        MetricsFault.LocalNetworkBlocked -> "Local network access is blocked"
+        MetricsFault.LocalNetworkBlocked -> tr("Local network access is blocked")
         is MetricsFault.Blocked -> BLOCKED
         is MetricsFault.Unavailable -> when (fault.code) {
             null -> UNAVAILABLE
-            in 200..299 -> "Unreadable answer"
+            in 200..299 -> tr("Unreadable answer")
             else -> "HTTP ${fault.code}"
         }
     }
@@ -237,7 +251,7 @@ object HostUsagePresentation {
     /** overview-format.ts `formatGigabytes`: one decimal under 100 GB ("12.6"), whole above. */
     fun gigabytes(bytes: Double): String {
         val value = bytes / GB
-        return if (value >= 100) toFixed(value, 0) else toFixed(value, 1)
+        return if (value >= 100) toFixed(value, 0) else I18n.decimalText(toFixed(value, 1))
     }
 
     /** overview-format.ts `formatTokens`: "912", "48.2K", "1.28M", "3.10B". */
@@ -245,9 +259,9 @@ object HostUsagePresentation {
         if (!value.isFinite()) return "—"
         val abs = kotlin.math.abs(value)
         return when {
-            abs >= 1e9 -> "${toFixed(value / 1e9, 2)}B"
-            abs >= 1e6 -> "${toFixed(value / 1e6, 2)}M"
-            abs >= 1e3 -> "${toFixed(value / 1e3, 1)}K"
+            abs >= 1e9 -> "${I18n.decimalText(toFixed(value / 1e9, 2))}B"
+            abs >= 1e6 -> "${I18n.decimalText(toFixed(value / 1e6, 2))}M"
+            abs >= 1e3 -> "${I18n.decimalText(toFixed(value / 1e3, 1))}K"
             else -> jsRound(value).toString()
         }
     }

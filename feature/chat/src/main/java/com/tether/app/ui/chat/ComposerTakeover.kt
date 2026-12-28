@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.HandoffBriefReading
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
@@ -114,16 +115,16 @@ internal fun handoffCandidates(sessions: List<AgentSession>, self: AgentSession,
 
 /** chat-view.tsx :2838-2844: why a source cannot be taken over now (null: it can). */
 internal fun handoffRefusal(source: AgentSession): String? = when (source.status) {
-    "active" -> "“${LabelText.label(source.name)}” is running — interrupt it first, then take over."
-    "waiting" -> "“${LabelText.label(source.name)}” is waiting on a prompt — resolve it first, then take over."
+    "active" -> tr("“{label}” is running — interrupt it first, then take over.", "label" to LabelText.label(source.name))
+    "waiting" -> tr("“{label}” is waiting on a prompt — resolve it first, then take over.", "label" to LabelText.label(source.name))
     else -> null
 }
 
 /** chat-view.tsx :2939. */
-internal const val HANDOFF_EMPTY_COPY = "The brief is empty — add a note before taking over."
+internal val HANDOFF_EMPTY_COPY: String get() = tr("The brief is empty — add a note before taking over.")
 
 /** chat-view.tsx :2948. */
-internal const val HANDOFF_NOT_CONNECTED_COPY = "Not connected — reconnecting. Try the takeover again in a moment."
+internal val HANDOFF_NOT_CONNECTED_COPY: String get() = tr("Not connected — reconnecting. Try the takeover again in a moment.")
 
 /** `.chat-mention-section-label` (globals.css 7219-7226). */
 @Composable
@@ -154,8 +155,8 @@ internal fun MentionSessionRow(candidate: AgentSession, active: Boolean, now: Lo
     val model = candidate.model?.let { LabelText.label(it) }?.takeIf { it.isNotEmpty() }
     val status = statusCopy(candidate.status)
     val time = relativeTime(candidate.lastMessageAt ?: 0L, now)
-    val tag = if (running) "interrupt first" else if (waiting) "resolve first" else "take over"
-    val title = if (running) "Running — interrupt it first" else if (waiting) "Waiting on a prompt — resolve it first" else "Take over “$name”"
+    val tag = if (running) tr("interrupt first") else if (waiting) tr("resolve first") else tr("take over")
+    val title = if (running) tr("Running — interrupt it first") else if (waiting) tr("Waiting on a prompt — resolve it first") else tr("Take over “{name}”", "name" to name)
     Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
     Row(
         Modifier
@@ -229,7 +230,7 @@ internal fun HandoffDraftPanel(
             .fillMaxWidth()
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.lineStrong), emptyList())
             .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
-            .semantics { paneTitle = "Take over a session" }
+            .semantics { paneTitle = tr("Take over a session") }
             .testTag(TakeoverTags.Draft),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
@@ -239,7 +240,7 @@ internal fun HandoffDraftPanel(
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 Text(
-                    if (name != null) "Take over “$name”" else "Take over session",
+                    if (name != null) tr("Take over “{name}”", "name" to name) else tr("Take over session"),
                     style = type.body.copy(fontSize = rem(0.82f), fontWeight = FontWeight(650)),
                     color = t.white,
                     maxLines = 1,
@@ -254,8 +255,8 @@ internal fun HandoffDraftPanel(
             Box(
                 Modifier
                     .size(44.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Cancel takeover", onClick = onCancel)
-                    .semantics { contentDescription = "Cancel takeover" }
+                    .clickable(role = Role.Button, onClickLabel = tr("Cancel takeover"), onClick = onCancel)
+                    .semantics { contentDescription = tr("Cancel takeover") }
                     .testTag(TakeoverTags.CancelX),
                 contentAlignment = Alignment.Center,
             ) {
@@ -264,7 +265,7 @@ internal fun HandoffDraftPanel(
         }
         if (brief == null) {
             Text(
-                "Preparing takeover brief…",
+                tr("Preparing takeover brief…"),
                 style = type.body.copy(fontSize = rem(0.78f)),
                 color = t.muted,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(TakeoverTags.Loading),
@@ -283,21 +284,21 @@ internal fun HandoffDraftPanel(
                 .background(t.slate, RoundedCornerShape(t.radiusSm))
                 .border(1.dp, t.line, RoundedCornerShape(t.radiusSm))
                 .padding(t.css.spaceSm)
-                .semantics { contentDescription = "Takeover instruction (editable)" }
+                .semantics { contentDescription = tr("Takeover instruction (editable)") }
                 .testTag(TakeoverTags.Editor),
         )
         Row(
             Modifier
                 .heightIn(min = 32.dp)
                 .clickable(role = Role.Button, onClick = onToggleSummary)
-                .semantics { stateDescription = if (summaryCollapsed) "Collapsed" else "Expanded" }
+                .semantics { stateDescription = if (summaryCollapsed) tr("Collapsed") else tr("Expanded") }
                 .testTag(TakeoverTags.SummaryToggle)
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(if (summaryCollapsed) TetherIcons.ChevronRight else TetherIcons.ChevronDown, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp))
-            Text("Session summary", style = type.body.copy(fontSize = rem(0.72f), fontWeight = FontWeight(650)), color = t.muted)
+            Text(tr("Session summary"), style = type.body.copy(fontSize = rem(0.72f), fontWeight = FontWeight(650)), color = t.muted)
         }
         if (!summaryCollapsed) {
             Text(
@@ -311,7 +312,7 @@ internal fun HandoffDraftPanel(
                     .border(1.dp, t.line, RoundedCornerShape(t.radiusSm))
                     .verticalScroll(rememberScrollState())
                     .padding(t.css.spaceSm)
-                    .semantics { contentDescription = "Session summary" }
+                    .semantics { contentDescription = tr("Session summary") }
                     .testTag(TakeoverTags.Summary),
             )
         }
@@ -329,12 +330,12 @@ internal fun HandoffDraftPanel(
                     .padding(horizontal = t.css.spaceSm),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Cancel", style = type.body.copy(fontSize = rem(0.82f)), color = t.ink)
+                Text(tr("Cancel"), style = type.body.copy(fontSize = rem(0.82f)), color = t.ink)
             }
             TetherKey(
                 onClick = onCommit,
                 classes = KeyClasses.ButtonPrimary,
-                label = "Take over",
+                label = tr("Take over"),
                 icon = TetherIcons.ArrowRightLeft,
                 iconSize = 14.dp,
                 enabled = text.trim().isNotEmpty(),

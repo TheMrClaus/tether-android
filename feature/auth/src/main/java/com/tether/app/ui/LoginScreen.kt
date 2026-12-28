@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.state.rememberRetained
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -203,6 +204,8 @@ class LoginUi(
     val passkeyFirst: Boolean = false,
     /** PK-5 (owner C6 = A): show [PAIRING_HINT] ([pairingHintShown]). */
     val pairingHint: Boolean = false,
+    /** [error] is the password-off refusal, which already says to pair ([PAIR_INSTEAD]). */
+    val errorSaysPair: Boolean = false,
 ) {
     /**
      * studio-login.tsx:43 `passwordRefused = flow.phase === "error" && flow.lastAttempt === "password"`:
@@ -221,7 +224,7 @@ class LoginUi(
     val passwordEnabled: Boolean get() = requirements?.passwordLoginEnabled != false
 
     /** PK-5 r3: [PAIRING_HINT] is on screen ([pairingLineShown]). */
-    val pairingLine: Boolean get() = pairingLineShown(pairingHint, mode, passwordEnabled, error)
+    val pairingLine: Boolean get() = pairingLineShown(pairingHint, mode, passwordEnabled, error != null && errorSaysPair)
 }
 
 /**
@@ -293,6 +296,8 @@ fun LoginScreen(
     var code by rememberRetained { "" }
     var phase by remember { mutableStateOf(LoginPhase.Ready) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Whether [error] is the password-off refusal: set with every error line that comes from a result.
+    var errorSaysPair by remember { mutableStateOf(false) }
     var requirements by remember { mutableStateOf<SignInRequirements?>(null) }
     // ta-coik.1 r2 (security F2): the address (trimmed) [requirements] was read for. A reading counts for
     // the passkey only while it is the address now typed, so an edit never inherits the last one's.
@@ -411,7 +416,8 @@ fun LoginScreen(
                 phase = LoginPhase.Ready
             }
             else -> {
-                error = loginErrorCopy(result) ?: "Passkey sign-in failed."
+                error = loginErrorCopy(result) ?: tr("Passkey sign-in failed.")
+                errorSaysPair = result is LoginResult.PasswordDisabled
                 phase = LoginPhase.Error
             }
         }
@@ -496,6 +502,7 @@ fun LoginScreen(
     fun send(url: String) {
         validateAttempt(mode, url, username, password, code, requirements)?.let {
             error = it
+            errorSaysPair = false
             phase = LoginPhase.Error
             return
         }
@@ -510,11 +517,13 @@ fun LoginScreen(
             var blocked = false
             var superseded = false
             var setup = false
+            var saysPair = false
             val failure = when (attemptMode) {
                 AuthMode.Password -> client.login(url, password, sentUsername).let {
                     blocked = it is LoginResult.LocalNetworkBlocked
                     superseded = it is LoginResult.Superseded
                     setup = it is LoginResult.SetupRequired
+                    saysPair = it is LoginResult.PasswordDisabled
                     loginErrorCopy(it, usernameHint)
                 }
                 AuthMode.Pairing -> client.pair(url, code, deviceLabel).let {
@@ -540,6 +549,7 @@ fun LoginScreen(
                 }
                 failure != null -> {
                     error = failure
+                    errorSaysPair = saysPair
                     phase = LoginPhase.Error
                     // retro-login.tsx clears the password after a refusal.
                     if (surface == LoginSurface.Retro) password = ""
@@ -608,6 +618,7 @@ fun LoginScreen(
         code = code,
         phase = phase,
         error = error,
+        errorSaysPair = errorSaysPair,
         notice = passkeyNotice ?: logoutNotice ?: signedOutReason?.let { signedOutCopy(it, passkeyOffered) },
         requirements = requirements,
         probeFailed = probeFailed,
@@ -729,7 +740,7 @@ private fun ServerUrlField(ui: LoginUi, modifier: Modifier = Modifier, fontFamil
     TetherInputWell(
         value = ui.baseUrl,
         onValueChange = ui.onBaseUrl,
-        modifier = modifier.semantics { contentDescription = "Server URL" },
+        modifier = modifier.semantics { contentDescription = tr("Server URL") },
         placeholder = "https://tether.example.com",
         singleLine = true,
         enabled = !ui.busy,
@@ -745,11 +756,11 @@ private fun UsernameField(ui: LoginUi, modifier: Modifier = Modifier, fontFamily
         value = ui.username,
         onValueChange = ui.onUsername,
         modifier = modifier.semantics {
-            contentDescription = if (ui.usernameOptional) "Operator username, optional" else "Operator username"
+            contentDescription = if (ui.usernameOptional) tr("Operator username, optional") else tr("Operator username")
             // studio-login.tsx:124 `aria-invalid={passwordRefused || undefined}`.
             if (input != null && ui.passwordRefused) error(ui.error.orEmpty())
         },
-        placeholder = if (ui.usernameOptional) "Username (optional)" else "Username",
+        placeholder = if (ui.usernameOptional) tr("Username (optional)") else tr("Username"),
         singleLine = true,
         enabled = !ui.busy,
         keyboardOptions = KeyboardOptions(
@@ -770,7 +781,7 @@ private fun PasswordField(
     ui: LoginUi,
     modifier: Modifier = Modifier,
     fontFamily: FontFamily = Manrope,
-    description: String = "Dashboard password",
+    description: String? = null,
     input: InputWellStyle? = null,
     autoFocus: Boolean = false,
 ) {
@@ -780,7 +791,7 @@ private fun PasswordField(
         value = ui.password,
         onValueChange = ui.onPassword,
         modifier = modifier.semantics {
-            contentDescription = description
+            contentDescription = description ?: tr("Dashboard password")
             // studio-login.tsx:139 `aria-invalid={passwordRefused || undefined}`.
             if (input != null && ui.passwordRefused) error(ui.error.orEmpty())
         },
@@ -804,12 +815,12 @@ private fun PasswordField(
 internal fun passwordAutoFocus(ui: LoginUi): Boolean = !ui.probing && !ui.passkeyReady && !(ui.usernameShown && !ui.usernameOptional)
 
 @Composable
-private fun CodeField(ui: LoginUi, modifier: Modifier = Modifier, description: String = "Pairing code", input: InputWellStyle? = null) {
+private fun CodeField(ui: LoginUi, modifier: Modifier = Modifier, description: String? = null, input: InputWellStyle? = null) {
     TetherInputWell(
         value = ui.code,
         onValueChange = ui.onCode,
-        modifier = modifier.semantics { contentDescription = description },
-        placeholder = "8-character code",
+        modifier = modifier.semantics { contentDescription = description ?: tr("Pairing code") },
+        placeholder = tr("8-character code"),
         singleLine = true,
         enabled = !ui.busy,
         keyboardOptions = KeyboardOptions(
@@ -825,9 +836,8 @@ private fun CodeField(ui: LoginUi, modifier: Modifier = Modifier, description: S
     )
 }
 
-private const val PAIRING_HELP =
-    "Open Tether in a browser, choose “Pair a device”, and type the code it shows. " +
-        "It is valid for five minutes and can be used once."
+private val PAIRING_HELP: String get() = tr("Open Tether in a browser, choose “Pair a device”, and type the code it shows. " +
+        "It is valid for five minutes and can be used once.")
 
 /**
  * Password / pairing switch. Selection is carried by the key variant AND the
@@ -839,7 +849,7 @@ private fun ModeSwitch(ui: LoginUi, passwordLabel: String, pairingLabel: String)
         TetherKey(
             onClick = { ui.onMode(AuthMode.Password) },
             modifier = Modifier.weight(1f).semantics {
-                contentDescription = if (ui.mode == AuthMode.Password) "$passwordLabel, selected" else passwordLabel
+                contentDescription = if (ui.mode == AuthMode.Password) tr("{label}, selected", "label" to passwordLabel) else passwordLabel
             },
             classes = if (ui.mode == AuthMode.Password) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
             label = passwordLabel,
@@ -848,7 +858,7 @@ private fun ModeSwitch(ui: LoginUi, passwordLabel: String, pairingLabel: String)
         TetherKey(
             onClick = { ui.onMode(AuthMode.Pairing) },
             modifier = Modifier.weight(1f).semantics {
-                contentDescription = if (ui.mode == AuthMode.Pairing) "$pairingLabel, selected" else pairingLabel
+                contentDescription = if (ui.mode == AuthMode.Pairing) tr("{label}, selected", "label" to pairingLabel) else pairingLabel
             },
             classes = if (ui.mode == AuthMode.Pairing) KeyClasses.ButtonPrimary else KeyClasses.ButtonSecondary,
             label = pairingLabel,
@@ -963,7 +973,7 @@ private fun StudioLogin(ui: LoginUi) {
                     StudioForm(ui, Modifier, compact = true)
                     // `.formFooter { position: static; margin-top: 40px }` (studio-login.module.css:117).
                     Spacer(Modifier.height(40.dp))
-                    Text("One private console. Every agent.", color = t.faint, style = loginText(11f), modifier = Modifier.testTag(LoginTags.FormFooter))
+                    Text(tr("One private console. Every agent."), color = t.faint, style = loginText(11f), modifier = Modifier.testTag(LoginTags.FormFooter))
                 }
             }
         }
@@ -1051,14 +1061,14 @@ private fun StudioBrandPanel(modifier: Modifier, compact: Boolean = false, narro
         // `.brandStory { padding: 72px 0 64px }` (30px 0 4px compact).
         Column(Modifier.padding(top = if (compact) 30.dp else 72.dp, bottom = if (compact) 4.dp else 64.dp)) {
             Text(
-                text = "Good work.\nWithin reach.",
+                text = tr("Good work.\nWithin reach."),
                 color = StudioLoginColors.Strong,
                 style = loginText(if (compact) 36f else storySize, 650, trackingEm = -0.04f, lineHeight = if (compact) 1.09f else 1.07f),
             )
             if (!compact) {
                 Spacer(Modifier.height(26.dp))
                 Text(
-                    text = "Your agents, on your machine.\nOne quiet place to keep them moving,\nfrom any screen.",
+                    text = tr("Your agents, on your machine.\nOne quiet place to keep them moving,\nfrom any screen."),
                     color = LocalTetherTokens.current.css.ink,
                     style = loginText(16f, lineHeight = 1.75f),
                 )
@@ -1069,7 +1079,7 @@ private fun StudioBrandPanel(modifier: Modifier, compact: Boolean = false, narro
             // `.brandFooter`: #d3dfff, 12px / 1.6, a 9px gap after the 14px lock.
             Row(Modifier.testTag(LoginTags.BrandFooter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Icon(TetherIcons.LockKeyhole, contentDescription = null, tint = StudioLoginColors.Story, modifier = Modifier.size(14.dp))
-                Text("Private by design. Self-hosted by you.", color = StudioLoginColors.Story, style = loginText(12f, lineHeight = 1.6f))
+                Text(tr("Private by design. Self-hosted by you."), color = StudioLoginColors.Story, style = loginText(12f, lineHeight = 1.6f))
             }
         }
     }
@@ -1092,7 +1102,7 @@ private fun ConnectionFigure(narrowViewport: Boolean) {
             Modifier
                 .fillMaxWidth()
                 .clearAndSetSemantics {
-                    contentDescription = "Your coding agents connect through Tether to your laptop and phone"
+                    contentDescription = tr("Your coding agents connect through Tether to your laptop and phone")
                     testTag = LoginTags.Connection
                 },
             verticalAlignment = Alignment.CenterVertically,
@@ -1116,9 +1126,9 @@ private fun ConnectionFigure(narrowViewport: Boolean) {
         }
         val caption = loginText(if (narrowViewport) 10f else 11f, lineHeight = 1.4f)
         Row(Modifier.fillMaxWidth().padding(top = 17.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Your agents", color = StudioLoginColors.Story, style = caption)
-            Text("Your workspace", color = StudioLoginColors.Story, style = caption, modifier = Modifier.padding(start = 4.dp))
-            Text("Anywhere", color = StudioLoginColors.Story, style = caption)
+            Text(tr("Your agents"), color = StudioLoginColors.Story, style = caption)
+            Text(tr("Your workspace"), color = StudioLoginColors.Story, style = caption, modifier = Modifier.padding(start = 4.dp))
+            Text(tr("Anywhere"), color = StudioLoginColors.Story, style = caption)
         }
     }
 }
@@ -1133,7 +1143,7 @@ private fun StudioFormPanel(ui: LoginUi, narrowViewport: Boolean) {
     Box(Modifier.testTag(LoginTags.FormPanel), contentAlignment = Alignment.Center) {
         StudioForm(ui, Modifier.padding(horizontal = if (narrowViewport) 32.dp else 48.dp, vertical = if (narrowViewport) 64.dp else 80.dp))
         Text(
-            "One private console. Every agent.",
+            tr("One private console. Every agent."),
             color = t.faint,
             style = loginText(11f),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).testTag(LoginTags.FormFooter),
@@ -1168,11 +1178,11 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
     val t = LocalTetherTokens.current
     // `.feedback[data-tone]`: busy --accent, success --running, error --danger, a notice in .feedback's --muted.
     val (feedback, feedbackColor) = when (ui.phase) {
-        LoginPhase.Checking -> "Checking sign-in…" to t.accent
+        LoginPhase.Checking -> tr("Checking sign-in…") to t.accent
         LoginPhase.Verifying ->
-            (if (ui.mode == AuthMode.Pairing) "Pairing this device…" else "Checking your password…") to t.accent
-        LoginPhase.VerifyingPasskey -> "Waiting for your passkey…" to t.accent
-        LoginPhase.Success -> "You’re in. Opening your workspace…" to t.running
+            (if (ui.mode == AuthMode.Pairing) tr("Pairing this device…") else tr("Checking your password…")) to t.accent
+        LoginPhase.VerifyingPasskey -> tr("Waiting for your passkey…") to t.accent
+        LoginPhase.Success -> tr("You’re in. Opening your workspace…") to t.running
         LoginPhase.Error -> ui.error.orEmpty() to t.danger
         LoginPhase.Ready -> ui.notice.orEmpty() to t.muted
     }
@@ -1189,40 +1199,40 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
         }
         // `.heading`: --white, 34px / 1.18, 700, -0.035em (28px compact).
         Text(
-            text = "Welcome back.",
+            text = tr("Welcome back."),
             color = t.white,
             style = loginText(if (compact) 28f else 34f, 700, trackingEm = -0.035f, lineHeight = 1.18f),
             modifier = Modifier.semantics { heading() },
         )
         // `.subheading`: --muted, 14px / 1.6, `margin: 12px 0 34px` (13px, 10px 0 28px compact).
         Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
-        Text("Your workspace is right where you left it.", color = t.muted, style = loginText(if (compact) 13f else 14f, lineHeight = 1.6f))
+        Text(tr("Your workspace is right where you left it."), color = t.muted, style = loginText(if (compact) 13f else 14f, lineHeight = 1.6f))
         Spacer(Modifier.height(if (compact) 28.dp else 34.dp))
 
         // `.form { gap: 20px }`, each `.field` a label over its input 9px apart.
         val input = studioFieldInput()
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (ui.probing) Text("Connecting to your workspace…", color = t.muted, style = loginText(13f))
-            StudioField("Server") { ServerUrlField(ui, Modifier.fillMaxWidth(), input = input) }
-            ModeSwitch(ui, passwordLabel = "Password", pairingLabel = "Pairing code")
+            if (ui.probing) Text(tr("Connecting to your workspace…"), color = t.muted, style = loginText(13f))
+            StudioField(tr("Server")) { ServerUrlField(ui, Modifier.fillMaxWidth(), input = input) }
+            ModeSwitch(ui, passwordLabel = tr("Password"), pairingLabel = tr("Pairing code", ctx = "tab"))
             when (ui.mode) {
                 AuthMode.Password -> if (ui.passwordEnabled) {
                     StudioPasskey(ui)
                     if (ui.usernameShown) {
-                        StudioField(if (ui.usernameOptional) "Username (optional)" else "Username") {
+                        StudioField(if (ui.usernameOptional) tr("Username (optional)") else tr("Username")) {
                             UsernameField(ui, Modifier.fillMaxWidth(), input = input)
                             if (ui.usernameOptional) Text(USERNAME_OPTIONAL_HINT, color = t.muted, fontFamily = Manrope, fontSize = 12.5.sp)
                         }
                     }
-                    StudioField("Password") { PasswordField(ui, Modifier.fillMaxWidth(), input = input, autoFocus = passwordAutoFocus(ui)) }
+                    StudioField(tr("Password")) { PasswordField(ui, Modifier.fillMaxWidth(), input = input, autoFocus = passwordAutoFocus(ui)) }
                     StudioSubmit(
                         label = when (ui.phase) {
-                            LoginPhase.Checking -> "Checking sign-in…"
-                            LoginPhase.Verifying -> "Opening workspace…"
-                            else -> "Open workspace"
+                            LoginPhase.Checking -> tr("Checking sign-in…")
+                            LoginPhase.Verifying -> tr("Opening workspace…")
+                            else -> tr("Open workspace")
                         },
                         ui = ui,
-                        modifier = Modifier.testTag(LoginTags.Submit).semantics { contentDescription = "Unlock Tether" },
+                        modifier = Modifier.testTag(LoginTags.Submit).semantics { contentDescription = tr("Unlock Tether") },
                         // PK-5: with the passkey leading, its key is the one primary action; the password
                         // stays right below it, one tap, as a secondary key.
                         classes = if (ui.passkeyFirst) KeyClasses.ButtonSecondary else KeyClasses.ButtonPrimary,
@@ -1230,7 +1240,7 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
                 } else {
                     StudioPasskey(ui)
                     Text(
-                        "Password sign-in is turned off for this workspace. Pair this device with a code instead.",
+                        tr("Password sign-in is turned off for this workspace. Pair this device with a code instead."),
                         color = t.muted,
                         style = loginText(13f, lineHeight = 1.7f),
                     )
@@ -1238,11 +1248,11 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
                 AuthMode.Pairing -> {
                     // ta-coik.1: the passkey on this path too (the web offers it wherever you sign in).
                     StudioPasskey(ui)
-                    StudioField("Pairing code") {
+                    StudioField(tr("Pairing code")) {
                         CodeField(ui, Modifier.fillMaxWidth(), input = input)
                         Text(PAIRING_HELP, color = t.muted, fontFamily = Manrope, fontSize = 12.5.sp)
                     }
-                    StudioSubmit(label = if (ui.phase == LoginPhase.Verifying) "Pairing…" else "Pair this device", ui = ui)
+                    StudioSubmit(label = if (ui.phase == LoginPhase.Verifying) tr("Pairing…") else tr("Pair this device"), ui = ui)
                 }
             }
         }
@@ -1266,7 +1276,7 @@ private fun StudioForm(ui: LoginUi, modifier: Modifier, compact: Boolean = false
         Row(Modifier.padding(top = if (compact) 20.dp else 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(TetherIcons.LockKeyhole, contentDescription = null, tint = t.muted, modifier = Modifier.padding(top = 2.dp).size(15.dp))
             Column {
-                Text("Your private workspace", color = t.muted, style = loginText(12f, lineHeight = 1.6f))
+                Text(tr("Your private workspace"), color = t.muted, style = loginText(12f, lineHeight = 1.6f))
                 if (ui.hostname.isNotEmpty()) {
                     Text(ui.hostname, color = t.faint, style = loginText(12f, lineHeight = 1.6f), modifier = Modifier.padding(top = 3.dp))
                 }
@@ -1293,9 +1303,9 @@ private fun StudioPasskey(ui: LoginUi) {
         cornerRadius = classicSignInRadius(),
         classes = KeyClasses.ButtonPrimary,
         label = when {
-            ui.phase == LoginPhase.VerifyingPasskey -> "Waiting for your passkey…"
+            ui.phase == LoginPhase.VerifyingPasskey -> tr("Waiting for your passkey…")
             ui.expired -> PASSKEY_CONTINUE
-            else -> "Sign in with a passkey"
+            else -> tr("Sign in with a passkey")
         },
         icon = TetherIcons.Fingerprint,
         iconSize = 19.dp,
@@ -1306,7 +1316,7 @@ private fun StudioPasskey(ui: LoginUi) {
     // studio-login.tsx:112's separator, and the app's own for its Pairing path (ta-coik.1).
     val or = when {
         ui.mode == AuthMode.Pairing -> PASSKEY_OR_PAIRING
-        ui.passwordEnabled -> "or continue with your password"
+        ui.passwordEnabled -> tr("or continue with your password")
         else -> null
     }
     if (or != null) {
@@ -1342,25 +1352,25 @@ private fun RetroLogin(ui: LoginUi) {
     val t = LocalTetherTokens.current
     // Boot lines (the web types them in; the typewriter motion is Phase 3 polish).
     val bootLines = listOf(
-        "Tether console",
-        "host ${ui.hostname.ifEmpty { "…" }}",
+        tr("Tether console"),
+        tr("host {host}", "host" to ui.hostname.ifEmpty { "…" }),
     ) + ui.statusLines.drop(1)
     val feedback: Pair<String, Color>? = when (ui.phase) {
-        LoginPhase.Checking -> "checking sign-in" to t.violet
-        LoginPhase.Verifying -> "authenticating" to t.violet
-        LoginPhase.VerifyingPasskey -> "authenticating with passkey" to t.violet
-        LoginPhase.Success -> "ACCESS GRANTED" to t.running
-        LoginPhase.Error -> "ACCESS DENIED — ${ui.error.orEmpty()}" to t.danger
+        LoginPhase.Checking -> tr("checking sign-in") to t.violet
+        LoginPhase.Verifying -> tr("authenticating") to t.violet
+        LoginPhase.VerifyingPasskey -> tr("authenticating with passkey") to t.violet
+        LoginPhase.Success -> tr("ACCESS GRANTED") to t.running
+        LoginPhase.Error -> tr("ACCESS DENIED — {error}", "error" to ui.error.orEmpty()) to t.danger
         LoginPhase.Ready -> ui.notice?.let { it to t.warning }
     }
     val passwordHint = when {
-        ui.mode == AuthMode.Pairing -> "type the code from your browser, ⏎ to send"
-        ui.passwordEnabled && ui.usernameOptional -> "login only if this console has a username · type your password, ⏎ to send"
-        ui.passwordEnabled -> "type your password, ⏎ to send"
-        else -> "password sign-in is off for this console — use a pairing code"
+        ui.mode == AuthMode.Pairing -> tr("type the code from your browser, ⏎ to send")
+        ui.passwordEnabled && ui.usernameOptional -> tr("login only if this console has a username · type your password, ⏎ to send")
+        ui.passwordEnabled -> tr("type your password, ⏎ to send")
+        else -> tr("password sign-in is off for this console — use a pairing code")
     }
     // retro-login.tsx: the passkey part leads, joined by the web's wide separator.
-    val hint = if (ui.passkeyReady) "⏎ on an empty line = passkey    ·    $passwordHint" else passwordHint
+    val hint = if (ui.passkeyReady) tr("⏎ on an empty line = passkey    ·    {passwordHint}", "passwordHint" to passwordHint) else passwordHint
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1375,13 +1385,13 @@ private fun RetroLogin(ui: LoginUi) {
             MonoText(line, if (index == 0) t.white else t.ink, fontSize = if (index == 0) 15.sp else 12.5.sp)
         }
         Spacer(Modifier.height(10.dp))
-        LabeledRow("server:", 88) { ServerUrlField(ui, it, JetBrainsMono) }
+        LabeledRow(tr("server:"), 88) { ServerUrlField(ui, it, JetBrainsMono) }
         // Menu items, like the passkey entry on the web: "›" marks the selected one.
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            RetroMenuItem("password", selected = ui.mode == AuthMode.Password, enabled = !ui.busy) { ui.onMode(AuthMode.Password) }
-            RetroMenuItem("pairing code", selected = ui.mode == AuthMode.Pairing, enabled = !ui.busy) { ui.onMode(AuthMode.Pairing) }
+            RetroMenuItem(tr("password"), selected = ui.mode == AuthMode.Password, enabled = !ui.busy) { ui.onMode(AuthMode.Password) }
+            RetroMenuItem(tr("pairing code"), selected = ui.mode == AuthMode.Pairing, enabled = !ui.busy) { ui.onMode(AuthMode.Pairing) }
         }
-        if (ui.passkeyNeedsHttps) MonoText("passkeys need an https:// address", t.faint, Modifier.testTag(LoginTags.PasskeyNeedsHttps), fontSize = 11.5.sp)
+        if (ui.passkeyNeedsHttps) MonoText(tr("passkeys need an https:// address"), t.faint, Modifier.testTag(LoginTags.PasskeyNeedsHttps), fontSize = 11.5.sp)
         if (ui.passkeyReady) {
             // retro-login.tsx's `retroMenuItem`: "›" then the line, 44dp like every key.
             TetherKey(
@@ -1389,20 +1399,20 @@ private fun RetroLogin(ui: LoginUi) {
                 modifier = Modifier.testTag(LoginTags.Passkey),
                 classes = KeyClasses.ChatJump,
                 label = when {
-                    ui.phase == LoginPhase.VerifyingPasskey -> "› waiting for your passkey…"
-                    ui.expired -> "› ${PASSKEY_CONTINUE.lowercase()}"
-                    else -> "› sign in with passkey"
+                    ui.phase == LoginPhase.VerifyingPasskey -> tr("› waiting for your passkey…")
+                    ui.expired -> tr("› continue with passkey")
+                    else -> tr("› sign in with passkey")
                 },
                 enabled = !ui.busy,
             )
         }
         when (ui.mode) {
             AuthMode.Password -> if (ui.passwordEnabled) {
-                if (ui.usernameShown) LabeledRow("login:", 88) { UsernameField(ui, it, JetBrainsMono) }
-                LabeledRow("password:", 88) { mod -> RetroPromptWithEnter(mod, ui) { PasswordField(ui, it, JetBrainsMono, if (ui.passkeyReady) RETRO_PASSWORD_WITH_PASSKEY else "Dashboard password") } }
+                if (ui.usernameShown) LabeledRow(tr("login:"), 88) { UsernameField(ui, it, JetBrainsMono) }
+                LabeledRow(tr("password:"), 88) { mod -> RetroPromptWithEnter(mod, ui) { PasswordField(ui, it, JetBrainsMono, if (ui.passkeyReady) RETRO_PASSWORD_WITH_PASSKEY else tr("Dashboard password")) } }
             }
-            AuthMode.Pairing -> LabeledRow("code:", 88) { mod ->
-                RetroPromptWithEnter(mod, ui) { CodeField(ui, it, if (ui.passkeyReady) RETRO_CODE_WITH_PASSKEY else "Pairing code") }
+            AuthMode.Pairing -> LabeledRow(tr("code:"), 88) { mod ->
+                RetroPromptWithEnter(mod, ui) { CodeField(ui, it, if (ui.passkeyReady) RETRO_CODE_WITH_PASSKEY else tr("Pairing code")) }
             }
         }
         MonoText(hint, t.faint, fontSize = 11.5.sp)
@@ -1420,7 +1430,7 @@ private fun RetroPromptWithEnter(modifier: Modifier, ui: LoginUi, field: @Compos
         field(Modifier.weight(1f))
         TetherKey(
             onClick = ui.onSubmit,
-            modifier = Modifier.semantics { contentDescription = "Send" },
+            modifier = Modifier.semantics { contentDescription = tr("Send") },
             classes = KeyClasses.ButtonSecondary,
             label = "⏎",
             enabled = !ui.busy,
@@ -1432,7 +1442,7 @@ private fun RetroPromptWithEnter(modifier: Modifier, ui: LoginUi, field: @Compos
 private fun RetroMenuItem(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     TetherKey(
         onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = if (selected) "$label, selected" else label },
+        modifier = Modifier.semantics { contentDescription = if (selected) tr("{label}, selected", "label" to label) else label },
         classes = if (selected) KeyClasses.ButtonPrimary else KeyClasses.ChatJump,
         label = if (selected) "› $label" else label,
         enabled = enabled,

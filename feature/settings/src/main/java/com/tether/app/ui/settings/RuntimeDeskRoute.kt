@@ -1,5 +1,7 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import com.tether.app.ui.icons.TetherIcons
@@ -14,15 +16,17 @@ object RuntimeDeskDestinations {
     const val SessionsRouting = "sessions-routing"
     const val ServerIntegrations = "server-integrations"
 
-    val items = listOf(
-        RuntimeDeskNavItem(Preferences, "Preferences", "Choose startup, session behavior, appearance, sign-in screen, and notifications", icon = TetherIcons.Settings, group = "Set up Tether"),
-        RuntimeDeskNavItem(AccessDevices, "Access & devices", "Secure Tether sign-in; manage passkeys, signed-in sessions, and paired devices", icon = TetherIcons.Laptop, group = "Set up Tether"),
-        RuntimeDeskNavItem(Engines, "Providers", "Manage CLIs, updates, accounts, custom profiles, and host config", icon = TetherIcons.SquareTerminal, group = "Run agents"),
-        RuntimeDeskNavItem(Accounts, "Accounts", "Connect provider accounts; sync and review limits and balances", icon = TetherIcons.UserRound, group = "Run agents"),
-        RuntimeDeskNavItem(SessionsRouting, "Sessions & routing", "Control metadata, lifecycle, session defaults, and contextual providers", icon = TetherIcons.GitBranch, group = "Run agents"),
-        RuntimeDeskNavItem(HostsNodes, "Hosts & nodes", "Add, probe, and remove nodes; check status, versions, and credentials", icon = TetherIcons.Network, group = "Manage infrastructure"),
-        RuntimeDeskNavItem(ServerIntegrations, "Server & integrations", "Network, auth, storage, GitHub", icon = TetherIcons.ServerCog, group = "Manage infrastructure"),
-    )
+    val items by perLanguage {
+        listOf(
+            RuntimeDeskNavItem(Preferences, tr("Preferences"), tr("Choose startup, session behavior, appearance, sign-in screen, and notifications"), icon = TetherIcons.Settings, group = tr("Set up Tether")),
+            RuntimeDeskNavItem(AccessDevices, tr("Access & devices"), tr("Secure Tether sign-in; manage passkeys, signed-in sessions, and paired devices"), icon = TetherIcons.Laptop, group = tr("Set up Tether")),
+            RuntimeDeskNavItem(Engines, tr("Providers"), tr("Manage CLIs, updates, accounts, custom profiles, and host config"), icon = TetherIcons.SquareTerminal, group = tr("Run agents")),
+            RuntimeDeskNavItem(Accounts, tr("Accounts"), tr("Connect provider accounts; sync and review limits and balances"), icon = TetherIcons.UserRound, group = tr("Run agents")),
+            RuntimeDeskNavItem(SessionsRouting, tr("Sessions & routing"), tr("Control metadata, lifecycle, session defaults, and contextual providers"), icon = TetherIcons.GitBranch, group = tr("Run agents")),
+            RuntimeDeskNavItem(HostsNodes, tr("Hosts & nodes"), tr("Add, probe, and remove nodes; check status, versions, and credentials"), icon = TetherIcons.Network, group = tr("Manage infrastructure")),
+            RuntimeDeskNavItem(ServerIntegrations, tr("Server & integrations"), tr("Network, auth, storage, GitHub"), icon = TetherIcons.ServerCog, group = tr("Manage infrastructure")),
+        )
+    }
 
     fun hasEntities(destination: String): Boolean = destination == Engines || destination == Accounts
 }

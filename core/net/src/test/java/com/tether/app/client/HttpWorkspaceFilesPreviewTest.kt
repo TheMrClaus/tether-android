@@ -80,5 +80,6 @@ class HttpWorkspaceFilesPreviewTest {
         server.shutdown()
         val result = runBlocking { files.previewLocation("/w/a.html") } as FilesResult.Failed
         assertEquals(FilesCopy.UNREACHABLE, result.message)
+        assertTrue(result.unreachable)
     }
 }

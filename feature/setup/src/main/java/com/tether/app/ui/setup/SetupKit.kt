@@ -112,16 +112,23 @@ internal fun SetupCopy(text: CharSequence, modifier: Modifier = Modifier) = Setu
 internal fun SetupFootnote(text: String, modifier: Modifier = Modifier) =
     SetupText(text, 12f, modifier, color = LocalTetherTokens.current.faint, lineHeight = 1.7f)
 
-/** [prefix] [code] [suffix], the code in the page's mono (`.setup-copy code`). */
+/**
+ * One whole translated [sentence] with [code] in the page's mono (`.setup-copy code`) wherever it names
+ * the slot it is handed.
+ */
 @Composable
-internal fun withCode(prefix: String, code: String, suffix: String = ""): AnnotatedString {
+internal fun withCode(code: String, sentence: (slot: String) -> String): AnnotatedString {
     val t = LocalTetherTokens.current
+    val parts = sentence(CODE_SLOT).split(CODE_SLOT)
     return buildAnnotatedString {
-        append(prefix)
-        withStyle(SpanStyle(fontFamily = JetBrainsMono, color = t.ink, fontSize = 12.9.sp)) { append(code) }
-        append(suffix)
+        parts.forEachIndexed { index, part ->
+            if (index > 0) withStyle(SpanStyle(fontFamily = JetBrainsMono, color = t.ink, fontSize = 12.9.sp)) { append(code) }
+            append(part)
+        }
     }
 }
+
+private const val CODE_SLOT = "\u0000"
 
 /** `.setup-note`: a quiet line with a small glyph (a lock for what the environment sets; never colour alone). */
 @Composable

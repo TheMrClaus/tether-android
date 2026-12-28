@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.util.Base64
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -328,7 +329,7 @@ class BrowserChannel(
                             else ui.copy(state = ui.state.copy(urlNotice = UrlNotice(UrlNoticeKind.ConsoleBlocked, "", false)))
                         }
                     } else {
-                        uiState.update { it.copy(error = text?.ifEmpty { null } ?: "browser error") }
+                        uiState.update { it.copy(error = text?.ifEmpty { null } ?: tr("browser error")) }
                     }
                 }
                 else -> Unit
@@ -369,14 +370,14 @@ class BrowserChannel(
         val DEFAULT_VIEWPORT = Viewport(1024, 768, mobile = false, deviceScaleFactor = 1.0)
 
         /** use-browser.ts :137 (`ws.onerror`). */
-        const val CONNECTION_ERROR = "browser connection error"
+        val CONNECTION_ERROR: String get() = tr("browser connection error")
 
         /** The JPEG bytes of a frame's base64 `data`, or null when it is not base64. */
         fun decodeFrame(base64: String): ByteArray? =
             runCatching { Base64.getDecoder().decode(base64) }.getOrNull()?.takeIf { it.isNotEmpty() }
 
         /** use-browser.ts :261: the sentence for a refused pick that came without one. */
-        const val PROFILE_ERROR_FALLBACK = "The profile could not be used."
+        val PROFILE_ERROR_FALLBACK: String get() = tr("The profile could not be used.")
 
         /** browser-profiles-ui.ts readPaneProfile: `null` is the default; anything not `{id, name}` strings changes nothing. */
         internal fun readPaneProfile(v: JsonElement?): PaneProfileRead {
@@ -517,8 +518,8 @@ fun interface BrowserSocketOpener {
 
     companion object {
         const val PATH = "/ws-browser"
-        const val SIGNED_OUT = "Sign in to Tether to use the browser."
-        const val LOCAL_NETWORK = "Tether can't reach this server: local network access is off for the app."
+        val SIGNED_OUT: String get() = tr("Sign in to Tether to use the browser.")
+        val LOCAL_NETWORK: String get() = tr("Tether can't reach this server: local network access is off for the app.")
 
         val Unavailable = BrowserSocketOpener { _, _ -> BrowserSocketOpen.Refused(SIGNED_OUT) }
     }
@@ -564,12 +565,12 @@ object BrowserAgentUi {
     const val CAPTION_MIN_MS = 900L
     const val ANNOUNCE_GAP_MS = 8000L
 
-    const val AGENT_CAPTION = "Agent"
-    const val AGENT_SENTENCE = "Agent is using the browser"
-    const val TOOK_OVER_CAPTION = "You took over"
-    const val TOOK_OVER_DETAIL = "You took over the browser. The agent waits until you stop, then it can carry on."
-    const val RESUMED_ANNOUNCEMENT = "The agent can use the browser again."
-    const val AGENT_ANNOUNCEMENT = "The agent is using the browser."
+    val AGENT_CAPTION: String get() = tr("Agent")
+    val AGENT_SENTENCE: String get() = tr("Agent is using the browser")
+    val TOOK_OVER_CAPTION: String get() = tr("You took over")
+    val TOOK_OVER_DETAIL: String get() = tr("You took over the browser. The agent waits until you stop, then it can carry on.")
+    val RESUMED_ANNOUNCEMENT: String get() = tr("The agent can use the browser again.")
+    val AGENT_ANNOUNCEMENT: String get() = tr("The agent is using the browser.")
 
     val INITIAL = AgentUiState()
 
@@ -638,7 +639,7 @@ object BrowserAgentUi {
         return times.minOrNull()?.let { maxOf(0L, it - now) }
     }
 
-    private fun kindWords(kind: String): String = kind.replace('_', ' ').let { if (it == "tabs") "tab list" else it }
+    private fun kindWords(kind: String): String = kind.replace('_', ' ').let { if (it == "tabs") tr("tab list") else it }
 
     /** The took-over state wins over "agent is using the browser"; null when neither shows. */
     fun caption(state: AgentUiState): AgentCaption? = when {

@@ -1,5 +1,6 @@
 package com.tether.app.protocol.model
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -164,6 +165,11 @@ data class OverviewActivity(
     /** "request" | "turn_completed" | "tool_started" | "tool_result" | "failure". */
     val kind: String = "",
     val text: String = "",
+    /**
+     * `{ code, name?, detail? }` beside [text]: which fixed sentence the server wrote. Absent from an older
+     * server. Kept as sent, so a shape this app does not know never costs the row.
+     */
+    val phrase: JsonElement? = null,
 )
 
 @Serializable

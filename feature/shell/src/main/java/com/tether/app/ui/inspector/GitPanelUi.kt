@@ -93,6 +93,8 @@ import com.tether.app.client.gitSplitPath
 import com.tether.app.client.gitSyncText
 import com.tether.app.client.gitWholeFileText
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.GitBranchList
 import com.tether.app.protocol.model.GitPanelFile
 import com.tether.app.protocol.model.GitPanelStatus
@@ -233,37 +235,37 @@ internal fun GitPanelView(ui: GitPanelUi, c: GitPanelController, source: GitPane
         // Head: the label and Refresh.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "REPOSITORY",
+                tr("REPOSITORY"),
                 style = cssText(LocalTetherTypography.current.ui, 0.66f, 720, trackingEm = 0.07f),
                 color = t.muted,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            GitIconKey(TetherIcons.RefreshCw, "Refresh repository status", Modifier.testTag(GitTags.Refresh)) { c.refreshPressed() }
+            GitIconKey(TetherIcons.RefreshCw, tr("Refresh repository status"), Modifier.testTag(GitTags.Refresh)) { c.refreshPressed() }
         }
         Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = ui.live }.size(0.dp))
-        if (loading) Box(Modifier.semantics { contentDescription = "Reading git status…" }.size(0.dp))
+        if (loading) Box(Modifier.semantics { contentDescription = tr("Reading git status…") }.size(0.dp))
 
         if (branchName != null || detached) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 Icon(TetherIcons.GitBranch, null, tint = t.muted, modifier = Modifier.size(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        codeText(if (detached) "Detached at ${(status?.head ?: "").take(7)}" else branchName.orEmpty()),
+                        codeText(if (detached) tr("Detached at {take}", "take" to (status?.head ?: "").take(7)) else branchName.orEmpty()),
                         style = monoText(0.8f, 500), color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        codeText("${if (source.isolatedBranch != null) "Session worktree" else "Session folder"} · ${source.repoName}"),
+                        codeText(gitHeadPlace(source.isolatedBranch != null, source.repoName)),
                         style = small(), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (!loading && ui.load == GitLoad.Ready) {
-                    GitButton("Branch", { c.openBranch() }, Modifier.testTag(GitTags.Branch), trailing = TetherIcons.ChevronDown)
+                    GitButton(tr("Branch"), { c.openBranch() }, Modifier.testTag(GitTags.Branch), trailing = TetherIcons.ChevronDown)
                 }
             }
         }
 
         (ui.load as? GitLoad.Missing)?.let { GitNote(GitSlot(GitTone.Warn, it.message)) }
-        (ui.load as? GitLoad.Error)?.let { GitNote(GitSlot(GitTone.Err, "Couldn't read git status."), onRetry = { c.refresh() }) }
+        (ui.load as? GitLoad.Error)?.let { GitNote(GitSlot(GitTone.Err, tr("Couldn't read git status.")), onRetry = { c.refresh() }) }
 
         if (ui.load !is GitLoad.Missing && (loading || status != null)) {
             RemoteBox(ui, c, status, branchName, loading, detached, now, elapsed, remoteOp, stopVisible)
@@ -277,7 +279,7 @@ internal fun GitPanelView(ui: GitPanelUi, c: GitPanelController, source: GitPane
         if (loading) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) { repeat(3) { Skeleton() } }
 
         if (status != null && !hasChanges) {
-            Text("No changes. The working tree matches the last commit.", style = small(), color = t.muted)
+            Text(tr("No changes. The working tree matches the last commit."), style = small(), color = t.muted)
         }
         if (status != null && hasChanges) {
             gitManyFilesText(status)?.let { Text(it, style = small(), color = t.muted) }
@@ -293,6 +295,51 @@ internal fun GitPanelView(ui: GitPanelUi, c: GitPanelController, source: GitPane
     ui.discard?.let { DiscardDialog(it, ui, c) }
     ui.remotes?.let { RemotePicker(it, c) }
 }
+
+// --- Counted and merged texts -------------------------------------------------------------------
+
+internal fun gitHeadPlace(worktree: Boolean, repo: String): String =
+    if (worktree) tr("Session worktree · {repo}", "repo" to repo) else tr("Session folder · {repo}", "repo" to repo)
+
+internal fun gitSheetPlace(worktree: Boolean, repo: String): String =
+    if (worktree) tr("{repo} · session worktree", "repo" to repo) else tr("{repo} · session folder", "repo" to repo)
+
+/** [kind] is the running remote operation: "fetch", "pull" or "push". */
+internal fun gitRemoteRunning(kind: String, elapsed: String): String = when (kind) {
+    "fetch" -> tr("Fetching… {elapsed}", "elapsed" to elapsed)
+    "pull" -> tr("Pulling… {elapsed}", "elapsed" to elapsed)
+    else -> tr("Pushing… {elapsed}", "elapsed" to elapsed)
+}
+
+internal fun gitRowDescription(word: String, path: String, staged: Boolean): String =
+    if (staged) tr("{word}, {path}, staged", "word" to word, "path" to path)
+    else tr("{word}, {path}, not staged", "word" to word, "path" to path)
+
+internal fun gitRowActionDescription(section: GitSection, path: String): String = when (section) {
+    GitSection.Conflicted -> tr("Mark resolved: stage {path}", "path" to path)
+    GitSection.Staged -> tr("Unstage {path}", "path" to path)
+    else -> tr("Stage {path}", "path" to path)
+}
+
+internal fun gitHunkActionLabel(staged: Boolean, number: Int, path: String): String =
+    if (staged) tr("Unstage hunk {number} of {path}", "number" to number, "path" to path)
+    else tr("Stage hunk {number} of {path}", "number" to number, "path" to path)
+
+internal fun gitHunkCount(n: Int): String = trn(n, "{n} hunk", "{n} hunks")
+
+internal fun gitCommitLabel(n: Int): String = trn(n, "Commit {n} file", "Commit {n} files")
+
+internal fun gitLargeDiffNote(n: Int): String =
+    trn(n, "This file's diff is large. Showing the first {n} hunks.", "This file's diff is large. Showing the first {n} hunks.")
+
+internal fun gitToPush(n: Int): String = trn(n, "{n} to push", "{n} to push")
+
+internal fun gitToPull(n: Int): String = trn(n, "{n} to pull", "{n} to pull")
+
+/** [sha] is the short commit id, when the head is known. */
+internal fun gitCreateFrom(branch: String, sha: String?): String =
+    if (sha == null) tr("From {branch}, then switch to it", "branch" to branch)
+    else tr("From {branch} ({sha}), then switch to it", "branch" to branch, "sha" to sha)
 
 // --- Remote box ----------------------------------------------------------------------------------
 
@@ -321,45 +368,44 @@ private fun RemoteBox(
         // The upstream is code (mono); the state words are prose (the UI face).
         val mono = monoText(0.72f).toSpanStyle()
         val lineText = when {
-            loading -> buildAnnotatedString { withStyle(mono) { append(codeText(branchName ?: "…")) }; append(" · Reading status…") }
-            detached -> AnnotatedString("No branch to push")
-            ui.noRemote -> AnnotatedString("No remote configured. Add one with git remote add.")
-            upstream == null -> AnnotatedString("Not on a remote yet")
+            loading -> buildAnnotatedString { withStyle(mono) { append(codeText(branchName ?: "…")) }; append(tr(" · Reading status…")) }
+            detached -> AnnotatedString(tr("No branch to push"))
+            ui.noRemote -> AnnotatedString(tr("No remote configured. Add one with git remote add."))
+            upstream == null -> AnnotatedString(tr("Not on a remote yet"))
             else -> buildAnnotatedString {
                 withStyle(mono) { append(codeText(upstream)) }
-                append("  ${(status?.let(::gitSyncTextOrNull) ?: "Up to date")} · ${gitAgo(ui.lastFetched, now)}")
+                append("  ${(status?.let(::gitSyncTextOrNull) ?: tr("Up to date"))} · ${gitAgo(ui.lastFetched, now)}")
             }
         }
         Text(lineText, style = small().copy(fontSize = monoText(0.72f).fontSize), color = t.ink)
         if (noRemoteHint && !loading) {
             Text(
-                if (hintRemote != null) "Push sets $hintRemote/${status?.branch} as this branch's upstream." else "Push sets this branch's upstream on the remote you pick.",
+                if (hintRemote != null) tr("Push sets {hintRemote}/{branch} as this branch's upstream.", "hintRemote" to hintRemote, "branch" to status?.branch) else tr("Push sets this branch's upstream on the remote you pick."),
                 style = small(), color = t.muted,
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
             GitButton(
-                if (remoteOp?.kind == "fetch") "Fetching…" else "Fetch", { c.remote("fetch") }, Modifier.weight(1f).testTag(GitTags.Fetch), fill = true,
+                if (remoteOp?.kind == "fetch") tr("Fetching…") else tr("Fetch"), { c.remote("fetch") }, Modifier.weight(1f).testTag(GitTags.Fetch), fill = true,
                 enabled = !disabled("fetch"), busy = remoteOp?.kind == "fetch",
             )
             GitButton(
-                if (remoteOp?.kind == "pull") "Pulling…" else "Pull", { c.remote("pull") }, Modifier.weight(1f).testTag(GitTags.Pull), fill = true,
+                if (remoteOp?.kind == "pull") tr("Pulling…") else tr("Pull"), { c.remote("pull") }, Modifier.weight(1f).testTag(GitTags.Pull), fill = true,
                 enabled = !disabled("pull"), busy = remoteOp?.kind == "pull",
             )
             GitButton(
-                if (remoteOp?.kind == "push") "Pushing…" else "Push", { c.remote("push") }, Modifier.weight(1f).testTag(GitTags.Push), fill = true,
+                if (remoteOp?.kind == "push") tr("Pushing…") else tr("Push"), { c.remote("push") }, Modifier.weight(1f).testTag(GitTags.Push), fill = true,
                 enabled = !disabled("push"), busy = remoteOp?.kind == "push",
                 count = if (!loading && remoteOp?.kind != "push") status?.ahead?.takeIf { it > 0 }?.toString() else null,
             )
         }
         if (upstream == null && !detached && !loading) {
-            Box(Modifier.semantics { contentDescription = "This branch has no upstream to pull from. Push it first to set one." }.size(0.dp))
+            Box(Modifier.semantics { contentDescription = tr("This branch has no upstream to pull from. Push it first to set one.") }.size(0.dp))
         }
         if (remoteOp != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val verb = when (remoteOp.kind) { "fetch" -> "Fetching"; "pull" -> "Pulling"; else -> "Pushing" }
-                Text("$verb… $elapsed", style = monoText(0.72f), color = t.muted, modifier = Modifier.weight(1f))
-                if (stopVisible) GitButton("Stop", { c.stop() }, Modifier.testTag(GitTags.Stop), icon = TetherIcons.X, text = true)
+                Text(gitRemoteRunning(remoteOp.kind, elapsed), style = monoText(0.72f), color = t.muted, modifier = Modifier.weight(1f))
+                if (stopVisible) GitButton(tr("Stop"), { c.stop() }, Modifier.testTag(GitTags.Stop), icon = TetherIcons.X, text = true)
             }
         }
     }
@@ -374,7 +420,7 @@ private fun SectionView(section: GitSection, ui: GitPanelUi, c: GitPanelControll
     val t = LocalTetherTokens.current
     val list = ui.sections.getValue(section)
     if (list.isEmpty() && !always) return
-    val allAction = when (section) { GitSection.Conflicted -> null; GitSection.Staged -> "Unstage all"; else -> "Stage all" }
+    val allAction = when (section) { GitSection.Conflicted -> null; GitSection.Staged -> tr("Unstage all"); else -> tr("Stage all") }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm), verticalAlignment = Alignment.CenterVertically) {
@@ -385,7 +431,7 @@ private fun SectionView(section: GitSection, ui: GitPanelUi, c: GitPanelControll
         }
         slotAt("sec:${section.name}")?.let { GitNote(it, onAction = c::onSlotAction) }
         if (list.isEmpty()) {
-            Text("Nothing staged. Stage files or hunks below to commit them.", style = small(), color = t.muted)
+            Text(tr("Nothing staged. Stage files or hunks below to commit them."), style = small(), color = t.muted)
         } else {
             val shape = RoundedCornerShape(t.radiusMd)
             Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, t.line, shape).background(t.css.bgRaised)) {
@@ -405,7 +451,7 @@ private fun FileRow(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c: 
     val open = key in ui.expanded
     val busy = key in ui.busy
     val word = gitRowWord(section, file)
-    val verb = if (section == GitSection.Staged) "Unstage" else "Stage"
+    val verb = if (section == GitSection.Staged) tr("Unstage") else tr("Stage")
     val display = file.orig?.let { "$it → ${file.path}" } ?: file.path
     Column(Modifier.fillMaxWidth().then(if (open) Modifier.background(t.css.bgCode) else Modifier)) {
         Row(
@@ -415,10 +461,10 @@ private fun FileRow(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c: 
             Row(
                 Modifier
                     .weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = if (open) "Hide changes" else "Show changes") { c.toggle(section, file) }
+                    .clickable(role = Role.Button, onClickLabel = if (open) tr("Hide changes") else tr("Show changes")) { c.toggle(section, file) }
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "$word, ${file.path}, ${if (section == GitSection.Staged) "staged" else "not staged"}"
-                        stateDescription = if (open) "Expanded" else "Collapsed"
+                        contentDescription = gitRowDescription(word, file.path, section == GitSection.Staged)
+                        stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                     }
                     .heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -431,8 +477,8 @@ private fun FileRow(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c: 
                 }
             }
             GitButton(
-                if (section == GitSection.Conflicted) "Stage" else verb, { c.actOnFile(section, file) }, Modifier.testTag(GitTags.act(section, file.path)),
-                enabled = !busy, busy = busy, description = "${if (section == GitSection.Conflicted) "Mark resolved: stage" else verb} ${file.path}",
+                if (section == GitSection.Conflicted) tr("Stage") else verb, { c.actOnFile(section, file) }, Modifier.testTag(GitTags.act(section, file.path)),
+                enabled = !busy, busy = busy, description = gitRowActionDescription(section, file.path),
             )
         }
         if (open) FileWell(section, file, ui, c, slotAt("hunk:$key"))
@@ -461,13 +507,13 @@ private fun FileWell(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c:
         if (section == GitSection.Unstaged || section == GitSection.Untracked) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GitButton(
-                    if (section == GitSection.Untracked) "Delete file…" else "Discard changes…",
+                    if (section == GitSection.Untracked) tr("Delete file…") else tr("Discard changes…"),
                     { c.requestDiscard(file.path, section == GitSection.Untracked) },
                     Modifier.testTag(GitTags.DiscardOpen), danger = true, text = true,
                 )
                 Spacer(Modifier.weight(1f))
                 val total = (state as? GitHunkState.Ready)?.reply?.total
-                if (total != null && total > 0) Text("$total ${if (total == 1) "hunk" else "hunks"}", style = small(), color = t.muted)
+                if (total != null && total > 0) Text(gitHunkCount(total), style = small(), color = t.muted)
             }
         }
     }
@@ -477,12 +523,12 @@ private fun FileWell(section: GitSection, file: GitPanelFile, ui: GitPanelUi, c:
 private fun HunkWell(section: GitSection, file: GitPanelFile, state: GitHunkState?, c: GitPanelController) {
     val t = LocalTetherTokens.current
     when (state) {
-        null, GitHunkState.Loading -> Text("Loading diff…", style = small(), color = t.muted)
+        null, GitHunkState.Loading -> Text(tr("Loading diff…"), style = small(), color = t.muted)
         is GitHunkState.Error -> Text(proseText(state.message), style = small(), color = t.danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
         is GitHunkState.Ready -> {
             val reply = state.reply
             if (!reply.ok) {
-                Text(proseText(reply.message ?: "The diff could not be read."), style = small(), color = t.danger)
+                Text(proseText(reply.message ?: tr("The diff could not be read.")), style = small(), color = t.danger)
                 return
             }
             val whole = reply.wholeFile
@@ -494,16 +540,16 @@ private fun HunkWell(section: GitSection, file: GitPanelFile, state: GitHunkStat
                 for (h in hunks) {
                     HunkCard(
                         h.header, h.lines,
-                        if (whole == null && section.side != null) (if (section.side == "staged") "Unstage hunk" else "Stage hunk") else null,
+                        if (whole == null && section.side != null) (if (section.side == "staged") tr("Unstage hunk") else tr("Stage hunk")) else null,
                         if (whole == null && section.side != null) ({ c.actOnHunk(section, file, h.index, h.hash) }) else null,
-                        tag = GitTags.hunkAct(h.index), actionLabel = "${if (section.side == "staged") "Unstage" else "Stage"} hunk ${h.index + 1} of ${file.path}",
+                        tag = GitTags.hunkAct(h.index), actionLabel = gitHunkActionLabel(section.side == "staged", h.index + 1, file.path),
                     )
                 }
             }
-            if (whole == null && hunks.isEmpty() && section != GitSection.Conflicted) Text("No textual changes.", style = small(), color = t.muted)
+            if (whole == null && hunks.isEmpty() && section != GitSection.Conflicted) Text(tr("No textual changes."), style = small(), color = t.muted)
             if (!wholeOnly && (reply.total ?: 0) > hunks.size) {
-                Text("This file's diff is large. Showing the first ${hunks.size} hunks.", style = small(), color = t.muted)
-                GitButton("Show more", { c.showMore(section, file) })
+                Text(gitLargeDiffNote(hunks.size), style = small(), color = t.muted)
+                GitButton(tr("Show more"), { c.showMore(section, file) })
             }
         }
     }
@@ -550,7 +596,7 @@ private fun CommitBox(ui: GitPanelUi, c: GitPanelController, source: GitPanelSou
     val shape = RoundedCornerShape(t.radiusLg)
     Column(Modifier.fillMaxWidth().imePadding(), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
         Column(Modifier.fillMaxWidth().border(1.dp, t.css.lineStrong, shape).clip(shape).background(t.css.bgRaised)) {
-            Text("Commit message", style = cssText(LocalTetherTypography.current.ui, 0.74f, 650), color = t.muted, modifier = Modifier.padding(start = t.css.spaceMd, top = t.css.spaceSm))
+            Text(tr("Commit message"), style = cssText(LocalTetherTypography.current.ui, 0.74f, 650), color = t.muted, modifier = Modifier.padding(start = t.css.spaceMd, top = t.css.spaceSm))
             OutlinedTextField(
                 value = ui.message,
                 onValueChange = c::setMessage,
@@ -558,7 +604,7 @@ private fun CommitBox(ui: GitPanelUi, c: GitPanelController, source: GitPanelSou
                 textStyle = cssText(LocalTetherTypography.current.ui, 1.0f, 400),
                 minLines = 3,
                 maxLines = 10,
-                placeholder = { Text("Describe the change", style = cssText(LocalTetherTypography.current.ui, 1.0f, 400), color = t.faint) },
+                placeholder = { Text(tr("Describe the change"), style = cssText(LocalTetherTypography.current.ui, 1.0f, 400), color = t.faint) },
                 // Enter is a newline.
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -570,16 +616,16 @@ private fun CommitBox(ui: GitPanelUi, c: GitPanelController, source: GitPanelSou
             Row(Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     when {
-                        committing -> GitButton("Stop", { c.stop() }, Modifier.testTag(GitTags.Stop), icon = TetherIcons.X)
+                        committing -> GitButton(tr("Stop"), { c.stop() }, Modifier.testTag(GitTags.Stop), icon = TetherIcons.X)
                         source.draftEnabled -> GitButton(
-                            if (ui.drafting) "Drafting…" else "Draft message", { c.draft() }, Modifier.testTag(GitTags.Draft),
+                            if (ui.drafting) tr("Drafting…") else tr("Draft message"), { c.draft() }, Modifier.testTag(GitTags.Draft),
                             enabled = !ui.drafting, icon = TetherIcons.Pencil,
                         )
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 GitButton(
-                    if (committing) "Committing… $elapsed" else if (stagedCount == 0) "Commit" else "Commit $stagedCount ${if (stagedCount == 1) "file" else "files"}",
+                    if (committing) tr("Committing… {elapsed}", "elapsed" to elapsed) else if (stagedCount == 0) tr("Commit") else gitCommitLabel(stagedCount),
                     { c.commit() }, Modifier.testTag(GitTags.Commit),
                     enabled = reason == null && !committing, primary = true, busy = committing, icon = if (committing) null else TetherIcons.Check,
                 )
@@ -616,13 +662,16 @@ internal fun GitNote(slot: GitSlot, modifier: Modifier = Modifier, dot: Boolean 
             if (slot.actions.isNotEmpty() || onRetry != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                     slot.actions.forEach { a -> GitButton(a.label, { onAction(a) }) }
-                    onRetry?.let { GitButton("Try again", it) }
+                    onRetry?.let { GitButton(tr("Try again"), it) }
                 }
             }
-            slot.output?.let { GitOutput(slot.outputLabel ?: "Git output", it, startOpen = slot.tone == GitTone.Err && slot.outputLabel == "Hook output") }
+            slot.output?.let { GitOutput(slot.outputLabel ?: tr("Git output"), it, startOpen = gitOutputStartsOpen(slot)) }
         }
     }
 }
+
+/** A failed hook's output opens on its own; Git's own stays folded. */
+internal fun gitOutputStartsOpen(slot: GitSlot): Boolean = slot.tone == GitTone.Err && slot.hookOutput
 
 /** The "Git output" / "Hook output" disclosure: mono, scrolls, ten lines visible. */
 @Composable
@@ -632,7 +681,7 @@ private fun GitOutput(label: String, text: String, startOpen: Boolean) {
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Col).clickable(role = Role.Button) { open = !open }
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" },
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(if (open) TetherIcons.ChevronDown else TetherIcons.ChevronRight, null, tint = t.muted, modifier = Modifier.size(16.dp))
@@ -688,7 +737,7 @@ internal fun BranchSheetContent(
     var query by remember { mutableStateOf(initialQuery) }
     var elsewhere by remember { mutableStateOf<String?>(null) }
     val data: GitBranchList? = reply?.branches
-    val failure = reply?.takeIf { !it.ok || it.branches == null }?.let { it.message ?: "The branch list could not be read." }
+    val failure = reply?.takeIf { !it.ok || it.branches == null }?.let { it.message ?: tr("The branch list could not be read.") }
     val typed = query.trim()
     val needle = typed.lowercase()
     val local = data?.local.orEmpty().sortedWith(compareByDescending<com.tether.app.protocol.model.GitLocalBranch> { it.current }.thenByDescending { it.date })
@@ -700,14 +749,14 @@ internal fun BranchSheetContent(
     Column(Modifier.fillMaxWidth().testTag("git-branch-content").padding(horizontal = t.css.spaceMd).padding(bottom = t.css.spaceLg), verticalArrangement = Arrangement.spacedBy(t.css.spaceMd)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Switch branch", style = cssText(LocalTetherTypography.current.ui, 1.1f, 700), color = t.ink, modifier = Modifier.semantics { heading() })
-                Text(codeText("$repoName · ${if (isolatedBranch != null) "session worktree" else "session folder"}"), style = small(), color = t.muted)
+                Text(tr("Switch branch"), style = cssText(LocalTetherTypography.current.ui, 1.1f, 700), color = t.ink, modifier = Modifier.semantics { heading() })
+                Text(codeText(gitSheetPlace(isolatedBranch != null, repoName)), style = small(), color = t.muted)
             }
-            GitIconKey(TetherIcons.X, "Close", Modifier, onClose)
+            GitIconKey(TetherIcons.X, tr("Close"), Modifier, onClose)
         }
         isolatedBranch?.let {
             Text(
-                "This is the session's own worktree, created on $it. Switching changes what this worktree has checked out; $it is kept.",
+                tr("This is the session's own worktree, created on {value}. Switching changes what this worktree has checked out; {value} is kept.", "value" to it),
                 style = small(), color = t.muted,
             )
         }
@@ -716,7 +765,7 @@ internal fun BranchSheetContent(
             value = query, onValueChange = { query = it }, singleLine = true,
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
             leadingIcon = { Icon(TetherIcons.Search, null, tint = t.muted, modifier = Modifier.size(18.dp)) },
-            placeholder = { Text("Find or create a branch", style = cssText(LocalTetherTypography.current.ui, 1.0f, 400), color = t.faint) },
+            placeholder = { Text(tr("Find or create a branch"), style = cssText(LocalTetherTypography.current.ui, 1.0f, 400), color = t.faint) },
             textStyle = cssText(LocalTetherTypography.current.ui, 1.0f, 400),
         )
         elsewhere?.let { GitNote(GitSlot(GitTone.Err, it)) }
@@ -724,23 +773,23 @@ internal fun BranchSheetContent(
         failure?.let { GitNote(GitSlot(GitTone.Err, it)) }
         if (reply == null) Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) { repeat(3) { Skeleton() } }
         if (local.isNotEmpty()) {
-            BranchGroup("Local")
+            BranchGroup(tr("Local"))
             local.forEach { b ->
                 val info = when {
-                    b.checkedOutAt != null -> "Checked out in another worktree: ${b.checkedOutAt}"
-                    b.upstream == null -> "No upstream"
-                    b.upstreamGone -> "${b.upstream} no longer exists on the remote"
-                    (b.ahead ?: 0) > 0 -> "${b.ahead} to push"
-                    (b.behind ?: 0) > 0 -> "${b.behind} to pull"
-                    else -> "Up to date with ${b.upstream}"
+                    b.checkedOutAt != null -> tr("Checked out in another worktree: {checkedOutAt}", "checkedOutAt" to b.checkedOutAt)
+                    b.upstream == null -> tr("No upstream")
+                    b.upstreamGone -> tr("{upstream} no longer exists on the remote", "upstream" to b.upstream)
+                    (b.ahead ?: 0) > 0 -> gitToPush(b.ahead ?: 0)
+                    (b.behind ?: 0) > 0 -> gitToPull(b.behind ?: 0)
+                    else -> tr("Up to date with {upstream}", "upstream" to b.upstream)
                 }
                 BranchRow(
-                    name = b.name, sub = if (picking == b.name) "Switching…" else info,
+                    name = b.name, sub = if (picking == b.name) tr("Switching…") else info,
                     icon = if (b.current) TetherIcons.Check else if (b.checkedOutAt != null) TetherIcons.Lock else TetherIcons.GitBranch,
                     current = b.current, locked = b.checkedOutAt != null,
                 ) {
                     if (b.checkedOutAt != null) {
-                        elsewhere = "${b.name} is checked out in another worktree (${b.checkedOutAt}). Git allows a branch in one worktree at a time."
+                        elsewhere = tr("{name} is checked out in another worktree ({checkedOutAt}). Git allows a branch in one worktree at a time.", "name" to b.name, "checkedOutAt" to b.checkedOutAt)
                     } else if (picking == null) {
                         elsewhere = null
                         if (b.name == currentName) onClose() else onPick("switch", b.name)
@@ -749,20 +798,20 @@ internal fun BranchSheetContent(
             }
         }
         if (remote.isNotEmpty()) {
-            BranchGroup("On origin only")
+            BranchGroup(tr("On origin only"))
             remote.forEach { b ->
-                BranchRow(b.name, if (picking == b.branch) "Switching…" else "Switch creates a local branch that tracks it", Lucide.Globe, current = false, locked = false) {
+                BranchRow(b.name, if (picking == b.branch) tr("Switching…") else tr("Switch creates a local branch that tracks it"), Lucide.Globe, current = false, locked = false) {
                     if (picking == null) { elsewhere = null; onPick("switch", b.branch) }
                 }
             }
         }
         if (create) {
             BranchRow(
-                "Create “$typed”", if (picking == "create:$typed") "Creating…" else "From ${currentName ?: "HEAD"}${headSha?.let { " (${it.take(7)})" } ?: ""}, then switch to it",
+                tr("Create “{typed}”", "typed" to typed), if (picking == "create:$typed") tr("Creating…") else gitCreateFrom(currentName ?: "HEAD", headSha?.take(7)),
                 TetherIcons.Plus, current = false, locked = false,
             ) { if (picking == null) { elsewhere = null; onPick("create", typed) } }
         }
-        if (data != null && local.isEmpty() && remote.isEmpty() && !create) Text("No branches match.", style = small(), color = t.muted)
+        if (data != null && local.isEmpty() && remote.isEmpty() && !create) Text(tr("No branches match."), style = small(), color = t.muted)
     }
 }
 
@@ -811,7 +860,7 @@ private fun DiscardDialog(target: GitDiscardTarget, ui: GitPanelUi, c: GitPanelC
                 copy.warning?.let { Text(it, style = cssText(LocalTetherTypography.current.ui, 0.9f, 650)) }
             }
         },
-        dismissButton = { GitButton("Cancel", { c.cancelDiscard() }, Modifier.focusRequester(cancelFocus).testTag(GitTags.DiscardCancel)) },
+        dismissButton = { GitButton(tr("Cancel"), { c.cancelDiscard() }, Modifier.focusRequester(cancelFocus).testTag(GitTags.DiscardCancel)) },
         confirmButton = { GitButton(copy.confirm, { c.confirmDiscard() }, Modifier.testTag(GitTags.DiscardConfirm), enabled = !ui.discarding, danger = true, busy = ui.discarding, filled = true) },
         containerColor = t.css.bgRaised,
     )
@@ -823,15 +872,15 @@ private fun RemotePicker(remotes: List<String>, c: GitPanelController) {
     val t = LocalTetherTokens.current
     AlertDialog(
         onDismissRequest = { c.cancelRemotePicker() },
-        title = { Text("Push to which remote?", style = cssText(LocalTetherTypography.current.ui, 1.1f, 700)) },
+        title = { Text(tr("Push to which remote?"), style = cssText(LocalTetherTypography.current.ui, 1.1f, 700)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
-                Text("Git has no default remote for this branch. The first push sets the chosen one as its upstream.", style = cssText(LocalTetherTypography.current.ui, 0.9f, 400))
+                Text(tr("Git has no default remote for this branch. The first push sets the chosen one as its upstream."), style = cssText(LocalTetherTypography.current.ui, 0.9f, 400))
                 remotes.forEach { r -> BranchRow(r, "", TetherIcons.GitBranch, current = false, locked = false) { c.cancelRemotePicker(); c.remote("push", r) } }
             }
         },
         confirmButton = {},
-        dismissButton = { GitButton("Cancel", { c.cancelRemotePicker() }) },
+        dismissButton = { GitButton(tr("Cancel"), { c.cancelRemotePicker() }) },
         containerColor = t.css.bgRaised,
     )
 }

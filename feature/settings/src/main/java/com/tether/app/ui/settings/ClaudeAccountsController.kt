@@ -22,6 +22,7 @@ import com.tether.app.client.ClaudeSyncConfig
 import com.tether.app.client.ClaudeSyncMode
 import com.tether.app.client.LabelText
 import com.tether.app.client.SecurityResult
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,97 +32,99 @@ import kotlinx.coroutines.launch
 
 /** ta-7rh: the section's words for the changes (the web's, where it has them). */
 object ClaudeAccountsCopy {
-    const val ADD = "Add Claude account"
-    const val ADD_KEY = "Add"
-    const val ADDING = "Adding…"
-    const val NICKNAME = "Nickname"
-    const val NICKNAME_CAPTION = "A short label for the new account, e.g. \"work\""
-    const val NICKNAME_FIELD = "New Claude account nickname"
-    const val RENAME_CAPTION = "Changes the display name only — the account's login and terminal alias are unchanged"
-    const val SAVE = "Save"
-    const val SAVING = "Saving…"
-    const val CANCEL = "Cancel"
-    const val PLACEHOLDER = "work"
-    const val LOG_IN = "Log in"
+    val ADD: String get() = tr("Add Claude account")
+    val ADD_KEY: String get() = tr("Add")
+    val ADDING: String get() = tr("Adding…")
+    val NICKNAME: String get() = tr("Nickname")
+    val NICKNAME_CAPTION: String get() = tr("A short label for the new account, e.g. \"work\"")
+    val NICKNAME_FIELD: String get() = tr("New Claude account nickname")
+    val RENAME_CAPTION: String get() = tr("Changes the display name only — the account's login and terminal alias are unchanged")
+    val SAVE: String get() = tr("Save")
+    val SAVING: String get() = tr("Saving…")
+    val CANCEL: String get() = tr("Cancel")
+    val PLACEHOLDER: String get() = tr("work")
+    val LOG_IN: String get() = tr("Log in")
     /** The web's words (tth-uuee): "Sign out", asked first. */
-    const val LOG_OUT = "Sign out"
-    const val LOGGING_OUT = "Signing out…"
-    const val CONFIRM_SIGN_OUT = "Confirm sign out"
-    const val HOST_DEFAULT_FOLDER = "the host default"
-    const val REMOVE = "Remove"
-    const val REMOVING = "Removing…"
-    const val ALSO_DELETE = "Also delete stored login"
-    const val LOGIN_TITLE = "Login in progress"
-    const val LOGIN_WAITING = "Waiting for you to open the link…"
-    const val LOGIN_PASTE = "Paste the code Anthropic gave you below."
-    const val LOGIN_FAILED = "The login failed."
-    const val LOGIN_STARTING = "Starting…"
-    const val LOGIN_SIGNED_IN = "Signed in."
-    const val OPEN_TITLE = "Open this link"
-    const val OPEN = "Open"
-    const val CODE_TITLE = "Authorization code"
-    const val CODE_CAPTION = "Paste the code Anthropic shows after you approve access."
-    const val CODE_PLACEHOLDER = "paste code here"
-    const val SUBMIT = "Submit code"
-    const val SUBMITTING = "Submitting…"
-    const val SYNC_NOW = "Sync now"
-    const val SYNCING = "Syncing…"
-    const val SYNC_SAVE_FAILED = "Could not save sync settings."
-    const val SYNC_FAILED = "Sync failed."
-    const val ADD_FAILED = "Could not add that account."
-    const val RENAME_FAILED = "Could not rename that account."
-    const val REMOVE_FAILED = "Could not remove that account."
-    const val LOGOUT_FAILED = "Could not log out."
-    const val START_FAILED = "Could not start the login."
-    const val CODE_FAILED = "That code was not accepted."
+    val LOG_OUT: String get() = tr("Sign out")
+    val LOGGING_OUT: String get() = tr("Signing out…")
+    val CONFIRM_SIGN_OUT: String get() = tr("Confirm sign out")
+    val HOST_DEFAULT_FOLDER: String get() = tr("the host default")
+    val REMOVE: String get() = tr("Remove")
+    val REMOVING: String get() = tr("Removing…")
+    val ALSO_DELETE: String get() = tr("Also delete stored login")
+    val LOGIN_TITLE: String get() = tr("Login in progress")
+    val LOGIN_WAITING: String get() = tr("Waiting for you to open the link…")
+    val LOGIN_PASTE: String get() = tr("Paste the code Anthropic gave you below.")
+    val LOGIN_FAILED: String get() = tr("The login failed.")
+    val LOGIN_STARTING: String get() = tr("Starting…")
+    val LOGIN_SIGNED_IN: String get() = tr("Signed in.")
+    val OPEN_TITLE: String get() = tr("Open this link")
+    val OPEN: String get() = tr("Open")
+    val CODE_TITLE: String get() = tr("Authorization code")
+    val CODE_CAPTION: String get() = tr("Paste the code Anthropic shows after you approve access.")
+    val CODE_PLACEHOLDER: String get() = tr("paste code here")
+    val SUBMIT: String get() = tr("Submit code")
+    val SUBMITTING: String get() = tr("Submitting…")
+    val SYNC_NOW: String get() = tr("Sync now")
+    val SYNCING: String get() = tr("Syncing…")
+    val SYNC_SAVE_FAILED: String get() = tr("Could not save sync settings.")
+    val SYNC_FAILED: String get() = tr("Sync failed.")
+    val ADD_FAILED: String get() = tr("Could not add that account.")
+    val RENAME_FAILED: String get() = tr("Could not rename that account.")
+    val REMOVE_FAILED: String get() = tr("Could not remove that account.")
+    val LOGOUT_FAILED: String get() = tr("Could not log out.")
+    val START_FAILED: String get() = tr("Could not start the login.")
+    val CODE_FAILED: String get() = tr("That code was not accepted.")
 
     /** The login link opens in the phone's browser (the web opens it in a new tab). */
-    fun openCaption(host: String) = "Complete sign-in in your browser ($host), then come back here and paste the code."
+    fun openCaption(host: String) = tr("Complete sign-in in your browser ({host}), then come back here and paste the code.", "host" to host)
 
     /** settings-dialog.tsx :1765 the web's caption, said for a link that is not an http(s) address (no host to name). */
-    const val OPEN_CAPTION_WEB = "Complete sign-in in your browser, then come back here."
+    val OPEN_CAPTION_WEB: String get() = tr("Complete sign-in in your browser, then come back here.")
 
     /** ta-coik.17: a link a browser never opens from a page either ([com.tether.app.client.ClaudeLoginLink.NOT_OPENED], or not a URL). */
-    const val LINK_REFUSED = "The server sent a sign-in link that a browser will not open (a javascript:, data:, file: or content: address, or not an address at all)."
-    const val LINK_UNOPENED = "No browser on this phone could open the link."
-    const val LINK_UNOPENED_APP = "No app on this phone could open the link."
+    val LINK_REFUSED: String get() = tr("The server sent a sign-in link that a browser will not open (a javascript:, data:, file: or content: address, or not an address at all).")
+    val LINK_UNOPENED: String get() = tr("No browser on this phone could open the link.")
+    val LINK_UNOPENED_APP: String get() = tr("No app on this phone could open the link.")
     /** r2 (security P3-1). */
-    const val NOT_ANTHROPIC = "This is not an Anthropic sign-in address. Open it only if you expected this server to send you there."
-    const val LOGIN_GONE = "This login is no longer running on the server. Start it again."
+    val NOT_ANTHROPIC: String get() = tr("This is not an Anthropic sign-in address. Open it only if you expected this server to send you there.")
+    val LOGIN_GONE: String get() = tr("This login is no longer running on the server. Start it again.")
 
     /**
      * The owner-grade refusal of a server without tether #236 (it says "needs an owner sign-in"): said
      * as the web shows a change's error; nothing is disabled, and the next change clears it.
      */
-    const val OWNER_NEEDED = "This server is older than the app's owner sign-ins (tether #236), so it asks for an owner sign-in here. Update the server to change Claude accounts from the app."
+    val OWNER_NEEDED: String get() = tr("This server is older than the app's owner sign-ins (tether #236), so it asks for an owner sign-in here. Update the server to change Claude accounts from the app.")
 
     /** settings-dialog.tsx:1806 the armed Remove key, and CLAUDE_ACCOUNT_REMOVE_ARM_MS (:1189). */
-    const val CONFIRM_REMOVE = "Confirm remove"
+    val CONFIRM_REMOVE: String get() = tr("Confirm remove")
     const val REMOVE_ARM_MS = 4_000L
     /** r2 (security P4-4): the armed key names the profile id when the card shows it (look-alike titles). */
-    fun confirmRemoveLabel(title: String, idLine: String?) = "Confirm remove $title" + (idLine?.let { ", profile ${LabelText.visibleValue(it)}" } ?: "")
+    fun confirmRemoveLabel(title: String, idLine: String?) = if (idLine == null) {
+        tr("Confirm remove {title}", "title" to title)
+    } else {
+        tr("Confirm remove {title}, profile {id}", "title" to title, "id" to LabelText.visibleValue(idLine))
+    }
 
-    fun removed(title: String) = "Removed $title."
-    fun removedKeptLogin(title: String) = "Removed $title, but its stored login was not deleted: Tether deletes only the logins it keeps itself."
-    fun notRemoved(title: String) = "$title is the machine's own Claude login: it stays listed."
+    fun removed(title: String) = tr("Removed {title}.", "title" to title)
+    fun removedKeptLogin(title: String) = tr("Removed {title}, but its stored login was not deleted: Tether deletes only the logins it keeps itself.", "title" to title)
+    fun notRemoved(title: String) = tr("{title} is the machine's own Claude login: it stays listed.", "title" to title)
 
-    const val SIGNED_OUT = "Signed out — sign in again to change Claude accounts."
-    const val LOCAL_NETWORK = "Local network access is blocked"
-    const val NOT_SENT_OTHER = "Nothing was sent: the app is now signed in to another server."
-    const val NOT_SENT = "Nothing was sent."
-    fun blocked(code: Int) = "A sign-in page answered instead of Tether (HTTP $code). Nothing was sent past it."
+    val SIGNED_OUT: String get() = tr("Signed out — sign in again to change Claude accounts.")
+    val LOCAL_NETWORK: String get() = tr("Local network access is blocked")
+    val NOT_SENT_OTHER: String get() = tr("Nothing was sent: the app is now signed in to another server.")
+    val NOT_SENT: String get() = tr("Nothing was sent.")
+    fun blocked(code: Int) = tr("A sign-in page answered instead of Tether (HTTP {code}). Nothing was sent past it.", "code" to code)
 
     // ta-89k: the Terminal alias rows (settings-dialog.tsx 90fbb9f :1810-1832, :1639-1648).
-    const val ALIAS_TITLE = "Terminal alias"
-    const val ALIAS_CAPTION = "Run this same account directly from a terminal, outside Tether"
-    const val ALIAS_SHOW = "Show"
-    const val ALIAS_HIDE = "Hide"
-    const val ALIAS_LOADING = "Loading alias…"
-    const val ALIAS_FAILED = "Could not load the alias for this account."
-    const val ALIAS_SNIPPET_LEAD = "Add this once to your "
-    const val ALIAS_SNIPPET_MID = " to keep aliases in sync automatically: "
-    const val COPY = "Copy"
-    const val COPIED = "Copied"
+    val ALIAS_TITLE: String get() = tr("Terminal alias")
+    val ALIAS_CAPTION: String get() = tr("Run this same account directly from a terminal, outside Tether")
+    val ALIAS_SHOW: String get() = tr("Show")
+    val ALIAS_HIDE: String get() = tr("Hide")
+    val ALIAS_LOADING: String get() = tr("Loading alias…")
+    val ALIAS_FAILED: String get() = tr("Could not load the alias for this account.")
+    val COPY: String get() = tr("Copy")
+    val COPIED: String get() = tr("Copied")
     /** `window.setTimeout(…, 1500)` in `copyAlias`. */
     const val COPIED_MS = 1_500L
 }

@@ -52,6 +52,7 @@ import com.tether.app.client.BrowseStatus
 import com.tether.app.client.SetupApi
 import com.tether.app.client.SetupCopy as SetupServerCopy
 import com.tether.app.client.TetherClient
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.FolderPickerDialog
 import com.tether.app.ui.components.BrandMark
 import com.tether.app.ui.components.CssBorder
@@ -320,7 +321,7 @@ private fun Station(index: Int, step: SetupStep, current: Int, label: Boolean) {
     }
     Row(
         Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Step ${index + 1} of ${SetupStep.entries.size}: ${step.title}"
+            contentDescription = tr("Step {index} of {size}: {title}", "index" to (index + 1), "size" to SetupStep.entries.size, "title" to step.title)
             selected = active
         },
         horizontalArrangement = Arrangement.spacedBy(12.dp),

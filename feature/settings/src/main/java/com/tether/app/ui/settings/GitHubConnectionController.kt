@@ -15,6 +15,7 @@ import com.tether.app.client.LabelText
 import com.tether.app.client.SecurityResult
 import com.tether.app.client.TetherClient
 import com.tether.app.client.serverOrigin
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,70 +28,70 @@ import kotlinx.coroutines.launch
 
 /** ta-coik.21: the GitHub connection section's words (settings-dialog.tsx 90fbb9f :1082-1166, the web's own). */
 object GitHubCopy {
-    const val LOADING = "Loading GitHub status…"
-    const val STATUS = "Status"
-    const val STATUS_FAILED = "Could not reach the GitHub status service."
-    const val RETRY = "Retry"
-    const val RECHECK = "Re-check"
-    const val REMOVE_TOKEN = "Remove Tether token"
-    const val REMOVING = "Removing…"
-    const val NOT_LOGGED_IN = "gh is installed but no account is logged in."
-    const val NOT_INSTALLED = "gh CLI is not installed — paste a token to connect without it."
-    const val CONNECT_TITLE = "Connect in the app"
-    const val CONNECT_CAPTION = "Open the device flow and enter a one-time code in your browser."
-    const val START = "Start device flow"
-    const val WAITING = "Waiting…"
-    const val CODE_TITLE = "One-time code"
-    const val WAITING_CODE = "Waiting for gh to issue the code…"
-    const val OPEN = "open"
-    const val CANCEL = "Cancel"
-    const val DEVICE_FAILED = "The device flow failed."
-    const val START_FAILED = "Could not start the GitHub login."
-    const val PAT_TITLE = "Personal access token"
-    const val TOKEN_TITLE = "Token"
-    const val TOKEN_SAVED = "Token verified and saved."
-    const val TOKEN_HINT = "Paste a fine-grained or classic PAT."
+    val LOADING: String get() = tr("Loading GitHub status…")
+    val STATUS: String get() = tr("Status")
+    val STATUS_FAILED: String get() = tr("Could not reach the GitHub status service.")
+    val RETRY: String get() = tr("Retry")
+    val RECHECK: String get() = tr("Re-check")
+    val REMOVE_TOKEN: String get() = tr("Remove Tether token")
+    val REMOVING: String get() = tr("Removing…")
+    val NOT_LOGGED_IN: String get() = tr("gh is installed but no account is logged in.")
+    val NOT_INSTALLED: String get() = tr("gh CLI is not installed — paste a token to connect without it.")
+    val CONNECT_TITLE: String get() = tr("Connect in the app")
+    val CONNECT_CAPTION: String get() = tr("Open the device flow and enter a one-time code in your browser.")
+    val START: String get() = tr("Start device flow")
+    val WAITING: String get() = tr("Waiting…")
+    val CODE_TITLE: String get() = tr("One-time code")
+    val WAITING_CODE: String get() = tr("Waiting for gh to issue the code…")
+    val OPEN: String get() = tr("open")
+    val CANCEL: String get() = tr("Cancel")
+    val DEVICE_FAILED: String get() = tr("The device flow failed.")
+    val START_FAILED: String get() = tr("Could not start the GitHub login.")
+    val PAT_TITLE: String get() = tr("Personal access token")
+    val TOKEN_TITLE: String get() = tr("Token")
+    val TOKEN_SAVED: String get() = tr("Token verified and saved.")
+    val TOKEN_HINT: String get() = tr("Paste a fine-grained or classic PAT.")
     const val TOKEN_PLACEHOLDER = "ghp_…"
-    const val TOKEN_FIELD = "GitHub personal access token"
-    const val VERIFY = "Verify & save"
-    const val VERIFYING = "Verifying…"
-    const val TOKEN_FAILED = "Could not verify that token."
-    const val DISCONNECT_FAILED = "Could not disconnect."
+    val TOKEN_FIELD: String get() = tr("GitHub personal access token")
+    val VERIFY: String get() = tr("Verify & save")
+    val VERIFYING: String get() = tr("Verifying…")
+    val TOKEN_FAILED: String get() = tr("Could not verify that token.")
+    val DISCONNECT_FAILED: String get() = tr("Could not disconnect.")
 
     /** :1132-1134 `poll.verificationUri || "https://github.com/login/device"`. */
     const val DEFAULT_DEVICE_URL = "https://github.com/login/device"
 
     /** :1007: the web's own words when the poll's answer is not JSON. */
-    const val NO_RESPONSE = "no response"
+    val NO_RESPONSE: String get() = tr("no response")
 
     /**
      * The server's owner-grade refusal (server.mjs 90fbb9f :3324-3326), which the web shows as its
      * `data.error`. Recognised by its opening and shown in these fixed words, never as received.
      */
-    const val OWNER_NEEDED = "This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app)."
+    val OWNER_NEEDED: String get() = tr("This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app).")
 
     // Native: what the web has no words for (no credential, the phone's local-network block, a sign-in
     // gateway in front of Tether, another server signed in to).
-    const val SIGNED_OUT_STATUS = "Signed out — sign in again to see the GitHub connection."
-    const val SIGNED_OUT = "Signed out — sign in again to change the GitHub connection."
-    const val LOCAL_NETWORK = "Local network access is blocked"
-    const val NOT_SENT_OTHER = "Nothing was sent: the app is now signed in to another server."
-    const val NOT_SENT = "Nothing was sent."
-    const val LINK_UNOPENED = "No browser on this phone could open the link."
-    const val LINK_UNOPENED_APP = "No app on this phone could open the link."
-    const val LINK_REFUSED = "The server sent a device address that a browser will not open (a javascript:, data:, file: or content: address, or not an address at all)."
-    fun blocked(code: Int) = "A sign-in page answered instead of Tether (HTTP $code). Nothing was sent past it."
-    fun blockedStatus(code: Int) = "A sign-in page answered instead of Tether (HTTP $code). Exempt /api/github/ for paired devices."
+    val SIGNED_OUT_STATUS: String get() = tr("Signed out — sign in again to see the GitHub connection.")
+    val SIGNED_OUT: String get() = tr("Signed out — sign in again to change the GitHub connection.")
+    val LOCAL_NETWORK: String get() = tr("Local network access is blocked")
+    val NOT_SENT_OTHER: String get() = tr("Nothing was sent: the app is now signed in to another server.")
+    val NOT_SENT: String get() = tr("Nothing was sent.")
+    val LINK_UNOPENED: String get() = tr("No browser on this phone could open the link.")
+    val LINK_UNOPENED_APP: String get() = tr("No app on this phone could open the link.")
+    val LINK_REFUSED: String get() = tr("The server sent a device address that a browser will not open (a javascript:, data:, file: or content: address, or not an address at all).")
+    fun blocked(code: Int) = tr("A sign-in page answered instead of Tether (HTTP {code}). Nothing was sent past it.", "code" to code)
+    fun blockedStatus(code: Int) = tr("A sign-in page answered instead of Tether (HTTP {code}). Exempt /api/github/ for paired devices.", "code" to code)
 
     /** settings-dialog.tsx :1098-1102, the Status row's sentence. Server text by the label rule. */
     fun statusLine(status: GitHubConnectionStatus): String {
         if (!status.authenticated) return if (status.ghInstalled) NOT_LOGGED_IN else NOT_INSTALLED
-        val account = status.account?.let(LabelText::label)?.takeIf { it.isNotEmpty() } ?: "unknown"
+        val account = status.account?.let(LabelText::label)?.takeIf { it.isNotEmpty() } ?: tr("unknown")
         val version = status.ghVersion?.let(LabelText::label)?.takeIf { it.isNotEmpty() }
         val scopes = status.scopes.map(LabelText::label).filter { it.isNotEmpty() }
         return buildString {
-            append("Connected as @").append(account)
-            append(if (status.managedToken) " · managed token" else " · host gh login")
+            append(tr("Connected as @{account}", "account" to account))
+            append(if (status.managedToken) tr(" · managed token") else tr(" · host gh login"))
             if (version != null) append(" · gh ").append(version)
             if (scopes.isNotEmpty()) append(" · ").append(scopes.joinToString(", "))
         }

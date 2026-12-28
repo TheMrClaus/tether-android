@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import com.tether.app.protocol.ClientMessage
 import com.tether.app.protocol.ServerMessage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.GitPanelFile
 import com.tether.app.protocol.model.GitPanelStatus
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +21,16 @@ import java.util.concurrent.atomic.AtomicInteger
 enum class GitTone { Ok, Err, Warn, Info }
 
 /** An inline button on a notice. */
-enum class GitSlotAction(val label: String) { Pull("Pull"), Undo("Undo"), CreateBranch("Create branch here") }
+enum class GitSlotAction {
+    Pull, Undo, CreateBranch;
+
+    val label: String
+        get() = when (this) {
+            Pull -> tr("Pull")
+            Undo -> tr("Undo")
+            CreateBranch -> tr("Create branch here")
+        }
+}
 
 /** A notice or result: our sentence first, git's own text in a disclosure. [zone]: "commit", "sec:<section>" or "hunk:<section>:<path>"; null = top. */
 data class GitSlot(
@@ -29,6 +39,8 @@ data class GitSlot(
     val zone: String? = null,
     val output: String? = null,
     val outputLabel: String? = null,
+    /** [output] is a commit hook's, whatever [outputLabel] says. */
+    val hookOutput: Boolean = false,
     val actions: List<GitSlotAction> = emptyList(),
 )
 
@@ -172,7 +184,8 @@ class GitPanelController(
         text = gitFailureText(reply.message),
         zone = zone,
         output = reply.output?.takeIf { it.isNotEmpty() },
-        outputLabel = if (reply.output.isNullOrEmpty()) null else if (reply.code == "hook_refused") "Hook output" else "Git output",
+        outputLabel = if (reply.output.isNullOrEmpty()) null else if (reply.code == "hook_refused") tr("Hook output") else tr("Git output"),
+        hookOutput = !reply.output.isNullOrEmpty() && reply.code == "hook_refused",
         actions = actions,
     )
 
@@ -186,7 +199,7 @@ class GitPanelController(
             markBusy(listOf(key), true)
             val reply = write(GitWriteFields(if (unstage) "unstage" else "stage", paths = paths))
             markBusy(listOf(key), false)
-            if (reply.ok) state.update { it.copy(slot = null, live = "${if (unstage) "Unstaged" else "Staged"} ${file.path}") }
+            if (reply.ok) state.update { it.copy(slot = null, live = if (unstage) tr("Unstaged {path}", "path" to file.path) else tr("Staged {path}", "path" to file.path)) }
             else state.update { it.copy(slot = failure(reply, "sec:${section.name}")) }
         }
     }
@@ -196,7 +209,7 @@ class GitPanelController(
             val staged = section == GitSection.Staged
             val all = if (staged) "staged" else if (section == GitSection.Untracked) "untracked" else "unstaged"
             val reply = write(GitWriteFields(if (staged) "unstage" else "stage", all = all))
-            if (reply.ok) state.update { it.copy(slot = null, live = if (staged) "Unstaged everything" else "Staged everything") }
+            if (reply.ok) state.update { it.copy(slot = null, live = if (staged) tr("Unstaged everything") else tr("Staged everything")) }
             else state.update { it.copy(slot = failure(reply, "sec:${section.name}")) }
         }
     }
@@ -206,7 +219,8 @@ class GitPanelController(
         scope.launch {
             val reply = write(GitWriteFields(if (side == "staged") "unstage" else "stage", hunk = ClientMessage.GitHunkRef(file.path, side, index, hash)))
             if (reply.ok) {
-                state.update { it.copy(slot = null, live = "${if (side == "staged") "Unstaged" else "Staged"} a hunk of ${file.path}") }
+                val live = if (side == "staged") tr("Unstaged a hunk of {path}", "path" to file.path) else tr("Staged a hunk of {path}", "path" to file.path)
+                state.update { it.copy(slot = null, live = live) }
             } else {
                 val key = gitHunkKey(section, file.path)
                 state.update { it.copy(slot = failure(reply, "hunk:$key")) }
@@ -232,8 +246,8 @@ class GitPanelController(
                     it.copy(
                         message = "",
                         slot = GitSlot(
-                            GitTone.Ok, gitSuccessText("commit", reply) ?: "Committed.", "commit",
-                            output = reply.output?.takeIf { o -> o.isNotEmpty() }, outputLabel = "Hook output",
+                            GitTone.Ok, gitSuccessText("commit", reply) ?: tr("Committed."), "commit",
+                            output = reply.output?.takeIf { o -> o.isNotEmpty() }, outputLabel = tr("Hook output"), hookOutput = true,
                         ),
                     )
                 }
@@ -254,7 +268,7 @@ class GitPanelController(
                 state.update {
                     it.copy(
                         lastFetched = if (kind == "fetch") clock() else it.lastFetched,
-                        slot = GitSlot(GitTone.Ok, gitSuccessText(kind, reply) ?: "Done.", output = reply.output?.takeIf { o -> o.isNotEmpty() }),
+                        slot = GitSlot(GitTone.Ok, gitSuccessText(kind, reply) ?: tr("Done."), output = reply.output?.takeIf { o -> o.isNotEmpty() }),
                     )
                 }
                 if (kind == "push") onPushed()
@@ -292,7 +306,7 @@ class GitPanelController(
             val reply = write(GitWriteFields("discard", path = target.path))
             state.update { it.copy(discarding = false, discard = null) }
             if (reply.ok) {
-                state.update { it.copy(slot = null, live = "${if (target.untracked) "Deleted" else "Discarded changes to"} ${target.path}") }
+                state.update { it.copy(slot = null, live = if (target.untracked) tr("Deleted {path}", "path" to target.path) else tr("Discarded changes to {path}", "path" to target.path)) }
             } else {
                 state.update { it.copy(slot = failure(reply, "sec:${if (target.untracked) GitSection.Untracked.name else GitSection.Unstaged.name}")) }
             }
@@ -312,7 +326,7 @@ class GitPanelController(
             val reply = write(GitWriteFields(kind, name = name))
             state.update { it.copy(picking = null) }
             if (reply.ok) {
-                state.update { it.copy(branchOpen = false, slot = GitSlot(GitTone.Ok, gitSuccessText(kind, reply) ?: "Switched.")) }
+                state.update { it.copy(branchOpen = false, slot = GitSlot(GitTone.Ok, gitSuccessText(kind, reply) ?: tr("Switched."))) }
             } else {
                 state.update { it.copy(pickError = gitFailureText(reply.message) + (reply.output?.takeIf { o -> o.isNotEmpty() }?.let { "\n$it" } ?: "")) }
             }
@@ -335,12 +349,12 @@ class GitPanelController(
                     state.update {
                         it.copy(
                             message = result.text,
-                            slot = if (before.isNotBlank()) GitSlot(GitTone.Info, "Replaced your message with the draft.", "commit", actions = listOf(GitSlotAction.Undo)) else null,
+                            slot = if (before.isNotBlank()) GitSlot(GitTone.Info, tr("Replaced your message with the draft."), "commit", actions = listOf(GitSlotAction.Undo)) else null,
                         )
                     }
                 }
                 is GitDraftReply.Failed -> state.update {
-                    it.copy(slot = GitSlot(GitTone.Err, "The draft could not be generated.", "commit", output = result.error, outputLabel = "Details"))
+                    it.copy(slot = GitSlot(GitTone.Err, tr("The draft could not be generated."), "commit", output = result.error, outputLabel = tr("Details")))
                 }
             }
         }

@@ -1,0 +1,3 @@
+# feature-scheduled: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"MM/dd/yyyy, hh:mm a"	date pattern

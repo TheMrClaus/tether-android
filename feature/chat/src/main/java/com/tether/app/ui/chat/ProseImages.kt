@@ -38,6 +38,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.media.MovingImage
@@ -58,21 +60,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 
 /** The web's failure copy: `{alt} (image unavailable)`. */
-internal fun imageUnavailableText(alt: String): String = "$alt (image unavailable)"
+internal fun imageUnavailableText(alt: String): String = tr("{alt} (image unavailable)", "alt" to alt)
 
 /** A download given up for want of bytes. */
-internal fun imageStalledText(alt: String): String = "$alt (stopped loading, tap to try again)"
+internal fun imageStalledText(alt: String): String = tr("{alt} (stopped loading, tap to try again)", "alt" to alt)
 
 /** The waiting box's words. */
 internal fun mediaProgressText(p: MediaProgress): String = when {
-    !p.started -> "Waiting to load"
-    p.total != null && p.total > 0 -> "Loading picture: ${mediaSize(p.received)} of ${mediaSize(p.total)}"
-    p.received > 0 -> "Loading picture: ${mediaSize(p.received)}"
-    else -> "Loading picture"
+    !p.started -> tr("Waiting to load")
+    p.total != null && p.total > 0 -> tr("Loading picture: {mediaSize} of {mediaSize2}", "mediaSize" to mediaSize(p.received), "mediaSize2" to mediaSize(p.total))
+    p.received > 0 -> tr("Loading picture: {mediaSize}", "mediaSize" to mediaSize(p.received))
+    else -> tr("Loading picture")
 }
 
 private fun mediaSize(bytes: Long): String =
-    if (bytes < 1_000_000) "${(bytes + 500) / 1000} KB" else String.format(Locale.ROOT, "%.1f MB", bytes / 1e6)
+    if (bytes < 1_000_000) "${(bytes + 500) / 1000} KB" else I18n.decimalText(String.format(Locale.ROOT, "%.1f MB", bytes / 1e6))
 
 /** One drawn piece of a paragraph, in reading order. */
 internal sealed interface ProsePiece {
@@ -327,7 +329,7 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .clip(shape)
-                    .clickable(role = Role.Button, onClickLabel = "View image full size") { open = true }
+                    .clickable(role = Role.Button, onClickLabel = tr("View image full size")) { open = true }
                     .widthIn(max = w)
                     .heightIn(max = 320.dp)
                     .aspectRatio(w.value / h.value)
@@ -355,7 +357,7 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
                 remember(words, t) { buildAnnotatedString { appendMarked(words, null, t, plan = ProsePlan.of(words)) } },
                 style,
                 t.muted,
-                Modifier.clickable(role = Role.Button, onClickLabel = "Try again") { attempt++ }
+                Modifier.clickable(role = Role.Button, onClickLabel = tr("Try again")) { attempt++ }
                     .testTag("md-image-missing")
                     .semantics { contentDescription = words },
             )

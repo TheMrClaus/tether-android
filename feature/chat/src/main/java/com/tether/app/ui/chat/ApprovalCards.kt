@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import com.tether.app.protocol.serverSentence
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.currentLayoutClass
 import com.tether.app.ui.components.TetherLayoutClass
 import androidx.compose.foundation.layout.offset
@@ -145,20 +147,27 @@ private fun rem(r: Float): TextUnit = (r * TetherTypography.SP_PER_REM).sp
 private fun pMargin(r: Float) = (r * TetherTypography.SP_PER_REM).dp
 
 /** Why no card of this session can be answered right now; the copy is the visible reason. */
-enum class ConsentLock(val copy: String) {
+enum class ConsentLock {
     /**
      * No connection. ta-coik.24: the chat screen no longer applies this to the cards or the session
      * controls ([commandKeyLock]), as the web draws them live whatever the link; it remains the
      * fail-closed default of a screen with no session ([ConsentActions.Unavailable]). ta-coik.57: there
      * is no "catching up" lock at all: the web locks nothing while a session is catching up.
      */
-    Offline("Connect to answer. This is a saved copy."),
+    Offline,
 
     /** `session.readOnly`: an imported replay Tether does not drive (the session controls and Stop keys; ta-coik.26: never the cards). */
-    ReadOnly("Read-only: Tether isn’t driving this conversation, so it can’t answer here."),
+    ReadOnly,
 
     /** `session.handedOffTo`: the work continues in another session (ta-coik.26: never the cards). */
-    HandedOff("This session was handed off. Answer in the session it continued in."),
+    HandedOff;
+
+    val copy: String
+        get() = when (this) {
+            Offline -> tr("Connect to answer. This is a saved copy.")
+            ReadOnly -> tr("Read-only: Tether isn’t driving this conversation, so it can’t answer here.")
+            HandedOff -> tr("This session was handed off. Answer in the session it continued in.")
+        }
 }
 
 /**
@@ -213,13 +222,12 @@ class ConsentActions(
         )
 
         /** chat-view.tsx:3658-3660. */
-        const val LEGACY_OPENCODE_QUESTION =
-            "This legacy OpenCode session cannot deliver interactive answers. Interrupt this turn and start a new OpenCode chat to continue with question support."
+        val LEGACY_OPENCODE_QUESTION: String get() = tr("This legacy OpenCode session cannot deliver interactive answers. Interrupt this turn and start a new OpenCode chat to continue with question support.")
     }
 }
 
 /** L4: a decision this process sent on a socket that dropped before the request was seen resolved. */
-internal const val UNCONFIRMED_COPY = "Sent before the connection dropped — delivery unconfirmed. It will not be sent again."
+internal val UNCONFIRMED_COPY: String get() = tr("Sent before the connection dropped — delivery unconfirmed. It will not be sent again.")
 
 /** The cards read their session's consent state here (only the cards recompose when it changes). */
 val LocalConsent = compositionLocalOf { ConsentActions.Unavailable }
@@ -247,7 +255,7 @@ internal fun Modifier.refuseObscuredTouches(onBlocked: () -> Unit = {}): Modifie
 }
 
 /** Info: why a card ignored a touch (an overlay drawn over the app). */
-internal const val OVERLAY_COPY = "A screen overlay is blocking this card. Close the other app's overlay to answer."
+internal val OVERLAY_COPY: String get() = tr("A screen overlay is blocking this card. Close the other app's overlay to answer.")
 
 /** The two "a window covered this touch" flags. */
 internal fun isObscured(flags: Int): Boolean =
@@ -582,12 +590,12 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val view = c.view
-    CardSegment(top = true, bottom = false, ring = c.local.ring, modifier = modifier.reviewFocusTarget(view.requestId, c.local.ring).semantics { paneTitle = "Tool approval required" }.testTag("approval-card")) {
+    CardSegment(top = true, bottom = false, ring = c.local.ring, modifier = modifier.reviewFocusTarget(view.requestId, c.local.ring).semantics { paneTitle = tr("Tool approval required") }.testTag("approval-card")) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(15.dp))
                 Text(
-                    "Approval needed",
+                    tr("Approval needed"),
                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.98f), fontWeight = FontWeight(700), letterSpacing = (-0.01).em),
                     color = t.white,
                     modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
@@ -595,15 +603,16 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
             }
             Text(
                 buildAnnotatedString {
-                    append("The agent wants to run ")
+                    val sentence = tr("The agent wants to run {tool}.")
+                    append(sentence.substringBefore("{tool}"))
                     // ta-28i: the tool's name is code (every bidi / invisible code point a token).
                     val tokens = tokenStyle(t)
                     withStyle(SpanStyle(fontFamily = type.mono, background = t.tintMd)) {
                         append(" ")
-                        appendSafe(displayName(view.name), SafeText.Rule.Line, tokens)
+                        appendSafe(displayName(serverSentence(view.name)), SafeText.Rule.Line, tokens)
                         append(" ")
                     }
-                    append(".")
+                    append(sentence.substringAfter("{tool}", ""))
                 },
                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)),
                 color = t.ink,
@@ -613,8 +622,8 @@ private fun ApprovalHead(c: ApprovalController, modifier: Modifier) {
             view.reason?.let { ContextLine(null, displayText(it)) }
             // The directory is shown whole like the web's (no server length limit): escaped, then drawn in pieces
             // of at most GRANT_CHUNK_CHARS so a huge one stays composable; one piece is the line it always was.
-            view.cwd?.let { cwd -> ContextLine("Working directory", displayPathChunks(cwd)) }
-            view.network?.let { ContextLine("Network", displayText(it)) }
+            view.cwd?.let { cwd -> ContextLine(tr("Working directory"), displayPathChunks(cwd)) }
+            view.network?.let { ContextLine(tr("Network"), displayText(it)) }
             if (view.input != null) {
                 Column(Modifier.fillMaxWidth()) { ToolInputView(view.name, view.input) }
             }
@@ -644,17 +653,17 @@ private fun ApprovalEntry(c: ApprovalController, segment: ApprovalSegment, modif
                     enabled = !c.frozen && c.view.allowsSubset,
                     onChange = { c.toggle(read = true, path = e.path) },
                     tag = "grant-read",
-                    name = grantRowName("Read", e.path),
+                    name = grantRowName(tr("Read", ctx = "permission"), e.path),
                     onBlocked = c.blocked,
-                ) { GrantPathText("Read", e.text) }
+                ) { GrantPathText(tr("Read", ctx = "permission"), e.text) }
                 else -> GrantCheckbox(
                     checked = c.ticked(read = false, path = e.path),
                     enabled = !c.frozen && c.view.allowsSubset,
                     onChange = { c.toggle(read = false, path = e.path) },
                     tag = "grant-write",
-                    name = grantRowName("Write", e.path),
+                    name = grantRowName(tr("Write", ctx = "permission"), e.path),
                     onBlocked = c.blocked,
-                ) { GrantPathText("Write", e.text) }
+                ) { GrantPathText(tr("Write", ctx = "permission"), e.text) }
             }
         }
     }
@@ -684,10 +693,10 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             enabled = !c.frozen && view.allowsSubset,
                             onChange = { c.toggleNetwork() },
                             tag = "grant-network",
-                            name = "Network access",
+                            name = tr("Network access"),
                             onBlocked = c.blocked,
                         ) {
-                            Text("Network access", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)), color = t.muted)
+                            Text(tr("Network access"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)), color = t.muted)
                         }
                     }
                     if (view.needsConfirm) {
@@ -715,7 +724,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                 lock != null && !sent -> StatusLine(lock.copy, t.muted, "consent-lock")
                 c.local.overlayBlocked && !sent -> StatusLine(OVERLAY_COPY, t.ink, "consent-overlay")
                 sent && c.consent.isUnconfirmed(id, c.fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
-                sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
+                sent -> StatusLine(tr("Decision sent. Waiting for the agent."), t.muted, "consent-sent")
             }
 
             // decision-gate.css:38-44: phone keys are 48dp, each starts at its FULL label width, the row wraps when they do not fit
@@ -732,7 +741,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             onClick = { if (pick != null) c.choose(choice) },
                             // chat-view.tsx:1307-1326: a deny-kind choice is the soft-rose one; the glyph follows the wire `kind`.
                             classes = approvalChoiceClasses(choice, firstAllow),
-                            label = choice.label,
+                            label = serverSentence(choice.label),
                             icon = when (choice.glyph) {
                                 ChoiceGlyph.Check -> TetherIcons.Check
                                 ChoiceGlyph.Ban -> TetherIcons.Ban
@@ -740,7 +749,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                             },
                             enabled = c.armed && pick != null,
                             // The web's `title` hover text; spoken with the label here.
-                            contentDescription = choice.description?.let { "${choice.label}. $it" },
+                            contentDescription = choice.description?.let { "${serverSentence(choice.label)}. ${serverSentence(it)}" },
                             modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-choice"),
                         )
                     }
@@ -748,7 +757,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                     TetherKey(
                         onClick = { c.send(null, "allow", null) },
                         classes = KeyClasses.ApprovalAllow,
-                        label = "Allow once",
+                        label = tr("Allow once"),
                         icon = TetherIcons.Check,
                         enabled = c.armed,
                         modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-allow"),
@@ -756,7 +765,7 @@ private fun ApprovalTail(c: ApprovalController, modifier: Modifier) {
                     TetherKey(
                         onClick = { c.send(null, "deny", null) },
                         classes = KeyClasses.ApprovalDeny,
-                        label = "Deny",
+                        label = tr("Deny"),
                         icon = TetherIcons.Ban,
                         enabled = c.armed,
                         modifier = keySize.refuseObscuredTouches(c.blocked).clearsReviewRing().testTag("approval-deny"),
@@ -865,7 +874,7 @@ private fun GrantFieldsetTop() {
                 .padding(start = t.css.spaceSm, end = t.css.spaceSm, top = t.css.spaceSm + 4.dp),
         )
         Text(
-            "Requested permission expansion",
+            tr("Requested permission expansion"),
             style = TextStyle(fontFamily = type.body.fontFamily, fontSize = legendSize, fontWeight = FontWeight(650)),
             color = t.ink,
             modifier = Modifier
@@ -1099,7 +1108,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
         sent -> null
         consent.lock != null -> consent.lock.copy
         consent.questionUnavailable != null -> consent.questionUnavailable
-        answered -> "Already answered."
+        answered -> tr("Already answered.")
         else -> null
     }
     val total = view.prompts.size
@@ -1220,14 +1229,14 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
         if (slot in store.question(cfp).skipped) return
         // Two or more: mark and clear (kept for Undo skip), stay, never send.
         update { applySkip(it, slot) }
-        announce("${labels[pageIndex]} skipped.")
+        announce(tr("{label} skipped.", "label" to labels[pageIndex]))
         wishFocus(FocusKind.Primary)
     }
 
     fun undoSkip() {
         if (!armed || question == null || !onThisPage() || !isDrawn()) return
         update { applyUndoSkip(it, slotOf(question)) }
-        announce("${labels[pageIndex]} answer restored.")
+        announce(tr("{label} answer restored.", "label" to labels[pageIndex]))
         wishFocus(FocusKind.Option)
     }
 
@@ -1248,7 +1257,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                         shadows = emptyList(),
                     )
                     .padding(20.dp)
-                    .semantics { paneTitle = "The agent is asking a question" }
+                    .semantics { paneTitle = tr("The agent is asking a question") }
                     .testTag("question-card"),
             ) {
                 // ta-bp5u (r2): ONE selection container holds the title row, header and question (the web's one continuous
@@ -1263,7 +1272,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                                 Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.css.inkStrong, modifier = Modifier.size(15.dp))
                                 Text(
-                                    "The agent needs your input",
+                                    tr("The agent needs your input"),
                                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)),
                                     color = t.white,
                                     modifier = Modifier.weight(1f).semantics { heading(); liveRegion = LiveRegionMode.Polite },
@@ -1273,7 +1282,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                                     // TalkBack (aria-hidden) with no live region: the announce node speaks the button-driven moves.
                                     Box(Modifier.clearAndSetSemantics { testTag = "question-page" }) {
                                         Text(
-                                            "Question ${pageIndex + 1} of $total",
+                                            tr("Question {pageIndex} of {total}", "pageIndex" to (pageIndex + 1), "total" to total),
                                             style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.72f), fontWeight = FontWeight(500)),
                                             color = t.muted,
                                             modifier = Modifier.testTag("question-page-words"),
@@ -1348,7 +1357,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                                 itemVerticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Skipped.", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f)), color = t.muted)
+                                Text(tr("Skipped."), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f)), color = t.muted)
                                 if (slotOf(question) in sel.skipUndo) {
                                     Box(
                                         Modifier
@@ -1362,7 +1371,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                                     ) {
                                         androidx.compose.foundation.text.selection.DisableSelection {
                                             Text(
-                                                "Undo skip",
+                                                tr("Undo skip"),
                                                 style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f), fontWeight = FontWeight(620), textDecoration = TextDecoration.Underline),
                                                 color = t.ink,
                                             )
@@ -1400,13 +1409,13 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().padding(top = t.css.spaceXs).testTag("question-other"),
-                            placeholder = "Other (type your own answer)…",
+                            placeholder = tr("Other (type your own answer)…"),
                             singleLine = true,
                             enabled = !frozen,
                             radius = t.css.rMd, // `.chat-question-other`: 8, as the options above it (globals.css:5889)
                         )
                         if (slots.single[slotOf(question)] == false) {
-                            Text("Select all that apply.", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.74f)), color = t.muted)
+                            Text(tr("Select all that apply."), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.74f)), color = t.muted)
                         }
                     }
                 }
@@ -1422,7 +1431,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                         unavailable != null -> Box(Modifier.fillMaxWidth()) { StatusLine(unavailable, t.ink, "consent-lock") }
                         overlayBlocked && !sent -> Box(Modifier.fillMaxWidth()) { StatusLine(OVERLAY_COPY, t.ink, "consent-overlay") }
                         sent && consent.isUnconfirmed(id, fp) -> Box(Modifier.fillMaxWidth()) { StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed") }
-                        sent -> Box(Modifier.fillMaxWidth()) { StatusLine("Answer sent. Waiting for the agent.", t.muted, "consent-sent") }
+                        sent -> Box(Modifier.fillMaxWidth()) { StatusLine(tr("Answer sent. Waiting for the agent."), t.muted, "consent-sent") }
                         submitAttempted && !allAnswered -> Box(Modifier.fillMaxWidth().padding(vertical = pMargin(0.78f))) {
                             val open = labels.filterIndexed { i, _ -> !slotSettled(sel, slotOfPage[i]) }
                             StatusLine(if (tabbed) unansweredMessage(open) else SINGLE_UNANSWERED_MESSAGE, t.ink, "question-validation")
@@ -1443,7 +1452,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                             contentAlignment = Alignment.Center,
                         ) {
                             androidx.compose.foundation.text.selection.DisableSelection {
-                                Text("Skip", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f), fontWeight = FontWeight(560)), color = t.muted)
+                                Text(tr("Skip"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.78f), fontWeight = FontWeight(560)), color = t.muted)
                             }
                         }
                     }
@@ -1451,7 +1460,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                         TetherKey(
                             onClick = ::back,
                             classes = KeyClasses.ButtonSecondary,
-                            label = "Back",
+                            label = tr("Back"),
                             icon = TetherIcons.ChevronLeft,
                             iconSize = 14.dp,
                             contentPadding = t.css.spaceSm,
@@ -1463,9 +1472,9 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                             onClick = { submit() },
                             classes = KeyClasses.ButtonPrimary,
                             label = when {
-                                unavailable != null -> "Answer unavailable"
-                                sent -> "Answer sent"
-                                else -> "Submit answer"
+                                unavailable != null -> tr("Answer unavailable")
+                                sent -> tr("Answer sent")
+                                else -> tr("Submit answer")
                             },
                             icon = TetherIcons.Check,
                             enabled = armed,
@@ -1475,7 +1484,7 @@ internal fun QuestionCard(view: QuestionRequestView, answered: Boolean, modifier
                         TetherKey(
                             onClick = ::next,
                             classes = KeyClasses.ButtonPrimary,
-                            label = "Next",
+                            label = tr("Next"),
                             enabled = armed && question != null && slotSettled(sel, slotOf(question)),
                             modifier = Modifier.focusRequester(primaryRequester).refuseObscuredTouches(blocked).clearsReviewRing().testTag("question-next"),
                         )
@@ -1510,7 +1519,7 @@ private fun QuestionTabStrip(
     val t = LocalTetherTokens.current
     Column(Modifier.fillMaxWidth()) {
         FlowRow(
-            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Questions" }.testTag("question-tabs"),
+            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = tr("Questions") }.testTag("question-tabs"),
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -1571,7 +1580,7 @@ private fun QuestionTab(label: String, shown: String, status: QuestionStatus, se
                 onKey(k)
             }
             .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.Tab, onClick = onSelect)
-            .semantics { contentDescription = label + statusWords(status) }
+            .semantics { contentDescription = tabDescription(label, status) }
             .drawBehind { if (selected) drawRect(underline, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
             .padding(horizontal = t.css.spaceSm)
             .testTag("question-tab"),
@@ -1674,13 +1683,13 @@ internal fun AnsweredQuestionCard(view: AnsweredView, modifier: Modifier = Modif
                     shadows = emptyList(),
                 )
                 .padding(20.dp)
-                .semantics { contentDescription = "Your answer to the agent's question" }
+                .semantics { contentDescription = tr("Your answer to the agent's question") }
                 .testTag("answered-card"),
             verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 Icon(TetherIcons.Check, contentDescription = null, tint = t.muted, modifier = Modifier.size(15.dp))
-                Text("You answered", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)), color = t.white)
+                Text(tr("You answered"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)), color = t.white)
             }
             view.items.forEach { item ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1753,14 +1762,14 @@ internal fun PermissionDenialCard(denial: DenialView, target: DenialTarget?, run
                     color = t.ink,
                     modifier = Modifier.weight(1f),
                 )
-                Text("DENIED", style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f), letterSpacing = 0.04.em), color = t.danger, modifier = Modifier.originalWords("denied"))
+                Text(tr("DENIED"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f), letterSpacing = 0.04.em), color = t.danger, modifier = Modifier.originalWords(tr("denied")))
             }
             Box(Modifier.padding(start = indent, top = t.css.spaceXs)) {
                 when {
                     denial.subagent && run != null -> Row(
                         Modifier
                             .heightIn(min = TetherDimens.touchTargetDp)
-                            .clickable(role = Role.Button, onClickLabel = "Open “${SafeText.code(run.title)}”") { if (run.toolId.isNotEmpty()) consent.onFocusCall(run.runId, run.toolId) else consent.onOpenRun(run.runId) }
+                            .clickable(role = Role.Button, onClickLabel = tr("Open “{title}”", "title" to SafeText.code(run.title))) { if (run.toolId.isNotEmpty()) consent.onFocusCall(run.runId, run.toolId) else consent.onOpenRun(run.runId) }
                             .testTag("denial-origin-link"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.8.dp),
@@ -1780,7 +1789,7 @@ internal fun PermissionDenialCard(denial: DenialView, target: DenialTarget?, run
                     else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.8.dp)) {
                         Icon(if (denial.subagent) TetherIcons.Bot else TetherIcons.Terminal, contentDescription = null, tint = t.faint, modifier = Modifier.size(12.dp))
                         Text(
-                            if (denial.subagent) "Sub-agent (run no longer in view)" else "Main agent",
+                            if (denial.subagent) tr("Sub-agent (run no longer in view)") else tr("Main agent"),
                             style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.76f)),
                             color = t.faint,
                         )

@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tether.app.client.ConsentGuard
+import com.tether.app.protocol.serverSentence
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -79,10 +82,10 @@ import kotlin.math.roundToInt
  * and close only on `session_request_closed`. Nothing is answered without a tap.
  */
 
-internal const val EXTENSION_PROMPT_LABEL = "Extension prompt, outside a turn"
-internal const val PREFILL_CUT_NOTE = "This text was cut to its first 8,000 characters. Sending returns the shortened text, not the original."
-internal const val EXTENSION_UNANSWERED = "Answer the question, or choose Dismiss."
-const val EXTENSION_PROMPT_CANCEL_LINE = "A waiting extension prompt will be cancelled."
+internal val EXTENSION_PROMPT_LABEL: String get() = tr("Extension prompt, outside a turn")
+internal val PREFILL_CUT_NOTE: String get() = tr("This text was cut to its first 8,000 characters. Sending returns the shortened text, not the original.")
+internal val EXTENSION_UNANSWERED: String get() = tr("Answer the question, or choose Dismiss.")
+val EXTENSION_PROMPT_CANCEL_LINE: String get() = tr("A waiting extension prompt will be cancelled.")
 
 /** lib/session-requests.ts cancelsExtensionPrompt: restarting or ending this session would cancel an unanswered prompt. */
 fun cancelsExtensionPrompt(session: AgentSession?): Boolean = session?.provider == "pi" && session.status == "waiting"
@@ -140,7 +143,7 @@ internal fun sessionPrompts(tree: JsObj?, sessionId: String): List<SessionPrompt
             contentFp = ContentFingerprints.of(sessionId, ConsentGuard.SESSION_TURN, request),
             request = request,
             approval = kind == "approval",
-            name = request.text("name")?.takeIf { it.isNotEmpty() } ?: "Extension prompt",
+            name = request.text("name")?.takeIf { it.isNotEmpty() } ?: tr("Extension prompt"),
             message = (request["input"] as? JsObj)?.text("message")?.takeIf { it.isNotEmpty() },
             prompts = prompts,
         )
@@ -156,7 +159,7 @@ internal data class AnsweredSession(val afterTurnId: String?, val view: Answered
 internal fun answeredSessionQuestions(tree: JsObj?): List<AnsweredSession> =
     (tree?.get("answeredSessionQuestions") as? JsArr).orEmpty().mapNotNull { value ->
         val entry = value as? JsObj ?: return@mapNotNull null
-        AnsweredSession(entry.text("afterTurnId"), answeredView(entry).copy(emptyText = "(empty)"))
+        AnsweredSession(entry.text("afterTurnId"), answeredView(entry).copy(answeredEmpty = true))
     }
 
 /**
@@ -206,7 +209,7 @@ internal fun ExtensionPromptStrip(
                 verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 Text(
-                    if (prompts.size > 1) "$EXTENSION_PROMPT_LABEL · ${prompts.size} waiting" else EXTENSION_PROMPT_LABEL,
+                    if (prompts.size > 1) extensionPromptsWaiting(prompts.size) else EXTENSION_PROMPT_LABEL,
                     style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.75f), fontWeight = FontWeight(600)),
                     color = t.muted,
                     modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
@@ -246,26 +249,26 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
     val ring = remember { ReviewRing() }
     CardSegment(
         top = true, bottom = true, ring = ring,
-        modifier = Modifier.reviewFocusTarget(prompt.requestId, ring).semantics { paneTitle = "A Pi extension is asking for approval" }.testTag("extension-approval"),
+        modifier = Modifier.reviewFocusTarget(prompt.requestId, ring).semantics { paneTitle = tr("A Pi extension is asking for approval") }.testTag("extension-approval"),
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(15.dp))
-                Text("Approval needed", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.98f), fontWeight = FontWeight(700)), color = t.white)
+                Text(tr("Approval needed"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.98f), fontWeight = FontWeight(700)), color = t.white)
             }
-            Text(proseText(prompt.name), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)), color = t.ink)
+            Text(proseText(serverSentence(prompt.name)), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.85f)), color = t.ink)
             prompt.message?.let { Text(proseText(it), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.8f)), color = t.muted) }
             when {
                 consent.lock != null && !sent -> StatusLine(consent.lock.copy, t.muted, "consent-lock")
                 blockedByOverlay && !sent -> StatusLine(OVERLAY_COPY, t.ink, "consent-overlay")
                 sent && consent.isUnconfirmed(prompt.requestId, fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
-                sent -> StatusLine("Decision sent. Waiting for the agent.", t.muted, "consent-sent")
+                sent -> StatusLine(tr("Decision sent. Waiting for the agent."), t.muted, "consent-sent")
             }
             val keys: @Composable () -> Unit = {
                 TetherKey(
                     onClick = { if (armed) consent.onApproval(prompt.requestId, fp, null, "allow", null) },
                     classes = KeyClasses.ApprovalAllow,
-                    label = "Allow once",
+                    label = tr("Allow once"),
                     icon = TetherIcons.Check,
                     enabled = armed,
                     minHeight = 48.dp,
@@ -274,7 +277,7 @@ private fun ExtensionApprovalCard(prompt: SessionPromptView) {
                 TetherKey(
                     onClick = { if (armed) consent.onApproval(prompt.requestId, fp, null, "deny", null) },
                     classes = KeyClasses.ApprovalDeny,
-                    label = "Deny",
+                    label = tr("Deny"),
                     icon = TetherIcons.Ban,
                     enabled = armed,
                     minHeight = 48.dp,
@@ -342,13 +345,13 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                 .onGloballyPositioned { cardTop = it.positionInRoot().y }
                 .cssSurface(RoundedCornerShape(t.css.rMd), background = t.css.bgPanel, border = CssBorder(1.dp, t.css.border), shadows = emptyList())
                 .padding(20.dp)
-                .semantics { paneTitle = "A Pi extension is asking a question" }
+                .semantics { paneTitle = tr("A Pi extension is asking a question") }
                 .testTag("extension-question"),
             verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
                 Icon(TetherIcons.CircleHelp, contentDescription = null, tint = t.muted, modifier = Modifier.size(15.dp))
-                Text("The extension needs your input", style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)), color = t.white)
+                Text(tr("The extension needs your input"), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.92f), fontWeight = FontWeight(700)), color = t.white)
             }
             prompt.prompts.forEach { p ->
                 p.header?.let { Text(proseText(it.uppercase()), style = TextStyle(fontFamily = type.body.fontFamily, fontSize = rem(0.72f)), color = t.muted) }
@@ -370,7 +373,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                         value = typed(p),
                         onValueChange = { text -> store.setDialogText(textKey(p.slot), if (p.multiline) text else text.replace("\r", "").replace("\n", "")) },
                         modifier = Modifier.fillMaxWidth().testTag("extension-text"),
-                        placeholder = if (p.multiline) "" else "Type your answer…",
+                        placeholder = if (p.multiline) "" else tr("Type your answer…"),
                         singleLine = !p.multiline,
                         enabled = armed,
                         keyboardOptions = if (p.multiline) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Send),
@@ -384,7 +387,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                 consent.lock != null && !sent -> StatusLine(consent.lock.copy, t.ink, "consent-lock")
                 blockedByOverlay && !sent -> StatusLine(OVERLAY_COPY, t.ink, "consent-overlay")
                 sent && consent.isUnconfirmed(id, fp) -> StatusLine(UNCONFIRMED_COPY, t.muted, "consent-unconfirmed")
-                sent -> StatusLine("Answer sent. Waiting for the agent.", t.muted, "consent-sent")
+                sent -> StatusLine(tr("Answer sent. Waiting for the agent."), t.muted, "consent-sent")
                 sel.attempted && !prompt.prompts.all(::settled) -> StatusLine(EXTENSION_UNANSWERED, t.ink, "question-validation")
             }
             Box(
@@ -410,7 +413,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                     TetherKey(
                         onClick = ::dismiss,
                         classes = KeyClasses.ButtonSecondary,
-                        label = "Dismiss",
+                        label = tr("Dismiss"),
                         enabled = armed,
                         minHeight = 44.dp,
                         modifier = Modifier.refuseObscuredTouches(blocked).clearsReviewRing().testTag("extension-dismiss"),
@@ -418,7 +421,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
                     TetherKey(
                         onClick = ::submit,
                         classes = KeyClasses.ButtonPrimary,
-                        label = if (sent) "Answer sent" else "Submit answer",
+                        label = if (sent) tr("Answer sent") else tr("Submit answer"),
                         icon = TetherIcons.Check,
                         enabled = armed,
                         minHeight = 44.dp,
@@ -429,3 +432,7 @@ private fun ExtensionQuestionCard(prompt: SessionPromptView, stripBottom: () -> 
         }
     }
 }
+
+/** The strip's header when more than one extension prompt waits. */
+internal fun extensionPromptsWaiting(count: Int): String =
+    trn(count, "{label} · {n} waiting", "{label} · {n} waiting", "label" to EXTENSION_PROMPT_LABEL)

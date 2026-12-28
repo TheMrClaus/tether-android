@@ -1,0 +1,4 @@
+# feature-auth: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+"Android device"	sent: the device name this phone is paired under on the server, when the model is blank
+"Tether"	product name

@@ -78,6 +78,20 @@ class StorageUsageRowsTest {
         return out
     }
 
+    /** W127-A8: the server's English folder names are drawn by id; an unknown id shows as sent. */
+    @Test fun serverFolderNamesAreDrawnInTheReadersLanguage() {
+        fun label(id: String, sent: String) = rootLabel(StorageFixtures.report().roots.first().copy(id = id, label = sent))
+        val known = listOf("journals" to "Session journals", "codex" to "Codex home", "account:default" to "Claude account: Claude Code (default)", "account:w" to "Claude account: Work")
+        for ((id, sent) in known) assertEquals(sent, label(id, sent))
+        assertEquals("State directory", label("state", "State directory"))
+        com.tether.app.protocol.i18n.I18n.use("pt-BR") {
+            assertEquals("Journals das sessões", label("journals", "Session journals"))
+            assertEquals("Pasta do Codex", label("codex", "Codex home"))
+            assertEquals("Conta do Claude: Work", label("account:w", "Claude account: Work"))
+            assertEquals("State directory", label("state", "State directory"))
+        }
+    }
+
     @Test fun measuringHasNoRefreshKeyAndAnErrorHasOne() {
         show(null, loading = true)
         assertTrue(texts().contains("Measuring the state folder and the account folders…"))

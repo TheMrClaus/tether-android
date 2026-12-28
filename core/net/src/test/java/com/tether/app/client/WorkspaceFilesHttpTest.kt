@@ -380,7 +380,7 @@ class WorkspaceFilesHttpTest {
 
     @Test fun aTransportFailureIsReportedNotThrown() = runBlocking {
         server.shutdown()
-        assertEquals(FilesResult.Failed("The server could not be reached."), files.list("/w"))
+        assertEquals(FilesResult.Failed("The server could not be reached.", unreachable = true), files.list("/w"))
     }
 
     @Test fun cancellingTheCallerCancelsTheTransfer() = runBlocking {

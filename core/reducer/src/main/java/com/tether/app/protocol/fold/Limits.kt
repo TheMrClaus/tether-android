@@ -1,5 +1,6 @@
 package com.tether.app.protocol.fold
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsValue
@@ -259,8 +260,8 @@ fun modelFallbackClass(trigger: JsValue?): String? {
 
 // events.mjs:3428
 fun modelFallbackLeadIn(trigger: JsValue?): String = when (modelFallbackClass(trigger)) {
-    "capacity" -> "Model switched · capacity"
-    "unavailable" -> "Model switched · not available"
-    "error" -> "Model switched · unretryable error"
-    else -> "Model switched"
+    "capacity" -> tr("Model switched · capacity")
+    "unavailable" -> tr("Model switched · not available")
+    "error" -> tr("Model switched · unretryable error")
+    else -> tr("Model switched")
 }

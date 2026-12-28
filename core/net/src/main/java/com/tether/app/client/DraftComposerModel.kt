@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.Attachment
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.WorktreeCreateRequest
 import com.tether.app.protocol.helpers.DraftForm
@@ -1392,37 +1393,36 @@ class DraftComposerModel(
 }
 
 // use-draft-composer.ts readiness, verbatim.
-const val READINESS_NEED_PROMPT = "Type a message or attach an image to start the session."
-const val READINESS_NEED_PROVIDER = "Choose a provider first."
-const val READINESS_MODELS_LOADING = "Models are still loading."
-const val READINESS_NEED_CWD = "Choose a working directory."
-const val READINESS_NEED_PR = "Enter the pull request number to check out."
-const val READINESS_NEED_BRANCH = "Enter the branch to check out."
+val READINESS_NEED_PROMPT: String get() = tr("Type a message or attach an image to start the session.")
+val READINESS_NEED_PROVIDER: String get() = tr("Choose a provider first.")
+val READINESS_MODELS_LOADING: String get() = tr("Models are still loading.")
+val READINESS_NEED_CWD: String get() = tr("Choose a working directory.")
+val READINESS_NEED_PR: String get() = tr("Enter the pull request number to check out.")
+val READINESS_NEED_BRANCH: String get() = tr("Enter the branch to check out.")
 
 /** use-draft-composer.ts: `send` returned false. */
-const val DRAFT_NOT_CONNECTED_COPY = "The secure link is reconnecting — the session was not created."
+val DRAFT_NOT_CONNECTED_COPY: String get() = tr("The secure link is reconnecting — the session was not created.")
 
 /** use-draft-composer.ts: an edit ended the setup check. */
-const val DRAFT_SETUP_CHECK_CANCELLED_COPY = "The setup check was cancelled because the draft changed. Press Send again."
+val DRAFT_SETUP_CHECK_CANCELLED_COPY: String get() = tr("The setup check was cancelled because the draft changed. Press Send again.")
 
 /** use-draft-composer.ts: the link dropped before `created`. */
-const val DRAFT_LINK_DROPPED_COPY = "The secure link dropped before the session was created — your message was not sent."
+val DRAFT_LINK_DROPPED_COPY: String get() = tr("The secure link dropped before the session was created — your message was not sent.")
 
 /** ta-895: the draft was drawn for another server than the one now connected. */
-const val DRAFT_NOT_LIVE_COPY = "The server changed. Nothing was created; pick again."
+val DRAFT_NOT_LIVE_COPY: String get() = tr("The server changed. Nothing was created; pick again.")
 
 /** ta-2ew: the configured server changed while a create was in flight; it is not completed here. */
-const val DRAFT_SERVER_CHANGED_COPY = "The server changed while the session was being created, so it was not opened here and your message was not sent."
+val DRAFT_SERVER_CHANGED_COPY: String get() = tr("The server changed while the session was being created, so it was not opened here and your message was not sent.")
 
 /** ta-2ew r2: signed out (a logout, a stop, a rejected credential) while a create was in flight. */
-const val DRAFT_SIGNED_OUT_COPY = "You were signed out while the session was being created, so it was not opened and your message was not sent."
+val DRAFT_SIGNED_OUT_COPY: String get() = tr("You were signed out while the session was being created, so it was not opened and your message was not sent.")
 
 /** ta-895: the live catalog no longer offers the row as drawn. */
-const val DRAFT_NOT_OFFERED_COPY = "This server no longer offers that choice. Nothing was created; pick again from the updated list."
+val DRAFT_NOT_OFFERED_COPY: String get() = tr("This server no longer offers that choice. Nothing was created; pick again from the updated list.")
 
 /** ta-8cv r2: no reply to the create in time; the session may exist all the same. */
-const val DRAFT_REPLY_TIMEOUT_COPY =
-    "The server has not answered yet, so the session may already exist. Check the session list before you try again."
+val DRAFT_REPLY_TIMEOUT_COPY: String get() = tr("The server has not answered yet, so the session may already exist. Check the session list before you try again.")
 
 /** ta-23f: the WorktreeDetails fields (lib/draft-form.ts DraftWorktreeOptions keys). */
 enum class WorktreeField(val key: String) {
@@ -1433,4 +1433,4 @@ enum class WorktreeField(val key: String) {
 }
 
 /** ta-8cv: the server refused this create and its words cleaned to nothing. */
-const val DRAFT_REFUSED_COPY = "The server did not create the session."
+val DRAFT_REFUSED_COPY: String get() = tr("The server did not create the session.")

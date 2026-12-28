@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.VisualStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -248,7 +249,7 @@ internal fun SettingsTip(text: String, open: Boolean, onToggle: () -> Unit) {
             .semantics(mergeDescendants = true) {
                 contentDescription = text
                 role = Role.Button
-                onClick(label = if (open) "Hide tip" else "Show tip") { onToggle(); true }
+                onClick(label = if (open) tr("Hide tip") else tr("Show tip")) { onToggle(); true }
             }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onToggle)
             .size(14.dp),
@@ -551,13 +552,14 @@ internal object SignInChoiceTags {
 internal fun SignInChoiceRows(
     count: Int,
     modifier: Modifier = Modifier,
+    contentDescription: String = tr("Sign-in screen"),
     row: @Composable (index: Int) -> SignInChoiceSpec,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(8.dp)
     val requesters = remember(count) { List(count) { androidx.compose.ui.focus.FocusRequester() } }
-    Column(modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Sign-in screen" }) {
+    Column(modifier.fillMaxWidth().selectableGroup().semantics { this.contentDescription = contentDescription }) {
         repeat(count) { i ->
             val spec = row(i)
             val source = remember { MutableInteractionSource() }
@@ -590,7 +592,7 @@ internal fun SignInChoiceRows(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(spec.label, color = if (spec.selected) t.white else t.ink, style = settingsText(type.ui, 14f, 650, lineHeight = 1.5f))
-                    Text(spec.hint, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
+                    if (spec.hint.isNotEmpty()) Text(spec.hint, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f))
                 }
                 Icon(
                     TetherIcons.Check,
@@ -630,4 +632,4 @@ internal fun ThemeCards(modifier: Modifier = Modifier, count: Int, card: @Compos
 }
 
 /** The env lock's accessible name (settings-dialog.tsx:144 `aria-label="Set by environment"`). */
-internal const val ENV_LOCK_LABEL = "Set by environment"
+internal val ENV_LOCK_LABEL: String get() = tr("Set by environment")

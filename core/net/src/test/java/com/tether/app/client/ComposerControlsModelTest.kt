@@ -6,6 +6,7 @@ import com.tether.app.client.SessionControlsGuardTest.Companion.session
 import com.tether.app.protocol.ModeOption
 import com.tether.app.protocol.ModelVariantOption
 import com.tether.app.protocol.SessionModelOption
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.model.CollaborationMode
 import com.tether.app.protocol.model.CollaborationSettings
 import org.junit.Assert.assertEquals
@@ -117,6 +118,30 @@ class ComposerControlsModelTest {
         // Known values stay as they were.
         assertFalse(derive(session("claude").copy(permissionMode = "plan"), claudeControls).unknownMode)
         assertFalse(derive(session("opencode", engine = OPENCODE_V2).copy(approvalPolicy = "never"), null).unknownMode)
+    }
+
+    /** The shipped tables are empty until they are filled, so the test brings its own entries. */
+    @Test
+    fun anAgentNamedLikeABuiltInIsMarkedInEnglishAndInTheCurrentLanguage() {
+        I18n.use(
+            I18n.PT_BR,
+            {
+                text("Build", "Construir")
+                text("Plan", "Planejar")
+                text("Default", "Padr\u00e3o")
+                text("Auto", "Autom\u00e1tico")
+                text("Manual", "Manualmente")
+                text("Custom agent ({shown})", "Agente ({shown})")
+            },
+        ) {
+            for (name in listOf("Build", "Plan", "Default", "Auto", "Manual", "Construir", "Planejar", "Padr\u00e3o", "Autom\u00e1tico", "Manualmente")) {
+                // value == label: only the built-in names check can add the suffix.
+                assertEquals("$name ($name)", ComposerControlsModel.opencodeAgentLabel(name, name))
+            }
+            assertEquals("Agente (PLANEJAR)", ComposerControlsModel.opencodeAgentLabel("PLANEJAR", ""))
+        }
+        // Back in English the Portuguese words are ordinary names again.
+        assertEquals("Planejar", ComposerControlsModel.opencodeAgentLabel("Planejar", "Planejar"))
     }
 
     @Test

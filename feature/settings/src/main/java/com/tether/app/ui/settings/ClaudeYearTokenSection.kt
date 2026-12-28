@@ -35,6 +35,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.ClaudeAccount
 import com.tether.app.client.ClaudeYearTokenText
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.theme.LocalTetherTokens
@@ -105,13 +107,13 @@ internal fun YearTokenRows(
             when {
                 removing || pasting || !idle -> Unit
                 token != null && !replacing -> {
-                    YearKey(YearTokenCopy.REPLACE, "Replace the one-year token of $title", YearTokenTags.replace(id)) { y.askReplace(id) }
-                    YearKey(YearTokenCopy.REMOVE, "Remove the one-year token of $title", YearTokenTags.remove(id)) { y.askRemove(id) }
+                    YearKey(YearTokenCopy.REPLACE, tr("Replace the one-year token of {title}", "title" to title), YearTokenTags.replace(id)) { y.askReplace(id) }
+                    YearKey(YearTokenCopy.REMOVE, tr("Remove the one-year token of {title}", "title" to title), YearTokenTags.remove(id)) { y.askRemove(id) }
                 }
                 else -> {
-                    YearKey(YearTokenCopy.MAKE, "Make a one-year token for $title", YearTokenTags.make(id)) { y.start(id) }
-                    YearKey(YearTokenCopy.PASTE, "Paste a one-year token for $title", YearTokenTags.paste(id)) { y.openPaste(id) }
-                    if (replacing) YearKey(YearTokenCopy.CANCEL, "Cancel replacing the token of $title", YearTokenTags.dismiss(id)) { y.dismiss(id) }
+                    YearKey(YearTokenCopy.MAKE, tr("Make a one-year token for {title}", "title" to title), YearTokenTags.make(id)) { y.start(id) }
+                    YearKey(YearTokenCopy.PASTE, tr("Paste a one-year token for {title}", "title" to title), YearTokenTags.paste(id)) { y.openPaste(id) }
+                    if (replacing) YearKey(YearTokenCopy.CANCEL, tr("Cancel replacing the token of {title}", "title" to title), YearTokenTags.dismiss(id)) { y.dismiss(id) }
                 }
             }
         }
@@ -125,8 +127,8 @@ internal fun YearTokenRows(
         }
         if (removing) {
             CardRow(narrow = narrow, title = YearTokenCopy.REMOVE, caption = AnnotatedString(YearTokenCopy.removeQuestion(title)), stack = true) {
-                YearKey(YearTokenCopy.CONFIRM_REMOVE, "Confirm removing the token of $title", YearTokenTags.confirmRemove(id)) { y.remove(id) }
-                YearKey(YearTokenCopy.KEEP, "Keep the token of $title", YearTokenTags.dismiss(id)) { y.dismiss(id) }
+                YearKey(YearTokenCopy.CONFIRM_REMOVE, tr("Confirm removing the token of {title}", "title" to title), YearTokenTags.confirmRemove(id)) { y.remove(id) }
+                YearKey(YearTokenCopy.KEEP, tr("Keep the token of {title}", "title" to title), YearTokenTags.dismiss(id)) { y.dismiss(id) }
             }
         }
         if (pasting) PasteRows(id, title, y, narrow)
@@ -138,12 +140,12 @@ internal fun YearTokenRows(
 @Composable
 private fun PasteRows(id: String, title: String, y: ClaudeYearTokenController, narrow: Boolean) {
     CardRow(narrow = narrow, title = YearTokenCopy.TOKEN, caption = AnnotatedString(""), stack = true) {
-        YearField(y.pasted, y::editPaste, "$title one-year token", YearTokenTags.token(id), narrow, secret = true, onDone = { y.paste(id) }, modifier = Modifier.weight(1f))
+        YearField(y.pasted, y::editPaste, tr("{title} one-year token", "title" to title), YearTokenTags.token(id), narrow, secret = true, onDone = { y.paste(id) }, modifier = Modifier.weight(1f))
     }
     CardRow(narrow = narrow, title = YearTokenCopy.MADE_ON, caption = AnnotatedString(""), stack = true) {
-        YearField(y.madeOn, { y.madeOn = it }, "Day the token of $title was made", YearTokenTags.madeOn(id), narrow, secret = false, onDone = { y.paste(id) }, modifier = Modifier.weight(1f))
-        YearKey(YearTokenCopy.SAVE, "Save the token of $title", YearTokenTags.save(id), enabled = y.pasted.isNotBlank()) { y.paste(id) }
-        YearKey(YearTokenCopy.CANCEL, "Cancel pasting a token for $title", YearTokenTags.dismiss(id)) { y.dismiss(id) }
+        YearField(y.madeOn, { y.madeOn = it }, tr("Day the token of {title} was made", "title" to title), YearTokenTags.madeOn(id), narrow, secret = false, onDone = { y.paste(id) }, modifier = Modifier.weight(1f))
+        YearKey(YearTokenCopy.SAVE, tr("Save the token of {title}", "title" to title), YearTokenTags.save(id), enabled = y.pasted.isNotBlank()) { y.paste(id) }
+        YearKey(YearTokenCopy.CANCEL, tr("Cancel pasting a token for {title}", "title" to title), YearTokenTags.dismiss(id)) { y.dismiss(id) }
     }
 }
 
@@ -156,27 +158,27 @@ private fun FlowRows(id: String, title: String, flow: YearTokenPanel, y: ClaudeY
         YearTokenStep.PendingUrl -> if (flow.link == null) YearTokenCopy.WAITING else YearTokenCopy.PASTE_CODE
         YearTokenStep.AwaitingCode -> YearTokenCopy.PASTE_CODE
         YearTokenStep.Checking -> YearTokenCopy.CHECKING
-        YearTokenStep.ConfirmAccount -> flow.message?.takeIf { it.isNotEmpty() } ?: YearTokenCopy.OTHER_ACCOUNT
+        YearTokenStep.ConfirmAccount -> flow.message?.takeIf { it.isNotEmpty() }?.let(::serverSentence) ?: YearTokenCopy.OTHER_ACCOUNT
         YearTokenStep.Success -> YearTokenCopy.SAVED
-        YearTokenStep.Error -> flow.message ?: YearTokenCopy.FAILED
+        YearTokenStep.Error -> flow.message?.let(::serverSentence) ?: YearTokenCopy.FAILED
     }
     val asking = flow.step == YearTokenStep.PendingUrl || flow.step == YearTokenStep.AwaitingCode
     Column(Modifier.fillMaxWidth().testTag(YearTokenTags.flow(id))) {
         CardRow(narrow = narrow, title = YearTokenCopy.SETUP, caption = AnnotatedString(words), live = true, stack = flow.step == YearTokenStep.ConfirmAccount) {
             if (flow.step == YearTokenStep.ConfirmAccount) {
-                YearKey(YearTokenCopy.USE_ANYWAY, "Use this token for $title anyway", YearTokenTags.anyway(id), enabled = !y.busy(id)) { y.confirm(id) }
+                YearKey(YearTokenCopy.USE_ANYWAY, tr("Use this token for {title} anyway", "title" to title), YearTokenTags.anyway(id), enabled = !y.busy(id)) { y.confirm(id) }
             }
             if (done) {
-                YearKey(YearTokenCopy.CLOSE, "Close the token setup of $title", YearTokenTags.cancel(id)) { y.closeFlow(id) }
+                YearKey(YearTokenCopy.CLOSE, tr("Close the token setup of {title}", "title" to title), YearTokenTags.cancel(id)) { y.closeFlow(id) }
             } else {
-                YearKey(YearTokenCopy.CANCEL, "Cancel the token setup of $title", YearTokenTags.cancel(id)) { y.cancel(id) }
+                YearKey(YearTokenCopy.CANCEL, tr("Cancel the token setup of {title}", "title" to title), YearTokenTags.cancel(id)) { y.cancel(id) }
             }
         }
         val link = flow.link
         if (asking && link != null) {
             val caption = if (link.web) ClaudeAccountsCopy.openCaption(link.shownHost) else ClaudeAccountsCopy.OPEN_CAPTION_WEB
             CardRow(narrow = narrow, title = ClaudeAccountsCopy.OPEN_TITLE, caption = AnnotatedString(caption)) {
-                YearKey(ClaudeAccountsCopy.OPEN, "Open the token link in the browser", YearTokenTags.open(id)) { unopened = !opener.open(link) }
+                YearKey(ClaudeAccountsCopy.OPEN, tr("Open the token link in the browser"), YearTokenTags.open(id)) { unopened = !opener.open(link) }
             }
             if (!link.anthropic) NoteLine(AccountsLine(ClaudeAccountsCopy.NOT_ANTHROPIC, error = true), YearTokenTags.open(id) + ":not-anthropic")
             if (unopened) NoteLine(AccountsLine(if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP, error = true), YearTokenTags.open(id) + ":unopened")
@@ -187,8 +189,8 @@ private fun FlowRows(id: String, title: String, flow: YearTokenPanel, y: ClaudeY
         if (flow.step == YearTokenStep.AwaitingCode || (flow.step == YearTokenStep.PendingUrl && link != null)) {
             CardRow(narrow = narrow, title = ClaudeAccountsCopy.CODE_TITLE, caption = AnnotatedString(ClaudeAccountsCopy.CODE_CAPTION), stack = true) {
                 val code = y.codes[id].orEmpty()
-                YearField(code, { y.editCode(id, it) }, "$title token code", YearTokenTags.code(id), narrow, secret = false, onDone = { y.submitCode(id) }, modifier = Modifier.weight(1f))
-                YearKey(YearTokenCopy.SUBMIT, "Submit the code", YearTokenTags.submit(id), enabled = !y.busy(id) && code.isNotBlank()) { y.submitCode(id) }
+                YearField(code, { y.editCode(id, it) }, tr("{title} token code", "title" to title), YearTokenTags.code(id), narrow, secret = false, onDone = { y.submitCode(id) }, modifier = Modifier.weight(1f))
+                YearKey(YearTokenCopy.SUBMIT, tr("Submit the code"), YearTokenTags.submit(id), enabled = !y.busy(id) && code.isNotBlank()) { y.submitCode(id) }
             }
         }
     }

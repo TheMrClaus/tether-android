@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.withStyle
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.icons.TetherIcons
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -96,7 +97,7 @@ fun HandOverDialog(
             TetherKey(
                 onClick = onCancel,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Cancel",
+                label = tr("Cancel"),
                 showFocusRing = keyed,
                 modifier = Modifier.onPreviewKeyEvent { keyed = true; false }.focusRequester(cancelFocus).testTag(HANDOVER_CANCEL_TAG),
             )
@@ -104,7 +105,7 @@ fun HandOverDialog(
                 TetherKey(
                     onClick = { if (endable && eligible) onConfirm() },
                     classes = KeyClasses.ButtonPrimary,
-                    label = "Hand over",
+                    label = tr("Hand over"),
                     enabled = endable,
                     modifier = guard.testTag(HANDOVER_CONFIRM_TAG),
                 )

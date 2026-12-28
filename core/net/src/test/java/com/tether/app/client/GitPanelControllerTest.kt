@@ -85,6 +85,24 @@ class GitPanelControllerTest {
         assertEquals(ClientMessage.GitHunkRef("src/b.ts", "unstaged", 2, "hh"), api.writes.last().first.hunk)
     }
 
+    @Test fun theLiveRegionSentencesArePinned() = runTest {
+        val api = Script()
+        val c = controller(api)
+        c.refreshNow()
+        c.actOnFile(GitSection.Staged, fileA)
+        assertEquals("Unstaged src/a.ts", c.ui.value.live)
+        c.actOnHunk(GitSection.Unstaged, fileB, 0, "h")
+        assertEquals("Staged a hunk of src/b.ts", c.ui.value.live)
+        c.actOnHunk(GitSection.Staged, fileA, 0, "h")
+        assertEquals("Unstaged a hunk of src/a.ts", c.ui.value.live)
+        c.requestDiscard("src/b.ts", false)
+        c.confirmDiscard()
+        assertEquals("Discarded changes to src/b.ts", c.ui.value.live)
+        c.requestDiscard("NOTES.md", true)
+        c.confirmDiscard()
+        assertEquals("Deleted NOTES.md", c.ui.value.live)
+    }
+
     @Test fun aStaleHunkShowsTheServersSentenceAndReloadsTheFile() = runTest {
         val api = Script()
         val c = controller(api)
@@ -134,6 +152,7 @@ class GitPanelControllerTest {
         assertEquals("", c.ui.value.message)
         assertEquals("Committed 9c41d07 · Add it", c.ui.value.slot!!.text)
         assertEquals("Hook output", c.ui.value.slot!!.outputLabel)
+        assertTrue(c.ui.value.slot!!.hookOutput)
         assertNull(c.ui.value.op)
     }
 
@@ -148,6 +167,7 @@ class GitPanelControllerTest {
         val slot = c.ui.value.slot!!
         assertEquals("The pre-commit hook stopped the commit.", slot.text)
         assertEquals("Hook output", slot.outputLabel)
+        assertTrue(slot.hookOutput)
         assertEquals("lint failed", slot.output)
     }
 
@@ -192,6 +212,7 @@ class GitPanelControllerTest {
         c.remote("pull")
         assertEquals("Something new happened.", c.ui.value.slot!!.text)
         assertEquals("Git output", c.ui.value.slot!!.outputLabel)
+        assertTrue(!c.ui.value.slot!!.hookOutput)
     }
 
     @Test fun branchSwitchClosesOnSuccessAndKeepsGitsTextOnARefusal() = runTest {

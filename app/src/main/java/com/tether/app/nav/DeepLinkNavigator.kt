@@ -2,6 +2,7 @@ package com.tether.app.nav
 
 import androidx.lifecycle.ViewModel
 import com.tether.app.client.serverOrigin
+import com.tether.app.protocol.i18n.tr
 
 /** What the app knows when it decides where a link goes. */
 data class NavContext(
@@ -96,9 +97,9 @@ class DeepLinkNavigator {
     }
 
     companion object {
-        const val OTHER_SERVER = "That link is for a different Tether server."
-        const val CANNOT_OPEN = "That link can't be opened in Tether."
-        const val SIGNED_IN_OPEN_AGAIN = "Signed in. Open the link again to go to that session."
+        val OTHER_SERVER: String get() = tr("That link is for a different Tether server.")
+        val CANNOT_OPEN: String get() = tr("That link can't be opened in Tether.")
+        val SIGNED_IN_OPEN_AGAIN: String get() = tr("Signed in. Open the link again to go to that session.")
 
         fun noticeFor(reason: LinkRejection): String = when (reason) {
             LinkRejection.OtherOrigin, LinkRejection.NoServer -> OTHER_SERVER

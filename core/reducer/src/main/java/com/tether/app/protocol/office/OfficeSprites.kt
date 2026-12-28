@@ -1,5 +1,6 @@
 package com.tether.app.protocol.office
 
+import com.tether.app.protocol.i18n.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -16,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 // tests run on the JVM with no Robolectric.
 
 /** S14's text (the spec): shown when any sheet or sidecar fails to load. */
-const val OFFICE_ART_FAILED = "The office art could not be loaded."
+val OFFICE_ART_FAILED: String get() = tr("The office art could not be loaded.")
 
 class OfficeArtException(message: String) : Exception(message)
 

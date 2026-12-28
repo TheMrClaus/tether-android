@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.media.AnimatedPictures
 import android.content.ContentResolver
 import android.content.Context
@@ -253,8 +254,8 @@ class AndroidBrowserPlatform(
     }
 
     companion object {
-        const val SAVE_FAILED = "The file could not be saved."
-        const val SHARE_FAILED = "The file could not be prepared for sharing."
+        val SAVE_FAILED: String get() = tr("The file could not be saved.")
+        val SHARE_FAILED: String get() = tr("The file could not be prepared for sharing.")
 
         /** By extension only (never the server's Content-Type, never sniffed). */
         fun mimeFor(file: File): String =

@@ -1,5 +1,6 @@
 package com.tether.app.protocol.helpers
 
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.HistorySession
 import com.tether.app.protocol.tree.JsArr
@@ -41,7 +42,7 @@ object SessionListHome {
 
     /** The block key of the sessions no listed workspace holds. Not a path, so it never matches a folder. */
     const val OTHER_WORKSPACE = "::other-folders"
-    const val OTHER_NAME = "Other folders"
+    val OTHER_NAME: String get() = tr("Other folders")
 
     data class Block(val workspace: String, val live: List<AgentSession>, val histories: List<HistorySession>)
 

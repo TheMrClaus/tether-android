@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.EndConfirmation
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.CommandList
 import com.tether.app.ui.components.ConsentText
 import com.tether.app.ui.components.ConsentWarning
@@ -46,7 +48,7 @@ const val END_SESSION_CANCEL_TAG = "end-session-cancel"
  */
 fun endSessionBody(sessionName: String?): String {
     val name = LabelText.label(sessionName)
-    return if (name.isEmpty()) "Its running process will stop." else "\u2068$name\u2069 — its running process will stop."
+    return if (name.isEmpty()) tr("Its running process will stop.") else tr("\u2068{name}\u2069 — its running process will stop.", "name" to name)
 }
 
 /**
@@ -90,7 +92,7 @@ fun EndSessionDialog(
     val cancelFocus = remember { FocusRequester() }
     TetherDialog(
         onDismiss = onCancel,
-        title = "End session?",
+        title = tr("End session?"),
         footer = {
             // ta-pijh: Cancel takes focus on open (the web's showModal, dashboard.tsx:3070-3077), as in HandOverDialog.
             val input = LocalInputModeManager.current
@@ -106,7 +108,7 @@ fun EndSessionDialog(
             TetherKey(
                 onClick = onCancel,
                 classes = KeyClasses.ButtonSecondary,
-                label = "Cancel",
+                label = tr("Cancel"),
                 showFocusRing = keyed,
                 modifier = Modifier.onPreviewKeyEvent { keyed = true; false }.focusRequester(cancelFocus).testTag(END_SESSION_CANCEL_TAG),
             )
@@ -114,7 +116,7 @@ fun EndSessionDialog(
                 TetherKey(
                     onClick = { if (endable) onConfirm() },
                     classes = KeyClasses.ButtonDanger,
-                    label = "End session",
+                    label = tr("End session"),
                     icon = TetherIcons.CircleStop,
                     enabled = endable,
                     modifier = guard.testTag(END_SESSION_CONFIRM_TAG),
@@ -142,16 +144,17 @@ object TeardownConfirmTags {
 object TeardownConfirmCopy {
     fun title(sessionName: String?): String {
         val name = LabelText.label(sessionName)
-        return "End ${if (name.isEmpty()) "this session" else "\u2068$name\u2069"}: run its teardown?"
+        return if (name.isEmpty()) tr("End this session: run its teardown?")
+        else tr("End {name}: run its teardown?", "name" to "\u2068$name\u2069")
     }
 
-    const val COMMANDS_LABEL = "Teardown — runs once, now, before the checkout is removed"
-    const val CHANGED = "The checkout has changed since it was approved (new commits, edits or new files)."
-    const val UNKNOWN = "The checkout may have changed since it was approved: Tether could not check it, so treat it as changed."
-    const val NO_TEARDOWN = "This session's teardown will not run."
-    const val CANCEL = "Cancel"
-    const val SKIP = "End without teardown"
-    const val RUN = "Run teardown and end"
+    val COMMANDS_LABEL: String get() = tr("Teardown — runs once, now, before the checkout is removed")
+    val CHANGED: String get() = tr("The checkout has changed since it was approved (new commits, edits or new files).")
+    val UNKNOWN: String get() = tr("The checkout may have changed since it was approved: Tether could not check it, so treat it as changed.")
+    val NO_TEARDOWN: String get() = tr("This session's teardown will not run.")
+    val CANCEL: String get() = tr("Cancel")
+    val SKIP: String get() = tr("End without teardown")
+    val RUN: String get() = tr("Run teardown and end")
 }
 
 /**
@@ -178,11 +181,15 @@ fun TeardownConfirmDialog(
     ) {
         Column(Modifier.testTag(TeardownConfirmTags.Dialog), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (approval != null) {
+                val sentence = tr(
+                    "This worktree's committed {file} (commit {commit}) declares teardown commands. They run on this host, outside the agent's sandbox, " +
+                        "in the checkout as the session left it — the session could have changed the files these commands run. Approve only if you trust what is there now.",
+                )
                 ConsentText(
                     consentSentence(
-                        "This worktree's committed ", "tether.json", " (commit ", approval.commit.orEmpty(),
-                        ") declares teardown commands. They run on this host, outside the agent's sandbox, in the checkout as the session left it — " +
-                            "the session could have changed the files these commands run. Approve only if you trust what is there now.",
+                        sentence.substringBefore("{file}"), "tether.json",
+                        sentence.substringAfter("{file}", "").substringBefore("{commit}"), approval.commit.orEmpty(),
+                        sentence.substringAfter("{commit}", ""),
                     ),
                 )
                 // r4: unknown (null) is treated as changed, never as unchanged.
@@ -193,7 +200,7 @@ fun TeardownConfirmDialog(
                 approval.stopsSessionsNotice?.let { ConsentWarning(it, tag = TeardownConfirmTags.Stops) }
                 CommandList(TeardownConfirmCopy.COMMANDS_LABEL, approval.commands, tagPrefix = "teardown-command")
             } else {
-                ConsentText(confirmation.message ?: TeardownConfirmCopy.NO_TEARDOWN, tag = TeardownConfirmTags.Message)
+                ConsentText(confirmation.message?.let(::serverSentence) ?: TeardownConfirmCopy.NO_TEARDOWN, tag = TeardownConfirmTags.Message)
             }
             // The three keys wrap under each other on a narrow screen: a long legend is shown whole, never cut to its verb.
             FlowRow(

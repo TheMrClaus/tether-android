@@ -1,5 +1,6 @@
 package com.tether.app.ui.scheduled
 
+import com.tether.app.protocol.i18n.I18n
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
@@ -66,6 +67,8 @@ import com.tether.app.client.ScheduledActionsState
 import com.tether.app.client.ScheduledContinuation
 import com.tether.app.client.WorktreeSourceReply
 import com.tether.app.protocol.ScheduledActionInput
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.serverSentence
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.ProviderTile
@@ -95,10 +98,16 @@ object ScheduledTags {
 }
 
 /** The view's three tabs (scheduled-actions-view.tsx:212). */
-enum class ScheduledTab(val key: String, val label: String) {
-    Schedules("schedules", "Schedules"),
-    Completed("completed", "Completed"),
-    Continuations("continuations", "Continuations"),
+enum class ScheduledTab(val key: String) {
+    Schedules("schedules"),
+    Completed("completed"),
+    Continuations("continuations");
+
+    val label: String get() = when (this) {
+        Schedules -> tr("Schedules")
+        Completed -> tr("Completed", ctx = "schedules")
+        Continuations -> tr("Continuations")
+    }
 }
 
 /**
@@ -278,13 +287,13 @@ fun ScheduledActionsView(
                             }
                         }
                     } else if (ui.tab == ScheduledTab.Completed) {
-                        EmptyState(layout, TetherIcons.CircleCheck, "No completed schedules", "Schedules that finish their run limit move here and drop off the main list.")
+                        EmptyState(layout, TetherIcons.CircleCheck, tr("No completed schedules"), tr("Schedules that finish their run limit move here and drop off the main list."))
                     } else {
-                        EmptyState(layout, TetherIcons.CalendarClock, "No recurring schedules", "Create a clean agent run for triage, maintenance, reports, or build checks.") {
+                        EmptyState(layout, TetherIcons.CalendarClock, tr("No recurring schedules"), tr("Create a clean agent run for triage, maintenance, reports, or build checks.")) {
                             TetherKey(
                                 onClick = openCreate,
                                 classes = KeyClasses.ButtonSecondary,
-                                label = "Create schedule",
+                                label = tr("Create schedule"),
                                 enabled = entries.isNotEmpty(),
                                 modifier = Modifier.testTag(ScheduledTags.EmptyCreate),
                             )
@@ -300,7 +309,7 @@ fun ScheduledActionsView(
                         }
                     }
                 } else {
-                    EmptyState(layout, TetherIcons.CircleCheck, "No scheduled continuations", "When a conversation is set to resume after a usage limit resets, it will appear here.")
+                    EmptyState(layout, TetherIcons.CircleCheck, tr("No scheduled continuations"), tr("When a conversation is set to resume after a usage limit resets, it will appear here."))
                 }
             }
         }
@@ -384,13 +393,13 @@ private fun Header(layout: ScheduledLayout, canCreate: Boolean, onCreate: () -> 
     val type = LocalTetherTypography.current
     val copy = @Composable {
         Text(
-            "Scheduled actions",
+            tr("Scheduled actions"),
             color = t.white,
             style = css(type.ui, if (layout.phone) 26f else 30f, 700, trackingEm = -0.03f),
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            "Start fresh agents on a cadence, or manage conversations waiting for their usage limit to reset.",
+            tr("Start fresh agents on a cadence, or manage conversations waiting for their usage limit to reset."),
             color = t.muted,
             style = css(type.ui, if (layout.phone) 13f else 14f, 400, lineHeight = 1.65f),
             // `max-width: 58ch` (the 0 of 14px Manrope is ~8.3px).
@@ -401,7 +410,7 @@ private fun Header(layout: ScheduledLayout, canCreate: Boolean, onCreate: () -> 
         TetherKey(
             onClick = onCreate,
             classes = KeyClasses.ButtonPrimary,
-            label = "New schedule",
+            label = tr("New schedule"),
             icon = TetherIcons.Plus,
             iconSize = 16.dp,
             enabled = canCreate,
@@ -443,7 +452,7 @@ private fun Tabs(layout: ScheduledLayout, current: ScheduledTab, counts: Map<Sch
             .edge(t.line, top = false)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = inline)
-            .semantics { contentDescription = "Scheduled action types" },
+            .semantics { contentDescription = tr("Scheduled action types") },
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         for (tab in ScheduledTab.entries) {
@@ -528,7 +537,8 @@ internal fun StatusPill(kind: String, word: String) {
         Modifier.heightIn(min = 24.dp).background(bg, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(capitalizeWords(word), color = fg, style = css(type.ui, 11f, 650))
+        // English title-cases the word (web `text-transform: capitalize`); a translation comes cased.
+        Text(if (I18n.current == I18n.ENGLISH) capitalizeWords(word) else word, color = fg, style = css(type.ui, 11f, 650))
     }
 }
 
@@ -634,7 +644,7 @@ private fun ScheduleRow(
                         style = css(type.ui, if (layout.phone) 15f else 16f, 680, trackingEm = -0.01f, lineHeight = 1.4f),
                         modifier = Modifier.semantics { heading() },
                     )
-                    StatusPill(if (isRunning) "running" else schedule.status, ScheduledRules.statusWord(schedule))
+                    StatusPill(if (isRunning) "running" else schedule.status, ScheduledPhrases.statusLabel(ScheduledRules.statusWord(schedule)))
                 }
                 Text(
                     proseText(schedule.prompt),
@@ -662,7 +672,7 @@ private fun ScheduleRow(
                     if (schedule.provider == "pi") {
                         Row(
                             Modifier.clearAndSetSemantics {
-                                contentDescription = "${ScheduledRules.PI_POSTURE_WORD}: runs tools without asking"
+                                contentDescription = tr("{PI_POSTURE_WORD}: runs tools without asking", "PI_POSTURE_WORD" to ScheduledRules.PI_POSTURE_WORD)
                                 stateDescription = ScheduledRules.PI_POSTURE_TITLE
                             },
                             verticalAlignment = Alignment.CenterVertically,
@@ -683,7 +693,7 @@ private fun ScheduleRow(
         }
         latestRun?.error?.let { error ->
             Text(
-                proseText(error),
+                proseText(serverSentence(error)),
                 color = t.danger,
                 style = css(type.mono, 12f, 400, lineHeight = 1.45f),
                 modifier = Modifier
@@ -707,21 +717,21 @@ private fun ScheduleRow(
             // their own width (whole legends first).
             val grow = Modifier
             latestRun?.sessionId?.let { sessionId ->
-                RowAction("Open last session", { onOpenSession(sessionId) }, layout, grow)
+                RowAction(tr("Open last session"), { onOpenSession(sessionId) }, layout, grow)
             }
             if (!isCompleted) {
-                RowAction("Run now", { onControl(schedule.id, "run") }, layout, grow, icon = TetherIcons.Play, enabled = !isRunning)
+                RowAction(tr("Run now"), { onControl(schedule.id, "run") }, layout, grow, icon = TetherIcons.Play, enabled = !isRunning)
                 val paused = schedule.status == "paused"
                 RowAction(
-                    if (paused) "Resume" else "Pause",
+                    if (paused) tr("Resume") else tr("Pause"),
                     { onControl(schedule.id, if (paused) "resume" else "pause") },
                     layout,
                     grow,
                     icon = if (paused) TetherIcons.RotateCcw else TetherIcons.Pause,
                 )
             }
-            RowAction("Edit", onEdit, layout, grow, icon = TetherIcons.Pencil)
-            RowAction(if (armed) "Confirm delete" else "Delete", onDelete, layout, grow, icon = TetherIcons.Trash2, armed = armed)
+            RowAction(tr("Edit"), onEdit, layout, grow, icon = TetherIcons.Pencil)
+            RowAction(if (armed) tr("Confirm delete") else tr("Delete"), onDelete, layout, grow, icon = TetherIcons.Trash2, armed = armed)
         }
     }
 }
@@ -742,8 +752,8 @@ private fun ContinuationRow(
     val shape = RoundedCornerShape(12.dp)
     val actions = @Composable {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalArrangement = Arrangement.spacedBy(0.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            RowAction("Open conversation", { handlers.onOpenSession(continuation.sessionId) }, layout)
-            RowAction("Cancel", { handlers.onCancelContinuation(continuation.sessionId, continuation.resetsAt) }, layout, icon = TetherIcons.X)
+            RowAction(tr("Open conversation"), { handlers.onOpenSession(continuation.sessionId) }, layout)
+            RowAction(tr("Cancel"), { handlers.onCancelContinuation(continuation.sessionId, continuation.resetsAt) }, layout, icon = TetherIcons.X)
         }
     }
     Row(
@@ -765,10 +775,10 @@ private fun ContinuationRow(
                     style = css(type.ui, if (layout.phone) 15f else 16f, 680, trackingEm = -0.01f, lineHeight = 1.4f),
                     modifier = Modifier.semantics { heading() },
                 )
-                StatusPill("waiting", "Waiting for limit reset")
+                StatusPill("waiting", tr("Waiting for limit reset"))
             }
             Text(
-                "Continues this conversation automatically ${ScheduledRules.timeLabel(continuation.resumeAt, now, zone, locale)}.",
+                tr("Continues this conversation automatically {timeLabel}.", "timeLabel" to ScheduledRules.timeLabel(continuation.resumeAt, now, zone, locale)),
                 color = t.muted,
                 style = css(type.ui, 13f, 400, lineHeight = 1.6f),
                 modifier = Modifier.padding(top = 6.72.dp),
@@ -776,7 +786,7 @@ private fun ContinuationRow(
             val meta = css(type.ui, if (layout.phone) 11f else 12f, 550, lineHeight = 1.4f)
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(codeLabel(projectName(continuation.cwd).ifEmpty { compactPath(continuation.cwd, workspaceRoot) }), color = t.faint, style = meta)
-                Text("Limit resets ${ScheduledRules.timeLabel(continuation.resetsAt, now, zone, locale)}", color = t.faint, style = meta)
+                Text(tr("Limit resets {timeLabel}", "timeLabel" to ScheduledRules.timeLabel(continuation.resetsAt, now, zone, locale)), color = t.faint, style = meta)
             }
             if (layout.tablet) Box(Modifier.padding(top = 12.dp)) { actions() }
         }

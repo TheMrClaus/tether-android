@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.crash.CrashRecord
 import com.tether.app.crash.ProcessExit
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.ExpandToggleRow
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
@@ -118,22 +119,22 @@ internal fun LazyListScope.crashSection(
     if (crash != null) {
         item(key = "crash-head") {
             SectionHead(
-                title = "Last crash",
+                title = tr("Last crash"),
                 icon = TetherIcons.CircleAlert,
                 danger = true,
                 tag = LogDialogTags.Crash,
                 modifier = firstModifier,
             ) {
-                CopyKey("Copy crash record", copyText, copy)
+                CopyKey(tr("Copy crash record"), copyText, copy)
                 ClearKey(onClear)
             }
         }
         item(key = "crash-meta") {
             val lines = listOf(
-                MetaItem("When", null, CrashReadings.crashTime(crash.timeMs, locale, zone)),
-                MetaItem("App version", null, CrashReadings.version(crash), codeDirection),
+                MetaItem(tr("When"), null, CrashReadings.crashTime(crash.timeMs, locale, zone)),
+                MetaItem(tr("App version"), null, CrashReadings.version(crash), codeDirection),
                 MetaItem("Android", null, CrashReadings.android(crash), codeDirection),
-                MetaItem("Thread", null, crash.thread, codeDirection),
+                MetaItem(tr("Thread"), null, crash.thread, codeDirection),
             )
             MetaRows(lines, narrow, Modifier.padding(top = LocalTetherTokens.current.css.spaceMd).testTag(LogDialogTags.CrashMeta))
             if (CrashReadings.fromOlderVersion(crash, appVersionCode)) {
@@ -181,13 +182,13 @@ internal fun LazyListScope.crashSection(
     if (exits.isNotEmpty()) {
         item(key = "exits-head") {
             SectionHead(
-                title = "Recent exits",
+                title = tr("Recent exits"),
                 icon = TetherIcons.History,
                 danger = false,
                 tag = LogDialogTags.Exits,
                 modifier = if (crash != null) Modifier.padding(top = gap) else firstModifier,
             ) {
-                if (crash == null) CopyKey("Copy recent exits", copyText, copy)
+                if (crash == null) CopyKey(tr("Copy recent exits"), copyText, copy)
             }
         }
         items(exits.size, key = { "exit-$it" }) { index ->
@@ -255,12 +256,12 @@ private fun CopyKey(idleName: String, text: () -> String, state: CrashCopyState)
         }
     }
     TetherKey(
-        onClick = { state.done(putOnClipboard(context, text(), "Crash record")) },
+        onClick = { state.done(putOnClipboard(context, text(), tr("Crash record"))) },
         classes = KeyClasses.ButtonSecondary,
         label = when (result) {
-            true -> "Copied"
-            false -> "Failed"
-            null -> "Copy"
+            true -> tr("Copied")
+            false -> tr("Failed")
+            null -> tr("Copy")
         },
         icon = when (result) {
             true -> TetherIcons.Check
@@ -269,8 +270,8 @@ private fun CopyKey(idleName: String, text: () -> String, state: CrashCopyState)
         },
         iconSize = 13.dp,
         contentDescription = when (result) {
-            true -> "Copied"
-            false -> "Copy failed"
+            true -> tr("Copied")
+            false -> tr("Copy failed")
             null -> idleName
         },
         modifier = Modifier.testTag(LogDialogTags.CrashCopy).semantics { liveRegion = LiveRegionMode.Polite },
@@ -283,10 +284,10 @@ private fun ClearKey(onClear: () -> Unit) {
     TetherKey(
         onClick = onClear,
         classes = KeyClasses.ButtonSecondary,
-        label = "Clear",
+        label = tr("Clear"),
         icon = TetherIcons.Trash2,
         iconSize = 13.dp,
-        contentDescription = "Clear crash record",
+        contentDescription = tr("Clear crash record"),
         modifier = Modifier.testTag(LogDialogTags.CrashClear),
     )
 }

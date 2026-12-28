@@ -1,0 +1,68 @@
+# core-data: main-source literals not yet in tr(). One line per occurrence: "literal", or
+# "literal"<TAB>reason for a permanent exception. Lines are only ever removed (I18nGuardTest).
+" bytes cut]"	crash trace in the copied report, stays English (ruling)
+" frames cut"	crash trace in the copied report, stays English (ruling)
+" more suppressed"	crash trace in the copied report, stays English (ruling)
+"$lead[... $bytes bytes cut ...]"	crash trace in the copied report, stays English (ruling)
+"Caused by: "	crash trace in the copied report, stays English (ruling)
+"DELETE FROM journal_event WHERE session_id = :sessionId"	SQL
+"DELETE FROM journal_event WHERE session_id = :sessionId AND seq <= :throughSeq"	SQL
+"DELETE FROM session_base WHERE session_id = :sessionId"	SQL
+"DELETE FROM session_row WHERE session_id = :sessionId"	SQL
+"DELETE FROM sync_state WHERE session_id = :sessionId"	SQL
+"DELETE FROM turn_detail WHERE session_id = :sessionId"	SQL
+"DELETE FROM turn_detail WHERE session_id = :sessionId AND turn_id = :turnId"	SQL
+"SELECT * FROM journal_event WHERE session_id = :sessionId ORDER BY seq"	SQL
+"SELECT * FROM session_base WHERE session_id = :sessionId"	SQL
+"SELECT * FROM session_row"	SQL
+"SELECT * FROM session_row WHERE session_id IN (:ids)"	SQL
+"SELECT * FROM sync_state"	SQL
+"SELECT * FROM sync_state WHERE session_id = :sessionId"	SQL
+"SELECT * FROM turn_detail WHERE session_id = :sessionId"	SQL
+"SELECT COALESCE(SUM(bytes), 0) FROM sync_state"	SQL
+"SELECT COUNT(*) FROM journal_event WHERE session_id = :sessionId"	SQL
+"SELECT COUNT(*) FROM sync_state"	SQL
+"SELECT session_id FROM session_base WHERE origin = :origin"	SQL
+"SELECT turn_id FROM turn_detail WHERE session_id = :sessionId"	SQL
+"SELECT value FROM meta WHERE `key` = :key"	SQL
+"UPDATE session_row SET gone_from_server = 1"	SQL
+"UPDATE session_row SET last_opened_at = :at WHERE session_id = :sessionId"	SQL
+"UPDATE sync_state SET cursor = :cursor WHERE session_id = :sessionId"	SQL
+"UPDATE sync_state SET cursor = NULL WHERE session_id = :sessionId"	SQL
+"UPDATE sync_state SET last_verified_at = :at WHERE session_id = :sessionId"	SQL
+"[CIRCULAR REFERENCE: "	crash trace in the copied report, stays English (ruling)
+"\nCaused by: "	crash trace in the copied report, stays English (ruling)
+"\nCaused by: [CIRCULAR REFERENCE: "	crash trace in the copied report, stays English (ruling)
+"\n[... cause chain cut at "	crash trace in the copied report, stays English (ruling)
+"bad length"	exception text, not shown
+"blob too short"	exception text, not shown
+"blob too short"	exception text, not shown
+"could not write the crash record"	exception text, not shown
+"could not write the mirror key file"	exception text, not shown
+"declared/defaulted (10000) but read by nothing on the web: xterm-era terminal buffer"	developer note on web fields not mirrored, not shown
+"declared/defaulted (13) but read by nothing on the web: the xterm view it sized is gone"	developer note on web fields not mirrored, not shown
+"declared/defaulted (true) but read by nothing on the web: xterm-era on-screen key row"	developer note on web fields not mirrored, not shown
+"inflate failed (${e.javaClass.simpleName})"	exception text, not shown
+"key fetch"	exception text, not shown
+"mirror batch failed (${e.javaClass.simpleName})"	log text
+"mirror blob over the size cap: not stored"	log text
+"mirror data key must be $KEY_BYTES bytes"	require/error text, not shown
+"mirror delete failed (${t.javaClass.simpleName})"	log text
+"mirror key destroy failed (${e.javaClass.simpleName})"	log text
+"mirror key minted during a wipe: destroyed"	log text
+"mirror open failed (${e.javaClass.simpleName})"	log text
+"mirror operation failed (${e.javaClass.simpleName})"	log text
+"mirror session unreadable (${e.javaClass.simpleName})"	log text
+"mirror writer stopped (${t.javaClass.simpleName})"	log text
+"no directory for the crash record"	exception text, not shown
+"no key"	exception text, not shown
+"not a canonical server origin"	require/error text, not shown
+"not a canonical server origin"	require/error text, not shown
+"not a canonical server origin"	require/error text, not shown
+"not a session cookie name"	require/error text, not shown
+"open failed (${e.javaClass.simpleName})"	exception text, not shown
+"preference write failed: ${e.javaClass.simpleName}"	log text
+"unexpected IV length"	exception text, not shown
+"unknown blob version"	exception text, not shown
+"unknown blob version"	exception text, not shown
+"writes are batched"	require/error text, not shown

@@ -1,6 +1,8 @@
 package com.tether.app.protocol.helpers
 
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.SessionActivity
 import com.tether.app.protocol.tree.JsNum
@@ -18,16 +20,18 @@ object SessionDisplayRule {
     /** [reason] is set on [State.Failed] only. [working] = what the Active filter keeps; never on Failed. */
     data class Display(val state: State, val reason: String? = null, val working: Boolean = false)
 
-    const val BACKGROUND_WORD = "Working in background"
-    const val FAILED_WORD = "Failed"
+    val BACKGROUND_WORD: String get() = tr("Working in background")
+    val FAILED_WORD: String get() = tr("Failed")
 
     /** The web's `navigation.overviewCard.*` words. A plain turn error has none: it is just "Failed". */
-    private val REASON_WORDS = mapOf(
-        "auth" to "Signed out",
-        "rate_limit" to "Rate limited",
-        "outcome_unknown" to "Outcome unknown",
-        "interrupted" to "Interrupted",
-    )
+    private val REASON_WORDS: Map<String, String> by perLanguage {
+        mapOf(
+            "auth" to tr("Signed out"),
+            "rate_limit" to tr("Rate limited"),
+            "outcome_unknown" to tr("Outcome unknown"),
+            "interrupted" to tr("Interrupted"),
+        )
+    }
 
     /** [movedOn]: handed off or archived, so it never reads Failed (the server may still say failed). */
     fun display(status: String?, activity: SessionActivity?, movedOn: Boolean, now: Long): Display {

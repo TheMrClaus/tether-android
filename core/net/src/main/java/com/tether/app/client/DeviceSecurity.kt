@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.tr
 import java.security.MessageDigest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -504,7 +505,7 @@ object DeviceSecurityJson {
                 val id = rowId(r["id"]) ?: return@rows null
                 PairedDevice(
                     id.id,
-                    string(r["label"], MAX_TEXT)?.takeIf { it.isNotEmpty() } ?: "Paired device",
+                    string(r["label"], MAX_TEXT)?.takeIf { it.isNotEmpty() } ?: tr("Paired device"),
                     time(r["createdAt"]),
                     time(r["lastSeenAt"]),
                     current = bool(r["current"]) == true,
@@ -543,7 +544,7 @@ object DeviceSecurityJson {
     /** One `publicCredential` row (lib/passkeys.mjs): null without a non-empty string id. */
     fun passkey(r: JsonObject): Passkey? {
         val id = rowId(r["id"]) ?: return null
-        return Passkey(id.id, string(r["label"], MAX_TEXT)?.takeIf { it.isNotEmpty() } ?: "Passkey", time(r["createdAt"]), time(r["lastUsedAt"]), bool(r["backedUp"]) == true, id.actionable)
+        return Passkey(id.id, string(r["label"], MAX_TEXT)?.takeIf { it.isNotEmpty() } ?: tr("Passkey"), time(r["createdAt"]), time(r["lastUsedAt"]), bool(r["backedUp"]) == true, id.actionable)
     }
 
     /** `{ passwordLoginEnabled, policySource }`: null without a boolean `passwordLoginEnabled`. */

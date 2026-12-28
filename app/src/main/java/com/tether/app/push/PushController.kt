@@ -6,6 +6,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.tether.app.client.Credential
 import com.tether.app.client.SettingsStore
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.prefs.UiPrefs
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -199,6 +201,12 @@ class PushController(
             val controller = instance ?: return
             controller.scope.launch { controller.guarded { controller.coordinator.onTokenRotated() } }
         }
+
+        /** The app's language changed: the registration's `locale` follows. */
+        fun handleLanguageChanged() {
+            val controller = instance ?: return
+            controller.scope.launch { controller.guarded { controller.coordinator.onLanguageChanged() } }
+        }
     }
 }
 
@@ -267,6 +275,11 @@ internal class PushSyncCoordinator(
 
     suspend fun onTokenRotated() = mutex.withLock {
         needsFullSync = true
+        latest?.let { reconcile(it) }
+    }
+
+    /** The key holds the language, so a change sends one update (a POST if nothing is synced yet). */
+    suspend fun onLanguageChanged() = mutex.withLock {
         latest?.let { reconcile(it) }
     }
 
@@ -347,7 +360,7 @@ internal class PushSyncCoordinator(
             status.value = PushRegistrationStatus.Idle
             return
         }
-        val key = "${request.scope.wire}|${request.attached.sorted()}|${request.pinned.sorted()}|${request.syncHints}"
+        val key = "${request.scope.wire}|${request.attached.sorted()}|${request.pinned.sorted()}|${request.syncHints}|${I18n.current}"
         if (key == lastSyncKey && !needsFullSync) return
         if (needsFullSync) status.value = PushRegistrationStatus.Registering
         val result = try {
@@ -355,7 +368,7 @@ internal class PushSyncCoordinator(
                 registrar.sync(request.scope, request.attached, request.pinned, request.syncHints)
             } else {
                 val patched = registrar.update(request.scope, request.attached, request.pinned, request.syncHints)
-                if (patched is PushRegistrarResult.Error && patched.message.contains("Not registered")) {
+                if (patched is PushRegistrarResult.NotRegistered) {
                     registrar.sync(request.scope, request.attached, request.pinned, request.syncHints)
                 } else {
                     patched
@@ -366,7 +379,7 @@ internal class PushSyncCoordinator(
         } catch (e: Exception) {
             // The registrar never throws by contract; if something under it does, the row still
             // leaves "checking" (the web's catch-all, use-push-notifications.ts:186-193).
-            status.value = PushRegistrationStatus.Failed(e.message ?: "Push status could not be checked.")
+            status.value = PushRegistrationStatus.Failed(e.message ?: tr("Push status could not be checked."))
             throw e
         }
         status.value = when (result) {
@@ -374,6 +387,8 @@ internal class PushSyncCoordinator(
             PushRegistrarResult.ServerUnconfigured -> PushRegistrationStatus.ServerUnconfigured
             PushRegistrarResult.ProjectChanged -> PushRegistrationStatus.ProjectChanged
             is PushRegistrarResult.Error -> PushRegistrationStatus.Failed(result.message)
+            // Only a PATCH answers this and it is turned into a POST above.
+            PushRegistrarResult.NotRegistered -> PushRegistrationStatus.Failed(PushRegistrarResult.NotRegistered.message)
         }
         if (result is PushRegistrarResult.Success || result is PushRegistrarResult.ServerUnconfigured) {
             lastSyncKey = key

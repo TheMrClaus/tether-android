@@ -1,5 +1,8 @@
 package com.tether.app.ui.files
 
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.protocol.helpers.jsToFixed
 import java.time.Instant
@@ -65,7 +68,7 @@ object FileFormat {
             unit = UNITS[index]
             index += 1
         }
-        return "${if (value >= 10) jsToFixed(value, 0) else jsToFixed(value, 1)} $unit"
+        return "${if (value >= 10) jsToFixed(value, 0) else I18n.decimalText(jsToFixed(value, 1))} $unit"
     }
 
     /**
@@ -75,7 +78,10 @@ object FileFormat {
      */
     fun modified(value: Double, env: FileFormatEnv = FileFormatEnv()): String {
         if (!value.isFinite()) return "—"
-        val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(env.locale).withZone(env.zone)
+        val formatter = (
+            portugueseDatePattern(DateKind.DayMonthYearTime)?.let { DateTimeFormatter.ofPattern(it, I18n.locale(env.locale)) }
+                ?: DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(env.locale)
+            ).withZone(env.zone)
         return formatter.format(Instant.ofEpochMilli(value.toLong())).replace('\u202F', ' ').replace('\u00A0', ' ')
     }
 
@@ -88,6 +94,9 @@ object FileFormat {
         if (!value.isFinite()) return "—"
         val moment = Instant.ofEpochMilli(value.toLong()).atZone(env.zone)
         val sameYear = moment.year == now.atZone(env.zone).year
+        portugueseDatePattern(if (sameYear) DateKind.DayMonthTime else DateKind.DayMonthYearTime)?.let {
+            return DateTimeFormatter.ofPattern(it, I18n.locale(env.locale)).withZone(env.zone).format(moment)
+        }
         val skeleton = (if (sameYear) "" else "y") + "MMMd" + "jjmm"
         var pattern = android.text.format.DateFormat.getBestDateTimePattern(env.locale, skeleton)
         pattern = widenHour(pattern)

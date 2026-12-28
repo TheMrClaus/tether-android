@@ -21,6 +21,7 @@ import com.tether.app.client.UploadSource
 import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFileListing
 import com.tether.app.client.WorkspaceFiles
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.files.edit.FileEditorState
 import com.tether.app.ui.video.VideoPlayer
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -48,6 +49,10 @@ data class NamePrompt(val mode: NamePromptMode, val entry: WorkspaceFileEntry? =
 data class BrowserNotice(val before: String, val name: String = "", val after: String = "") {
     val text: String get() = before + name + after
 }
+
+/** One translated sentence, cut at `{name}`: the name between the halves is drawn by the code rule. */
+internal fun aroundName(template: String): Pair<String, String> =
+    template.substringBefore("{name}") to template.substringAfter("{name}", "")
 
 enum class DestinationMode { Move, Copy }
 
@@ -794,7 +799,7 @@ class FileBrowserState(
         notice = null
         scope.launch {
             when (val result = platform.saveTo(files, entry, target)) {
-                is FilesResult.Ok -> notice = BrowserNotice("Saved “", entry.name, "”.")
+                is FilesResult.Ok -> notice = aroundName(tr("Saved “{name}”.")).let { (before, after) -> BrowserNotice(before, entry.name, after) }
                 is FilesResult.Failed -> mutationError = result.message
             }
         }
@@ -845,10 +850,10 @@ class FileBrowserState(
     }
 
     companion object {
-        const val IMAGE_ERROR = "This image could not be displayed."
+        val IMAGE_ERROR: String get() = tr("This image could not be displayed.")
 
         /** workspace-file-browser.tsx's `<video onError>` copy. */
-        const val VIDEO_ERROR = "This video could not be played."
+        val VIDEO_ERROR: String get() = tr("This video could not be played.")
         const val LOG_TAG = "TetherFiles"
         const val NAME_MAX_LENGTH = 200
 

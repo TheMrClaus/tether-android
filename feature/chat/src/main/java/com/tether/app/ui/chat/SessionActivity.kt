@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.SpinningIcon
 import com.tether.app.ui.components.sheetScrim
 import com.tether.app.ui.icons.TetherIcons
@@ -136,9 +138,9 @@ internal fun TodoBar(progress: ProgressView, sessionKey: String?) {
                 .clearAndSetSemantics {
                     role = Role.Button
                     // ta-blf r2: the agent's words, prose-ruled for TalkBack too.
-                    contentDescription = "${SafeText.prose(summary)}, ${progress.completed} of ${progress.total} tasks complete"
-                    stateDescription = if (expanded) "Expanded" else "Collapsed"
-                    onClick(if (expanded) "Collapse task list" else "Expand task list") { toggle(); true }
+                    contentDescription = tr("{prose}, {completed} of {total} tasks complete", "prose" to SafeText.prose(summary), "completed" to progress.completed, "total" to progress.total)
+                    stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
+                    onClick(if (expanded) tr("Collapse task list") else tr("Expand task list")) { toggle(); true }
                     testTag = "todo-bar-head"
                 }
                 .heightIn(min = 44.dp)
@@ -221,9 +223,9 @@ private fun TodoItemRow(item: ProgressItem) {
  */
 internal fun stopLockCopy(lock: ConsentLock?): String? = when (lock) {
     null -> null
-    ConsentLock.Offline -> "Connect to stop it. This is a saved copy."
-    ConsentLock.ReadOnly -> "Read-only: Tether isn't driving this conversation."
-    ConsentLock.HandedOff -> "This session was handed off."
+    ConsentLock.Offline -> tr("Connect to stop it. This is a saved copy.")
+    ConsentLock.ReadOnly -> tr("Read-only: Tether isn't driving this conversation.")
+    ConsentLock.HandedOff -> tr("This session was handed off.")
 }
 
 /**
@@ -265,7 +267,7 @@ internal fun commandLabel(command: String): String {
     val rest = clean.substring(start)
     val nl = rest.indexOfAny(breaks)
     val firstLine = (if (nl < 0) rest else rest.substring(0, nl)).trimEnd()
-    if (blank(firstLine)) return "\u2068(blank command)\u2069"
+    if (blank(firstLine)) return tr("\u2068(blank command)\u2069")
     val more = nl >= 0 && !blank(rest.substring(nl).filterNot { it in breaks })
     return "\u2068" + firstLine + (if (more) "…" else "") + "\u2069"
 }
@@ -291,7 +293,7 @@ class CommandActions internal constructor(
     val onStop: (commandId: String) -> com.tether.app.client.StopCommandResult,
 ) {
     companion object {
-        val Unavailable = CommandActions("Connect to stop it. This is a saved copy.", {}, { com.tether.app.client.StopCommandResult.NotConnected })
+        val Unavailable by perLanguage { CommandActions(tr("Connect to stop it. This is a saved copy."), {}, { com.tether.app.client.StopCommandResult.NotConnected }) }
     }
 }
 
@@ -306,7 +308,7 @@ internal fun RunningCommandsBar(commands: List<BackgroundCommandView>, actions: 
     if (commands.isEmpty()) return
     val t = LocalTetherTokens.current
     Column(
-        Modifier.fillMaxWidth().semantics { contentDescription = "Running background commands" }.testTag("bg-commands"),
+        Modifier.fillMaxWidth().semantics { contentDescription = tr("Running background commands") }.testTag("bg-commands"),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
         commands.forEach { command -> key(command.commandId) { RunningCommandRow(command, actions) } }
@@ -334,8 +336,8 @@ private fun RunningCommandRow(command: BackgroundCommandView, actions: CommandAc
             Modifier
                 .weight(1f)
                 .heightIn(min = 44.dp)
-                .clickable(role = Role.Button, onClickLabel = "View live output") { actions.onOpen(command.commandId) }
-                .semantics(mergeDescendants = true) { contentDescription = "View live output of $label, running" }
+                .clickable(role = Role.Button, onClickLabel = tr("View live output")) { actions.onOpen(command.commandId) }
+                .semantics(mergeDescendants = true) { contentDescription = tr("View live output of {label}, running", "label" to label) }
                 .testTag("bg-command-open"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(t.css.spaceXs),
@@ -343,7 +345,7 @@ private fun RunningCommandRow(command: BackgroundCommandView, actions: CommandAc
             Icon(TetherIcons.Terminal, contentDescription = null, tint = t.muted, modifier = Modifier.size(12.dp))
             Text(label, style = small.copy(fontFamily = type.mono), color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 11.dp)
-            Text("running", style = small, color = t.muted)
+            Text(tr("running"), style = small, color = t.muted)
         }
         StopKey(command, actions, compact = true)
     }
@@ -366,7 +368,7 @@ private fun StopKey(command: BackgroundCommandView, actions: CommandActions, com
     val actionable = command.running && lock == null
     val name = commandLabel(command.command)
     val shape = RoundedCornerShape(t.radiusSm)
-    val label = "Stop"
+    val label = tr("Stop")
     fun stop() {
         // The ONE place a stop-command originates: a tap on a live key.
         if (actionable) actions.onStop(command.commandId)
@@ -383,11 +385,11 @@ private fun StopKey(command: BackgroundCommandView, actions: CommandActions, com
                 .clearAndSetSemantics {
                     role = Role.Button
                     contentDescription = when {
-                        lock != null -> "Stop $name, unavailable: $lock"
-                        else -> "Stop $name"
+                        lock != null -> tr("Stop {name}, unavailable: {lock}", "name" to name, "lock" to lock)
+                        else -> tr("Stop {name}", "name" to name)
                     }
                     if (!actionable) disabled()
-                    if (actionable) onClick("Stop") { stop(); true }
+                    if (actionable) onClick(tr("Stop")) { stop(); true }
                     testTag = "bg-command-stop"
                 },
             contentAlignment = Alignment.Center,
@@ -431,8 +433,8 @@ internal fun BackgroundCommandChip(command: BackgroundCommandView, onOpen: () ->
             .background(t.mineralDeep)
             .border(1.dp, t.line, shape)
             .drawBehind { drawRect(edge, size = Size(2.dp.toPx(), size.height)) }
-            .clickable(role = Role.Button, onClickLabel = "View output", onClick = onOpen)
-            .semantics(mergeDescendants = true) { contentDescription = "View output of $label, $status" }
+            .clickable(role = Role.Button, onClickLabel = tr("View output"), onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = tr("View output of {label}, {status}", "label" to label, "status" to status) }
             .heightIn(min = 44.dp)
             .padding(start = t.css.spaceSm + 1.dp, end = t.css.spaceSm, top = 5.6.dp, bottom = 5.6.dp)
             .testTag("bg-command-chip"),
@@ -442,7 +444,7 @@ internal fun BackgroundCommandChip(command: BackgroundCommandView, onOpen: () ->
         Icon(TetherIcons.Terminal, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp))
         Text(label, style = small.copy(fontFamily = type.mono), color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(status, style = small, color = if (failed) t.danger else t.muted)
-        Text("View output", style = small.copy(fontWeight = FontWeight(600)), color = t.violetStrong)
+        Text(tr("View output"), style = small.copy(fontWeight = FontWeight(600)), color = t.violetStrong)
     }
 }
 
@@ -558,7 +560,7 @@ internal fun CommandOutputSurface(command: BackgroundCommandView, actions: Comma
                 // A tap on the sheet must not reach the scrim (which closes it). Pointer-only, so the
                 // sheet's controls and lines stay their own accessibility nodes.
                 .pointerInput(Unit) { detectTapGestures { } }
-                .semantics { paneTitle = "Output of ${commandLabel(command.command)}" }
+                .semantics { paneTitle = tr("Output of {commandLabel}", "commandLabel" to commandLabel(command.command)) }
                 .testTag("command-output"),
         ) {
             Row(
@@ -580,8 +582,8 @@ internal fun CommandOutputSurface(command: BackgroundCommandView, actions: Comma
                     Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(t.radiusSm))
-                        .clickable(role = Role.Button, onClickLabel = "Close", onClick = onClose)
-                        .semantics { contentDescription = "Close" }
+                        .clickable(role = Role.Button, onClickLabel = tr("Close"), onClick = onClose)
+                        .semantics { contentDescription = tr("Close") }
                         .testTag("command-output-close"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -607,10 +609,10 @@ internal fun CommandOutputSurface(command: BackgroundCommandView, actions: Comma
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(t.css.spaceMd),
             ) {
                 if (shown.isEmpty() && dropped == 0) {
-                    item(key = "empty") { Text(if (running) "waiting for output…" else "no output was captured", style = body, color = t.muted) }
+                    item(key = "empty") { Text(if (running) tr("waiting for output…") else tr("no output was captured"), style = body, color = t.muted) }
                 }
                 if (dropped > 0) {
-                    item(key = "dropped") { Text("… (earlier output not shown here — the full output is in the log file)", style = body, color = faint) }
+                    item(key = "dropped") { Text(tr("… (earlier output not shown here — the full output is in the log file)"), style = body, color = faint) }
                 }
                 items(shown.size) { i ->
                     // ta-blf: each piece as terminal output ([SafeText.terminal]): SGR colour
@@ -628,7 +630,7 @@ internal fun CommandOutputSurface(command: BackgroundCommandView, actions: Comma
                 }
             }
             Text(
-                codeText((if (command.outputTruncated) "Live view truncated — full output: " else "Full output: ") + command.logFile),
+                codeText((if (command.outputTruncated) tr("Live view truncated — full output: ") else tr("Full output: ")) + command.logFile),
                 style = TextStyle(fontFamily = type.ui, fontSize = rem(0.68f)),
                 color = t.muted,
                 modifier = Modifier

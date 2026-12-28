@@ -5,6 +5,8 @@ import com.tether.app.client.ConsentGuard
 import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.fold.truthy
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsBool
@@ -388,7 +390,7 @@ internal fun pickFor(
 }
 
 /** chat-view.tsx 90fbb9f :1278, the confirmation's words. */
-internal const val EXACT_CONFIRM_COPY = "Confirm the complete permission expansion shown above."
+internal val EXACT_CONFIRM_COPY: String get() = tr("Confirm the complete permission expansion shown above.")
 
 // --- Questions --------------------------------------------------------------------------------------
 
@@ -464,7 +466,7 @@ internal data class SkippedAnswer(val picks: List<Int>, val other: String)
 
 /** `questionTabLabels`: the trimmed header, else `Question {i}`; a case-folded duplicate gets ` {i}` on every occurrence. */
 internal fun questionTabLabels(headers: List<String?>): List<String> {
-    val base = headers.mapIndexed { i, h -> jsTrim(h.orEmpty()).ifEmpty { "Question ${i + 1}" } }
+    val base = headers.mapIndexed { i, h -> jsTrim(h.orEmpty()).ifEmpty { tr("Question {n}", "n" to i + 1) } }
     val counts = base.groupingBy { it.lowercase() }.eachCount()
     return base.mapIndexed { i, label -> if ((counts[label.lowercase()] ?: 0) > 1) "$label ${i + 1}" else label }
 }
@@ -532,21 +534,26 @@ internal fun tabKeyTarget(key: TabKey, index: Int, total: Int): Int? = when {
 internal enum class TabKey { Left, Right, Home, End }
 
 internal fun unansweredMessage(labels: List<String>): String =
-    if (labels.size == 1) "Still unanswered: ${labels[0]}. Answer it, or choose Skip to leave it unanswered."
-    else "Still unanswered: ${labels.joinToString(", ")}. Answer each one, or choose Skip to leave it unanswered."
+    if (labels.size == 1) tr("Still unanswered: {labels}. Answer it, or choose Skip to leave it unanswered.", "labels" to labels[0])
+    else tr("Still unanswered: {labels}. Answer each one, or choose Skip to leave it unanswered.", "labels" to labels.joinToString(", "))
 
-internal const val SINGLE_UNANSWERED_MESSAGE = "Answer each highlighted question, or choose Skip to leave it unanswered."
+internal val SINGLE_UNANSWERED_MESSAGE: String get() = tr("Answer each highlighted question, or choose Skip to leave it unanswered.")
 
 internal fun moveAnnouncement(index: Int, total: Int, label: String, status: QuestionStatus): String {
-    val suffix = when (status) { QuestionStatus.Answered -> ", answered"; QuestionStatus.Skipped -> ", skipped"; else -> "" }
-    return "Question ${index + 1} of $total: $label$suffix"
+    val args = arrayOf("n" to index + 1, "total" to total, "label" to label)
+    return when (status) {
+        QuestionStatus.Answered -> tr("Question {n} of {total}: {label}, answered", *args)
+        QuestionStatus.Skipped -> tr("Question {n} of {total}: {label}, skipped", *args)
+        else -> tr("Question {n} of {total}: {label}", *args)
+    }
 }
 
-internal fun statusWords(status: QuestionStatus): String = when (status) {
-    QuestionStatus.Answered -> ", answered"
-    QuestionStatus.Skipped -> ", skipped"
-    QuestionStatus.NeedsAnswer -> ", needs an answer"
-    QuestionStatus.Unanswered -> ", not answered"
+/** A question tab's spoken name: its label and status, one sentence per status. */
+internal fun tabDescription(label: String, status: QuestionStatus): String = when (status) {
+    QuestionStatus.Answered -> tr("{label}, answered", "label" to label)
+    QuestionStatus.Skipped -> tr("{label}, skipped", "label" to label)
+    QuestionStatus.NeedsAnswer -> tr("{label}, needs an answer", "label" to label)
+    QuestionStatus.Unanswered -> tr("{label}, not answered", "label" to label)
 }
 
 @Immutable
@@ -559,9 +566,12 @@ internal data class AnsweredView(
     val toolId: String,
     val items: List<AnsweredItemView>,
     val response: String?,
-    /** What an item with no answer reads (v194: a dialog no turn owns answered with "" reads "(empty)"). */
-    val emptyText: String = "(no selection)",
-)
+    /** v194: a dialog no turn owns answered with "" reads "(empty)" for an item with no answer. */
+    val answeredEmpty: Boolean = false,
+) {
+    /** What an item with no answer reads. */
+    val emptyText: String get() = if (answeredEmpty) tr("(empty)") else tr("(no selection)")
+}
 
 internal fun answeredView(obj: JsObj): AnsweredView = AnsweredView(
     requestId = obj["requestId"].string().orEmpty(),
@@ -600,36 +610,40 @@ internal fun denialView(obj: JsObj): DenialView = DenialView(
 )
 
 /** chat-view.tsx:402-416 DENIAL_COPY. */
-internal val DENIAL_COPY: Map<String, String> = mapOf(
-    "classifier" to "Claude Code’s safety classifier refused this call.",
-    "safety_check" to "Claude Code’s command safety check refused this call.",
-    "rule" to "A Claude Code permission rule refused this call.",
-    "hook" to "A PreToolUse hook refused this call.",
-    "mode" to "This session’s permission mode refused this call. Change the mode to allow it.",
-    "sandbox" to "The Bash sandbox refused this call. Change the session’s sandbox tier to allow it.",
-    "working_dir" to "The path is outside this session’s allowed directories.",
-    "prompt_tool" to "An external permission-prompt tool refused this call.",
-    "async_agent" to "This background agent is not allowed to request this tool.",
-    "other" to "Claude Code refused this call without naming a cause.",
-    "unknown" to "Claude Code refused this call for a reason this Tether build does not recognise yet.",
-)
+internal val DENIAL_COPY: Map<String, String> by perLanguage {
+    mapOf(
+        "classifier" to tr("Claude Code’s safety classifier refused this call."),
+        "safety_check" to tr("Claude Code’s command safety check refused this call."),
+        "rule" to tr("A Claude Code permission rule refused this call."),
+        "hook" to tr("A PreToolUse hook refused this call."),
+        "mode" to tr("This session’s permission mode refused this call. Change the mode to allow it."),
+        "sandbox" to tr("The Bash sandbox refused this call. Change the session’s sandbox tier to allow it."),
+        "working_dir" to tr("The path is outside this session’s allowed directories."),
+        "prompt_tool" to tr("An external permission-prompt tool refused this call."),
+        "async_agent" to tr("This background agent is not allowed to request this tool."),
+        "other" to tr("Claude Code refused this call without naming a cause."),
+        "unknown" to tr("Claude Code refused this call for a reason this Tether build does not recognise yet."),
+    )
+}
 
 /** chat-view.tsx:424-441 denialCopy. */
 internal fun denialCopy(d: DenialView): String {
     if (d.reason == "unknown" && !d.error.isNullOrEmpty()) return cut(d.error)
-    if (d.reason == "unknown" && d.reasonCode.isNullOrEmpty()) return "A permission rule or PreToolUse hook refused this call."
+    if (d.reason == "unknown" && d.reasonCode.isNullOrEmpty()) return tr("A permission rule or PreToolUse hook refused this call.")
     return DENIAL_COPY[d.reason] ?: DENIAL_COPY.getValue("unknown")
 }
 
 /** denial-target-model.mjs DENIAL_TARGET_KEYS: the one field that names a call, first match wins. */
-internal val DENIAL_TARGET_KEYS: List<Pair<String, String>> = listOf(
-    "command" to "Command",
-    "file_path" to "File",
-    "path" to "Path",
-    "url" to "URL",
-    "pattern" to "Pattern",
-    "prompt" to "Prompt",
-)
+internal val DENIAL_TARGET_KEYS: List<Pair<String, String>> by perLanguage {
+    listOf(
+        "command" to tr("Command"),
+        "file_path" to tr("File"),
+        "path" to tr("Path"),
+        "url" to "URL",
+        "pattern" to tr("Pattern"),
+        "prompt" to tr("Prompt"),
+    )
+}
 
 internal const val DENIAL_TARGET_MAX = 300
 
@@ -641,7 +655,7 @@ private fun truncateTarget(value: String): String = cut(value, DENIAL_TARGET_MAX
 
 /** denial-target-model.mjs denialTarget. */
 internal fun denialTarget(input: JsValue?): DenialTarget? {
-    if (input is JsStr) return if (jsTrim(input.value).isNotEmpty()) DenialTarget("Input", truncateTarget(input.value)) else null
+    if (input is JsStr) return if (jsTrim(input.value).isNotEmpty()) DenialTarget(tr("Input"), truncateTarget(input.value)) else null
     val obj = input as? JsObj ?: return null
     for ((key, label) in DENIAL_TARGET_KEYS) {
         val value = obj[key] as? JsStr ?: continue

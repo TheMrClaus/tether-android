@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.originalWords
 import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.text.codeLabel
@@ -393,11 +394,11 @@ internal fun SessionRow(
                     .onGloballyPositioned { handleCoords = it }
                     .testTag(SidebarTags.handle(entry.key))
                     .semantics {
-                        if (!fixed) contentDescription = if (dragEnabled) "Hold and drag to move $name" else "Clear filters to reorder $name"
+                        if (!fixed) contentDescription = if (dragEnabled) tr("Hold and drag to move {name}", "name" to name) else tr("Clear filters to reorder {name}", "name" to name)
                         if (dragEnabled) {
                             customActions = listOf(
-                                CustomAccessibilityAction("Move up") { dragController.moveByOne(entry, -1) },
-                                CustomAccessibilityAction("Move down") { dragController.moveByOne(entry, 1) },
+                                CustomAccessibilityAction(tr("Move up")) { dragController.moveByOne(entry, -1) },
+                                CustomAccessibilityAction(tr("Move down")) { dragController.moveByOne(entry, 1) },
                             )
                         }
                     }
@@ -564,7 +565,7 @@ private fun BoxScope.SwipeArchiveAction(key: String, name: String, revealed: Boo
                 .background(t.danger, shape)
                 .focusRing(focused && keyboard, shape, t.mineral, offset = (-2).dp)
                 .semantics {
-                    contentDescription = "Archive $name"
+                    contentDescription = tr("Archive {name}", "name" to name)
                     role = Role.Button
                 }
                 .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = open, onClick = onArchive)
@@ -574,7 +575,7 @@ private fun BoxScope.SwipeArchiveAction(key: String, name: String, revealed: Boo
         ) {
             // W40-R1 (web a710c3dc): `mineral` on `danger`, 8.56:1 (white on danger was 1.77:1).
             SmallIcon(TetherIcons.Archive, t.mineral, 14.dp)
-            Text("ARCHIVE", style = css(type.ui, 0.6f, 700, trackingEm = 0.02f), color = t.mineral, modifier = Modifier.clearAndSetSemantics { })
+            Text(tr("ARCHIVE"), style = css(type.ui, 0.6f, 700, trackingEm = 0.02f), color = t.mineral, modifier = Modifier.clearAndSetSemantics { })
         }
     }
 }
@@ -691,8 +692,8 @@ internal fun RowBadgePill(badge: SidebarRowModel.RowBadge, modifier: Modifier = 
     val current = badge is SidebarRowModel.RowBadge.Current
     val text = when (badge) {
         is SidebarRowModel.RowBadge.Turns -> SidebarRowModel.newTurnsText(badge.n)
-        SidebarRowModel.RowBadge.New -> "New"
-        SidebarRowModel.RowBadge.Current -> "Current"
+        SidebarRowModel.RowBadge.New -> tr("New")
+        SidebarRowModel.RowBadge.Current -> tr("Current")
     }
     val shape = RoundedCornerShape(6.dp)
     Box(
@@ -716,9 +717,9 @@ internal fun RowBadgePill(badge: SidebarRowModel.RowBadge, modifier: Modifier = 
 
 /** The badge's words for TalkBack (web SS:428-437): the count carries "since you left" and its raw number. */
 internal fun badgeDescription(badge: SidebarRowModel.RowBadge): String = when (badge) {
-    is SidebarRowModel.RowBadge.Turns -> "${badge.n} new turn${if (badge.n == 1) "" else "s"} since you left"
-    SidebarRowModel.RowBadge.New -> "New — changed since you last looked"
-    SidebarRowModel.RowBadge.Current -> "Current — latest session in this group"
+    is SidebarRowModel.RowBadge.Turns -> SidebarWords.turnsSinceLeft(badge.n)
+    SidebarRowModel.RowBadge.New -> tr("New — changed since you last looked")
+    SidebarRowModel.RowBadge.Current -> tr("Current — latest session in this group")
 }
 
 /**
@@ -751,16 +752,16 @@ private fun RowKebab(
     )
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text("Session actions") } },
+        tooltip = { PlainTooltip { Text(tr("Session actions")) } },
         state = rememberTooltipState(),
         modifier = Modifier
             .size(PhoneDrawer.Floor)
             .then(Modifier.focusRequester(kebabFocus.requester))
             .clickable(interaction, indication = null, enabled = !dragging, role = Role.Button, onClick = onToggle)
             .semantics {
-                contentDescription = "Actions for $name"
+                contentDescription = tr("Actions for {name}", "name" to name)
                 role = Role.Button
-                stateDescription = if (open) "Menu open" else "Menu closed"
+                stateDescription = if (open) tr("Menu open") else tr("Menu closed")
             }
             .testTag(SidebarTags.kebab(entry.key)),
     ) {
@@ -837,7 +838,7 @@ private fun ModeTag(mode: String) {
             .cssSurface(RoundedCornerShape(999.dp), if (headless) t.violetWash else t.slate, CssBorder(1.dp, if (headless) t.violetStrong else t.line))
             .padding(horizontal = 0.3f.rem, vertical = 0.06f.rem),
     ) {
-        Text(if (headless) "CHAT" else "TERM", style = css(type.ui, 0.5f, 700, trackingEm = 0.03f, lineHeight = 1.15f), color = if (headless) t.violet else t.faint, modifier = Modifier.originalWords(if (headless) "Chat" else "Terminal"))
+        Text(if (headless) tr("CHAT") else tr("TERM"), style = css(type.ui, 0.5f, 700, trackingEm = 0.03f, lineHeight = 1.15f), color = if (headless) t.violet else t.faint, modifier = Modifier.originalWords(if (headless) tr("Chat") else tr("Terminal")))
     }
 }
 
@@ -955,7 +956,7 @@ private fun shownStatus(live: com.tether.app.protocol.model.AgentSession, displa
 
 /** T13.2: the offline "was" words; a saved list claims neither a running turn nor working sub-agents. A failure is a past fact. */
 private fun wasWords(shownStatus: String, inBackground: Boolean, now: Long): String? =
-    if (inBackground) "Was working in background" else com.tether.app.ui.components.FreshnessCopy.qualifiedStatus(shownStatus, null, now)
+    if (inBackground) tr("Was working in background") else com.tether.app.ui.components.FreshnessCopy.qualifiedStatus(shownStatus, null, now)
 
 /** The ONE separator between a meta line's word and what follows it (status · age, offline, search hits, handed over · age). */
 internal const val META_SEPARATOR = " · "
@@ -997,13 +998,13 @@ private fun rowDescription(
 
     // S3a (SL-spec-3 §b.1): the phone reads `name, handed off to X, mode, status, age, freshness, location, matched, badge. digest`;
     // the badge's own words replace the old ", changed since you last looked" and ", N new turns since you left".
-    if (!phone && unseen) append(", changed since you last looked")
+    if (!phone && unseen) append(tr(", changed since you last looked"))
     if (entry.live?.handedOffTo != null) {
-        if (phone) append(", ").append(entry.handedOffDescription?.replaceFirstChar { it.lowercase() } ?: "handed off to another session") else append(", handed off")
+        if (phone) append(", ").append(entry.handedOffDescription?.replaceFirstChar { it.lowercase() } ?: tr("handed off to another session")) else append(tr(", handed off"))
     }
     when (mode) {
-        "headless" -> append(", chat")
-        "terminal" -> append(", terminal")
+        "headless" -> append(tr(", chat"))
+        "terminal" -> append(tr(", terminal"))
     }
     val rel = Format.relativeTime(updatedAt.toDouble(), now.toDouble())
     val live = entry.live
@@ -1017,7 +1018,7 @@ private fun rowDescription(
     if (live != null) com.tether.app.ui.components.FreshnessCopy.sessionLabel(sync, now)?.let { append(", $it") }
     if (!phone) {
         val turns = entry.unseenTurns ?: entry.history?.digest?.takeIf { entry.js["digest"] != null }?.newTurns ?: 0
-        if (turns > 0) append(", $turns new turn${if (turns == 1) "" else "s"} since you left")
+        if (turns > 0) append(SidebarWords.alsoTurnsSinceLeft(turns))
     }
     location?.let { append(", ").append(SafeText.line(it)) }
     // W39: the phone's tile is a single-ink mark: the provider's name is in words here instead.
@@ -1026,8 +1027,8 @@ private fun rowDescription(
     }
     // T5.3: a content-search hit says where it matched. ta-28i: by the label rule, as drawn.
     entry.snippet?.let { LabelText.hint(it) }?.let { snippet ->
-        append(", matched: $snippet")
-        if (entry.matchCount > 1) append(", ${entry.matchCount} matches")
+        append(tr(", matched: {snippet}", "snippet" to snippet))
+        if (entry.matchCount > 1) append(", " + SidebarWords.matches(entry.matchCount))
     }
     // S3a: the badge's words at their place, then the digest's snippet (it left the row's face; the menu's block also shows it).
     if (phone) {
@@ -1056,7 +1057,7 @@ internal fun SnippetLine(snippet: String, matchCount: Int, phone: Boolean) {
         Text(snippet, style = style.copy(textDirection = proseDirection), color = t.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (matchCount > 1) {
             // The phone shares the status line's " · " (no spacer before it); the rail keeps its non-breaking form.
-            Text(if (phone) "$META_SEPARATOR$matchCount matches" else "·\u00A0$matchCount matches", style = style.ltrWords(), color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0.8f))
+            Text((if (phone) META_SEPARATOR else "·\u00A0") + SidebarWords.matches(matchCount), style = style.ltrWords(), color = t.faint, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0.8f))
         }
     }
 }

@@ -5,6 +5,8 @@ import com.tether.app.protocol.fold.Limits
 import com.tether.app.protocol.helpers.BackgroundWork
 import com.tether.app.protocol.helpers.BackgroundWorkGlyph
 import com.tether.app.protocol.helpers.Elapsed
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsNum
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.arr
@@ -144,12 +146,13 @@ internal fun terminalTask(state: JsObj, taskId: String): JsObj? =
     state["backgroundTasks"].arr.orEmpty().firstNotNullOfOrNull { v -> v.obj?.takeIf { it["taskId"].str == taskId } }?.takeIf(::isTerminalTask)
 
 /** One Copy key of the task sheet. */
-internal data class StepCopyAction(val label: String, val noun: String, val text: String)
+/** [noun] is the key's id (its test tag); [done] is the whole sentence said after a copy. */
+internal data class StepCopyAction(val label: String, val noun: String, val text: String, val done: String)
 
 /** D4 (step-sheet.tsx:129-135): Copy summary, Copy path; each only when its value exists. Text verbatim. */
 internal fun taskCopyActions(task: JsObj): List<StepCopyAction> = buildList {
-    task["summary"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction("Copy summary", "summary", it)) }
-    task["outputFile"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction("Copy path", "path", it)) }
+    task["summary"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction(tr("Copy summary"), "summary", it, tr("Copied summary"))) }
+    task["outputFile"].str?.takeIf { it.isNotEmpty() }?.let { add(StepCopyAction(tr("Copy path"), "path", it, tr("Copied path"))) }
 }
 
 internal enum class TaskFactKind { Plain, Status, Code }
@@ -161,15 +164,15 @@ internal fun taskFacts(task: JsObj, state: JsObj): List<TaskFact> {
     val view = taskRowView(task, state, residue = false)
     val subagentType = task["subagentType"].str?.takeIf { it.isNotEmpty() }
     return buildList {
-        add(TaskFact("Status", view.status, TaskFactKind.Status))
-        add(TaskFact("Task", view.taskId, TaskFactKind.Code))
-        add(TaskFact("Kind", if (subagentType != null) "${view.verb} · $subagentType" else view.verb))
-        if (view.meta.isNotEmpty()) add(TaskFact("Ran for", view.meta))
-        (task["toolUses"] as? JsNum)?.let { add(TaskFact("Tool calls", com.tether.app.protocol.fold.numberToString(it.value))) }
-        (task["totalTokens"] as? JsNum)?.let { add(TaskFact("Tokens", groupedNumber(it.value))) }
+        add(TaskFact(tr("Status"), view.status, TaskFactKind.Status))
+        add(TaskFact(tr("Task"), view.taskId, TaskFactKind.Code))
+        add(TaskFact(tr("Kind"), if (subagentType != null) "${view.verb} · $subagentType" else view.verb))
+        if (view.meta.isNotEmpty()) add(TaskFact(tr("Ran for"), view.meta))
+        (task["toolUses"] as? JsNum)?.let { add(TaskFact(tr("Tool calls"), com.tether.app.protocol.fold.numberToString(it.value))) }
+        (task["totalTokens"] as? JsNum)?.let { add(TaskFact(tr("Tokens"), groupedNumber(it.value))) }
     }
 }
 
 /** `toLocaleString("en-US")`: grouped thousands, up to 3 fraction digits. */
 internal fun groupedNumber(value: Double): String =
-    NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 3 }.format(value)
+    NumberFormat.getNumberInstance(I18n.locale(Locale.US)).apply { maximumFractionDigits = 3 }.format(value)

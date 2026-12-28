@@ -1,6 +1,8 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.MessageContext
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 
 // W110 (tether v183): the pure rules behind a message's Reply and Fork from here. Ports of components/reply-excerpt.ts and
 // components/fork-actions.ts at tether f9ac19b4; the chip, the stub and the confirm sheet are :feature:chat's.
@@ -152,37 +154,39 @@ object ForkActions {
         return out
     }
 
-    private val REASONS: Map<String, String> = mapOf(
-        "fork_bad_turn" to "no fork point is recorded for that turn. The latest turn can always be forked.",
-        "fork_turn_unavailable" to "on an older chat only the latest turn can be forked, while the session is idle.",
-        "fork_no_native" to "this session has no conversation to fork yet.",
-        "fork_unknown_session" to "that session no longer exists.",
-        "fork_not_failed" to "this fork is not one that failed, so there is nothing to retry.",
-        "fork_not_side_chat" to "that session is not a side chat.",
-        "fork_preparing" to "the fork is still being prepared. Try again in a moment.",
-        "fork_unavailable" to "the fork could not be created. Try again in a moment.",
-        "fork_unsupported" to "this engine cannot fork a conversation.",
-        "fork_failed" to "the engine refused to make this fork. Use Fork again to retry it, or start a new session.",
-        "grade_refused" to "this sign-in may not fork a session with these settings.",
-    )
+    private val REASONS: Map<String, String> by perLanguage { mapOf(
+        "fork_bad_turn" to tr("no fork point is recorded for that turn. The latest turn can always be forked."),
+        "fork_turn_unavailable" to tr("on an older chat only the latest turn can be forked, while the session is idle."),
+        "fork_no_native" to tr("this session has no conversation to fork yet."),
+        "fork_unknown_session" to tr("that session no longer exists."),
+        "fork_not_failed" to tr("this fork is not one that failed, so there is nothing to retry."),
+        "fork_not_side_chat" to tr("that session is not a side chat."),
+        "fork_preparing" to tr("the fork is still being prepared. Try again in a moment."),
+        "fork_unavailable" to tr("the fork could not be created. Try again in a moment."),
+        "fork_unsupported" to tr("this engine cannot fork a conversation."),
+        "fork_failed" to tr("the engine refused to make this fork. Use Fork again to retry it, or start a new session."),
+        "grade_refused" to tr("this sign-in may not fork a session with these settings."),
+    ) }
 
     fun isForkErrorCode(code: String?): Boolean = code != null && code in REASONS
 
     /** forkErrorText: "Could not fork: <reason>" for a refusal [code], else the server's own words, else a generic reason. */
-    fun errorText(code: String?, serverMessage: String?): String {
-        REASONS[code]?.let { return "Could not fork: $it" }
+    fun errorText(code: String?, serverMessage: String?): String = tr("Could not fork: {reason}", "reason" to reason(code, serverMessage))
+
+    private fun reason(code: String?, serverMessage: String?): String {
+        REASONS[code]?.let { return it }
         val text = serverMessage?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
-        return "Could not fork: ${text.ifEmpty { "the fork could not be created." }}"
+        return text.ifEmpty { tr("the fork could not be created.") }
     }
 
     /** sideChatErrorText (fork-actions.ts :101-103): a refused side-chat-open, same reasons as a fork. */
     fun sideChatErrorText(code: String?, serverMessage: String?): String =
-        errorText(code, serverMessage).replaceFirst("Could not fork: ", "Could not start the side chat: ")
+        tr("Could not start the side chat: {reason}", "reason" to reason(code, serverMessage))
 
     /** forkFailedText (fork-actions.ts :106-109): the failed fork's composer notice (the row's forkFailed.reason). */
     fun forkFailedText(reason: String?): String {
         val why = reason?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
-        return if (why.isNotEmpty()) "This fork could not be made: $why" else "This fork could not be made."
+        return if (why.isNotEmpty()) tr("This fork could not be made: {why}", "why" to why) else tr("This fork could not be made.")
     }
 
     /**
@@ -199,10 +203,10 @@ object ForkActions {
 data class SideChatReply(val requestId: String, val sourceId: String, val sessionId: String?, val error: String?)
 
 /** use-tether.ts :1074: an Ask that could not be sent. */
-const val SIDE_CHAT_LINK_DOWN = "Could not start the side chat: the secure link is down. Try again."
+val SIDE_CHAT_LINK_DOWN: String get() = tr("Could not start the side chat: the secure link is down. Try again.")
 
 /** use-tether.ts :1890: an open in flight when the link dropped (the side chat may still have been made; Try again reuses it). */
-const val SIDE_CHAT_LINK_DROPPED = "Could not start the side chat: the secure link dropped. Try again."
+val SIDE_CHAT_LINK_DROPPED: String get() = tr("Could not start the side chat: the secure link dropped. Try again.")
 
 /** W110 (use-tether.ts f9ac19b4 ForkRequest): this device's fork in flight, from [sessionId] through turn [turnId]. */
 data class ForkRequest(val sessionId: String, val turnId: String, val requestId: String)
@@ -214,5 +218,4 @@ data class ForkRefusal(val sessionId: String, val turnId: String, val text: Stri
 data class ForkState(val pending: ForkRequest? = null, val refusal: ForkRefusal? = null)
 
 /** use-tether.ts :1868: the refusal shown when the link drops before the fork answered (the fork may still have been made). */
-const val FORK_LINK_DROPPED_TEXT =
-    "Could not fork: the secure link dropped before the fork answered. Check the session list before you try again."
+val FORK_LINK_DROPPED_TEXT: String get() = tr("Could not fork: the secure link dropped before the fork answered. Check the session list before you try again.")

@@ -3,6 +3,8 @@ package com.tether.app.ui.chat
 import androidx.compose.runtime.Immutable
 import com.tether.app.protocol.helpers.MessageTime
 import com.tether.app.protocol.helpers.NewSinceDivider
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.TurnProjection
@@ -246,7 +248,7 @@ internal fun trimmedTurnCount(projection: SessionProjection): Int {
 internal fun loadEarlierRange(trimmedCount: Int): IntRange = 0 until trimmedCount
 
 /** "Load 3 earlier turns" / "Load 1 earlier turn" (chat-view.tsx:3512). */
-internal fun loadEarlierLabel(count: Int): String = "Load $count earlier ${if (count == 1) "turn" else "turns"}"
+internal fun loadEarlierLabel(count: Int): String = trn(count, "Load {n} earlier turn", "Load {n} earlier turns")
 
 /**
  * `messageClockTime(block.ts ?? turnStartedAt)` (chat-view.tsx:557, 679): the block's journal

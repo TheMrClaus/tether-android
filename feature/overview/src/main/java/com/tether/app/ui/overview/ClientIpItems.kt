@@ -44,6 +44,8 @@ import com.composables.icons.lucide.Users
 import com.tether.app.client.ClientIpCopy
 import com.tether.app.client.ClientIpModel
 import com.tether.app.client.NodeRegistryRules
+import com.tether.app.protocol.serverSentence
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.OverviewConsoleItem
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.KeyClasses
@@ -82,7 +84,7 @@ object ClientIpTags {
 /** How long a save may stay unanswered before the item says so (client-ip-items.tsx:27): the item leaving on the next overview update is the only acknowledgement. */
 internal const val CLIENT_IP_SAVE_TIMEOUT_MS = 6000L
 
-internal const val CLIENT_IP_SAVE_FAILED = "Couldn't save. Try again."
+internal val CLIENT_IP_SAVE_FAILED: String get() = tr("Couldn't save. Try again.")
 
 /**
  * Where focus goes when an answered console item leaves (client-ip-items.tsx:32-37): the banner's heading while
@@ -179,7 +181,7 @@ internal fun ClientIpAskItem(item: OverviewConsoleItem, onUpdate: (JsonObject) -
             TetherKey(
                 onClick = { track.dialogOpen = true; dialogOpen = true },
                 classes = KeyClasses.ButtonSecondary,
-                label = if (busy == Busy.Save) "Saving…" else "Answer",
+                label = if (busy == Busy.Save) tr("Saving…") else tr("Answer"),
                 enabled = busy == null,
                 modifier = Modifier.testTag(ClientIpTags.Answer),
                 trailing = arrow,
@@ -194,7 +196,7 @@ internal fun ClientIpAskItem(item: OverviewConsoleItem, onUpdate: (JsonObject) -
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (busy == Busy.Skip) "Skipping…" else "Skip", style = css(type.ui, 0.86f, 650), color = t.violet)
+                Text(if (busy == Busy.Skip) tr("Skipping…") else tr("Skip"), style = css(type.ui, 0.86f, 650), color = t.violet)
             }
         }
         val line = when {
@@ -263,7 +265,7 @@ internal fun ClientIpWarningItem(item: OverviewConsoleItem, now: Long, onOpenSet
             TetherKey(
                 onClick = onOpenSettings,
                 classes = KeyClasses.ButtonSecondary,
-                label = "See how to fix it",
+                label = tr("See how to fix it"),
                 modifier = Modifier.testTag(ClientIpTags.Fix),
                 trailing = { Arrow(t.ink) },
             )
@@ -285,17 +287,17 @@ private fun ConsoleMeta(warning: Boolean, since: Long?, now: Long) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(if (warning) TetherIcons.TriangleAlert else Lucide.Users, contentDescription = null, tint = t.attentionInk, modifier = Modifier.size(13.dp))
-            Text("Sign-in limits", style = css(type.ui, 0.8f, 650), color = t.attentionInk)
+            Text(tr("Sign-in limits"), style = css(type.ui, 0.8f, 650), color = t.attentionInk)
         }
         Text("·", style = css(type.ui, 0.8f, 400), color = t.faint, modifier = Modifier.clearAndSetSemantics { })
-        Text("This console", style = css(type.ui, 1.05f, 700, trackingEm = -0.015f, lineHeight = 1.3f), color = t.white)
+        Text(tr("This console"), style = css(type.ui, 1.05f, 700, trackingEm = -0.015f, lineHeight = 1.3f), color = t.white)
         if (age != null) {
             Text(
                 OverviewFormat.duration(age),
                 style = css(type.mono, 0.75f, 500),
                 color = t.muted,
                 textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f).semantics { contentDescription = ", shared for ${OverviewFormat.describeDuration(age)}" },
+                modifier = Modifier.weight(1f).semantics { contentDescription = tr(", shared for {describeDuration}", "describeDuration" to OverviewFormat.describeDuration(age)) },
             )
         }
     }
@@ -305,5 +307,5 @@ private fun ConsoleMeta(warning: Boolean, since: Long?, now: Long) {
 private fun ConsoleSummary(summary: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    Text(OverviewPresentation.prose(summary), style = css(type.ui, 0.98f, 680), color = t.white, modifier = Modifier.padding(top = 5.6.dp))
+    Text(OverviewPresentation.prose(serverSentence(summary)), style = css(type.ui, 0.98f, 680), color = t.white, modifier = Modifier.padding(top = 5.6.dp))
 }

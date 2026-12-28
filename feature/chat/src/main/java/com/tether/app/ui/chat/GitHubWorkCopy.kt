@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import com.tether.app.client.LabelText
 import com.tether.app.client.SecurityResult
+import com.tether.app.protocol.i18n.tr
 import java.util.regex.Pattern
 
 /**
@@ -10,65 +11,65 @@ import java.util.regex.Pattern
  */
 object GitHubWorkCopy {
     // github-work-dialog.tsx :171-193, the two composer buttons (aria-label, title).
-    const val ISSUES_BUTTON = "GitHub issues"
-    const val PULL_REQUESTS_BUTTON = "Pull requests"
+    val ISSUES_BUTTON: String get() = tr("GitHub issues")
+    val PULL_REQUESTS_BUTTON: String get() = tr("Pull requests")
     /** ta-y3dw: the compact visible labels of the draft's project row; the full names above stay the accessible names. */
-    const val ISSUES_BUTTON_SHORT = "GH issues"
+    val ISSUES_BUTTON_SHORT: String get() = tr("GH issues")
     const val PULL_REQUESTS_BUTTON_SHORT = "PR"
-    const val ISSUES_BUTTON_HINT = "Open issues for this workspace's GitHub repository"
-    const val PULL_REQUESTS_BUTTON_HINT = "Open pull requests for this workspace's GitHub repository"
+    val ISSUES_BUTTON_HINT: String get() = tr("Open issues for this workspace's GitHub repository")
+    val PULL_REQUESTS_BUTTON_HINT: String get() = tr("Open pull requests for this workspace's GitHub repository")
 
     // :195-245, the dialog.
     const val DIALOG_TITLE = "GitHub"
-    const val TABS_LABEL = "GitHub sections"
-    const val TAB_ISSUES = "Issues"
-    const val TAB_PULL_REQUESTS = "Pull requests"
-    const val PANEL_ISSUES = "Open GitHub issues"
-    const val PANEL_PULL_REQUESTS = "Open GitHub pull requests"
-    const val LOADING_ISSUES = "Loading open issues…"
-    const val LOADING_PULL_REQUESTS = "Loading open pull requests…"
-    const val TRY_AGAIN = "Try again"
-    const val SET_UP = "Set up GitHub connection"
-    const val NO_REPO = "No GitHub repo detected for this workspace."
-    fun noOpenIssues(repository: String) = "No open issues in $repository."
-    fun noOpenPullRequests(repository: String) = "No open pull requests in $repository."
-    const val NO_LABELS = "No labels"
-    const val UNKNOWN_BRANCH = "unknown branch"
-    const val WORK_ON_ISSUE = "Work on this issue"
-    const val REVIEW_PR = "Review this PR"
-    const val VIEW_ON_GITHUB = "View on GitHub"
-    const val COPY_PROMPT = "Copy prompt"
-    const val COPIED_PROMPT = "Copied prompt"
-    const val COPY_FAILED = "Copy failed — try again"
-    const val CLOSE = "Close"
-    fun issueRow(number: Long) = "Actions for issue #$number"
-    fun pullRequestRow(number: Long) = "Actions for pull request #$number"
-    fun issueActions(number: Long) = "Issue #$number actions"
-    fun pullRequestActions(number: Long) = "Pull request #$number actions"
+    val TABS_LABEL: String get() = tr("GitHub sections")
+    val TAB_ISSUES: String get() = tr("Issues")
+    val TAB_PULL_REQUESTS: String get() = tr("Pull requests")
+    val PANEL_ISSUES: String get() = tr("Open GitHub issues")
+    val PANEL_PULL_REQUESTS: String get() = tr("Open GitHub pull requests")
+    val LOADING_ISSUES: String get() = tr("Loading open issues…")
+    val LOADING_PULL_REQUESTS: String get() = tr("Loading open pull requests…")
+    val TRY_AGAIN: String get() = tr("Try again")
+    val SET_UP: String get() = tr("Set up GitHub connection")
+    val NO_REPO: String get() = tr("No GitHub repo detected for this workspace.")
+    fun noOpenIssues(repository: String) = tr("No open issues in {repository}.", "repository" to repository)
+    fun noOpenPullRequests(repository: String) = tr("No open pull requests in {repository}.", "repository" to repository)
+    val NO_LABELS: String get() = tr("No labels")
+    val UNKNOWN_BRANCH: String get() = tr("unknown branch")
+    val WORK_ON_ISSUE: String get() = tr("Work on this issue")
+    val REVIEW_PR: String get() = tr("Review this PR")
+    val VIEW_ON_GITHUB: String get() = tr("View on GitHub")
+    val COPY_PROMPT: String get() = tr("Copy prompt")
+    val COPIED_PROMPT: String get() = tr("Copied prompt")
+    val COPY_FAILED: String get() = tr("Copy failed — try again")
+    val CLOSE: String get() = tr("Close")
+    fun issueRow(number: Long) = tr("Actions for issue #{number}", "number" to number)
+    fun pullRequestRow(number: Long) = tr("Actions for pull request #{number}", "number" to number)
+    fun issueActions(number: Long) = tr("Issue #{number} actions", "number" to number)
+    fun pullRequestActions(number: Long) = tr("Pull request #{number} actions", "number" to number)
 
     /** :84-93, the fallbacks when the server says nothing. */
-    const val ISSUES_FAILED = "GitHub issues could not be loaded."
-    const val PULL_REQUESTS_FAILED = "GitHub pull requests could not be loaded."
+    val ISSUES_FAILED: String get() = tr("GitHub issues could not be loaded.")
+    val PULL_REQUESTS_FAILED: String get() = tr("GitHub pull requests could not be loaded.")
 
     // attach-sheet.tsx :189-330, the attach sheet's GitHub view.
-    const val ATTACH_ROW = "Add issue or PR"
-    const val ATTACH_TITLE = "Attach issue or PR"
-    const val ATTACH_BACK = "Back to attachment menu"
-    const val SEARCH_PLACEHOLDER = "Search issues and PRs…"
-    const val SEARCH_LABEL = "Search issues and pull requests"
-    const val LOADING_BOTH = "Loading open issues and pull requests…"
-    const val BOTH_FAILED = "GitHub issues and pull requests could not be loaded."
-    const val NO_WORKSPACE = "No workspace directory for this session."
-    const val NO_MATCHES = "No open issues or pull requests match your search."
-    const val NONE_OPEN = "No open issues or pull requests."
+    val ATTACH_ROW: String get() = tr("Add issue or PR")
+    val ATTACH_TITLE: String get() = tr("Attach issue or PR")
+    val ATTACH_BACK: String get() = tr("Back to attachment menu")
+    val SEARCH_PLACEHOLDER: String get() = tr("Search issues and PRs…")
+    val SEARCH_LABEL: String get() = tr("Search issues and pull requests")
+    val LOADING_BOTH: String get() = tr("Loading open issues and pull requests…")
+    val BOTH_FAILED: String get() = tr("GitHub issues and pull requests could not be loaded.")
+    val NO_WORKSPACE: String get() = tr("No workspace directory for this session.")
+    val NO_MATCHES: String get() = tr("No open issues or pull requests match your search.")
+    val NONE_OPEN: String get() = tr("No open issues or pull requests.")
 
     // Native: what the web has no words for (no credential, the phone's local-network block, a sign-in
     // gateway in front of Tether, another server signed in to).
-    const val SIGNED_OUT = "Signed out — sign in again to load GitHub issues and pull requests."
-    const val LOCAL_NETWORK = "Local network access is blocked"
-    const val NOT_SENT_OTHER = "Nothing was sent: the app is now signed in to another server."
-    const val NOT_SENT = "Nothing was sent."
-    fun blocked(code: Int) = "A sign-in page answered instead of Tether (HTTP $code). Exempt /api/github/ for paired devices."
+    val SIGNED_OUT: String get() = tr("Signed out — sign in again to load GitHub issues and pull requests.")
+    val LOCAL_NETWORK: String get() = tr("Local network access is blocked")
+    val NOT_SENT_OTHER: String get() = tr("Nothing was sent: the app is now signed in to another server.")
+    val NOT_SENT: String get() = tr("Nothing was sent.")
+    fun blocked(code: Int) = tr("A sign-in page answered instead of Tether (HTTP {code}). Exempt /api/github/ for paired devices.", "code" to code)
 
     /** github-work-dialog.tsx :251 `/gh authentication/i` (ASCII case folding only, as JavaScript's `i` without `u`). */
     private val GH_AUTH: Pattern = Pattern.compile("gh authentication", Pattern.CASE_INSENSITIVE)

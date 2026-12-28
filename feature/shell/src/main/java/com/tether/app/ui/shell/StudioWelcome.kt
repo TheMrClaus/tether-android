@@ -50,6 +50,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.LabelText
+import com.tether.app.protocol.i18n.perLanguage
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.ProviderLogo
@@ -119,8 +121,8 @@ fun StudioWelcome(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    WelcomeKey("Start a session", TetherIcons.Plus, KeyClasses.ButtonPrimary, connected, onNewSession, ShellTags.StartSessionKey)
-                    WelcomeKey("Open workspace", TetherIcons.FolderOpen, KeyClasses.ButtonSecondary, connected, onOpenWorkspace, StudioWelcomeTags.OpenWorkspace)
+                    WelcomeKey(tr("Start a session"), TetherIcons.Plus, KeyClasses.ButtonPrimary, connected, onNewSession, ShellTags.StartSessionKey)
+                    WelcomeKey(tr("Open workspace"), TetherIcons.FolderOpen, KeyClasses.ButtonSecondary, connected, onOpenWorkspace, StudioWelcomeTags.OpenWorkspace)
                 }
                 Spacer(Modifier.height(if (expanded) (vh * 0.07f).coerceIn(48f, 96f).dp else 40.dp))
                 Workflow(expanded)
@@ -157,7 +159,7 @@ private fun DemoLink(url: String?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Explore the interactive demo", color = t.violet, maxLines = 1, style = cssText(type.ui, 0.78f, 650))
+        Text(tr("Explore the interactive demo"), color = t.violet, maxLines = 1, style = cssText(type.ui, 0.78f, 650))
         Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.violet, modifier = Modifier.size(15.dp))
     }
 }
@@ -171,8 +173,11 @@ private fun WelcomeHeading(expanded: Boolean, vw: Float) {
     val px = if (expanded) (vw * 0.047f).coerceIn(44.8f, 78.4f) else (vw * 0.09f).coerceIn(40f, 59.2f)
     Text(
         buildAnnotatedString {
-            append("Room for your\n")
-            withStyle(SpanStyle(color = t.violet)) { append("next big idea.") }
+            // One sentence; the highlighted words stand where {highlight} is.
+            val headline = tr("Room for your\n{highlight}")
+            append(headline.substringBefore("{highlight}"))
+            withStyle(SpanStyle(color = t.violet)) { append(tr("next big idea.")) }
+            append(headline.substringAfter("{highlight}", ""))
         },
         color = t.white,
         style = cssText(type.ui, px / 16f, 650, trackingEm = -0.04f, lineHeight = 1.08f).copy(lineBreak = LineBreak.Heading),
@@ -187,7 +192,7 @@ private fun WelcomeCopy(expanded: Boolean) {
     val type = LocalTetherTypography.current
     val rem = if (expanded) 1f else 0.9f
     Text(
-        "Your projects, your agents, one place to make progress. Open a workspace and pick up where inspiration takes you.",
+        tr("Your projects, your agents, one place to make progress. Open a workspace and pick up where inspiration takes you."),
         color = t.muted,
         style = cssText(type.ui, rem, 400, lineHeight = 1.8f).copy(lineBreak = LineBreak.Paragraph),
         modifier = Modifier
@@ -250,11 +255,13 @@ private val WelcomeRadio = lucide1_7(
     circle(12f, 12f, 2f),
 )
 
-private val WorkflowItems = listOf(
-    WorkflowItem(WelcomeGitBranch, "Start with your project", "Work in an existing folder or give an idea its own worktree."),
-    WorkflowItem(WelcomeMessageSquare, "Choose your collaborator", "Bring your preferred coding agent, models, and tools."),
-    WorkflowItem(WelcomeRadio, "Stay in the conversation", "Follow progress and answer your agents from any screen."),
-)
+private val WorkflowItems by perLanguage {
+    listOf(
+        WorkflowItem(WelcomeGitBranch, tr("Start with your project"), tr("Work in an existing folder or give an idea its own worktree.")),
+        WorkflowItem(WelcomeMessageSquare, tr("Choose your collaborator"), tr("Bring your preferred coding agent, models, and tools.")),
+        WorkflowItem(WelcomeRadio, tr("Stay in the conversation"), tr("Follow progress and answer your agents from any screen.")),
+    )
+}
 
 /**
  * `.studio-workflow`: a `1px --line` rule above and below, `padding-block: 1.75rem`; three columns
@@ -336,7 +343,7 @@ private fun ProvidersFooter(providers: List<ProviderAvailability>) {
     FlowRow(
         Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Available agents" }
+            .semantics { contentDescription = tr("Available agents") }
             .testTag(StudioWelcomeTags.Providers),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -353,7 +360,7 @@ private fun ProvidersFooter(providers: List<ProviderAvailability>) {
                     .then(if (tile != null) Modifier.background(tile.background) else Modifier)
                     .clearAndSetSemantics {
                         contentDescription = label
-                        stateDescription = if (p.available) "Available" else "Not configured"
+                        stateDescription = if (p.available) tr("Available") else tr("Not configured")
                         testTag = StudioWelcomeTags.provider(index)
                     },
                 verticalAlignment = Alignment.CenterVertically,

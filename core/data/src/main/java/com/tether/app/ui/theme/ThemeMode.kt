@@ -1,5 +1,7 @@
 package com.tether.app.ui.theme
 
+import com.tether.app.protocol.i18n.tr
+
 /**
  * Appearance (tether `lib/theme-mode.mjs`, `hooks/use-preferences.ts` THEME_MODES). Studio is
  * Tether's one visual system; the operator only picks its lighting — light, dark, or follow the
@@ -7,11 +9,25 @@ package com.tether.app.ui.theme
  * generated from the token export's mode → skin map). The mode is the only persisted appearance
  * choice; retired theme preferences are decoded by [ThemeMigration].
  */
-enum class ThemeMode(val id: String, val label: String, val hint: String) {
-    Light("light", "Light", "Always use the light appearance."),
-    Dark("dark", "Dark", "Always use the dark appearance."),
-    System("system", "Follow system", "Match this device's light/dark setting."),
+enum class ThemeMode(val id: String) {
+    Light("light"),
+    Dark("dark"),
+    System("system"),
     ;
+
+    val label: String
+        get() = when (this) {
+            Light -> tr("Light")
+            Dark -> tr("Dark")
+            System -> tr("Follow system")
+        }
+
+    val hint: String
+        get() = when (this) {
+            Light -> tr("Always use the light appearance.")
+            Dark -> tr("Always use the dark appearance.")
+            System -> tr("Match this device's light/dark setting.")
+        }
 
     /** The web's resolveThemeSkin: `system` becomes the lighting the device asks for. */
     fun isDark(systemDark: Boolean): Boolean = when (this) {

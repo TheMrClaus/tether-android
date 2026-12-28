@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.TetherJson
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.DirectoryEntry
 import com.tether.app.protocol.model.DirectoryListing
 import com.tether.app.protocol.ServerMessage
@@ -166,19 +167,19 @@ interface SetupApi {
 
 /** The page's own words for what failed ([HttpSetupApi] and the wizard model use them). */
 object SetupCopy {
-    const val STATE_FAILED = "The setup service did not answer."
-    const val BROWSE_FAILED = "Could not read that folder."
-    const val COMPLETE_FAILED = "Setup could not be completed."
-    const val BLOCKED = "Local network access is blocked."
-    const val GITHUB_STATUS_FAILED = "Could not reach the GitHub status service."
-    const val GITHUB_LOGIN_FAILED = "Could not start the GitHub login."
-    const val GITHUB_TOKEN_FAILED = "Could not verify that token."
-    const val GITHUB_LOGIN_ERROR = "The login failed."
-    const val CLAUDE_LIST_FAILED = "Could not reach the Claude account service."
-    const val CLAUDE_ADD_FAILED = "Could not add that account."
-    const val CLAUDE_LOGIN_FAILED = "Could not start the Claude login."
-    const val CLAUDE_LOGIN_BUSY = "A login is already in progress for this account."
-    const val CLAUDE_CODE_FAILED = "That code was not accepted."
+    val STATE_FAILED: String get() = tr("The setup service did not answer.")
+    val BROWSE_FAILED: String get() = tr("Could not read that folder.")
+    val COMPLETE_FAILED: String get() = tr("Setup could not be completed.")
+    val BLOCKED: String get() = tr("Local network access is blocked.")
+    val GITHUB_STATUS_FAILED: String get() = tr("Could not reach the GitHub status service.")
+    val GITHUB_LOGIN_FAILED: String get() = tr("Could not start the GitHub login.")
+    val GITHUB_TOKEN_FAILED: String get() = tr("Could not verify that token.")
+    val GITHUB_LOGIN_ERROR: String get() = tr("The login failed.")
+    val CLAUDE_LIST_FAILED: String get() = tr("Could not reach the Claude account service.")
+    val CLAUDE_ADD_FAILED: String get() = tr("Could not add that account.")
+    val CLAUDE_LOGIN_FAILED: String get() = tr("Could not start the Claude login.")
+    val CLAUDE_LOGIN_BUSY: String get() = tr("A login is already in progress for this account.")
+    val CLAUDE_CODE_FAILED: String get() = tr("That code was not accepted.")
 }
 
 class HttpSetupApi(
@@ -218,7 +219,7 @@ class HttpSetupApi(
                 Sent.Got(Reply(response.code, obj))
             }
         } catch (e: IOException) {
-            if (blockedAfter(base, e)) Sent.Down(SetupCopy.BLOCKED) else Sent.Down(e.message ?: "The server could not be reached.")
+            if (blockedAfter(base, e)) Sent.Down(SetupCopy.BLOCKED) else Sent.Down(e.message ?: tr("The server could not be reached."))
         }
     }
 
@@ -265,7 +266,7 @@ class HttpSetupApi(
                     detected.entries.mapNotNull { (engine, value) -> EngineDetection.of(value)?.let { engine to it } }.toMap(),
                 )
             } else {
-                SetupCall.Failed(sent.reply.status, sent.reply.error() ?: "Detection did not answer.")
+                SetupCall.Failed(sent.reply.status, sent.reply.error() ?: tr("Detection did not answer."))
             }
         }
     }
@@ -294,7 +295,7 @@ class HttpSetupApi(
                 if (sent.reply.status in 200..299 && ok != null) {
                     SetupCall.Ok(BinaryCheck(ok, sent.reply.body?.string("message")))
                 } else {
-                    SetupCall.Failed(sent.reply.status, sent.reply.error() ?: "The check did not answer.")
+                    SetupCall.Failed(sent.reply.status, sent.reply.error() ?: tr("The check did not answer."))
                 }
             }
         }
@@ -366,7 +367,7 @@ class HttpSetupApi(
             val body = sent.reply.body
             SetupCall.Ok(
                 if (body == null) {
-                    SetupGitHubPoll(ok = false, status = "error", deviceCode = null, verificationUri = null, error = "no response")
+                    SetupGitHubPoll(ok = false, status = "error", deviceCode = null, verificationUri = null, error = tr("no response"))
                 } else {
                     SetupGitHubPoll(
                         ok = body.bool("ok") == true,
@@ -455,7 +456,7 @@ class HttpSetupApi(
             val body = sent.reply.body
             SetupCall.Ok(
                 if (body == null) {
-                    ClaudeLoginPoll(ok = false, status = "error", url = null, error = "no response")
+                    ClaudeLoginPoll(ok = false, status = "error", url = null, error = tr("no response"))
                 } else {
                     ClaudeLoginPoll(body.bool("ok") == true, body.string("status") ?: "error", body.string("url"), body.string("error"))
                 },

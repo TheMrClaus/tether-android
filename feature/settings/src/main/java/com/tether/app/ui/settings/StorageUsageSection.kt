@@ -1,5 +1,9 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.protocol.accountLabelText
+import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.portugueseDatePattern
+import com.tether.app.protocol.i18n.DateKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -33,6 +37,8 @@ import com.tether.app.client.SecurityResult
 import com.tether.app.client.StorageReport
 import com.tether.app.client.StorageRoot
 import com.tether.app.client.StorageText
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.icons.TetherIcons
@@ -44,21 +50,21 @@ import kotlinx.coroutines.launch
 
 /** Words of the report (components/storage-usage-section.tsx, settings-dialog.tsx:3054-3058). */
 object StorageCopy {
-    const val CAPTION = "Directories for state files and workspaces, and how much disk they and the harness account folders use. Read-only."
-    const val DISK_USE = "Disk use"
-    const val MEASURING_NOTE = "Measuring the state folder and the account folders…"
-    const val FAILED = "Could not measure the storage."
-    const val REFRESH = "Refresh"
-    const val MEASURING = "Measuring…"
-    const val OWN = "Tether’s own files"
-    const val HARNESS = "Harness folders"
-    const val NONE_FOUND = "None found."
-    const val RECLAIM = "Could be reclaimed (estimate)"
-    const val RECLAIM_NOTE = "Picture trash is already included in Tether’s own files above."
-    const val RETENTION = "Transcript retention"
-    const val RETENTION_OVERRIDE = " · a project’s own settings may override it"
-    const val RETENTION_UNKNOWN = "Unknown: Tether cannot read this harness’s retention."
-    const val STALE = "Stale"
+    val CAPTION: String get() = tr("Directories for state files and workspaces, and how much disk they and the harness account folders use. Read-only.")
+    val DISK_USE: String get() = tr("Disk use")
+    val MEASURING_NOTE: String get() = tr("Measuring the state folder and the account folders…")
+    val FAILED: String get() = tr("Could not measure the storage.")
+    val REFRESH: String get() = tr("Refresh")
+    val MEASURING: String get() = tr("Measuring…")
+    val OWN: String get() = tr("Tether’s own files")
+    val HARNESS: String get() = tr("Harness folders")
+    val NONE_FOUND: String get() = tr("None found.")
+    val RECLAIM: String get() = tr("Could be reclaimed (estimate)")
+    val RECLAIM_NOTE: String get() = tr("Picture trash is already included in Tether’s own files above.")
+    val RETENTION: String get() = tr("Transcript retention")
+    val RETENTION_OVERRIDE: String get() = tr(" · a project’s own settings may override it")
+    val RETENTION_UNKNOWN: String get() = tr("Unknown: Tether cannot read this harness’s retention.")
+    val STALE: String get() = tr("Stale")
 }
 
 object StorageTags {
@@ -66,7 +72,13 @@ object StorageTags {
     const val Refresh = "storage-refresh"
     const val DiskUse = "storage-disk-use"
     fun root(id: String) = "storage-root:$id"
-    fun group(title: String) = "storage-group:$title"
+    fun group(id: String) = "storage-group:$id"
+
+    // The groups' ids, independent of their titles.
+    val GroupOwn: String get() = tr("Tether’s own files")
+    val GroupHarness: String get() = tr("Harness folders")
+    val GroupReclaim: String get() = tr("Could be reclaimed (estimate)")
+    val GroupRetention: String get() = tr("Transcript retention")
 }
 
 /** The state of the report on screen: [load] runs on every entry to the page; a minute tick re-evaluates "stale". */
@@ -145,7 +157,7 @@ private fun StorageRowText(title: String?, smalls: List<AnnotatedString>, m: Mod
 
 /** `.storage-group` (11sp/700, tracking 0.06em, drawn uppercase; read in its own case), 22dp above and 4dp below. */
 @Composable
-private fun StorageGroup(title: String) {
+internal fun StorageGroup(id: String, title: String) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     Text(
@@ -155,40 +167,107 @@ private fun StorageGroup(title: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 22.dp, bottom = 4.dp)
-            .testTag(StorageTags.group(title))
+            .testTag(StorageTags.group(id))
             .clearAndSetSemantics { text = AnnotatedString(title); heading() },
     )
 }
 
 private fun plain(s: String) = AnnotatedString(s)
 
+/** A root row's figures line, with its notes. */
+internal fun rootLine(root: StorageRoot): String {
+    var line = tr(
+        "{used} used · {disk} on disk · {files}",
+        "used" to StorageText.bytes(root.apparentBytes), "disk" to StorageText.bytes(root.allocatedBytes), "files" to StorageText.files(root.fileCount),
+    )
+    if (root.incomplete) line = tr("Incomplete: {line}", "line" to line)
+    if (root.reclaimable != null) line = tr("{line} · purged automatically", "line" to line)
+    if (root.sharedWith.isNotEmpty()) line = tr("{line} · also used by {names}", "line" to line, "names" to root.sharedWith.joinToString(", "))
+    return line
+}
+
+internal fun ownedTotals(used: Long, disk: Long) =
+    tr("Tether’s own files: {used} used, {disk} on disk.", "used" to StorageText.bytes(used), "disk" to StorageText.bytes(disk))
+
+internal fun foreignTotals(used: Long, disk: Long) =
+    tr("Harness folders (read-only): {used} used, {disk} on disk.", "used" to StorageText.bytes(used), "disk" to StorageText.bytes(disk))
+
+internal fun unreadTemplate() = tr("Could not read: {folders}")
+
+internal fun staleTemplate() = tr("{stale}: measured {time}. Refresh to measure again.")
+
+internal fun measuredLine(time: String) = tr("Measured {time}.", "time" to time)
+
+internal fun pictureTrashLine(bytes: Long, files: Long) =
+    tr("{bytes} in {files} · purged automatically", "bytes" to StorageText.bytes(bytes), "files" to StorageText.files(files))
+
+internal fun moreUnread(more: Int) = trn(more, "; and {n} more", "; and {n} more")
+
+internal fun unreadFolders(incomplete: Int) = trn(
+    incomplete,
+    "One folder could not be fully read; those figures are incomplete.",
+    "{n} folders could not be fully read; those figures are incomplete.",
+)
+
+/**
+ * components/storage-usage-section.tsx `rootLabel`: the server names each folder in English and its id
+ * picks our words; an id the app does not know shows as sent.
+ */
+internal fun rootLabel(root: StorageRoot): String {
+    if (root.id.startsWith("account:")) {
+        val account = root.label.removePrefix("Claude account: ")
+        return tr("Claude account: {label}", "label" to accountLabelText(account))
+    }
+    return when (root.id) {
+        "pictures" -> tr("Pictures")
+        "pictures-trash" -> tr("Picture trash")
+        "journals" -> tr("Session journals")
+        "session-manifests" -> tr("Session records")
+        "host-code" -> tr("Frozen host code")
+        "host-records" -> tr("Host records")
+        "worktrees" -> tr("Isolated worktrees")
+        "headless-other" -> tr("Other session files")
+        "attachments" -> tr("Attachments")
+        "browsers" -> tr("Browser runtime")
+        "browser-profiles" -> tr("Browser profiles")
+        "releases" -> tr("Release notes")
+        "account-sync" -> tr("Shared plugins and skills")
+        "accounts-other" -> tr("Other account files")
+        "codex" -> tr("Codex home")
+        "opencode" -> tr("OpenCode home")
+        "reasonix" -> tr("Reasonix home")
+        "pi" -> tr("Pi home")
+        "state-other" -> tr("Other Tether state")
+        else -> root.label
+    }
+}
+
 @Composable
 private fun StorageRootRow(root: StorageRoot, narrow: Boolean) {
     val type = LocalTetherTypography.current
-    val first = buildString {
-        if (root.incomplete) append("Incomplete: ")
-        append("${StorageText.bytes(root.apparentBytes)} used · ${StorageText.bytes(root.allocatedBytes)} on disk · ${StorageText.files(root.fileCount)}")
-        if (root.reclaimable != null) append(" · purged automatically")
-        if (root.sharedWith.isNotEmpty()) append(" · also used by ${root.sharedWith.joinToString(", ")}")
-    }
+    val first = rootLine(root)
     val smalls = buildList {
         add(plain(first))
         add(buildAnnotatedString { withStyle(SpanStyle(fontFamily = type.mono)) { append(root.path) } })
         if (root.unreadableCount > 0) {
             add(
                 buildAnnotatedString {
-                    append("Could not read: ")
-                    root.unreadable.take(5).forEachIndexed { i, (path, code) ->
-                        if (i > 0) append("; ")
-                        withStyle(SpanStyle(fontFamily = type.mono)) { append(path) }
-                        append(": ${StorageText.errno(code)}")
-                    }
-                    if (root.unreadableCount > 5) append("; and ${root.unreadableCount - 5} more")
+                    appendSlots(
+                        unreadTemplate(),
+                        "folders" to {
+                            root.unreadable.take(5).forEachIndexed { i, (path, code) ->
+                                if (i > 0) append("; ")
+                                withStyle(SpanStyle(fontFamily = type.mono)) { append(path) }
+                                append(": ${StorageText.errno(code)}")
+                            }
+                            if (root.unreadableCount > 5) append(moreUnread(root.unreadableCount - 5))
+                        },
+                    )
                 },
             )
         }
     }
-    SettingsRow(kind = RowKind.Server, narrow = narrow, modifier = Modifier.testTag(StorageTags.root(root.id)), text = { m -> StorageRowText(root.label, smalls, m) })
+    SettingsRow(kind = RowKind.Server, narrow = narrow, modifier = Modifier.testTag(StorageTags.root(root.id)), text = { m -> StorageRowText(rootLabel(root), smalls, m) })
 }
 
 /** components/storage-usage-section.tsx:45-142 `StorageUsageRows`: pure, so a golden or a test hands it a report. */
@@ -222,23 +301,25 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
         val foreign = report.roots.filter { !it.owned && it.present }
         val t = LocalTetherTokens.current
         val smalls = buildList {
-            add(plain("Tether’s own files: ${StorageText.bytes(report.owned.apparentBytes)} used, ${StorageText.bytes(report.owned.allocatedBytes)} on disk."))
-            add(plain("Harness folders (read-only): ${StorageText.bytes(report.foreign.apparentBytes)} used, ${StorageText.bytes(report.foreign.allocatedBytes)} on disk."))
+            add(plain(ownedTotals(report.owned.apparentBytes, report.owned.allocatedBytes)))
+            add(plain(foreignTotals(report.foreign.apparentBytes, report.foreign.allocatedBytes)))
             add(
                 buildAnnotatedString {
                     if (stale) {
-                        withStyle(SpanStyle(fontWeight = FontWeight(650), color = t.warning)) { append(StorageCopy.STALE) }
-                        append(": measured ")
+                        appendSlots(
+                            staleTemplate(),
+                            "stale" to { withStyle(SpanStyle(fontWeight = FontWeight(650), color = t.warning)) { append(StorageCopy.STALE) } },
+                            "time" to { append(measuredAt(report.computedAt)) },
+                        )
                     } else {
-                        append("Measured ")
+                        append(measuredLine(measuredAt(report.computedAt)))
                     }
-                    append(measuredAt(report.computedAt))
-                    append(if (stale) ". Refresh to measure again." else ".")
-                    append(" A file reachable twice is counted once.")
+                    append(" ")
+                    append(tr("A file reachable twice is counted once."))
                     if (error.isNotEmpty()) append(" $error")
                 },
             )
-            if (incomplete > 0) add(plain("${if (incomplete == 1) "One folder" else "$incomplete folders"} could not be fully read; those figures are incomplete."))
+            if (incomplete > 0) add(plain(unreadFolders(incomplete)))
         }
         SettingsRow(
             kind = RowKind.Server,
@@ -247,31 +328,31 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
             text = { m -> StorageRowText(StorageCopy.DISK_USE, smalls, m) },
             control = refresh,
         )
-        StorageGroup(StorageCopy.OWN)
+        StorageGroup(StorageTags.GroupOwn, StorageCopy.OWN)
         owned.forEach { StorageRootRow(it, narrow) }
-        StorageGroup(StorageCopy.HARNESS)
+        StorageGroup(StorageTags.GroupHarness, StorageCopy.HARNESS)
         if (foreign.isNotEmpty()) {
             foreign.forEach { StorageRootRow(it, narrow) }
         } else {
             SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(null, listOf(plain(StorageCopy.NONE_FOUND)), m) })
         }
-        StorageGroup(StorageCopy.RECLAIM)
+        StorageGroup(StorageTags.GroupReclaim, StorageCopy.RECLAIM)
         val type = LocalTetherTypography.current
         Text(StorageCopy.RECLAIM_NOTE, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.5f), modifier = Modifier.padding(bottom = 4.dp))
         SettingsRow(
             kind = RowKind.Server,
             narrow = narrow,
             text = { m ->
-                StorageRowText("Picture trash", listOf(plain("${StorageText.bytes(report.pictureTrashBytes)} in ${StorageText.files(report.pictureTrashFiles)} · purged automatically")), m)
+                StorageRowText(tr("Picture trash"), listOf(plain(pictureTrashLine(report.pictureTrashBytes, report.pictureTrashFiles))), m)
             },
         )
         val hostText = when {
-            report.hostCodeUnavailable != null -> "Not estimated: ${StorageText.unavailable(report.hostCodeUnavailable!!)}"
-            report.hostCodeDirs == 0L && report.hostCodeBytes == 0L -> "Nothing to remove"
-            else -> "${StorageText.bytes(report.hostCodeBytes)} in ${StorageText.folders(report.hostCodeDirs)} · removed at the next start"
+            report.hostCodeUnavailable != null -> tr("Not estimated: {unavailable}", "unavailable" to StorageText.unavailable(report.hostCodeUnavailable!!))
+            report.hostCodeDirs == 0L && report.hostCodeBytes == 0L -> tr("Nothing to remove")
+            else -> tr("{bytes} in {folders} · removed at the next start", "bytes" to StorageText.bytes(report.hostCodeBytes), "folders" to StorageText.folders(report.hostCodeDirs))
         }
-        SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText("Old frozen host code", listOf(plain(hostText)), m) })
-        StorageGroup(StorageCopy.RETENTION)
+        SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(tr("Old frozen host code"), listOf(plain(hostText)), m) })
+        StorageGroup(StorageTags.GroupRetention, StorageCopy.RETENTION)
         report.retention.forEach { row ->
             SettingsRow(kind = RowKind.Server, narrow = narrow, text = { m -> StorageRowText(row.label, listOf(plain(StorageText.retention(row) + StorageCopy.RETENTION_OVERRIDE)), m) })
         }
@@ -287,6 +368,6 @@ internal fun StorageUsageRows(report: StorageReport?, error: String, loading: Bo
 
 /** `new Date(ms).toLocaleString()` analogue: the device locale's ICU skeleton `yMdjms` (en-US reads "12/18/2026, 10:00:20 AM"). */
 internal fun measuredAt(ms: Long, locale: java.util.Locale = java.util.Locale.getDefault(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
-    val pattern = runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, "yMdjms") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "M/d/yyyy, h:mm:ss a"
-    return java.text.SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(java.util.Date(ms))
+    val pattern = portugueseDatePattern(DateKind.NumericDateTimeSeconds) ?: runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, "yMdjms") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "M/d/yyyy, h:mm:ss a"
+    return java.text.SimpleDateFormat(pattern, I18n.locale(locale)).apply { timeZone = zone }.format(java.util.Date(ms))
 }

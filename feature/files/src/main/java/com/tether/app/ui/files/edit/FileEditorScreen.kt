@@ -1,5 +1,6 @@
 package com.tether.app.ui.files.edit
 
+import com.tether.app.ui.files.FilesPhrases
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,6 +107,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.files.FileFormat
 import com.tether.app.ui.files.IconKey
 import com.tether.app.ui.files.StateBlock
@@ -182,29 +184,29 @@ internal fun languageOf(name: String): String {
         "go" -> "Go"
         "java" -> "Java"
         "sql" -> "SQL"
-        "log" -> "Log"
-        else -> "Text"
+        "log" -> tr("Log")
+        else -> tr("Text")
     }
 }
 
 /** The meta line (web file-edit-panel.tsx:343-357): "TypeScript · 4 lines · UTF-8 · LF · Line 1, column 1". */
 internal fun metaLine(state: FileEditorState): String {
-    val doc = state.document ?: return "${languageOf(state.name)} · Opening…"
+    val doc = state.document ?: return tr("{language} · Opening…", "language" to languageOf(state.name))
     val parts = ArrayList<String>()
     parts += languageOf(state.name)
     val empty = doc.length == 0
     val lines = if (empty) 0 else doc.lineCount - if (doc.endsWithNewline()) 1 else 0
-    parts += if (empty) "empty" else "${grouped(lines)} ${if (lines == 1) "line" else "lines"}"
-    parts += if (state.read?.bom == true) "UTF-8 with BOM" else "UTF-8"
+    parts += if (empty) tr("empty") else FilesPhrases.lines(lines, grouped(lines))
+    parts += if (state.read?.bom == true) tr("UTF-8 with BOM") else "UTF-8"
     parts += when (doc.eol) {
         "crlf" -> "CRLF"
-        "mixed" -> "Mixed line endings"
+        "mixed" -> tr("Mixed line endings")
         else -> "LF"
     }
-    if (!empty && !doc.endsWithNewline()) parts += "no final newline"
-    if ((state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) parts += "highlighting off over 1 MB"
-    if (state.read?.isLink == true) parts += "link"
-    parts += "Line ${grouped(doc.lineOf(doc.focus) + 1)}, column ${grouped(doc.columnOf(doc.focus))}"
+    if (!empty && !doc.endsWithNewline()) parts += tr("no final newline")
+    if ((state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) parts += tr("highlighting off over 1 MB")
+    if (state.read?.isLink == true) parts += tr("link")
+    parts += tr("Line {line}, column {column}", "line" to grouped(doc.lineOf(doc.focus) + 1), "column" to grouped(doc.columnOf(doc.focus)))
     return parts.joinToString(" · ")
 }
 
@@ -213,10 +215,10 @@ internal fun metaLine(state: FileEditorState): String {
  * "Created x · nothing to save yet", else "No changes". [changed] is the debounced line count (null until it is known).
  */
 internal fun statusLine(state: FileEditorState, changed: Int?): String = when {
-    state.saving -> "Saving…"
-    state.dirty -> if (changed == null || (state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) "Unsaved changes" else "${grouped(changed)} ${if (changed == 1) "line" else "lines"} changed"
-    state.isNew -> "Created ${state.name} · nothing to save yet"
-    else -> "No changes"
+    state.saving -> tr("Saving…")
+    state.dirty -> if (changed == null || (state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) tr("Unsaved changes") else FilesPhrases.linesChanged(changed, grouped(changed))
+    state.isNew -> tr("Created {name} · nothing to save yet", "name" to state.name)
+    else -> tr("No changes")
 }
 
 /**
@@ -246,7 +248,7 @@ fun FileEditorScreen(
             snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
         } else {
             // Undo stays for 10 s, as on the web (components/file-edit-panel.tsx setNoticeTimed(.., 10000)).
-            val result = withTimeoutOrNull(10_000) { snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Indefinite) }
+            val result = withTimeoutOrNull(10_000) { snackbar.showSnackbar(message, actionLabel = tr("Undo"), duration = SnackbarDuration.Indefinite) }
             if (result == SnackbarResult.ActionPerformed) undo()
             else if (result == null) snackbar.currentSnackbarData?.dismiss()
         }
@@ -281,7 +283,7 @@ fun FileEditorScreen(
                     alert = true,
                     fill = true,
                     modifier = Modifier.weight(1f).testTag(FileEditorTags.Failed),
-                    action = { WideButton("Try again", primary = false, onClick = state::retry, modifier = Modifier.testTag(FileEditorTags.TryAgain)) },
+                    action = { WideButton(tr("Try again"), primary = false, onClick = state::retry, modifier = Modifier.testTag(FileEditorTags.TryAgain)) },
                 )
                 EditorPhase.Ready -> if (doc != null) {
                     EditorBody(state, doc, Modifier.weight(1f), onFocus = { focused = it }, scrollThumbPreview = scrollThumbPreview)
@@ -323,7 +325,7 @@ fun FileEditorScreen(
     }
 }
 
-private const val FileEditCopyTitle = "Tether could not open this file for editing."
+private val FileEditCopyTitle: String get() = tr("Tether could not open this file for editing.")
 
 @Composable
 private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
@@ -343,9 +345,9 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
-                if (state.dirty) EditedLabel("Edited") else if (state.isNew) EditedLabel("New file", quiet = true)
+                if (state.dirty) EditedLabel(tr("Edited")) else if (state.isNew) EditedLabel(tr("New file"), quiet = true)
             }
-            IconKey(TetherIcons.X, "Close file editor", t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
+            IconKey(TetherIcons.X, tr("Close file editor"), t.white, { state.back(onClose) }, modifier = Modifier.requiredSize(48.dp).testTag(FileEditorTags.Back), iconSize = 22.dp)
         }
         // The meta line has the full width under the name (file-edit-panel.tsx:372), so the caret position is never cut.
         Text(
@@ -397,14 +399,14 @@ private fun OpeningBody(state: FileEditorState, delayMs: Long, modifier: Modifie
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "Opening ${state.name} for editing…",
+                    tr("Opening {name} for editing…", "name" to state.name),
                     color = t.white,
                     textAlign = TextAlign.Center,
                     style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 18.sp, fontWeight = FontWeight(650)),
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
                 Text(
-                    "Preparing the editor…",
+                    tr("Preparing the editor…"),
                     color = t.faint,
                     style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 14.sp),
                 )
@@ -586,8 +588,8 @@ private fun BlockRow(
                 .onFocusChanged { onFocus(it.isFocused) }
                 .testTag(FileEditorTags.block(i))
                 .semantics {
-                    contentDescription = "Edit ${state.name}"
-                    stateDescription = "lines ${first + 1} to ${last + 1}"
+                    contentDescription = tr("Edit {name}", "name" to state.name)
+                    stateDescription = tr("lines {first} to {last}", "first" to first + 1, "last" to last + 1)
                 }
                 .drawBehind {
                     val l = layout ?: return@drawBehind
@@ -607,7 +609,7 @@ private fun BlockRow(
             decorationBox = { inner ->
                 Box {
                     if (state.isNew && doc.length == 0) {
-                        Text("Start typing. Enter adds a new line.", color = t.faint, style = style.copy(fontFamily = LocalTetherTypography.current.ui))
+                        Text(tr("Start typing. Enter adds a new line."), color = t.faint, style = style.copy(fontFamily = LocalTetherTypography.current.ui))
                     }
                     inner()
                 }
@@ -719,11 +721,11 @@ private fun KeysRow(state: FileEditorState) {
     Column(Modifier.fillMaxWidth().background(t.css.bgPanel).testTag(FileEditorTags.Keys)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            EditKey("Tab", true, Modifier.weight(1f), state::indent)
-            EditKey("Outdent", true, Modifier.weight(1f), state::outdent)
-            EditKey("Undo", true, Modifier.weight(1f), state::undo)
-            EditKey("Redo", true, Modifier.weight(1f), state::redo)
-            EditKey("Find", true, Modifier.weight(1f).testTag(FileEditorMoreTags.KeyFind), state.find::open)
+            EditKey(tr("Tab"), true, Modifier.weight(1f), state::indent)
+            EditKey(tr("Outdent"), true, Modifier.weight(1f), state::outdent)
+            EditKey(tr("Undo"), true, Modifier.weight(1f), state::undo)
+            EditKey(tr("Redo"), true, Modifier.weight(1f), state::redo)
+            EditKey(tr("Find"), true, Modifier.weight(1f).testTag(FileEditorMoreTags.KeyFind), state.find::open)
         }
     }
 }
@@ -774,12 +776,12 @@ private fun BottomBar(state: FileEditorState, onClose: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (dirty) {
-                WideButton("Discard changes", primary = false, onClick = state::discard, modifier = Modifier.weight(1f).testTag(FileEditorTags.Discard), enabled = !state.saving)
+                WideButton(tr("Discard changes"), primary = false, onClick = state::discard, modifier = Modifier.weight(1f).testTag(FileEditorTags.Discard), enabled = !state.saving)
             } else {
-                WideButton("Stop editing", primary = false, onClick = onClose, modifier = Modifier.weight(1f).testTag(FileEditorTags.StopEditing))
+                WideButton(tr("Stop editing"), primary = false, onClick = onClose, modifier = Modifier.weight(1f).testTag(FileEditorTags.StopEditing))
             }
             WideButton(
-                if (state.saving) "Saving…" else "Save",
+                if (state.saving) tr("Saving…") else tr("Save"),
                 primary = true,
                 onClick = state::saveOrChoose,
                 modifier = Modifier.weight(1f).testTag(FileEditorTags.Save),

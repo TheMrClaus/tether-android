@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.animateScrollBy
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.i18n.trn
 import com.tether.app.ui.icons.ProviderTile
 import kotlinx.coroutines.flow.first
 import com.tether.app.protocol.helpers.Elapsed
@@ -190,7 +192,7 @@ fun SubagentTabs(
     LazyRow(
         state = listState,
         modifier = modifier
-            .semantics { contentDescription = "Session and sub-agent runs" }
+            .semantics { contentDescription = tr("Session and sub-agent runs") }
             .testTag("subrun-tabs"),
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
@@ -201,11 +203,11 @@ fun SubagentTabs(
                 selected = selected,
                 isError = false,
                 nested = false,
-                description = if (runningCount > 0 && !selected) "Session · $runningCount sub-agent${if (runningCount == 1) "" else "s"} running" else "Session",
+                description = if (runningCount > 0 && !selected) sessionRunningLabel(runningCount) else tr("Session"),
                 onClick = { onSelect(null) },
                 tag = "subrun-tab-session",
             ) { ink, meta ->
-                TabLabel("Session", ink)
+                TabLabel(tr("Session"), ink)
                 if (runningCount > 0 && !selected) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.2.dp)) {
                         SpinningIcon(TetherIcons.Loader, tint = meta, size = 11.dp)
@@ -221,7 +223,7 @@ fun SubagentTabs(
                 selected = selected,
                 isError = isError,
                 nested = run.depth > 1,
-                description = (if (run.depth > 1) "Nested run: " else "") + runTabTitle(run, runsById),
+                description = (if (run.depth > 1) tr("Nested run: ") else "") + runTabTitle(run, runsById),
                 onClick = { onSelect(run.runId) },
                 tag = "subrun-tab-${run.runId}",
             ) { ink, meta ->
@@ -290,7 +292,7 @@ private fun RunTab(
                 role = Role.Tab
                 this.selected = selected
                 contentDescription = description
-                if (isError) stateDescription = "error"
+                if (isError) stateDescription = tr("error")
                 testTag = tag
             }
             .padding(start = if (nested || phone) t.css.spaceSm else t.css.spaceMd, end = if (phone) t.css.spaceSm else t.css.spaceMd),
@@ -343,14 +345,14 @@ fun SubagentRunStats(run: SubagentRun) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.8.dp), verticalArrangement = Arrangement.spacedBy(4.8.dp)) {
         run.childProvider?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it) }
         run.delegateMode?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it) }
-        served?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = "Served by $it") }
-        if (showRequested) SubrunChip("asked $requested")
-        run.requestedEffort?.takeIf { it.isNotEmpty() }?.let { SubrunChip("$it effort") }
+        served?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Served by {value}", "value" to it)) }
+        if (showRequested) SubrunChip(tr("asked {requested}", "requested" to requested))
+        run.requestedEffort?.takeIf { it.isNotEmpty() }?.let { SubrunChip(tr("{value} effort", "value" to it)) }
         val tokens = run.totalTokens
         if (tokens != null) {
             SubrunChip("${Format.compactNumber(tokens)} tok")
         } else {
-            SubrunChip("usage not captured", muted = true, description = "usage not captured. ${usageGapReason(run)}")
+            SubrunChip(tr("usage not captured"), muted = true, description = tr("usage not captured. {usageGapReason}", "usageGapReason" to usageGapReason(run)))
         }
     }
 }
@@ -388,8 +390,8 @@ fun SubagentRoster(
                     .fillMaxWidth()
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "Subagents, ${summary.total}" + if (summaryText.isNotEmpty()) ", $summaryText" else ""
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        contentDescription = tr("Subagents, {total}", "total" to summary.total) + if (summaryText.isNotEmpty()) ", $summaryText" else ""
+                        stateDescription = if (expanded) tr("Expanded") else tr("Collapsed")
                     }
                     .then(if (expanded) Modifier.bottomRule(line) else Modifier)
                     .heightIn(min = 44.dp)
@@ -399,7 +401,7 @@ fun SubagentRoster(
                 horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
             ) {
                 Icon(TetherIcons.Bot, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
-                Text("Subagents", style = TextStyle(fontFamily = type.ui, fontSize = rem(0.78f), fontWeight = FontWeight(600)), color = t.ink)
+                Text(tr("Subagents"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.78f), fontWeight = FontWeight(600)), color = t.ink)
                 Text(
                     "${summary.total}",
                     style = TextStyle(fontFamily = type.mono, fontSize = rem(0.68f)),
@@ -412,7 +414,7 @@ fun SubagentRoster(
             if (expanded) {
                 if (summary.partial && summary.measured > 0) {
                     Text(
-                        "Totals cover ${summary.measured} of ${summary.total} runs — the rest have no captured usage.",
+                        tr("Totals cover {measured} of {total} runs — the rest have no captured usage.", "measured" to summary.measured, "total" to summary.total),
                         style = TextStyle(fontFamily = type.ui, fontSize = rem(0.72f)),
                         color = t.muted,
                         modifier = Modifier.fillMaxWidth().bottomRule(line).padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
@@ -442,7 +444,7 @@ private fun RosterRow(run: SubagentRun, active: Boolean, first: Boolean, onSelec
             }
             .clickable(role = Role.Button) { onSelect(run.runId) }
             .semantics(mergeDescendants = true) {
-                contentDescription = (if (run.depth > 1) "Nested run: " else "") +
+                contentDescription = (if (run.depth > 1) tr("Nested run: ") else "") +
                     listOfNotNull(run.title, run.agentType, harnessLabel(run), runStatusText(run)).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (active) selected = true
             }
@@ -732,7 +734,7 @@ internal fun runHeadStatus(run: SubagentRun): String {
     val elapsed = Elapsed.elapsedLabel(run.elapsedSeconds?.let(::JsNum))
     return runStatusText(run) +
         (if (run.status == RUN_RUNNING && elapsed.isNotEmpty()) " · $elapsed" else "") +
-        (run.spawned?.exitCode?.let { " · exit $it" } ?: "")
+        (run.spawned?.exitCode?.let { tr(" · exit {value}", "value" to it) } ?: "")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -767,7 +769,7 @@ private fun RunHead(run: SubagentRun) {
                 status,
                 border = border,
                 ink = ink,
-                description = status + if (run.unconfirmed) ". Launched in background — no completion recorded" else "",
+                description = status + if (run.unconfirmed) tr(". Launched in background — no completion recorded") else "",
                 leading = { RunStatusIcon(run.status, 12.dp, ink) },
             )
             if (run.source != RunSource.THREAD && run.spawned == null) SubrunChip(stepsLabel(run.steps))
@@ -788,13 +790,13 @@ private fun RunPrompt(runId: String, prompt: String) {
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button) { open = !open }
-                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
                 .then(if (open) Modifier.bottomRule(t.line) else Modifier)
                 .heightIn(min = 44.dp)
                 .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Task given to this sub-agent", style = TextStyle(fontFamily = type.ui, fontSize = rem(0.76f)), color = t.muted)
+            Text(tr("Task given to this sub-agent"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.76f)), color = t.muted)
         }
         if (open) {
             val blocks = remember(prompt) { parseMarkdown(prompt) }
@@ -816,16 +818,15 @@ private fun ThreadNote(run: SubagentRun) {
     ) {
         Text(
             proseText(
-                "${run.provider?.takeIf { it.isNotEmpty() } ?: "The harness"} ran this sub-agent in its own thread. Only its lifecycle " +
-                    "is reported to this session — its steps and token usage stay on that thread.",
+                ownThreadNote(run.provider),
             ),
             style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)),
             color = t.muted,
         )
         val meta = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f))
-        run.agentPath?.takeIf { it.isNotEmpty() }?.let { Text(codeText("Agent path · $it"), style = meta, color = t.faint) }
-        run.agentThreadId?.takeIf { it.isNotEmpty() }?.let { Text(codeText("Thread · $it"), style = meta, color = t.faint) }
-        if (run.lifecycle.isNotEmpty()) Text(codeText("Lifecycle · ${run.lifecycle.joinToString(" → ")}"), style = meta, color = t.faint)
+        run.agentPath?.takeIf { it.isNotEmpty() }?.let { Text(codeText(tr("Agent path · {value}", "value" to it)), style = meta, color = t.faint) }
+        run.agentThreadId?.takeIf { it.isNotEmpty() }?.let { Text(codeText(tr("Thread · {value}", "value" to it)), style = meta, color = t.faint) }
+        if (run.lifecycle.isNotEmpty()) Text(codeText(tr("Lifecycle · {lifecycle}", "lifecycle" to run.lifecycle.joinToString(" → "))), style = meta, color = t.faint)
     }
 }
 
@@ -836,11 +837,11 @@ private fun TaskRecord(run: SubagentRun) {
     val type = LocalTetherTypography.current
     Column(
         Modifier.fillMaxWidth().dashedBorder(t.line, t.radiusMd).padding(horizontal = t.css.spaceLg, vertical = t.css.spaceMd)
-            .semantics { contentDescription = "Background task record" }.testTag("subrun-task-record"),
+            .semantics { contentDescription = tr("Background task record") }.testTag("subrun-task-record"),
         verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
     ) {
-        run.taskSummary?.let { Text(proseText("Task summary · $it"), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }
-        run.taskOutputFile?.let { Text(codeText("Output file · $it"), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint) }
+        run.taskSummary?.let { Text(proseText(tr("Task summary · {value}", "value" to it)), style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)), color = t.muted) }
+        run.taskOutputFile?.let { Text(codeText(tr("Output file · {value}", "value" to it)), style = TextStyle(fontFamily = type.mono, fontSize = rem(0.72f)), color = t.faint) }
     }
 }
 
@@ -856,7 +857,7 @@ private fun RunEmpty(running: Boolean) {
     ) {
         if (running) SpinningIcon(TetherIcons.Loader, tint = t.muted, size = 14.dp) else Icon(TetherIcons.CircleStop, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
         Text(
-            if (running) "Waiting for this sub-agent’s first step…" else "No step-by-step activity was recorded for this run.",
+            if (running) tr("Waiting for this sub-agent’s first step…") else tr("No step-by-step activity was recorded for this run."),
             style = TextStyle(fontFamily = type.ui, fontSize = rem(0.82f)),
             color = t.muted,
         )
@@ -918,7 +919,7 @@ private fun RunResult(run: SubagentRun) {
     val media = remember(run.output) { extractToolMedia(run.output) }
     val text = remember(run.output) { runResultText(run) }
     ResultSection(
-        heading = if (isError) "Error returned to the parent" else "Result returned to the parent",
+        heading = if (isError) tr("Error returned to the parent") else tr("Result returned to the parent"),
         // subagent-runs.tsx:582-587: a stopped run's result carries the stop glyph; only an error says "Error returned".
         status = when (run.status) { RUN_ERROR -> RUN_ERROR; RUN_STOPPED -> RUN_STOPPED; else -> RUN_DONE },
     ) {
@@ -963,9 +964,9 @@ private fun SpawnedRunOutput(run: SubagentRun) {
     val discovered = spawned.origin == "discovered"
     ResultSection(
         heading = when {
-            discovered -> "Linked native run"
-            run.status == RUN_RUNNING -> "Live output"
-            else -> "Output"
+            discovered -> tr("Linked native run")
+            run.status == RUN_RUNNING -> tr("Live output")
+            else -> tr("Output")
         },
         status = run.status,
     ) {
@@ -976,19 +977,19 @@ private fun SpawnedRunOutput(run: SubagentRun) {
                     horizontalArrangement = Arrangement.spacedBy(4.8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.8.dp),
                 ) {
-                    spawned.nativeId?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = "Native session id $it") }
-                    spawned.logFile?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = "Full output log $it") }
+                    spawned.nativeId?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Native session id {value}", "value" to it)) }
+                    spawned.logFile?.takeIf { it.isNotEmpty() }?.let { SubrunChip(it, description = tr("Full output log {value}", "value" to it)) }
                 }
             }
-            SpawnedRunMedia(spawned.media, "input", "Images handed to this agent", Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
-            SpawnedRunMedia(spawned.media, "viewed", "Images this agent looked at", Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
+            SpawnedRunMedia(spawned.media, "input", tr("Images handed to this agent"), Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
+            SpawnedRunMedia(spawned.media, "viewed", tr("Images this agent looked at"), Modifier.padding(horizontal = t.css.spaceMd, vertical = t.css.spaceXs))
             when {
-                discovered -> SpawnedNote("Launched outside Tether with this session's marker. Its status follows the child's own completion record.", running = null)
+                discovered -> SpawnedNote(tr("Launched outside Tether with this session's marker. Its status follows the child's own completion record."), running = null)
                 spawned.output.isNotEmpty() -> {
-                    val text = if (spawned.outputTruncated) "${spawned.output}\n… (truncated — the full output is in the log file)" else spawned.output
+                    val text = if (spawned.outputTruncated) tr("{output}\n… (truncated — the full output is in the log file)", "output" to spawned.output) else spawned.output
                     ToolIoPre(text, output = true, terminal = true) // ta-blf r2: a spawned CLI's output
                 }
-                else -> SpawnedNote(if (run.status == RUN_RUNNING) "Waiting for this agent's first output…" else "This agent printed no output.", running = run.status == RUN_RUNNING)
+                else -> SpawnedNote(if (run.status == RUN_RUNNING) tr("Waiting for this agent's first output…") else tr("This agent printed no output."), running = run.status == RUN_RUNNING)
             }
         }
     }
@@ -1064,13 +1065,20 @@ private fun BrowserChip(open: Boolean, onToggle: () -> Unit) {
             .clip(shape)
             .border(1.dp, if (open) t.violet else t.line, shape)
             .toggleable(value = open, role = Role.Button, onValueChange = { onToggle() })
-            .semantics { contentDescription = "Open the in-console browser" }
+            .semantics { contentDescription = tr("Open the in-console browser") }
             .padding(horizontal = t.css.spaceMd)
             .testTag(BrowserPaneTags.Toggle),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.4.dp),
     ) {
         Icon(TetherIcons.AppWindow, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
-        Text("Browser", color = ink, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), modifier = Modifier.clearAndSetSemantics { })
+        Text(tr("Browser"), color = ink, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = type.ui, fontSize = rem(0.8f)), modifier = Modifier.clearAndSetSemantics { })
     }
 }
+
+internal fun sessionRunningLabel(count: Int): String = trn(count, "Session · {n} sub-agent running", "Session · {n} sub-agents running")
+
+internal fun ownThreadNote(provider: String?): String =
+    provider?.takeIf { it.isNotEmpty() }?.let {
+        tr("{provider} ran this sub-agent in its own thread. Only its lifecycle is reported to this session — its steps and token usage stay on that thread.", "provider" to it)
+    } ?: tr("The harness ran this sub-agent in its own thread. Only its lifecycle is reported to this session — its steps and token usage stay on that thread.")

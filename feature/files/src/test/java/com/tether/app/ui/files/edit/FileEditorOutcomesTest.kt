@@ -175,6 +175,9 @@ class FileEditorOutcomesTest {
 
     @Test fun theNetworkSentenceIsNotGivenASecondEditsSentence() {
         assertEquals(FileEditCopy.NETWORK, errorBody(FileEditCopy.NETWORK))
+        // AI-A1b: the app's own network sentence is known by identity, in whatever words it has.
+        val translated = "Não foi possível falar com o Tether. Suas edições continuam aqui."
+        assertEquals(translated, errorBody(translated, network = translated))
     }
 
     @Test fun aTextOverTheLimitIsRefusedBeforeAnyRequestAndKeepsTheEdits() {

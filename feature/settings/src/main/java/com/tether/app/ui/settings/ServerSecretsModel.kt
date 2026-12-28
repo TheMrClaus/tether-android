@@ -8,6 +8,7 @@ import com.tether.app.client.ServerSecretOutcome
 import com.tether.app.client.ServerSetting
 import com.tether.app.client.ServerSettingsPatch
 import com.tether.app.client.ServerSettingsView
+import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -18,47 +19,47 @@ import kotlinx.serialization.json.JsonObject
  * web's, verbatim.
  */
 object ServerSecretCopy {
-    const val SECTION_CAPTION = "Credentials are write-only: Tether shows whether one is set, never its value."
-    const val PASSWORD_TIP = "Login password for the Tether web console. Applies immediately; every other signed-in session is signed out."
-    const val PROXY_TOKEN_TIP = "A pre-shared token from a reverse proxy such as Authelia. When the proxy sends this token in its auth header, the password login page is bypassed. Requires restart."
+    val SECTION_CAPTION: String get() = tr("Credentials are write-only: Tether shows whether one is set, never its value.")
+    val PASSWORD_TIP: String get() = tr("Login password for the Tether web console. Applies immediately; every other signed-in session is signed out.")
+    val PROXY_TOKEN_TIP: String get() = tr("A pre-shared token from a reverse proxy such as Authelia. When the proxy sends this token in its auth header, the password login page is bypassed. Requires restart.")
 
-    const val TAG_ENV = "Set by environment"
-    const val TAG_CONFIGURED = "Configured"
-    const val TAG_NOT_SET = "Not set"
+    val TAG_ENV: String get() = tr("Set by environment")
+    val TAG_CONFIGURED: String get() = tr("Configured")
+    val TAG_NOT_SET: String get() = tr("Not set")
 
-    const val OPEN_PASSWORD = "Set new password…"
-    const val OPEN_TOKEN = "Set new token…"
-    const val CLEAR = "Clear"
+    val OPEN_PASSWORD: String get() = tr("Set new password…")
+    val OPEN_TOKEN: String get() = tr("Set new token…")
+    val CLEAR: String get() = tr("Clear")
 
-    fun label(s: ServerSetting) = if (s == ServerSetting.Password) "Password" else "Proxy token"
+    fun label(s: ServerSetting) = if (s == ServerSetting.Password) tr("Password") else tr("Proxy token")
     fun envVar(s: ServerSetting) = if (s == ServerSetting.Password) "TETHER_PASSWORD" else "TETHER_PROXY_TOKEN"
 
     /** The status caption, by precedence forced > (a token saved, not cleared) > configured > not set. */
     fun caption(s: ServerSetting, forced: Boolean, configured: Boolean, saved: SecretSaved?): String = when {
-        forced -> "Set by ${envVar(s)} in the environment — change it there and restart."
-        s == ServerSetting.ProxyToken && saved == SecretSaved.TokenSaved -> "Saved — takes effect after a restart."
-        s == ServerSetting.Password && configured -> "Login password for the web console. Changing it signs out every other session."
-        s == ServerSetting.Password -> "No login password is set. Set TETHER_PASSWORD and restart to manage it here."
-        configured -> "SSO-header sign-in is on. Changes apply after a restart."
-        else -> "SSO-header sign-in is off."
+        forced -> tr("Set by {envVar} in the environment — change it there and restart.", "envVar" to envVar(s))
+        s == ServerSetting.ProxyToken && saved == SecretSaved.TokenSaved -> tr("Saved — takes effect after a restart.")
+        s == ServerSetting.Password && configured -> tr("Login password for the web console. Changing it signs out every other session.")
+        s == ServerSetting.Password -> tr("No login password is set. Set TETHER_PASSWORD and restart to manage it here.")
+        configured -> tr("SSO-header sign-in is on. Changes apply after a restart.")
+        else -> tr("SSO-header sign-in is off.")
     }
 
     fun tag(forced: Boolean, configured: Boolean) = if (forced) TAG_ENV else if (configured) TAG_CONFIGURED else TAG_NOT_SET
 
     fun savedLine(saved: SecretSaved) = when (saved) {
-        SecretSaved.PasswordChanged -> "Password changed. Every other session was signed out."
-        SecretSaved.TokenSaved -> "Proxy token saved. It takes effect after a restart."
-        SecretSaved.TokenCleared -> "Proxy token cleared. SSO-header sign-in turns off after a restart."
+        SecretSaved.PasswordChanged -> tr("Password changed. Every other session was signed out.")
+        SecretSaved.TokenSaved -> tr("Proxy token saved. It takes effect after a restart.")
+        SecretSaved.TokenCleared -> tr("Proxy token cleared. SSO-header sign-in turns off after a restart.")
     }
 
-    const val CURRENT = "Current password"
-    const val NEW_PASSWORD = "New password"
-    const val NEW_PASSWORD_NOTE = "At least 12 characters."
-    const val CONFIRM = "Confirm new password"
-    const val MISMATCH = "Passwords do not match yet."
-    const val NEW_TOKEN = "New token"
-    const val NEW_TOKEN_NOTE = "At least 32 characters."
-    const val SAVING = "Saving…"
+    val CURRENT: String get() = tr("Current password")
+    val NEW_PASSWORD: String get() = tr("New password")
+    val NEW_PASSWORD_NOTE: String get() = tr("At least 12 characters.")
+    val CONFIRM: String get() = tr("Confirm new password")
+    val MISMATCH: String get() = tr("Passwords do not match yet.")
+    val NEW_TOKEN: String get() = tr("New token")
+    val NEW_TOKEN_NOTE: String get() = tr("At least 32 characters.")
+    val SAVING: String get() = tr("Saving…")
 }
 
 /** The three outcomes a write leaves under its row (server-secret-row.tsx:108-114). */
@@ -72,19 +73,19 @@ enum class SecretMode(val setting: ServerSetting, val clear: Boolean) {
     ;
 
     val title: String get() = when (this) {
-        PasswordSet -> "Set a new password"
-        TokenSet -> "Set a new proxy token"
-        TokenClear -> "Clear the proxy token?"
+        PasswordSet -> tr("Set a new password")
+        TokenSet -> tr("Set a new proxy token")
+        TokenClear -> tr("Clear the proxy token?")
     }
     val body: String get() = when (this) {
-        PasswordSet -> "Every other signed-in browser and device is signed out when you save. This one stays signed in."
-        TokenSet -> "Your reverse proxy must send this exact value in its auth header. Takes effect after a restart."
-        TokenClear -> "SSO-header sign-in turns off after the next restart. Password and passkey sign-in are unaffected."
+        PasswordSet -> tr("Every other signed-in browser and device is signed out when you save. This one stays signed in.")
+        TokenSet -> tr("Your reverse proxy must send this exact value in its auth header. Takes effect after a restart.")
+        TokenClear -> tr("SSO-header sign-in turns off after the next restart. Password and passkey sign-in are unaffected.")
     }
     val submitLabel: String get() = when (this) {
-        PasswordSet -> "Save password"
-        TokenSet -> "Save token"
-        TokenClear -> "Clear token"
+        PasswordSet -> tr("Save password")
+        TokenSet -> tr("Save token")
+        TokenClear -> tr("Clear token")
     }
     val newLabel: String? get() = when (this) {
         PasswordSet -> ServerSecretCopy.NEW_PASSWORD
