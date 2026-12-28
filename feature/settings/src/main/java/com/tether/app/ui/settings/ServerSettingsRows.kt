@@ -542,6 +542,7 @@ internal fun ServerNumberRow(row: ServerRow, view: ServerSettingsView, binding: 
                     accept = { typed -> typed.all { it in NUMBER_CHARS } },
                     onCommit = {
                         when {
+                            row.range != null && !ServerSettingsPatch.isWholeInRange(it, row.range) -> CommitOutcome.Refused(AdvancedRows.SILENT_LIMIT_RANGE)
                             row.unit == 1L -> serverCommit(ServerSettingsPatch.number(view, s, it), binding::send)
                             !ServerSettingsPatch.isWholeUnits(it, row.unit) -> CommitOutcome.Refused(AdvancedRows.WHOLE_MINUTES)
                             else -> serverCommit(ServerSettingsPatch.wholeUnits(view, s, it, row.unit), binding::send)

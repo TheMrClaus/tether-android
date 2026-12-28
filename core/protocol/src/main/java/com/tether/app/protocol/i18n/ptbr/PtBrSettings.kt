@@ -19,6 +19,7 @@ private fun PtTable.ptBrSettings1() {
     text(" · many addresses", " · vários endereços")
     text("(default)", "(padrão)")
     text("). Claude account sync instead shares plugins/skills/hooks/MCP servers BETWEEN your several real Claude accounts.", "). Já a Sincronização de contas do Claude compartilha plugins, skills, hooks e servidores MCP ENTRE as suas várias contas reais do Claude.")
+    text("0 = no limit (default)", "0 = sem limite (padrão)")
     text("A file reachable twice is counted once.", "Um arquivo acessível por dois caminhos é contado uma vez só.")
     text("A newer version came out; this is the latest.", "Saiu uma versão mais nova; esta é a mais recente.")
     text("A pairing code could not be created.", "Não foi possível criar um código de pareamento.")
@@ -300,6 +301,7 @@ private fun PtTable.ptBrSettings1() {
     text("Engines", "Engines")
     text("Enter new API key…", "Digite a nova chave de API…")
     text("Enter whole minutes (1 or more), or leave it empty", "Digite minutos inteiros (1 ou mais) ou deixe vazio")
+    text("Enter whole minutes from 0 to 10080, or leave it empty", "Digite minutos inteiros de 0 a 10080 ou deixe vazio")
     text("Enter {code} at {address}.", "Digite {code} em {address}.")
     text("Enter {code}.", "Digite {code}.")
     text("Environment variable", "Variável de ambiente")
@@ -408,11 +410,11 @@ private fun PtTable.ptBrSettings1() {
     text("Make a one-year token for {title}", "Gerar um token de um ano para {title}")
     text("Make one", "Gerar um")
     text("Manage CLIs, updates, accounts, custom profiles, and host config", "Gerencie CLIs, atualizações, contas, perfis personalizados e a configuração do host")
-    text("Manage infrastructure", "Gerenciar infraestrutura")
-    text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas · Última atualização: {age}.")
 }
 
 private fun PtTable.ptBrSettings2() {
+    text("Manage infrastructure", "Gerenciar infraestrutura")
+    text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas · Última atualização: {age}.")
     text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas.")
     text("Managed by environment.", "Gerenciado pelo ambiente.")
     text("Master switch for v84 metadata generation. When off, no metadata LLM calls are made — the agent's own artifacts stand on their own. Default: on. Applies immediately.", "Chave geral da geração de metadados v84. Quando desativada, nenhuma chamada de metadados ao LLM é feita — os artefatos do próprio agente valem como estão. Padrão: ativada. Vale imediatamente.")
@@ -422,6 +424,7 @@ private fun PtTable.ptBrSettings2() {
     text("Measuring the state folder and the account folders…", "Medindo a pasta de estado e as pastas das contas…")
     text("Merges with the live list by id — a matching id relabels the discovered model, a new id appends. Empty = no merge.", "É mesclado com a lista ao vivo pelo id — um id igual renomeia o modelo descoberto, um id novo é acrescentado ao fim. Vazio = sem merge.")
     text("Message agents after a restart", "Avisar os agentes após um reinício")
+    text("Message agents after a restart or a stall", "Avisar os agentes após um reinício ou uma parada")
     text("Messages sent during a turn", "Mensagens enviadas durante um turno")
     text("Metadata", "Metadados")
     text("Metadata generation", "Geração de metadados")
@@ -674,6 +677,7 @@ private fun PtTable.ptBrSettings2() {
     text("Search providers", "Buscar provedores")
     text("Secure Tether sign-in; manage passkeys, signed-in sessions, and paired devices", "Proteja o login no Tether; gerencie chaves de acesso, sessões com login e dispositivos pareados")
     text("Send one short message to each session a restart cut off so the agent carries on; off only shows a notice", "Enviar uma mensagem curta a cada sessão que um reinício interrompeu, para o agente continuar; desativado, só mostra um aviso")
+    text("Send one short message to each session a restart or a stall cut off so the agent carries on; off only shows a notice", "Enviar uma mensagem curta a cada sessão que um reinício ou uma parada interrompeu, para o agente continuar; desativado, só mostra um aviso")
     text("Server & integrations", "Servidor e integrações")
     text("Server busy", "Servidor ocupado")
     text("Server settings", "Configurações do servidor")
@@ -768,6 +772,7 @@ private fun PtTable.ptBrSettings2() {
     text("Steer once", "Direcionar uma vez")
     text("Steer them in at the agent’s next step, or hold each one until you press Steer", "Enviar na próxima etapa do agente ou segurar cada uma até você clicar em Direcionar")
     text("Step {index} of {count}: {label}", "Etapa {index} de {count}: {label}")
+    text("Stop a turn when a tool call has produced no output for this long. With no limit, a long command or wait runs until it ends or you press Stop. Applies to running sessions.", "Parar o turno quando uma ferramenta fica sem saída por este tempo. Sem limite, um comando ou uma espera longa continua até terminar ou até você tocar em Parar. Vale para as sessões em execução.")
     text("Storage", "Armazenamento")
     text("Stored server-side at {path} (0600). Requires {repo}, {org}, {gist} scopes.", "Salvo no servidor em {path} (0600). Exige os escopos {repo}, {org} e {gist}.")
     text("Studio's welcome sign-in. Default.", "A tela de boas-vindas do Studio. Padrão.")
@@ -808,14 +813,14 @@ private fun PtTable.ptBrSettings2() {
     text("That profile no longer exists.", "Esse perfil não existe mais.")
     text("That session could not be signed out.", "Não foi possível encerrar essa sessão.")
     text("That setting could not be changed.", "Não foi possível alterar essa configuração.")
+}
+
+private fun PtTable.ptBrSettings3() {
     text("The Claude CLI path is overridden by an environment variable (TETHER_CLAUDE_CLI_PATH or an absolute TETHER_CLAUDE_COMMAND). The in-app picker is disabled when an env override is set.", "O caminho da CLI do Claude é substituído por uma variável de ambiente (TETHER_CLAUDE_CLI_PATH ou um TETHER_CLAUDE_COMMAND absoluto). O seletor do app fica desativado quando há essa substituição.")
     text("The connection dropped before the server answered, so this may or may not have happened. The list shows what the server holds; nothing was sent again.", "A conexão caiu antes de o servidor responder, então isso pode ou não ter acontecido. A lista mostra o que o servidor tem; nada foi enviado de novo.")
     text("The day cannot be more than 365 days back.", "O dia não pode ser anterior a 365 dias atrás.")
     text("The default starting folder shown in the session picker. Not a security boundary — any directory the process can read may host a session. Requires restart.", "A pasta inicial padrão mostrada no seletor de sessão. Não é uma barreira de segurança — qualquer diretório que o processo consiga ler pode hospedar uma sessão. Exige reinício.")
     text("The device flow failed.", "O fluxo de dispositivo falhou.")
-}
-
-private fun PtTable.ptBrSettings3() {
     text("The folder pre-selected when you create a new session. Click 'Use current' to set it to your current workspace. Leave empty to use the server's workspace root.", "A pasta já selecionada quando você cria uma sessão. Clique em 'Usar atual' para definir o espaço de trabalho atual. Deixe vazio para usar a raiz do espaço de trabalho do servidor.")
     text("The header your proxy adds with the visitor's address", "O cabeçalho que seu proxy adiciona com o endereço do visitante")
     text("The install could not start (HTTP {code}).", "Não foi possível iniciar a instalação (HTTP {code}).")
@@ -866,6 +871,7 @@ private fun PtTable.ptBrSettings3() {
     text("This server is older than the app's owner sign-ins (tether #236), so it asks for an owner sign-in here. Update the server to change Claude accounts from the app.", "Este servidor é anterior ao login do proprietário pelo app (tether #236), então pede aqui o login do proprietário. Atualize o servidor para alterar contas do Claude pelo app.")
     text("This server is older than the app's owner sign-ins (tether #236), so it asks for an owner sign-in here. Update the server, then check again.", "Este servidor é anterior ao login do proprietário pelo app (tether #236), então pede aqui o login do proprietário. Atualize o servidor e verifique de novo.")
     text("This token may belong to another account.", "Este token pode ser de outra conta.")
+    text("Time limit for silent tool calls (minutes)", "Limite de tempo para ferramentas sem saída (minutos)")
     text("To install", "Para instalar")
     text("Token", "Token")
     text("Token setup", "Configuração do token")
@@ -925,6 +931,7 @@ private fun PtTable.ptBrSettings3() {
     text("When on (default), agents can open pages and act in the in-console browser through the browser tools. When off, no agent session on any engine is offered them. This applies to each session’s next start (a new session, or an existing one after its process ends); a session that is already running keeps the tools it has. Your own browser pane keeps working either way.", "Quando ativado (padrão), os agentes podem abrir páginas e agir no navegador do console usando as ferramentas de navegador. Quando desativado, elas não são oferecidas a nenhuma sessão de agente, em nenhuma engine. Vale a partir do próximo início de cada sessão (uma sessão nova ou uma existente depois que o processo dela termina); uma sessão já em execução mantém as ferramentas que tem. O seu painel do navegador continua funcionando de qualquer forma.")
     text("When on (default), an agent that hands its session over may name a different model and/or effort for the new session, up or down, and a short reason; the choice is checked against the account's model list and an unlisted name is confirmed by the agent before it is used. When off, a handover that names a model or effort is refused with a note, and a handover without them works as before. A handover always keeps this session's model and effort unless one is named, and the settings you pick when you ask for the handover yourself always win. Applies immediately.", "Quando ativado (padrão), um agente que transfere a sessão pode indicar um modelo e/ou esforço diferente para a nova sessão, para mais ou para menos, e um motivo curto; a escolha é conferida com a lista de modelos da conta, e um nome fora da lista é confirmado pelo agente antes de ser usado. Quando desativado, uma transferência que indica modelo ou esforço é recusada com uma nota, e uma transferência sem eles funciona como antes. A transferência sempre mantém o modelo e o esforço desta sessão, a menos que outro seja indicado, e as opções que você escolhe ao pedir a transferência sempre prevalecem. Vale imediatamente.")
     text("When on (default), each session whose turn was cut off by a Tether restart gets one short automated message once Tether is back, so the agent checks what already happened and carries on. The cut-off message is never sent again, and a cut turn gets at most one message. Delegated child sessions, and sessions that are archived, read-only, in plan mode, handed over or that already have a message waiting, only get the notice. When off, no new turn starts: the turn shows a notice and you send the next message yourself. Applies at the next restart.", "Quando ativado (padrão), cada sessão cujo turno foi interrompido por um reinício do Tether recebe uma mensagem automática curta assim que o Tether volta, para o agente verificar o que já aconteceu e continuar. A mensagem interrompida nunca é reenviada, e um turno interrompido recebe no máximo uma mensagem. Sessões filhas delegadas e sessões arquivadas, somente leitura, no modo Plano, transferidas ou que já têm uma mensagem aguardando recebem apenas o aviso. Quando desativado, nenhum turno novo começa: o turno mostra um aviso e você envia a próxima mensagem. Vale a partir do próximo reinício.")
+    text("When on (default), each session whose turn was cut off by a Tether restart, or by Tether because it stopped responding, gets one short automated message, so the agent checks what already happened and carries on. The cut-off message is never sent again, a cut turn gets at most one message, and a second stall in a row only shows the notice. Delegated child sessions, and sessions that are archived, read-only, in plan mode, handed over or that already have a message waiting, only get the notice. When off, no new turn starts: the turn shows a notice and you send the next message yourself. Applies from the next restart or stall.", "Quando ativado (padrão), cada sessão cujo turno foi interrompido por um reinício do Tether, ou pelo Tether porque parou de responder, recebe uma mensagem automática curta, para o agente verificar o que já aconteceu e continuar. A mensagem interrompida nunca é reenviada, um turno interrompido recebe no máximo uma mensagem e uma segunda parada seguida só mostra o aviso. Sessões filhas delegadas e sessões arquivadas, somente leitura, no modo Plano, transferidas ou que já têm uma mensagem aguardando recebem apenas o aviso. Quando desativado, nenhum turno novo começa: o turno mostra um aviso e você envia a próxima mensagem. Vale a partir do próximo reinício ou da próxima parada.")
     text("When on, a session whose linked pull request is observed MERGED (on open or an explicit refresh in the inspector) is archived automatically, and its worktree is removed if it is clean and merged — the same rule a manual archive already applies. Off by default. Never fires on an ambiguous read: a failed PR lookup stays unknown, never merged. Applies immediately. Issue #159.", "Quando ativado, se o MERGE do pull request vinculado a uma sessão for detectado (ao abrir ou ao atualizar explicitamente no inspetor), a sessão é arquivada automaticamente, e o worktree dela é removido se estiver limpo e com merge feito — a mesma regra que o arquivamento manual já aplica. Desativado por padrão. Nunca age com base em uma leitura ambígua: uma consulta de PR que falha continua como desconhecida, nunca como merge feito. Vale imediatamente. Issue #159.")
     text("When on, finished sessions stay in the sidebar for review. Turn off to keep the list focused on active work.", "Quando ativado, as sessões concluídas ficam na barra lateral para revisão. Desative para a lista mostrar só o trabalho ativo.")
     text("When on, session titles, branches, commits, and PR drafts are produced automatically (or with your chosen provider in manual mode). When off, no LLM metadata runs.", "Quando ativado, títulos de sessão, branches, commits e rascunhos de PR são gerados automaticamente (ou com o provedor que você escolher, no modo manual). Quando desativado, nenhum LLM de metadados é executado.")

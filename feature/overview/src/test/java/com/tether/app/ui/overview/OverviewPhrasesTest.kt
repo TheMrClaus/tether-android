@@ -115,6 +115,7 @@ class OverviewPhrasesTest {
             """{"code":"restart_unknown"}""" to "Outcome unknown — an engine restart ended the turn",
             """{"code":"outcome_unknown"}""" to "Outcome unknown — the server restarted mid-turn",
             """{"code":"rate_limit"}""" to "Rate limit reached",
+            """{"code":"process_stopped_unknown"}""" to "Outcome unknown — the agent process stopped",
         )
         for ((json, english) in cases) assertEquals(english, OverviewPhrases.activity(record(json)))
         for (json in listOf("""{"code":"new_code","detail":"x"}""", """{"name":"Bash"}""", "\"usage_limit\"", "null")) {
@@ -128,6 +129,16 @@ class OverviewPhrasesTest {
         I18n.use("pt-BR") {
             for ((json, english) in cases) assertNotEquals(english, OverviewPhrases.activity(record(json)))
             assertEquals("as sent", OverviewPhrases.activity(record("""{"code":"new_code"}""")))
+        }
+    }
+
+    /** v199: the attention label of a turn cut because the agent process was gone. */
+    @Test
+    fun theStoppedProcessLabelDrawsInBothLanguages() {
+        val label = "Outcome unknown — the agent process stopped"
+        assertEquals(label, OverviewPhrases.attention("outcome_unknown", label))
+        I18n.use("pt-BR") {
+            assertEquals("Resultado desconhecido — o processo do agente parou", OverviewPhrases.attention("outcome_unknown", label))
         }
     }
 

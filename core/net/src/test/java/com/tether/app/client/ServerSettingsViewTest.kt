@@ -216,6 +216,17 @@ class ServerSettingsViewTest {
         assertEquals(json("""{"agentHandoverChoice":true}"""), ServerSettingsPatch.toggle(off, ServerSetting.AgentHandoverChoice))
     }
 
+    /** v199: the silent tool call limit round-trips as an integer, or null for the server default; no key = no row. */
+    @Test fun silentToolLimitPatches() {
+        assertFalse(view("""{}""").has(ServerSetting.SilentToolLimitMinutes))
+        val off = view("""{"silentToolLimitMinutes":0}""")
+        assertEquals("0", off.numberText(ServerSetting.SilentToolLimitMinutes))
+        assertEquals(json("""{"silentToolLimitMinutes":90}"""), ServerSettingsPatch.number(off, ServerSetting.SilentToolLimitMinutes, "90"))
+        assertNull(ServerSettingsPatch.number(off, ServerSetting.SilentToolLimitMinutes, "0"))
+        assertEquals(json("""{"silentToolLimitMinutes":null}"""), ServerSettingsPatch.number(off, ServerSetting.SilentToolLimitMinutes, ""))
+        assertEquals("90", view("""{"silentToolLimitMinutes":90}""").numberText(ServerSetting.SilentToolLimitMinutes))
+    }
+
     @Test fun theRestartResumeRowParsesDefaultsAndWritesItsKey() {
         assertEquals("restartResumeMessage", ServerSetting.RestartResumeMessage.key)
         assertEquals(SettingKind.Toggle, ServerSetting.RestartResumeMessage.kind)

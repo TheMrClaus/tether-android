@@ -10,6 +10,7 @@
 "Usage limit reached"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
 "Outcome unknown — an engine restart ended the turn"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
 "Outcome unknown — the server restarted mid-turn"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
+"Outcome unknown — the agent process stopped"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
 "Interrupted by the watchdog"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
 "Interrupted by shutdown"	the server's sentence, matched as sent and never drawn (OverviewPhrases)
 "Turn failed"	the server's sentence, matched as sent and never drawn (OverviewPhrases)

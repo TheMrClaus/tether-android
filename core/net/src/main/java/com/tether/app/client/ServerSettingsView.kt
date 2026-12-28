@@ -59,6 +59,8 @@ enum class ServerSetting(val key: String, val kind: SettingKind, val maxBytes: I
     WarmBgHardCapMs("warmBgHardCapMs", SettingKind.Number),
     WarmSweepMs("warmSweepMs", SettingKind.Number),
     ShutdownDrainMs("shutdownDrainMs", SettingKind.Number),
+    /** v199: minutes, 0 = no limit. An older server sends no key, and the row is not drawn. */
+    SilentToolLimitMinutes("silentToolLimitMinutes", SettingKind.Number),
     MessageInterruptMode("messageInterruptMode", SettingKind.Choice),
     ClaudeModelFallback("claudeModelFallback", SettingKind.Choice),
     /** v165: "auto" (default; a message queued during a turn goes in on its own) or "hold" (it waits for Steer or the turn end). */
@@ -287,6 +289,14 @@ object ServerSettingsPatch {
         val same = if (parsed == null || shown == null) parsed == null && shown == null else parsed.toDouble() == shown.toDouble()
         if (same) return null
         return patch(setting, if (parsed == null || !parsed.isFinite()) JsonNull else JsCodec.toJson(JsNum(parsed)))
+    }
+
+    /** A number row with bounds: empty (the wire's null), or a whole number inside [range]. */
+    fun isWholeInRange(text: String, range: LongRange): Boolean {
+        val value = jsTrim(text)
+        if (value.isEmpty()) return true
+        val n = value.takeIf { NUMBER_INPUT.matches(it) }?.toDouble() ?: return false
+        return n == kotlin.math.floor(n) && n >= range.first && n <= range.last
     }
 
     /** lib/whole-unit-input.ts readWholeUnits: false = neither empty nor a whole number of units, 1 or more. */
