@@ -19,10 +19,10 @@ import org.robolectric.annotation.Config
 class OverviewSilentTurnTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(status: String) {
+    private fun show(status: String, connected: Boolean = true) {
         val card = OverviewFixtures.cards.first { it.status == "running" }.copy(status = status, silentSince = OverviewFixtures.NOW - 125 * 60_000L)
         val data = OverviewFixtures.populatedData.copy(cards = listOf(card), totalCards = 1)
-        rule.setContent { OverviewUnderTest(TetherSkin.Studio, OverviewFixtures.populated.copy(data = data)) }
+        rule.setContent { OverviewUnderTest(TetherSkin.Studio, OverviewFixtures.populated.copy(data = data), connected = connected) }
     }
 
     @Test fun aRunningCardSaysHowLong() {
@@ -32,6 +32,11 @@ class OverviewSilentTurnTest {
 
     @Test fun aCardThatIsNotRunningDoesNot() {
         show("ready")
+        rule.onAllNodesWithText("No output for 2 hours", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun anOfflineCopyDoesNot() {
+        show("running", connected = false)
         rule.onAllNodesWithText("No output for 2 hours", useUnmergedTree = true).assertCountEquals(0)
     }
 

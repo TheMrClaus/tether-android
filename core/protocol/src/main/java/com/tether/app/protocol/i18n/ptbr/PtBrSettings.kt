@@ -301,6 +301,7 @@ private fun PtTable.ptBrSettings1() {
     text("Engines", "Engines")
     text("Enter new API key…", "Digite a nova chave de API…")
     text("Enter whole minutes (1 or more), or leave it empty", "Digite minutos inteiros (1 ou mais) ou deixe vazio")
+    text("Enter whole minutes from 0 to 10080, or leave it empty", "Digite minutos inteiros de 0 a 10080 ou deixe vazio")
     text("Enter {code} at {address}.", "Digite {code} em {address}.")
     text("Enter {code}.", "Digite {code}.")
     text("Environment variable", "Variável de ambiente")
@@ -409,10 +410,10 @@ private fun PtTable.ptBrSettings1() {
     text("Make a one-year token for {title}", "Gerar um token de um ano para {title}")
     text("Make one", "Gerar um")
     text("Manage CLIs, updates, accounts, custom profiles, and host config", "Gerencie CLIs, atualizações, contas, perfis personalizados e a configuração do host")
-    text("Manage infrastructure", "Gerenciar infraestrutura")
 }
 
 private fun PtTable.ptBrSettings2() {
+    text("Manage infrastructure", "Gerenciar infraestrutura")
     text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours · Last refresh {age}.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas · Última atualização: {age}.")
     text("Manage installed CLIs, updates, and accounts. Models auto-refresh every 6 hours.", "Gerencie CLIs instaladas, atualizações e contas. Os modelos são atualizados automaticamente a cada 6 horas.")
     text("Managed by environment.", "Gerenciado pelo ambiente.")
@@ -812,10 +813,10 @@ private fun PtTable.ptBrSettings2() {
     text("That profile no longer exists.", "Esse perfil não existe mais.")
     text("That session could not be signed out.", "Não foi possível encerrar essa sessão.")
     text("That setting could not be changed.", "Não foi possível alterar essa configuração.")
-    text("The Claude CLI path is overridden by an environment variable (TETHER_CLAUDE_CLI_PATH or an absolute TETHER_CLAUDE_COMMAND). The in-app picker is disabled when an env override is set.", "O caminho da CLI do Claude é substituído por uma variável de ambiente (TETHER_CLAUDE_CLI_PATH ou um TETHER_CLAUDE_COMMAND absoluto). O seletor do app fica desativado quando há essa substituição.")
 }
 
 private fun PtTable.ptBrSettings3() {
+    text("The Claude CLI path is overridden by an environment variable (TETHER_CLAUDE_CLI_PATH or an absolute TETHER_CLAUDE_COMMAND). The in-app picker is disabled when an env override is set.", "O caminho da CLI do Claude é substituído por uma variável de ambiente (TETHER_CLAUDE_CLI_PATH ou um TETHER_CLAUDE_COMMAND absoluto). O seletor do app fica desativado quando há essa substituição.")
     text("The connection dropped before the server answered, so this may or may not have happened. The list shows what the server holds; nothing was sent again.", "A conexão caiu antes de o servidor responder, então isso pode ou não ter acontecido. A lista mostra o que o servidor tem; nada foi enviado de novo.")
     text("The day cannot be more than 365 days back.", "O dia não pode ser anterior a 365 dias atrás.")
     text("The default starting folder shown in the session picker. Not a security boundary — any directory the process can read may host a session. Requires restart.", "A pasta inicial padrão mostrada no seletor de sessão. Não é uma barreira de segurança — qualquer diretório que o processo consiga ler pode hospedar uma sessão. Exige reinício.")

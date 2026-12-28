@@ -942,7 +942,7 @@ private fun SessionCard(card: OverviewCard, now: Long, offline: Boolean, updated
             val detail = card.attention?.takeIf { card.status != "running" && status.detail != null }
                 ?.let { prose(OverviewPhrases.attention(it.kind, it.label)) }?.takeIf { it.isNotEmpty() }
                 // v199: a running turn silent for 30 minutes or more says so in the same place.
-                ?: card.silentSince?.takeIf { card.status == "running" }?.let { silentNoticeText(it, now) }
+                ?: card.silentSince?.takeIf { card.status == "running" && !offline }?.let { silentNoticeText(it, now) }
             detail?.let { Text(it, style = bodyStyle, color = t.ink, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             excerpt?.let { shown ->
                 val e = shown.copy(text = OverviewPresentation.capped(OverviewPhrases.excerpt(card, shown), OverviewPresentation.EXCERPT_CHARS))

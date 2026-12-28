@@ -18,7 +18,7 @@ class SilentTurnScreenshotTest(private val skin: TetherSkin) {
     @get:Rule val rule = createComposeRule()
 
     @Test fun notice() {
-        rule.setContent { ComposerHost(skin) { SilentTurnNotice(since = 0, serverNow = { 31 * 60_000L }, onStop = {}) } }
+        rule.setContent { ComposerHost(skin) { SilentTurnNotice(since = 0, onStop = {}, wallClock = { 31 * 60_000L }) } }
         rule.waitForIdle()
         rule.onNodeWithTag(ComposerTag).captureRoboImage(
             "src/test/screenshots/silent-turn-notice/${skin.id}-phone.png",

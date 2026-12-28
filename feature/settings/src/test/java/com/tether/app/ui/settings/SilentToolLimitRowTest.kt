@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
@@ -63,6 +65,49 @@ class SilentToolLimitRowTest {
         assertEquals(listOf(json("""{"type":"set-server-settings","settings":{"silentToolLimitMinutes":120}}""")), writer.frames())
         compose.waitForIdle()
         input().assertTextContains("120")
+    }
+
+    private fun refused(stored: Int, typed: String) {
+        settings = ServerFixtures.settingsJson(overrides = mapOf("silentToolLimitMinutes" to stored))
+        val writer = RecordingWriter()
+        show(writer)
+        row().performScrollTo()
+        input().performTextReplacement(typed)
+        input().performImeAction()
+        compose.waitForIdle()
+        compose.onNodeWithText("Enter whole minutes from 0 to 10080, or leave it empty", useUnmergedTree = true).assertExists()
+        assertEquals(emptyList<Any>(), writer.patches.toList())
+    }
+
+    @Test fun overAWeekIsRefused() = refused(0, "20000")
+
+    @Test fun aFractionIsRefused() = refused(0, "1.5")
+
+    @Test fun aNegativeIsRefused() = refused(5, "-1")
+
+    @Test fun halfTypedTextDoesNotClearTheLimit() = refused(5, "1e")
+
+    @Test fun aWeekIsSent() {
+        val writer = RecordingWriter()
+        show(writer)
+        row().performScrollTo()
+        input().performTextReplacement("10080")
+        input().performImeAction()
+        compose.waitUntil(5_000) { writer.patches.isNotEmpty() }
+        assertEquals(listOf(json("""{"type":"set-server-settings","settings":{"silentToolLimitMinutes":10080}}""")), writer.frames())
+    }
+
+    @Test fun theSwitchNamesStallsWhenTheServerHasTheLimit() {
+        show(RecordingWriter())
+        compose.onNodeWithText("Message agents after a restart or a stall", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Message agents after a restart", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun theSwitchNamesOnlyRestartsWithoutTheLimit() {
+        settings = ServerFixtures.settingsJson(overrides = mapOf("restartResumeMessage" to true))
+        show(RecordingWriter())
+        compose.onNodeWithText("Message agents after a restart", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Message agents after a restart or a stall", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun aServerWithoutTheKeyDrawsNoRow() {

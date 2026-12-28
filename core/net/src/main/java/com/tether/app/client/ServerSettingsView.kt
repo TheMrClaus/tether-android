@@ -291,6 +291,14 @@ object ServerSettingsPatch {
         return patch(setting, if (parsed == null || !parsed.isFinite()) JsonNull else JsCodec.toJson(JsNum(parsed)))
     }
 
+    /** A number row with bounds: empty (the wire's null), or a whole number inside [range]. */
+    fun isWholeInRange(text: String, range: LongRange): Boolean {
+        val value = jsTrim(text)
+        if (value.isEmpty()) return true
+        val n = value.takeIf { NUMBER_INPUT.matches(it) }?.toDouble() ?: return false
+        return n == kotlin.math.floor(n) && n >= range.first && n <= range.last
+    }
+
     /** lib/whole-unit-input.ts readWholeUnits: false = neither empty nor a whole number of units, 1 or more. */
     fun isWholeUnits(text: String, unit: Long): Boolean {
         val value = jsTrim(text)

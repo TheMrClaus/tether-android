@@ -44,13 +44,22 @@ internal const val SILENT_TURN_STOP_TAG = "silent-turn-stop"
 /**
  * `components/silent-turn-notice.tsx`: a running turn with no engine output for 30 minutes or more, above the
  * composer. Nothing is stopped by it; [onStop] (null = no key) is the composer's ordinary Stop.
+ * [since] is a server time of day, so it is read against the device's time of day ([wallClock]), as the web
+ * and the Overview card do. The transcript's event-anchored clock restarts at the row's `updatedAt`, which in a
+ * silent turn is about [since], so it would read 30 minutes for a turn silent for hours.
  */
 @Composable
-internal fun SilentTurnNotice(since: Long, serverNow: () -> Long, onStop: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun SilentTurnNotice(
+    since: Long,
+    onStop: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    stopEnabled: Boolean = true,
+    wallClock: () -> Long = System::currentTimeMillis,
+) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val clock by rememberUpdatedState(serverNow)
-    var now by remember(since) { mutableLongStateOf(serverNow()) }
+    val clock by rememberUpdatedState(wallClock)
+    var now by remember(since) { mutableLongStateOf(wallClock()) }
     LaunchedEffect(since) {
         while (true) {
             delay(60_000)
@@ -76,6 +85,6 @@ internal fun SilentTurnNotice(since: Long, serverNow: () -> Long, onStop: (() ->
             color = t.css.inkMuted,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        if (onStop != null) TetherKey(onClick = onStop, label = tr("Stop"), modifier = Modifier.testTag(SILENT_TURN_STOP_TAG))
+        if (onStop != null) TetherKey(onClick = onStop, label = tr("Stop"), enabled = stopEnabled, modifier = Modifier.testTag(SILENT_TURN_STOP_TAG))
     }
 }

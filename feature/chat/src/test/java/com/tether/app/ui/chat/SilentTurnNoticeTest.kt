@@ -4,12 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.tether.app.client.Freshness
 import com.tether.app.client.InterruptResult
+import com.tether.app.client.SessionSync
+import com.tether.app.protocol.model.Vocab
 import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.theme.TetherSkin
@@ -27,11 +31,11 @@ class SilentTurnNoticeTest {
     @get:Rule val rule = createComposeRule()
 
     private val interrupts = mutableListOf<String>()
-    private var now = ComposerFixtures.BUSY_NOW
+    private var liveness by mutableStateOf(ComposerLiveness.Live)
     private var fixture by mutableStateOf(ComposerFixtures.busy)
     private var session by mutableStateOf(silent(30))
 
-    private fun silent(minutes: Long): AgentSession = ComposerFixtures.session.copy(silentSince = ComposerFixtures.BUSY_NOW - minutes * 60_000L)
+    private fun silent(minutes: Long): AgentSession = ComposerFixtures.session.copy(silentSince = System.currentTimeMillis() - minutes * 60_000L)
 
     private fun show() {
         rule.setContent {
@@ -40,14 +44,14 @@ class SilentTurnNoticeTest {
                     session = session,
                     projection = fixture.projection,
                     controls = null,
-                    serverNow = { now },
+                    serverNow = { ComposerFixtures.BUSY_NOW },
                     onSend = { _, _ -> true },
                     onInterrupt = { turnId -> interrupts += turnId; InterruptResult.Sent },
                     onQueueEdit = { _, _ -> },
                     onQueueRemove = {},
                     onRequestControls = {},
                     tree = fixture.tree,
-                    liveness = ComposerLiveness.Live,
+                    liveness = liveness,
                 )
             }
         }
@@ -58,7 +62,10 @@ class SilentTurnNoticeTest {
 
     @Test fun itSaysThirtyMinutesThenWholeHoursAsTimePasses() {
         rule.mainClock.autoAdvance = false
-        show()
+        var now = 1_000 * 3_600_000L
+        val since = now - 30 * 60_000L
+        rule.setContent { ComposerHost(TetherSkin.StudioDark) { SilentTurnNotice(since, onStop = null, wallClock = { now }) } }
+        rule.waitForIdle()
         rule.onNodeWithText("No output for 30 minutes").assertExists()
         now += 30 * 60_000L
         rule.mainClock.advanceTimeBy(61_000)
@@ -88,6 +95,40 @@ class SilentTurnNoticeTest {
         fixture = ComposerFixtures.idle
         rule.waitForIdle()
         gone()
+    }
+
+    private fun cancelling(): ChatFixtures.Folded {
+        val turn = fixture.projection.turnsById.getValue("t1").copy(status = Vocab.TURN_CANCELLING)
+        return fixture.copy(projection = fixture.projection.copy(turnsById = fixture.projection.turnsById + ("t1" to turn)))
+    }
+
+    @Test fun aTurnBeingStoppedTakesNoSecondStop() {
+        show()
+        fixture = cancelling()
+        rule.waitForIdle()
+        rule.onNodeWithTag(SILENT_TURN_STOP_TAG).assertIsNotEnabled().performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), interrupts)
+    }
+
+    @Test fun theStopKeyFollowsTheInterruptLock() {
+        liveness = ComposerLiveness(interruptLock = "Not connected", stale = null)
+        show()
+        rule.onNodeWithTag(SILENT_TURN_STOP_TAG).assertIsNotEnabled().performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), interrupts)
+    }
+
+    @Test fun aSavedCopySaysNothing() {
+        liveness = ComposerLiveness(interruptLock = null, stale = SessionSync(Freshness.Saved, 1L))
+        show()
+        gone()
+    }
+
+    @Test fun aPhoneClockSomeMinutesBehindStillSaysThirtyMinutes() {
+        session = silent(-7)
+        show()
+        rule.onNodeWithText("No output for 30 minutes").assertExists()
     }
 
     @Test fun inPortuguese() = I18n.use(I18n.PT_BR) {
