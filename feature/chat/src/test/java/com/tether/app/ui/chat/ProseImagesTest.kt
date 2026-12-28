@@ -97,19 +97,20 @@ class ProseImagesTest {
 
     @Test fun anImageIsOneNodeBeforeTheLinkRule() {
         assertEquals(
-            listOf(Text("see "), Image("/api/files?path=%2Ftmp%2Fa.png", "the shot"), Text(" now")),
+            listOf(Text("see "), Image("/api/files?path=%2Ftmp%2Fa.png", "the shot", "/tmp/a.png"), Text(" now")),
             parseInline("see ![the shot](/tmp/a.png) now"),
         )
         // The alt is trimmed; an empty one is the file name.
-        assertEquals(listOf(Image("/api/files?path=%2Ftmp%2Fa.png", "a.png")), parseInline("![  ](/tmp/a.png)"))
+        assertEquals(listOf(Image("/api/files?path=%2Ftmp%2Fa.png", "a.png", "/tmp/a.png")), parseInline("![  ](/tmp/a.png)"))
         assertEquals(listOf(Image("https://h/p.png", "p")), parseInline("![ p ](https://h/p.png)"))
     }
 
     @Test fun anUnsafeTargetDegradesToItsAltTextOrTheTarget() {
-        assertEquals(listOf(Span(listOf(Text("alt")))), parseInline("![alt](javascript:void)"))
-        assertEquals(listOf(Span(listOf(Text("alt")))), parseInline("![alt](data:image/png;base64,AAAA)"))
-        assertEquals(listOf(Span(listOf(Text("data:x")))), parseInline("![](data:x)"))
-        assertEquals(listOf(Span(listOf(Strong(listOf(Text("b")))))), parseInline("![**b**](rel.png)"))
+        fun after(target: String) = MdInline.Target(target, paren = true)
+        assertEquals(listOf(Span(listOf(Text("alt"), after("javascript:void")))), parseInline("![alt](javascript:void)"))
+        assertEquals(listOf(Span(listOf(Text("alt"), after("data:image/png;base64,AAAA")))), parseInline("![alt](data:image/png;base64,AAAA)"))
+        assertEquals(listOf(Span(listOf(MdInline.Target("data:x", paren = false)))), parseInline("![](data:x)"))
+        assertEquals(listOf(Span(listOf(Strong(listOf(Text("b"))), after("rel.png")))), parseInline("![**b**](rel.png)"))
     }
 
     @Test fun theLinkRuleStillWinsAnEarlierBracketLikeTheWeb() {
@@ -120,12 +121,12 @@ class ProseImagesTest {
             parseInline("[![badge](https://h/b.png)](https://x.test)"),
         )
         // An image inside emphasis is an image inside the emphasis.
-        assertEquals(listOf(Strong(listOf(Image("/api/files?path=%2Fa.png", "a.png")))), parseInline("**![](/a.png)**"))
+        assertEquals(listOf(Strong(listOf(Image("/api/files?path=%2Fa.png", "a.png", "/a.png")))), parseInline("**![](/a.png)**"))
     }
 
     @Test fun anImageIsInTheFindCountAsNothing() {
         assertEquals(0, countMarkdownMatches("![needle](/tmp/needle.png)", "needle"))
-        assertEquals(1, countMarkdownMatches("![needle](rel/x.png)", "needle")) // an unsafe target is its alt text
+        assertEquals(2, countMarkdownMatches("![needle](rel/needle.png)", "needle")) // an unsafe target is its alt text and target
     }
 
     // ── the flow around it (markdown.tsx:236-247; globals.css .md-img-link inline-block) ─────
@@ -133,14 +134,14 @@ class ProseImagesTest {
     private fun pieces(text: String) = proseTextPieces((parseMarkdown(text).single() as MdBlock.Paragraph).lines)
 
     @Test fun picturesOnOneLineSitSideBySideAndOnSeparateLinesTheyStack() {
-        val a = Image("/api/files?path=%2Fa.png", "a.png")
-        val b = Image("/api/files?path=%2Fb.png", "b.png")
+        val a = Image("/api/files?path=%2Fa.png", "a.png", "/a.png")
+        val b = Image("/api/files?path=%2Fb.png", "b.png", "/b.png")
         assertEquals(listOf<ProsePiece>(ProsePiece.Images(listOf(a, b))), pieces("![](/a.png) ![](/b.png)"))
         assertEquals(listOf<ProsePiece>(ProsePiece.Images(listOf(a)), ProsePiece.Images(listOf(b))), pieces("![](/a.png)\n![](/b.png)"))
     }
 
     @Test fun textAroundAPictureStaysTextAndNoBlankLineAppears() {
-        val a = Image("/api/files?path=%2Fa.png", "a.png")
+        val a = Image("/api/files?path=%2Fa.png", "a.png", "/a.png")
         assertEquals(
             listOf(
                 ProsePiece.Text(listOf(listOf(Text("before")))),
@@ -153,7 +154,7 @@ class ProseImagesTest {
     }
 
     @Test fun aStyledOrLinkedRunKeepsItsStyleAroundAPicture() {
-        val a = Image("/api/files?path=%2Fa.png", "a.png")
+        val a = Image("/api/files?path=%2Fa.png", "a.png", "/a.png")
         val got = pieces("**bold ![](/a.png) more**")
         assertEquals(
             listOf(
@@ -258,7 +259,7 @@ class ProseImagesTest {
     @Test fun aFailedLoadDegradesToTheAltAndImageUnavailable() {
         show("![the shot](/tmp/a.png)", ToolFixtures.FakeLoader(MediaImage.Failed))
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image-missing")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("the shot (image unavailable)").assertExists()
+        rule.onNodeWithText("the shot (image unavailable) (\u2066/tmp/a.png\u2069)").assertExists()
         rule.onAllNodesWithTag("md-image").assertCountEquals(0)
     }
 
@@ -270,7 +271,7 @@ class ProseImagesTest {
         }
         show("![the shot](/tmp/a.png)", loader)
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image-missing")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("the shot (stopped loading, tap to try again)").performClick()
+        rule.onNodeWithText("the shot (stopped loading, tap to try again) (\u2066/tmp/a.png\u2069)").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("md-image")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(2, tries)
     }

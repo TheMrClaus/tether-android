@@ -14,9 +14,9 @@ import java.nio.charset.CodingErrorAction
  *   - http(s) URL                      -> used as is (no credential, no referrer)
  *   - a URL the app already serves     -> passed through unchanged
  *     (`/api/tool-media/<sha256>.<ext>`, `/api/files?path=...`)
- *   - `/abs/path` or `file:///abs/path` -> `/api/files?path=<encoded path>`
+ *   - `/abs/path`, `file:///abs/path` or `sandbox:/abs/path` -> `/api/files?path=<encoded path>`
  * Everything else (`data:`, `javascript:`, a relative path, `//host/x`) is null: the caller
- * degrades the image to its alt text. JS `/i` without `u` folds ASCII only, so the patterns use an
+ * degrades the image to its alt text and target. JS `/i` without `u` folds ASCII only, so the patterns use an
  * inline `(?i)` (ASCII) and never `RegexOption.IGNORE_CASE` (which also folds Unicode).
  */
 
@@ -34,11 +34,13 @@ internal fun resolveImageSrc(target: String): String? {
     if (HTTP_URL.containsMatchIn(target)) return target
     if (SERVED_MEDIA_URL.containsMatchIn(target)) return target
     var path = target
+    var encoded = FileLinks.sandboxPath(target)
     if (FILE_URL.containsMatchIn(target)) {
         // Only the host-less `file:///abs` form: `file://host/x` names another machine.
         if (!FILE_URL_ABS.containsMatchIn(target)) return null
-        path = decodeUriComponent(target.substring("file://".length)) ?: return null // malformed percent-escape
+        encoded = target.substring("file://".length)
     }
+    if (encoded != null) path = decodeUriComponent(encoded) ?: return null // malformed percent-escape
     if (!path.startsWith("/") || path.startsWith("//")) return null
     return FILES_ROUTE_PREFIX + encodeUriComponent(path)
 }

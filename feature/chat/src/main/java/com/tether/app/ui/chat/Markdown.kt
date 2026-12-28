@@ -270,6 +270,11 @@ internal fun linePlan(nodes: List<MdInline>): ProsePlan {
             is MdInline.Link -> walk(node.children)
             is MdInline.FileLink -> walk(node.children)
             is MdInline.Span -> walk(node.children)
+            is MdInline.Target -> {
+                if (node.paren) segments.add(ProsePlan.Segment(" ("))
+                segments.add(ProsePlan.Segment(shortTarget(node.target), code = true))
+                if (node.paren) segments.add(ProsePlan.Segment(")"))
+            }
             is MdInline.Strong -> walk(node.children)
             is MdInline.Em -> walk(node.children)
             is MdInline.Image -> Unit // drawn as a picture ([MdInlines] cuts it out), not as text
@@ -327,7 +332,9 @@ private fun AnnotatedString.Builder.appendInline(
                     ),
                 ) { appendInline(node.children, t, type, weight, onLink, cursor, plan) }
             }
-            is MdInline.Span -> appendInline(node.children, t, type, weight, onLink, cursor, plan, files)
+            // tth-8vog: an inert link or picture: no file links in its label either.
+            is MdInline.Span -> appendInline(node.children, t, type, weight, onLink, cursor, plan)
+            is MdInline.Target -> appendTarget(node.target, node.paren, cursor, t, plan)
             is MdInline.Strong -> {
                 val w = bolder(weight)
                 withStyle(SpanStyle(fontWeight = FontWeight(w))) { appendInline(node.children, t, type, w, onLink, cursor, plan, files) }
@@ -338,6 +345,26 @@ private fun AnnotatedString.Builder.appendInline(
             // A picture is cut out before text is built ([MdInlines]); a caller that did not gets its alt text.
             is MdInline.Image -> appendMarked(node.alt, null, t, plan = plan)
         }
+    }
+}
+
+/**
+ * tth-8vog: where an inert link or picture pointed: quiet text in its own left-to-right isolate (its own controls are
+ * drawn as tokens, so none can leave it), no link and no file detection.
+ */
+internal fun AnnotatedString.Builder.appendTarget(
+    target: String,
+    paren: Boolean,
+    cursor: FindCursor?,
+    t: TetherTokens,
+    plan: ProsePlan? = null,
+) {
+    withStyle(SpanStyle(color = t.muted)) {
+        if (paren) appendMarked(" (", null, t, plan = plan)
+        append('\u2066')
+        appendMarked(shortTarget(target), cursor, t, SafeText.Rule.Code)
+        append('\u2069')
+        if (paren) appendMarked(")", null, t, plan = plan)
     }
 }
 
