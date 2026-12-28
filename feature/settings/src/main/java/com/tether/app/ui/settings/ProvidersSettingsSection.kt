@@ -2,6 +2,10 @@
 
 package com.tether.app.ui.settings
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import com.tether.app.client.ProviderCliRemove
+import com.tether.app.client.ProviderCliInstallJob
 import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
@@ -139,6 +143,11 @@ object ProviderCliTags {
     fun remove(id: String) = "provider-remove:$id"
     fun rowError(id: String) = "provider-row-error:$id"
     fun rowCommand(id: String) = "provider-row-command:$id"
+    fun removeHarness(id: String) = "provider-remove-harness:$id"
+    fun removePanel(id: String) = "provider-remove-panel:$id"
+    fun removeConfirm(id: String) = "provider-remove-confirm:$id"
+    fun removeClose(id: String) = "provider-remove-close:$id"
+    fun removeOutcome(id: String) = "provider-remove-outcome:$id"
     fun addAccount(id: String) = "provider-add-account:$id"
 }
 
@@ -180,6 +189,22 @@ internal fun quickActionName(installed: Boolean, running: Boolean, provider: Str
     installed -> tr("Update {provider}", "provider" to provider)
     running -> tr("Installing… {provider}", "provider" to provider)
     else -> tr("Install {provider}", "provider" to provider)
+}
+
+/** What a finished removal job says: what detection measured afterwards, never what a new turn will start. Null: nothing to say. */
+internal fun removeOutcomeText(label: String, job: ProviderCliInstallJob): String? {
+    if (job.action != "remove") return null
+    if (job.phase == "failed") {
+        return if (job.unverified) tr("The removal command finished, but Tether couldn’t verify the result.")
+        else job.reason?.let { serverSentence(SafeText.line(it)) } ?: tr("Removal failed")
+    }
+    if (job.phase != "done") return null
+    val path = job.remaining?.path
+    return when {
+        path == null -> tr("Removed.")
+        job.remaining?.source == "bundled" -> tr("Removed. Tether found its bundled copy of {label}.", "label" to label)
+        else -> tr("Removed. Tether found another copy at {location}.", "location" to SafeText.exact(path))
+    }
 }
 
 /** The question before a removal or a sign-out, naming the account and its folder. */
@@ -260,7 +285,11 @@ internal fun ProvidersSettingsSection(
         }
     }
 
+    val departed = selectedProvider?.takeIf { overview != null && overview.providers.none { p -> p.id == it } }
+    if (departed != null) LaunchedEffect(controller, departed) { controller.followDeparted(departed) }
+
     ProvidersListView(
+        departed = departed,
         controller = controller,
         serverSettings = serverSettings,
         onSelectProvider = onSelectProvider,
@@ -270,6 +299,7 @@ internal fun ProvidersSettingsSection(
 
 @Composable
 private fun ProvidersListView(
+    departed: String?,
     controller: ProviderCliController,
     serverSettings: ServerSettingsBinding,
     onSelectProvider: (String) -> Unit,
@@ -296,6 +326,7 @@ private fun ProvidersListView(
     val anyRunning = providers.any { it.installJob.running }
 
     ProvidersRoot(ProviderCliTags.List) {
+        controller.departedJob?.takeIf { it.provider == departed }?.let { RemoveOutcome(it.provider, SafeText.line(controller.removedLabel(it.provider)), it) }
         // `.topBar`: the line, then the keys and the search on one wrapping row. The bar above already says "Providers".
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
@@ -552,7 +583,8 @@ private fun ProviderCompactRow(
         }
         if (showQuickAction) {
             val running = entry.installJob.running
-            val label = if (entry.installed) tr("Update") else if (running) tr("Installing…") else tr("Install")
+            val removing = running && entry.installJob.action == "remove"
+            val label = if (entry.installed) tr("Update") else if (removing) tr("Removing…") else if (running) tr("Installing…") else tr("Install")
             ProviderKey(
                 onClick = onQuickAction,
                 enabled = quickActionEnabled,
@@ -560,7 +592,7 @@ private fun ProviderCompactRow(
                 label = label,
                 icon = if (entry.installed) null else if (running) TetherIcons.Loader else TetherIcons.Download,
                 spin = running,
-                contentDescription = quickActionName(entry.installed, running, SafeText.line(entry.label)),
+                contentDescription = if (removing) null else quickActionName(entry.installed, running, SafeText.line(entry.label)),
                 modifier = Modifier
                     .padding(end = 12.dp)
                     .testTag(if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id)),
@@ -614,9 +646,20 @@ private fun ProviderBadge(text: String, tone: BadgeTone, icon: ImageVector? = nu
 private fun ProviderStatusBadge(entry: ProviderCliEntry, modifier: Modifier = Modifier) {
     val m = modifier.testTag(ProviderCliTags.badge(entry.id))
     when {
-        entry.installJob.running ->
-            ProviderBadge(if (entry.installJob.action == "update") tr("Updating…") else tr("Installing…"), BadgeTone.Running, TetherIcons.Loader, spin = true, modifier = m)
-        entry.installJob.phase == "failed" -> ProviderBadge(tr("Install failed"), BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
+        entry.installJob.running -> ProviderBadge(
+            when (entry.installJob.action) {
+                "update" -> tr("Updating…")
+                "remove" -> tr("Removing…")
+                else -> tr("Installing…")
+            },
+            BadgeTone.Running,
+            TetherIcons.Loader,
+            spin = true,
+            modifier = m,
+        )
+        // An unverified removal is not a failed one: the badge says what detection finds, the details say the rest.
+        entry.installJob.phase == "failed" && !entry.installJob.unverified ->
+            ProviderBadge(if (entry.installJob.action == "remove") tr("Removal failed") else tr("Install failed"), BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
         // Gemini has no switch: it runs through a profile the operator adds. A newer version still shows first.
         needsSetup(entry) -> ProviderBadge(tr("Needs setup"), BadgeTone.Warn, TetherIcons.TriangleAlert, modifier = m)
         entry.updateStatus == "recently_updated" -> ProviderBadge(tr("Recently updated"), BadgeTone.OkStrong, TetherIcons.Sparkles, modifier = m)
@@ -789,6 +832,8 @@ private fun ProviderDetailView(
     val form = controller.formFor(entry)
     val label = SafeText.line(entry.label)
     val running = entry.installJob.running
+    val removingNow = running && entry.installJob.action == "remove"
+    val copy: (String) -> Unit = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } }
     val nonClaudeAccounts = remember(entry.id, entry.accounts) {
         if (entry.id == "claude") entry.accounts.filter { it.authKind == "api-key" } else entry.accounts
     }
@@ -890,13 +935,13 @@ private fun ProviderDetailView(
                         onClick = { controller.installOrUpdate(entry.id, "install") },
                         enabled = canStart,
                         tone = KeyTone.Primary,
-                        label = if (running) tr("Installing…") else tr("Install {label}", "label" to label),
+                        label = if (removingNow) tr("Removing…") else if (running) tr("Installing…") else tr("Install {label}", "label" to label),
                         icon = if (running) TetherIcons.Loader else TetherIcons.Download,
                         iconSize = 14.dp,
                         spin = running,
                         modifier = Modifier.testTag(ProviderCliTags.install(entry.id)),
                     )
-                } else if (entry.updatable) {
+                } else if (entry.updatable && !removingNow) {
                     ProviderKey(
                         onClick = { controller.installOrUpdate(entry.id, "update") },
                         enabled = canStart,
@@ -941,7 +986,7 @@ private fun ProviderDetailView(
                 Hairline()
                 NoteRow { InfoNote(tr("Version check note: {note}", "note" to SafeText.line(it))) }
             }
-            entry.installJob.reason?.let {
+            entry.installJob.reason?.takeIf { entry.installJob.action != "remove" }?.let {
                 Hairline()
                 NoteRow { ErrorNote(SafeText.line(it)) }
             }
@@ -1003,7 +1048,7 @@ private fun ProviderDetailView(
                         form = form,
                         signInSafe = accountSignInSafe(account.imported, serverProtocol),
                         opener = opener,
-                        onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } },
+                        onCopy = copy,
                     )
                     if (idx < nonClaudeAccounts.lastIndex) Hairline()
                 }
@@ -1036,6 +1081,121 @@ private fun ProviderDetailView(
                     Hairline()
                     EngineDetails(serverSettings, engineCard.id, narrow)
                 }
+            }
+        }
+
+        RemoveSection(entry, controller, label, copy)
+    }
+}
+
+@Composable
+private fun RemoveOutcome(id: String, label: String, job: ProviderCliInstallJob) {
+    val text = removeOutcomeText(label, job) ?: return
+    val m = Modifier.testTag(ProviderCliTags.removeOutcome(id))
+    // Already in the app's language (or passed through [serverSentence]).
+    if (job.phase == "failed") ErrorNote(text, m) else InfoNote(text, m.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/** The end of a provider's page (web `removeSection`): the last outcome, the quiet Remove key and its panel. */
+@Composable
+private fun RemoveSection(entry: ProviderCliEntry, controller: ProviderCliController, label: String, onCopy: (String) -> Unit) {
+    val job = entry.installJob
+    val info = entry.remove
+    val outcome = removeOutcomeText(label, job) != null
+    if (info == null && !outcome) return
+    val removingNow = job.running && job.action == "remove"
+    val open = controller.removing == entry.id
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (outcome) RemoveOutcome(entry.id, label, job)
+        if (info != null) {
+            ProviderKey(
+                onClick = { if (open) controller.closeRemoval() else controller.openRemoval(entry.id) },
+                enabled = !job.running,
+                label = if (removingNow) tr("Removing…") else tr("Remove"),
+                icon = if (removingNow) TetherIcons.Loader else TetherIcons.Trash2,
+                spin = removingNow,
+                contentDescription = tr("Remove {label}", "label" to label),
+                modifier = Modifier.testTag(ProviderCliTags.removeHarness(entry.id)),
+            )
+            if (open) RemovePanel(entry, info, controller, label, onCopy)
+        }
+    }
+}
+
+/** What goes, what stays and who is running; or, with no proof, where it is and how to remove it by hand. */
+@Composable
+private fun RemovePanel(entry: ProviderCliEntry, info: ProviderCliRemove, controller: ProviderCliController, label: String, onCopy: (String) -> Unit) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { reveal.bringIntoView() }
+    val location = SafeText.exact(info.location.orEmpty())
+    val named = tr("Confirm removal of {label}", "label" to label)
+
+    @Composable
+    fun sentence(text: String) = Text(text, color = t.ink, style = settingsText(type.ui, 12.8f, 400, lineHeight = 1.4f))
+
+    @Composable
+    fun exact(text: String) = Text(SafeText.exact(text), color = t.ink, style = settingsText(type.mono, 11.52f, 400, lineHeight = 1.45f))
+
+    CompactCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(reveal)
+                .semantics { contentDescription = named }
+                .testTag(ProviderCliTags.removePanel(entry.id))
+                .padding(horizontal = 14.4.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (info.kind) {
+                ProviderCliRemove.BUNDLED -> sentence(tr("This copy comes with Tether and cannot be removed here."))
+                ProviderCliRemove.MANUAL -> {
+                    sentence(tr("Remove this copy the way you installed it. It is at {location}.", "location" to location))
+                    info.blocker?.let {
+                        sentence(tr("Tether does not remove this copy: it cannot confirm that {file} belongs to it, and this command may delete that file. Check it first.", "file" to SafeText.exact(it)))
+                    }
+                    info.command?.let {
+                        exact(it)
+                        CopyKey(tr("Copy command"), it, onCopy)
+                    }
+                }
+                else -> {
+                    val version = entry.detected.version?.let { "v${SafeText.line(it)}" }
+                    sentence(tr("Remove {program} at {location}?", "program" to listOfNotNull(label, version).joinToString(" "), "location" to location))
+                    info.files.forEach { exact(it) }
+                    if (info.kind == ProviderCliRemove.NPM) info.command?.let { exact(it) }
+                    sentence(tr("Your sign-ins, settings and chats stay."))
+                    if (info.runningChats > 0) {
+                        sentence(
+                            trn(
+                                info.runningChats,
+                                "{n} chat with {label} is running. Removing it won’t stop the chat.",
+                                "{n} chats with {label} are running. Removing it won’t stop them.",
+                                "label" to label,
+                            ),
+                        )
+                    }
+                    sentence(tr("New turns may fail if they need this copy."))
+                }
+            }
+            if (controller.removalChanged) ErrorNote(tr("This copy changed since it was shown, so nothing was removed. Check it again."))
+            KeyRow {
+                if (info.removable) {
+                    ProviderKey(
+                        onClick = { controller.remove(entry.id, info) },
+                        enabled = !controller.checkingRemoval && !entry.installJob.running && controller.removeRequests[entry.id] != true,
+                        tone = KeyTone.Danger,
+                        label = tr("Remove {label}", "label" to label),
+                        icon = TetherIcons.Trash2,
+                        modifier = Modifier.testTag(ProviderCliTags.removeConfirm(entry.id)),
+                    )
+                }
+                ProviderKey(
+                    onClick = { controller.closeRemoval() },
+                    label = if (info.removable) tr("Cancel") else tr("Close"),
+                    modifier = Modifier.testTag(ProviderCliTags.removeClose(entry.id)),
+                )
             }
         }
     }

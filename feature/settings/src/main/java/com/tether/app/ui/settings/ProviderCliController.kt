@@ -10,8 +10,11 @@ import androidx.lifecycle.viewModelScope
 import com.tether.app.client.ProviderCliAccountStatus
 import com.tether.app.client.ProviderCliActionAck
 import com.tether.app.client.ProviderCliEntry
+import com.tether.app.client.ProviderCliInstallJob
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
+import com.tether.app.client.ProviderCliRemove
+import com.tether.app.client.ProviderCliRemoveAck
 import com.tether.app.client.ProviderCliSource
 import com.tether.app.client.SecurityResult
 import com.tether.app.protocol.i18n.tr
@@ -125,6 +128,23 @@ class ProviderCliController(
         private set
     var accountError: String? by mutableStateOf(null)
         private set
+    /** The provider whose removal panel is open. */
+    var removing: String? by mutableStateOf(null)
+        private set
+    /** The panel's fresh read is on its way: the confirm key waits for it. */
+    var checkingRemoval: Boolean by mutableStateOf(false)
+        private set
+    /** The server answered `remove_changed`: the panel says so over the new values. */
+    var removalChanged: Boolean by mutableStateOf(false)
+        private set
+    /** Providers with a removal request on its way. */
+    val removeRequests = mutableStateMapOf<String, Boolean>()
+    /** The job of a row that left the list with its removal ([followDeparted]). */
+    var departedJob: ProviderCliInstallJob? by mutableStateOf(null)
+        private set
+    private val removedLabels = mutableMapOf<String, String>()
+    private var removalRead = 0
+
     /** Providers with an install or update request on its way (one press, one request). */
     val installRequests = mutableStateMapOf<String, Boolean>()
 
@@ -166,6 +186,7 @@ class ProviderCliController(
         subProvider = entry.subProviders.firstOrNull()?.id.orEmpty(),
     ).also {
         openForm = it
+        closeRemoval()
         accountError = null
         rowErrors.clear()
         rowCommands.clear()
@@ -173,6 +194,7 @@ class ProviderCliController(
 
     fun resetForm() {
         openForm = null
+        closeRemoval()
         accountError = null
         rowErrors.clear()
         rowCommands.clear()
@@ -263,6 +285,81 @@ class ProviderCliController(
             }
             installRequests[provider] = false
         }
+    }
+
+    /** Opens the removal panel over what detection finds now, not what it found when the page was opened. */
+    fun openRemoval(provider: String) {
+        removalChanged = false
+        removing = provider
+        checkingRemoval = true
+        val read = ++removalRead
+        scope.launch {
+            reload(forceRefresh = true)
+            if (read == removalRead) checkingRemoval = false
+        }
+    }
+
+    fun closeRemoval() {
+        removing = null
+        removalChanged = false
+    }
+
+    /**
+     * One press, one POST. No answer (a timeout, a lost connection) is never a reason to send it again: the
+     * overview is read, and its job says what happened.
+     */
+    fun remove(provider: String, info: ProviderCliRemove) {
+        val target = origin ?: return
+        if (!info.removable || removeRequests[provider] == true) return
+        removeRequests[provider] = true
+        removedLabels[provider] = overview?.providers?.firstOrNull { it.id == provider }?.label ?: provider
+        error = null
+        removalChanged = false
+        scope.launch {
+            val res = source.remove(target, provider, info)
+            reload()
+            val answer = (res as? SecurityResult.Ok)?.value
+            if (answer?.code == ProviderCliRemoveAck.CHANGED) {
+                if (removing == provider) removalChanged = true
+            } else {
+                if (removing == provider) closeRemoval()
+                val job = overview?.providers?.firstOrNull { it.id == provider }?.installJob
+                val started = job?.action == "remove" && job.running
+                if (answer != null) {
+                    if (!answer.ok) error = answer.message ?: tr("Could not remove it.")
+                } else if (!started) {
+                    error = errorText(res, tr("Could not remove it."))
+                }
+                onHostChanged()
+            }
+            removeRequests[provider] = false
+        }
+    }
+
+    fun removedLabel(provider: String): String = removedLabels[provider] ?: provider
+
+    /**
+     * A row can leave the list with its removal (Gemini CLI is listed only where installed): its outcome is then
+     * read from the job itself, until the job ends. Runs for as long as the caller's page is up.
+     */
+    suspend fun followDeparted(provider: String) {
+        val target = origin ?: return
+        if (departedJob?.provider != provider) departedJob = null
+        var wait = PROVIDER_POLL_MS
+        while (true) {
+            visible.first { it }
+            val res = source.installJob(target, provider)
+            if (res is SecurityResult.Ok) {
+                departedJob = res.value
+                if (!res.value.running) break
+                wait = PROVIDER_POLL_MS
+            } else {
+                if (isAbsent(res)) return
+                wait = (wait * 2).coerceAtMost(PROVIDER_POLL_MAX_MS)
+            }
+            delay(wait)
+        }
+        if (departedJob?.action == "remove") onHostChanged()
     }
 
     fun updateAll() {
