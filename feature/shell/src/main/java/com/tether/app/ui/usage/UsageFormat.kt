@@ -2,7 +2,7 @@ package com.tether.app.ui.usage
 
 import com.tether.app.protocol.i18n.dateFormatter
 import com.tether.app.protocol.i18n.DateKind
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import com.tether.app.protocol.fold.numberToString
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.i18n.I18n
@@ -28,7 +28,8 @@ data class UsageEnv(
     val fixedNow: Long? = null,
 )
 
-val LocalUsageEnv = staticCompositionLocalOf { UsageEnv() }
+/** Unprovided, every read builds a fresh env, so the phone's zone is read as it is now, not once per process. */
+val LocalUsageEnv = compositionLocalWithComputedDefaultOf { UsageEnv() }
 
 /**
  * The web's number and date formats on these surfaces (usage-dashboard.tsx:52-58, the dialogs'

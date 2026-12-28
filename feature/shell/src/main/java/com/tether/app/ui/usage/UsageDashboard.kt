@@ -872,7 +872,7 @@ private fun PhoneLeaders(data: UsageAnalytics) {
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(UsageTags.Leaders), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Large text in Portuguese leaves half a row too narrow for the longer labels and the name: one leader per row.
-        val perRow = if (I18n.locale(java.util.Locale.US) != java.util.Locale.US && LocalDensity.current.fontScale > 1.15f) 1 else 2
+        val perRow = if (I18n.locale(java.util.Locale.US) != java.util.Locale.US && LocalDensity.current.fontScale >= 1.15f) 1 else 2
         items.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (label, value, detail) ->

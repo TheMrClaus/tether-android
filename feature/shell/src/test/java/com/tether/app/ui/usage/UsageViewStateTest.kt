@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -21,13 +23,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.UsageCall
 import com.tether.app.protocol.i18n.I18n
+import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.ThemeMode
 import java.time.ZoneId
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -177,6 +182,56 @@ class UsageViewStateTest {
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onAllNodesWithText(text, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertEquals(text, false, layouts.single().isLineEllipsized(0))
+        }
+    }
+
+    @Test
+    fun largePortugueseTextGivesEachLeaderItsOwnRow() {
+        var scale by mutableStateOf(1f)
+        var language by mutableStateOf("") // drawn again inside each I18n.use
+        val content = page(UsageFixtures.ANALYTICS_JSON)
+        rule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, scale)) { androidx.compose.runtime.key(language) { content() } }
+        }
+        fun rows(at: Float, tag: String) = I18n.use(tag) {
+            language = tag
+            scale = at
+            rule.waitForIdle()
+            listOf("Harness", "Model", "Agent", "Provider")
+                .map { rule.onNodeWithText("${tr(it)}:", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
+                .distinct().size
+        }
+        assertEquals(2, rows(1f, "pt-BR"))
+        assertEquals(4, rows(1.15f, "pt-BR"))
+        assertEquals(2, rows(1.3f, "en"))
+    }
+
+    @Test
+    fun theUnprovidedEnvFollowsThePhonesZoneAndAProvidedOneStays() {
+        val zone = TimeZone.getDefault()
+        var composition by mutableIntStateOf(0)
+        var live = 0
+        var fixed = 0
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
+            rule.setContent {
+                androidx.compose.runtime.key(composition) {
+                    live = heatOffsetHours(LocalUsageEnv.current.zone, UsageFixtures.NOW.toLong())
+                    CompositionLocalProvider(LocalUsageEnv provides UsageFixtures.env) {
+                        fixed = heatOffsetHours(LocalUsageEnv.current.zone, UsageFixtures.NOW.toLong())
+                    }
+                }
+            }
+            rule.runOnIdle { assertEquals(-3, live) }
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"))
+            composition++
+            rule.runOnIdle {
+                assertEquals(6, live)
+                assertEquals(0, fixed)
+            }
+        } finally {
+            TimeZone.setDefault(zone)
         }
     }
 
