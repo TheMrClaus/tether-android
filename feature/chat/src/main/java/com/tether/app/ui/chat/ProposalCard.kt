@@ -36,6 +36,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.snapshots.Snapshot
+import com.tether.app.protocol.model.AgentSession
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,6 +149,8 @@ class ProposalActions(
     val chosen: MutableMap<String, JsonObject> = HashMap(),
     /** The server speaks protocol >= 175 ([com.tether.app.client.proposalCardSupported]): a proposal shows as its card; below it the tool row stays. */
     val cardShown: Boolean = false,
+    /** The session list, for a started card's link. Read only while such a card composes. */
+    val roster: () -> List<AgentSession> = { emptyList() },
 ) {
     companion object {
         val Unavailable = ProposalActions()
@@ -156,6 +164,7 @@ fun buildProposalActions(
     host: ProposalOptionsHost?,
     chosen: MutableMap<String, JsonObject>,
     cardShown: Boolean,
+    roster: () -> List<AgentSession>,
 ): ProposalActions {
     fun send(kind: String, proposalId: String, settings: JsonObject?) {
         if (sessionId != null) vm.client.sendProposal(com.tether.app.protocol.ClientMessage.ProposalFrame(kind, sessionId, proposalId, settings, java.util.UUID.randomUUID().toString()))
@@ -170,6 +179,7 @@ fun buildProposalActions(
         optionsHost = host,
         chosen = chosen,
         cardShown = cardShown,
+        roster = roster,
     )
 }
 
@@ -180,7 +190,8 @@ fun rememberProposalActions(vm: com.tether.app.ui.TetherViewModel, sessionId: St
     val protocol by vm.client.serverProtocolVersion.collectAsStateWithLifecycle()
     val chosen = remember { HashMap<String, JsonObject>() }
     val shown = com.tether.app.client.proposalCardSupported(protocol)
-    return remember(vm.client, sessionId, local, host, shown) { buildProposalActions(vm, sessionId, local, host, chosen, shown) }
+    val sessions = vm.displaySessions.collectAsStateWithLifecycle()
+    return remember(vm.client, sessionId, local, host, shown) { buildProposalActions(vm, sessionId, local, host, chosen, shown) { sessions.value } }
 }
 
 val LocalProposalActions = compositionLocalOf { ProposalActions.Unavailable }
@@ -267,6 +278,11 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
     var optionsOpen by remember(proposal.proposalId) { mutableStateOf(false) }
     var previewOpen by remember(proposal.proposalId) { mutableStateOf(false) }
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    if (state.resolved) {
+        ProposalRecord(view, modifier) { previewOpen = true }
+        if (previewOpen) ProposalPreviewDialog(proposal) { previewOpen = false }
+        return
+    }
     val shape = RoundedCornerShape(14.dp)
     val title = remember(proposal.title) { SafeText.line(proposal.title) }
     val promptText = remember(proposal.prompt) { SafeText.prose(proposal.prompt) }
@@ -297,81 +313,61 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
                 }
                 // `.proposal-head` is weight 500, so "Pick one" stands out by the same step as on the web.
                 Text(head, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                ProposalStatus(view)
             }
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (state == ProposalState.Started && proposal.startedSessionId != null) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     title, color = t.ink, fontSize = 15.sp, lineHeight = titleLine, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(end = if (state.resolved) 0.dp else 24.dp).testTag("proposal-title"),
+                    modifier = Modifier.fillMaxWidth().padding(end = 24.dp).testTag("proposal-title"),
                 )
                 Text(
                     promptText, color = t.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = tr("Read the full prompt")) { previewOpen = true }.testTag("proposal-preview"),
                 )
-                when (state) {
-                    ProposalState.Started -> {
-                        Text(tr("Running in a new session."), color = t.muted, fontSize = 13.sp)
-                        val id = proposal.startedSessionId
-                        if (id != null) {
-                            Text(
-                                tr("Open “{title}” →", "title" to SafeText.line(proposal.startedSessionName ?: proposal.title)), color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline,
-                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clickable(role = Role.Button) { actions.onOpenSession(id) }.testTag("proposal-open"),
-                            )
-                        }
-                    }
-                    ProposalState.Here -> Text(tr("The prompt was sent to this session."), color = t.muted, fontSize = 13.sp)
-                    ProposalState.Expired -> Text(view.closedNote ?: tr("This proposal can no longer be started."), color = t.muted, fontSize = 13.sp)
-                    else -> Unit
-                }
-                if (!state.resolved && refusalText != null) {
+                if (refusalText != null) {
                     Text(
                         tr("Couldn’t start. {refusalText}", "refusalText" to serverSentence(refusalText)), color = t.danger, fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth().background(t.dangerWash, RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, t.dangerEdge), RoundedCornerShape(8.dp)).padding(8.dp)
                             .semantics { liveRegion = LiveRegionMode.Assertive }.testTag("proposal-error"),
                     )
                 }
-                if (!state.resolved) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (host != null && offered) {
-                            val replacedCount = proposal.replaced.size
-                            ProposalButton(
-                                tr("Options"), primary = false, enabled = !busy, expanded = optionsOpen || optionsShownExpanded,
-                                description = if (replacedCount > 0) replacedOptionsDescription(replacedCount) else tr("Options"),
-                                tag = "proposal-options",
-                                trailing = if (replacedCount > 0) {
-                                    { Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.padding(start = 4.dp).size(14.dp).testTag("proposal-warning")) }
-                                } else null,
-                            ) { optionsOpen = !optionsOpen }
-                        }
-                        Box(Modifier.weight(1f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ProposalButton(tr("Do it here"), primary = false, bare = true, enabled = !busy, tag = "proposal-here") { actions.onHere(proposal.proposalId) }
-                            ProposalButton(
-                                if (state == ProposalState.Starting) tr("Starting…") else tr("Start"), primary = true, enabled = !busy, tag = "proposal-start",
-                                leading = if (state == ProposalState.Starting) {
-                                    { SpinnerRing(t.accentInk, size = 14.dp, stroke = 2.dp, modifier = Modifier.padding(end = 6.dp)) }
-                                } else null,
-                            ) { actions.onStart(proposal.proposalId, actions.chosen[proposal.proposalId]) }
-                        }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (host != null && offered) {
+                        val replacedCount = proposal.replaced.size
+                        ProposalButton(
+                            tr("Options"), primary = false, enabled = !busy, expanded = optionsOpen || optionsShownExpanded,
+                            description = if (replacedCount > 0) replacedOptionsDescription(replacedCount) else tr("Options"),
+                            tag = "proposal-options",
+                            trailing = if (replacedCount > 0) {
+                                { Icon(TetherIcons.TriangleAlert, contentDescription = null, tint = t.warning, modifier = Modifier.padding(start = 4.dp).size(14.dp).testTag("proposal-warning")) }
+                            } else null,
+                        ) { optionsOpen = !optionsOpen }
+                    }
+                    Box(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProposalButton(tr("Do it here"), primary = false, bare = true, enabled = !busy, tag = "proposal-here") { actions.onHere(proposal.proposalId) }
+                        ProposalButton(
+                            if (state == ProposalState.Starting) tr("Starting…") else tr("Start"), primary = true, enabled = !busy, tag = "proposal-start",
+                            leading = if (state == ProposalState.Starting) {
+                                { SpinnerRing(t.accentInk, size = 14.dp, stroke = 2.dp, modifier = Modifier.padding(end = 6.dp)) }
+                            } else null,
+                        ) { actions.onStart(proposal.proposalId, actions.chosen[proposal.proposalId]) }
                     }
                 }
             }
         }
-        if (!state.resolved) {
-            // The X sits level with the title's first line: a 48dp hit box over the card, so it adds no height to the title row.
-            Box(
-                Modifier.align(Alignment.TopEnd).offset(y = headerHeight + 8.dp + 10.dp - 24.dp).size(48.dp)
-                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = tr("Dismiss")) { actions.onDismiss(proposal.proposalId) }.semantics { contentDescription = tr("Dismiss") }.testTag("proposal-dismiss"),
-                contentAlignment = Alignment.Center,
-            ) { Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
-        }
+        // The X sits level with the title's first line: a 48dp hit box over the card, so it adds no height to the title row.
+        Box(
+            Modifier.align(Alignment.TopEnd).offset(y = headerHeight + 8.dp + 10.dp - 24.dp).size(48.dp)
+                .clickable(enabled = !busy, role = Role.Button, onClickLabel = tr("Dismiss")) { actions.onDismiss(proposal.proposalId) }.semantics { contentDescription = tr("Dismiss") }.testTag("proposal-dismiss"),
+            contentAlignment = Alignment.Center,
+        ) { Icon(TetherIcons.X, contentDescription = null, tint = t.muted, modifier = Modifier.size(16.dp)) }
     }
-    if (!state.resolved && host != null) {
+    if (host != null) {
         val request = ProposalOptionsRequest(proposal.proposalId, actions.sessionId.orEmpty(), proposal.suggestions, proposal.replaced, view.faultRow, !busy) { actions.chosen[proposal.proposalId] = it }
         host.Settle(request)
     }
     val box = cardBounds
-    if (optionsOpen && !state.resolved && host != null && offered && box != null) ProposalOptionsPanel(proposal, view, box, host, busy) { actions.chosen[proposal.proposalId] = it }
+    if (optionsOpen && host != null && offered && box != null) ProposalOptionsPanel(proposal, view, box, host, busy) { actions.chosen[proposal.proposalId] = it }
     if (previewOpen) ProposalPreviewDialog(proposal) { previewOpen = false }
 }
 
@@ -379,19 +375,82 @@ fun ProposalCard(proposal: ProposalView, modifier: Modifier = Modifier, optionsS
 internal fun replacedOptionsDescription(count: Int): String =
     trn(count, "Options, {n} suggestion replaced", "Options, {n} suggestions replaced")
 
+/** A decided card: one quiet row (title opens the prompt, status word, the link to the started session). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProposalStatus(view: ProposalView) {
+private fun ProposalRecord(view: ProposalView, modifier: Modifier, onShowPrompt: () -> Unit) {
     val t = LocalTetherTokens.current
+    val actions = LocalProposalActions.current
+    val shape = RoundedCornerShape(14.dp)
+    val title = remember(view.title) { SafeText.line(view.title) }
+    val promptLabel = tr("Show prompt: {title}", "title" to title)
     val (icon, word) = when (view.state) {
         ProposalState.Started -> TetherIcons.Check to tr("Started")
         ProposalState.Here -> TetherIcons.Undo2 to tr("Continued here")
         ProposalState.Dismissed -> TetherIcons.Ban to tr("Dismissed")
-        ProposalState.Expired -> TetherIcons.Clock to if (view.closedNote != null) tr("Closed") else tr("Expired")
-        else -> return
+        else -> TetherIcons.Clock to if (view.closedNote != null) tr("Closed") else tr("Expired")
     }
-    Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("proposal-status"), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        modifier.fillMaxWidth().border(1.dp, t.border, shape).background(t.tintSm, shape).padding(horizontal = 12.dp)
+            .semantics { contentDescription = tr("New session: {title}", "title" to title) }
+            .testTag("proposal-card"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Icon(icon, contentDescription = null, tint = if (view.state == ProposalState.Started) t.running else t.muted, modifier = Modifier.size(14.dp))
-        Text(word, color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+        Row(
+            Modifier.weight(1f).widthIn(min = 160.dp).heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = promptLabel, onClick = onShowPrompt)
+                .semantics { contentDescription = promptLabel }.testTag("proposal-preview"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = t.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("proposal-title"))
+            Icon(TetherIcons.FileText, contentDescription = null, tint = t.muted, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+        }
+        Text(word, color = t.muted, fontSize = 12.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("proposal-status"))
+        if (view.state == ProposalState.Started) {
+            val started = startedSessionView(view, actions.roster(), actions.sessionId)
+            val name = SafeText.line(started.name)
+            val id = started.id
+            if (started.state == StartedSessionState.Gone) {
+                Text(tr("“{name}” is no longer listed", "name" to name), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp).testTag("proposal-gone"))
+            } else if (id != null) {
+                Row(
+                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { actions.onOpenSession(id) }.testTag("proposal-open"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (started.state == StartedSessionState.Archived) tr("Open “{name}” (archived)", "name" to name) else tr("Open “{name}”", "name" to name),
+                        color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A card that shrinks to its row while it starts above the reader's view: the list keeps its place in the old height, so the text
+ * being read would move up. The row after it is held where it was instead.
+ */
+internal class ProposalShrinkAnchor {
+    private var open: Set<String> = emptySet()
+
+    /** Call once per change of the rows, before the list measures them. */
+    fun rowsChanged(items: List<ChatItem>, list: LazyListState) {
+        val cards = items.filterIsInstance<ChatItem.Proposal>()
+        val before = open
+        open = cards.filter { !it.proposal.state.resolved }.mapTo(HashSet()) { it.key }
+        if (before.isEmpty()) return
+        val shrunk = cards.filter { it.proposal.state.resolved && it.key in before }.mapTo(HashSet()) { it.key }
+        if (shrunk.isEmpty()) return
+        Snapshot.withoutReadObservation {
+            val visible = list.layoutInfo.visibleItemsInfo
+            val first = visible.firstOrNull() ?: return@withoutReadObservation
+            val next = visible.getOrNull(1) ?: return@withoutReadObservation
+            if (first.offset < 0 && (first.key as? String) in shrunk) list.requestScrollToItem(next.index, -next.offset)
+        }
     }
 }
 
@@ -501,6 +560,9 @@ internal fun ProposalPreviewContent(proposal: ProposalView, onClose: () -> Unit)
             Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 Text(SafeText.line(proposal.title), color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(tr("Prompt for the new session · read only"), color = t.muted, fontSize = 12.sp)
+                if (proposal.state == ProposalState.Expired) {
+                    Text(proposal.closedNote ?: tr("This proposal can no longer be started."), color = t.muted, fontSize = 13.sp, modifier = Modifier.testTag("proposal-closed-note"))
+                }
             }
             Box(
                 Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = tr("Close preview"), onClick = onClose).semantics { contentDescription = tr("Close preview") }.testTag("proposal-preview-x"),

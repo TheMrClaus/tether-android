@@ -165,7 +165,7 @@ class ProposalModelTest {
     fun aProposalWithNoToolRowFollowsTheLastRun() {
         val p1 = proposal(turn())
         val p2 = p1.copy(proposalId = "p2")
-        val chunks = proposalChunks(listOf("a", "b"), listOf(p1, p2)) { false }
+        val chunks = proposalChunks(listOf("a", "b"), listOf(p1, p2)) { null }
         assertEquals(2, chunks.size)
         assertEquals(listOf("a", "b"), chunks[0].blockIds)
         assertEquals("p1", chunks[0].card?.proposalId)

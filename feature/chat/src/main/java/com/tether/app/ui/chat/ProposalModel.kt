@@ -2,6 +2,7 @@ package com.tether.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import com.tether.app.client.Proposals
+import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsObj
@@ -92,8 +93,34 @@ private fun pickOneMarked(cards: List<ProposalView>): List<ProposalView> {
     return cards.map { if (openChoice(it)) it.copy(pickOne = true) else it }
 }
 
-/** The wire name of the tool a proposal replaces in the transcript (any host's prefix). */
-internal fun isProposeSessionTool(name: String?): Boolean = name == "propose_session" || name?.endsWith("__propose_session") == true
+// How each engine names Tether's propose_session in `tool_start`: the bare name, Claude, Codex, OpenCode and Antigravity.
+// Whole names, so another MCP server's tool of the same name stays an ordinary row.
+private val PROPOSE_SESSION_TOOL_NAMES = setOf(
+    "propose_session",
+    "mcp__tether__propose_session",
+    "mcp:tether/propose_session",
+    "tether_propose_session",
+    "mcp_tether_propose_session",
+)
+
+/** The wire name of the tool a proposal replaces in the transcript. */
+internal fun isProposeSessionTool(name: String?): Boolean = name != null && name in PROPOSE_SESSION_TOOL_NAMES
+
+/** Whether the session a started card opened is still in the list. */
+internal enum class StartedSessionState { Live, Archived, Gone }
+
+internal data class StartedSessionView(val id: String?, val name: String, val state: StartedSessionState)
+
+/** proposal-card-model.ts startedSessionView: the session's present name, and no link when the roster no longer holds it. */
+internal fun startedSessionView(proposal: ProposalView, roster: List<AgentSession>, ownSessionId: String?): StartedSessionView {
+    val id = proposal.startedSessionId
+    val name = proposal.startedSessionName ?: proposal.title
+    val found = roster.firstOrNull { it.id == id }
+    if (found != null) return StartedSessionView(id, found.name.ifEmpty { name }, if (found.runtimeArchived) StartedSessionState.Archived else StartedSessionState.Live)
+    // A roster without the card's own session has not arrived yet: it says nothing about the started one.
+    val known = roster.any { it.id == ownSessionId }
+    return StartedSessionView(id, name, if (id != null && !known) StartedSessionState.Live else StartedSessionState.Gone)
+}
 
 /** The Options rows of the card, in their order (spec 3.2). */
 enum class ProposalRow(val word: String) {
