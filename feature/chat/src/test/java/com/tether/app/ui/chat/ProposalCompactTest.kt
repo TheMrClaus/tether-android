@@ -157,6 +157,13 @@ class ProposalCompactRowTest {
         assertEquals("s9", opened)
     }
 
+    @Test fun aTitleThatIsOneLongWordStaysOnTheStatusWordsLine() {
+        show(ProposalActions(sessionId = "s1", cardShown = true)) { ProposalCard(decided.copy(title = "one_long_word_".repeat(8))) }
+        val title = rule.onNodeWithTag("proposal-preview").getUnclippedBoundsInRoot()
+        val status = rule.onNodeWithTag("proposal-status").getUnclippedBoundsInRoot()
+        assertTrue("$title $status", status.top < title.bottom && status.left >= title.right)
+    }
+
     @Test fun anArchivedSessionSaysSo() {
         val roster = listOf(session("s1", "Mine"), session("s9", "Parser", archived = true))
         show(ProposalActions(sessionId = "s1", cardShown = true, roster = { roster })) { ProposalCard(decided) }

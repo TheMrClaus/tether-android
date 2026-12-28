@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.snapshots.Snapshot
 import com.tether.app.protocol.model.AgentSession
@@ -399,7 +398,8 @@ private fun ProposalRecord(view: ProposalView, modifier: Modifier, onShowPrompt:
     ) {
         Icon(icon, contentDescription = null, tint = if (view.state == ProposalState.Started) t.running else t.muted, modifier = Modifier.size(14.dp))
         Row(
-            Modifier.weight(1f).widthIn(min = 160.dp).heightIn(min = 48.dp)
+            // The fixed width is what FlowRow breaks lines by (else one long word takes a line to itself); the weight sets the real one.
+            Modifier.weight(1f).width(160.dp).heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClickLabel = promptLabel, onClick = onShowPrompt)
                 .semantics { contentDescription = promptLabel }.testTag("proposal-preview"),
             verticalAlignment = Alignment.CenterVertically,
@@ -416,7 +416,7 @@ private fun ProposalRecord(view: ProposalView, modifier: Modifier, onShowPrompt:
                 Text(tr("“{name}” is no longer listed", "name" to name), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp).testTag("proposal-gone"))
             } else if (id != null) {
                 Row(
-                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { actions.onOpenSession(id) }.testTag("proposal-open"),
+                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { actions.onOpenSession(id) }.padding(vertical = 8.dp).testTag("proposal-open"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
