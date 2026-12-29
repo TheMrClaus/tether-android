@@ -150,6 +150,18 @@ class DraftSlashSheetTest {
     }
 
     @Test
+    fun anErrorLeftFromBeforeDoesNotHideTheReasonOfAPickedRow() {
+        serve(NewChatRefusal("slash_terminal_only", "panel", null, "words"))
+        open()
+        type("/panel now")
+        tap(DraftComposerTags.Send)
+        awaitTag(DraftComposerTags.Error)
+        type("/pan")
+        pick("panel")
+        until("the reason") { exists(DraftComposerTags.Notice) }
+    }
+
+    @Test
     fun aRefusedFirstMessageShowsItsReasonAndOpensNoChat() {
         serve(NewChatRefusal("slash_terminal_only", "panel", null, "words"))
         open()
