@@ -24,12 +24,12 @@ class SlashRefusalTest {
     @After
     fun tearDown() = h.close()
 
-    private fun connected(drafts: DraftStore? = null): WebSocket {
+    private fun connected(drafts: DraftStore? = null, ready: String? = null): WebSocket {
         val client = h.newClient(refusedDrafts = drafts)
         h.enqueueConnect()
         client.start()
         val ws = h.nextSocket()
-        h.handshake(ws)
+        if (ready == null) h.handshake(ws) else h.handshake(ws, ready)
         client.attach("s1")
         h.expectFrame("attach")
         ws.send(snapshotFrame("s1", 1))
@@ -63,7 +63,8 @@ class SlashRefusalTest {
     fun aFirstSendCarriesTheKeyItsCreateNamedAndARefusalPutsItsTextInThatChatsBox() {
         val drafts = InMemoryDraftStore()
         val origin = serverOrigin(h.server.url("/").toString())!!
-        val ws = connected(drafts)
+        // The new chat is listed, as it is once its create was answered.
+        val ws = connected(drafts, readyWithSessions("s1"))
         assertTrue(h.client.sendFirst("s1", "/panel", origin, h.client.linkEpoch.value, "first-key-1"))
         assertEquals("first-key-1", h.expectFrame("send")["idempotencyKey"]!!.jsonPrimitive.content)
         ws.send(refusal("idempotencyKey", "first-key-1"))
