@@ -3,6 +3,11 @@ package com.tether.app.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
@@ -58,17 +63,35 @@ private fun overview(old: Boolean) = ProviderCliJson.overview(
     ),
 )!!
 
+private fun piOverview() = ProviderCliJson.overview(
+    obj(
+        """{"providers":[{"id":"pi","label":"Pi","binaryName":"pi","supportsOAuth":true,"supportsApiKey":true,
+        "lastCheckedAt":1,"detected":{"found":true,"source":"path"},"subProviders":[
+        {"id":"openai","label":"OpenAI","apiKeyVar":"OPENAI_API_KEY","link":true,"key":true}],
+        "accounts":[{"id":"work","label":"Work","authKind":"oauth","managed":true,"loggedIn":true}]}]}""",
+    ),
+)!!
+
+private val PI_SERVICES = listOf(
+    service("openai", "OpenAI", """"link":true,"key":false,"connected":false"""),
+    service("openai-codex", "OpenAI Codex", """"link":true,"key":false,"connected":false"""),
+)
+
 private class ConnectCli(
     val old: Boolean = false,
+    val pi: Boolean = false,
     var status: String = """{"ok":true,"loggedIn":true,"services":[${SERVICES.joinToString(",")}]}""",
 ) : ProviderCliSource by ProviderCliSource.Unavailable {
     val logins = mutableListOf<String?>()
     val logouts = mutableListOf<String?>()
     val added = mutableListOf<List<String?>>()
     var cancels = 0
+    val codes = mutableListOf<String>()
+    /** Set: the DELETE is not answered until it completes. */
+    var cancelAnswer: CompletableDeferred<Unit>? = null
     var start = """{"ok":true,"status":"awaiting-device","url":"https://github.com/login/device","userCode":"AB12-CD34",
         "detail":"Open the sign-in link and enter code AB12-CD34."}"""
-    override suspend fun overview(origin: String, forceRefresh: Boolean) = ok(overview(old))
+    override suspend fun overview(origin: String, forceRefresh: Boolean) = ok(if (pi) piOverview() else overview(old))
     override suspend fun accountStatus(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliAccountStatus> =
         ok(ProviderCliJson.accountStatus(obj(status)))
     override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> =
@@ -76,7 +99,9 @@ private class ConnectCli(
     override suspend fun pollLogin(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliLoginState> =
         ok(ProviderCliJson.loginState(obj(start)))
     override suspend fun cancelLogin(origin: String, provider: String, accountId: String) =
-        ok(ProviderCliActionAck(true, null)).also { cancels++ }
+        ok(ProviderCliActionAck(true, null)).also { cancels++; cancelAnswer?.await() }
+    override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String) =
+        ok(ProviderCliActionAck(true, null)).also { codes += code }
     override suspend fun logoutAccount(origin: String, provider: String, accountId: String, subProvider: String?) =
         ok(ProviderCliActionAck(true, null)).also { logouts += subProvider }
     override suspend fun addAccount(
@@ -90,13 +115,18 @@ private class ConnectCli(
 class ProvidersConnectTest {
     @get:Rule val rule = createComposeRule()
 
+    /** A new value draws the section again from nothing, as a rotation does; the controller stays. */
+    private var drawing by mutableStateOf(0)
+
     private fun show(source: ConnectCli): ProviderCliController {
         val c = ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined)).also { it.load() }
         val binding = ProviderCliBinding(c, { true }, 194)
         rule.setContent {
             TetherTheme(ThemeMode.Light, VisualStyle.LiquidGlass) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ProvidersSettingsSection(binding, "opencode", {}, {}, {}, ServerSettingsBinding.None, ClaudeAccountsBinding.None, narrow = true)
+                key(drawing) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        ProvidersSettingsSection(binding, if (source.pi) "pi" else "opencode", {}, {}, {}, ServerSettingsBinding.None, ClaudeAccountsBinding.None, narrow = true)
+                    }
                 }
             }
         }
@@ -228,6 +258,89 @@ class ProvidersConnectTest {
         rule.waitForIdle()
         assertEquals(0, count(ProviderCliTags.OpenLink))
         assertEquals(0, count(ProviderCliTags.CancelLogin))
+        assertEquals("no code goes to the other sign-in", 0, text("Submit code"))
+        press("provider-login-choose-another")
+        assertEquals("the other sign-in is left running", 0, source.cancels)
+        assertEquals(1, count("connect-list"))
+        assertEquals(0, text("Sign-in is no longer running."))
+        // A sign-in started here afterwards is this phone's to stop again.
+        source.start = """{"ok":true,"status":"awaiting-device","url":"https://github.com/login/device","userCode":"ZZ99-ZZ99"}"""
+        press("connect-link-github-copilot")
+        press(ProviderCliTags.CancelLogin)
+        assertEquals(1, source.cancels)
+    }
+
+    @Test fun aSlowCancelNeverReopensTheListOverANewerSignIn() {
+        val source = ConnectCli()
+        source.start = """{"ok":false,"status":"error","error":"The service refused the sign-in."}"""
+        val c = show(source)
+        press("connect-open:work")
+        press("connect-link-github-copilot")
+        val answer = CompletableDeferred<Unit>()
+        source.cancelAnswer = answer
+        press("provider-login-choose-another")
+        assertEquals(1, source.cancels)
+        source.start = """{"ok":true,"status":"awaiting-device","url":"https://github.com/login/device","userCode":"AB12-CD34"}"""
+        rule.runOnUiThread { c.startLogin("opencode", "work", "github-copilot") }
+        rule.runOnUiThread { answer.complete(Unit) }
+        rule.waitForIdle()
+        assertEquals(0, count("connect-list"))
+    }
+
+    @Test fun addAccountAfterACancelledKeyPickStartsClean() {
+        val source = ConnectCli()
+        val c = show(source)
+        press("connect-open:work")
+        press("connect-key-deepseek")
+        pressText("Cancel")
+        press(ProviderCliTags.addAccount("opencode"))
+        val form = c.formFor(c.overview!!.providers.single())
+        assertEquals("oauth", form.authKind)
+        assertEquals("", form.apiKeyVar)
+    }
+
+    @Test fun piNamesItsTwoOpenAiSignInsAndSaysWhatToExpect() {
+        show(ConnectCli(pi = true, status = """{"ok":true,"loggedIn":false,"services":[${PI_SERVICES.joinToString(",")}]}"""))
+        press("connect-open:work")
+        assertEquals(1, text("OpenAI (ChatGPT plan, paste the address)"))
+        assertEquals(1, text("OpenAI (ChatGPT plan, short code)"))
+        assertEquals(1, text("copy the full address of the last page"))
+        assertEquals(1, text("You type a short code on OpenAI's page."))
+        assertEquals(1, text("This connects Pi only; your Codex account is not touched."))
+    }
+
+    @Test fun theGoogleRowSaysItNeedsThePersonalPlan() {
+        val google = service("google-ai-plan", "Google AI Ultra", """"link":true,"key":false,"connected":false""")
+        show(ConnectCli(status = """{"ok":true,"loggedIn":false,"services":[$google]}"""))
+        press("connect-open:work")
+        assertEquals(1, count("connect-link-google-ai-plan"))
+        assertEquals(1, text("Gemini models only. Needs a personal Google AI Ultra plan."))
+    }
+
+    @Test fun aSignInThatWaitsForACodeTakesItAndSendsIt() {
+        val source = ConnectCli()
+        source.start = """{"ok":true,"status":"awaiting-code","url":"https://claude.ai/oauth",
+            "detail":"Open the sign-in link, authorize, then paste the code."}"""
+        val c = show(source)
+        press("connect-open:work")
+        press("connect-link-github-copilot")
+        assertEquals(1, text("paste the code or the page address below"))
+        rule.runOnUiThread { c.formFor(c.overview!!.providers.single()).codes["work"] = " abc123 " }
+        rule.waitForIdle()
+        pressText("Submit code")
+        assertEquals(listOf("abc123"), source.codes)
+    }
+
+    @Test fun aRotationKeepsTheSignInAndStartsNoSecondOne() {
+        val source = ConnectCli()
+        show(source)
+        press("connect-open:work")
+        press("connect-link-github-copilot")
+        rule.runOnUiThread { drawing++ }
+        rule.waitForIdle()
+        assertEquals(1, text("Sign OpenCode in to GitHub Copilot"))
+        assertEquals(1, count(ProviderCliTags.OpenLink))
+        assertEquals(listOf<String?>("github-copilot"), source.logins)
         assertEquals(0, source.cancels)
     }
 
