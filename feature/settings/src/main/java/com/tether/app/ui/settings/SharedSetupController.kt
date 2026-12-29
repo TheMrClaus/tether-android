@@ -1,0 +1,261 @@
+package com.tether.app.ui.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tether.app.client.ClaudeSetupApi
+import com.tether.app.client.SetupAdoptFile
+import com.tether.app.client.SetupAnswer
+import com.tether.app.client.SetupOffer
+import com.tether.app.client.SetupRule
+import com.tether.app.client.SetupView
+import com.tether.app.client.SetupWho
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/** The draft as last read or saved: what it is compared with, and what a save says it was made from. */
+data class SetupBase(val text: String, val who: SetupWho, val paths: List<String>?, val rev: Int)
+
+/** The newer version a stale save met. */
+data class SetupTheirs(val text: String?, val rev: Int?)
+
+internal sealed interface SetupStatus {
+    data class Saved(val done: Int, val total: Int) : SetupStatus
+    data class UsedShared(val accountId: String, val name: String) : SetupStatus
+    data class OfferDone(val name: String) : SetupStatus
+    data class Refused(val why: SetupRefusal) : SetupStatus
+}
+
+/**
+ * One rule being edited. It lives in the controller only, never in saved instance state: the text is the
+ * operator's and can be 64 KB.
+ */
+internal data class SetupDraft(
+    /** Which opening this is: a late answer changes only the draft it was asked for. */
+    val serial: Int,
+    /** null on New rule. */
+    val id: String?,
+    val text: String,
+    val name: String,
+    val nameTouched: Boolean,
+    val typesOn: Boolean,
+    val types: String,
+    val who: SetupWho,
+    val listOpen: Boolean,
+    val base: SetupBase,
+    val saving: Boolean = false,
+    val status: SetupStatus? = null,
+    val refused: SetupRefusal? = null,
+    val theirs: SetupTheirs? = null,
+    /** The text of an account's own or changed file, while it is shown. */
+    val shown: Map<String, String> = emptyMap(),
+) {
+    val paths: List<String>? get() = if (typesOn) typesPaths(types) else null
+    private val typesChanged: Boolean get() = typesOn != (base.paths != null) || (typesOn && types != typesField(base.paths))
+
+    val dirty: Boolean
+        get() = if (id == null) {
+            text.isNotEmpty() || typesOn || (nameTouched && name.isNotEmpty()) || !sameWho(who, base.who)
+        } else {
+            text != base.text || !sameWho(who, base.who) || typesChanged
+        }
+
+    /** A save would name other paths than the base. */
+    val sendsPaths: Boolean get() = typesChanged
+}
+
+internal sealed interface SetupPage {
+    data object Library : SetupPage
+    data class Editor(val rule: SetupRule?, val draft: SetupDraft) : SetupPage
+}
+
+/**
+ * The state of Settings > Accounts > Shared setup for the server [origin] (the web's components/shared-setup.tsx).
+ * It outlives the screen: rotation and leaving the app keep the draft.
+ */
+internal class SharedSetupController(private val api: ClaudeSetupApi, val origin: String, parent: CoroutineScope) {
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+
+    var view: SetupView? by mutableStateOf(null)
+        private set
+
+    /** Why the last read of the list failed. */
+    var failure: SetupAnswer.Failed? by mutableStateOf(null)
+        private set
+
+    /** The server has no shared setup: the row is not shown. */
+    var hidden: Boolean by mutableStateOf(false)
+        private set
+    var page: SetupPage by mutableStateOf(SetupPage.Library)
+        private set
+
+    /** The list page's status line. */
+    var notice: SetupStatus? by mutableStateOf(null)
+        private set
+    var busy: Boolean by mutableStateOf(false)
+        private set
+
+    /** Unsaved text and he asked to leave: the question is up. */
+    var asking: Boolean by mutableStateOf(false)
+        private set
+    private var then: () -> Unit = {}
+    private var opened = 0
+
+    private val editor: SetupPage.Editor? get() = page as? SetupPage.Editor
+    private val draft: SetupDraft? get() = editor?.draft
+
+    fun close() = scope.cancel()
+
+    fun refresh() {}
+
+    private suspend fun reload(): SetupView? = when (val answer = api.view(origin)) {
+        is SetupAnswer.Ok -> answer.body.also {
+            view = it
+            failure = null
+            hidden = false
+        }
+        is SetupAnswer.Failed -> {
+            failure = answer
+            hidden = answer.status == 404
+            if (answer.status == 404 || answer.status == 503) view = null
+            null
+        }
+    }
+
+    fun canSave(): Boolean = false
+
+    /** A change by him. A new rule's name follows its text until he types a name; an answered refusal goes. */
+    fun edit(change: (SetupDraft) -> SetupDraft) {}
+
+    fun openNew(who: SetupWho = SetupWho.everyone()) {}
+
+    private fun draftOf(rule: SetupRule, text: String, view: SetupView, serial: Int) = SetupDraft(
+        serial, rule.id, text, rule.name, true, rule.paths != null, typesField(rule.paths), rule.who,
+        !everyone(rule.who, view.accounts), SetupBase(text, rule.who, rule.paths, rule.rev),
+    )
+
+    /** A row of the list, or Use the shared one on a stale draft. */
+    fun openRule(id: String) {}
+
+    private suspend fun load(id: String, status: SetupStatus? = null) {
+        val from = page
+        val answer = api.rule(origin, id)
+        val latest = reload()
+        // He moved on while it was read.
+        if ((page as? SetupPage.Editor)?.draft?.serial != (from as? SetupPage.Editor)?.draft?.serial) return
+        if (answer !is SetupAnswer.Ok || latest == null) {
+            if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+            page = SetupPage.Library
+            return
+        }
+        page = SetupPage.Editor(answer.body.rule, draftOf(answer.body.rule, answer.body.text, latest, ++opened).copy(status = status))
+    }
+
+    /** Change the draft an answer is for. He may have left it meanwhile: then nothing changes. */
+    private fun amend(serial: Int, rule: SetupRule? = null, make: (SetupDraft) -> SetupDraft) {
+        val now = editor?.takeIf { it.draft.serial == serial } ?: return
+        page = SetupPage.Editor(rule ?: now.rule, make(now.draft))
+    }
+
+    fun save() {}
+
+    private fun start(serial: Int) = amend(serial) { it.copy(saving = true, status = null, refused = null) }
+
+    private suspend fun send(sent: SetupDraft): Boolean {
+        val answer = if (sent.id == null) {
+            api.create(origin, sent.name.trim(), sent.text, sent.paths, sent.who)
+        } else {
+            api.save(
+                origin, sent.id, sent.base.rev, text = sent.text, setPaths = sent.sendsPaths,
+                paths = if (sent.sendsPaths) sent.paths else null, who = sent.who.takeUnless { sameWho(it, sent.base.who) },
+            )
+        }
+        if (answer is SetupAnswer.Failed) {
+            refused(sent.serial, answer)
+            return false
+        }
+        val rule = (answer as SetupAnswer.Ok).body.rule
+        val latest = reload() ?: view ?: return true
+        val total = reach(rule.who, latest.accounts).size
+        val failed = rule.targets.count { rule.who.includes(it.accountId) && it.state != "written" }
+        // What he typed or ticked while it was being saved stays.
+        amend(sent.serial, rule) { now ->
+            val saved = draftOf(rule, sent.text, latest, now.serial)
+            val text = if (now.text != sent.text) now.text else saved.text
+            val types = if (now.types != sent.types) now.types else saved.types
+            val typesOn = if (now.typesOn != sent.typesOn) now.typesOn else saved.typesOn
+            val who = if (now.who != sent.who) now.who else saved.who
+            val typed = now.text != sent.text || now.types != sent.types || now.typesOn != sent.typesOn || now.who != sent.who
+            saved.copy(
+                text = text, types = types, typesOn = typesOn, who = who,
+                listOpen = if (now.listOpen != sent.listOpen) now.listOpen else now.listOpen && !everyone(rule.who, latest.accounts),
+                status = if (typed) null else SetupStatus.Saved((total - failed).coerceAtLeast(0), total),
+            )
+        }
+        return true
+    }
+
+    private suspend fun refused(serial: Int, answer: SetupAnswer.Failed) {
+        val why = refusal(answer)
+        if (why == SetupRefusal.Stale) {
+            amend(serial) { it.copy(saving = false, theirs = SetupTheirs(answer.text, answer.rev)) }
+            return
+        }
+        amend(serial) { it.copy(saving = false, refused = why) }
+        if (answer.code == "unknown_account" || answer.code == "account_skipped") reload()
+    }
+
+    /** Stale: keep his draft and save it over the newer one. */
+    fun saveMine() {}
+
+    /** Stale: drop his draft and read the newer one. */
+    fun useTheirs() {}
+
+    /** A rule not in use: give it back to all accounts. */
+    fun useAgainAll() {}
+
+    /** An account waits: "keep", "shared" or "share-this", with the sha256 he was shown. */
+    fun choose(accountId: String, choice: String, sha256: String) {}
+
+    /** "Show its text" on a band, and hide it again. [unreadable] is what to say when the server sends none. */
+    fun showOwn(accountId: String, unreadable: (reason: String?, said: String) -> String) {}
+
+    /** The confirmed Delete rule. */
+    fun delete() {}
+
+    /** "Make it one shared rule". */
+    fun accept(offer: SetupOffer) {}
+
+    /** "Not now", remembered on the server. */
+    fun dismiss(offer: SetupOffer) {}
+
+    /** Run [go] now, or ask first when the draft has unsaved changes. */
+    private fun guard(go: () -> Unit) {
+        if (draft?.dirty == true) {
+            then = go
+            asking = true
+        } else {
+            go()
+        }
+    }
+
+    private fun toLibrary() {
+        page = SetupPage.Library
+        refresh()
+    }
+
+    /** Back and Cancel. False on the list: the desk's own Back applies. */
+    fun back(): Boolean = false
+
+    /** "Open the other rule", from a name that is taken. */
+    fun openOther(id: String) {}
+
+    fun keepEditing() {}
+
+    fun discard() {}
+
+    fun saveAndLeave() {}
+}
