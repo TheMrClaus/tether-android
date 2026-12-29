@@ -598,6 +598,7 @@ fun SettingsFrame(
                 items = RuntimeDeskDestinations.items,
                 selected = route.destination,
                 onSelect = { destination ->
+                    if (destination != route.destination) setup?.moved()
                     val selected = state.route.selectDestination(destination)
                     state.route = when (destination) {
                         RuntimeDeskDestinations.Engines -> selected.copy(entity = lastEngineEntity)
@@ -627,9 +628,15 @@ fun SettingsFrame(
                 level = route.level,
                 onBack = {
                     // A page inside Shared setup goes back to its list first.
-                    if (!(setupInView && setup?.back() == true)) state.route = state.route.back()
+                    if (!(setupInView && setup?.back() == true)) {
+                        setup?.left()
+                        state.route = state.route.back()
+                    }
                 },
-                onReturn = onClose,
+                onReturn = {
+                    setup?.left()
+                    onClose()
+                },
                 banner = if (restartRequired || serverSettings.settings?.restartRequired == true) {
                     { RestartBanner(detailNarrow) }
                 } else null,

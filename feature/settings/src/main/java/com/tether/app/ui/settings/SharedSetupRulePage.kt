@@ -237,7 +237,7 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
                 modifier = Modifier.padding(top = 16.dp).testTag(SetupRuleTags.Delete),
                 classes = KeyClasses.ButtonSecondary,
                 icon = TetherIcons.Trash2,
-                enabled = !draft.saving,
+                enabled = !draft.saving && draft.theirs == null,
                 label = SetupText.delButton,
             )
         }
@@ -269,7 +269,12 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
 internal fun SetupStaleBand(c: SharedSetupController, draft: SetupDraft) {
     val theirs = draft.theirs ?: return
     var show by remember(draft.serial, theirs.rev) { mutableStateOf(false) }
-    Band(SetupText.staleTitle, SetupText.staleBody, quote = theirs.text?.takeIf { show }) {
+    val body = if (SetupField.Types !in theirs.clash) {
+        SetupText.staleBody
+    } else {
+        SetupText.staleBody + " " + (theirs.types?.let { SetupText.staleTypes(SafeText.line(typesField(it))) } ?: SetupText.staleTypesAll)
+    }
+    Band(SetupText.staleTitle, body, quote = theirs.text?.takeIf { show }) {
         if (theirs.text != null) SetupBandKey(if (show) SetupText.staleHide else SetupText.staleShow, primary = true) { show = !show }
         SetupBandKey(SetupText.staleMine, enabled = !draft.saving, onClick = c::saveMine)
         SetupBandKey(SetupText.staleTheirs, enabled = !draft.saving, onClick = c::useTheirs)
@@ -352,9 +357,9 @@ private fun ChoiceBand(c: SharedSetupController, draft: SetupDraft, rule: SetupR
     }
     Band(if (changed) SetupText.ownChanged(account) else SetupText.ownTitle(account), body, quote = shown) {
         if (sha != null) {
-            SetupBandKey(SetupText.ownKeep, primary = true, enabled = !draft.saving) { c.choose(target.accountId, "keep", sha) }
-            SetupBandKey(SetupText.ownUse, enabled = !draft.saving) { c.choose(target.accountId, "shared", sha) }
-            if (changed) SetupBandKey(SetupText.ownShare, enabled = !draft.saving) { c.choose(target.accountId, "share-this", sha) }
+            SetupBandKey(SetupText.ownKeep, primary = true, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "keep", sha) }
+            SetupBandKey(SetupText.ownUse, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "shared", sha) }
+            if (changed) SetupBandKey(SetupText.ownShare, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "share-this", sha) }
             SetupBandKey(if (shown == null) SetupText.ownShow else SetupText.ownHide) {
                 c.showOwn(target.accountId) { _, said -> said.ifEmpty { SetupText.readUnreadable } }
             }

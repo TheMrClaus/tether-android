@@ -50,6 +50,7 @@ private val VIEW = SetupView(
 private class AccountSetupApi : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     var ownText = "Use the glossary."
     var editable = true
+    var ownSha = VIEW.own[0].sha256
     var failure: SetupAnswer.Failed? = null
     var gate: CompletableDeferred<Unit>? = null
     val calls = mutableListOf<String>()
@@ -66,7 +67,7 @@ private class AccountSetupApi : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     override suspend fun rule(origin: String, id: String) = SetupAnswer.Ok(SetupRuleReply(VIEW.rules.first { it.id == id }, "text"))
 
     override suspend fun own(origin: String, accountId: String) =
-        SetupAnswer.Ok(SetupOwnReply(VIEW.own[0].copy(editable = editable), ownText))
+        SetupAnswer.Ok(SetupOwnReply(VIEW.own[0].copy(editable = editable, sha256 = ownSha), ownText))
 
     override suspend fun saveOwn(origin: String, accountId: String, base: String?, text: String) = answer("own $accountId $base $text") {
         ownText = text
@@ -144,8 +145,10 @@ class SharedSetupAccountTest {
         c.own()
         c.type("Mine.")
         api.failure = SetupAnswer.Failed(409, "stale", sha256 = "o9", text = "Theirs.")
+        api.ownText = "Theirs."
+        api.ownSha = "o9"
         c.save()
-        assertEquals(SetupTheirs("Theirs.", null, "o9"), c.draft().theirs)
+        assertEquals("Theirs." to "o9", c.draft().theirs?.let { it.text to it.sha256 })
         api.failure = null
         c.saveMine()
         assertEquals("own a o9 Mine.", api.calls.last())

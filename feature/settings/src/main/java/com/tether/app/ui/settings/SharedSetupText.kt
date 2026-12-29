@@ -85,6 +85,8 @@ internal object SetupText {
     val staleHide: String get() = tr("Hide the new text")
     val staleMine: String get() = tr("Save my version")
     val staleTheirs: String get() = tr("Use the new version")
+    fun staleTypes(types: String): String = tr("The new version is only for {types} files.", "types" to types)
+    val staleTypesAll: String get() = tr("The new version is for all files.")
     fun ownTitle(account: String): String = tr("{account} has its own file with this name", "account" to account)
     val ownBody: String get() = tr("The shared rule was not written there. Which one should this account use?")
     fun ownChanged(account: String): String = tr("This rule was changed by hand in {account}", "account" to account)

@@ -139,9 +139,11 @@ class SharedSetupControllerTest {
         c.openRule("r1")
         c.type("mine")
         api.failure = SetupAnswer.Failed(409, "stale", rev = 7, text = "theirs")
+        api.rule = api.rule.copy(rev = 7)
+        api.text = "theirs"
         c.save()
         assertEquals("mine", c.draft().text)
-        assertEquals(SetupTheirs("theirs", 7), c.draft().theirs)
+        assertEquals("theirs" to 7, c.draft().theirs?.let { it.text to it.rev })
         assertFalse(c.canSave())
         api.failure = null
         c.saveMine()
@@ -262,6 +264,8 @@ class SharedSetupControllerTest {
         c.openInstructions()
         c.type("mine")
         api.failure = SetupAnswer.Failed(409, "stale", sha256 = "s9", text = "theirs")
+        api.ins = api.ins.copy(sha256 = "s9")
+        api.insText = "theirs"
         c.save()
         assertEquals("mine", c.draft().text)
         assertFalse(c.canSave())

@@ -1057,6 +1057,8 @@ private fun PtTable.ptBrSettings3() {
     text("Use it anyway", "Usar mesmo assim")
     text("Use the form YYYY-MM-DD, not later than today.", "Use o formato AAAA-MM-DD, até a data de hoje.")
     text("Use the new version", "Usar a versão nova")
+    text("The new version is for all files.", "A nova versão é para todos os arquivos.")
+    text("The new version is only for {types} files.", "A nova versão é só para arquivos {types}.")
     text("Use the shared one", "Usar a compartilhada")
     text("Use this folder", "Usar esta pasta")
     text("Use this token for {title} anyway", "Usar este token para {title} mesmo assim")
