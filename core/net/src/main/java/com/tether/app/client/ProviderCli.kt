@@ -89,10 +89,22 @@ data class ProviderCliRemoveAck(val ok: Boolean, val code: String?, val message:
     }
 }
 
+/**
+ * One service OpenCode or Pi connects to. The overview's rows carry [link] and [key] (an older server: neither);
+ * an account's status also says what is [connected] and [saved] (a sign-out can remove it).
+ */
 data class ProviderCliSubProvider(
     val id: String,
     val label: String,
     val apiKeyVar: String?,
+    val link: Boolean = false,
+    val key: Boolean = false,
+    val connected: Boolean = false,
+    val saved: Boolean = false,
+    /** An environment variable that keeps the service working after a sign-out. */
+    val envVar: String? = null,
+    val linkCommand: String? = null,
+    val keyCommand: String? = null,
 )
 
 data class ProviderCliAccount(
@@ -160,6 +172,10 @@ data class ProviderCliAccountStatus(
     val email: String?,
     val detail: String?,
     val error: String?,
+    /** OpenCode and Pi: each service and whether this account has it. Null: the server does not say. */
+    val services: List<ProviderCliSubProvider>? = null,
+    /** The check itself failed: [loggedIn] then means nothing. */
+    val unverified: Boolean = false,
 )
 
 data class ProviderCliLoginState(
@@ -169,6 +185,8 @@ data class ProviderCliLoginState(
     val userCode: String?,
     val detail: String?,
     val error: String?,
+    /** The terminal command [error] ended with, taken off the sentence. */
+    val command: String? = null,
 )
 
 data class ProviderCliActionAck(
@@ -435,15 +453,7 @@ object ProviderCliJson {
             configPresent = bool(detObj?.get("configPresent")) == true,
         )
         val job = job(o["installJob"] as? JsonObject, id)
-        val subProviders = (o["subProviders"] as? JsonArray)?.mapNotNull { el ->
-            val sp = el as? JsonObject ?: return@mapNotNull null
-            val spId = str(sp["id"], MAX_CODE) ?: return@mapNotNull null
-            ProviderCliSubProvider(
-                id = spId,
-                label = str(sp["label"], MAX_CODE) ?: spId,
-                apiKeyVar = str(sp["apiKeyVar"], MAX_CODE),
-            )
-        }.orEmpty()
+        val subProviders = (o["subProviders"] as? JsonArray)?.let(::services).orEmpty()
         val accounts = (o["accounts"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::account) }.orEmpty()
         return ProviderCliEntry(
             id = id,
@@ -471,6 +481,24 @@ object ProviderCliJson {
             modelCount = long(o["modelCount"])?.toInt() ?: 0,
             modelsStatus = str(o["modelsStatus"], MAX_CODE),
             remove = (o["remove"] as? JsonObject)?.let(::remove),
+        )
+    }
+
+    private fun services(list: JsonArray): List<ProviderCliSubProvider> = list.mapNotNull { el ->
+        val sp = el as? JsonObject ?: return@mapNotNull null
+        val id = str(sp["id"], MAX_CODE) ?: return@mapNotNull null
+        ProviderCliSubProvider(
+            id = id,
+            label = str(sp["label"], MAX_CODE) ?: id,
+            apiKeyVar = str(sp["apiKeyVar"], MAX_CODE),
+            link = bool(sp["link"]) == true,
+            key = bool(sp["key"]) == true,
+            connected = bool(sp["connected"]) == true,
+            saved = bool(sp["saved"]) == true,
+            envVar = str(sp["envVar"], MAX_CODE),
+            // A command is copied and run: one too long is left out, never cut.
+            linkCommand = verbatim(sp["linkCommand"])?.takeIf { it.isNotBlank() && it.length <= MAX_COMMAND },
+            keyCommand = verbatim(sp["keyCommand"])?.takeIf { it.isNotBlank() && it.length <= MAX_COMMAND },
         )
     }
 
@@ -558,16 +586,24 @@ object ProviderCliJson {
         email = str(o["email"], MAX_TEXT),
         detail = str(o["detail"], MAX_TEXT),
         error = str(o["error"], MAX_TEXT),
+        services = (o["services"] as? JsonArray)?.let(::services),
+        unverified = bool(o["unverified"]) == true,
     )
 
-    fun loginState(o: JsonObject): ProviderCliLoginState = ProviderCliLoginState(
-        ok = bool(o["ok"]) != false,
-        status = str(o["status"], MAX_CODE) ?: "idle",
-        url = str(o["url"], MAX_URL),
-        userCode = str(o["userCode"], MAX_CODE),
-        detail = str(o["detail"], MAX_TEXT),
-        error = str(o["error"], MAX_TEXT),
-    )
+    fun loginState(o: JsonObject): ProviderCliLoginState {
+        // As [ack]: the command an error ends with is shown on its own line, so the sentence's cut never loses it.
+        val full = str(o["error"], MAX_COMMAND_TEXT)
+        val command = str(o["command"], MAX_COMMAND)?.takeIf { it.isNotBlank() && full != null && full.endsWith(it) }
+        return ProviderCliLoginState(
+            ok = bool(o["ok"]) != false,
+            status = str(o["status"], MAX_CODE) ?: "idle",
+            url = str(o["url"], MAX_URL),
+            userCode = str(o["userCode"], MAX_CODE),
+            detail = str(o["detail"], MAX_TEXT),
+            error = if (command != null && full != null) TextCut.cut(full.dropLast(command.length).trimEnd(), MAX_TEXT) else str(o["error"], MAX_TEXT),
+            command = command,
+        )
+    }
 
     private fun str(element: JsonElement?, max: Int): String? {
         val p = element as? JsonPrimitive ?: return null

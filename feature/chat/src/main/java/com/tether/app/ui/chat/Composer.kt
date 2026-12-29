@@ -627,8 +627,8 @@ fun Composer(
 
     val models = controls?.models ?: emptyList()
     // T7.2: the row's state, derived from the session, its controls reply and the Codex catalog.
-    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, serverProtocol, busy) {
-        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, serverProtocol, busy) }
+    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, busy) {
+        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, busy) }
     }
     // The web swaps the pill row for the sheet key below 64rem of VIEWPORT (globals.css:7347-7352).
     // globals.css :11673-11677 (design B2): the side chat keeps the compact control row at every width; the live mode row is off.

@@ -60,6 +60,11 @@ class DraftSlashTest {
         override val createErrors = MutableStateFlow<CreateErrorReply?>(null)
         override val liveSessions = MutableStateFlow<Set<String>>(emptySet())
         val slash = Slash()
+        var catalogAsks = 0
+        override fun requestProviderCatalog(): Boolean {
+            catalogAsks++
+            return true
+        }
         override val newChatSlash: NewChatSlashSource get() = slash
         val creates = mutableListOf<com.tether.app.protocol.ClientMessage.Create>()
 
@@ -208,6 +213,20 @@ class DraftSlashTest {
         model(client, text = "/panel").go()
         runCurrent()
         assertEquals(1, client.creates.size)
+    }
+
+    @Test
+    fun aChoiceTakenAwayDuringTheCheckAsksForTheListAgain() = runTest {
+        val client = Client()
+        val gate = CompletableDeferred<NewChatAnswer?>()
+        client.slash.answer = { _, _ -> gate }
+        model(client, text = "/panel").go()
+        client.providerCatalog.value = emptyList()
+        client.providers.value = emptyList()
+        gate.complete(OK)
+        runCurrent()
+        assertTrue(client.creates.isEmpty())
+        assertEquals(1, client.catalogAsks)
     }
 
     @Test

@@ -344,7 +344,7 @@ object TetherIcons {
     // Chrome's file-input chooser, so it imports no camera glyph).
     val Camera: ImageVector get() = Lucide.Camera
 
-    // v188 (W118 SUGGEST-1): the suggested-next-message chip and the Suggestions switch (the web's TextQuote). Not in [byWebName]:
+    // v188 (W118 SUGGEST-1): the suggested-next-message chip (the web's TextQuote). Not in [byWebName]:
     // the vendored web inventory predates it (re-baselined with the corpus).
     val TextQuote: ImageVector get() = Lucide.TextQuote
 

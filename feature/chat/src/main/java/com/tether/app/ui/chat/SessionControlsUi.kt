@@ -196,7 +196,6 @@ internal class ControlHandlers(
     val openSheet: (SheetView) -> Unit = {},
     /** T6.6: set-auto-continue-on-limit (the flip of the drawn value; the Composer checks it). */
     val setAutoContinue: (Boolean) -> Unit = {},
-    /** v188: set-prompt-suggestions (the flip of the drawn value; the Composer checks it and the guard keeps it from a server below 188). */
     /** v190: set-approval-rules (OpenCode "Ask first"; true = "ask"); the Composer checks the flip, the guard checks the row. */
     val setAskFirst: (Boolean) -> Unit = {},
     /**
