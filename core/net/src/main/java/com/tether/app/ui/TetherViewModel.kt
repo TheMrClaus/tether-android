@@ -196,6 +196,8 @@ class TetherViewModel(
     fun closeDraft() {
         // T8.5 (dashboard.tsx :320-322): cancelling the composer cancels the takeover.
         draftComposer.setTakeover(null)
+        // W129: closing the box drops a first message still being checked.
+        draftComposer.cancelCommandCheck()
         hideDraft()
     }
 

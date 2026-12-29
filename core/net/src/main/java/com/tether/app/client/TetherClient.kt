@@ -951,6 +951,9 @@ interface TetherClient {
      */
     val githubWork: GitHubWorkSource get() = GitHubWorkSource.Unavailable
 
+    /** W129: the "/" list of a chat that does not exist yet, and the check of its first message. */
+    val newChatSlash: NewChatSlashSource get() = NewChatSlashSource.Unavailable
+
     /**
      * T10.4: Settings → Devices (paired devices, passkeys, signed-in sessions), over the fixed routes
      * of [DeviceSecuritySource], each call bound to the server it names and sent with the credential

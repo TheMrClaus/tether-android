@@ -5719,6 +5719,16 @@ class RealTetherClient(
         }
     })
 
+    /** W129: the new-chat "/" list, over [authHttp] with the same per-call (server, credential) read as [githubWork]. */
+    override val newChatSlash: NewChatSlashSource = HttpNewChatSlash(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
     /**
      * T10.4: Settings → Devices, over [authHttp] with the same per-call (server, credential) read as
      * [files], plus which kind of sign-in that credential is (read in the same lock, so the two

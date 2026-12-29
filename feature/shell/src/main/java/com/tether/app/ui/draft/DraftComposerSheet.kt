@@ -117,6 +117,12 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.disabled
 import com.tether.app.ui.components.tetherWell
+import com.tether.app.protocol.SessionCommandOption
+import com.tether.app.protocol.reduce.SlashReasons
+import com.tether.app.protocol.reduce.slashMatches
+import com.tether.app.protocol.reduce.slashQueryOf
+import com.tether.app.ui.chat.SlashCommandMenu
+import com.tether.app.ui.chat.newChatCommandRows
 import com.tether.app.client.WorktreeModes
 import com.tether.app.client.WorktreeCopy
 import com.tether.app.client.resolveSelectedAccountKey
@@ -383,6 +389,8 @@ class DraftSheetInputs(
     val providerLabels: Map<String, String> = emptyMap(),
     /** ta-dznd: the handover source has a running turn and the server's `interrupt` takes the instruction row (protocol >= 193). */
     val handoverInterruptOffered: Boolean = false,
+    /** W129: the rows of the "/" menu for this provider, account and folder (empty: no list, no menu). */
+    val commands: List<SessionCommandOption> = emptyList(),
 )
 
 /** What the sheet's controls do. */
@@ -425,7 +433,18 @@ class DraftSheetActions(
     val onConfirmSetup: () -> Unit = {},
     /** ta-m7ef: "Cancel" on the setup confirmation — back to the draft; nothing is created. */
     val onCancelSetup: () -> Unit = {},
+    /** W129: a command picked from the "/" menu. */
+    val onPickCommand: (SessionCommandOption) -> Unit = {},
 )
+
+private const val MENU_HEIGHT_SHARE = 0.3f
+private val MENU_MIN_HEIGHT = 96.dp
+private val MENU_MAX_HEIGHT = 240.dp
+
+/** Why a row cannot run on a chat that does not exist yet (the web's `commandReason`). */
+private fun newChatReason(command: SessionCommandOption): String =
+    SlashReasons.newChat(command.unavailableReason.orEmpty(), command.name, if (command.name == "model") "model" else "other")
+        ?: SlashReasons.reason(command.unavailableReason.orEmpty())
 
 private fun DraftComposerState.cwd(): String = (form["cwd"] as? JsStr)?.value.orEmpty()
 
@@ -436,7 +455,7 @@ private fun DraftComposerState.key(): String = (form["key"] as? JsStr)?.value.or
  * pending (v143, `setupPending`), or a readiness reason.
  */
 internal fun sendDisabled(draft: DraftComposerState, readiness: String): Boolean =
-    (draft.text.isBlank() && draft.staged.isEmpty()) || draft.creating || draft.setupChecking || draft.setupConfirmation != null || readiness.isNotEmpty()
+    (draft.text.isBlank() && draft.staged.isEmpty()) || draft.creating || draft.setupChecking || draft.checkingCommand || draft.setupConfirmation != null || readiness.isNotEmpty()
 
 /**
  * The sheet wired to the view model: up while the operator is composing ([TetherViewModel.draftOpen])
@@ -533,7 +552,14 @@ private fun DraftComposerDialog(
     val browserInputs = draftBrowserInputs(draft, if (live) catalog else null, providers, collator, now)
     // The launcher's browser is scoped to the picked account (web #293): that entry's models, no list of every account.
     val scopedInputs = draftBrowserInputs(draft, if (live) catalog else null, providers, collator, now, scopeKey = draft.key())
+    // W129: read the "/" rows when the menu opens, and again for another provider, account, folder or socket.
+    val slashActive = draft.handover == null && slashQueryOf(draft.text) != null
+    LaunchedEffect(slashActive, draft.key(), draft.cwd(), origin, linkEpoch) { if (slashActive) composer.loadCommands() }
+    val commandRows = composer.commandRows(draft)
+    val commands = remember(commandRows, collator) { commandRows?.let { newChatCommandRows(it, collator) }.orEmpty() }
+    val openModels = { browser.openOn(scopedInputs.entries, draft.key()) }
     val inputs = DraftSheetInputs(
+        commands = commands,
         draft = draft,
         browser = browserInputs,
         quickPicks = workspaceQuickPicks(preferences.pinnedProjects, preferences.defaultWorkspace, current, root),
@@ -578,7 +604,23 @@ private fun DraftComposerDialog(
         onRemoveAttachment = composer::removeAttachment,
         onSubmit = {
             // use-draft-composer.ts submit, drawn for the server this sheet was drawn for.
-            if (composer.submit(origin) == DraftSubmitResult.NotOffered) client.requestProviderCatalog()
+            when (composer.submit(origin)) {
+                DraftSubmitResult.NotOffered -> client.requestProviderCatalog()
+                DraftSubmitResult.ModelPicker -> openModels()
+                else -> Unit
+            }
+        },
+        onPickCommand = { command ->
+            val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }
+            when {
+                reason != null -> flash(newChatReason(command))
+                !command.supported -> flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to com.tether.app.client.LabelText.label(command.name)))
+                command.name == "model" -> {
+                    composer.setText("")
+                    openModels()
+                }
+                else -> composer.setText("/${command.name} ")
+            }
         },
         onConfirmSetup = {
             if (composer.confirmSetup() == DraftSubmitResult.NotOffered) client.requestProviderCatalog()
@@ -793,12 +835,22 @@ fun DraftComposerFrame(
             // The options scroll in their own slot; the prompt box and the foot stay put (r2, F1), so Launch is
             // always on screen, above the keyboard, whatever the rows above it hold.
             val fieldMin = with(LocalDensity.current) { PROMPT_LINE_HEIGHT.toDp() * PROMPT_MIN_LINES }
+            // W129: the running chat's "/" menu, over the rows kept for this choice. It sits in the pinned status slot, right above the box.
+            val typed = inputs.draft.text
+            var dismissedFor by remember { mutableStateOf<String?>(null) }
+            val matches = if (handover != null || dismissedFor == typed) emptyList() else slashMatches(inputs.commands, slashQueryOf(typed))
+            androidx.activity.compose.BackHandler(enabled = matches.isNotEmpty()) { dismissedFor = typed }
+            val menuMax = (maxHeight * MENU_HEIGHT_SHARE).coerceIn(MENU_MIN_HEIGHT, MENU_MAX_HEIGHT)
             val promptSlots = if (handover != null) null else rememberLauncherPrompt(
                 draft = inputs.draft,
                 hint = if (expanded) draftHintFor(androidx.compose.ui.platform.LocalConfiguration.current) else null,
                 fieldMax = promptBoxCap(windowHeight, keyboard, expanded, fieldMin) - PROMPT_CHROME,
                 onText = actions.onText,
-                onSubmit = { if (!sendDisabled(inputs.draft, inputs.readiness)) actions.onSubmit() },
+                onSubmit = {
+                    // Enter takes the menu's first row, as in a running chat; the Launch key always sends.
+                    if (matches.isNotEmpty()) actions.onPickCommand(matches.first())
+                    else if (!sendDisabled(inputs.draft, inputs.readiness)) actions.onSubmit()
+                },
                 onAttach = actions.onAttach,
             )
             LauncherBody(
@@ -811,7 +863,14 @@ fun DraftComposerFrame(
                 prompt = promptSlots,
                 // launcher-frame.css `.launcher-body { overflow-y: auto }`: the web scrolls the options and the prompt together.
                 oneScroll = short && promptSlots != null,
-                status = { DraftComposerStatus(inputs) },
+                status = {
+                    DraftComposerStatus(inputs)
+                    if (matches.isNotEmpty()) {
+                        Box(Modifier.padding(bottom = t.css.spaceXs)) {
+                            SlashCommandMenu(matches, actions.onPickCommand, maxHeight = menuMax, reasonOf = ::newChatReason)
+                        }
+                    }
+                },
             ) {
                 DraftComposerOptions(inputs, actions, narrow, expanded)
             }
@@ -1221,11 +1280,11 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
         }
         val label = when {
             draft.creating -> tr("Creating…")
-            draft.setupChecking -> tr("Checking…")
+            draft.setupChecking || draft.checkingCommand -> tr("Checking…")
             expanded -> tr("Launch session")
             else -> tr("Launch")
         }
-        val description = if (draft.creating) tr("Creating session…") else if (draft.setupChecking) tr("Checking the project's setup…") else tr("Launch session — start session and send")
+        val description = if (draft.creating) tr("Creating session…") else if (draft.checkingCommand) tr("Checking the command…") else if (draft.setupChecking) tr("Checking the project's setup…") else tr("Launch session — start session and send")
         if (disabled) {
             // Spec section 7: disabled = `slate` with a `faint` label, solid (no alpha, no border); the reason is the readiness line above.
             Box(
@@ -1244,12 +1303,12 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Spec section 7: busy "Creating…"/"Checking…" carries a spinner (16dp, faint).
-                    if (draft.creating || draft.setupChecking) {
+                    if (draft.creating || draft.setupChecking || draft.checkingCommand) {
                         Icon(TetherIcons.Loader, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendBusy))
                     }
                     Text(label, color = t.faint, maxLines = 1, style = LocalTetherTypography.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(600)))
                     // draft-composer.tsx:759 `<ArrowRight size={16}>` unless creating or checking.
-                    if (!draft.creating && !draft.setupChecking) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow))
+                    if (!draft.creating && !draft.setupChecking && !draft.checkingCommand) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.faint, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow))
                 }
             }
         } else {
@@ -1260,7 +1319,7 @@ private fun DraftComposerFoot(inputs: DraftSheetInputs, actions: DraftSheetActio
                 enabled = true,
                 minHeight = 44.dp,
                 contentDescription = description,
-                trailing = { if (!draft.creating && !draft.setupChecking) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.accentInk, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow)) },
+                trailing = { if (!draft.creating && !draft.setupChecking && !draft.checkingCommand) Icon(TetherIcons.ArrowRight, contentDescription = null, tint = t.accentInk, modifier = Modifier.size(16.dp).testTag(DraftComposerTags.SendArrow)) },
                 modifier = Modifier.widthIn(min = 88.dp).testTag(DraftComposerTags.Send),
             )
         }

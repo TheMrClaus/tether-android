@@ -22,7 +22,6 @@ private fun PtTable.ptBrChat1() {
     text("+{count} more", "e mais {count}")
     text(". Launched in background — no completion recorded", ". Iniciada em segundo plano — nenhuma conclusão registrada")
     text("/{name} changes what the model has in context — the transcript above is kept, but no longer matches it.", "/{name} muda o que o modelo tem no contexto — a transcrição acima é mantida, mas não corresponde mais a ele.")
-    text("/{name} would end this session — run it from a terminal instead.", "/{name} encerraria esta sessão — execute em um terminal.")
     text("A Claude Code permission rule refused this call.", "Uma regra de permissão do Claude Code recusou esta chamada.")
     text("A Pi extension is asking a question", "Uma extensão do Pi está fazendo uma pergunta")
     text("A Pi extension is asking for approval", "Uma extensão do Pi está pedindo aprovação")
