@@ -11,3 +11,5 @@
 "npm run gate:profile-approval"	a command, typed as is
 "tether-control-token mint --kind node"	a command, typed as is
 "user PATH"	wire value compared with the server's detection source
+"Pi CLI not installed"	server text compared to say it in the app's words
+"^Open the sign-in link[^.]*\\.\\s*"	regex that reads the server sign-in line

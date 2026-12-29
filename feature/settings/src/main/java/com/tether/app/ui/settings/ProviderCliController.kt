@@ -16,6 +16,7 @@ import com.tether.app.client.ProviderCliOverview
 import com.tether.app.client.ProviderCliRemove
 import com.tether.app.client.ProviderCliRemoveAck
 import com.tether.app.client.ProviderCliSource
+import com.tether.app.client.ProviderCliSubProvider
 import com.tether.app.client.SecurityResult
 import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,9 @@ internal val LOGIN_GONE: String get() = tr("Sign-in is no longer running.")
 
 internal fun loginActive(status: String?): Boolean =
     status == "pending-url" || status == "awaiting-code" || status == "awaiting-device"
+
+/** OpenCode and Pi connect to several services, so one is always chosen by name. */
+internal fun connectsServices(provider: String): Boolean = provider == "opencode" || provider == "pi"
 
 data class ProviderCliBinding(
     val controller: ProviderCliController?,
@@ -75,6 +79,11 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     var apiKey by mutableStateOf("")
     var apiKeyVar by mutableStateOf(apiKeyVar)
     var subProvider by mutableStateOf(subProvider)
+    /** The account whose "Connect a service" sheet is open. */
+    var connecting by mutableStateOf<String?>(null)
+    /** The service a key form was opened for, and the account it was picked from. */
+    var keyPick by mutableStateOf<ProviderCliSubProvider?>(null)
+    var keyPickFrom by mutableStateOf("")
     var runtimeExpanded by mutableStateOf(false)
     var editingKeyAccountId by mutableStateOf<String?>(null)
     var editingKey by mutableStateOf("")
@@ -170,6 +179,13 @@ class ProviderCliController(
     val checkingAccountStatus = mutableStateMapOf<String, Boolean>()
     val logins = mutableStateMapOf<String, ProviderCliLoginState>()
 
+    /** The service each sign-in box on this phone was started for, by `provider:account`. */
+    val loginServices = mutableStateMapOf<String, ProviderCliSubProvider>()
+    /** Each start, cancel and sign-out counts: an answer asked for before it is dropped. */
+    private val loginAttempts = mutableMapOf<String, Int>()
+
+    private fun nextAttempt(key: String): Int = ((loginAttempts[key] ?: 0) + 1).also { loginAttempts[key] = it }
+
     /** A refused or unanswered sign-out or removal, by `provider:account`; the server's text is raw. */
     val rowErrors = mutableStateMapOf<String, String>()
 
@@ -190,7 +206,8 @@ class ProviderCliController(
         provider = entry.id,
         authKind = if (entry.id != "claude" && entry.supportsOAuth) "oauth" else "api-key",
         apiKeyVar = entry.defaultApiKeyVar.orEmpty(),
-        subProvider = entry.subProviders.firstOrNull()?.id.orEmpty(),
+        // No service is ever picked for the operator.
+        subProvider = "",
     ).also {
         openForm = it
         closeRemoval()
@@ -464,15 +481,18 @@ class ProviderCliController(
         val target = origin ?: return
         accountBusy = true
         accountError = null
+        // A sign-in account of a service tool names its service later, in the sheet.
+        val service = subProvider.takeUnless { authKind == "oauth" && connectsServices(provider) }
         scope.launch {
-            when (val res = source.addAccount(target, provider, label, authKind, apiKey, apiKeyEnvVar, subProvider)) {
+            when (val res = source.addAccount(target, provider, label, authKind, apiKey, apiKeyEnvVar, service)) {
                 is SecurityResult.Ok -> {
                     if (res.value.ok) {
                         val createdId = res.value.accountId
                         load(false)
                         onCreated(createdId)
                         if (authKind == "oauth" && createdId != null) {
-                            startLogin(provider, createdId, subProvider)
+                            if (connectsServices(provider)) openForm?.takeIf { it.provider == provider }?.let { openConnect(it, createdId) }
+                            else startLogin(provider, createdId, subProvider)
                         }
                     } else {
                         accountError = res.value.message ?: tr("Could not add account.")
@@ -540,20 +560,48 @@ class ProviderCliController(
             checkingAccountStatus[key] = true
             when (val res = source.accountStatus(target, provider, accountId)) {
                 is SecurityResult.Ok -> accountStatuses[key] = res.value
-                else -> accountStatuses[key] = ProviderCliAccountStatus(false, false, null, null, null, errorText(res, tr("Check failed.")))
+                else -> accountStatuses[key] = ProviderCliAccountStatus(false, false, null, null, null, errorText(res, tr("Status check failed.")), unverified = true)
             }
             checkingAccountStatus[key] = false
         }
+    }
+
+    fun openConnect(form: ProviderCliForm, accountId: String) {
+        form.connecting = accountId
+        form.closeConfirm()
+        checkAccountStatus(form.provider, accountId)
+    }
+
+    /** A link pick signs this account in; a key pick opens the new-account form for that service. */
+    fun pickService(form: ProviderCliForm, accountId: String, accountName: String, service: ProviderCliSubProvider, byKey: Boolean) {
+        form.connecting = null
+        if (byKey) {
+            // Another service never keeps what was typed for the last one.
+            if (form.subProvider != service.id) form.label = ""
+            form.apiKey = ""
+            form.keyPickFrom = accountName
+            form.adding = true
+            accountError = null
+            form.authKind = "api-key"
+            form.subProvider = service.id
+            form.apiKeyVar = service.apiKeyVar.orEmpty()
+            form.keyPick = service
+            return
+        }
+        loginServices["${form.provider}:$accountId"] = service
+        startLogin(form.provider, accountId, service.id)
     }
 
     fun startLogin(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
         val key = "$provider:$accountId"
         loginPollJobs.remove(key)?.cancel()
+        val attempt = nextAttempt(key)
         logins[key] = ProviderCliLoginState(true, "pending-url", null, null, null, null)
         scope.launch {
             val res = source.startLogin(target, provider, accountId, subProvider)
-            if (key !in logins) return@launch // cancelled meanwhile
+            // Cancelled, or another one started meanwhile.
+            if (key !in logins || loginAttempts[key] != attempt) return@launch
             if (res is SecurityResult.Ok) {
                 applyLogin(provider, accountId, res.value)
                 // A refused start leaves no session on the server: polling it would only answer "idle".
@@ -568,6 +616,12 @@ class ProviderCliController(
     private fun applyLogin(provider: String, accountId: String, incoming: ProviderCliLoginState) {
         val key = "$provider:$accountId"
         val cur = logins[key] ?: return
+        if (connectsServices(provider) && replaced(cur, incoming)) {
+            // The server's answer names no service: a sign-in started elsewhere is never shown under this one's heading.
+            loginPollJobs.remove(key)?.cancel()
+            logins[key] = ProviderCliLoginState(false, "error", null, null, null, LOGIN_GONE)
+            return
+        }
         logins[key] = if (incoming.status == "idle" && loginActive(cur.status)) {
             cur.copy(status = "error", error = incoming.error ?: cur.error ?: LOGIN_GONE)
         } else {
@@ -584,12 +638,20 @@ class ProviderCliController(
         }
     }
 
+    /** One sign-in never changes its link or code, nor goes back to waiting for one. */
+    private fun replaced(cur: ProviderCliLoginState, next: ProviderCliLoginState): Boolean {
+        fun other(a: String?, b: String?) = a != null && b != null && !a.startsWith(b) && !b.startsWith(a)
+        return other(cur.url, next.url) || other(cur.userCode, next.userCode) || (cur.url != null && next.status == "pending-url" && cur.status != "pending-url")
+    }
+
     fun submitLoginCode(provider: String, accountId: String, code: String, onAccepted: () -> Unit = {}) {
         val target = origin ?: return
         val key = "$provider:$accountId"
         logins[key]?.let { logins[key] = it.copy(error = null) }
+        val attempt = loginAttempts[key]
         scope.launch {
             val res = source.submitLoginCode(target, provider, accountId, code)
+            if (loginAttempts[key] != attempt) return@launch
             val failure = when {
                 res !is SecurityResult.Ok -> errorText(res, tr("Could not submit code."))
                 !res.value.ok -> res.value.message ?: tr("Could not submit code.")
@@ -602,17 +664,28 @@ class ProviderCliController(
         }
     }
 
-    fun cancelLogin(provider: String, accountId: String) {
-        val target = origin ?: return
+    /** Stops the box on this phone: its poll, its typed code, and any answer still on the way. */
+    private fun forgetLogin(provider: String, accountId: String) {
         val key = "$provider:$accountId"
+        nextAttempt(key)
         loginPollJobs.remove(key)?.cancel()
         logins.remove(key)
         openForm?.codes?.remove(accountId)
-        scope.launch { source.cancelLogin(target, provider, accountId) }
+    }
+
+    fun cancelLogin(provider: String, accountId: String, then: () -> Unit = {}) {
+        val target = origin ?: return
+        forgetLogin(provider, accountId)
+        scope.launch {
+            source.cancelLogin(target, provider, accountId)
+            then()
+        }
     }
 
     fun logoutAccount(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
+        // What a finished sign-in left on screen is no longer true after a sign-out.
+        forgetLogin(provider, accountId)
         scope.launch {
             if (!accountAction("$provider:$accountId", tr("Could not sign out.")) { source.logoutAccount(target, provider, accountId, subProvider) }) return@launch
             load(false)
