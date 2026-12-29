@@ -1451,7 +1451,7 @@ private object ClientDecoders {
                 approvalPolicy = r.orNull("approvalPolicy"),
                 approvalsReviewer = r.orNull("approvalsReviewer"),
                 toolApproval = r.orNull("toolApproval"),
-                firstSlash = r.nested("firstSlash")?.let { FirstSlash(it.str("head"), it.str("key")) },
+                firstSlash = r.nested("firstSlash")?.let { ClientMessage.FirstSlash(it.str("head"), it.str("key")) },
                 requestId = r.o.str("requestId"),
                 approvalRules = r.o.str("approvalRules"),
             )
