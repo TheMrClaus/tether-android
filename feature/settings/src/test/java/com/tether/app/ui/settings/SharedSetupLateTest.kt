@@ -60,6 +60,10 @@ private class LateSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     private var fails = false
     private var gate = CompletableDeferred<Unit>()
     val calls = mutableListOf<String>()
+    var accounts = LATE_ACCOUNTS
+
+    /** The ticks each write carried. */
+    val sentWho = mutableListOf<SetupWho?>()
 
     fun hold(call: String, fail: Boolean = false) {
         held = call
@@ -91,7 +95,7 @@ private class LateSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
 
     override suspend fun view(origin: String) = reply("view") {
         SetupView(
-            1, 64 * 1024, LATE_ACCOUNTS, rules.values.toList(), hand = listOf(LATE_HAND), instructions = ins,
+            1, 64 * 1024, accounts, rules.values.toList(), hand = listOf(LATE_HAND), instructions = ins,
             own = listOf(SetupOwn("a", exists = true, lines = 1, sha256 = "o1")),
         )
     }
@@ -113,7 +117,7 @@ private class LateSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     }
 
     override suspend fun save(origin: String, id: String, rev: Int, text: String?, setPaths: Boolean, paths: List<String>?, who: SetupWho?) =
-        reply("save") {
+        reply("save".also { sentWho += who }) {
             val now = rules.getValue(id)
             val rule = now.copy(rev = now.rev + 1, who = who ?: now.who, paths = if (setPaths) paths else now.paths)
             rules = rules + (id to rule)
@@ -121,7 +125,7 @@ private class LateSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
             SetupRuleSaved(rule)
         }
 
-    override suspend fun saveInstructions(origin: String, base: String?, text: String?, who: SetupWho?) = reply("saveInstructions") {
+    override suspend fun saveInstructions(origin: String, base: String?, text: String?, who: SetupWho?) = reply("saveInstructions".also { sentWho += who }) {
         ins = ins.copy(sha256 = "s2", who = who ?: ins.who)
         text?.let { insText = it }
         SetupInstructionsSaved(ins, emptyList())
@@ -448,6 +452,64 @@ class SharedSetupLateTest {
         assertEquals(SetupPage.Library, c.page)
         assertNull(c.from)
         assertTrue(c.notice != null)
+    }
+
+    @Test
+    fun `the shared instructions send their ticks only when one changed`() = run { c, api ->
+        c.openInstructions()
+        c.type("Be very brief.")
+        c.save()
+        c.edit { it.copy(who = SetupWho.everyone(listOf("b"))) }
+        c.save()
+        assertEquals(listOf(null, SetupWho.everyone(listOf("b"))), api.sentWho)
+    }
+
+    @Test
+    fun `a write refused for a removed account goes once more without it`() = run { c, api ->
+        c.openRule("r1")
+        c.edit { it.copy(text = "mine", who = SetupWho.only(listOf("a", "b"))) }
+        api.accounts = LATE_ACCOUNTS.filterNot { it.id == "b" }
+        api.failCall = "save"
+        api.failNext = SetupAnswer.Failed(400, "unknown_account")
+        c.save()
+        assertEquals(listOf(SetupWho.only(listOf("a", "b")), SetupWho.only(listOf("a"))), api.sentWho)
+        assertNull(c.draft().refused)
+        assertEquals(false, c.draft().dirty)
+    }
+
+    @Test
+    fun `an account the list no longer has leaves the ticks, and no write is repeated without cause`() = run { c, api ->
+        c.openRule("r1")
+        c.edit { it.copy(text = "mine", who = SetupWho.everyone(listOf("b"))) }
+        api.accounts = LATE_ACCOUNTS.filterNot { it.id == "b" }
+        c.refresh()
+        assertEquals(SetupWho.everyone(), c.draft().who)
+        api.failCall = "save"
+        api.failNext = SetupAnswer.Failed(400, "unknown_account")
+        c.save()
+        assertEquals(1, api.calls.count { it == "save" })
+        assertTrue(c.draft().refused != null)
+        assertEquals(false, c.draft().saving)
+    }
+
+    @Test
+    fun `a draft held while Settings were closed is read against the server once`() = run { c, api ->
+        c.openRule("r1")
+        c.type("mine")
+        c.returned()
+        c.closed()
+        c.returned()
+        assertNull(c.draft().theirs)
+        api.rules = api.rules + ("r1" to api.rules.getValue("r1").copy(rev = 4))
+        api.texts = api.texts + ("r1" to "Changed elsewhere.")
+        c.closed()
+        c.returned()
+        c.returned()
+        assertEquals("mine", c.draft().text)
+        assertEquals("Changed elsewhere.", c.draft().theirs?.text)
+        assertEquals(false, c.canSave())
+        assertEquals(3, api.calls.count { it == "rule r1" })
+        assertTrue(api.sentWho.isEmpty())
     }
 
     @Test

@@ -160,6 +160,26 @@ private fun rebase(anchor: Fields, live: SetupDraft, fresh: SetupBase, accounts:
     return live.copy(text = text, typesOn = types.typesOn, types = types.types, who = who, base = fresh) to clash
 }
 
+/** `who` without accounts the list does not have. The same object when it names none. */
+private fun known(who: SetupWho, accounts: List<SetupAccount>): SetupWho {
+    fun listed(ids: List<String>) = ids.filter { id -> accounts.any { it.id == id } }
+    val named = (if (who.all) who.except else who.accounts).orEmpty()
+    val rest = listed(named)
+    return when {
+        rest.size == named.size -> who
+        who.all -> SetupWho.everyone(rest)
+        else -> SetupWho.only(rest)
+    }
+}
+
+/** The draft without the ticks of accounts the list no longer has: they have no row to untick. The same draft when none. */
+private fun present(draft: SetupDraft, accounts: List<SetupAccount>): SetupDraft {
+    val who = known(draft.who, accounts)
+    val base = known(draft.base.who, accounts)
+    if (who === draft.who && base === draft.base.who) return draft
+    return draft.copy(who = who, base = draft.base.copy(who = base), failed = draft.failed.filter { each -> accounts.any { it.id == each.accountId } })
+}
+
 /** The account page a page here was opened from: its Back returns there. */
 internal data class SetupFrom(val entity: String, val accountId: String)
 
@@ -230,6 +250,37 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     /** He left Settings or the pane: nothing late takes him anywhere. */
     fun left() {
         nav++
+    }
+
+    private var away = false
+
+    /** The settings screen went away. The draft stays here, in memory only. */
+    fun closed() {
+        left()
+        away = true
+    }
+
+    /** The settings screen is back: unsaved text held meanwhile is read against the server, once. */
+    fun returned() {
+        if (!away) return
+        away = false
+        // A new rule has no version to compare with.
+        val held = draft?.takeIf { it.dirty && !it.newRule && !it.saving && it.theirs == null } ?: return
+        start(held.serial)
+        scope.launch {
+            var gone: SetupAnswer.Failed? = null
+            val read = writing(held.serial) { read(held) { gone = it } }
+            reload()
+            if (read == null) {
+                val why = gone ?: return@launch
+                // Gone for good is said in the bar; anything else is read again before a write.
+                if (why.status != 404) unread(held.serial)
+                amend(held.serial) { it.copy(refused = refusal(why)) }
+                return@launch
+            }
+            val (fresh, rule) = read
+            settle(held, fresh, rule, stale = fresh.rev != held.base.rev || fresh.sha256 != held.base.sha256)
+        }
     }
 
     private var listSeq = 0
@@ -366,10 +417,11 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         if (mine < listApplied) return view
         listApplied = mine
         return when (answer) {
-            is SetupAnswer.Ok -> answer.body.also {
-                view = it
+            is SetupAnswer.Ok -> answer.body.also { body ->
+                view = body
                 failure = null
                 hidden = false
+                draft?.let { held -> amend(held.serial) { present(it, body.accounts) } }
             }
             is SetupAnswer.Failed -> {
                 failure = answer
@@ -568,13 +620,12 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
 
     private val accounts: List<SetupAccount> get() = view?.accounts.orEmpty()
 
-    private suspend fun sendInstructions(sent: SetupDraft): Boolean {
+    private suspend fun sendInstructions(sent: SetupDraft, again: Boolean): Boolean {
         val text = sent.text.takeIf { it != sent.base.text || sent.base.sha256 == null }
-        val answer = api.saveInstructions(origin, sent.base.sha256, text, sent.who)
-        if (answer !is SetupAnswer.Ok) {
-            refused(sent, answer as SetupAnswer.Failed)
-            return false
-        }
+        // Ticks he did not change are not sent: they would undo another tab's. A file that was not written needs them again.
+        val who = sent.who.takeUnless { sameWho(it, sent.base.who) && sent.failed.isEmpty() }
+        val answer = api.saveInstructions(origin, sent.base.sha256, text, who)
+        if (answer !is SetupAnswer.Ok) return refused(sent, answer as SetupAnswer.Failed, again)
         val instructions = answer.body.instructions
         val failed = answer.body.failed
         wrote { it.copy(instructions = instructions) }
@@ -589,13 +640,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         return true
     }
 
-    private suspend fun sendOwn(sent: SetupDraft): Boolean {
+    private suspend fun sendOwn(sent: SetupDraft, again: Boolean): Boolean {
         val id = sent.id ?: return false
         val answer = api.saveOwn(origin, id, sent.base.sha256, sent.text)
-        if (answer !is SetupAnswer.Ok) {
-            refused(sent, answer as SetupAnswer.Failed)
-            return false
-        }
+        if (answer !is SetupAnswer.Ok) return refused(sent, answer as SetupAnswer.Failed, again)
         val own = answer.body.own
         wrote { it.copy(own = it.own.filterNot { each -> each.accountId == own.accountId } + own) }
         amend(sent.serial) { now ->
@@ -608,9 +656,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         return true
     }
 
-    private suspend fun send(sent: SetupDraft): Boolean {
-        if (sent.kind == SetupKind.Own) return sendOwn(sent)
-        if (sent.kind == SetupKind.Instructions) return sendInstructions(sent)
+    /** Send [sent], the draft as it was at the press. True when the server took it. [again]: it is the second try. */
+    private suspend fun send(sent: SetupDraft, again: Boolean = false): Boolean {
+        if (sent.kind == SetupKind.Own) return sendOwn(sent, again)
+        if (sent.kind == SetupKind.Instructions) return sendInstructions(sent, again)
         val answer = if (sent.id == null) {
             api.create(origin, sent.name.trim(), sent.text, sent.paths, sent.who)
         } else {
@@ -619,10 +668,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                 paths = if (sent.sendsPaths) sent.paths else null, who = sent.who.takeUnless { sameWho(it, sent.base.who) },
             )
         }
-        if (answer is SetupAnswer.Failed) {
-            refused(sent, answer)
-            return false
-        }
+        if (answer is SetupAnswer.Failed) return refused(sent, answer, again)
         val rule = (answer as SetupAnswer.Ok).body.rule
         wrote { it }
         // The write is in the draft before the list is read again. What he changed meanwhile stays.
@@ -641,15 +687,21 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     }
 
     /** The newer version of what [sent] edits, rule and text from one request. null: it could not be read. */
-    private suspend fun read(sent: SetupDraft): Pair<SetupBase, SetupRule?>? = when (sent.kind) {
-        SetupKind.Rule -> (api.rule(origin, sent.id.orEmpty()) as? SetupAnswer.Ok)?.body?.let {
+    private suspend fun read(sent: SetupDraft, failed: (SetupAnswer.Failed) -> Unit = {}): Pair<SetupBase, SetupRule?>? {
+        fun <T> SetupAnswer<T>.body(): T? = when (this) {
+            is SetupAnswer.Ok -> body
+            is SetupAnswer.Failed -> null.also { failed(this) }
+        }
+        return when (sent.kind) {
+        SetupKind.Rule -> api.rule(origin, sent.id.orEmpty()).body()?.let {
             SetupBase(it.text, it.rule.who, it.rule.paths, it.rule.rev) to it.rule
         }
-        SetupKind.Instructions -> (api.instructions(origin) as? SetupAnswer.Ok)?.body?.let {
+        SetupKind.Instructions -> api.instructions(origin).body()?.let {
             SetupBase(it.text.orEmpty(), it.instructions.who, null, 0, it.instructions.sha256) to null
         }
-        SetupKind.Own -> (api.own(origin, sent.id.orEmpty()) as? SetupAnswer.Ok)?.body?.let {
+        SetupKind.Own -> api.own(origin, sent.id.orEmpty()).body()?.let {
             SetupBase(it.text.orEmpty(), sent.base.who, null, 0, it.own.sha256) to null
+        }
         }
     }
 
@@ -675,7 +727,13 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     private fun unread(serial: Int, said: SetupTheirs? = null) =
         amend(serial) { it.copy(saving = false, theirs = SetupTheirs(said?.text, said?.rev, said?.sha256, unread = true)) }
 
-    private suspend fun refused(sent: SetupDraft, answer: SetupAnswer.Failed) {
+    /** A refused write. True when it was sent again and taken. */
+    private suspend fun refused(sent: SetupDraft, answer: SetupAnswer.Failed, again: Boolean): Boolean {
+        if (answer.code == "unknown_account" && !again) {
+            // An account he ticked may be gone meanwhile: then the same write goes again without it, once.
+            val left = reload()?.let { present(sent, it.accounts) }
+            if (left != null && left !== sent) return send(left, again = true)
+        }
         val why = refusal(answer)
         if (why == SetupRefusal.Stale) {
             val read = read(sent)
@@ -684,10 +742,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             } else {
                 settle(sent, read.first, read.second, stale = true)
             }
-            return
+            return false
         }
         amend(sent.serial) { it.copy(saving = false, deleting = false, refused = why) }
-        if (answer.code == "unknown_account" || answer.code == "account_skipped") refresh()
+        if (answer.code == "account_skipped") refresh()
         // A locked line comes back ticked.
         if (answer.code == "line_inline" && sent.kind == SetupKind.Instructions) {
             scope.launch {
@@ -699,6 +757,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                 }
             }
         }
+        return false
     }
 
     /** Stale: keep his draft and save it over the newer one. One he has not seen is read and asked about again. */
@@ -807,7 +866,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             writing(sent.serial) {
                 val answer = api.delete(origin, id, sent.base.rev)
                 if (answer is SetupAnswer.Failed) {
-                    refused(sent, answer)
+                    refused(sent, answer, again = true)
                     return@writing
                 }
                 wrote { it.copy(rules = it.rules.filterNot { rule -> rule.id == id }) }

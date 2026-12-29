@@ -473,6 +473,11 @@ fun SettingsFrame(
     val setup = sharedSetup.controller
     val inAccounts = route.destination == RuntimeDeskDestinations.Accounts
     LaunchedEffect(setup, inAccounts, route.entity) { if (inAccounts) setup?.refresh() }
+    // Closing Settings keeps the unsaved editor; showing them again reads its version once.
+    androidx.compose.runtime.DisposableEffect(setup) {
+        setup?.returned()
+        onDispose { setup?.closed() }
+    }
     // Shared setup asks for a page change: from an account's page to one of its own, and back.
     LaunchedEffect(setup, setup?.route) {
         val to = setup?.route ?: return@LaunchedEffect
