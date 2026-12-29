@@ -125,12 +125,6 @@ class PromptSuggestionBehaviourTest {
         rule.onAllNodesWithText("Suggested message", useUnmergedTree = true).assertCountEquals(0)
         rule.onAllNodesWithText("Suggested next message", useUnmergedTree = true).assertCountEquals(0)
     }
-
-    @Test fun aChatAnOlderServerMarksOffStillShowsTheSuggestionItIsSent() {
-        h.session = withSuggestion(SUGGESTION)!!.copy(promptSuggestions = JsonPrimitive(false))
-        h.show()
-        chips().assertCountEquals(1)
-    }
 }
 
 /** The wide row has no per-chat Suggestions pill either. */

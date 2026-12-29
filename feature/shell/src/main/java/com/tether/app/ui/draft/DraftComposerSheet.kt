@@ -612,6 +612,7 @@ private fun DraftComposerDialog(
         },
         onPickCommand = { command ->
             val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }
+            if (reason != null || !command.supported) composer.clearError()
             when {
                 reason != null -> flash(newChatReason(command))
                 !command.supported -> flash(tr("/{name} would end this session — run it from a terminal instead.", "name" to com.tether.app.client.LabelText.label(command.name)))

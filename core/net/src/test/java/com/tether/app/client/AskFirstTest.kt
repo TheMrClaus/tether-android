@@ -30,7 +30,7 @@ class AskFirstTest {
         assertNull("read-only", controls(session("ask", readOnly = true)).askFirst)
     }
 
-    private fun check(c: SessionControl, s: AgentSession) = SessionControlsGuard.check(s, null, null, null, c, null, 191)
+    private fun check(c: SessionControl, s: AgentSession) = SessionControlsGuard.check(s, null, null, null, c)
 
     @Test fun theGuardAllowsTheFlipAndRefusesAStaleOne() {
         assertNull(check(SessionControl.AskFirst(true), session("native")))
