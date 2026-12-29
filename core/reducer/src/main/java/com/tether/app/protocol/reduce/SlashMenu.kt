@@ -76,6 +76,19 @@ fun composerSlash(
     return named
 }
 
+/** The text after the "/" while it is still a bare command name being typed, else null: what the menu filters by. */
+fun slashQueryOf(draft: String): String? =
+    if (draft.startsWith("/") && !draft.drop(1).contains(" ")) draft.drop(1) else null
+
+/** The menu's filter: the start of a command's name or of one of its aliases. */
+fun slashMatches(commands: List<SessionCommandOption>, query: String?): List<SessionCommandOption> {
+    if (query == null) return emptyList()
+    val q = query.lowercase()
+    return commands.filter { command ->
+        command.name.lowercase().startsWith(q) || command.aliases.orEmpty().any { it.lowercase().startsWith(q) }
+    }
+}
+
 /** The words for the server's reason codes (lib/i18n `server.<code>` and `server.<code>_queued`). */
 object SlashReasons {
     /** Why a command cannot run here. An unknown code reads as the general sentence. */
@@ -85,6 +98,21 @@ object SlashReasons {
     fun known(code: String): String? = when (code) {
         "slash_terminal_only" -> tr("This command only works in the harness's own terminal screen.")
         else -> null
+    }
+
+    /**
+     * The new-chat screen's words (the web draws `server.<code>` there): [control] "model" names the launcher's own Model
+     * and Effort controls, anything else is Tether's control for [name]. Null for a code this app has no words for.
+     */
+    fun newChat(code: String, name: String, control: String?): String? = when (code) {
+        "slash_use_control" -> if (control == "model") {
+            tr("Change the model and effort with the Model and Effort controls by the message box.")
+        } else {
+            tr("Use Tether's own control for /{name}.", "name" to name)
+        }
+        "slash_not_yet" -> tr("Tether cannot run this command yet.")
+        "slash_unavailable" -> tr("This command is not available here.")
+        else -> known(code)
     }
 
     /** A message that was not sent, naming the command. [code] with or without its `_queued` ending. */

@@ -98,6 +98,7 @@ private fun PtTable.ptBrShell1() {
     text("Changes requested", "Alterações solicitadas")
     text("Checked out in another worktree: {checkedOutAt}", "Em checkout em outro worktree: {checkedOutAt}")
     text("Checking the project's setup…", "Verificando o setup do projeto…")
+    text("Checking the command…", "Verificando o comando…")
     text("Choose a wider range, or start a session to see its activity here.", "Escolha um período maior ou inicie uma sessão para ver a atividade dela aqui.")
     text("Choose a working folder", "Escolha uma pasta de trabalho")
     text("Choose harness, account, model and folder, then send the first message.", "Escolha harness, conta, modelo e pasta.")

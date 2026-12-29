@@ -107,6 +107,8 @@ import com.tether.app.protocol.reduce.ComposerSlash
 import com.tether.app.protocol.reduce.SlashModel
 import com.tether.app.protocol.reduce.SlashReasons
 import com.tether.app.protocol.reduce.composerSlash
+import com.tether.app.protocol.reduce.slashMatches
+import com.tether.app.protocol.reduce.slashQueryOf
 import com.tether.app.protocol.reduce.TETHER_DESYNC_COMMANDS
 import com.tether.app.client.CommandGuard
 import com.tether.app.client.RunCommandResult
@@ -650,16 +652,7 @@ fun Composer(
     // The command-name fragment being typed ("/mod" -> "mod"), or null when the
     // draft isn't a bare slash command — drives whether the menu shows. T7.3: every
     // provider gets the palette (chat-view.tsx:2157); what differs is what it offers.
-    fun slashQueryOf(text: String): String? =
-        if (text.startsWith("/") && !text.drop(1).contains(" ")) text.drop(1) else null
-    fun matchesFor(query: String?): List<SessionCommandOption> {
-        if (query == null) return emptyList()
-        val q = query.lowercase()
-        return commands.filter { command ->
-            command.name.lowercase().startsWith(q) ||
-                command.aliases.orEmpty().any { it.lowercase().startsWith(q) }
-        }
-    }
+    fun matchesFor(query: String?): List<SessionCommandOption> = slashMatches(commands, query)
     val slashQuery = slashQueryOf(draft)
     val menuMatches = remember(slashQuery, commands) { matchesFor(slashQuery) }
     val menuOpen = slashQuery != null && !menuDismissed && menuMatches.isNotEmpty()

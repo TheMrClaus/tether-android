@@ -164,6 +164,13 @@ internal fun CommandModeFlag() {
     }
 }
 
+/** The new-chat screen's rows from the server's, by the running chat's rules (its own `/model` included). */
+fun newChatCommandRows(
+    server: List<SessionCommandOption>,
+    collator: com.tether.app.protocol.helpers.JsCollator? = null,
+): List<SessionCommandOption> =
+    com.tether.app.protocol.reduce.composerCommandList(null, server, collator).filter(::offerableCommand)
+
 /**
  * `.chat-slash-menu` (globals.css 7765-7820): `--graphite` under `1px --line-strong` (`--key-side` in
  * the material layer), `--radius-md`, `--shadow-menu-up`, at most 15rem, rows divided by `--line`.
@@ -176,6 +183,9 @@ internal fun CommandModeFlag() {
 fun SlashCommandMenu(
     matches: List<SessionCommandOption>,
     onAccept: (SessionCommandOption) -> Unit,
+    maxHeight: androidx.compose.ui.unit.Dp = 240.dp,
+    /** Why an unavailable row cannot run, from its reason code. */
+    reasonOf: (SessionCommandOption) -> String = { SlashReasons.reason(it.unavailableReason.orEmpty()) },
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -183,7 +193,7 @@ fun SlashCommandMenu(
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 240.dp)
+            .heightIn(max = maxHeight)
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.keySide), t.css.shadowMenuUp)
             .padding(1.dp)
             .verticalScroll(rememberScrollState())
@@ -194,7 +204,7 @@ fun SlashCommandMenu(
             val name = LabelText.label(command.name).ifEmpty { LabelText.visibleValue(command.name) }
             val hint = LabelText.label(command.argumentHint)
             // W129: a command that cannot run here says why in place of its description, and carries no tag.
-            val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }?.let { SlashReasons.reason(it) }
+            val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }?.let { reasonOf(command) }
             val tag = when {
                 reason != null -> ""
                 command.supported -> "Tether"

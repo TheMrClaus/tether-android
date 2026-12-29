@@ -1,6 +1,13 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.Attachment
+import com.tether.app.protocol.SessionCommandOption
+import com.tether.app.protocol.reduce.ComposerSlash
+import com.tether.app.protocol.reduce.SlashModel
+import com.tether.app.protocol.reduce.SlashReasons
+import com.tether.app.protocol.reduce.composerSlash
+import com.tether.app.protocol.reduce.parseSlash
+import com.tether.app.protocol.reduce.resolveModelArg
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.WorktreeCreateRequest
@@ -25,6 +32,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** W129: the rows of one choice on one server. */
+data class NewChatCommandList(val origin: String, val choice: NewChatChoice, val rows: List<SessionCommandOption>)
 
 /** ta-8cv: what the draft composer shows (hooks/use-draft-composer.ts DraftComposerState). */
 data class DraftComposerState(
@@ -72,6 +82,10 @@ data class DraftComposerState(
      * the operator's approval (the create is sent only on [DraftComposerModel.confirmSetup]).
      */
     val setupConfirmation: DraftSetupConfirmation? = null,
+    /** W129: a first message that names a command is being checked with the server. Send is off meanwhile. */
+    val checkingCommand: Boolean = false,
+    /** W129: the server's "/" rows and the choice they were read for ([DraftComposerModel.commandRows]). */
+    val commandList: NewChatCommandList? = null,
     /**
      * tth-wtl.3 (v151, use-draft-composer.ts `name`): the Session name field, in both modes. Lives with the draft: it
      * survives closing and reopening the sheet, clears after a successful create, and is never saved to preferences.
@@ -151,6 +165,12 @@ enum class DraftSubmitResult {
     NotConnected,
     NotLive,
     NotOffered,
+
+    /** W129: the first message was `/model`: the caller opens the model picker; nothing is created. */
+    ModelPicker,
+
+    /** W129: the first message was `/model <id>`: the model is picked; nothing is created. */
+    ModelSelected,
 }
 
 /**
@@ -242,6 +262,8 @@ class DraftComposerModel(
      * remembered New Session choices.
      */
     private val persistPicks: Boolean = true,
+    /** W129: how long a send waits for the command check before it goes ahead (the server still judges the message). */
+    private val commandCheckTimeoutMs: Long = COMMAND_CHECK_TIMEOUT_MS,
 ) {
     private val _state = MutableStateFlow(DraftComposerState())
     val state: StateFlow<DraftComposerState> = _state.asStateFlow()
@@ -329,6 +351,8 @@ class DraftComposerModel(
     }
 
     private fun dropDraft() {
+        cancelCommandCheck()
+        listJob?.cancel()
         pending?.let(::settle)
         submitting = false
         inspect = null
@@ -417,6 +441,7 @@ class DraftComposerModel(
      */
     fun setTakeover(sourceId: String?) {
         takeoverPrefilled = null
+        cancelCommandCheck()
         _state.update { it.copy(takeoverSourceId = sourceId) }
     }
 
@@ -717,6 +742,7 @@ class DraftComposerModel(
         var v = value.take(Handover.NAME_MAX_LENGTH)
         if (v.isNotEmpty() && v.length == Handover.NAME_MAX_LENGTH && Character.isHighSurrogate(v.last()) && value.length > v.length) v = v.dropLast(1)
         _state.update { it.copy(name = v, nameEdited = true) }
+        reconcileCommandCheck()
     }
 
     /** What closing handover mode puts back (use-draft-composer.ts stashRef): the operator's normal draft, untouched. */
@@ -747,6 +773,7 @@ class DraftComposerModel(
      */
     fun openHandover(source: AgentSession): Boolean {
         val entry = Handover.entryForSource(_state.value.entries, source) ?: return false
+        cancelCommandCheck()
         val current = _state.value
         if (current.handover == null) {
             stash = Stash(current.form, current.modified, current.text, current.name, current.nameEdited, current.staged, current.error)
@@ -935,7 +962,7 @@ class DraftComposerModel(
      */
     fun submit(expectedOrigin: String?, requirePrompt: Boolean = true): DraftSubmitResult {
         // Handover mode never creates: its one submit is [submitHandover].
-        if (_state.value.creating || submitting || setupCheck != null || _state.value.handover != null) return DraftSubmitResult.Busy
+        if (_state.value.creating || submitting || commandCheck != null || setupCheck != null || _state.value.handover != null) return DraftSubmitResult.Busy
         val reason = readiness(requirePrompt)
         if (reason.isNotEmpty()) {
             _state.update { it.copy(error = reason) }
@@ -951,6 +978,12 @@ class DraftComposerModel(
             _state.update { it.copy(error = DRAFT_NOT_CONNECTED_COPY) }
             return DraftSubmitResult.NotConnected
         }
+        // W129: a first message that names a command is judged before anything is created.
+        commandStep(origin, entry)?.let { return it }
+        return proceed(origin, entry)
+    }
+
+    private fun proceed(origin: String, entry: ProviderCatalogEntry): DraftSubmitResult {
         // ta-m7ef (use-draft-composer.ts submit): an isolated create first asks what it would run.
         val intent = WorktreeDraft.request(_state.value.form)
         if (_state.value.form["useWorktree"] == JsBool.TRUE && intent != null) return startSetupCheck(origin, entry, CreateFrame.worktreeRequest(intent))
@@ -965,7 +998,7 @@ class DraftComposerModel(
         // Snapshot BEFORE the send: the reply can land (on the socket's thread) before it returns.
         val created = PendingCreate(
             requestId = requestId,
-            prompt = s.text.trim(),
+            prompt = firstPrompt(s.text),
             attachments = s.attachments.toList(),
             origin = expectedOrigin,
             linkEpoch = epoch,
@@ -1028,6 +1061,116 @@ class DraftComposerModel(
         NewSessionResult.NotLive -> DRAFT_NOT_LIVE_COPY
         NewSessionResult.NotOffered -> DRAFT_NOT_OFFERED_COPY
         NewSessionResult.Sent -> ""
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Slash commands before the chat exists (W129; use-new-chat-commands.ts, use-draft-composer.ts submit)
+    // ---------------------------------------------------------------------------------------------
+
+    /** As typed: a space before "/" keeps it a message. */
+    private fun firstPrompt(text: String): String =
+        text.trim().let { if (it.startsWith("/") && !text.startsWith("/")) text.trimEnd() else it }
+
+    private fun slashServer(): Boolean = (client.serverProtocolVersion.value ?: 0) >= NewChatSlashSource.PROTOCOL
+
+    /** The provider, account and folder the form names now, or null while one is missing. */
+    private fun commandChoice(): NewChatChoice? {
+        if (_state.value.handover != null) return null
+        val entry = entryForKey(formKey()) ?: return null
+        val cwd = formStr("cwd").trim()
+        return if (cwd.isEmpty()) null else NewChatChoice(entry.provider, entry.profileId, cwd)
+    }
+
+    private var listJob: Job? = null
+
+    /** The "/" menu opened, or the choice changed while it is open: read the rows. Never blocks anything. */
+    fun loadCommands() {
+        listJob?.cancel()
+        if (!slashServer()) return
+        val origin = client.consentOrigin.value ?: return
+        val choice = commandChoice() ?: return
+        listJob = scope.launch {
+            val answer = client.newChatSlash.ask(origin, choice, null) ?: return@launch
+            // A late answer for an earlier choice is dropped.
+            if (client.consentOrigin.value != origin || commandChoice() != choice) return@launch
+            _state.update { it.copy(commandList = NewChatCommandList(origin, choice, answer.commands)) }
+        }
+    }
+
+    /** The server's rows for what [state] names now; null = no list (not read yet, another choice, no server answer). */
+    fun commandRows(state: DraftComposerState = _state.value): List<SessionCommandOption>? {
+        val list = state.commandList ?: return null
+        return list.rows.takeIf { list.choice == commandChoice() && list.origin == client.consentOrigin.value }
+    }
+
+    private var commandCheck: Job? = null
+    private var commandCheckKey: List<Any?>? = null
+
+    /** What the check was made for: any change to it drops the answer. */
+    private fun commandCheckKey(): List<Any?> = setupFormKey() + listOf(_state.value.text, _state.value.staged, _state.value.name)
+
+    /** Null = send as usual; otherwise what Send did instead. */
+    private fun commandStep(origin: String, entry: ProviderCatalogEntry): DraftSubmitResult? {
+        val s = _state.value
+        val prompt = firstPrompt(s.text)
+        val typed = parseSlash(prompt) ?: return null
+        // An attachment makes it a message; a takeover's text is the server's brief.
+        if (!slashServer() || s.staged.isNotEmpty() || s.takeoverSourceId != null) return null
+        val codex = entry.provider == "codex"
+        when (val own = composerSlash(emptyList(), prompt, codex = codex, codexModels = entry.models.map { SlashModel(it.value, it.displayName) })) {
+            is ComposerSlash.Blocked -> {
+                _state.update { it.copy(error = tr("/{name} would end this session — run it from a terminal instead.", "name" to LabelText.label(own.name))) }
+                return DraftSubmitResult.NotReady
+            }
+            is ComposerSlash.Model -> {
+                val picked = own.id ?: resolveModelArg(own.arg, entry.models)?.value ?: return DraftSubmitResult.ModelPicker
+                selectModel(picked)
+                setText("")
+                return DraftSubmitResult.ModelSelected
+            }
+            else -> Unit
+        }
+        // A bare /model asks for the control this screen draws.
+        if (typed.name == "model" && typed.args.isEmpty()) {
+            setText("")
+            return DraftSubmitResult.ModelPicker
+        }
+        val choice = commandChoice() ?: return null
+        val key = commandCheckKey()
+        commandCheckKey = key
+        _state.update { it.copy(checkingCommand = true, error = "") }
+        commandCheck = scope.launch {
+            val answer = withTimeoutOrNull(commandCheckTimeoutMs) { client.newChatSlash.ask(origin, choice, prompt) }
+            if (commandCheckKey !== key) return@launch
+            commandCheck = null
+            commandCheckKey = null
+            _state.update { it.copy(checkingCommand = false) }
+            if (commandCheckKey() != key) return@launch
+            val refusal = answer?.refusal
+            val row = entryForKey(formKey())
+            when {
+                refusal != null -> _state.update {
+                    it.copy(error = SlashReasons.newChat(refusal.code, refusal.name, refusal.control) ?: refusal.message)
+                }
+                row == null || readiness().isNotEmpty() -> _state.update { it.copy(error = readiness().ifEmpty { DRAFT_NOT_OFFERED_COPY }) }
+                else -> proceed(origin, row)
+            }
+        }
+        return DraftSubmitResult.Checking
+    }
+
+    /** An edit, another server, or closing the sheet: the check's answer no longer creates anything. */
+    fun cancelCommandCheck() {
+        val running = commandCheck ?: return
+        commandCheck = null
+        commandCheckKey = null
+        running.cancel()
+        _state.update { it.copy(checkingCommand = false) }
+    }
+
+    private fun reconcileCommandCheck() {
+        val key = commandCheckKey ?: return
+        if (key != commandCheckKey()) cancelCommandCheck()
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -1150,6 +1293,7 @@ class DraftComposerModel(
      * attachments) cancels it: the confirmation must describe the create that would actually be sent.
      */
     private fun reconcileSetupCheck() {
+        reconcileCommandCheck()
         val check = setupCheck ?: return
         val s = _state.value
         if (check.formKey == setupFormKey() && check.text == s.text && check.staged == s.staged) return
@@ -1389,6 +1533,9 @@ class DraftComposerModel(
 
         /** r2 (security F2): a create's reply is awaited this long, then the draft unlocks. */
         const val CREATE_REPLY_TIMEOUT_MS = 30_000L
+
+        /** W129: the web waits 8 s; past this the message goes as typed. */
+        const val COMMAND_CHECK_TIMEOUT_MS = 8_000L
     }
 }
 

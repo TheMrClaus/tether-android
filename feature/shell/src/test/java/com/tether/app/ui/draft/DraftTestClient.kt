@@ -99,6 +99,16 @@ class DraftTestClient(
     override val sessions = MutableStateFlow<List<AgentSession>>(emptyList())
     override val liveSessions: StateFlow<Set<String>> get() = inner.live
 
+    /** W129: the new-chat "/" endpoint: [slashAnswer] is the server; null = it has none (an older one). */
+    val slashAsks = CopyOnWriteArrayList<Pair<com.tether.app.client.NewChatChoice, String?>>()
+    @Volatile var slashAnswer: (com.tether.app.client.NewChatChoice, String?) -> com.tether.app.client.NewChatAnswer? = { _, _ -> null }
+    override val newChatSlash: com.tether.app.client.NewChatSlashSource = object : com.tether.app.client.NewChatSlashSource {
+        override suspend fun ask(origin: String, choice: com.tether.app.client.NewChatChoice, message: String?): com.tether.app.client.NewChatAnswer? {
+            slashAsks += choice to message
+            return slashAnswer(choice, message)
+        }
+    }
+
     /** T8.4: the GitHub issues / pull requests reads (answers set by the test). */
     val github = FakeGitHubWork()
     override val githubWork: com.tether.app.client.GitHubWorkSource get() = github
