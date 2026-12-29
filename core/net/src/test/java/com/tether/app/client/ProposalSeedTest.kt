@@ -156,4 +156,27 @@ class ProposalSeedTest {
         assertTrue(json, json.contains("\"model\":\"sonnet\""))
         assertTrue(json, json.contains("\"reasoningEffort\":\"high\""))
     }
+
+    // W131: an omitted approvalPolicy / approvalsReviewer falls to the agent's on the server (composeCreate), so "asks" is said outright.
+    @Test
+    fun aCodexOrOpenCodeCardThatAsksSendsBothKeysSoTheAgentsCannotStandIn() {
+        val json = kotlinx.serialization.json.JsonNull
+        val opencode = ProviderCatalogEntry("opencode", "opencode", "ready", emptyList())
+        for ((provider, entry, mode) in listOf(Triple("codex", entries[1], "default"), Triple("opencode", opencode, "default"))) {
+            val r = ProposalSeed.of(s("provider" to JsStr(provider), "approvalPolicy" to JsStr("never")), entries + opencode, session, JsObj.EMPTY)!!
+            val settings = Proposals.startSettings(r.form.put("mode", JsStr(mode)), entry, r.modified)
+            assertEquals("$provider approvalPolicy", json, settings["approvalPolicy"])
+            if (provider == "codex") assertEquals("codex approvalsReviewer", json, settings["approvalsReviewer"])
+        }
+    }
+
+    @Test
+    fun aCodexCardOnAutoReviewOrFullAccessStillSendsItsOwnValues() {
+        val r = ProposalSeed.of(s("provider" to JsStr("codex")), entries, session, JsObj.EMPTY)!!
+        val full = Proposals.startSettings(r.form.put("mode", JsStr("full-access")), entries[1], r.modified)
+        assertEquals("never", str(full, "approvalPolicy"))
+        assertEquals(kotlinx.serialization.json.JsonNull, full["approvalsReviewer"])
+        val review = Proposals.startSettings(r.form.put("mode", JsStr("auto-review")), entries[1], r.modified)
+        assertEquals("auto_review", str(review, "approvalsReviewer"))
+    }
 }
