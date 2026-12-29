@@ -45,6 +45,7 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.media.MovingImage
 import com.tether.app.ui.text.ProsePlan
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.TetherTokens
 import com.tether.app.ui.theme.TetherTypography
 import java.util.Locale
@@ -300,7 +301,7 @@ internal fun MdInlines(
                     horizontalArrangement = Arrangement.spacedBy(em * 0.5f),
                     verticalArrangement = Arrangement.spacedBy(em * 0.5f),
                 ) {
-                    piece.images.forEach { ProseImage(it, style, t) }
+                    piece.images.forEach { ProseImage(it, style, color, t) }
                 }
             }
         }
@@ -309,7 +310,7 @@ internal fun MdInlines(
 
 /** `MarkdownImage`: the picture, a spinner while it loads, or its alt text once it cannot be shown. */
 @Composable
-internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens) {
+internal fun ProseImage(image: MdInline.Image, style: TextStyle, color: Color, t: TetherTokens) {
     val item = remember(image.src) { ToolMediaItem(ToolMediaItem.KIND_IMAGE, "image/*", image.src) }
     var open by rememberSaveable(image.src) { mutableStateOf(false) }
     val shape = RoundedCornerShape(t.radiusMd)
@@ -351,7 +352,16 @@ internal fun ProseImage(image: MdInline.Image, style: TextStyle, t: TetherTokens
         }
         // TooLarge / Blocked / Failed: a labelled line, like the web's broken `<img>` (`.md-img-missing`). A tap
         // tries again (ta-7qtd).
-        else -> {
+        else -> if (image.fallback != null && state != MediaImage.Stalled) {
+            // tth-3cso: a relative picture that is not there reads as the text it was, inert.
+            val type = LocalTetherTypography.current
+            MdText(
+                remember(image.fallback, t, type) { inlineAnnotated(image.fallback, t, type, style.fontWeight?.weight ?: 400, {}) },
+                style,
+                color,
+                Modifier.testTag("md-image-text"),
+            )
+        } else {
             val words = if (state == MediaImage.Stalled) imageStalledText(image.alt) else imageUnavailableText(image.alt)
             // tth-8vog: a picture that cannot be shown still says where it pointed.
             val target = image.target.takeUnless { isSameAsTarget(image.alt, it) }

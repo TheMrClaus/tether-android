@@ -4,6 +4,8 @@ import com.tether.app.protocol.reduce.composerCommandList
 import com.tether.app.ui.prefs.DraftStore
 import com.tether.app.ui.prefs.InMemoryDraftStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -55,6 +57,31 @@ class SlashRefusalTest {
         h.serverBarrier(ws)
         assertTrue(h.client.pendingSends.value.isEmpty())
         assertTrue(h.client.failedSends.value.isEmpty())
+    }
+
+    @Test
+    fun aFirstSendCarriesTheKeyItsCreateNamedAndARefusalPutsItsTextInThatChatsBox() {
+        val drafts = InMemoryDraftStore()
+        val origin = serverOrigin(h.server.url("/").toString())!!
+        val ws = connected(drafts)
+        assertTrue(h.client.sendFirst("s1", "/panel", origin, h.client.linkEpoch.value, "first-key-1"))
+        assertEquals("first-key-1", h.expectFrame("send")["idempotencyKey"]!!.jsonPrimitive.content)
+        ws.send(refusal("idempotencyKey", "first-key-1"))
+        assertEquals("/panel", nextRefused().text)
+        assertEquals("/panel", runBlocking { drafts.read(origin, "s1") })
+    }
+
+    @Test
+    fun aRefusedCreateCarriesItsReasonAndIsToastedInTheAppsWords() {
+        val ws = connected()
+        val error = runBlocking {
+            val next = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { h.client.createErrorReplies.first() } }
+            val shown = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { h.client.serverErrors.first() } }
+            ws.send("""{"type":"error","message":"server words","code":"slash_use_control","params":{"name":"permissions","control":"other"},"requestId":"r1"}""")
+            next.await() to shown.await()
+        }
+        assertEquals(listOf("slash_use_control", "permissions", "other"), listOf(error.first.code, error.first.commandName, error.first.control))
+        assertEquals("Use Tether's own control for /permissions.", error.second.text)
     }
 
     @Test

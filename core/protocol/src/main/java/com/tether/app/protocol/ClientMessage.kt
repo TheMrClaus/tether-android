@@ -147,6 +147,11 @@ sealed interface ClientMessage {
          * "ask"). The web's create sends none (hooks/use-tether.ts), so the app's own create sends none either; the field is the wire.
          */
         val approvalRules: String? = null,
+        /**
+         * v201 (tth-7yrb): the first message is a command. The server judges it before it makes anything; a refusal is this
+         * create's `error` (`slash_*`). An older server ignores the field.
+         */
+        val firstSlash: FirstSlash? = null,
     ) : ClientMessage {
         override fun toJsonObject() = frame("create") {
             put("provider", provider)
@@ -165,6 +170,15 @@ sealed interface ClientMessage {
             if (approvalsReviewer != null) put("approvalsReviewer", approvalsReviewer.value)
             if (toolApproval != null) put("toolApproval", toolApproval.value)
             opt("approvalRules", approvalRules)
+            firstSlash?.let { first ->
+                put(
+                    "firstSlash",
+                    buildJsonObject {
+                        put("head", first.head)
+                        put("key", first.key)
+                    },
+                )
+            }
             opt("requestId", requestId)
         }
 
@@ -175,6 +189,12 @@ sealed interface ClientMessage {
         override fun toString(): String =
             "Create(provider=$provider, permissionMode=$permissionMode, sandboxPolicy=$sandboxPolicy, " +
                 "profile=${if (profileId == null) "none" else "***"}, useWorktree=$useWorktree, requestId=$requestId)"
+    }
+
+    /** `create.firstSlash`: [head] = "/name", or "/name x" when words follow (never the words); [key] = the first send's idempotencyKey. */
+    data class FirstSlash(val head: String, val key: String) {
+        /** The command name stays out of logs, like the rest of a create. */
+        override fun toString(): String = "FirstSlash(key=$key)"
     }
 
     /** [sandboxPolicy]: v140 (ta-cbk), the Bash sandbox tier of a resumed Claude conversation (optional). */
@@ -1431,6 +1451,7 @@ private object ClientDecoders {
                 approvalPolicy = r.orNull("approvalPolicy"),
                 approvalsReviewer = r.orNull("approvalsReviewer"),
                 toolApproval = r.orNull("toolApproval"),
+                firstSlash = r.nested("firstSlash")?.let { FirstSlash(it.str("head"), it.str("key")) },
                 requestId = r.o.str("requestId"),
                 approvalRules = r.o.str("approvalRules"),
             )

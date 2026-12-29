@@ -76,7 +76,7 @@ class DraftComposerModelTest {
         }
 
         /** As the real client: only on the create's server and socket, still live. */
-        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean {
+        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
             if (connection.value != ConnectionState.Connected) return false
             if (consentOrigin.value != expectedOrigin || linkEpoch.value != expectedEpoch) return false
             sends += sessionId to text
