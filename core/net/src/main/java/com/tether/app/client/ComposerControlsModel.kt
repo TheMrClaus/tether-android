@@ -258,8 +258,6 @@ object ComposerControlsModel {
         codex: ProviderControlsState<CodexSnapshot>?,
         pinnedModels: List<String>,
         opencode: ProviderControlsState<OpencodeSnapshot>? = null,
-        /** v188: the connected server's protocol (the Suggestions switch is drawn from 188). */
-        serverProtocol: Int? = null,
         /** v190: a turn is running (an Ask first change then applies when it ends). */
         busy: Boolean = false,
     ): ComposerControls {

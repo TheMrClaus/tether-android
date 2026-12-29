@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -103,7 +101,7 @@ internal fun ConnectServiceSheet(
 
     TetherSheet(onDismiss = onClose, title = tr("Which service should {provider} use?", "provider" to providerLabel)) {
         Column(
-            modifier = Modifier.testTag(ConnectTags.Sheet).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.4.dp),
+            modifier = Modifier.testTag(ConnectTags.Sheet).fillMaxWidth().padding(14.4.dp),
             verticalArrangement = Arrangement.spacedBy(9.6.dp),
         ) {
             if (loading) {

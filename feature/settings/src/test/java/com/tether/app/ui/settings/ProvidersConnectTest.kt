@@ -119,7 +119,7 @@ class ProvidersConnectTest {
     @Test fun theListNamesEachServiceAndStartsNothing() {
         val source = ConnectCli()
         show(source)
-        assertEquals(1, text("Connected: OpenAI (ChatGPT plan), Anthropic"))
+        assertEquals(1, text("Connected: OpenAI, Anthropic"))
         assertEquals(0, text("Re-sign in"))
         press("connect-open:work")
         assertEquals(1, count("connect-list"))

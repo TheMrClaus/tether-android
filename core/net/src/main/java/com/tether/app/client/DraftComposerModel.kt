@@ -22,6 +22,7 @@ import com.tether.app.protocol.tree.JsValue
 import com.tether.app.ui.prefs.DraftStore
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
@@ -1157,7 +1158,8 @@ class DraftComposerModel(
         val key = commandCheckKey()
         commandCheckKey = key
         _state.update { it.copy(checkingCommand = true, error = "") }
-        commandCheck = scope.launch {
+        // Started only once it is recorded: an answer that does not suspend would otherwise clear nothing.
+        val check = scope.launch(start = CoroutineStart.LAZY) {
             val answer = withTimeoutOrNull(commandCheckTimeoutMs) { client.newChatSlash.ask(origin, choice, prompt) }
             if (commandCheckKey !== key) return@launch
             commandCheck = null
@@ -1170,12 +1172,21 @@ class DraftComposerModel(
                 refusal != null -> _state.update {
                     it.copy(error = SlashReasons.newChat(refusal.code, refusal.name, refusal.control) ?: refusal.message)
                 }
-                row == null || readiness().isNotEmpty() -> _state.update { it.copy(error = readiness().ifEmpty { DRAFT_NOT_OFFERED_COPY }) }
-                else -> proceed(origin, row)
+                row == null || readiness().isNotEmpty() -> {
+                    _state.update { it.copy(error = readiness().ifEmpty { DRAFT_NOT_OFFERED_COPY }) }
+                    if (row == null) client.requestProviderCatalog()
+                }
+                // The screen only saw "checking", so the fresh list is asked for here.
+                else -> if (proceed(origin, row) == DraftSubmitResult.NotOffered) client.requestProviderCatalog()
             }
         }
+        commandCheck = check
+        check.start()
         return DraftSubmitResult.Checking
     }
+
+    /** A newer line has to be seen: an error left from before would cover it. */
+    fun clearError() = _state.update { it.copy(error = "") }
 
     /** An edit, another server, or closing the sheet: the check's answer no longer creates anything. */
     fun cancelCommandCheck() {
