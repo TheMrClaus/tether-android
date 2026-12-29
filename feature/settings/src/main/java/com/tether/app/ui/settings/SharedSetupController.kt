@@ -1,5 +1,9 @@
 package com.tether.app.ui.settings
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -377,7 +381,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
 
     /** Back and Cancel. False on the list: the desk's own Back applies. */
     fun back(): Boolean {
-        if (editor == null) return false
+        if (page == SetupPage.Library) return false
         guard(::toLibrary)
         return true
     }
@@ -403,5 +407,36 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             // Text typed during that save is still unsaved: stay with it.
             if (send(sent) && draft?.serial == sent.serial && draft?.dirty != true) then()
         }
+    }
+}
+
+/**
+ * The controller in the activity's store, bound to the signed-in server and credential like the GitHub
+ * connection's: rotation keeps the draft, another sign-in drops it.
+ */
+class SharedSetupViewModel(
+    private val api: ClaudeSetupApi,
+    initial: GitHubIdentity,
+    identities: Flow<GitHubIdentity>,
+) : ViewModel() {
+    private var bound = initial
+    internal var controller: SharedSetupController? by mutableStateOf(make(initial))
+        private set
+
+    init {
+        viewModelScope.launch { identities.distinctUntilChanged().collect(::bind) }
+    }
+
+    private fun make(identity: GitHubIdentity) = identity.origin?.let { SharedSetupController(api, it, viewModelScope) }
+
+    private fun bind(identity: GitHubIdentity) {
+        if (identity == bound) return
+        bound = identity
+        controller?.close()
+        controller = make(identity)
+    }
+
+    override fun onCleared() {
+        controller?.close()
     }
 }

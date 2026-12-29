@@ -321,7 +321,9 @@ object TetherIcons {
     val Reply: ImageVector get() = Lucide.Reply
     val Undo2: ImageVector get() = Lucide.Undo2
     val Upload: ImageVector get() = Lucide.Upload
+    val User: ImageVector get() = Lucide.User
     val UserRound: ImageVector get() = Lucide.UserRound
+    val Users: ImageVector get() = Lucide.Users
     val Wrench: ImageVector get() = Lucide.Wrench
     val X: ImageVector get() = Lucide.X
 

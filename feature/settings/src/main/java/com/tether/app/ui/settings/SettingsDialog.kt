@@ -292,6 +292,10 @@ fun SettingsScreen(
     val providerCliVm = androidx.lifecycle.viewmodel.compose.viewModel(key = PROVIDER_CLI_VIEW_MODEL_KEY) {
         ProviderCliViewModel(client.providerCli, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
     }
+    // Settings > Accounts > Shared setup; the draft lives with the controller.
+    val sharedSetupVm = androidx.lifecycle.viewmodel.compose.viewModel(key = SHARED_SETUP_VIEW_MODEL_KEY) {
+        SharedSetupViewModel(client.claudeSetup, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
+    }
     val serverProtocol by client.serverProtocolVersion.collectAsStateWithLifecycle()
     val providerCliBinding = ProviderCliBinding(providerCliVm.controller, opener = loginOpener, serverProtocol = serverProtocol)
     val leaving = context.findActivity()
@@ -326,6 +330,7 @@ fun SettingsScreen(
                 github = githubBinding,
                 browser = browserBinding,
                 providerCli = providerCliBinding,
+                sharedSetup = SharedSetupBinding(sharedSetupVm.controller),
                 accountLimitEntities = accountLimitEntities,
                 accountsLimits = accountsLimits,
             )
@@ -405,6 +410,8 @@ fun SettingsFrame(
     github: GitHubBinding = GitHubBinding.None,
     browser: BrowserBinding = BrowserBinding.None,
     providerCli: ProviderCliBinding = ProviderCliBinding.None,
+    /** Accounts > Shared setup. */
+    sharedSetup: SharedSetupBinding = SharedSetupBinding.None,
     /** Shell-owned usage rows and body; settings never depends on feature:shell. */
     accountLimitEntities: List<RuntimeDeskNavItem> = emptyList(),
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit = {},
@@ -450,7 +457,8 @@ fun SettingsFrame(
     var lastAccountEntity by rememberSaveable {
         mutableStateOf(
             route.entity?.takeIf {
-                it == RuntimeDeskEntities.Credentials || it == RuntimeDeskEntities.AccountSync || it == RuntimeDeskEntities.LimitsBalance ||
+                it == RuntimeDeskEntities.Credentials || it == RuntimeDeskEntities.SharedSetup || it == RuntimeDeskEntities.AccountSync ||
+                    it == RuntimeDeskEntities.LimitsBalance ||
                     it.startsWith("credential:") || it.startsWith("account:") || it.startsWith("usage:")
             } ?: RuntimeDeskEntities.Credentials,
         )
@@ -461,6 +469,10 @@ fun SettingsFrame(
             RuntimeDeskDestinations.Accounts -> route.entity?.let { lastAccountEntity = it }
         }
     }
+    // Asked each time Accounts opens: a server without the routes answers 404 and the row goes.
+    val setup = sharedSetup.controller
+    val inAccounts = route.destination == RuntimeDeskDestinations.Accounts
+    LaunchedEffect(setup, inAccounts) { if (inAccounts) setup?.refresh() }
     val engineEntities = com.tether.app.client.EngineCard.entries.map { engine ->
         RuntimeDeskNavItem(
             id = engine.id,
@@ -488,8 +500,10 @@ fun SettingsFrame(
                 usageItems = accountLimitEntities,
                 providers = providers.list,
             )
-            val accountEntities = listOf(
+            val accountEntities = listOfNotNull(
                 RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, tr("Connect accounts"), tr("Add a Claude account"), group = tr("Account tasks")),
+                RuntimeDeskNavItem(RuntimeDeskEntities.SharedSetup, SetupText.navTitle, SetupText.navSub, group = tr("Account tasks"))
+                    .takeIf { setup != null && !setup.hidden },
                 RuntimeDeskNavItem(RuntimeDeskEntities.AccountSync, tr("Account sync"), tr("Sync configuration across accounts"), group = tr("Account tasks")),
                 RuntimeDeskNavItem(RuntimeDeskEntities.LimitsBalance, tr("Limits & balance"), tr("Usage, quotas, and balances"), group = tr("Account tasks")),
             ) + accountProjection.entities
@@ -533,6 +547,7 @@ fun SettingsFrame(
                     accountsLimits = accountsLimits,
                     github = github,
                     browser = browser,
+                    sharedSetup = setup,
                 )
             }
             val detailContent = remember {
@@ -577,7 +592,11 @@ fun SettingsFrame(
                     }
                 },
                 level = route.level,
-                onBack = { state.route = state.route.back() },
+                onBack = {
+                    // A page inside Shared setup goes back to its list first.
+                    val inSetup = inAccounts && route.level == RuntimeDeskLevel.Detail && selectedAccountEntity == RuntimeDeskEntities.SharedSetup
+                    if (!(inSetup && setup?.back() == true)) state.route = state.route.back()
+                },
                 onReturn = onClose,
                 banner = if (restartRequired || serverSettings.settings?.restartRequired == true) {
                     { RestartBanner(detailNarrow) }
@@ -624,6 +643,7 @@ private class RuntimeDeskDetailInputs(
     val accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit,
     val github: GitHubBinding,
     val browser: BrowserBinding,
+    val sharedSetup: SharedSetupController?,
 )
 
 @Composable
@@ -698,6 +718,8 @@ private fun RuntimeDeskDetail(input: RuntimeDeskDetailInputs) {
                         input.providers,
                         input.narrow,
                         input.accountsLimits,
+                        input.sharedSetup,
+                        onOpenSync = { input.state.route = input.state.route.selectEntity(RuntimeDeskEntities.AccountSync) },
                         onOpenCustomProfiles = {
                             input.state.route = RuntimeDeskRoute(
                                 RuntimeDeskDestinations.Engines,
@@ -730,17 +752,21 @@ private fun RuntimeAccountsPanel(
     providers: ProvidersBinding,
     narrow: Boolean,
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit,
+    sharedSetup: SharedSetupController?,
+    onOpenSync: () -> Unit,
     onOpenCustomProfiles: () -> Unit,
 ) {
     val canonical = projection.canonicalEntity(selected) ?: selected
     val account = accountEntityParts(canonical)
     val credentialsVisible = canonical == RuntimeDeskEntities.Credentials
+    val setupVisible = canonical == RuntimeDeskEntities.SharedSetup
     val syncVisible = canonical == RuntimeDeskEntities.AccountSync
     val usageVisible = canonical == RuntimeDeskEntities.LimitsBalance
     val accountVisible = account != null
     val mountedEntities = remember { mutableSetOf<String>() }
     mountedEntities += when {
         credentialsVisible -> RuntimeDeskEntities.Credentials
+        setupVisible -> RuntimeDeskEntities.SharedSetup
         syncVisible -> RuntimeDeskEntities.AccountSync
         usageVisible -> RuntimeDeskEntities.LimitsBalance
         else -> canonical.orEmpty()
@@ -763,6 +789,9 @@ private fun RuntimeAccountsPanel(
                 )
             }
         }
+    }
+    if (RuntimeDeskEntities.SharedSetup in mountedEntities) {
+        Box(Modifier.keepRuntimeDeskMounted(setupVisible)) { SharedSetupSection(sharedSetup, narrow, onOpenSync) }
     }
     if (RuntimeDeskEntities.AccountSync in mountedEntities) {
         Box(Modifier.keepRuntimeDeskMounted(syncVisible)) { host.Sync() }
@@ -1029,6 +1058,7 @@ private fun SettingsFooter(narrow: Boolean, saveBlocked: Boolean, onDiscard: () 
 private const val GITHUB_VIEW_MODEL_KEY = "settings-github-connection"
 private const val BROWSER_VIEW_MODEL_KEY = "settings-browser-runtime"
 private const val PROVIDER_CLI_VIEW_MODEL_KEY = "settings-provider-cli"
+private const val SHARED_SETUP_VIEW_MODEL_KEY = "settings-shared-setup"
 
 /** settings-dialog.tsx:2000, the banner's words. */
 val RESTART_REQUIRED: String get() = tr("Some changes need a server restart to take effect.")
