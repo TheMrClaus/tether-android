@@ -99,7 +99,12 @@ internal fun ConnectServiceSheet(
     @Composable
     fun name(text: String) = Text(text, color = t.ink, style = settingsText(type.ui, 13.44f, 650))
 
-    TetherSheet(onDismiss = onClose, title = tr("Which service should {provider} use?", "provider" to providerLabel)) {
+    TetherSheet(
+        onDismiss = onClose,
+        title = tr("Which service should {provider} use?", "provider" to providerLabel),
+        // Off the phone the default card cuts the question short.
+        cardWidth = 480.dp,
+    ) {
         Column(
             modifier = Modifier.testTag(ConnectTags.Sheet).fillMaxWidth().padding(14.4.dp),
             verticalArrangement = Arrangement.spacedBy(9.6.dp),
