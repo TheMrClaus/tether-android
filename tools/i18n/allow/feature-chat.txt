@@ -9,7 +9,6 @@
 "MMM d, hh:mm a 'UTC'"	date pattern
 "Message from session ${sanitizePeerName(name)} ($sessionId): "	the server's message prefix (rebuilt and compared)
 "Provider controls"	sheet row test-tag id (SheetRowIds)
-"Suggested message"	sheet row test-tag id (SheetRowIds)
 "^Message from session (.+?) \\(([A-Za-z0-9_-]{8,64})\\): "	the server's message prefix (rebuilt and compared)
 "a rebuild failed; the last rows stay"	log text
 "an approval segment is drawn inside ProvideApprovalState (its host list)"	developer error message, never shown
