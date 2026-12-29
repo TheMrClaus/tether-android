@@ -617,11 +617,12 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         amend(sent.serial, rule) { now ->
             val saved = draftOf(rule, sent.text, view ?: return@amend now, now.serial)
             val (next, _) = rebase(sent.fields(), now, saved.base, accounts)
-            next.copy(
+            // From here it is that rule: only as one is what is still unsent compared with what was saved.
+            val kept = next.copy(
                 id = rule.id, name = rule.name, nameTouched = true, saving = false, theirs = null,
                 listOpen = if (now.listOpen != sent.listOpen) now.listOpen else now.listOpen && !everyone(rule.who, accounts),
-                status = if (next.dirty) null else savedStatus(rule, view ?: return@amend now),
             )
+            kept.copy(status = if (kept.dirty) null else savedStatus(rule, view ?: return@amend now))
         }
         reload()
         return true
