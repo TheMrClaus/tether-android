@@ -97,9 +97,12 @@ object QueueWait {
     fun rowAction(steerCapable: Boolean, message: QueuedMessage, refused: Boolean = false): RowAction =
         if (steerCapable && !refused && message.attachmentIds.isNullOrEmpty() && message.attachments.isNullOrEmpty()) RowAction.Steer else RowAction.InterruptAndSend
 
-    /** Whether a row gets the action at all: the operator's own, waiting (not held), and either every row (v165) or the next one (older). */
+    /**
+     * Whether a row gets the action at all: the operator's own or another session's (editing stays the operator's), waiting (not
+     * held), and either every row (v165) or the next one (older). Tether's handover instruction never does.
+     */
     fun rowOffersAction(message: QueuedMessage, steerSupported: Boolean, nextRowId: String?): Boolean =
-        !message.held && !message.isPeer && !message.isHandoverRequest && (steerSupported || message.queueId == nextRowId)
+        !message.held && !message.isHandoverRequest && (steerSupported || message.queueId == nextRowId)
 
     // ---- spec §4.1f F.1 / F.3 / B.1 / B.3 (twin of lib/queue-wait.ts + lib/claude-stop-band.ts, tether w2-int) ----------------
 
