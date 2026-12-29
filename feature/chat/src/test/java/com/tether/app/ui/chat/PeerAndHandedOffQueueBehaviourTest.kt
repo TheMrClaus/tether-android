@@ -97,6 +97,13 @@ class PeerAndHandedOffQueueBehaviourTest {
     }
 
     @Test
+    fun theOperatorsOwnWaitingRowOffersNoActionWhileAHandoverIsPending() {
+        show(ComposerFixtures.delivery(QueueSpec("o", "And then the type check.")), ComposerFixtures.session.copy(handoverPending = true), serverProtocol = 165)
+        rule.onNodeWithContentDescription("Message queue, 1 message").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasTestTag(QUEUE_INTERRUPT_TAG).or(androidx.compose.ui.test.hasTestTag(QUEUE_STEER_TAG)), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
     fun aHeldPeerRowSaysItCannotBeEdited() {
         show(ComposerFixtures.delivery(QueueSpec("p", "Please also run the lint pass.", held = true, origin = "system", kind = "peer")))
         rule.onNode(hasWait("Not sent: the session failed to open. This message from another session cannot be edited; remove it.")).assertExists()

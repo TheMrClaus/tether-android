@@ -42,6 +42,13 @@ class QueueSteerRulesTest {
         assertTrue("a peer row", QueueWait.rowOffersAction(row("p", kind = "peer", origin = "system"), true, "a"))
     }
 
+    @Test fun noRowGetsAnActionWhileAHandoverIsPending() {
+        // The web's rowActionable: `!handoverView` covers the operator's own rows too, for Steer and Interrupt and send alike.
+        assertFalse("an operator row, v165", QueueWait.rowOffersAction(row("a"), steerSupported = true, nextRowId = "a", handoverPending = true))
+        assertFalse("the next row, older server", QueueWait.rowOffersAction(row("a"), steerSupported = false, nextRowId = "a", handoverPending = true))
+        assertFalse("a peer row", QueueWait.rowOffersAction(row("p", kind = "peer", origin = "system"), true, "a", handoverPending = true))
+    }
+
     @Test fun theWaitLabelFollowsTheModeAndTheRefusal() {
         val plain = row()
         assertEquals(QueueWait.QUEUED_STEER_COPY, QueueWait.queuedLabel(true, plain))
