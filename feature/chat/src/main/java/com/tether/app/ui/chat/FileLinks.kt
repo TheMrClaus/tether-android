@@ -93,8 +93,7 @@ object FileLinks {
     private val LINE_SUFFIX = Regex("(?::\\d+(?::\\d+|-\\d+)?|#L\\d+(?:C\\d+)?(?:-L?\\d+(?:C\\d+)?)?|\\(\\d+(?:,\\d+)?\\))\\z")
 
     /**
-     * The links in [text]. [Text][FileLinkSource.Text]: every space, tab, line-feed or no-break-space
-     * separated token. [Code][FileLinkSource.Code]: the whole trimmed span. A relative path
+     * The links in [text]. [Text][FileLinkSource.Text]: every token between white space (the web's). [Code][FileLinkSource.Code]: the whole trimmed span. A relative path
      * only links from inline code, and only when [cwd] is known.
      *
      * [exists] answers, for the absolute path a relative mention resolves to, what the server said about it: an explicit
@@ -131,25 +130,85 @@ object FileLinks {
         return out
     }
 
-    private fun isSeparator(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\u00A0'
+    private fun isSeparator(c: Char) = isJsWhitespace(c)
 
     /**
-     * An href from a markdown link: `/abs/path` or `file:///abs/path` (percent-encoded), any path (the
-     * author chose it; a folder opens as a folder). Returns the resolved absolute path, or null.
+     * An href from a markdown link, by the web's rules (tether lib/file-mentions.ts `scanHref`): `/abs/path`,
+     * `file:///abs/path` or `sandbox:/abs/path`; the whole string is the path, with nothing stripped from its ends.
+     * A `#L` / `:L` suffix (kept as the location), or else any `#` or `?` tail, is cut, and only then is the path
+     * percent-decoded (a bad escape keeps the raw text). Returns the resolved absolute path and location, or null.
      */
-    internal fun hrefPath(href: String): String? {
-        var s = 0
-        var e = href.length
-        while (s < e && href[s] in LEADING) s++
-        e = stripTrailing(href, s, e)
-        var body = href.substring(s, e)
-        if (body.length > MAX_TOKEN) return null
-        if (body.startsWith("file://")) body = body.removePrefix("file://")
-        if (!body.startsWith("/")) return null
-        body = percentDecode(body) ?: return null
-        val path = body.removeSuffixLine()
-        if (rejected(path)) return null
-        return normalize(path)
+    internal fun hrefTarget(target: String): FileTarget? {
+        var rest = sandboxPath(target) ?: target
+        if (rest.startsWith("file:///")) {
+            rest = rest.substring("file://".length)
+        } else if (!rest.startsWith("/") || rest.startsWith("//")) {
+            return null
+        }
+        var line: Int? = null
+        var col: Int? = null
+        var lineEnd: Int? = null
+        val fragment = HREF_FRAGMENT.find(rest)
+        if (fragment != null) {
+            line = fragment.groupValues[1].toIntOrNull()
+            lineEnd = fragment.groups[2]?.value?.toIntOrNull()
+            rest = rest.substring(0, fragment.range.first)
+        } else {
+            val tail = rest.indexOfFirst { it == '#' || it == '?' }
+            if (tail >= 0) rest = rest.substring(0, tail)
+            HREF_LINE_COL.find(rest)?.let { m ->
+                line = m.groupValues[1].toIntOrNull()
+                col = m.groups[2]?.value?.toIntOrNull()
+                lineEnd = m.groups[3]?.value?.toIntOrNull()
+                rest = rest.substring(0, m.range.first)
+            }
+        }
+        val path = decodeUriComponent(rest) ?: rest
+        if (!acceptableHref(path)) return null
+        // Lexical, and never above the root: a `..` there is dropped, as on the web.
+        val parts = ArrayList<String>()
+        for (seg in path.split('/')) {
+            when (seg) {
+                "", "." -> Unit
+                ".." -> parts.removeLastOrNull()
+                else -> parts.add(seg)
+            }
+        }
+        // A line 0 names no line.
+        return FileTarget("/" + parts.joinToString("/"), line?.takeIf { it > 0 }, col, lineEnd)
+    }
+
+    /** lib/file-mentions.ts `acceptableAbsolute`: no folder spelling, no date, a lone segment only with a known extension. */
+    private fun acceptableHref(path: String): Boolean {
+        if (path.length < 2 || path[0] != '/' || path.contains("//") || path.endsWith("/")) return false
+        if (path.any(::breaksPath)) return false
+        val segments = path.substring(1).split('/')
+        if (segments.all { seg -> seg.all { it in '0'..'9' } }) return false
+        if (segments.size >= 2) return true
+        val dot = segments[0].lastIndexOf('.')
+        return dot > 0 && segments[0].substring(dot + 1).lowercase(java.util.Locale.ROOT) in HREF_BARE_EXTENSIONS
+    }
+
+    private val HREF_FRAGMENT = Regex("#L(\\d+)(?:-L?(\\d+))?\\z")
+    private val HREF_LINE_COL = Regex(":(\\d+)(?::(\\d+)|-(\\d+))?\\z")
+
+    /** lib/file-mentions.ts `KNOWN_EXTENSIONS`: what makes a one-segment href (`/notes.md`) a file rather than a route. */
+    private val HREF_BARE_EXTENSIONS: Set<String> = setOf(
+        "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "json", "jsonc", "json5", "md", "mdx", "markdown", "txt", "rst",
+        "py", "rb", "go", "rs", "java", "kt", "kts", "swift", "c", "h", "cc", "cpp", "hpp", "cs", "php", "lua", "sh", "bash",
+        "zsh", "fish", "ps1", "sql", "css", "scss", "sass", "less", "html", "htm", "xml", "svg", "yml", "yaml", "toml", "ini",
+        "env", "conf", "cfg", "lock", "log", "csv", "tsv", "diff", "patch", "vue", "svelte", "astro", "gradle", "proto",
+        "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "pdf", "zip", "tar", "gz", "wasm", "ipynb", "properties",
+    )
+
+    /**
+     * The path part (still percent-encoded) of `sandbox:/abs` or `sandbox:///abs`, how some agents write a path on the
+     * host; null for anything else (`sandbox://host/x`, `sandbox:rel`). Link and image targets only, never prose.
+     */
+    internal fun sandboxPath(target: String): String? {
+        if (!target.startsWithAsciiIgnoreCase("sandbox:")) return null
+        val rest = target.substring("sandbox:".length).let { if (it.startsWith("///")) it.substring(2) else it }
+        return rest.takeIf { it.startsWith("/") && !it.startsWith("//") }
     }
 
     private fun analyse(text: String, from: Int, to: Int, source: FileLinkSource, cwd: String, exists: ((String) -> Boolean?)?): FileLinkRange? {
@@ -168,6 +227,8 @@ object FileLinks {
             normalize(path) ?: return null
         } else {
             if (source != FileLinkSource.Code || cwd.isEmpty() || !cwd.startsWith("/")) return null
+            // A `sandbox:` URL that is not one absolute path is no file name under the working directory.
+            if (path.startsWithAsciiIgnoreCase("sandbox:")) return null
             if (path.endsWith("/") || !knownFile(path)) return null
             mention = mentionOf(path)
             val abs = normalize("$cwd/$path") ?: return null
@@ -228,25 +289,14 @@ object FileLinks {
         if (path.isEmpty() || path.length > MAX_TOKEN) return true
         if (path.contains("://") || path.startsWith("//")) return true
         if (path[0] == '~' || path[0] == '-') return true
-        var i = 0
-        while (i < path.length) {
-            val cp = path.codePointAt(i)
-            if ((cp < 0x10000 && cp.toChar() in REJECT_CHARS) || hidden(cp)) return true
-            i += Character.charCount(cp)
-        }
-        return false
+        return path.any { it in REJECT_CHARS || breaksPath(it) }
     }
 
-    /** A control, bidi, invisible, separator or unassigned code point: never part of a path the reader can see. */
-    private fun hidden(cp: Int): Boolean {
-        if (cp == ' '.code) return false // spaces inside a code span are allowed
-        if (Character.isISOControl(cp) || Character.isWhitespace(cp) || Character.isSpaceChar(cp)) return true
-        return when (Character.getType(cp)) {
-            Character.FORMAT.toInt(), Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt(),
-            Character.UNASSIGNED.toInt(), Character.PRIVATE_USE.toInt(), Character.SURROGATE.toInt() -> true
-            else -> false
-        }
-    }
+    /**
+     * lib/file-mentions.ts `acceptableAbsolute`: NUL and line breaks are all that refuse a path. Other hidden characters
+     * link, as on the web (SafeText draws them as tokens, so none can reorder the text).
+     */
+    private fun breaksPath(c: Char) = c == '\u0000' || c == '\n' || c == '\r'
 
     private fun knownFile(path: String): Boolean {
         val name = path.substringAfterLast('/')
@@ -266,34 +316,5 @@ object FileLinks {
             }
         }
         return "/" + parts.joinToString("/")
-    }
-
-    /** `%XX` UTF-8 decoding; a bad escape (or invalid UTF-8) is null. */
-    private fun percentDecode(s: String): String? {
-        if (s.indexOf('%') < 0) return s
-        val bytes = java.io.ByteArrayOutputStream(s.length)
-        var i = 0
-        while (i < s.length) {
-            val c = s[i]
-            if (c == '%') {
-                if (i + 2 >= s.length) return null
-                val hi = Character.digit(s[i + 1], 16)
-                val lo = Character.digit(s[i + 2], 16)
-                if (hi < 0 || lo < 0) return null
-                bytes.write(hi * 16 + lo)
-                i += 3
-            } else {
-                for (b in c.toString().toByteArray(Charsets.UTF_8)) bytes.write(b.toInt())
-                i++
-            }
-        }
-        val decoder = Charsets.UTF_8.newDecoder()
-            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-        return try {
-            decoder.decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString()
-        } catch (_: java.nio.charset.CharacterCodingException) {
-            null
-        }
     }
 }

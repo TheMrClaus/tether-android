@@ -258,18 +258,32 @@ internal fun inlineAnnotated(
     onLink: (MdInline.Link) -> Unit,
     cursor: FindCursor? = null,
     files: FileLinkDraw? = null,
-): AnnotatedString = buildAnnotatedString { appendInline(nodes, t, type, baseWeight, onLink, cursor, linePlan(nodes), files) }
+): AnnotatedString = buildAnnotatedString {
+    appendInline(nodes, t, type, baseWeight, onLink, cursor, linePlan(nodes, showPaths = files == null), files)
+}
 
 /** The line's pieces in reading order (inline code drawn by the code rule), for its [ProsePlan]. */
-internal fun linePlan(nodes: List<MdInline>): ProsePlan {
+internal fun linePlan(nodes: List<MdInline>, showPaths: Boolean): ProsePlan {
     val segments = ArrayList<ProsePlan.Segment>()
     fun walk(list: List<MdInline>) {
         for (node in list) when (node) {
             is MdInline.Text -> segments.add(ProsePlan.Segment(node.text))
             is MdInline.Code -> segments.add(ProsePlan.Segment(node.text, code = true))
             is MdInline.Link -> walk(node.children)
-            is MdInline.FileLink -> walk(node.children)
+            is MdInline.FileLink -> {
+                walk(node.children)
+                if (showPaths && showsPath(node)) {
+                    segments.add(ProsePlan.Segment(" ("))
+                    segments.add(ProsePlan.Segment(shortTarget(node.href), code = true))
+                    segments.add(ProsePlan.Segment(")"))
+                }
+            }
             is MdInline.Span -> walk(node.children)
+            is MdInline.Target -> {
+                if (node.paren) segments.add(ProsePlan.Segment(" ("))
+                segments.add(ProsePlan.Segment(shortTarget(node.target), code = true))
+                if (node.paren) segments.add(ProsePlan.Segment(")"))
+            }
             is MdInline.Strong -> walk(node.children)
             is MdInline.Em -> walk(node.children)
             is MdInline.Image -> Unit // drawn as a picture ([MdInlines] cuts it out), not as text
@@ -315,19 +329,23 @@ private fun AnnotatedString.Builder.appendInline(
                     linkInteractionListener = { onLink(node) },
                 ),
             ) { appendInline(node.children, t, type, weight, onLink, cursor, plan) }
-            // ta-9jnm: a markdown link to a path is a link only where the host can open it, else its label.
+            // ta-9jnm: a markdown link to a path is a link only where the host can open it; elsewhere its label, then the
+            // path, quiet and inert (no find marks: [countInlineMatches] counts the label only).
             is MdInline.FileLink -> if (files == null) {
                 appendInline(node.children, t, type, weight, onLink, cursor, plan)
+                if (showsPath(node)) appendTarget(node.href, paren = true, cursor = null, t = t, plan = plan)
             } else {
                 withLink(
                     LinkAnnotation.Clickable(
-                        tag = FILE_LINK_TAG + node.path,
+                        tag = FILE_LINK_TAG + node.target.path,
                         styles = TextLinkStyles(SpanStyle(color = t.violet, textDecoration = TextDecoration.Underline)),
-                        linkInteractionListener = { files?.host?.open?.invoke(node.path) },
+                        linkInteractionListener = { files.host.openTarget(node.target) },
                     ),
                 ) { appendInline(node.children, t, type, weight, onLink, cursor, plan) }
             }
-            is MdInline.Span -> appendInline(node.children, t, type, weight, onLink, cursor, plan, files)
+            // tth-8vog: an inert link or picture: no file links in its label either.
+            is MdInline.Span -> appendInline(node.children, t, type, weight, onLink, cursor, plan)
+            is MdInline.Target -> appendTarget(node.target, node.paren, cursor, t, plan)
             is MdInline.Strong -> {
                 val w = bolder(weight)
                 withStyle(SpanStyle(fontWeight = FontWeight(w))) { appendInline(node.children, t, type, w, onLink, cursor, plan, files) }
@@ -338,6 +356,29 @@ private fun AnnotatedString.Builder.appendInline(
             // A picture is cut out before text is built ([MdInlines]); a caller that did not gets its alt text.
             is MdInline.Image -> appendMarked(node.alt, null, t, plan = plan)
         }
+    }
+}
+
+/** A label that already is the path says where it goes. */
+private fun showsPath(link: MdInline.FileLink): Boolean = !isSameAsTarget(link.children.plainText(), link.href)
+
+/**
+ * tth-8vog: where an inert link or picture pointed: quiet text in its own left-to-right isolate (its own controls are
+ * drawn as tokens, so none can leave it), no link and no file detection.
+ */
+internal fun AnnotatedString.Builder.appendTarget(
+    target: String,
+    paren: Boolean,
+    cursor: FindCursor?,
+    t: TetherTokens,
+    plan: ProsePlan? = null,
+) {
+    withStyle(SpanStyle(color = t.muted)) {
+        if (paren) appendMarked(" (", null, t, plan = plan)
+        append('\u2066')
+        appendMarked(shortTarget(target), cursor, t, SafeText.Rule.Code)
+        append('\u2069')
+        if (paren) appendMarked(")", null, t, plan = plan)
     }
 }
 

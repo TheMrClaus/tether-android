@@ -326,6 +326,9 @@ private fun ChatTranscriptBody(
         // reader at the latest message, as a chat opens; a list left at index 0 would open a non-following reader at the top.
         if (at != null) listState.requestScrollToItem(at, restore.offset) else sticky = true
     }
+    // A card that shrinks above the reader must not move what they are reading.
+    val proposalShrink = remember { ProposalShrinkAnchor() }
+    remember(items) { proposalShrink.apply { rowsChanged(items, listState) } }
     val followGuard = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {

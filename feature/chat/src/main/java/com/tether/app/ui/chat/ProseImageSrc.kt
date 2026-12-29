@@ -14,9 +14,9 @@ import java.nio.charset.CodingErrorAction
  *   - http(s) URL                      -> used as is (no credential, no referrer)
  *   - a URL the app already serves     -> passed through unchanged
  *     (`/api/tool-media/<sha256>.<ext>`, `/api/files?path=...`)
- *   - `/abs/path` or `file:///abs/path` -> `/api/files?path=<encoded path>`
+ *   - `/abs/path`, `file:///abs/path` or `sandbox:/abs/path` -> `/api/files?path=<encoded path>`
  * Everything else (`data:`, `javascript:`, a relative path, `//host/x`) is null: the caller
- * degrades the image to its alt text. JS `/i` without `u` folds ASCII only, so the patterns use an
+ * degrades the image to its alt text and target. JS `/i` without `u` folds ASCII only, so the patterns use an
  * inline `(?i)` (ASCII) and never `RegexOption.IGNORE_CASE` (which also folds Unicode).
  */
 
@@ -34,11 +34,13 @@ internal fun resolveImageSrc(target: String): String? {
     if (HTTP_URL.containsMatchIn(target)) return target
     if (SERVED_MEDIA_URL.containsMatchIn(target)) return target
     var path = target
+    var encoded = FileLinks.sandboxPath(target)
     if (FILE_URL.containsMatchIn(target)) {
         // Only the host-less `file:///abs` form: `file://host/x` names another machine.
         if (!FILE_URL_ABS.containsMatchIn(target)) return null
-        path = decodeUriComponent(target.substring("file://".length)) ?: return null // malformed percent-escape
+        encoded = target.substring("file://".length)
     }
+    if (encoded != null) path = decodeUriComponent(encoded) ?: return null // malformed percent-escape
     if (!path.startsWith("/") || path.startsWith("//")) return null
     return FILES_ROUTE_PREFIX + encodeUriComponent(path)
 }
@@ -77,14 +79,15 @@ internal fun encodeUriComponent(value: String): String = buildString {
 
 /** JS `decodeURIComponent`: null where it throws (a malformed escape, or bytes that are not UTF-8). */
 internal fun decodeUriComponent(value: String): String? {
+    if ('%' !in value) return value
     val out = java.io.ByteArrayOutputStream(value.length)
     var i = 0
     while (i < value.length) {
         val cp = value.codePointAt(i)
         if (cp == '%'.code) {
             if (i + 3 > value.length) return null
-            val hi = Character.digit(value[i + 1], 16)
-            val lo = Character.digit(value[i + 2], 16)
+            val hi = asciiHex(value[i + 1])
+            val lo = asciiHex(value[i + 2])
             if (hi < 0 || lo < 0) return null
             out.write(hi * 16 + lo)
             i += 3
@@ -95,6 +98,9 @@ internal fun decodeUriComponent(value: String): String? {
     }
     return strictUtf8(out.toByteArray())
 }
+
+/** ASCII hex only: [Character.digit] also reads fullwidth and other digits, which JS refuses. */
+private fun asciiHex(c: Char): Int = if (c.code < 0x80) Character.digit(c, 16) else -1
 
 private fun strictUtf8(bytes: ByteArray): String? = try {
     Charsets.UTF_8.newDecoder()

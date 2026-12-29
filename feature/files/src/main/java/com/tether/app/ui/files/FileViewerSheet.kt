@@ -21,6 +21,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -58,8 +61,14 @@ import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.syntax
+import com.tether.app.ui.text.CopyNoticeHost
 import com.tether.app.ui.text.CopyNotices
+import com.tether.app.ui.text.SafeCopyClipboard
 import com.tether.app.ui.text.SafeText
+import com.tether.app.ui.text.codeDirection
+import com.tether.app.ui.text.copyExact
+import com.tether.app.ui.text.styledDisplay
+import com.tether.app.ui.text.tokenStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -123,12 +132,14 @@ fun FileViewerSheet(state: FileViewerState, onDownload: () -> Unit, onOpenPrevie
             .background(t.graphite)
             .drawTopEdge(t.lineStrong),
     ) {
-        ViewerHeader(state)
+        val pathNotices = remember(state.path) { CopyNotices() }
+        ViewerHeader(state, pathNotices)
         Box(Modifier.weight(1f, fill = !compact).fillMaxWidth().background(t.syntax.bg)) {
             Column(Modifier.fillMaxSize()) {
                 Notices(state)
                 Box(Modifier.weight(1f, fill = !compact).fillMaxWidth().heightIn(min = 192.dp)) { ViewerBody(state) }
             }
+            CopyNoticeHost(pathNotices, Modifier.align(Alignment.TopCenter).padding(8.dp))
         }
         if (state.footerShown) ViewerFooter(state, onDownload, onOpenPreview)
     }
@@ -140,10 +151,15 @@ private fun Modifier.drawTopEdge(color: Color): Modifier = this.drawWithContent 
 }
 
 @Composable
-private fun ViewerHeader(state: FileViewerState) {
+private fun ViewerHeader(state: FileViewerState, notices: CopyNotices) {
     val t = LocalTetherTokens.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // The name, the path and the extension in the meta line are the agent's text: a hidden control is a visible token,
+    // and a selection copies the exact characters.
     val clipboard = LocalClipboard.current
+    val safeClipboard = remember(clipboard, notices) { SafeCopyClipboard(clipboard, notices) }
+    val tokens = tokenStyle(t)
     val kind = state.kind
     Column(Modifier.fillMaxWidth().background(t.graphite).padding(start = 20.dp, top = 8.dp, end = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -155,7 +171,7 @@ private fun ViewerHeader(state: FileViewerState) {
                 contentDescription = null, tint = t.muted, modifier = Modifier.size(20.dp),
             )
             Text(
-                SafeText.line(state.name), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                styledDisplay(SafeText.exact(state.name), tokens), color = t.white, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = fbText(18f, 700, 1.3f, -0.02f),
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
@@ -163,29 +179,28 @@ private fun ViewerHeader(state: FileViewerState) {
         }
         // studio.css 896: `.file-viewer-path-row { align-items: flex-start }`, so the key sits by the path's first line.
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SelectionContainer(Modifier.weight(1f).padding(top = 12.dp)) {
-                Text(state.path, color = t.ink, style = fbText(12.5f, 400, 1.5f, mono = true))
+            CompositionLocalProvider(LocalClipboard provides safeClipboard) {
+                SelectionContainer(Modifier.weight(1f).padding(top = 12.dp)) {
+                    Text(styledDisplay(SafeText.exact(state.path), tokens), color = t.ink, style = fbText(12.5f, 400, 1.5f, mono = true).copy(textDirection = codeDirection))
+                }
             }
             ViewerIconKey(
                 if (state.copied) TetherIcons.Check else TetherIcons.Copy,
                 if (state.copied) tr("Path copied") else tr("Copy path"),
                 16.dp,
                 {
-                    scope.launch {
-                        try {
-                            clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("path", state.path)))
+                    if (copyExact(context, SafeText.exact(state.path), notices, raw = state.path, label = "path", strict = true)) {
+                        scope.launch {
                             state.markCopied(true)
                             delay(FileBrowserState.COPIED_FLASH_MS)
                             state.markCopied(false)
-                        } catch (_: Exception) {
-                            Unit
                         }
                     }
                 },
                 Modifier.testTag(FileViewerTags.Copy),
             )
         }
-        Text(state.meta, color = t.muted, style = fbText(12f, 400, 1.3f))
+        Text(styledDisplay(SafeText.exact(state.meta), tokens), color = t.muted, style = fbText(12f, 400, 1.3f))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
 }
@@ -223,7 +238,7 @@ private fun ViewerBody(state: FileViewerState) {
     val t = LocalTetherTokens.current
     val name = state.name
     when (val p = state.probe) {
-        is ViewerProbe.Loading -> PhoneState(null, null, tr("Opening {name}…", "name" to name), spinner = true, preview = true)
+        is ViewerProbe.Loading -> PhoneState(null, null, tr("Opening {name}…", "name" to SafeText.exact(name)), spinner = true, preview = true)
         is ViewerProbe.Empty -> PhoneState(TetherIcons.File, tr("This file is empty"), "0 B.", preview = true, iconSize = 30.dp)
         is ViewerProbe.Binary -> PhoneState(TetherIcons.File, tr("This file is not text"), tr("It contains binary data, so it is not shown."), preview = true, iconSize = 30.dp)
         is ViewerProbe.Other -> PhoneState(TetherIcons.File, tr("No preview for this file type"), tr("Download it to open it with another app."), preview = true, iconSize = 30.dp)
@@ -235,7 +250,7 @@ private fun ViewerBody(state: FileViewerState) {
             TetherIcons.FileX2, tr("Tether could not open this file"),
             buildString {
                 p.status?.let { append(it).append(' ') }
-                append(serverSentence(p.message))
+                append(serverSentence(SafeText.exact(p.message)))
                 if (state.request?.relative == true) append(tr("\nThis link assumed the file sits under the session folder."))
             },
             preview = true, iconSize = 30.dp, alert = true,

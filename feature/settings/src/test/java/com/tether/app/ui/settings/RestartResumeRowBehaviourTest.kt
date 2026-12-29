@@ -93,7 +93,7 @@ class RestartResumeRowBehaviourTest {
     }
 
     @Test fun theStringsAreTheSpecsBytes() {
-        val r = AdvancedRows.restartResumeMessage
+        val r = AdvancedRows.restartResumeMessageBeforeStalls
         assertEquals("Message agents after a restart", r.label)
         assertEquals("Send one short message to each session a restart cut off so the agent carries on; off only shows a notice", r.description)
         assertEquals(

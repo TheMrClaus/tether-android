@@ -165,7 +165,7 @@ class ProposalModelTest {
     fun aProposalWithNoToolRowFollowsTheLastRun() {
         val p1 = proposal(turn())
         val p2 = p1.copy(proposalId = "p2")
-        val chunks = proposalChunks(listOf("a", "b"), listOf(p1, p2)) { false }
+        val chunks = proposalChunks(listOf("a", "b"), listOf(p1, p2)) { null }
         assertEquals(2, chunks.size)
         assertEquals(listOf("a", "b"), chunks[0].blockIds)
         assertEquals("p1", chunks[0].card?.proposalId)
@@ -227,6 +227,50 @@ class ProposalModelTest {
         val list = items(f, true)
         assertEquals(0, list.filterIsInstance<ChatItem.Proposal>().size)
         assertEquals(1, list.count { it is ChatItem.Block && it.block.name == "mcp__tether__propose_session" || it is ChatItem.ToolGroup })
+    }
+
+    /** web tests/proposal-card.test.mjs "a cut call keeps its proposal at the call; a failed one still takes none". */
+    @Test
+    fun aCutCallKeepsItsProposalAtTheCallAndAFailedOneStillTakesNone() {
+        val f = cutCall(
+            ev("tool_end", "t1") { put("toolId", "c1"); put("output", "[Request interrupted by user for tool use]"); put("isError", true); put("interrupted", true) },
+            ev("message_delta", "t1") { put("blockId", "m1"); put("text", "after") },
+        )
+        assertCardAtTheCutCall(items(f, true))
+    }
+
+    /** A Tether restart closes the open call as cut (engines/journal.ts recovery), then ends the turn: same place, no extra row. */
+    @Test
+    fun aCallCutByATetherRestartKeepsItsProposalAtTheCall() {
+        val f = cutCall(
+            ev("tool_end", "t1") { put("toolId", "c1"); put("output", kotlinx.serialization.json.JsonNull); put("isError", true); put("interrupted", true) },
+            ev("message_delta", "t1") { put("blockId", "m1"); put("text", "after") },
+            ev("turn_interrupted", "t1") { put("reason", "server_restart") },
+        )
+        assertCardAtTheCutCall(items(f, true))
+    }
+
+    private fun cutCall(vararg after: AgentEvent): ChatFixtures.Folded = ChatFixtures.fold(
+        ev("turn_started", "t1") { put("idempotencyKey", "k") },
+        ev("tool_start", "t1") { put("toolId", "bad1"); put("name", "mcp__tether__propose_session"); put("input", buildJsonObject {}) },
+        ev("tool_end", "t1") { put("toolId", "bad1"); put("output", "boom"); put("isError", true) },
+        ev("session_proposal", "t1") { put("proposalId", "p1"); put("title", "Split the parser"); put("prompt", "Do the work.") },
+        ev("tool_start", "t1") { put("toolId", "c1"); put("name", "mcp__tether__propose_session"); put("input", buildJsonObject {}) },
+        *after,
+    )
+
+    private fun assertCardAtTheCutCall(list: List<ChatItem>) {
+        val card = list.indexOfFirst { it is ChatItem.Proposal }
+        val text = list.indexOfFirst { it is ChatItem.Block && it.block.blockId == "m1" }
+        assertTrue("the card stands at the cut call, before the text after it: $list", card >= 0 && card < text)
+        val calls = list.flatMap {
+            when {
+                it is ChatItem.Block && it.block.name == "mcp__tether__propose_session" -> listOf(it.block.blockId)
+                it is ChatItem.ToolGroup -> listOf(it.firstBlockId)
+                else -> emptyList()
+            }
+        }
+        assertEquals("only the failed call keeps a tool row: $list", listOf("bad1"), calls)
     }
 
     private fun choices(vararg types: String?, after: Array<AgentEvent> = emptyArray()): List<ProposalView> {

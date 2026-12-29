@@ -9,6 +9,8 @@ import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.TurnProjection
 import com.tether.app.protocol.model.Vocab
+import com.tether.app.protocol.tree.JsStr
+import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsArr
 import com.tether.app.protocol.tree.JsNull
 import com.tether.app.protocol.tree.JsNum
@@ -403,7 +405,17 @@ internal fun buildChatItems(
         if (turn.continuation) items.add(ChatItem.Continuation(turnId, opens()))
         // v175: with the card shown, each `propose_session` tool row gives way to its card, in place (below 175 the tool rows stay).
         val proposals = if (proposalCard) proposalViews(cardTurn) else emptyList()
-        val chunks = proposalChunks(turn.blocks, proposals) { id -> turn.blocksById[id]?.let { it.kind == Vocab.BLOCK_TOOL && isProposeSessionTool(it.name) } == true && rawFor(id)?.isErrorBlock() != true }
+        val chunks = proposalChunks(turn.blocks, proposals) { id ->
+            val block = turn.blocksById[id]
+            val raw = rawFor(id)
+            // A cut (interrupted) call may still have made its proposal: it takes one like a call with no result. A failed call takes none.
+            if (block?.kind != Vocab.BLOCK_TOOL || !isProposeSessionTool(block.name) || (raw?.isErrorBlock() == true && !raw.isInterrupted())) null
+            else when (val output = raw?.get("output")) {
+                null -> ""
+                is JsStr -> output.value
+                else -> JsCodec.stringify(output)
+            }
+        }
         for (chunk in chunks) {
         for (segment in segmentBlocks(chunk.blockIds, compactionPlace.anchors, ::rawFor)) {
             // `continue` below means "this segment draws nothing"; the do-while keeps the compaction note after it (v179) either way.
@@ -549,23 +561,46 @@ internal fun outcomeAt(turnObj: JsObj?, turn: TurnProjection): Double? =
 /** A run of a turn's blocks and the proposal card that follows it (null for the last run when no card is owed there). */
 internal class ProposalChunk(val blockIds: List<String>, val card: ProposalView?)
 
+/** Which proposal stands at which call of a turn; [unplaced] have no call in the turn and close it. */
+internal class ProposalPlaces(val byBlock: Map<String, ProposalView>, val unplaced: List<ProposalView>)
+
+private val OTHER_RESULT = Regex("""error\\*"\s*:\s*\\*"|proposalId""")
+
 /**
- * The turn's blocks split at each proposing tool block ([isProposeTool]: a `propose_session` call that went through), the card of
- * the n-th proposal taking the n-th such block's place; a proposal with no tool block of its own (a replay that lost it) follows
- * the last run. A propose call that failed, or has no proposal left, stays a normal tool row. No proposals: one run.
+ * proposal-card-model.ts pairProposals. [callOutput] is null for a block that is no propose call which went through (another tool,
+ * failed without being cut), else the call's result as text ("" while it has none). A result names its proposalId; a call with no
+ * readable result takes the next proposal in order.
  */
-internal fun proposalChunks(blocks: List<String>, proposals: List<ProposalView>, isProposeTool: (String) -> Boolean): List<ProposalChunk> {
+internal fun pairProposals(blocks: List<String>, proposals: List<ProposalView>, callOutput: (String) -> String?): ProposalPlaces {
+    val byBlock = HashMap<String, ProposalView>()
+    val left = ArrayList(proposals)
+    val unnamed = ArrayList<String>()
+    for (id in blocks) {
+        if (left.isEmpty()) break
+        val output = callOutput(id) ?: continue
+        val at = left.indexOfFirst { output.contains(it.proposalId) }
+        if (at >= 0) byBlock[id] = left.removeAt(at)
+        // The tool's own refusal ({"error": "…"}, however often it was re-encoded) or another proposal's result takes nothing.
+        else if (!OTHER_RESULT.containsMatchIn(output)) unnamed.add(id)
+    }
+    for (id in unnamed) if (left.isNotEmpty()) byBlock[id] = left.removeAt(0)
+    return ProposalPlaces(byBlock, left)
+}
+
+/** The turn's blocks split at each call a card stands at ([pairProposals]); the unplaced cards follow the last run. */
+internal fun proposalChunks(blocks: List<String>, proposals: List<ProposalView>, callOutput: (String) -> String?): List<ProposalChunk> {
     if (proposals.isEmpty()) return listOf(ProposalChunk(blocks, null))
+    val places = pairProposals(blocks, proposals, callOutput)
     val out = ArrayList<ProposalChunk>()
     var run = ArrayList<String>()
-    var next = 0
     for (id in blocks) {
-        if (isProposeTool(id) && next < proposals.size) {
-            out.add(ProposalChunk(run, proposals[next++]))
+        val card = places.byBlock[id]
+        if (card != null) {
+            out.add(ProposalChunk(run, card))
             run = ArrayList()
         } else run.add(id)
     }
-    out.add(ProposalChunk(run, proposals.getOrNull(next)))
-    for (i in next + 1 until proposals.size) out.add(ProposalChunk(emptyList(), proposals[i]))
+    out.add(ProposalChunk(run, places.unplaced.firstOrNull()))
+    places.unplaced.drop(1).forEach { out.add(ProposalChunk(emptyList(), it)) }
     return out
 }

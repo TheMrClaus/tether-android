@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import com.tether.app.ui.text.SafeText
 
 enum class EditorPhase { Opening, Failed, Ready }
 
@@ -533,7 +534,7 @@ class FileEditorState(
                     lastSave = null
                     sheetOpen = false
                     namePrompt = null
-                    snack = tr("Saved as {value}. The original is unchanged.", "value" to value)
+                    snack = tr("Saved as {value}. The original is unchanged.", "value" to SafeText.exact(value))
                     snackUndo = null
                     snackSeq++
                 }

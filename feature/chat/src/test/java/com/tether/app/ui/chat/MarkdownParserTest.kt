@@ -250,12 +250,14 @@ class MarkdownParserTest {
         assertEquals(listOf(Strong(listOf(Text("a "), Em(t("b")), Text(" c")))), parseInline("**a *b* c**"))
     }
 
-    @Test fun unsafeLinkSchemesDegradeToTheirLabel() {
-        assertEquals(listOf(Span(t("click"))), parseInline("[click](javascript:alert(1))".replace("(1)", "")))
-        assertEquals(listOf(Span(t("d"))), parseInline("[d](data:text/html,x)"))
-        assertEquals(listOf(Span(t("rel"))), parseInline("[rel](docs/x)"))
+    private fun inert(label: String, target: String) = Span(t(label) + MdInline.Target(target, paren = true))
+
+    @Test fun unsafeLinkSchemesDegradeToTheirLabelAndTarget() {
+        assertEquals(listOf(inert("click", "javascript:alert")), parseInline("[click](javascript:alert(1))".replace("(1)", "")))
+        assertEquals(listOf(inert("d", "data:text/html,x")), parseInline("[d](data:text/html,x)"))
+        assertEquals(listOf(inert("rel", "docs/x")), parseInline("[rel](docs/x)"))
         // ta-9jnm: an absolute path is a link to a file (drawn only where the host can open one), no longer inert.
-        assertEquals(listOf(MdInline.FileLink("/docs", t("rel"))), parseInline("[rel](/docs)"))
+        assertEquals(listOf(MdInline.FileLink(FileTarget("/a/docs"), "/a/docs", t("rel"))), parseInline("[rel](/a/docs)"))
         assertEquals(listOf(Link("MAILTO:a@b.test", t("m"))), parseInline("[m](MAILTO:a@b.test)"))
         assertEquals(listOf(Link("HTTP://X.TEST", t("u"))), parseInline("[u](HTTP://X.TEST)"))
     }
@@ -271,7 +273,7 @@ class MarkdownParserTest {
         )
         for (href in unicodeVariants) {
             assertFalse(href, isSafeHref(href))
-            assertEquals(href, listOf(Span(t("x"))), parseInline("[x]($href)"))
+            assertEquals(href, listOf(inert("x", href)), parseInline("[x]($href)"))
         }
         for (href in listOf("HTTPS://example.com", "hTtP://example.com", "Mailto:a@b.test")) {
             assertTrue(href, isSafeHref(href))
@@ -295,7 +297,8 @@ class MarkdownParserTest {
             "[a]($x)." to listOf(Link(x, t("a")), Text(".")),
             "see [a]($x), ok" to listOf(Text("see "), Link(x, t("a")), Text(", ok")),
             "([a]($x))" to listOf(Text("("), Link(x, t("a")), Text(")")),
-            "[a](https://x.test/(b))" to listOf(Link("https://x.test/(b", t("a")), Text(")")),
+            "[a](https://x.test/(b))" to listOf(Link("https://x.test/(b)", t("a"))), // one level of balanced parentheses
+            "[a](https://x.test/(b)" to listOf(Link("https://x.test/(b", t("a"))),
             "[a]($x?c=1#d)!?" to listOf(Link("$x?c=1#d", t("a")), Text("!?")),
             "[a](mailto:a@example.test#frag)." to listOf(Link("mailto:a@example.test#frag", t("a")), Text(".")),
             "[a](https://good.example@evil.example/);" to listOf(Link("https://good.example@evil.example/", t("a")), Text(";")),

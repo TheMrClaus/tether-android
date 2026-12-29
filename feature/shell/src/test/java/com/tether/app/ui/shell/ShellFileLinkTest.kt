@@ -65,7 +65,7 @@ class ShellFileLinkTest {
 
     private val notes = WorkspaceFileEntry("notes.txt", "/w/notes.txt", 12, 0.0, false)
 
-    private class Files(val notes: WorkspaceFileEntry) : WorkspaceFiles {
+    internal class Files(val notes: WorkspaceFileEntry) : WorkspaceFiles {
         val calls = mutableListOf<String>()
         override suspend fun list(path: String): FilesResult<WorkspaceFileListing> {
             calls += "list $path"
@@ -96,8 +96,8 @@ class ShellFileLinkTest {
 
     private class ClientWithFiles(private val base: TetherClient, override val files: WorkspaceFiles) : TetherClient by base
 
-    private fun host() {
-        val base = ShellConsentClient().also { it.show(session, tree) }
+    private fun host(cwd: String = "/w") {
+        val base = ShellConsentClient().also { it.show(session.copy(cwd = cwd), tree) }
         val vm = TetherViewModel(ClientWithFiles(base, files))
         vm.selectSession("s1")
         val prefs = UiPrefs(ApplicationProvider.getApplicationContext())
@@ -124,6 +124,13 @@ class ShellFileLinkTest {
         rule.onNodeWithTag(com.tether.app.ui.files.FileViewerTags.Sheet, useUnmergedTree = true).assertExists()
         assertTrue(rule.onAllNodes(hasText("notes.txt") and hasAnyAncestor(hasTestTag(com.tether.app.ui.files.FileViewerTags.Sheet)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithTag(FileBrowserTags.Dialog).assertDoesNotExist()
+        assertEquals(listOf("range /w/notes.txt"), files.calls)
+    }
+
+    @Test fun anAbsolutePathOpensInASessionWithNoWorkingDirectory() {
+        host(cwd = "")
+        tapTheLink()
+        rule.onNodeWithTag(com.tether.app.ui.files.FileViewerTags.Sheet, useUnmergedTree = true).assertExists()
         assertEquals(listOf("range /w/notes.txt"), files.calls)
     }
 }

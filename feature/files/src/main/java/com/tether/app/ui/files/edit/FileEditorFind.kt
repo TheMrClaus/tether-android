@@ -90,6 +90,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.tether.app.ui.text.SafeText
 
 object FindTags {
     const val Bar = "file-editor-find"
@@ -478,7 +479,7 @@ internal fun CompareScreen(state: FileEditorState, modifier: Modifier = Modifier
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    if (result == null) tr("{name} · Comparing…", "name" to state.name) else FilesPhrases.linesDiffer(state.name, result.changedLines, grouped(result.changedLines)),
+                    if (result == null) tr("{name} · Comparing…", "name" to SafeText.exact(state.name)) else FilesPhrases.linesDiffer(SafeText.exact(state.name), result.changedLines, grouped(result.changedLines)),
                     color = t.faint,
                     maxLines = 1,
                     style = TextStyle(fontFamily = type.ui, fontSize = 13.sp),

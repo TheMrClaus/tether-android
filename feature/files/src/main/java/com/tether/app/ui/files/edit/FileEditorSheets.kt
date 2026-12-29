@@ -59,6 +59,7 @@ import com.tether.app.ui.files.IconKey
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import com.tether.app.ui.text.SafeText
 
 object FileEditorSheetTags {
     const val Sheet = "file-editor-sheet"
@@ -283,11 +284,11 @@ internal fun GuardDialog(state: FileEditorState, modifier: Modifier = Modifier) 
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(24.dp)
                 .testTag(FileEditorSheetTags.Guard)
-                .semantics { paneTitle = tr("Save your changes to {name}?", "name" to state.name); isTraversalGroup = true },
+                .semantics { paneTitle = tr("Save your changes to {name}?", "name" to SafeText.exact(state.name)); isTraversalGroup = true },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                tr("Save your changes to {name}?", "name" to state.name),
+                tr("Save your changes to {name}?", "name" to SafeText.exact(state.name)),
                 color = t.white,
                 style = TextStyle(fontFamily = type.ui, fontSize = 18.sp, lineHeight = 23.4.sp, fontWeight = FontWeight(650)),
                 modifier = Modifier.semantics { heading() },

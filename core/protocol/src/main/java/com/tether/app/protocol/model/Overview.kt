@@ -120,6 +120,8 @@ data class OverviewCard(
     @Serializable(with = OverviewBackgroundWorkListSerializer::class)
     val backgroundWork: List<OverviewBackgroundWork> = emptyList(),
     val backgroundWorkTotal: Int? = null,
+    /** v199: [AgentSession.silentSince] of a running card. */
+    val silentSince: Long? = null,
 )
 
 /** v174: one subagent of a card (lib/protocol-schema-w2.ts). [kind] launcher|thread|spawned, [status] running|done|error|stopped, kept verbatim. */

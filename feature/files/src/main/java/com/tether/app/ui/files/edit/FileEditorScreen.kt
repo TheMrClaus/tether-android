@@ -128,6 +128,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.tether.app.ui.text.SafeText
+import com.tether.app.ui.text.styledDisplay
+import com.tether.app.ui.text.tokenStyle
 
 object FileEditorTags {
     const val Screen = "file-editor"
@@ -217,7 +220,7 @@ internal fun metaLine(state: FileEditorState): String {
 internal fun statusLine(state: FileEditorState, changed: Int?): String = when {
     state.saving -> tr("Saving…")
     state.dirty -> if (changed == null || (state.read?.size ?: 0L) > SyntaxHighlighter.LIMIT_EDITOR) tr("Unsaved changes") else FilesPhrases.linesChanged(changed, grouped(changed))
-    state.isNew -> tr("Created {name} · nothing to save yet", "name" to state.name)
+    state.isNew -> tr("Created {name} · nothing to save yet", "name" to SafeText.exact(state.name))
     else -> tr("No changes")
 }
 
@@ -278,7 +281,7 @@ fun FileEditorScreen(
                 EditorPhase.Opening -> OpeningBody(state, loadingDelayMs, Modifier.weight(1f))
                 EditorPhase.Failed -> StateBlock(
                     TetherIcons.CircleAlert,
-                    state.openFailure,
+                    SafeText.exact(state.openFailure),
                     title = FileEditCopyTitle,
                     alert = true,
                     fill = true,
@@ -338,7 +341,7 @@ private fun TopBar(state: FileEditorState, onClose: () -> Unit) {
         ) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    state.name,
+                    styledDisplay(SafeText.exact(state.name), tokenStyle(t)),
                     color = t.white,
                     style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 18.sp, fontWeight = FontWeight(650)),
                     maxLines = 1,
@@ -399,7 +402,7 @@ private fun OpeningBody(state: FileEditorState, delayMs: Long, modifier: Modifie
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    tr("Opening {name} for editing…", "name" to state.name),
+                    tr("Opening {name} for editing…", "name" to SafeText.exact(state.name)),
                     color = t.white,
                     textAlign = TextAlign.Center,
                     style = TextStyle(fontFamily = LocalTetherTypography.current.ui, fontSize = 18.sp, fontWeight = FontWeight(650)),
@@ -588,7 +591,7 @@ private fun BlockRow(
                 .onFocusChanged { onFocus(it.isFocused) }
                 .testTag(FileEditorTags.block(i))
                 .semantics {
-                    contentDescription = tr("Edit {name}", "name" to state.name)
+                    contentDescription = tr("Edit {name}", "name" to SafeText.exact(state.name))
                     stateDescription = tr("lines {first} to {last}", "first" to first + 1, "last" to last + 1)
                 }
                 .drawBehind {
