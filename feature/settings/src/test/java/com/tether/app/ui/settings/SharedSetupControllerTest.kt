@@ -315,7 +315,7 @@ class SharedSetupControllerTest {
         val work = api.accounts[0]
         assertEquals(SetupTick(true, true, listOf(SetupTickNote.Always)), tickRow(SetupWho.only(emptyList()), work, null, line = "always"))
         assertEquals(SetupTick(true, true, listOf(SetupTickNote.Inline)), tickRow(SetupWho.only(emptyList()), work, null, line = "inline"))
-        assertEquals(SetupTick(true, true, listOf(SetupTickNote.Failed("unreadable"))), tickRow(SetupWho.everyone(), work, null, line = "unreadable"))
+        assertEquals(SetupTick(true, true, listOf(SetupTickNote.Unreadable)), tickRow(SetupWho.everyone(), work, null, line = "unreadable"))
         assertEquals(SetupTick(true, false, listOf(SetupTickNote.Failed("link"))), tickRow(SetupWho.everyone(), work, null, line = "yes", failed = "link"))
     }
 

@@ -56,7 +56,6 @@ class SharedSetupBinding internal constructor(internal val controller: SharedSet
 
 internal object SharedSetupTags {
     const val Page = "shared-setup"
-    const val Stub = "shared-setup-page"
     const val Add = "shared-setup-add"
     const val Instructions = "shared-setup-instructions"
     const val Sync = "shared-setup-sync"
@@ -74,7 +73,7 @@ internal fun SharedSetupSection(controller: SharedSetupController?, narrow: Bool
                 SetupRulePage(controller, controller.page as SetupPage.Editor, view, narrow)
                 if (controller.asking) SetupLeaveDialog(controller)
             }
-            controller != null && controller.page != SetupPage.Library -> Box(Modifier.fillMaxWidth().testTag(SharedSetupTags.Stub))
+            controller != null && view != null && controller.page is SetupPage.Hand -> SetupHandPage(controller, controller.page as SetupPage.Hand, view, narrow)
             controller != null && view != null -> SetupList(controller, view, narrow, onSync)
             failure != null && failure.status == 404 -> Caption(SetupText.libTooOld)
             failure != null -> LoadFailed(failure, narrow, controller::refresh)
@@ -166,7 +165,7 @@ private fun RuleRow(row: SetupRuleRow, c: SharedSetupController) {
 private fun shownTypes(paths: List<String>): String = ListFormatter.getInstance(I18n.locale(Locale.US))
     .format(paths.map { path -> PLAIN_TYPE.find(path)?.let { ".${it.groupValues[1]}" } ?: SafeText.line(path) })
 
-private fun setupAccountName(account: SetupAccount): String = SafeText.line(accountLabelText(account.label).ifEmpty { account.id })
+internal fun setupAccountName(account: SetupAccount): String = SafeText.line(accountLabelText(account.label).ifEmpty { account.id })
 
 internal fun whoText(end: SetupWhoEnd): String = when (end) {
     SetupWhoEnd.All -> SetupText.whoAll
@@ -178,7 +177,7 @@ internal fun whoText(end: SetupWhoEnd): String = when (end) {
     is SetupWhoEnd.Own -> SetupText.whoOwn(end.count)
 }
 
-private fun readReason(reason: String): String = when (reason) {
+internal fun readReason(reason: String): String = when (reason) {
     "subfolder" -> SetupText.readSubfolder
     "link" -> SetupText.readLink
     "odd_name" -> SetupText.readOddName

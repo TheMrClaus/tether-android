@@ -93,7 +93,10 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
     val rule = page.rule
     val byId = view.accounts.associateBy { it.id }
     fun nameOf(id: String) = byId[id]?.shownName() ?: id
-    val isNew = draft.id == null
+    val ins = draft.kind == SetupKind.Instructions
+    val isNew = draft.newRule
+    val readOnly = ins && !view.instructions.editable
+    val textLabel = if (ins) SetupText.libInstructions else SetupText.ruleText
     var askAgain by remember(draft.serial) { mutableStateOf(false) }
     var deleting by remember(draft.serial) { mutableStateOf(false) }
     val refused = draft.refused
@@ -109,9 +112,9 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
         draft.theirs?.let { theirs ->
             var show by remember(draft.serial, theirs.rev) { mutableStateOf(false) }
             Band(SetupText.staleTitle, SetupText.staleBody, quote = theirs.text?.takeIf { show }) {
-                if (theirs.text != null) BandKey(if (show) SetupText.staleHide else SetupText.staleShow, primary = true) { show = !show }
-                BandKey(SetupText.staleMine, enabled = !draft.saving, onClick = c::saveMine)
-                BandKey(SetupText.staleTheirs, enabled = !draft.saving, onClick = c::useTheirs)
+                if (theirs.text != null) SetupBandKey(if (show) SetupText.staleHide else SetupText.staleShow, primary = true) { show = !show }
+                SetupBandKey(SetupText.staleMine, enabled = !draft.saving, onClick = c::saveMine)
+                SetupBandKey(SetupText.staleTheirs, enabled = !draft.saving, onClick = c::useTheirs)
             }
         }
         rule?.targets.orEmpty().filter { it.state == "own" || it.state == "changed" }.forEach { ChoiceBand(c, draft, rule!!, it, nameOf(it.accountId)) }
@@ -123,25 +126,28 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
         }
         if (askAgain) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Line(SetupText.accShareAsk(SafeText.line(draft.name)))
-                BandKey(SetupText.accShareAll, primary = true) { askAgain = false; c.useAgainAll() }
-                BandKey(SetupText.accShareChoose) { askAgain = false; c.edit { it.copy(listOpen = true) } }
-                BandKey(tr("Cancel")) { askAgain = false }
+                SetupLine(SetupText.accShareAsk(SafeText.line(draft.name)))
+                SetupBandKey(SetupText.accShareAll, primary = true) { askAgain = false; c.useAgainAll() }
+                SetupBandKey(SetupText.accShareChoose) { askAgain = false; c.edit { it.copy(listOpen = true) } }
+                SetupBandKey(tr("Cancel")) { askAgain = false }
             }
         }
 
         // The text.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(SetupText.ruleText)
-            SetupTextArea(draft.serial, draft.text, SetupText.ruleText, SetupText.rulePlaceholder, openKeyboard = isNew && draft.text.isEmpty()) { text ->
-                c.edit { it.copy(text = text) }
-            }
+            SetupLabel(textLabel)
+            SetupTextArea(
+                draft.serial, draft.text, textLabel, if (ins) "" else SetupText.rulePlaceholder,
+                openKeyboard = isNew && draft.text.isEmpty(), readOnly = readOnly,
+            ) { text -> c.edit { it.copy(text = text) } }
+            if (ins) SetupLine(SetupText.insWhere(SafeText.line(view.instructions.path)))
+            if (readOnly) SetupLine(readReason(view.instructions.reason.orEmpty()))
             val error = when {
                 draft.text.toByteArray().size > view.maxTextBytes -> SetupText.ruleTooLong
                 refused is SetupRefusal.Text -> refusalText(refused)
                 else -> null
             }
-            error?.let { Warn(it) }
+            error?.let { SetupWarn(it) }
         }
 
         // Who gets it.
@@ -149,74 +155,86 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
             SettingsToggleRow(
                 SetupText.ruleAll, SetupText.ruleAllSub, null,
                 checked = !draft.listOpen && everyone(draft.who, view.accounts),
+                enabled = !readOnly,
                 onToggle = { c.edit { it.copy(listOpen = !it.listOpen, who = if (it.listOpen) com.tether.app.client.SetupWho.everyone() else it.who) } },
                 narrow = narrow,
             )
             if (draft.listOpen && view.accounts.size > 1) {
-                Label(SetupText.ruleWho, Modifier.padding(vertical = 8.dp))
+                SetupLabel(SetupText.ruleWho, Modifier.padding(vertical = 8.dp))
                 view.accounts.forEach { account ->
-                    val tick = tickRow(draft.who, account, rule)
-                    TickRow(account.shownName(), tick.checked, !tick.locked, SetupRuleTags.tick(account.id), tick.notes.map { noteText(it, account) }) { on ->
+                    val tick = tickRow(
+                        draft.who, account, rule,
+                        line = if (ins) view.instructions.accounts.firstOrNull { it.accountId == account.id }?.line else null,
+                        failed = draft.failed.firstOrNull { it.accountId == account.id }?.reason,
+                    )
+                    TickRow(account.shownName(), tick.checked, !tick.locked && !readOnly, SetupRuleTags.tick(account.id), tick.notes.map { noteText(it, account) }) { on ->
                         c.edit { it.copy(who = tick(it.who, account.id, on)) }
                     }
                 }
-                TickRow(SetupText.ruleLater, draft.who.all, true, SetupRuleTags.tick("later"), emptyList()) { on ->
+                TickRow(SetupText.ruleLater, draft.who.all, !readOnly, SetupRuleTags.tick("later"), emptyList()) { on ->
                     c.edit { it.copy(who = tickLater(it.who, on, view.accounts)) }
                 }
             }
-            val lost = if (isNew) emptyList() else losing(draft.base.who, draft.who, view.accounts)
+            // The default account reads the shared instructions whatever is ticked.
+            val lost = if (isNew) emptyList() else losing(draft.base.who, draft.who, view.accounts).filterNot { ins && it.isDefault }
             if (lost.isNotEmpty()) {
                 val names = joined(lost.map { it.shownName() })
-                val said = if (lost.size > 1) SetupText.ruleLoseMany(names) else SetupText.ruleLose(names)
-                Warn(if (rule?.adopted == true) "$said ${SetupText.ruleLoseAdopted(lost.size)}" else said)
-            }
-            if (!draft.who.all && reach(draft.who, view.accounts).isEmpty()) Line(SetupText.ruleNobody)
-        }
-        // A saved rule's name clash is about the ticks: it shows under them.
-        val nameError = when {
-            refused is SetupRefusal.Name -> refusalText(refused)
-            isNew && draft.nameTouched && draft.name.isBlank() -> SetupText.ruleNameEmpty
-            else -> null
-        }
-        val taken = (refused as? SetupRefusal.Name)?.ruleId
-        @Composable fun NameError() {
-            nameError?.let { Warn(it) }
-            taken?.let { BandKey(SetupText.ruleOpenOther) { c.openOther(it) } }
-        }
-        if (!isNew) NameError()
-
-        // Name.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(SetupText.ruleName)
-            if (isNew) {
-                SetupLineField(draft.name, SetupText.ruleName, "", SetupRuleTags.Name, focus = refused is SetupRefusal.Name) { name ->
-                    c.edit { it.copy(name = name.take(80), nameTouched = true) }
+                val said = when {
+                    ins -> if (lost.size > 1) SetupText.insLoseMany(names) else SetupText.insLose(names)
+                    lost.size > 1 -> SetupText.ruleLoseMany(names)
+                    else -> SetupText.ruleLose(names)
                 }
-                Line(SetupText.ruleNameAuto)
-                NameError()
-            } else {
-                Text(SafeText.line(draft.name), color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.ui, 16f, 400))
-                Line(SetupText.ruleNameFixed)
+                SetupWarn(if (rule?.adopted == true) "$said ${SetupText.ruleLoseAdopted(lost.size)}" else said)
             }
+            if (!ins && !draft.who.all && reach(draft.who, view.accounts).isEmpty()) SetupLine(SetupText.ruleNobody)
         }
+        if (!ins) {
+            // A saved rule's name clash is about the ticks: it shows under them.
+            val nameError = when {
+                refused is SetupRefusal.Name -> refusalText(refused)
+                isNew && draft.nameTouched && draft.name.isBlank() -> SetupText.ruleNameEmpty
+                else -> null
+            }
+            val taken = (refused as? SetupRefusal.Name)?.ruleId
+            @Composable fun NameError() {
+                nameError?.let { SetupWarn(it) }
+                taken?.let { SetupBandKey(SetupText.ruleOpenOther) { c.openOther(it) } }
+            }
+            if (!isNew) NameError()
 
-        // File types.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val paths = draft.paths
-            SettingsToggleRow(
-                SetupText.ruleTypes,
-                if (paths.isNullOrEmpty()) SetupText.ruleTypesOff else SetupText.ruleTypesHint(joined(paths.map { p -> PLAIN_TYPE.find(p)?.let { ".${it.groupValues[1]}" } ?: SafeText.line(p) })),
-                null,
-                checked = draft.typesOn,
-                onToggle = { c.edit { it.copy(typesOn = !it.typesOn) } },
-                narrow = narrow,
-            )
-            if (draft.typesOn) {
-                Label(SetupText.ruleTypesField)
-                SetupLineField(draft.types, SetupText.ruleTypesField, SetupText.ruleTypesPlaceholder, SetupRuleTags.Types, focus = refused == SetupRefusal.Types) { types ->
-                    c.edit { it.copy(types = types) }
+            // Name.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SetupLabel(SetupText.ruleName)
+                if (isNew) {
+                    SetupLineField(draft.name, SetupText.ruleName, "", SetupRuleTags.Name, focus = refused is SetupRefusal.Name) { name ->
+                        c.edit { it.copy(name = name.take(80), nameTouched = true) }
+                    }
+                    SetupLine(SetupText.ruleNameAuto)
+                    NameError()
+                } else {
+                    Text(SafeText.line(draft.name), color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.ui, 16f, 400))
+                    SetupLine(SetupText.ruleNameFixed)
                 }
-                if (paths?.isEmpty() == true) Warn(SetupText.ruleTypesEmpty) else if (refused == SetupRefusal.Types) Warn(SetupText.ruleTypesInvalid)
+            }
+
+            // File types.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val paths = draft.paths
+                SettingsToggleRow(
+                    SetupText.ruleTypes,
+                    if (paths.isNullOrEmpty()) SetupText.ruleTypesOff else SetupText.ruleTypesHint(joined(paths.map { p -> PLAIN_TYPE.find(p)?.let { ".${it.groupValues[1]}" } ?: SafeText.line(p) })),
+                    null,
+                    checked = draft.typesOn,
+                    onToggle = { c.edit { it.copy(typesOn = !it.typesOn) } },
+                    narrow = narrow,
+                )
+                if (draft.typesOn) {
+                    SetupLabel(SetupText.ruleTypesField)
+                    SetupLineField(draft.types, SetupText.ruleTypesField, SetupText.ruleTypesPlaceholder, SetupRuleTags.Types, focus = refused == SetupRefusal.Types) { types ->
+                        c.edit { it.copy(types = types) }
+                    }
+                    if (paths?.isEmpty() == true) SetupWarn(SetupText.ruleTypesEmpty) else if (refused == SetupRefusal.Types) SetupWarn(SetupText.ruleTypesInvalid)
+                }
             }
         }
 
@@ -259,12 +277,14 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
     val draft = (c.page as? SetupPage.Editor)?.draft ?: return
     TetherDialog(
         onDismiss = c::keepEditing,
-        title = SetupText.leaveTitle(SafeText.line(draft.name.ifEmpty { SetupText.ruleNew })),
+        title = SetupText.leaveTitle(
+            if (draft.kind == SetupKind.Instructions) SetupText.libInstructions else SafeText.line(draft.name.ifEmpty { SetupText.ruleNew }),
+        ),
         footerContent = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BandKey(SetupText.leaveSave, primary = true, enabled = c.canSave(), onClick = c::saveAndLeave)
-                BandKey(SetupText.leaveDiscard, onClick = c::discard)
-                BandKey(SetupText.leaveKeep, onClick = c::keepEditing)
+                SetupBandKey(SetupText.leaveSave, primary = true, enabled = c.canSave(), onClick = c::saveAndLeave)
+                SetupBandKey(SetupText.leaveDiscard, onClick = c::discard)
+                SetupBandKey(SetupText.leaveKeep, onClick = c::keepEditing)
             }
         },
     ) { TetherDialogText(SetupText.leaveBody) }
@@ -279,6 +299,7 @@ internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
         ?: (draft.status as? SetupStatus.UsedShared)?.let { used ->
             SetupText.ownUseDone(view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId, SafeText.line(used.name))
         }
+        ?: SetupText.accManaged.takeIf { draft.status == SetupStatus.Managed }
     val label = when (val saves = saveLabel(draft.who, view.accounts)) {
         SetupSaveLabel.All -> SetupText.saveAll
         SetupSaveLabel.None -> SetupText.saveNone
@@ -287,7 +308,7 @@ internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
         is SetupSaveLabel.Some -> SetupText.saveSome(saves.count)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        status?.let { Line(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        status?.let { SetupLine(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             TetherKey(onClick = { c.back() }, classes = KeyClasses.ButtonSecondary, label = tr("Cancel"))
             TetherKey(
@@ -319,10 +340,10 @@ private fun ChoiceBand(c: SharedSetupController, draft: SetupDraft, rule: SetupR
     }
     Band(if (changed) SetupText.ownChanged(account) else SetupText.ownTitle(account), body, quote = shown) {
         if (sha != null) {
-            BandKey(SetupText.ownKeep, primary = true, enabled = !draft.saving) { c.choose(target.accountId, "keep", sha) }
-            BandKey(SetupText.ownUse, enabled = !draft.saving) { c.choose(target.accountId, "shared", sha) }
-            if (changed) BandKey(SetupText.ownShare, enabled = !draft.saving) { c.choose(target.accountId, "share-this", sha) }
-            BandKey(if (shown == null) SetupText.ownShow else SetupText.ownHide) {
+            SetupBandKey(SetupText.ownKeep, primary = true, enabled = !draft.saving) { c.choose(target.accountId, "keep", sha) }
+            SetupBandKey(SetupText.ownUse, enabled = !draft.saving) { c.choose(target.accountId, "shared", sha) }
+            if (changed) SetupBandKey(SetupText.ownShare, enabled = !draft.saving) { c.choose(target.accountId, "share-this", sha) }
+            SetupBandKey(if (shown == null) SetupText.ownShow else SetupText.ownHide) {
                 c.showOwn(target.accountId) { _, said -> said.ifEmpty { SetupText.readUnreadable } }
             }
         }
@@ -346,6 +367,7 @@ private fun noteText(note: SetupTickNote, account: SetupAccount): String = when 
     SetupTickNote.Hidden -> SetupText.ruleHidden(account.shownName())
     SetupTickNote.Always -> SetupText.insAlways
     SetupTickNote.Inline -> SetupText.insInline
+    SetupTickNote.Unreadable -> SetupText.readUnreadable
 }
 
 @Composable
@@ -376,7 +398,7 @@ private fun TickRow(label: String, checked: Boolean, enabled: Boolean, tag: Stri
 
 /** The multi-line field: at least five lines, grows with the text, the caret line stays in view. */
 @Composable
-internal fun SetupTextArea(serial: Int, text: String, label: String, placeholder: String, openKeyboard: Boolean, onText: (String) -> Unit) {
+internal fun SetupTextArea(serial: Int, text: String, label: String, placeholder: String, openKeyboard: Boolean, readOnly: Boolean = false, onText: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val style = settingsText(LocalTetherTypography.current.ui, 16f, 400, lineHeight = 1.55f).copy(color = t.ink)
     var held by remember(serial) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -406,6 +428,7 @@ internal fun SetupTextArea(serial: Int, text: String, label: String, placeholder
             if (it.text != text) onText(it.text)
         },
         modifier = Modifier.fillMaxWidth().testTag(SetupRuleTags.Text).focusRequester(focus).semantics { contentDescription = label },
+        readOnly = readOnly,
         textStyle = style,
         singleLine = false,
         minLines = 5,
@@ -445,17 +468,17 @@ private fun SetupLineField(value: String, label: String, placeholder: String, ta
 }
 
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier) {
+internal fun SetupLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.ui, 14f, 700), modifier = modifier.semantics { heading() })
 }
 
 @Composable
-private fun Line(text: String, modifier: Modifier = Modifier) {
+internal fun SetupLine(text: String, modifier: Modifier = Modifier) {
     Text(text, color = LocalTetherTokens.current.muted, style = settingsText(LocalTetherTypography.current.ui, 13f, 400, lineHeight = 1.6f), modifier = modifier)
 }
 
 @Composable
-private fun Warn(text: String) {
+internal fun SetupWarn(text: String) {
     val t = LocalTetherTokens.current
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -467,7 +490,7 @@ private fun Warn(text: String) {
 }
 
 @Composable
-private fun BandKey(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun SetupBandKey(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     TetherKey(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),

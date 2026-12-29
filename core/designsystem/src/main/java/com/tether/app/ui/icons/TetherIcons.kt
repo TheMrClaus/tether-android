@@ -130,6 +130,7 @@ import com.composables.icons.lucide.SendToBack
 import com.composables.icons.lucide.Server
 import com.composables.icons.lucide.ServerCog
 import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Share2
 import com.composables.icons.lucide.Shield
 import com.composables.icons.lucide.ShieldAlert
 import com.composables.icons.lucide.ShieldCheck
@@ -318,6 +319,7 @@ object TetherIcons {
     val Sun: ImageVector get() = Lucide.Sun
     val Terminal: ImageVector get() = Lucide.Terminal
     val Timer: ImageVector get() = Lucide.Timer
+    val Share2: ImageVector get() = Lucide.Share2
     val Trash2: ImageVector get() = Lucide.Trash2
     val TriangleAlert: ImageVector get() = Lucide.TriangleAlert
     val Reply: ImageVector get() = Lucide.Reply
@@ -509,6 +511,7 @@ object TetherIcons {
             "Terminal" to Terminal,
             "TerminalSquare" to SquareTerminal,
             "Timer" to Timer,
+            "Share2" to Share2,
             "Trash2" to Trash2,
             "TriangleAlert" to TriangleAlert,
             "Upload" to Upload,

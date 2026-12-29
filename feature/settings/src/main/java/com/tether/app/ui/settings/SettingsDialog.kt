@@ -569,8 +569,11 @@ fun SettingsFrame(
             val setupDraft = (setupPage as? SetupPage.Editor)?.draft
             val setupDrill = setupPage?.let { page ->
                 val title = when (page) {
-                    is SetupPage.Editor -> if (page.draft.id == null) SetupText.ruleNew else com.tether.app.ui.text.SafeText.line(page.draft.name)
-                    SetupPage.Instructions -> SetupText.libInstructions
+                    is SetupPage.Editor -> when {
+                        page.draft.kind == SetupKind.Instructions -> SetupText.libInstructions
+                        page.draft.id == null -> SetupText.ruleNew
+                        else -> com.tether.app.ui.text.SafeText.line(page.draft.name)
+                    }
                     is SetupPage.Hand -> com.tether.app.ui.text.SafeText.line(page.group.file.removeSuffix(".md"))
                     SetupPage.Library -> SetupText.navTitle
                 }

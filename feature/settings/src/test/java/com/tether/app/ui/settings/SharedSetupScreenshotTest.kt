@@ -13,6 +13,9 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAccount
+import com.tether.app.client.SetupFile
+import com.tether.app.client.SetupInstructionsReply
+import com.tether.app.client.SetupLine
 import com.tether.app.client.SetupAnswer
 import com.tether.app.client.SetupHand
 import com.tether.app.client.SetupInstructions
@@ -96,10 +99,24 @@ enum class SharedSetupPageShot(val id: String, val rule: SetupRule?) {
     New("shared-setup-new", null),
     Some("shared-setup-some", TYPED),
     Changed("shared-setup-changed", ASKS),
+    Instructions("shared-setup-instructions", null),
+    Hand("shared-setup-hand", null),
 }
 
+private val INSTRUCTIONS = SetupInstructions(
+    path = "~/.claude/CLAUDE.md", exists = true, lines = 3, sha256 = "1", who = SetupWho.everyone(),
+    accounts = ACCOUNTS.map { SetupLine(it.id, if (it.id == "a0") "always" else if (it.id == "a3") "inline" else "yes") },
+)
+
+private val HAND_GROUP = SetupHandGroup("ticket-format.md", "2", listOf("a1"), "Start every ticket with the user's words.", null)
+
 private class PageSetup(private val shot: SharedSetupPageShot) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
-    override suspend fun view(origin: String) = SetupAnswer.Ok(view(listOfNotNull(shot.rule)))
+    override suspend fun view(origin: String) = SetupAnswer.Ok(view(listOfNotNull(shot.rule)).copy(instructions = INSTRUCTIONS))
+    override suspend fun instructions(origin: String) = SetupAnswer.Ok(
+        SetupInstructionsReply(INSTRUCTIONS, "Answer in short sentences. Put the result first, then the reason.\n\nUse named exports."),
+    )
+    override suspend fun file(origin: String, accountId: String, file: String) =
+        SetupAnswer.Ok(SetupFile("Start every ticket with the user's words."))
     override suspend fun rule(origin: String, id: String) = SetupAnswer.Ok(SetupRuleReply(shot.rule!!, shot.rule.firstLine))
 }
 
@@ -108,11 +125,20 @@ private class PageSetup(private val shot: SharedSetupPageShot) : ClaudeSetupApi 
 class SharedSetupPageScreenshotTest(private val shot: SharedSetupPageShot, private val skin: TetherSkin, private val language: String) : SettingsShotBase() {
     @Test fun page() = I18n.use(language) {
         val setup = SharedSetupController(PageSetup(shot), ORIGIN, CoroutineScope(Dispatchers.Unconfined)).also { it.refresh() }
-        if (shot.rule == null) {
-            setup.openNew()
-            setup.edit { it.copy(text = "Answer in short sentences. Put the result first, then the reason.") }
-        } else {
-            setup.openRule(shot.rule.id)
+        when {
+            shot.rule != null -> setup.openRule(shot.rule.id)
+            shot == SharedSetupPageShot.Instructions -> {
+                setup.openInstructions()
+                setup.edit { it.copy(listOpen = true) }
+            }
+            shot == SharedSetupPageShot.Hand -> {
+                setup.openHand(HAND_GROUP)
+                setup.askShare(true)
+            }
+            else -> {
+                setup.openNew()
+                setup.edit { it.copy(text = "Answer in short sentences. Put the result first, then the reason.") }
+            }
         }
         rule.showSetup(store, skin, RuntimeDeskLevel.Detail, setup)
         rule.onRoot().captureRoboImage(

@@ -213,23 +213,33 @@ internal sealed interface SetupTickNote {
     data object Hidden : SetupTickNote
     data object Always : SetupTickNote
     data object Inline : SetupTickNote
+    data object Unreadable : SetupTickNote
 }
 
 internal data class SetupTick(val checked: Boolean, val locked: Boolean, val notes: List<SetupTickNote>)
 
+/** [line] is the account's shared line (instructions only), [failed] why the last save did not reach it. */
 internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?, line: String? = null, failed: String? = null): SetupTick {
     val skipped = account.skipped
     val target = rule?.targets?.firstOrNull { it.accountId == account.id }
+    val why = failed ?: target?.takeIf { it.state == "error" }?.let { it.reason ?: "unreadable" }
+    val always = line == "always" || line == "inline"
     val notes = listOfNotNull(
         skipped?.let { SetupTickNote.Skipped(it) },
-        when (target?.state) {
-            "error" -> SetupTickNote.Failed(target.reason ?: "unreadable")
-            "pending" -> SetupTickNote.Pending
-            "missing" -> SetupTickNote.Missing
-            "kept" -> SetupTickNote.Kept
+        when (line) {
+            "always" -> SetupTickNote.Always
+            "inline" -> SetupTickNote.Inline
+            "unreadable" -> SetupTickNote.Unreadable
+            else -> null
+        },
+        when {
+            why != null -> SetupTickNote.Failed(why)
+            target?.state == "pending" -> SetupTickNote.Pending
+            target?.state == "missing" -> SetupTickNote.Missing
+            target?.state == "kept" -> SetupTickNote.Kept
             else -> null
         },
         SetupTickNote.Hidden.takeIf { !account.enabled && skipped == null },
     )
-    return SetupTick(skipped == null && who.includes(account.id), skipped != null, notes)
+    return SetupTick(always || (skipped == null && who.includes(account.id)), always || skipped != null || line == "unreadable", notes)
 }
