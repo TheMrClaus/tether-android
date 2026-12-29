@@ -757,6 +757,7 @@ private fun PtTable.ptBrSettings2() {
     text("SSO-header sign-in is on. Changes apply after a restart.", "O login por cabeçalho SSO está ativado. As alterações valem depois de um reinício.")
     text("SSO-header sign-in turns off after the next restart. Password and passkey sign-in are unaffected.", "O login por cabeçalho SSO é desativado depois do próximo reinício. O login com senha e com chave de acesso não muda.")
     text("Same rule in {count} accounts: make it one shared rule?", "Mesma regra em {count} contas: transformar em uma regra compartilhada?")
+    text("Save your changes to {name}?", "Salvar as alterações em {name}?")
     text("Save account", "Salvar conta")
     text("Save and close", "Salvar e fechar")
     text("Save for all accounts", "Salvar para todas as contas")

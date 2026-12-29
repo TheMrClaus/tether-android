@@ -148,6 +148,7 @@ internal object SetupText {
     val errWrite: String get() = tr("Tether could not write on the server.")
     val errLibrary: String get() = tr("Tether cannot read its list of rules, so it changes nothing. The rules in your accounts still work.")
     val errAccounts: String get() = tr("Tether cannot read the list of accounts, so it changes nothing.")
+    fun leaveTitle(name: String): String = tr("Save your changes to {name}?", "name" to name)
     val leaveBody: String get() = tr("You have unsaved edits. If you close without saving they are lost.")
     val leaveKeep: String get() = tr("Keep editing")
     val leaveDiscard: String get() = tr("Close without saving")

@@ -198,7 +198,10 @@ internal fun refusal(answer: SetupAnswer.Failed): SetupRefusal {
 /** What the delete question says: how many accounts lose the file, and which keep a copy changed by hand. */
 internal data class SetupDeletion(val count: Int, val kept: List<String>)
 
-internal fun deletion(rule: SetupRule): SetupDeletion = SetupDeletion(0, emptyList())
+internal fun deletion(rule: SetupRule): SetupDeletion {
+    val kept = rule.targets.filter { it.state == "changed" || it.state == "own" }.map { it.accountId }
+    return SetupDeletion(rule.targets.count { rule.who.includes(it.accountId) && it.accountId !in kept }, kept)
+}
 
 /** The line under one account's tick row. */
 internal sealed interface SetupTickNote {
@@ -212,4 +215,19 @@ internal sealed interface SetupTickNote {
 
 internal data class SetupTick(val checked: Boolean, val locked: Boolean, val notes: List<SetupTickNote>)
 
-internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?): SetupTick = SetupTick(false, false, emptyList())
+internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?): SetupTick {
+    val skipped = account.skipped
+    val target = rule?.targets?.firstOrNull { it.accountId == account.id }
+    val notes = listOfNotNull(
+        skipped?.let { SetupTickNote.Skipped(it) },
+        when (target?.state) {
+            "error" -> SetupTickNote.Failed(target.reason ?: "unreadable")
+            "pending" -> SetupTickNote.Pending
+            "missing" -> SetupTickNote.Missing
+            "kept" -> SetupTickNote.Kept
+            else -> null
+        },
+        SetupTickNote.Hidden.takeIf { !account.enabled && skipped == null },
+    )
+    return SetupTick(skipped == null && who.includes(account.id), skipped != null, notes)
+}

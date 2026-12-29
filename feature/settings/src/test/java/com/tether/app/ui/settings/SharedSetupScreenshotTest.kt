@@ -17,6 +17,7 @@ import com.tether.app.client.SetupHand
 import com.tether.app.client.SetupInstructions
 import com.tether.app.client.SetupOffer
 import com.tether.app.client.SetupRule
+import com.tether.app.client.SetupRuleReply
 import com.tether.app.client.SetupTarget
 import com.tether.app.client.SetupView
 import com.tether.app.client.SetupWho
@@ -84,6 +85,50 @@ private fun ComposeContentTestRule.showSetup(store: PrefsStore, skin: TetherSkin
     waitForIdle()
 }
 
+private val TYPED = rule(
+    "typescript-style", "Use named exports. Do not add a comment that repeats the code.", SetupWho.only(listOf("a1", "a3")),
+)
+
+private val ASKS = rule("dates-in-lisbon-time", "Write times in Lisbon time and say so.", SetupWho.everyone(), targets = listOf(SetupTarget("a3", "changed", sha256 = "9")))
+
+enum class SharedSetupPageShot(val id: String, val rule: SetupRule?) {
+    New("shared-setup-new", null),
+    Some("shared-setup-some", TYPED),
+    Changed("shared-setup-changed", ASKS),
+}
+
+private class PageSetup(private val shot: SharedSetupPageShot) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
+    override suspend fun view(origin: String) = SetupAnswer.Ok(view(listOfNotNull(shot.rule)))
+    override suspend fun rule(origin: String, id: String) = SetupAnswer.Ok(SetupRuleReply(shot.rule!!, shot.rule.firstLine))
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class SharedSetupPageScreenshotTest(private val shot: SharedSetupPageShot, private val skin: TetherSkin, private val language: String) : SettingsShotBase() {
+    @Test fun page() = I18n.use(language) {
+        val setup = SharedSetupController(PageSetup(shot), ORIGIN, CoroutineScope(Dispatchers.Unconfined)).also { it.refresh() }
+        if (shot.rule == null) {
+            setup.openNew()
+            setup.edit { it.copy(text = "Answer in short sentences. Put the result first, then the reason.") }
+        } else {
+            setup.openRule(shot.rule.id)
+        }
+        rule.showSetup(store, skin, RuntimeDeskLevel.Detail, setup)
+        rule.onRoot().captureRoboImage(
+            "src/test/screenshots/${shot.id}/${skin.id}-$language.png",
+            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f)),
+        )
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}-{2}")
+        fun params(): List<Array<Any>> = SharedSetupPageShot.entries.flatMap { shot ->
+            listOf(TetherSkin.Studio, TetherSkin.StudioDark).flatMap { skin -> listOf(I18n.ENGLISH, I18n.PT_BR).map { arrayOf<Any>(shot, skin, it) } }
+        }
+    }
+}
+
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class SharedSetupScreenshotTest(private val shot: SharedSetupShot, private val skin: TetherSkin, private val language: String) : SettingsShotBase() {
@@ -118,7 +163,7 @@ class SharedSetupEntryTest : SettingsShotBase() {
         rule.showSetup(store, TetherSkin.Studio, RuntimeDeskLevel.Detail, setup)
         rule.mainClock.autoAdvance = true
         rule.onNodeWithTag(SharedSetupTags.Add).performClick()
-        rule.onNodeWithTag(SharedSetupTags.Stub).assertExists()
+        rule.onNodeWithTag(SetupRuleTags.Page).assertExists()
         rule.runOnIdle { setup.back() }
         rule.waitForIdle()
         rule.onNodeWithTag(SharedSetupTags.Sync).performScrollTo().performClick()

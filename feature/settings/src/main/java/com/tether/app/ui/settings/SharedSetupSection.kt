@@ -70,6 +70,10 @@ internal fun SharedSetupSection(controller: SharedSetupController?, narrow: Bool
         val view = controller?.view
         val failure = controller?.failure
         when {
+            controller != null && view != null && controller.page is SetupPage.Editor -> {
+                SetupRulePage(controller, controller.page as SetupPage.Editor, view, narrow)
+                if (controller.asking) SetupLeaveDialog(controller)
+            }
             controller != null && controller.page != SetupPage.Library -> Box(Modifier.fillMaxWidth().testTag(SharedSetupTags.Stub))
             controller != null && view != null -> SetupList(controller, view, narrow, onSync)
             failure != null && failure.status == 404 -> Caption(SetupText.libTooOld)

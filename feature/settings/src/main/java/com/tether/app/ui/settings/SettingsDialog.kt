@@ -562,8 +562,22 @@ fun SettingsFrame(
                     ?: engineEntities.firstOrNull { it.id == id }?.label ?: id
                 RuntimeDeskDrill(com.tether.app.ui.text.SafeText.line(title), tr("Providers"))
             }
+            // A page inside Shared setup: it names the top bar, Back returns to the list, and a rule has a save bar.
+            val setupInView = inAccounts && selectedAccountEntity == RuntimeDeskEntities.SharedSetup &&
+                (route.level == RuntimeDeskLevel.Detail || windowWidthDp() >= 768)
+            val setupPage = setup?.page?.takeIf { setupInView && it != SetupPage.Library }
+            val setupDraft = (setupPage as? SetupPage.Editor)?.draft
+            val setupDrill = setupPage?.let { page ->
+                val title = when (page) {
+                    is SetupPage.Editor -> if (page.draft.id == null) SetupText.ruleNew else com.tether.app.ui.text.SafeText.line(page.draft.name)
+                    SetupPage.Instructions -> SetupText.libInstructions
+                    is SetupPage.Hand -> com.tether.app.ui.text.SafeText.line(page.group.file.removeSuffix(".md"))
+                    SetupPage.Library -> SetupText.navTitle
+                }
+                RuntimeDeskDrill(title, SetupText.navTitle)
+            }
             RuntimeDeskScaffold(
-                drill = drill,
+                drill = drill ?: setupDrill,
                 items = RuntimeDeskDestinations.items,
                 selected = route.destination,
                 onSelect = { destination ->
@@ -594,14 +608,15 @@ fun SettingsFrame(
                 level = route.level,
                 onBack = {
                     // A page inside Shared setup goes back to its list first.
-                    val inSetup = inAccounts && route.level == RuntimeDeskLevel.Detail && selectedAccountEntity == RuntimeDeskEntities.SharedSetup
-                    if (!(inSetup && setup?.back() == true)) state.route = state.route.back()
+                    if (!(setupInView && setup?.back() == true)) state.route = state.route.back()
                 },
                 onReturn = onClose,
                 banner = if (restartRequired || serverSettings.settings?.restartRequired == true) {
                     { RestartBanner(detailNarrow) }
                 } else null,
-                footer = if (route.destination == RuntimeDeskDestinations.Preferences && (route.level == RuntimeDeskLevel.Detail || windowWidthDp() >= 768) && dirty) {
+                footer = if (setup != null && setupDraft != null) {
+                    { SetupSaveBar(setup, setupDraft) }
+                } else if (route.destination == RuntimeDeskDestinations.Preferences && (route.level == RuntimeDeskLevel.Detail || windowWidthDp() >= 768) && dirty) {
                     {
                         SettingsFooter(
                             narrow = detailNarrow,
