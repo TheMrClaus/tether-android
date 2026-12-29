@@ -449,7 +449,7 @@ internal fun QueuedMessages(
     /** W34: v151: the instruction row has no X, whatever the stage (chat-view.tsx:1632 `!handoverRequest`). */
     handoverV151: Boolean = false,
     handedOff: Boolean = false,
-    /** A handover is pending on this session (a stage, or the row's `handoverPending`): other sessions' rows get no action. */
+    /** A handover is pending on this session (a stage, or the row's `handoverPending`): no queued row gets an action. */
     handoverPending: Boolean = false,
     /** v165: the connected server speaks Steer: every waiting row gets the action, not only the next one. */
     steerEnabled: Boolean = false,
