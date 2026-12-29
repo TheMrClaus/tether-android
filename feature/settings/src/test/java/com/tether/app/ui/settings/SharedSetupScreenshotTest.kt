@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -169,5 +170,21 @@ class SharedSetupEntryTest : SettingsShotBase() {
         rule.onNodeWithTag(SharedSetupTags.Sync).performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(SharedSetupTags.Sync).assertIsNotDisplayed()
+    }
+
+    @Test fun cancelWithUnsavedTextAsksFirst() {
+        val setup = controller(SetupAnswer.Ok(SharedSetupShot.Library.view))
+        rule.showSetup(store, TetherSkin.Studio, RuntimeDeskLevel.Detail, setup)
+        rule.mainClock.autoAdvance = true
+        rule.runOnIdle {
+            setup.openNew()
+            setup.edit { it.copy(text = "Keep it short.") }
+        }
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Keep editing").performClick()
+        rule.onNodeWithTag(SetupRuleTags.Page).assertExists()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Close without saving").performClick()
+        rule.onNodeWithTag(SetupRuleTags.Page).assertDoesNotExist()
     }
 }
