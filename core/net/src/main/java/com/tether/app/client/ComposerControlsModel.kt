@@ -105,9 +105,6 @@ data class FastModeControl(val state: String, val disabledReason: String?)
  */
 data class AutoContinueControl(val on: Boolean)
 
-/** v188: the per-session "suggested next message" switch (Claude, a server at 188+). [on] is the session's own choice (absent = on). */
-data class PromptSuggestionsControl(val on: Boolean)
-
 /**
  * v190 (tth-l9im, web chat-view.tsx:3152-3158): OpenCode's "Ask first" switch. [on] = the row's `approvalRules == "ask"` (off = "native", OpenCode's own
  * rules decide); [appliesNextMessage] = a turn runs, so a change applies when it ends (chat-view.tsx:5769). No optimistic state: the row's echo moves it.
@@ -138,8 +135,6 @@ data class ComposerControls(
     val fastMode: FastModeControl?,
     /** T6.6: the Auto-continue toggle, only on the live row of a Claude or Codex session. */
     val autoContinue: AutoContinueControl? = null,
-    /** v188: the Suggestions switch, only on the live row of a Claude session at a server speaking 188. */
-    val promptSuggestions: PromptSuggestionsControl? = null,
     /** v190: OpenCode's Ask first, only on the live row of an opencode-serve-v2 session whose row carries the server's resolved value. */
     val askFirst: AskFirstControl? = null,
     /** The flex-1 `.chat-mode-hint`; empty for a dangerous mode (Auto and the like show no caption). */
@@ -416,7 +411,6 @@ object ComposerControlsModel {
             fastMode = fastMode,
             // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
             autoContinue = if (live && provider in AUTO_CONTINUE_PROVIDERS) AutoContinueControl(session.autoContinueOnLimit) else null,
-            promptSuggestions = if (live && provider == "claude" && promptSuggestionsSupported(serverProtocol)) PromptSuggestionsControl(session.promptSuggestionsOn) else null,
             askFirst = if (live && provider == "opencode" && session.engineGeneration == OPENCODE_V2 && session.approvalRulesValue != null) {
                 AskFirstControl(on = session.approvalRulesValue == "ask", appliesNextMessage = busy)
             } else {

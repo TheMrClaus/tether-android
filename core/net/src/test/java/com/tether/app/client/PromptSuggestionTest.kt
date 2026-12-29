@@ -1,6 +1,5 @@
 package com.tether.app.client
 
-import com.tether.app.protocol.ClientMessage
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.TetherJson
 import com.tether.app.protocol.model.AgentSession
@@ -12,12 +11,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** v188 (W118 SUGGEST-1): the chip's visibility rules, the protocol-188 floor for the switch, the Settings row's gate. */
+/** v188 (W118 SUGGEST-1): the chip's visibility rules, the Settings row's gate (protocol 188). */
 class PromptSuggestionTest {
-    private fun session(suggestion: String? = null, provider: String = "claude", off: Boolean = false, readOnly: Boolean = false) = AgentSession(
-        id = "s1", provider = provider, name = "n", cwd = "/w", status = "ready", startedAt = 1, updatedAt = 1, readOnly = readOnly,
+    private fun session(suggestion: String? = null, provider: String = "claude") = AgentSession(
+        id = "s1", provider = provider, name = "n", cwd = "/w", status = "ready", startedAt = 1, updatedAt = 1,
         promptSuggestion = suggestion?.let { JsonPrimitive(it) },
-        promptSuggestions = if (off) JsonPrimitive(false) else null,
     )
 
     private fun visible(
@@ -55,41 +53,6 @@ class PromptSuggestionTest {
         assertNull(PromptSuggestionChip.textOf(null))
     }
 
-    // ---- the switch and its floor --------------------------------------------------------------
-
-    private fun controlsAt(protocol: Int?, s: AgentSession = session()) = ComposerControlsModel.derive(s, null, null, emptyList(), serverProtocol = protocol)
-
-    @Test fun theSwitchIsDrawnForClaudeFrom188Only() {
-        assertEquals(188, PROMPT_SUGGESTIONS_MIN_PROTOCOL)
-        assertNull(controlsAt(187).promptSuggestions)
-        assertNull(controlsAt(null).promptSuggestions)
-        assertEquals(PromptSuggestionsControl(true), controlsAt(188).promptSuggestions)
-        assertEquals(PromptSuggestionsControl(false), controlsAt(190, session(off = true)).promptSuggestions)
-        assertNull("not Claude", controlsAt(188, session(provider = "codex")).promptSuggestions)
-        assertNull("read-only", controlsAt(188, session(readOnly = true)).promptSuggestions)
-    }
-
-    private fun check(control: SessionControl, protocol: Int?, s: AgentSession = session()) =
-        SessionControlsGuard.check(s, null, null, null, control, null, protocol)
-
-    @Test fun theGuardNeverSendsTheSwitchToAServerBelow188() {
-        assertEquals(ControlResult.NotOffered, check(SessionControl.PromptSuggestions(false), 187))
-        assertEquals(ControlResult.NotOffered, check(SessionControl.PromptSuggestions(false), null))
-        assertNull(check(SessionControl.PromptSuggestions(false), 188))
-        assertNull(check(SessionControl.PromptSuggestions(true), 188, session(off = true)))
-    }
-
-    @Test fun theGuardRefusesAStaleFlipAndAnotherEngine() {
-        assertEquals("already on", ControlResult.NotOffered, check(SessionControl.PromptSuggestions(true), 188))
-        assertEquals("already off", ControlResult.NotOffered, check(SessionControl.PromptSuggestions(false), 188, session(off = true)))
-        assertEquals(ControlResult.NotOffered, check(SessionControl.PromptSuggestions(false), 188, session(provider = "codex")))
-    }
-
-    @Test fun theFrameIsTheWebsAndFloorIs129() {
-        assertEquals(ClientMessage.SetPromptSuggestions("s1", false), SessionControlsGuard.frame("s1", SessionControl.PromptSuggestions(false), "op"))
-        assertEquals(129, com.tether.app.protocol.NATIVE_PROTOCOL_FLOOR)
-    }
-
     // ---- the Settings row ----------------------------------------------------------------------
 
     private fun view(settings: String) =
@@ -112,7 +75,7 @@ class PromptSuggestionTest {
 
     @Test fun theStringsAreTheWebsBytes() {
         assertEquals("Suggested next message", PromptSuggestionCopy.LABEL)
-        assertEquals("Applies to each session’s next start; running sessions keep their setting.", PromptSuggestionCopy.CAPTION)
+        assertEquals("Off hides suggestions at once. On applies from each session’s next start.", PromptSuggestionCopy.CAPTION)
         assertEquals("Use suggestion", PromptSuggestionCopy.CHIP_LABEL)
         assertTrue(PromptSuggestionCopy.TIP.startsWith("When on (default), Claude sessions can show a suggested next message in the empty message box after a reply; press Tab (or tap Use suggestion)"))
     }

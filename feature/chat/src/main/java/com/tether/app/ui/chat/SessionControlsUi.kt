@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.tether.app.client.PromptSuggestionCopy
 import com.tether.app.client.AUTO_SHEET_HINT
 import com.tether.app.client.CODEX_AUTO_SHEET_HINT
 import com.tether.app.client.CodexSnapshot
@@ -198,7 +197,6 @@ internal class ControlHandlers(
     /** T6.6: set-auto-continue-on-limit (the flip of the drawn value; the Composer checks it). */
     val setAutoContinue: (Boolean) -> Unit = {},
     /** v188: set-prompt-suggestions (the flip of the drawn value; the Composer checks it and the guard keeps it from a server below 188). */
-    val setPromptSuggestions: (Boolean) -> Unit = {},
     /** v190: set-approval-rules (OpenCode "Ask first"; true = "ask"); the Composer checks the flip, the guard checks the row. */
     val setAskFirst: (Boolean) -> Unit = {},
     /**
@@ -333,24 +331,6 @@ internal fun ComposerOptionsRow(
                     stateDescription = controlLockCopy(lock) ?: if (ac.on) tr("On") else tr("Off"),
                     onClick = { handlers.setAutoContinue(!ac.on) },
                     testTag = "control-auto-continue",
-                )
-            }
-        }
-        // v188 (chat-view.tsx: the "Suggestions" checkbox, TextQuote when off, Check when on).
-        controls.promptSuggestions?.let { ps ->
-            StaleTapGuard("prompt-suggestions" to ps.on) { guard ->
-                ControlPill(
-                    label = PromptSuggestionCopy.SESSION_PILL,
-                    icon = if (ps.on) TetherIcons.Check else TetherIcons.TextQuote,
-                    enabled = enabled,
-                    modifier = guard,
-                    active = ps.on,
-                    chevron = false,
-                    role = Role.Checkbox,
-                    contentDescription = PromptSuggestionCopy.LABEL,
-                    stateDescription = controlLockCopy(lock) ?: if (ps.on) tr("On") else tr("Off"),
-                    onClick = { handlers.setPromptSuggestions(!ps.on) },
-                    testTag = "control-prompt-suggestions",
                 )
             }
         }
@@ -933,7 +913,6 @@ object SheetRowIds {
     const val AutoApprove = "Auto approve"
     const val Fast = "Fast"
     const val AutoContinue = "Auto-continue"
-    const val SuggestedMessage = "Suggested message"
     const val AskFirst = "Ask first"
     const val ProviderControls = "Provider controls"
     const val Approvals = "Approvals"
@@ -949,7 +928,7 @@ object AskFirstCopy {
         else HINT
 }
 
-enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, PromptSuggestions, AskFirst }
+enum class SheetView { Root, Model, Effort, Mode, Fast, Approval, Provider, AutoContinue, AskFirst }
 
 /**
  * `SessionSettingsSheet` (components/session-settings-sheet.tsx) for a live session: a hub of rows
@@ -979,7 +958,6 @@ internal fun SessionSettingsSheet(
         SheetView.Approval -> tr("Auto approve")
         SheetView.Provider -> tr("Provider controls")
         SheetView.AutoContinue -> tr("Auto-continue")
-        SheetView.PromptSuggestions -> PromptSuggestionCopy.SESSION_ROW
         SheetView.AskFirst -> AskFirstCopy.LABEL
     }
     val enabled = lock == null
@@ -1032,9 +1010,6 @@ internal fun SessionSettingsSheet(
                         }
                         controls.autoContinue?.let { ac ->
                             HubRow(TetherIcons.Clock, SheetRowIds.AutoContinue, tr("Auto-continue"), if (ac.on) tr("On", ctx = "auto-continue") else tr("Off", ctx = "auto-continue")) { view = SheetView.AutoContinue }
-                        }
-                        controls.promptSuggestions?.let { ps ->
-                            HubRow(TetherIcons.TextQuote, SheetRowIds.SuggestedMessage, PromptSuggestionCopy.SESSION_ROW, if (ps.on) tr("On") else tr("Off")) { view = SheetView.PromptSuggestions }
                         }
                         // session-settings-sheet.tsx:629-636.
                         controls.askFirst?.let { af ->
@@ -1104,16 +1079,6 @@ internal fun SessionSettingsSheet(
                     }
                 }
                 SheetView.Provider -> providerPanel?.invoke()
-                // session-settings-sheet.tsx "suggestions": an Off / On list.
-                SheetView.PromptSuggestions -> controls.promptSuggestions?.let { ps ->
-                    SheetHint(PromptSuggestionCopy.SESSION_HINT)
-                    listOf(false, true).forEach { on ->
-                        ControlOptionRow(ControlOption(on.toString(), if (on) tr("On") else tr("Off"), disabled = !enabled), selected = ps.on == on, armedRow = true, divider = false) {
-                            if (enabled && ps.on != on) handlers.setPromptSuggestions(on)
-                            done()
-                        }
-                    }
-                }
                 // session-settings-sheet.tsx:809-834: an Off / On list.
                 SheetView.AskFirst -> controls.askFirst?.let { af ->
                     SheetHint(AskFirstCopy.hint(af.appliesNextMessage))

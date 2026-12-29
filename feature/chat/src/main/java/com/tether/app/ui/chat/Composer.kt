@@ -810,11 +810,6 @@ fun Composer(
                 if (sendControl(SessionControl.AutoContinueOnLimit(enabled))) flash(if (enabled) AUTO_CONTINUE_ON_FLASH else AUTO_CONTINUE_OFF_FLASH)
             }
         },
-        // v188: the per-session suggested-next-message switch; the flip of the drawn value, never while locked, never below 188 (the guard).
-        setPromptSuggestions = { enabled ->
-            val ps = composerControls?.promptSuggestions
-            if (ps != null && enabled != ps.on && controlActions.lock == null) sendControl(SessionControl.PromptSuggestions(enabled))
-        },
         // v190 (chat-view.tsx:3158): "Ask first" sends set-approval-rules; no optimistic state, the row's echo moves the chip.
         setAskFirst = { enabled ->
             val af = composerControls?.askFirst
@@ -1439,7 +1434,7 @@ fun Composer(
                         },
                         settingsKey = if (liveControls != null && !wideRow) {
                             { mod ->
-                                val hasOther = liveControls.effort != null || liveControls.effortNoneHint != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.promptSuggestions != null || liveControls.askFirst != null || handlers.openProviderControls != null
+                                val hasOther = liveControls.effort != null || liveControls.effortNoneHint != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.askFirst != null || handlers.openProviderControls != null
                                 SessionSettingsTrigger(
                                     label = liveControls.model?.label?.ifEmpty { null } ?: tr("Select model"),
                                     provider = session!!.provider,

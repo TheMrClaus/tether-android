@@ -15,34 +15,28 @@ class ProtocolV188SuggestWireTest {
         ServerMessage.parse("""{"type":"session","session":{"id":"$id","provider":"claude","name":"n","cwd":"/w","status":"idle","startedAt":1,"updatedAt":2$extra}}""")
             .let { (it as ServerMessage.SessionUpdate).session }
 
-    @Test fun theRowCarriesTheSuggestionAndTheSessionSwitch() {
+    @Test fun theRowCarriesTheSuggestionAndTheRetiredChoiceDoesNotBreakIt() {
         val s = row(""","promptSuggestion":"Run the tests again","promptSuggestions":false""")
         assertEquals("Run the tests again", s.promptSuggestionText)
-        assertFalse(s.promptSuggestionsOn)
     }
 
-    @Test fun aRowWithoutTheFieldsHasNoSuggestionAndFollowsTheSetting() {
+    @Test fun aRowWithoutTheFieldsHasNoSuggestion() {
         val s = row("")
         assertNull(s.promptSuggestionText)
-        assertTrue(s.promptSuggestionsOn)
     }
 
-    @Test fun onlyAStringThatIsNotBlankIsASuggestionAndOnlyFalseTurnsTheSwitchOff() {
+    @Test fun onlyAStringThatIsNotBlankIsASuggestion() {
         for (bad in listOf("42", "true", "null", "[\"x\"]", "{\"a\":1}", "\"\"", "\"   \"")) {
             val s = row(""","promptSuggestion":$bad,"promptSuggestions":$bad""", id = "bad")
             assertEquals("row survives $bad", "bad", s.id)
             assertNull("no suggestion from $bad", s.promptSuggestionText)
-            assertTrue("a hostile switch value follows the setting: $bad", s.promptSuggestionsOn)
         }
-        assertTrue(row(""","promptSuggestions":true""").promptSuggestionsOn)
-        assertFalse(row(""","promptSuggestions":false""").promptSuggestionsOn)
     }
 
     @Test fun theSuggestionSurvivesTheMirrorRowRoundTrip() {
         val s = row(""","promptSuggestion":"Ship it","promptSuggestions":false""")
         val back = TetherJson.decodeFromString(AgentSession.serializer(), TetherJson.encodeToString(AgentSession.serializer(), s))
         assertEquals("Ship it", back.promptSuggestionText)
-        assertFalse(back.promptSuggestionsOn)
     }
 
     @Test fun theSwitchFrameIsTheWebsShape() {

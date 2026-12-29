@@ -57,12 +57,6 @@ sealed interface SessionControl {
     data class AutoContinueOnLimit(val enabled: Boolean) : SessionControl
 
     /**
-     * v188 `set-prompt-suggestions` (Claude): [enabled] is the flip of the value the switch was drawn with. Never sent to a server
-     * below 188 ([promptSuggestionsSupported]); refused once the session already holds the value.
-     */
-    data class PromptSuggestions(val enabled: Boolean) : SessionControl
-
-    /**
      * v190 `set-approval-rules` (OpenCode serve-v2, "Ask first"): [enabled] true = "ask", false = "native". Refused once the row already holds
      * the value (another device moved it); never offered when the row carries no resolved value (an older server).
      */
@@ -190,11 +184,6 @@ object SessionControlsGuard {
                     offered.autoContinue == null || control.enabled == session.autoContinueOnLimit -> ControlResult.NotOffered
                     else -> null
                 }
-            is SessionControl.PromptSuggestions ->
-                when {
-                    !promptSuggestionsSupported(serverProtocol) || offered.promptSuggestions == null || control.enabled == session.promptSuggestionsOn -> ControlResult.NotOffered
-                    else -> null
-                }
             is SessionControl.AskFirst ->
                 when {
                     offered.askFirst == null || control.enabled == (session.approvalRulesValue == "ask") -> ControlResult.NotOffered
@@ -266,7 +255,6 @@ object SessionControlsGuard {
         is SessionControl.Effort -> ClientMessage.SetReasoningEffort(sessionId, control.value)
         is SessionControl.FastMode -> ClientMessage.SetFastMode(sessionId, control.enabled)
         is SessionControl.AutoContinueOnLimit -> ClientMessage.SetAutoContinueOnLimit(sessionId, control.enabled)
-        is SessionControl.PromptSuggestions -> ClientMessage.SetPromptSuggestions(sessionId, control.enabled)
         is SessionControl.CodexEffortOnly -> ClientMessage.SetReasoningEffort(sessionId, control.effortId)
         is SessionControl.AskFirst -> ClientMessage.SetApprovalRules(sessionId, if (control.enabled) "ask" else "native")
         is SessionControl.RateLimitResume -> ClientMessage.RateLimitResume(sessionId, control.resetsAt, control.action)
