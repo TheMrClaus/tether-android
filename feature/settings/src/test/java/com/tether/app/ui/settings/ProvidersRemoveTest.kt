@@ -241,6 +241,15 @@ class ProvidersRemovePanelTest {
         rule.onNodeWithTag(ProviderCliTags.removeConfirm("codex")).assertIsEnabled()
     }
 
+    @Test fun nothingIsSentBeforeTheConfirmPress() {
+        val source = Remover(codex(remove("npm")))
+        show(source)
+        press(ProviderCliTags.removeHarness("codex"))
+        assertEquals(0, source.sent.size)
+        press(ProviderCliTags.removeConfirm("codex"))
+        assertEquals(1, source.sent.size)
+    }
+
     @Test fun filesListsNoCommand() {
         open(remove("files"))
         assertEquals(1, says("/opt/codex/bin"))
