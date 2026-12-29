@@ -34,7 +34,7 @@ private val LATE_ACCOUNTS = listOf(SetupAccount("a", "Work"), SetupAccount("b", 
 private val LATE_HAND = SetupHand("a", "mine.md", "first", sha256 = "h1", adoptable = true)
 private val LATE_GROUP = SetupHandGroup("mine.md", "h1", listOf("a"), "first", null)
 private val LATE_FROM = SetupFrom("credential:a", "a")
-private val LATE_OFFER = SetupOffer("mine.md", "h1", listOf("a", "b"), "first")
+private val LATE_OFFER = SetupOffer("mine.md", "h1", listOf("a", "b"))
 
 /** A server whose answer for one call can be held and, then, made to fail. A write happens when it is pressed. */
 private class LateSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
@@ -197,8 +197,8 @@ class SharedSetupLateTest {
             it.openOther("r2")
             it.discard()
         },
-        Late("share a rule", "save") { it.shareRule(LATE_FROM, SetupRule("r1", "short", "short.md", rev = 3)) },
-        Late("share a rule, then open it", "rule r1") { it.shareRule(LATE_FROM, SetupRule("r1", "short", "short.md", rev = 3)) },
+        Late("share a rule", "save") { it.shareRule(LATE_FROM, SetupRule("r1", "short", "short.md", who = SetupWho.everyone(), rev = 3)) },
+        Late("share a rule, then open it", "rule r1") { it.shareRule(LATE_FROM, SetupRule("r1", "short", "short.md", who = SetupWho.everyone(), rev = 3)) },
         Late("share a hand file", "adopt") { it.shareHand(LATE_FROM, LATE_HAND, SetupTake.All) },
         Late("edit here from an account", "adopt") { it.shareHand(LATE_FROM, LATE_HAND, SetupTake.Here) },
         Late("take a hand file on its page", "adopt", { c, _ -> c.openHand(LATE_GROUP) }) { it.takeHand(SetupTake.All) },
@@ -317,7 +317,7 @@ class SharedSetupLateTest {
             "own instructions" to { c -> c.fromAccount(LATE_FROM) { c.openOwn("a") } },
             "edit here" to { c -> c.shareHand(LATE_FROM, LATE_HAND, SetupTake.Here) },
             "share a file" to { c -> c.shareHand(LATE_FROM, LATE_HAND, SetupTake.All) },
-            "share a rule" to { c -> c.shareRule(LATE_FROM, SetupRule("r2", "other", "other.md", rev = 1)) },
+            "share a rule" to { c -> c.shareRule(LATE_FROM, SetupRule("r2", "other", "other.md", who = SetupWho.everyone(), rev = 1)) },
         )
         val broken = mutableListOf<String>()
         for ((name, open) in opens) {
