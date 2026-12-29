@@ -186,6 +186,9 @@ class ProviderCliController(
 
     private fun nextAttempt(key: String): Int = ((loginAttempts[key] ?: 0) + 1).also { loginAttempts[key] = it }
 
+    /** Accounts whose sign-in on the server is now one started elsewhere: this phone never stops it. */
+    private val replacedLogins = mutableSetOf<String>()
+
     /** A refused or unanswered sign-out or removal, by `provider:account`; the server's text is raw. */
     val rowErrors = mutableStateMapOf<String, String>()
 
@@ -597,6 +600,7 @@ class ProviderCliController(
         val key = "$provider:$accountId"
         loginPollJobs.remove(key)?.cancel()
         val attempt = nextAttempt(key)
+        replacedLogins.remove(key)
         logins[key] = ProviderCliLoginState(true, "pending-url", null, null, null, null)
         scope.launch {
             val res = source.startLogin(target, provider, accountId, subProvider)
@@ -619,6 +623,7 @@ class ProviderCliController(
         if (connectsServices(provider) && replaced(cur, incoming)) {
             // The server's answer names no service: a sign-in started elsewhere is never shown under this one's heading.
             loginPollJobs.remove(key)?.cancel()
+            replacedLogins.add(key)
             logins[key] = ProviderCliLoginState(false, "error", null, null, null, LOGIN_GONE)
             return
         }
@@ -675,10 +680,15 @@ class ProviderCliController(
 
     fun cancelLogin(provider: String, accountId: String, then: () -> Unit = {}) {
         val target = origin ?: return
+        val key = "$provider:$accountId"
         forgetLogin(provider, accountId)
+        // The DELETE names only the account, so after a replacement it would stop the other sign-in.
+        if (replacedLogins.remove(key)) return then()
+        val attempt = loginAttempts[key]
         scope.launch {
             source.cancelLogin(target, provider, accountId)
-            then()
+            // A sign-in started meanwhile keeps the screen.
+            if (loginAttempts[key] == attempt) then()
         }
     }
 

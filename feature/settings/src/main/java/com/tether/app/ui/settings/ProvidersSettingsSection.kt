@@ -1019,6 +1019,8 @@ private fun ProviderDetailView(
                             form.keyPick = null
                             form.subProvider = ""
                             form.apiKey = ""
+                            form.authKind = if (entry.id != "claude" && entry.supportsOAuth) "oauth" else "api-key"
+                            form.apiKeyVar = entry.defaultApiKeyVar.orEmpty()
                         },
                         label = if (entry.id == "claude") tr("Add API key account") else tr("Add account"),
                         icon = TetherIcons.UserPlus,
@@ -1230,7 +1232,7 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
     LaunchedEffect(form.keyPick) {
         if (form.keyPick != null) {
             reveal.bringIntoView()
-            nameFocus.requestFocus()
+            runCatching { nameFocus.requestFocus() }
         }
     }
     Column(
