@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /** W129: a refused command's text added to a draft; [seq] is its place in that server's order of refusals. */
 data class RefusedAppend(val seq: Long, val text: String)
@@ -146,8 +147,12 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
         return added
     }
 
+    /**
+     * Read again after each finished write, never [DataStore.data] as a flow: one that starts while a write is going on
+     * reads the old file under the new version number and then drops the written value as already seen.
+     */
     override fun refused(origin: String, sessionId: String): Flow<List<RefusedAppend>> =
-        store.data.map { RefusalLedger(strings(it), origin).unshown(sessionId) }.distinctUntilChanged()
+        finished.map { RefusalLedger(strings(store.data.first()), origin).unshown(sessionId) }.distinctUntilChanged()
 
     override suspend fun markShown(origin: String, sessionId: String, seq: Long) = change { RefusalLedger(it, origin).markShown(sessionId, seq) }
 
@@ -160,12 +165,16 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
 
     /** One DataStore edit, which is the one writer of every draft: [block] works on a copy and what it changed is put back. */
     private suspend fun change(block: (MutableMap<String, String>) -> Unit) {
-        store.edit { prefs ->
-            dropLegacy(prefs)
-            val before = strings(prefs)
-            val after = HashMap(before).also(block)
-            before.keys.filter { it !in after }.forEach { prefs.remove(stringPreferencesKey(it)) }
-            after.forEach { (name, value) -> if (before[name] != value) prefs[stringPreferencesKey(name)] = value }
+        try {
+            store.edit { prefs ->
+                dropLegacy(prefs)
+                val before = strings(prefs)
+                val after = HashMap(before).also(block)
+                before.keys.filter { it !in after }.forEach { prefs.remove(stringPreferencesKey(it)) }
+                after.forEach { (name, value) -> if (before[name] != value) prefs[stringPreferencesKey(name)] = value }
+            }
+        } finally {
+            finished.update { it + 1 }
         }
     }
 
@@ -192,6 +201,9 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
     }
 
     companion object {
+        /** W129: finished draft writes. One for all instances: the client writes through one and the screen watches another. */
+        private val finished = MutableStateFlow(0L)
+
         /** A store on an explicit file (tests; the app uses the Context constructor). */
         fun create(file: File, scope: CoroutineScope): DataStoreDraftStore =
             DataStoreDraftStore(PreferenceDataStoreFactory.create(scope = scope) { file })
