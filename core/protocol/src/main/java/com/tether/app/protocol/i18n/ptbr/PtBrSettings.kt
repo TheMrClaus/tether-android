@@ -132,7 +132,6 @@ private fun PtTable.ptBrSettings1() {
     text("Categories", "Categorias")
     text("Changes the display name only — the account's login and terminal alias are unchanged", "Muda só o nome de exibição — o login da conta e o alias no terminal continuam iguais")
     text("Check", "Verificar")
-    text("Check failed.", "A verificação falhou.")
     text("Check updates", "Buscar atualizações")
     text("Check {title}", "Verificar {title}")
     text("Checked {age}", "Verificado {age}")

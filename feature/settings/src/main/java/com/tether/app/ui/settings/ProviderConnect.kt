@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliSubProvider
 import com.tether.app.protocol.i18n.tr
-import com.tether.app.ui.components.TetherIcons
+import com.tether.app.ui.icons.TetherIcons
+import com.tether.app.ui.text.SafeText
 import com.tether.app.ui.components.TetherSheet
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
