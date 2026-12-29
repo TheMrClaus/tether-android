@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -67,11 +70,18 @@ private class Remover(var view: ProviderCliOverview) : ProviderCliSource by Prov
     var after: ProviderCliOverview? = null
     var answer: SecurityResult<ProviderCliRemoveAck> = SecurityResult.Ok(ProviderCliRemoveAck(true, null, null, null), AT, null)
     var jobs = mutableListOf<ProviderCliInstallJob>()
-    override suspend fun overview(origin: String, forceRefresh: Boolean): SecurityResult<ProviderCliOverview> =
-        SecurityResult.Ok(view, AT, null).also { reads++ }
+    /** The overview reads get no answer. */
+    var down = false
+    /** The server goes unreachable with the removal. */
+    var downAfter = false
+    override suspend fun overview(origin: String, forceRefresh: Boolean): SecurityResult<ProviderCliOverview> {
+        reads++
+        return if (down) SecurityResult.Unavailable(null, AT) else SecurityResult.Ok(view, AT, null)
+    }
     override suspend fun remove(origin: String, provider: String, info: ProviderCliRemove): SecurityResult<ProviderCliRemoveAck> {
         sent += info
         after?.let { view = it }
+        if (downAfter) down = true
         return answer
     }
     override suspend fun installJob(origin: String, provider: String): SecurityResult<ProviderCliInstallJob> =
@@ -181,6 +191,134 @@ class ProvidersRemoveControllerTest {
     }
 }
 
+/** A removal whose answer was lost: only what a later read shows is said, and nothing is sent again. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProvidersRemoveLostAnswerTest {
+    private val source = Remover(codex(remove("npm"))).apply { answer = SecurityResult.Unavailable(null, AT) }
+
+    private fun row(phase: String, startedAt: Long, more: String = "") =
+        codex(remove("npm") + ""","installJob":{"action":"remove","phase":"$phase","startedAt":$startedAt$more}""")
+
+    private fun kotlinx.coroutines.test.TestScope.pressed(provider: String = "codex"): ProviderCliController =
+        ProviderCliController(source, AT, backgroundScope).also {
+            it.setVisible(true)
+            it.load()
+            runCurrent()
+            it.remove(provider, it.overview!!.providers.single().remove!!)
+            runCurrent()
+        }
+
+    private fun kotlinx.coroutines.test.TestScope.later() {
+        advanceTimeBy(120_000)
+        runCurrent()
+    }
+
+    private fun ProviderCliController.job() = overview!!.providers.single().installJob
+
+    private fun ProviderCliController.saysOnlyTheOutcome(text: String) {
+        assertNull(error)
+        assertEquals(text, removeOutcomeText("Codex CLI", job()))
+        assertEquals(1, source.sent.size)
+    }
+
+    @Test fun aRemovalAlreadyDoneSaysRemovedOnly() = runTest {
+        source.after = row("done", 10)
+        pressed().saysOnlyTheOutcome("Removed.")
+    }
+
+    @Test fun anUnverifiedRemovalSaysOnlyThat() = runTest {
+        source.after = row("failed", 10, ""","unverified":true,"reason":"x"""")
+        pressed().saysOnlyTheOutcome("The removal command finished, but Tether couldn’t verify the result.")
+    }
+
+    @Test fun aFailedRemovalSaysItsReasonOnly() = runTest {
+        source.after = row("failed", 10, ""","reason":"It refused."""")
+        pressed().saysOnlyTheOutcome("It refused.")
+    }
+
+    @Test fun aRowThatLeftWithItsRemovalIsNoError() = runTest {
+        source.view = ProviderCliJson.overview(
+            Json.parseToJsonElement("""{"providers":[{"id":"gemini","label":"Gemini CLI",${remove("npm")}}]}""").jsonObject,
+        )!!
+        source.after = NONE
+        val c = pressed("gemini")
+        assertNull(c.error)
+        assertEquals(1, source.sent.size)
+    }
+
+    @Test fun aFailedReadSaysItIsUnknownAndReadsUntilTheOutcome() = runTest {
+        source.downAfter = true
+        source.after = row("done", 10)
+        val c = pressed()
+        assertEquals(NodesCopy.LINK_LOST, c.error)
+        later()
+        assertEquals(NodesCopy.LINK_LOST, c.error)
+        source.down = false
+        later()
+        c.saysOnlyTheOutcome("Removed.")
+        val reads = source.reads
+        later()
+        assertEquals(reads, source.reads)
+    }
+
+    @Test fun anOldFinishedRemovalDoesNotCountAsThisOne() = runTest {
+        source.view = row("done", 5)
+        val c = pressed()
+        assertEquals("Could not remove it.", c.error)
+        assertEquals(1, source.sent.size)
+    }
+
+    @Test fun anOldFinishedRemovalAfterAnOutageStaysUnknown() = runTest {
+        source.view = row("done", 5)
+        source.downAfter = true
+        val c = pressed()
+        source.down = false
+        later()
+        assertEquals(NodesCopy.LINK_LOST, c.error)
+        assertEquals(1, source.sent.size)
+    }
+
+    @Test fun aRefusalAfterALostAnswerEndsWithAMessage() = runTest {
+        source.view = row("done", 5)
+        source.after = row("running", 10)
+        val c = pressed()
+        assertNull(c.error)
+        source.view = row("done", 5)
+        later()
+        assertEquals(NodesCopy.LINK_LOST, c.error)
+        assertEquals(1, source.sent.size)
+    }
+
+    @Test fun aCheckedRemovalThatEndsSaysOnlyItsOutcome() = runTest {
+        source.after = row("running", 10)
+        val c = pressed()
+        source.view = row("done", 11)
+        later()
+        c.saysOnlyTheOutcome("Removed.")
+    }
+
+    @Test fun anAnsweredRemovalWithAFailedReadUsesItsJobAndReadsOn() = runTest {
+        val running = ProviderCliInstallJob("codex", "remove", "running", 10, null, null, null, emptyList())
+        source.answer = SecurityResult.Ok(ProviderCliRemoveAck(true, null, null, running), AT, null)
+        source.downAfter = true
+        source.after = row("done", 10)
+        val c = pressed()
+        assertNull(c.error)
+        assertEquals("running", c.job().phase)
+        source.down = false
+        later()
+        c.saysOnlyTheOutcome("Removed.")
+    }
+
+    @Test fun openingThePanelClearsAnOldError() = runTest {
+        val c = pressed()
+        assertEquals("Could not remove it.", c.error)
+        c.openRemoval("codex")
+        runCurrent()
+        assertNull(c.error)
+    }
+}
+
 class ProvidersRemoveWordsTest {
     @Test fun eachJobEndSaysItsOwnSentence() {
         assertEquals("Removed.", removeOutcomeText("Gemini CLI", job("done")))
@@ -248,6 +386,14 @@ class ProvidersRemovePanelTest {
         assertEquals(0, source.sent.size)
         press(ProviderCliTags.removeConfirm("codex"))
         assertEquals(1, source.sent.size)
+    }
+
+    @Test fun theRemoveKeySaysWhetherItsPanelIsOpen() {
+        show(Remover(codex(remove("npm"))))
+        val key = rule.onNodeWithTag(ProviderCliTags.removeHarness("codex"))
+        key.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        press(ProviderCliTags.removeHarness("codex"))
+        key.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
     }
 
     @Test fun filesListsNoCommand() {

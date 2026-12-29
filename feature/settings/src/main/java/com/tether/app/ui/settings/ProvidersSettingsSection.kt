@@ -1115,7 +1115,9 @@ private fun RemoveSection(entry: ProviderCliEntry, controller: ProviderCliContro
                 icon = if (removingNow) TetherIcons.Loader else TetherIcons.Trash2,
                 spin = removingNow,
                 contentDescription = tr("Remove {label}", "label" to label),
-                modifier = Modifier.testTag(ProviderCliTags.removeHarness(entry.id)),
+                modifier = Modifier
+                    .semantics { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
+                    .testTag(ProviderCliTags.removeHarness(entry.id)),
             )
             if (open) RemovePanel(entry, info, controller, label, onCopy)
         }
