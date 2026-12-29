@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.WebSocket
 import org.junit.After
@@ -50,6 +51,7 @@ class SlashRefusalDraftTest {
     private val storeJob = Job()
     private lateinit var store: DraftStore
     private lateinit var ws: WebSocket
+    private val models = mutableListOf<TetherViewModel>()
     private val origin get() = serverOrigin(h.server.url("/").toString())!!
 
     @Before fun setUp() {
@@ -67,6 +69,9 @@ class SlashRefusalDraftTest {
     }
 
     @After fun tearDown() {
+        // A view model left running outlives Dispatchers.resetMain() and fails whichever test comes next.
+        runBlocking { models.forEach { it.viewModelScope.coroutineContext[Job]!!.cancelAndJoin() } }
+        models.clear()
         h.close()
         runBlocking { storeJob.cancelAndJoin() }
         Dispatchers.resetMain()
@@ -86,12 +91,13 @@ class SlashRefusalDraftTest {
 
     private fun <T> onMain(block: suspend () -> T): T = runBlocking { withContext(main) { block() } }
 
-    private fun model() = onMain { TetherViewModel(h.client, store, monotonicClock = { 0 }) }
+    private fun model() = onMain { TetherViewModel(h.client, store, monotonicClock = { 0 }) }.also { models += it }
 
     private fun stored(sessionId: String = "s1") = runBlocking { store.read(origin, sessionId) }
 
     private fun eventually(expected: String, read: () -> String) = runBlocking {
-        withTimeout(10_000) { while (read() != expected) delay(20) }
+        // On a timeout the assertion below says what was read, and from which line.
+        withTimeoutOrNull(10_000) { while (read() != expected) delay(20) }
         delay(300) // and stays so
         assertEquals(expected, read())
     }
