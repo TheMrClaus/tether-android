@@ -22,10 +22,17 @@ import com.tether.app.client.SetupTarget
 import com.tether.app.client.SetupView
 import com.tether.app.client.SetupWho
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,6 +71,9 @@ private class LateSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     var failCall: String? = null
 
     fun release() = gate.complete(Unit)
+
+    /** The held call's own gate, to let it go after another is held. */
+    fun listGate() = gate
 
     private suspend fun <T> reply(call: String, body: () -> T): SetupAnswer<T> {
         calls += call
@@ -368,7 +378,13 @@ class SharedSetupLateTest {
         c.delete()
         c.choose("a", "keep", "x")
         assertTrue("delete" !in api.calls && "choose" !in api.calls)
+        api.texts = api.texts + ("r1" to "theirs, unseen")
         api.rules = api.rules + ("r1" to api.rules.getValue("r1").copy(rev = 7))
+        // The first press reads the version he has not seen and asks again.
+        c.saveMine()
+        assertEquals("theirs, unseen", api.texts.getValue("r1"))
+        assertEquals("theirs, unseen", c.draft().theirs?.text)
+        assertEquals("mine", c.draft().text)
         c.saveMine()
         assertEquals("mine", api.texts.getValue("r1"))
     }
@@ -392,5 +408,74 @@ class SharedSetupLateTest {
         api.release()
         assertEquals("different words", c.draft().text)
         assertEquals("r9", c.draft().id)
+    }
+
+    @Test
+    fun `Cancel during Save and close leaves no question behind`() = run { c, api ->
+        for (other in listOf(false, true)) {
+            c.openRule("r1")
+            c.type("mine $other")
+            api.hold("save")
+            if (other) c.openOther("r2") else c.back()
+            c.saveAndLeave()
+            c.back()
+            assertTrue(c.asking)
+            api.release()
+            assertTrue("other=$other", !c.asking)
+        }
+    }
+
+    @Test
+    fun `the list read after a save never releases the next write`() = run { c, api ->
+        c.openRule("r1")
+        c.type("first")
+        api.hold("view")
+        c.save()
+        val listRead = api.listGate()
+        api.hold("delete")
+        c.delete()
+        listRead.complete(Unit)
+        assertTrue(c.draft().saving && c.draft().deleting)
+        api.release()
+    }
+
+    @Test
+    fun `instructions that cannot be opened from an account show why and forget the way back`() = run { c, api ->
+        c.openRule("r1")
+        api.failCall = "instructions"
+        api.failNext = SetupAnswer.Failed(500, "read_failed")
+        c.fromAccount(LATE_FROM) { c.openInstructions() }
+        assertEquals(SetupPage.Library, c.page)
+        assertNull(c.from)
+        assertTrue(c.notice != null)
+    }
+
+    @Test
+    fun `a draft outlives the sign-in and only another server drops it`() {
+        val main = StandardTestDispatcher()
+        Dispatchers.setMain(main)
+        try {
+            val identities = MutableStateFlow(GitHubIdentity("https://tether.example.test", 1))
+            val vm = SharedSetupViewModel(LateSetup(), identities.value, identities)
+            fun sign(origin: String?, credential: Long) {
+                identities.value = GitHubIdentity(origin, credential)
+                main.scheduler.runCurrent()
+            }
+            val first = vm.controller!!
+            first.refresh()
+            main.scheduler.runCurrent()
+            first.openNew()
+            first.type("half written")
+            sign(null, 2)
+            sign("https://tether.example.test", 3)
+            assertSame(first, vm.controller)
+            assertEquals("half written", first.draft().text)
+            sign(null, 4)
+            sign("https://other.example.test", 5)
+            assertNotSame(first, vm.controller)
+            assertEquals(SetupPage.Library, vm.controller!!.page)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 }

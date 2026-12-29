@@ -349,6 +349,16 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         scope.launch { reload() }
     }
 
+    /** A new sign-in to the same server: the draft stays; nothing asked before it moves him. */
+    fun signedInAgain() {
+        nav++
+        route = null
+        asking = false
+        notice = null
+        draft?.let { amend(it.serial) { now -> now.copy(refused = null) } }
+        refresh()
+    }
+
     /** Read the list. One older than what is shown is dropped; a failed one never takes an open draft away. */
     private suspend fun reload(): SetupView? {
         val mine = ++listSeq
@@ -422,6 +432,8 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             if (at != nav) return@launch
             if (answer !is SetupAnswer.Ok || latest == null) {
                 if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+                from = null
+                page = SetupPage.Library
                 return@launch
             }
             page = SetupPage.Editor(null, instructionsDraft(answer.body, latest))
@@ -624,7 +636,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             )
             kept.copy(status = if (kept.dirty) null else savedStatus(rule, view ?: return@amend now))
         }
-        reload()
+        scope.launch { reload() }
         return true
     }
 
@@ -675,19 +687,21 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             return
         }
         amend(sent.serial) { it.copy(saving = false, deleting = false, refused = why) }
-        if (answer.code == "unknown_account" || answer.code == "account_skipped") reload()
+        if (answer.code == "unknown_account" || answer.code == "account_skipped") refresh()
         // A locked line comes back ticked.
         if (answer.code == "line_inline" && sent.kind == SetupKind.Instructions) {
-            val read = api.instructions(origin)
-            reload()
-            if (read is SetupAnswer.Ok) {
-                val server = read.body.instructions.who
-                amend(sent.serial) { it.copy(who = if (it.who == sent.who) server else mergeWho(sent.who, it.who, server, accounts)) }
+            scope.launch {
+                val read = api.instructions(origin)
+                reload()
+                if (read is SetupAnswer.Ok) {
+                    val server = read.body.instructions.who
+                    amend(sent.serial) { it.copy(who = if (it.who == sent.who) server else mergeWho(sent.who, it.who, server, accounts)) }
+                }
             }
         }
     }
 
-    /** Stale: keep his draft and save it over the newer one. */
+    /** Stale: keep his draft and save it over the newer one. One he has not seen is read and asked about again. */
     fun saveMine() {
         val now = draft?.takeUnless { it.saving } ?: return
         val theirs = now.theirs ?: return
@@ -696,10 +710,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             save()
             return
         }
-        reread(now) {
-            amend(now.serial) { it.copy(theirs = null) }
-            save()
-        }
+        reread(now)
     }
 
     /** Stale: take the newer value where both changed. What only he changed stays. */
@@ -723,7 +734,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     }
 
     /** Read the version that could not be read before, then go on with [then]. */
-    private fun reread(sent: SetupDraft, then: () -> Unit) {
+    private fun reread(sent: SetupDraft, then: () -> Unit = {}) {
         val at = nav
         start(sent.serial)
         scope.launch {
@@ -868,6 +879,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     private fun toLibrary() {
         val left = draft
         val back = from
+        asking = false
         nav++
         page = SetupPage.Library
         if (back != null) {
@@ -906,14 +918,17 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         val at = nav
         scope.launch {
             // Anything typed or pressed during that save: stay with it.
-            if (writing(sent.serial) { send(sent) } && at == nav && draft?.serial == sent.serial && draft?.dirty != true) then()
+            if (writing(sent.serial) { send(sent) } && at == nav && draft?.serial == sent.serial && draft?.dirty != true) {
+                asking = false
+                then()
+            }
         }
     }
 }
 
 /**
- * The controller in the activity's store, bound to the signed-in server and credential like the GitHub
- * connection's: rotation keeps the draft, another sign-in drops it.
+ * The controller in the activity's store, one per server: rotation, an expired session, a sign-out and the
+ * next sign-in to the same server keep the draft (a Tether server has one owner); another server drops it.
  */
 class SharedSetupViewModel(
     private val api: ClaudeSetupApi,
@@ -933,8 +948,15 @@ class SharedSetupViewModel(
     private fun bind(identity: GitHubIdentity) {
         if (identity == bound) return
         bound = identity
-        controller?.close()
-        controller = make(identity)
+        // Signed out: kept, unseen, for the next sign-in to the same server.
+        val origin = identity.origin ?: return
+        val now = controller
+        if (now?.origin == origin) {
+            now.signedInAgain()
+        } else {
+            now?.close()
+            controller = make(identity)
+        }
     }
 
     override fun onCleared() {
