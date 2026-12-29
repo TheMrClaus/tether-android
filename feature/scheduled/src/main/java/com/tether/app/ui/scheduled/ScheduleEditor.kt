@@ -267,6 +267,7 @@ fun ScheduleEditorDialog(
     onSubmit: () -> Unit,
     setup: ScheduleSetupCheck? = null,
     setupActions: ScheduleSetupActions = ScheduleSetupActions(),
+    autoByDefault: Boolean = false,
 ) {
     Dialog(
         onDismissRequest = onClose,
@@ -290,6 +291,7 @@ fun ScheduleEditorDialog(
             onSubmit = onSubmit,
             setup = setup,
             setupActions = setupActions,
+            autoByDefault = autoByDefault,
             autoFocus = true,
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
             surfaceModifier = Modifier.graphicsLayer {
@@ -324,6 +326,7 @@ fun ScheduleEditorFrame(
     autoFocus: Boolean = false,
     setup: ScheduleSetupCheck? = null,
     setupActions: ScheduleSetupActions = ScheduleSetupActions(),
+    autoByDefault: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -381,7 +384,7 @@ fun ScheduleEditorFrame(
                     .padding(horizontal = if (layout.phone) 20.dp else 28.dp, vertical = if (layout.phone) 24.dp else 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                EditorFields(editor, entries, workspaces, layout, zone, clock, onChange, autoFocus, setup, setupActions)
+                EditorFields(editor, entries, workspaces, layout, zone, clock, onChange, autoFocus, setup, setupActions, autoByDefault = autoByDefault)
             }
             // footer
             Row(
@@ -418,6 +421,7 @@ private fun EditorFields(
     autoFocus: Boolean,
     setup: ScheduleSetupCheck? = null,
     setupActions: ScheduleSetupActions = ScheduleSetupActions(),
+    autoByDefault: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -497,10 +501,12 @@ private fun EditorFields(
             }
         }
         if (ScheduledRules.hasModeField(form.provider)) add {
-            Field(tr("Mode")) {
+            val noMode = ScheduledRules.noModeLabel(form.provider, autoByDefault)
+            val line = if (form.permissionMode == null) ScheduledRules.noModeLine(form.provider, form.sandboxPolicy, autoByDefault) else null
+            Field(tr("Mode"), line) {
                 FieldSelect(
                     options = listOf(
-                        TetherSelectOption("", tr("Server default")),
+                        TetherSelectOption("", noMode),
                         TetherSelectOption("default", tr("Manual approvals")),
                         TetherSelectOption("acceptEdits", tr("Accept edits")),
                         TetherSelectOption("plan", tr("Plan only")),
@@ -508,25 +514,28 @@ private fun EditorFields(
                     ),
                     selectedValue = form.permissionMode.orEmpty(),
                     onSelect = { set(form.copy(permissionMode = it.value.ifEmpty { null })) },
-                    tag = ScheduleEditorTags.Mode, label = tr("Mode"), layout = layout, fallbackLabel = tr("Server default"),
+                    tag = ScheduleEditorTags.Mode, label = tr("Mode"), layout = layout, fallbackLabel = noMode,
                 )
             }
         }
         add {
             // ta-m73: "Server default" is the server's one rule — the server-wide tier, else
             // workspace-write for Claude (never a silent no-sandbox); Codex keeps its own default.
-            val hint = if (form.sandboxPolicy != null) null else if (form.provider == "claude") tr("Server tier, else workspace write") else tr("Server tier, else the provider's own")
+            // W131: a Codex schedule with no mode runs in Auto, so its untouched sandbox reads so too.
+            val autoCodex = autoByDefault && form.provider == "codex" && form.permissionMode == null
+            val noSandbox = if (autoCodex) tr("Default (Auto)") else tr("Server default")
+            val hint = if (form.sandboxPolicy != null || autoCodex) null else if (form.provider == "claude") tr("Server tier, else workspace write") else tr("Server tier, else the provider's own")
             Field(tr("Sandbox"), hint) {
                 FieldSelect(
                     options = listOf(
-                        TetherSelectOption("", tr("Server default")),
+                        TetherSelectOption("", noSandbox),
                         TetherSelectOption("read-only", tr("Read-only")),
                         TetherSelectOption("workspace-write", tr("Workspace write")),
                         TetherSelectOption("off", tr("Full access")),
                     ),
                     selectedValue = form.sandboxPolicy.orEmpty(),
                     onSelect = { set(form.copy(sandboxPolicy = it.value.ifEmpty { null })) },
-                    tag = ScheduleEditorTags.Sandbox, label = tr("Sandbox"), layout = layout, fallbackLabel = tr("Server default"),
+                    tag = ScheduleEditorTags.Sandbox, label = tr("Sandbox"), layout = layout, fallbackLabel = noSandbox,
                 )
             }
         }

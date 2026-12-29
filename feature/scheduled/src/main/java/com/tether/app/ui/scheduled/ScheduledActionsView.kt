@@ -219,6 +219,8 @@ fun ScheduledActionsView(
     createError: CreateErrorReply? = null,
     /** ta-m7ef: a fresh correlation token per setup check. */
     newRequestId: () -> String = { java.util.UUID.randomUUID().toString() },
+    /** W131: the server runs a mode-less schedule in Auto ([ScheduledRules.autoByDefault]), so the form says so. */
+    autoByDefault: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val layout = ScheduledLayout(viewportWidth)
@@ -377,6 +379,7 @@ fun ScheduledActionsView(
                 editor, entries, workspaces, viewportWidth, zone, clock,
                 onChange = { ui.editor = it }, onClose = close, onSubmit = submit,
                 setup = ui.setup,
+                autoByDefault = autoByDefault,
                 setupActions = ScheduleSetupActions(
                     onBack = { ui.setup = null },
                     onSaveWithoutSetup = { ui.setup?.let { save(it.editingId, ScheduleSetup.withConsent(it.input, null)) } },
@@ -669,17 +672,19 @@ private fun ScheduleRow(
                     Text(SafeText.line(schedule.timeZone), color = t.faint, style = meta)
                     // scheduled-actions-view.tsx:515-524 `.schedule-posture-tag` (warning tone, word + icon); read as the web's
                     // text ("...: runs tools without asking"), its hover title as the state.
-                    if (schedule.provider == "pi") {
+                    val pi = schedule.provider == "pi"
+                    if (pi || (schedule.permissionMode == null && schedule.runsInAuto)) {
+                        val word = if (pi) ScheduledRules.PI_POSTURE_WORD else ScheduledRules.AUTO_POSTURE_WORD
                         Row(
                             Modifier.clearAndSetSemantics {
-                                contentDescription = tr("{PI_POSTURE_WORD}: runs tools without asking", "PI_POSTURE_WORD" to ScheduledRules.PI_POSTURE_WORD)
-                                stateDescription = ScheduledRules.PI_POSTURE_TITLE
+                                contentDescription = tr("{PI_POSTURE_WORD}: runs tools without asking", "PI_POSTURE_WORD" to word)
+                                stateDescription = if (pi) ScheduledRules.PI_POSTURE_TITLE else ScheduledRules.AUTO_POSTURE_TITLE
                             },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.8.dp),
                         ) {
                             Icon(TetherIcons.Zap, contentDescription = null, tint = t.warning, modifier = Modifier.size(13.dp))
-                            Text(ScheduledRules.PI_POSTURE_WORD, color = t.warning, style = meta)
+                            Text(word, color = t.warning, style = meta)
                         }
                     }
                     // Issue #193: a DeepSeek-API run that will fire in a peak window.
