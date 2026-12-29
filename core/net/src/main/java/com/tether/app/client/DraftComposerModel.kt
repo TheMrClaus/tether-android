@@ -1185,9 +1185,6 @@ class DraftComposerModel(
         return DraftSubmitResult.Checking
     }
 
-    /** A newer line has to be seen: an error left from before would cover it. */
-    fun clearError() = _state.update { it.copy(error = "") }
-
     /** An edit, another server, or closing the sheet: the check's answer no longer creates anything. */
     fun cancelCommandCheck() {
         val running = commandCheck ?: return
