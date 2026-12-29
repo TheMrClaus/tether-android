@@ -197,7 +197,7 @@ class DraftSlashTest {
     @Test
     fun aFailedCheckSendsAsTyped() = runTest {
         val client = Client()
-        client.slash.answer = { _, _ -> CompletableDeferred(null) }
+        client.slash.answer = { _, _ -> CompletableDeferred<NewChatAnswer?>().also { it.complete(null) } }
         model(client, text = "/panel").go()
         runCurrent()
         assertEquals(1, client.creates.size)
