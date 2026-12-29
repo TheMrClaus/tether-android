@@ -28,9 +28,10 @@ class ClaudeSetupTest {
 
     private val origin get() = "http://${server.hostName}:${server.port}"
 
-    private fun fixture(name: String): String = javaClass.getResourceAsStream("/claude-setup/$name.json")!!.readBytes().decodeToString()
+    private fun fixture(name: String): String =
+        FixedRouteHttp.parseObject(javaClass.getResourceAsStream("/claude-setup/$name.json")!!.readBytes().decodeToString())!!["body"].toString()
 
-    /** A fixture is either the answer itself or `{status?, body}` / a map of examples: the first object with [key]. */
+    /** Queue one JSON answer. */
     private fun answer(code: Int, body: String) =
         server.enqueue(MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body))
 
