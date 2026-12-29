@@ -409,10 +409,10 @@ private fun PtTable.ptBrChat1() {
     text("Not connected — reconnecting. Try the takeover again in a moment.", "Sem conexão — reconectando. Tente assumir de novo daqui a pouco.")
     text("Not connected — the setting was not changed.", "Sem conexão — a configuração não foi alterada.")
     text("Not delivered", "Não entregue")
+    text("Not delivered ({summary})", "Não entregue ({summary})")
 }
 
 private fun PtTable.ptBrChat2() {
-    text("Not delivered ({summary})", "Não entregue ({summary})")
     text("Not delivered ({summary}). {gone}", "Não entregue ({summary}). {gone}")
     text("Not included on your current plan.", "Não está incluído no seu plano atual.")
     text("Not offered by this model", "Este modelo não oferece")
@@ -812,10 +812,10 @@ private fun PtTable.ptBrChat2() {
     text("You stopped the handover. Nothing was sent.", "Você parou a transferência. Nada foi enviado.")
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
+    text("Zoom in", "Aumentar zoom")
 }
 
 private fun PtTable.ptBrChat3() {
-    text("Zoom in", "Aumentar zoom")
     text("Zoom out", "Diminuir zoom")
     text("a billing problem was reported", "um problema de cobrança foi informado")
     text("agent", "agente")
