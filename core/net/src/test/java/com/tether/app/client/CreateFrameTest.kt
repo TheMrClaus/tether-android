@@ -378,7 +378,7 @@ class CreateFrameTest {
     @Test
     fun theDraftStartsOnTheWebsDefaults() {
         assertEquals("bypassPermissions", DraftForm.defaultModeFor(JsStr("claude")))
-        assertEquals("default", DraftForm.defaultModeFor(JsStr("codex")))
+        assertEquals("full-access", DraftForm.defaultModeFor(JsStr("codex")))
         assertEquals("", DraftForm.defaultModeFor(JsStr("pi")))
         val claude = CreateFrame.build(form("mode" to DraftForm.defaultModeFor(JsStr("claude"))), entry("claude"), DraftForm.INITIAL_USER_MODIFIED, "r")
         assertEquals("bypassPermissions", claude.permissionMode)
