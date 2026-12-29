@@ -908,6 +908,9 @@ interface TetherClient {
      */
     val claudeAccountActions: ClaudeAccountActions get() = ClaudeAccountActions.Unavailable
 
+    /** tth-7k0g: shared setup for Claude accounts, owner-grade reads and writes (see [HttpClaudeSetup]). */
+    val claudeSetup: ClaudeSetupApi get() = ClaudeSetupApi.Unavailable
+
     /** The Claude accounts' one-year tokens: owner-grade routes, on the server each call names. */
     val claudeYearTokens: ClaudeYearTokenActions get() = ClaudeYearTokenActions.Unavailable
 
