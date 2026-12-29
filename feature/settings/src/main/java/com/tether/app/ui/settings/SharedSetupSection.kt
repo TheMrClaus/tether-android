@@ -220,6 +220,7 @@ internal fun refusalText(why: SetupRefusal): String = when (why) {
 
 private fun noticeText(status: SetupStatus, accounts: Map<String, SetupAccount>): String = when (status) {
     is SetupStatus.OfferDone -> SetupText.offerDone(SafeText.line(status.name))
+    SetupStatus.Managed -> SetupText.accManaged
     is SetupStatus.Refused -> refusalText(status.why)
     is SetupStatus.Saved -> if (status.done < status.total) SetupText.savePart(status.done, status.total) else SetupText.saveDone(status.done)
     is SetupStatus.UsedShared -> SetupText.ownUseDone(accounts[status.accountId]?.let(::setupAccountName) ?: status.accountId, SafeText.line(status.name))

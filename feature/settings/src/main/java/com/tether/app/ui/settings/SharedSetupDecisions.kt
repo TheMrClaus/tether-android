@@ -211,11 +211,13 @@ internal sealed interface SetupTickNote {
     data object Missing : SetupTickNote
     data object Kept : SetupTickNote
     data object Hidden : SetupTickNote
+    data object Always : SetupTickNote
+    data object Inline : SetupTickNote
 }
 
 internal data class SetupTick(val checked: Boolean, val locked: Boolean, val notes: List<SetupTickNote>)
 
-internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?): SetupTick {
+internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?, line: String? = null, failed: String? = null): SetupTick {
     val skipped = account.skipped
     val target = rule?.targets?.firstOrNull { it.accountId == account.id }
     val notes = listOfNotNull(

@@ -4,6 +4,10 @@ import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAccount
 import com.tether.app.client.SetupAdoptFile
 import com.tether.app.client.SetupAnswer
+import com.tether.app.client.SetupFailedAccount
+import com.tether.app.client.SetupFile
+import com.tether.app.client.SetupInstructionsReply
+import com.tether.app.client.SetupInstructionsSaved
 import com.tether.app.client.SetupInstructions
 import com.tether.app.client.SetupRule
 import com.tether.app.client.SetupRuleChosen
@@ -24,6 +28,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private val HAND = SetupHandGroup("mine.md", "h1", listOf("a", "b"), "first", null)
+
 private class FakeSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     val accounts = listOf(SetupAccount("a", "Work"), SetupAccount("b", "Home"), SetupAccount("s", "Linked", skipped = "linked"))
     var rule = SetupRule("r1", "short-answers", "short-answers.md", who = SetupWho.everyone(), rev = 3)
@@ -34,10 +40,25 @@ private class FakeSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     val calls = mutableListOf<String>()
 
     override suspend fun view(origin: String): SetupAnswer<SetupView> = listFailure ?: SetupAnswer.Ok(
-        SetupView(1, 64, accounts, listOf(rule), instructions = SetupInstructions(who = SetupWho.everyone())),
+        SetupView(1, 64, accounts, listOf(rule), instructions = ins),
     )
 
     override suspend fun rule(origin: String, id: String) = SetupAnswer.Ok(SetupRuleReply(rule, text))
+
+    var ins = SetupInstructions(exists = true, sha256 = "s1", who = SetupWho.everyone(), path = "/h/CLAUDE.md")
+    var insText = "Be brief."
+    var insFailed = emptyList<SetupFailedAccount>()
+
+    override suspend fun instructions(origin: String) = SetupAnswer.Ok(SetupInstructionsReply(ins, insText))
+
+    override suspend fun saveInstructions(origin: String, base: String?, text: String?, who: SetupWho?) =
+        answer("ins $base $text ${who?.except}") {
+            ins = ins.copy(sha256 = "s2", who = who ?: ins.who)
+            text?.let { insText = it }
+            SetupInstructionsSaved(ins, insFailed)
+        }
+
+    override suspend fun file(origin: String, accountId: String, file: String) = SetupAnswer.Ok(SetupFile("hand $accountId $file"))
 
     private suspend fun <T> answer(call: String, body: () -> T): SetupAnswer<T> {
         calls += call
@@ -67,7 +88,11 @@ private class FakeSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
             SetupRuleChosen(rule, saved = rule.copy(id = "r9", name = "short-answers-own"))
         }
 
-    override suspend fun adopt(origin: String, files: List<SetupAdoptFile>, who: SetupWho) = answer("adopt ${files.size} ${who.all}") { SetupRuleSaved(rule) }
+    override suspend fun adopt(origin: String, files: List<SetupAdoptFile>, who: SetupWho) =
+        answer("adopt ${files.size} ${who.all}") {
+            rule = rule.copy(who = who)
+            SetupRuleSaved(rule)
+        }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -148,7 +173,7 @@ class SharedSetupControllerTest {
     }
 
     @Test fun backFromAPageWithNoDraftReturnsToTheList() = run { c ->
-        c.openInstructions()
+        c.openHand(HAND)
         assertTrue(c.back())
         assertEquals(SetupPage.Library, c.page)
         assertFalse(c.back())
@@ -198,6 +223,100 @@ class SharedSetupControllerTest {
         c.accept(com.tether.app.client.SetupOffer("x.md", "s1", listOf("a", "b")))
         assertEquals("adopt 2 true", api.calls.last())
         assertEquals(SetupStatus.OfferDone("short-answers"), c.notice)
+    }
+
+    @Test fun sharedInstructionsSaveOnWhatWasReadAndNameTheAccountsMissed() = run { c ->
+        api.insFailed = listOf(SetupFailedAccount("b", "unreadable"))
+        c.openInstructions()
+        assertEquals("Be brief.", c.draft().text)
+        assertFalse(c.canSave())
+        c.edit { it.copy(who = SetupWho.everyone(listOf("b")), listOpen = true) }
+        c.save()
+        assertEquals("ins s1 null [b]", api.calls.last())
+        assertEquals("s2", c.draft().base.sha256)
+        assertEquals(api.insFailed, c.draft().failed)
+        assertFalse(c.draft().dirty)
+        assertTrue(c.canSave())
+        c.type("Be briefer.")
+        c.save()
+        assertEquals("ins s2 Be briefer. [b]", api.calls.last())
+    }
+
+    @Test fun instructionsWithNoFileCanBeSavedAndKeepWhatIsTypedMeanwhile() = run { c ->
+        api.ins = api.ins.copy(exists = false, sha256 = null)
+        api.insText = ""
+        c.openInstructions()
+        assertTrue(c.canSave())
+        api.gate = CompletableDeferred()
+        c.type("one")
+        c.save()
+        c.type("one two")
+        api.gate!!.complete(Unit)
+        assertEquals("ins null one []", api.calls.last())
+        assertEquals("one two", c.draft().text)
+        assertTrue(c.draft().dirty)
+        assertNull(c.draft().status)
+    }
+
+    @Test fun staleInstructionsSaveMineOnTheNewerFile() = run { c ->
+        c.openInstructions()
+        c.type("mine")
+        api.failure = SetupAnswer.Failed(409, "stale", sha256 = "s9", text = "theirs")
+        c.save()
+        assertEquals("mine", c.draft().text)
+        assertFalse(c.canSave())
+        api.failure = null
+        c.saveMine()
+        assertEquals("ins s9 mine []", api.calls.last())
+    }
+
+    @Test fun aLockedLineComesBackTicked() = run { c ->
+        c.openInstructions()
+        c.edit { it.copy(who = SetupWho.everyone(listOf("b"))) }
+        api.failure = SetupAnswer.Failed(409, "line_inline")
+        c.save()
+        assertEquals(SetupWho.everyone(), c.draft().who)
+        assertEquals(SetupRefusal.Bar(SetupKey.LineInline), c.draft().refused)
+    }
+
+    @Test fun aHandMadeFileIsReadAndTakenOnlyWhenHeSays() = run { c ->
+        c.openHand(HAND)
+        assertEquals("hand a mine.md", (c.page as SetupPage.Hand).text)
+        c.askShare(true)
+        assertTrue((c.page as SetupPage.Hand).asking)
+        assertTrue(api.calls.isEmpty())
+        c.takeHand(SetupTake.All)
+        assertEquals("adopt 2 true", api.calls.last())
+        assertEquals(SetupStatus.Saved(2, 2), c.draft().status)
+    }
+
+    @Test fun choosingWhoGetsAHandMadeFileOpensTheTicks() = run { c ->
+        c.openHand(HAND)
+        c.takeHand(SetupTake.Choose)
+        assertEquals("adopt 2 false", api.calls.last())
+        assertTrue(c.draft().listOpen)
+        assertNull(c.draft().status)
+    }
+
+    @Test fun editHereTakesOneCopyAndARefusalGoesBackToTheList() = run { c ->
+        c.openHand(HAND)
+        c.takeHand(SetupTake.Here)
+        assertEquals("adopt 1 false", api.calls.last())
+        assertEquals(SetupStatus.Managed, c.draft().status)
+        c.back()
+        c.openHand(HAND)
+        api.failure = SetupAnswer.Failed(409, "file_changed")
+        c.takeHand(SetupTake.Here)
+        assertEquals(SetupPage.Library, c.page)
+        assertEquals(SetupStatus.Refused(SetupRefusal.Bar(SetupKey.FileChanged)), c.notice)
+    }
+
+    @Test fun aLineThatCannotChangeLocksTheTick() {
+        val work = api.accounts[0]
+        assertEquals(SetupTick(true, true, listOf(SetupTickNote.Always)), tickRow(SetupWho.only(emptyList()), work, null, line = "always"))
+        assertEquals(SetupTick(true, true, listOf(SetupTickNote.Inline)), tickRow(SetupWho.only(emptyList()), work, null, line = "inline"))
+        assertEquals(SetupTick(true, true, listOf(SetupTickNote.Failed("unreadable"))), tickRow(SetupWho.everyone(), work, null, line = "unreadable"))
+        assertEquals(SetupTick(true, false, listOf(SetupTickNote.Failed("link"))), tickRow(SetupWho.everyone(), work, null, line = "yes", failed = "link"))
     }
 
     @Test fun ticksAndLabelsAreTheWebs() {

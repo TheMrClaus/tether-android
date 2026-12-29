@@ -344,6 +344,8 @@ private fun noteText(note: SetupTickNote, account: SetupAccount): String = when 
     SetupTickNote.Missing -> SetupText.stateMissing
     SetupTickNote.Kept -> SetupText.ownKept
     SetupTickNote.Hidden -> SetupText.ruleHidden(account.shownName())
+    SetupTickNote.Always -> SetupText.insAlways
+    SetupTickNote.Inline -> SetupText.insInline
 }
 
 @Composable

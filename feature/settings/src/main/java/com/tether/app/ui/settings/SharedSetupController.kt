@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAdoptFile
 import com.tether.app.client.SetupAnswer
+import com.tether.app.client.SetupFailedAccount
 import com.tether.app.client.SetupOffer
 import com.tether.app.client.SetupRule
 import com.tether.app.client.SetupView
@@ -30,6 +31,7 @@ internal sealed interface SetupStatus {
     data class Saved(val done: Int, val total: Int) : SetupStatus
     data class UsedShared(val accountId: String, val name: String) : SetupStatus
     data class OfferDone(val name: String) : SetupStatus
+    data object Managed : SetupStatus
     data class Refused(val why: SetupRefusal) : SetupStatus
 }
 
@@ -56,6 +58,8 @@ internal data class SetupDraft(
     val theirs: SetupTheirs? = null,
     /** The text of an account's own or changed file, while it is shown. */
     val shown: Map<String, String> = emptyMap(),
+    /** Accounts the last save of the shared instructions did not reach. */
+    val failed: List<SetupFailedAccount> = emptyList(),
 ) {
     val paths: List<String>? get() = if (typesOn) typesPaths(types) else null
     private val typesChanged: Boolean get() = typesOn != (base.paths != null) || (typesOn && types != typesField(base.paths))
@@ -71,11 +75,15 @@ internal data class SetupDraft(
     val sendsPaths: Boolean get() = typesChanged
 }
 
+/** What to do with a hand-made file: give it to all, choose who, or edit it for this account. */
+internal enum class SetupTake { All, Choose, Here }
+
 internal sealed interface SetupPage {
     data object Library : SetupPage
     data class Editor(val rule: SetupRule?, val draft: SetupDraft) : SetupPage
     data object Instructions : SetupPage
-    data class Hand(val group: SetupHandGroup) : SetupPage
+    /** A hand-made file: read only. [text] is null until it is read; [asking] is the Share question. */
+    data class Hand(val group: SetupHandGroup, val text: String? = null, val asking: Boolean = false) : SetupPage
 }
 
 /**
@@ -174,6 +182,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         notice = null
         page = SetupPage.Hand(group)
     }
+
+    fun askShare(on: Boolean) = Unit
+
+    fun takeHand(mode: SetupTake) = Unit
 
     /** A row of the list, or Use the shared one on a stale draft. */
     fun openRule(id: String) {
