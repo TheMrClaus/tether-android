@@ -1,0 +1,9 @@
+{
+  "status": 409,
+  "body": {
+    "code": "stale",
+    "error": "This changed since you opened it.",
+    "rev": 4,
+    "text": "The newer text.\n"
+  }
+}

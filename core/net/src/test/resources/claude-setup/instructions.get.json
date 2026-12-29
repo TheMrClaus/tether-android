@@ -1,0 +1,40 @@
+{
+  "request": "GET /api/claude-setup/instructions",
+  "status": 200,
+  "body": {
+    "instructions": {
+      "path": "/home/user/.claude/CLAUDE.md",
+      "exists": true,
+      "lines": 13,
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "accounts": [
+        {
+          "accountId": "claude-default",
+          "line": "always"
+        },
+        {
+          "accountId": "claude-work",
+          "line": "yes"
+        },
+        {
+          "accountId": "claude-old",
+          "line": "inline"
+        },
+        {
+          "accountId": "claude-two",
+          "line": "no"
+        },
+        {
+          "accountId": "claude-ro",
+          "line": "unreadable"
+        }
+      ],
+      "editable": true
+    },
+    "text": "# Personal defaults\n"
+  }
+}

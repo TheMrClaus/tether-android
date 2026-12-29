@@ -1,0 +1,6 @@
+{
+  "status": 403,
+  "body": {
+    "error": "This needs an owner sign-in (password, passkey, the SSO gateway or the paired Tether app)."
+  }
+}

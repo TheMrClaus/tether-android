@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "name_invalid",
+    "error": "A name has letters, digits, spaces, dots, dashes or underscores, 80 at most."
+  }
+}
