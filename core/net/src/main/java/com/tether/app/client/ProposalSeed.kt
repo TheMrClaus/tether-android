@@ -80,6 +80,15 @@ object ProposalSeed {
         if (entry.provider == "antigravity") {
             val perm = suggestions.s("permissionMode")
             mode = if (perm == "default" || perm == "acceptEdits" || perm == "plan" || perm == "bypassPermissions") perm else opMode
+        } else if (entry.acpModes) {
+            // W131: the agent's suggestion wins (Auto = the policy "never" or the Auto value), else the operator's pick, else Auto.
+            val perm = suggestions.s("permissionMode")
+            mode = when {
+                suggestions.s("approvalPolicy") == "never" || perm == AcpModes.AUTO -> AcpModes.AUTO
+                perm == AcpModes.MANUAL -> AcpModes.MANUAL
+                opMode == AcpModes.MANUAL -> AcpModes.MANUAL
+                else -> AcpModes.AUTO
+            }
         }
         val worktree = suggestions["worktree"] as? JsObj
         val useWorktree = (suggestions["useWorktree"] as? JsBool)?.value ?: (worktree != null)

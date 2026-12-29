@@ -68,6 +68,8 @@ object Proposals {
             entry.provider, entry.toDraftEntry()["models"], model, (form["reasoningEffort"] as? com.tether.app.protocol.tree.JsStr)?.value ?: "",
         )
         kept["reasoningEffort"] = kotlinx.serialization.json.JsonPrimitive(effort)
+        // W131: a custom ACP agent's Manual says so outright, or it could fall to the proposer's Auto.
+        if (entry.acpModes && "approvalPolicy" !in kept) kept["approvalPolicy"] = kotlinx.serialization.json.JsonNull
         // Codex "Current (custom)": the agent's own triple goes out as it is (no preset reproduces it).
         if (entry.provider == "codex" && codexCurrent != null && (form["mode"] as? com.tether.app.protocol.tree.JsStr)?.value == HandoverDraftForm.CODEX_CURRENT_MODE) {
             codexCurrent.sandboxPolicy?.takeIf { it.isNotEmpty() }?.let { kept["sandboxPolicy"] = kotlinx.serialization.json.JsonPrimitive(it) }

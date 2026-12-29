@@ -140,7 +140,7 @@ object SessionControlsGuard {
         tree: JsObj? = null,
         serverProtocol: Int? = null,
     ): ControlResult? {
-        val offered = ComposerControlsModel.derive(session, controls, codex?.let { ProviderControlsState(it, false, null) }, emptyList())
+        val offered = ComposerControlsModel.derive(session, controls, codex?.let { ProviderControlsState(it, false, null) }, emptyList(), serverProtocol = serverProtocol)
         val provider = session.provider
         if (control is SessionControl.ProviderAction) {
             val current = when (control) {
@@ -152,7 +152,7 @@ object SessionControlsGuard {
         }
         return when (control) {
             is SessionControl.Mode -> {
-                if (provider !in MODE_PROVIDERS) return ControlResult.NotOffered
+                if (provider !in MODE_PROVIDERS && !(provider == AcpModes.PROVIDER && AcpModes.supported(serverProtocol))) return ControlResult.NotOffered
                 val options = ComposerControlsModel.modeOptions(session, controls, opencode)
                 val option = options.firstOrNull { it.value == control.value }
                 val auto = control.value == ModeVocabulary.AUTO && offered.auto != null

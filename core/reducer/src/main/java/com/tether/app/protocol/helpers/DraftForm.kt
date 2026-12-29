@@ -30,7 +30,7 @@ object DraftForm {
     fun defaultModeFor(provider: JsValue?): String = when {
         provider.isStr("claude") -> CLAUDE_DEFAULT_PERMISSION_MODE
         provider.isStr("codex") -> "full-access"
-        provider.isStr("antigravity") || provider.isStr("opencode") -> CLAUDE_DEFAULT_PERMISSION_MODE
+        provider.isStr("antigravity") || provider.isStr("opencode") || provider.isStr("acp") -> CLAUDE_DEFAULT_PERMISSION_MODE
         else -> ""
     }
 
