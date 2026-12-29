@@ -24,6 +24,8 @@ object ProposalSeed {
         /** A suggested model the catalog does not list: kept as typed, shown, never a pin. */
         val extraModel: String?,
         val key: String,
+        /** False = seeded from the base rows, before the server's catalog: the card seeds again when it is live. */
+        val fromLive: Boolean = true,
     )
 
     private fun JsObj.s(key: String): String? = (this[key] as? JsStr)?.value
@@ -43,7 +45,7 @@ object ProposalSeed {
     }
 
     /** Null when no row of the suggested harness and account is on this server (the card then has no editable rows). */
-    fun of(suggestions: JsObj, entries: List<ProviderCatalogEntry>, session: AgentSession, preferences: JsObj): Result? {
+    fun of(suggestions: JsObj, entries: List<ProviderCatalogEntry>, session: AgentSession, preferences: JsObj, fromLive: Boolean = true): Result? {
         val provider = suggestions.s("provider") ?: session.provider
         val sameHarness = provider == session.provider
         val profileId = suggestions.s("profileId") ?: if (suggestions.s("provider") == null || sameHarness) session.profileId else null
@@ -105,6 +107,31 @@ object ProposalSeed {
             "key" to JsBool.TRUE, "model" to JsBool.TRUE, "reasoningEffort" to JsBool.TRUE, "mode" to JsBool.TRUE,
             "autoMode" to JsBool.TRUE, "cwd" to JsBool.TRUE, "useWorktree" to JsBool.TRUE, "worktree" to JsBool.TRUE,
         )
-        return Result(form, modified, if (mode == HandoverDraftForm.CODEX_CURRENT_MODE) seed.codexCurrent else null, seed.extraModel, entry.key)
+        return Result(form, modified, if (mode == HandoverDraftForm.CODEX_CURRENT_MODE) seed.codexCurrent else null, seed.extraModel, entry.key, fromLive)
+    }
+
+    /** The fields that belong to the picked harness and account. */
+    private val PICK = listOf("model", "reasoningEffort", "mode", "autoMode", "toolApproval")
+
+    /**
+     * [fresh] laid over a card the operator may have changed since [old] seeded it: returns the form and modified flags to use.
+     * A field he changed keeps his value. A harness or account he picked keeps all of its fields; a model, effort or mode he
+     * picked without it follows to the fresh row only on the same harness.
+     */
+    fun keepingChanges(old: Result, fresh: Result, form: JsObj, modified: JsObj, entries: List<ProviderCatalogEntry>): Pair<JsObj, JsObj> {
+        fun changed(field: String) = form[field] != old.form[field]
+        fun providerOf(key: String) = entries.firstOrNull { it.key == key }?.provider
+        val picked = form.s("key").orEmpty()
+        val keptPick: List<String> = when {
+            changed("key") -> if (providerOf(picked) != null) PICK + "key" else emptyList()
+            providerOf(old.key) == providerOf(fresh.key) -> PICK.filter(::changed)
+            else -> emptyList()
+        }
+        val others = fresh.form.keys.filter { it != "key" && it !in PICK && changed(it) }
+        var merged = fresh.form
+        for (field in keptPick + others) form[field]?.let { merged = merged.put(field, it) }
+        var flags = fresh.modified
+        for (field in modified.keys) if (modified[field] == JsBool.TRUE) flags = flags.put(field, JsBool.TRUE)
+        return merged to flags
     }
 }

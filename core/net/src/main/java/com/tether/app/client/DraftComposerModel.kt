@@ -822,9 +822,9 @@ class DraftComposerModel(
      * v175: the proposal card's form: [seed] replaces the form and its modified flags (nothing is sent or saved). A model the
      * catalog lacks is listed while the card is open.
      */
-    fun seedProposal(seed: ProposalSeed.Result) {
+    fun seedProposal(seed: ProposalSeed.Result, form: JsObj = seed.form, modified: JsObj = seed.modified) {
         handoverModels = seed.extraModel?.let { mapOf(seed.key to listOf(it)) } ?: emptyMap()
-        _state.update { it.copy(form = seed.form, modified = seed.modified, proposalCodexCurrent = seed.codexCurrent, error = "") }
+        _state.update { it.copy(form = form, modified = modified, proposalCodexCurrent = seed.codexCurrent, error = "") }
         refresh()
         reconcileWorktree()
     }
