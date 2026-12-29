@@ -3,6 +3,7 @@ package com.tether.app.ui.settings
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -100,6 +101,47 @@ class SharedSetupAccountPageTest : SettingsShotBase() {
         rule.onNodeWithTag(SetupAccountTags.share("client-tone")).performScrollTo().performClick()
         rule.onNodeWithText("Share with all accounts").performScrollTo().assertExists()
         rule.onNodeWithText("The rule only this account has stays in Shared setup, not in use.").performScrollTo().assertExists()
+    }
+}
+
+/** The device's Back and the page's own Back both ask before unsaved text is left (web review 3's path). */
+@RunWith(org.robolectric.RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class SharedSetupBackTest {
+    private val tmp = org.junit.rules.TemporaryFolder()
+    private val store = PrefsStore(tmp)
+    private val compose = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @get:org.junit.Rule val chain: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(tmp).around(store).around(compose)
+
+    private fun typed(): Pair<SharedSetupController, SettingsDialogState> {
+        val setup = controller()
+        val state = compose.showAccount(store, TetherSkin.Studio, setup)
+        compose.onNodeWithTag(SetupAccountTags.Own).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread { setup.edit { it.copy(text = "typed and not saved") } }
+        compose.waitForIdle()
+        return setup to state
+    }
+
+    private fun asked(setup: SharedSetupController, state: SettingsDialogState) {
+        compose.waitForIdle()
+        org.junit.Assert.assertTrue(setup.asking)
+        assertEquals(RuntimeDeskEntities.SharedSetup, state.route.entity)
+        assertEquals("typed and not saved", (setup.page as SetupPage.Editor).draft.text)
+        compose.onNodeWithText("Discard changes").assertExists()
+    }
+
+    @Test fun systemBackAsks() {
+        val (setup, state) = typed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        asked(setup, state)
+    }
+
+    @Test fun theTopBarBackAsks() {
+        val (setup, state) = typed()
+        compose.onNodeWithContentDescription("Back to", substring = true).performClick()
+        asked(setup, state)
     }
 }
 
