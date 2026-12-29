@@ -454,7 +454,6 @@ private fun PtTable.ptBrShell2() {
     text("Select", "Escolher")
     text("Server error: {text}", "Erro do servidor: {text}")
     text("Service port script — executed each time a service of this session is started, to pick its port (only while its contents still match what you approve)", "Script de porta de serviço — executado sempre que um serviço desta sessão é iniciado, para escolher a porta dele (só enquanto o conteúdo ainda for o que você aprovou)")
-    text("Services", "Serviços")
     text("Session details", "Detalhes da sessão")
     text("Session details (context not reported)", "Detalhes da sessão (contexto não informado)")
     text("Session elapsed time {label}", "Tempo decorrido da sessão: {label}")
