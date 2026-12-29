@@ -131,7 +131,7 @@ internal fun nameFrom(text: String): String {
     return name.ifEmpty { words.firstOrNull().orEmpty().take(40) }
 }
 
-private val PLAIN_TYPE = Regex("""^\*\*/\*\.([A-Za-z0-9_+-]+)$""")
+internal val PLAIN_TYPE = Regex("""^\*\*/\*\.([A-Za-z0-9_+-]+)$""")
 
 /** What the file-types field says: `ts, tsx` for the plain patterns, anything else as it stands. */
 internal fun typesField(paths: List<String>?): String = paths.orEmpty().joinToString(", ") { PLAIN_TYPE.find(it)?.groupValues?.get(1) ?: it }

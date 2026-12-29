@@ -147,6 +147,13 @@ class SharedSetupControllerTest {
         assertFalse(c.back())
     }
 
+    @Test fun backFromAPageWithNoDraftReturnsToTheList() = run { c ->
+        c.openInstructions()
+        assertTrue(c.back())
+        assertEquals(SetupPage.Library, c.page)
+        assertFalse(c.back())
+    }
+
     @Test fun saveAndCloseStaysWhenTheSaveFails() = run { c ->
         c.openRule("r1")
         c.type("mine")

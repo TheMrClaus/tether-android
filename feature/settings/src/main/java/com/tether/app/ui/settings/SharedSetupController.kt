@@ -70,6 +70,8 @@ internal data class SetupDraft(
 internal sealed interface SetupPage {
     data object Library : SetupPage
     data class Editor(val rule: SetupRule?, val draft: SetupDraft) : SetupPage
+    data object Instructions : SetupPage
+    data class Hand(val group: SetupHandGroup) : SetupPage
 }
 
 /**
@@ -157,6 +159,17 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         serial, rule.id, text, rule.name, true, rule.paths != null, typesField(rule.paths), rule.who,
         !everyone(rule.who, view.accounts), SetupBase(text, rule.who, rule.paths, rule.rev),
     )
+
+    fun openInstructions() {
+        notice = null
+        page = SetupPage.Instructions
+    }
+
+    /** A hand-made file of the list. */
+    fun openHand(group: SetupHandGroup) {
+        notice = null
+        page = SetupPage.Hand(group)
+    }
 
     /** A row of the list, or Use the shared one on a stale draft. */
     fun openRule(id: String) {
