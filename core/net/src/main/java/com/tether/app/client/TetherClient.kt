@@ -1086,6 +1086,9 @@ interface TetherClient {
     /** v150: ticks once per refused `handover-request` (use-tether.ts handoverRefusalSeq), so a device can drop its local flag. */
     val handoverRefusals: SharedFlow<Unit> get() = NO_HANDOVER_REFUSALS
 
+    /** W129: refused slash commands, each delivered once (held until somebody collects). */
+    val refusedCommands: kotlinx.coroutines.flow.Flow<RefusedCommand> get() = NoRefusedCommands
+
     /**
      * v151 (use-tether.ts requestHandover withSettings): "Hand over with different settings": `handover-request` with a
      * create-shaped [successor] and a correlation [requestId]. Its refusal is the composer's, INLINE (no global toast)
@@ -1757,6 +1760,21 @@ enum class InterruptResult {
 
 /** T6.7: a server's error words, cleaned ([LabelText.error]), and the origin of the socket they came in on. */
 data class ServerErrorText(val text: String, val origin: String)
+
+/**
+ * W129: a send or queue-add the server refused as a slash command (`slash_*`). Nothing was queued and its record is gone, so
+ * [text] goes back to [sessionId]'s composer or stored draft on [origin]. [message] is the server's own sentence (cleaned).
+ */
+data class RefusedCommand(
+    val sessionId: String,
+    val text: String,
+    val origin: String,
+    val code: String,
+    val name: String,
+    val message: String,
+)
+
+private val NoRefusedCommands: kotlinx.coroutines.flow.Flow<RefusedCommand> = kotlinx.coroutines.flow.emptyFlow()
 
 /** T6.7 r3: [TetherClient.failedInterrupts] of a client that records none. */
 private val NoFailedInterrupts: StateFlow<Map<String, String>> = MutableStateFlow(emptyMap())

@@ -599,7 +599,8 @@ internal sealed interface QueueCommit {
 
 /** Blank removes; a changed text saves trimmed; an unchanged one does nothing. */
 internal fun queueCommit(edited: String, serverText: String): QueueCommit {
-    val trimmed = edited.trim()
+    // As in the composer: leading space is part of the message, only the end is trimmed.
+    val trimmed = edited.trimEnd()
     return when {
         trimmed.isEmpty() -> QueueCommit.Remove
         trimmed != serverText -> QueueCommit.Save(trimmed)

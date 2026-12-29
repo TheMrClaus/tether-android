@@ -223,6 +223,7 @@ class ConnectionHarness(
         sweepIntervalMs: Long = 3_600_000,
         retentionBudgetBytes: Long? = null,
         retainedOthers: Int = SessionRetention.DEFAULT_OTHERS,
+        refusedDrafts: com.tether.app.ui.prefs.DraftStore? = null,
     ): RealTetherClient {
         server.start()
         settings = if (deviceToken != null) {
@@ -246,6 +247,7 @@ class ConnectionHarness(
             retentionBudgetBytes = retentionBudgetBytes ?: (Runtime.getRuntime().maxMemory() / 4),
             retainedOthers = retainedOthers,
             ioDispatcher = ioDispatcher ?: kotlinx.coroutines.Dispatchers.IO,
+            refusedDrafts = refusedDrafts,
         )
         return client
     }

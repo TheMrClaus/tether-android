@@ -30,6 +30,8 @@ import com.tether.app.protocol.model.HistorySession
 import com.tether.app.ui.prefs.DraftStore
 import com.tether.app.ui.prefs.InMemoryDraftStore
 import com.tether.app.ui.prefs.bestEffortPreferenceWrite
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -267,30 +269,94 @@ class TetherViewModel(
     private var draftOrigin: String? = serverOrigin(client.serverUrl.value)
     private val draftWrites = Channel<DraftWrite>(Channel.UNLIMITED)
 
-    private data class DraftWrite(val origin: String, val sessionId: String, val text: String)
+    /** [text] with the refusals up to [seen] in it (null: the editor was never given one); or, with [shown], that mark. */
+    private data class DraftWrite(val origin: String, val sessionId: String, val text: String, val seen: Long?, val shown: Long? = null)
+
+    /** W129: the newest refused command [_drafts] holds, per session, and the watchers of the sessions loaded here. */
+    private val seenRefusals = HashMap<String, Long>()
+    private val refusalWatches = HashMap<String, Job>()
 
     /** Load [sessionId]'s stored draft once; never overwrites text typed meanwhile. */
     fun loadDraft(sessionId: String) {
-        if (!draftLoads.add(sessionId) || sessionId in _drafts.value) return
+        if (!draftLoads.add(sessionId)) return
         val origin = draftOrigin
         if (origin == null) {
             _drafts.update { if (sessionId in it) it else it + (sessionId to "") }
             return
         }
-        viewModelScope.launch {
-            val stored = draftStore.read(origin, sessionId)
-            if (draftOrigin != origin) return@launch // the server changed while reading
-            _drafts.update { if (sessionId in it) it else it + (sessionId to stored) }
+        refusalWatches[sessionId] = viewModelScope.launch {
+            try {
+                if (sessionId !in _drafts.value) {
+                    // The text and the newest refusal in it, read as one.
+                    var revision: Long
+                    var stored: String
+                    do {
+                        revision = draftStore.revision(origin, sessionId)
+                        stored = draftStore.read(origin, sessionId)
+                    } while (revision != draftStore.revision(origin, sessionId))
+                    if (draftOrigin != origin) return@launch // the server changed while reading
+                    if (sessionId !in _drafts.value) {
+                        _drafts.update { it + (sessionId to stored) }
+                        if (revision > 0) holds(origin, sessionId, revision)
+                    }
+                }
+                draftStore.refused(origin, sessionId).collect { onRefusedStored(origin, sessionId, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                draftLoads.remove(sessionId) // unreadable now: nothing is overwritten, the next open reads again
+            }
         }
     }
 
+    /** The mounted chat, or the side chat over it, by the sheet's own rules: after a first Ask its id is only in the reply. */
+    private fun onScreen(sessionId: String): Boolean =
+        sessionId == mountedChat ||
+            (sideChat.visible(mountedChat, settingsPageOpen = false, browserOpen = false) && sessionId == sideChat.shownSessionId())
+
+    /** [_drafts] now has every refusal up to [seq]. */
+    private fun holds(origin: String, sessionId: String, seq: Long) {
+        seenRefusals[sessionId] = seq
+        draftWrites.trySend(DraftWrite(origin, sessionId, "", null, shown = seq))
+    }
+
+    /** The store added refused texts: they wait for the composer on screen, else they join the draft here at once. */
+    private fun onRefusedStored(origin: String, sessionId: String, entries: List<com.tether.app.ui.prefs.RefusedAppend>) {
+        if (draftOrigin != origin) return
+        val floor = _composerInserts.value[sessionId]?.refused?.lastOrNull()?.seq ?: seenRefusals[sessionId] ?: 0
+        val fresh = entries.filter { it.seq > floor }
+        if (fresh.isEmpty()) return
+        _composerInserts.update { m ->
+            val waiting = m[sessionId] ?: ComposerArrival()
+            m + (sessionId to waiting.copy(refused = waiting.refused + fresh))
+        }
+        if (!onScreen(sessionId)) adoptRefused(sessionId)
+    }
+
+    /** The waiting refused texts enter the draft held here (not written: the store has them). */
+    private fun adoptRefused(sessionId: String): List<com.tether.app.ui.prefs.RefusedAppend> {
+        val waiting = _composerInserts.value[sessionId] ?: return emptyList()
+        val origin = draftOrigin ?: return emptyList()
+        if (waiting.refused.isEmpty()) return emptyList()
+        _composerInserts.update { if (waiting.shared.isEmpty()) it - sessionId else it + (sessionId to ComposerArrival(waiting.shared)) }
+        _drafts.update { it + (sessionId to withRefused(it[sessionId].orEmpty(), waiting.refused)) }
+        holds(origin, sessionId, waiting.refused.last().seq)
+        return waiting.refused
+    }
+
+    private fun withRefused(draft: String, entries: List<com.tether.app.ui.prefs.RefusedAppend>): String =
+        entries.fold(draft) { text, entry -> com.tether.app.ui.prefs.appendRefusedText(text, entry.text) }
+
     /** [sessionId]'s draft if already loaded, else null (a snapshot read, not a subscription). */
-    fun loadedDraft(sessionId: String): String? = _drafts.value[sessionId]
+    fun loadedDraft(sessionId: String): String? =
+        _drafts.value[sessionId]?.let { withRefused(it, _composerInserts.value[sessionId]?.refused.orEmpty()) }
 
     /** [sessionId]'s draft once loaded (immediately if it already is). */
     suspend fun awaitDraft(sessionId: String): String {
         loadDraft(sessionId)
-        return _drafts.mapNotNull { it[sessionId] }.first()
+        _drafts.mapNotNull { it[sessionId] }.first()
+        adoptRefused(sessionId)
+        return _drafts.value[sessionId].orEmpty()
     }
 
     /**
@@ -307,7 +373,21 @@ class TetherViewModel(
     fun setDraft(sessionId: String, text: String) {
         if (_drafts.value[sessionId] == text) return
         _drafts.update { it + (sessionId to text) }
-        draftOrigin?.let { draftWrites.trySend(DraftWrite(it, sessionId, text)) }
+        draftOrigin?.let { draftWrites.trySend(DraftWrite(it, sessionId, text, seenRefusals[sessionId])) }
+    }
+
+    /**
+     * W129: a slash command was refused. The client has put its text in the chat's stored draft (the one place that does),
+     * and [loadDraft]'s watcher brings it here; this only says why. A chat not on screen is told which command.
+     */
+    private fun announceRefusedCommand(refused: com.tether.app.client.RefusedCommand) {
+        val shown = refused.origin == draftOrigin && onScreen(refused.sessionId)
+        val words = if (shown) {
+            com.tether.app.protocol.reduce.SlashReasons.known(refused.code)
+        } else {
+            com.tether.app.protocol.reduce.SlashReasons.queued(refused.code, refused.name)
+        }
+        if (words != null) showToast(words, fromServer = false) else onServerError(com.tether.app.client.ServerErrorText(refused.message, refused.origin))
     }
 
     private val _replyChips = MutableStateFlow<Map<String, com.tether.app.client.ReplyChip>>(emptyMap())
@@ -353,27 +433,31 @@ class TetherViewModel(
         viewModelScope.launch { client.sideChatReply.collect { sideChat.onReply(it) } }
     }
 
-    private val _composerInserts = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val _composerInserts = MutableStateFlow<Map<String, ComposerArrival>>(emptyMap())
 
     /**
      * T11.2: text shared into Tether from another app, waiting for [sessionId]'s composer (the chat
      * view takes it once its draft is hydrated and adds it to the end, as a paste would; nothing is sent).
      */
-    val composerInserts: StateFlow<Map<String, String>> = _composerInserts.asStateFlow()
+    val composerInserts: StateFlow<Map<String, ComposerArrival>> = _composerInserts.asStateFlow()
 
     fun insertIntoComposer(sessionId: String, text: String) {
         if (text.isEmpty()) return
-        _composerInserts.update { it + (sessionId to appendDraftText(it[sessionId].orEmpty(), text)) }
+        _composerInserts.update { m ->
+            val waiting = m[sessionId] ?: ComposerArrival()
+            m + (sessionId to waiting.copy(shared = appendDraftText(waiting.shared, text)))
+        }
     }
 
-    /** The text waiting for [sessionId]'s composer, removed (null: none). */
-    fun takeComposerInsert(sessionId: String): String? {
-        var taken: String? = null
+    /** What waits for [sessionId]'s composer, removed (null: nothing). Refused texts join the draft held here as it is taken. */
+    fun takeComposerInsert(sessionId: String): ComposerArrival? {
+        val refused = adoptRefused(sessionId)
+        var shared = ""
         _composerInserts.update { m ->
-            taken = m[sessionId]
+            shared = m[sessionId]?.shared.orEmpty()
             m - sessionId
         }
-        return taken
+        return if (shared.isEmpty() && refused.isEmpty()) null else ComposerArrival(shared, refused)
     }
 
     /**
@@ -471,6 +555,11 @@ class TetherViewModel(
         hideDraft()
         draftOrigin = origin
         draftLoads.clear()
+        refusalWatches.values.forEach { it.cancel() }
+        refusalWatches.clear()
+        seenRefusals.clear()
+        // Refused texts waiting for a composer are in their own server's stored drafts.
+        _composerInserts.update { m -> m.filterValues { it.shared.isNotEmpty() }.mapValues { ComposerArrival(it.value.shared) } }
         _drafts.value = emptyMap()
     }
 
@@ -771,12 +860,21 @@ class TetherViewModel(
         // One ordered writer: a burst of keystrokes collapses to the latest text per session.
         viewModelScope.launch {
             for (first in draftWrites) {
-                val latest = linkedMapOf((first.origin to first.sessionId) to first.text)
-                while (true) {
-                    val next = draftWrites.tryReceive().getOrNull() ?: break
-                    latest[next.origin to next.sessionId] = next.text
+                val latest = LinkedHashMap<Pair<String, String>, DraftWrite>()
+                val marks = ArrayList<DraftWrite>()
+                var next: DraftWrite? = first
+                while (next != null) {
+                    if (next.shown != null) marks.add(next) else latest[next.origin to next.sessionId] = next
+                    next = draftWrites.tryReceive().getOrNull()
                 }
-                for ((key, text) in latest) bestEffortPreferenceWrite { draftStore.write(key.first, key.second, text) }
+                for (write in latest.values) {
+                    bestEffortPreferenceWrite {
+                        val seen = write.seen
+                        if (seen == null) draftStore.write(write.origin, write.sessionId, write.text) else draftStore.edit(write.origin, write.sessionId, write.text, seen)
+                    }
+                }
+                // After the texts: a mark never hides a refusal from a text written before the editor had it.
+                for (mark in marks) bestEffortPreferenceWrite { draftStore.markShown(mark.origin, mark.sessionId, mark.shown!!) }
             }
         }
         viewModelScope.launch {
@@ -785,6 +883,7 @@ class TetherViewModel(
         viewModelScope.launch {
             client.serverErrors.collect { error -> onServerError(error) }
         }
+        viewModelScope.launch { client.refusedCommands.collect { announceRefusedCommand(it) } }
         viewModelScope.launch {
             // T6.7 r2: the link moved to another server: that server's words are not this one's.
             // T7.4: nor are the attachments staged for the other one.
@@ -1244,7 +1343,7 @@ class TetherViewModel(
      */
     private fun replyContext(sessionId: String, text: String): com.tether.app.protocol.MessageContext? =
         _replyChips.value[sessionId]
-            ?.takeIf { !text.startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
+            ?.takeIf { !text.trimStart().startsWith("/") && com.tether.app.client.messageContextSupported(client.serverProtocolVersion.value) }
             ?.context(sessionId)
 
     /**
@@ -1570,6 +1669,12 @@ private const val FORK_REQUEST_IDS_KEPT = 16
 
 /** T6.7: an error toast's words, and whether a server wrote them ([TetherViewModel.toast]). */
 data class Toast(val text: String, val fromServer: Boolean, val origin: String? = null)
+
+/**
+ * What waits for a chat's composer: [shared], text from another app (added as if typed), and [refused], commands the
+ * server refused, already in the stored draft (shown, never written again).
+ */
+data class ComposerArrival(val shared: String = "", val refused: List<com.tether.app.ui.prefs.RefusedAppend> = emptyList())
 
 /**
  * T11.2: [added] (text shared from another app) after what the draft already holds: on a line of its

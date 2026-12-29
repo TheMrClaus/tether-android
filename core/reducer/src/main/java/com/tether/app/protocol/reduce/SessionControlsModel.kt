@@ -71,8 +71,9 @@ fun activeModel(
  * chat-view.tsx:244-274 (v128) `composerCommandList`. The CLI advertises exactly the commands it can
  * dispatch in headless mode, so membership in the advertised list IS the dispatchability signal: the
  * advertised list wins on membership (replace semantics; the controls reply is the fallback), a
- * name-only entry is enriched from the controls reply, and a command is `supported` unless its name
- * or an alias is one of [TETHER_BLOCKED_COMMANDS]. /model is guaranteed present. Sorted
+ * name-only entry is enriched from the controls reply, and a command is `supported` unless the server says
+ * otherwise or its name or an alias is one of [TETHER_BLOCKED_COMMANDS]. W129: a row the server says cannot run here
+ * keeps its `unavailableReason`, and is listed even when the CLI does not advertise it. /model is guaranteed present. Sorted
  * supported-first, then by name ([collator] = `localeCompare`; the plain code-unit order when null).
  */
 fun composerCommandList(
@@ -93,13 +94,14 @@ fun composerCommandList(
             description = command.description ?: detail?.description ?: "",
             argumentHint = command.argumentHint ?: detail?.argumentHint,
             aliases = aliases,
-            supported = names.none { it in TETHER_BLOCKED_COMMANDS },
+            supported = detail?.supported != false && names.none { it in TETHER_BLOCKED_COMMANDS },
+            unavailableReason = detail?.unavailableReason,
         )
     }.toMutableList()
     if (commands.none { it.name == "model" }) {
         commands.add(
             0,
-            SessionCommandOption(
+            controlByName["model"] ?: SessionCommandOption(
                 name = "model",
                 description = tr("Switch the model for this session"),
                 argumentHint = "[model]",
@@ -108,6 +110,8 @@ fun composerCommandList(
             ),
         )
     }
+    val listed = commands.mapTo(HashSet()) { it.name }
+    commands.addAll(controls.filter { !it.unavailableReason.isNullOrEmpty() && it.name !in listed })
     val byName: Comparator<SessionCommandOption> = if (collator != null) {
         Comparator { a, b -> collator.compare(a.name, b.name) }
     } else {

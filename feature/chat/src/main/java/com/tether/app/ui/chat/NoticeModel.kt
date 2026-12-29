@@ -172,6 +172,13 @@ fun providerNotices(list: JsValue?, providerLabel: String, v151: Boolean = false
         if (o["code"].str() == PEER_MESSAGE_RECEIPT_CODE && message.isNotEmpty()) {
             return@mapNotNull ProviderNoticeView(id, level, HANDOVER_NOTICE_HEADING, message, dismissKeyOf(o["dismissKey"]))
         }
+        // W129: a queued command that was not sent is a Tether line in the reader's language.
+        val slashCode = o["code"].str()?.takeIf { it.startsWith("slash_") }
+        if (slashCode != null) {
+            val name = LabelText.label((o["params"] as? JsObj)?.get("name").str())
+            val words = com.tether.app.protocol.reduce.SlashReasons.queued(slashCode, name) ?: message
+            return@mapNotNull ProviderNoticeView(id, level, HANDOVER_NOTICE_HEADING, words, dismissKeyOf(o["dismissKey"]))
+        }
         when (val handover = handoverNoticeView(o["code"].str(), v151)) {
             HandoverNoticeView.Hide -> return@mapNotNull null
             is HandoverNoticeView.Words ->

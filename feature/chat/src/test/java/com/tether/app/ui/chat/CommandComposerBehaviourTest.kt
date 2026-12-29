@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
@@ -426,7 +427,8 @@ class CommandComposerBehaviourTest {
         rule.waitForIdle()
         assertTrue(sends.isEmpty())
         rule.onNodeWithText("/exit would end this session — run it from a terminal instead.").assertExists()
-        input().performTextInput("/compact keep the plan")
+        assertEquals("W129: a refused command keeps the typed text", "/exit now", inputText())
+        input().performTextReplacement("/compact keep the plan")
         input().performKeyInput { pressKey(Key.Enter) }
         rule.waitForIdle()
         assertEquals(listOf("/compact keep the plan"), sends)
