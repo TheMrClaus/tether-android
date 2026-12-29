@@ -193,6 +193,12 @@ object ScheduledRules {
     val PI_POSTURE_WORD: String get() = tr("No approvals")
     val PI_POSTURE_TITLE: String get() = tr("Runs tools without asking: Pi has no approvals")
 
+    /** W131 (web lib/schedule-form.ts): the label of the no-mode row. */
+    fun noModeLabel(provider: String, autoByDefault: Boolean): String = tr("Server default")
+
+    /** W131: the line under a no-mode schedule's Mode; null where there is nothing to say. */
+    fun noModeLine(provider: String, sandboxPolicy: String?, autoByDefault: Boolean): String? = null
+
     /** lib/schedule-form.ts:39 `scheduleHasMode`: a Pi schedule has no Mode field. */
     fun hasModeField(provider: String): Boolean = provider != "pi"
 

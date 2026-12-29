@@ -178,7 +178,7 @@ class ServerSettingsBehaviourTest {
         assertFalse(texts().contains("Background hard cap (ms)"))
         // D3-12: the web's Task telemetry caption.
         assertTrue(texts().contains("Count background tasks from Claude's own task signal"))
-        assertTrue(texts().contains("The mode a new session starts in; each engine applies it differently."))
+        assertTrue(texts().contains("Used when a session is created without naming a mode, such as through the Control API."))
         // A7: the "Message while busy" row is gone (the server always queues), though the fixture's reply still carries the key.
         assertFalse(texts().contains("Message while busy"))
         assertTrue(texts().contains("2 allowed folders"))

@@ -64,6 +64,8 @@ data class ScheduledAction(
      * An edit's starting input carries it unchanged (scheduled-actions-view.tsx:317).
      */
     val toolApproval: com.tether.app.protocol.OrNull<String>? = null,
+    /** W131: the server says this mode-less schedule runs in Auto; derived there, never written back. */
+    val runsInAuto: Boolean = false,
 ) {
     /**
      * The schedule as an edit's starting input: its own fields plus [unknown] (written back

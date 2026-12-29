@@ -260,6 +260,8 @@ object ComposerControlsModel {
         opencode: ProviderControlsState<OpencodeSnapshot>? = null,
         /** v190: a turn is running (an Ask first change then applies when it ends). */
         busy: Boolean = false,
+        /** The connected server's protocol (a custom ACP agent's Mode row needs [AcpModes.MIN_PROTOCOL]). */
+        serverProtocol: Int? = null,
     ): ComposerControls {
         val provider = session.provider
         val codexV2 = provider == "codex" && session.engineGeneration == CODEX_V2

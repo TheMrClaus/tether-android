@@ -118,6 +118,16 @@ class ScheduledActionsTest {
         assertEquals(listOf(ScheduledContinuation("c1", "Fix it", "claude", "/w/p", 100, 220)), state.continuations)
     }
 
+    @Test fun aModeLessRowSaysItRunsInAutoAndAnEditNeverWritesThatBack() {
+        val frame = TetherJson.parseToJsonElement(
+            """{"type":"scheduled-actions","schedules":[{"id":"s","name":"n","prompt":"p","cwd":"/w","provider":"claude","cron":"* * * * *",""" +
+                """"timeZone":"UTC","status":"active","runsInAuto":true,"runs":[]}],"continuations":[]}""",
+        ).jsonObject
+        val s = parse(frame).schedules.single()
+        assertTrue(s.runsInAuto)
+        assertFalse("runsInAuto" in s.toInput().extra)
+    }
+
     @Test fun aMalformedEntryIsDroppedNeverFatal() {
         val frame = TetherJson.parseToJsonElement(
             """{"type":"scheduled-actions","schedules":[{"id":"s"},{"id":"ok","name":"n","prompt":"p","cwd":"/w","provider":"claude","cron":"* * * * *",""" +

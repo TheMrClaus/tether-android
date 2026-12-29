@@ -138,6 +138,7 @@ object SessionControlsGuard {
         control: SessionControl,
         /** T6.6: the session's current projection tree (the rate-limit prompt lives only there). */
         tree: JsObj? = null,
+        serverProtocol: Int? = null,
     ): ControlResult? {
         val offered = ComposerControlsModel.derive(session, controls, codex?.let { ProviderControlsState(it, false, null) }, emptyList())
         val provider = session.provider

@@ -78,7 +78,13 @@ class PeerAndHandedOffQueueBehaviourTest {
         rule.onAllNodes(hasSetTextAction() and androidx.compose.ui.test.hasContentDescription("Edit queued message")).assertCountEquals(0)
         rule.onNodeWithContentDescription(PEER_QUEUE_REMOVE_DESCRIPTION).performClick()
         assertEquals(listOf("p"), removes)
-        rule.onAllNodesWithContentDescription("Interrupt and send", substring = true).assertCountEquals(0)
+    }
+
+    // ---- tth-wmv3: a waiting row from another session has the same action as an operator row (never editable) ----
+    @Test
+    fun aWaitingPeerRowOffersInterruptAndSendLikeAnOperatorRow() {
+        show(ComposerFixtures.delivery(peer))
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Interrupt and send", substring = true)).assertExists()
     }
 
     @Test
