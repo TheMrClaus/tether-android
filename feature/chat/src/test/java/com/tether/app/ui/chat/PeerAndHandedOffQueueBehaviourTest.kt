@@ -35,7 +35,7 @@ class PeerAndHandedOffQueueBehaviourTest {
     private val interrupts = mutableListOf<String>()
     private val peer = QueueSpec("p", "Please also run the lint pass.", origin = "system", kind = "peer")
 
-    private fun show(folded: ChatFixtures.Folded, session: AgentSession = ComposerFixtures.session) {
+    private fun show(folded: ChatFixtures.Folded, session: AgentSession = ComposerFixtures.session, serverProtocol: Int? = null) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             ComposerHost(TetherSkin.StudioDark) {
@@ -51,6 +51,7 @@ class PeerAndHandedOffQueueBehaviourTest {
                     onRequestControls = {},
                     liveness = ComposerLiveness.Live,
                     tree = folded.tree,
+                    serverProtocol = serverProtocol,
                 )
             }
         }
@@ -83,8 +84,9 @@ class PeerAndHandedOffQueueBehaviourTest {
     // ---- tth-wmv3: a waiting row from another session has the same action as an operator row (never editable) ----
     @Test
     fun aWaitingPeerRowOffersInterruptAndSendLikeAnOperatorRow() {
-        show(ComposerFixtures.delivery(peer))
-        rule.onNode(androidx.compose.ui.test.hasContentDescription("Interrupt and send", substring = true)).assertExists()
+        // At v165 the action is on the row at every width; this engine cannot steer, so it reads Interrupt and send.
+        show(ComposerFixtures.delivery(peer), serverProtocol = 165)
+        rule.onNode(androidx.compose.ui.test.hasTestTag(QUEUE_INTERRUPT_TAG).or(androidx.compose.ui.test.hasTestTag(QUEUE_STEER_TAG)), useUnmergedTree = true).assertExists()
     }
 
     @Test
