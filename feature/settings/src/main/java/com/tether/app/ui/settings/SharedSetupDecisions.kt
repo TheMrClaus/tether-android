@@ -3,6 +3,7 @@ package com.tether.app.ui.settings
 import com.tether.app.client.SetupAccount
 import com.tether.app.client.SetupAnswer
 import com.tether.app.client.SetupHand
+import com.tether.app.client.SetupOwn
 import com.tether.app.client.SetupRule
 import com.tether.app.client.SetupTarget
 import com.tether.app.client.SetupView
@@ -243,3 +244,38 @@ internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?, lin
     )
     return SetupTick(always || (skipped == null && who.includes(account.id)), always || skipped != null || line == "unreadable", notes)
 }
+
+// One account's page (spec section 6).
+
+/** What is wrong with one account's copy of a rule. [asks]: it waits for him: amber, a triangle, listed first. */
+internal sealed interface SetupAccountState {
+    data object Choose : SetupAccountState
+    data object Kept : SetupAccountState
+    data object Pending : SetupAccountState
+    data object Missing : SetupAccountState
+    data class Failed(val reason: String) : SetupAccountState
+
+    val asks: Boolean get() = this != Kept
+}
+
+internal data class SetupAccountRule(val rule: SetupRule, val state: SetupAccountState?, val changed: Boolean)
+
+internal data class SetupAccountSetup(
+    val account: SetupAccount,
+    /** Does it read the shared instructions? */
+    val instructions: Boolean,
+    val unreadable: Boolean,
+    val shared: List<SetupAccountRule>,
+    val only: List<SetupAccountRule>,
+    val hand: List<SetupHand>,
+    val own: SetupOwn?,
+)
+
+internal fun accountSetup(view: SetupView, id: String): SetupAccountSetup? = null
+
+/** The rules Remove account leaves behind, not in use. */
+internal fun onlyHereCount(view: SetupView, id: String): Int = 0
+
+/** A hand-made file with its identical copies, this account's first. */
+internal fun handCopies(view: SetupView, hand: SetupHand): SetupHandGroup =
+    SetupHandGroup(hand.file, hand.sha256, listOf(hand.accountId), hand.firstLine, hand.reason)

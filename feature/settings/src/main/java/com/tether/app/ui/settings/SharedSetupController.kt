@@ -11,6 +11,7 @@ import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAdoptFile
 import com.tether.app.client.SetupAnswer
 import com.tether.app.client.SetupFailedAccount
+import com.tether.app.client.SetupHand
 import com.tether.app.client.SetupInstructionsReply
 import com.tether.app.client.SetupOffer
 import com.tether.app.client.SetupRule
@@ -28,8 +29,8 @@ data class SetupBase(val text: String, val who: SetupWho, val paths: List<String
 /** The newer version a stale save met. */
 data class SetupTheirs(val text: String?, val rev: Int?, val sha256: String? = null)
 
-/** A rule, or the shared instructions (the host's CLAUDE.md). */
-internal enum class SetupKind { Rule, Instructions }
+/** A rule, the shared instructions (the host's CLAUDE.md), or one account's own CLAUDE.md. */
+internal enum class SetupKind { Rule, Instructions, Own }
 
 internal sealed interface SetupStatus {
     data class Saved(val done: Int, val total: Int) : SetupStatus
@@ -92,6 +93,15 @@ internal sealed interface SetupPage {
     data class Hand(val group: SetupHandGroup, val text: String? = null, val asking: Boolean = false, val unread: Boolean = false) : SetupPage
 }
 
+/** The account page a page here was opened from: its Back returns there. */
+internal data class SetupFrom(val entity: String, val accountId: String)
+
+/** A page change the desk has to make for the controller. */
+internal sealed interface SetupRoute {
+    data object Setup : SetupRoute
+    data class Account(val entity: String) : SetupRoute
+}
+
 /**
  * The state of Settings > Accounts > Shared setup for the server [origin] (the web's components/shared-setup.tsx).
  * It outlives the screen: rotation and leaving the app keep the draft.
@@ -122,6 +132,35 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     var asking: Boolean by mutableStateOf(false)
         private set
     private var then: () -> Unit = {}
+
+    var from: SetupFrom? by mutableStateOf(null)
+        private set
+    var route: SetupRoute? by mutableStateOf(null)
+        private set
+
+    /** The row of the account page he came back from. */
+    var cameBack: String? by mutableStateOf(null)
+        private set
+
+    /** The account page row whose Share question is open. */
+    var sharing: String? by mutableStateOf(null)
+        private set
+
+    /** The account whose "Show all" he pressed. */
+    var allShown: String? by mutableStateOf(null)
+        private set
+
+    fun routed() {
+        route = null
+    }
+
+    fun moved() = Unit
+    fun ask(key: String?) = Unit
+    fun showAll(accountId: String) = Unit
+    fun fromAccount(from: SetupFrom, open: () -> Unit) = Unit
+    fun openOwn(accountId: String) = Unit
+    fun shareRule(from: SetupFrom, rule: SetupRule) = Unit
+    fun shareHand(from: SetupFrom, hand: SetupHand, mode: SetupTake) = Unit
     private var opened = 0
 
     private val editor: SetupPage.Editor? get() = page as? SetupPage.Editor
