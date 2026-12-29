@@ -271,11 +271,44 @@ internal data class SetupAccountSetup(
     val own: SetupOwn?,
 )
 
-internal fun accountSetup(view: SetupView, id: String): SetupAccountSetup? = null
+internal fun accountState(rule: SetupRule, accountId: String): SetupAccountState? {
+    val target = rule.targets.firstOrNull { it.accountId == accountId } ?: return null
+    return when (target.state) {
+        "own", "changed" -> SetupAccountState.Choose
+        "kept" -> SetupAccountState.Kept
+        "pending" -> SetupAccountState.Pending
+        "missing" -> SetupAccountState.Missing
+        "error" -> SetupAccountState.Failed(target.reason ?: "unreadable")
+        else -> null
+    }
+}
+
+/** This account's rules of one group: those that wait for him first, then by name. */
+private fun accountRules(view: SetupView, id: String, group: SetupGroup): List<SetupAccountRule> =
+    view.rules.filter { it.who.includes(id) && groupOf(it.who, view.accounts) == group }
+        .map { rule -> SetupAccountRule(rule, accountState(rule, id), rule.targets.any { it.accountId == id && it.state == "changed" }) }
+        .sortedWith(compareBy<SetupAccountRule> { if (it.state?.asks == true) 0 else 1 }.thenBy { it.rule.name })
+
+/** What one account gets and what only it has. Null: the server does not list this account. */
+internal fun accountSetup(view: SetupView, id: String): SetupAccountSetup? {
+    val account = view.accounts.firstOrNull { it.id == id } ?: return null
+    val line = view.instructions.accounts.firstOrNull { it.accountId == id }?.line
+    return SetupAccountSetup(
+        account = account,
+        instructions = line == "always" || line == "inline" || line == "yes" || (line == "unreadable" && view.instructions.who.includes(id)),
+        unreadable = line == "unreadable",
+        shared = accountRules(view, id, SetupGroup.Shared),
+        only = accountRules(view, id, SetupGroup.NotShared),
+        hand = view.hand.filter { it.accountId == id }.sortedBy { it.file },
+        own = view.own.firstOrNull { it.accountId == id },
+    )
+}
 
 /** The rules Remove account leaves behind, not in use. */
-internal fun onlyHereCount(view: SetupView, id: String): Int = 0
+internal fun onlyHereCount(view: SetupView, id: String): Int = accountRules(view, id, SetupGroup.NotShared).size
 
 /** A hand-made file with its identical copies, this account's first. */
-internal fun handCopies(view: SetupView, hand: SetupHand): SetupHandGroup =
-    SetupHandGroup(hand.file, hand.sha256, listOf(hand.accountId), hand.firstLine, hand.reason)
+internal fun handCopies(view: SetupView, hand: SetupHand): SetupHandGroup {
+    val others = view.hand.filter { hand.adoptable && it.adoptable && it.accountId != hand.accountId && it.file == hand.file && it.sha256 == hand.sha256 }
+    return SetupHandGroup(hand.file, hand.sha256, listOf(hand.accountId) + others.map { it.accountId }, hand.firstLine, hand.reason)
+}

@@ -70,7 +70,8 @@ internal fun SharedSetupSection(controller: SharedSetupController?, narrow: Bool
         val failure = controller?.failure
         when {
             controller != null && view != null && controller.page is SetupPage.Editor -> {
-                SetupRulePage(controller, controller.page as SetupPage.Editor, view, narrow)
+                val page = controller.page as SetupPage.Editor
+                if (page.draft.kind == SetupKind.Own) SetupOwnPage(controller, page.draft, view) else SetupRulePage(controller, page, view, narrow)
                 if (controller.asking) SetupLeaveDialog(controller)
             }
             controller != null && view != null && controller.page is SetupPage.Hand -> SetupHandPage(controller, controller.page as SetupPage.Hand, view, narrow)
@@ -162,7 +163,7 @@ private fun RuleRow(row: SetupRuleRow, c: SharedSetupController) {
     )
 }
 
-private fun shownTypes(paths: List<String>): String = ListFormatter.getInstance(I18n.locale(Locale.US))
+internal fun shownTypes(paths: List<String>): String = ListFormatter.getInstance(I18n.locale(Locale.US))
     .format(paths.map { path -> PLAIN_TYPE.find(path)?.let { ".${it.groupValues[1]}" } ?: SafeText.line(path) })
 
 internal fun setupAccountName(account: SetupAccount): String = SafeText.line(accountLabelText(account.label).ifEmpty { account.id })
@@ -217,7 +218,7 @@ internal fun refusalText(why: SetupRefusal): String = when (why) {
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 
-private fun noticeText(status: SetupStatus, accounts: Map<String, SetupAccount>): String = when (status) {
+internal fun noticeText(status: SetupStatus, accounts: Map<String, SetupAccount>): String = when (status) {
     is SetupStatus.OfferDone -> SetupText.offerDone(SafeText.line(status.name))
     SetupStatus.Managed -> SetupText.accManaged
     is SetupStatus.Refused -> refusalText(status.why)
@@ -231,7 +232,7 @@ private fun Caption(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Group(title: String, sub: String? = null) {
+internal fun Group(title: String, sub: String? = null) {
     Column(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             title,
@@ -245,12 +246,13 @@ private fun Group(title: String, sub: String? = null) {
 
 /** A list row: name (and chip), first line, file types, who has it. The whole row opens its page. */
 @Composable
-private fun ListRow(
+internal fun ListRow(
     title: String,
     sub: String?,
     extra: String? = null,
     chip: String? = null,
     end: SetupWhoEnd? = null,
+    warn: String? = null,
     tag: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -283,6 +285,7 @@ private fun ListRow(
                 Text(it, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             extra?.let { Text(it, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f)) }
+            warn?.let { SetupWarn(it) }
             end?.let { Who(it) }
         }
         if (onClick != null) Icon(TetherIcons.ChevronRight, contentDescription = null, tint = t.muted, modifier = Modifier.size(18.dp))

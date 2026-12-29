@@ -472,7 +472,18 @@ fun SettingsFrame(
     // Asked each time Accounts opens: a server without the routes answers 404 and the row goes.
     val setup = sharedSetup.controller
     val inAccounts = route.destination == RuntimeDeskDestinations.Accounts
-    LaunchedEffect(setup, inAccounts) { if (inAccounts) setup?.refresh() }
+    LaunchedEffect(setup, inAccounts, route.entity) { if (inAccounts) setup?.refresh() }
+    // Shared setup asks for a page change: from an account's page to one of its own, and back.
+    LaunchedEffect(setup, setup?.route) {
+        val to = setup?.route ?: return@LaunchedEffect
+        val entity = when (to) {
+            SetupRoute.Setup -> RuntimeDeskEntities.SharedSetup
+            is SetupRoute.Account -> to.entity
+        }
+        lastAccountEntity = entity
+        state.route = RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, entity, RuntimeDeskLevel.Detail)
+        setup.routed()
+    }
     val engineEntities = com.tether.app.client.EngineCard.entries.map { engine ->
         RuntimeDeskNavItem(
             id = engine.id,
@@ -570,6 +581,7 @@ fun SettingsFrame(
             val setupDrill = setupPage?.let { page ->
                 val title = when (page) {
                     is SetupPage.Editor -> when {
+                        page.draft.kind == SetupKind.Own -> SetupText.accOwnIns
                         page.draft.kind == SetupKind.Instructions -> SetupText.libInstructions
                         page.draft.id == null -> SetupText.ruleNew
                         else -> com.tether.app.ui.text.SafeText.line(page.draft.name)
@@ -577,7 +589,9 @@ fun SettingsFrame(
                     is SetupPage.Hand -> com.tether.app.ui.text.SafeText.line(page.group.file.removeSuffix(".md"))
                     SetupPage.Library -> SetupText.navTitle
                 }
-                RuntimeDeskDrill(title, SetupText.navTitle)
+                // Opened from an account: Back returns there and says so.
+                val back = setup.from?.let { from -> setup.view?.accounts?.firstOrNull { it.id == from.accountId } }?.let(::setupAccountName)
+                RuntimeDeskDrill(title, back ?: SetupText.navTitle)
             }
             RuntimeDeskScaffold(
                 drill = drill ?: setupDrill,
@@ -601,6 +615,8 @@ fun SettingsFrame(
                         RuntimeDeskDestinations.Engines -> lastEngineEntity = entity
                         RuntimeDeskDestinations.Accounts -> lastAccountEntity = entity
                     }
+                    // He picked a page himself.
+                    if (route.destination == RuntimeDeskDestinations.Accounts) setup?.moved()
                     state.route = state.route.selectEntity(entity)
                 },
                 entityTrailing = { id ->
@@ -617,7 +633,9 @@ fun SettingsFrame(
                 banner = if (restartRequired || serverSettings.settings?.restartRequired == true) {
                     { RestartBanner(detailNarrow) }
                 } else null,
-                footer = if (setup != null && setupDraft != null) {
+                footer = if (setup != null && setupDraft != null &&
+                    !(setupDraft.kind == SetupKind.Own && setup.view?.own?.firstOrNull { it.accountId == setupDraft.id }?.editable == false)
+                ) {
                     { SetupSaveBar(setup, setupDraft) }
                 } else if (route.destination == RuntimeDeskDestinations.Preferences && (route.level == RuntimeDeskLevel.Detail || windowWidthDp() >= 768) && dirty) {
                     {
@@ -838,6 +856,9 @@ private fun RuntimeAccountsPanel(
                     } else {
                         AccountAccessUnavailable(narrow, mountedAccount.provider, accountProfile != null)
                     }
+                    if (mountedAccount.provider == "claude" && (credential != null || syntheticHostDefault)) {
+                        SharedSetupAccountSection(sharedSetup, credential?.id ?: mountedAccount.accountId, syntheticHostDefault, mountedEntity, narrow)
+                    }
                     SettingsSection(
                         tr("Usage"),
                         androidx.compose.ui.text.AnnotatedString(tr("Limits, reset times, grants, balances, and freshness for this account.")),
@@ -860,7 +881,10 @@ private fun RuntimeAccountsPanel(
                             mode = ProfilesSectionMode.AccountOverrides,
                         )
                     }
-                    if (credential != null && !syntheticHostDefault) host.Remove(credential.id)
+                    if (credential != null && !syntheticHostDefault) {
+                        val keeps = sharedSetup?.view?.let { onlyHereCount(it, credential.id) } ?: 0
+                        host.Remove(credential.id, SetupText.removeKeeps(keeps).takeIf { keeps > 0 })
+                    }
                 }
             }
         }

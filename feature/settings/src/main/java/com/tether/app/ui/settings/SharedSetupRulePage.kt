@@ -109,14 +109,7 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
         },
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        draft.theirs?.let { theirs ->
-            var show by remember(draft.serial, theirs.rev) { mutableStateOf(false) }
-            Band(SetupText.staleTitle, SetupText.staleBody, quote = theirs.text?.takeIf { show }) {
-                if (theirs.text != null) SetupBandKey(if (show) SetupText.staleHide else SetupText.staleShow, primary = true) { show = !show }
-                SetupBandKey(SetupText.staleMine, enabled = !draft.saving, onClick = c::saveMine)
-                SetupBandKey(SetupText.staleTheirs, enabled = !draft.saving, onClick = c::useTheirs)
-            }
-        }
+        SetupStaleBand(c, draft)
         rule?.targets.orEmpty().filter { it.state == "own" || it.state == "changed" }.forEach { ChoiceBand(c, draft, rule!!, it, nameOf(it.accountId)) }
 
         if (rule != null && !draft.base.who.all && reach(draft.base.who, view.accounts).isEmpty()) {
@@ -271,6 +264,18 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
     }
 }
 
+/** The server has a newer version than the one the draft was made from. */
+@Composable
+internal fun SetupStaleBand(c: SharedSetupController, draft: SetupDraft) {
+    val theirs = draft.theirs ?: return
+    var show by remember(draft.serial, theirs.rev) { mutableStateOf(false) }
+    Band(SetupText.staleTitle, SetupText.staleBody, quote = theirs.text?.takeIf { show }) {
+        if (theirs.text != null) SetupBandKey(if (show) SetupText.staleHide else SetupText.staleShow, primary = true) { show = !show }
+        SetupBandKey(SetupText.staleMine, enabled = !draft.saving, onClick = c::saveMine)
+        SetupBandKey(SetupText.staleTheirs, enabled = !draft.saving, onClick = c::useTheirs)
+    }
+}
+
 /** "Save your changes to X?", the file editor's question. */
 @Composable
 internal fun SetupLeaveDialog(c: SharedSetupController) {
@@ -278,7 +283,11 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
     TetherDialog(
         onDismiss = c::keepEditing,
         title = SetupText.leaveTitle(
-            if (draft.kind == SetupKind.Instructions) SetupText.libInstructions else SafeText.line(draft.name.ifEmpty { SetupText.ruleNew }),
+            when (draft.kind) {
+                SetupKind.Instructions -> SetupText.libInstructions
+                SetupKind.Own -> SetupText.accOwnIns
+                SetupKind.Rule -> SafeText.line(draft.name.ifEmpty { SetupText.ruleNew })
+            },
         ),
         footerContent = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -300,7 +309,10 @@ internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
             SetupText.ownUseDone(view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId, SafeText.line(used.name))
         }
         ?: SetupText.accManaged.takeIf { draft.status == SetupStatus.Managed }
-    val label = when (val saves = saveLabel(draft.who, view.accounts)) {
+    // Own instructions are saved for their one account.
+    val label = if (draft.kind == SetupKind.Own) {
+        SetupText.saveOnly(view.accounts.firstOrNull { it.id == draft.id }?.shownName() ?: draft.id.orEmpty())
+    } else when (val saves = saveLabel(draft.who, view.accounts)) {
         SetupSaveLabel.All -> SetupText.saveAll
         SetupSaveLabel.None -> SetupText.saveNone
         SetupSaveLabel.Later -> SetupText.saveLater

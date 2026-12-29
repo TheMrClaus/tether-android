@@ -154,13 +154,90 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         route = null
     }
 
-    fun moved() = Unit
-    fun ask(key: String?) = Unit
-    fun showAll(accountId: String) = Unit
-    fun fromAccount(from: SetupFrom, open: () -> Unit) = Unit
-    fun openOwn(accountId: String) = Unit
-    fun shareRule(from: SetupFrom, rule: SetupRule) = Unit
-    fun shareHand(from: SetupFrom, hand: SetupHand, mode: SetupTake) = Unit
+    /** How often he picked a page: an answer from an account page takes him nowhere after that. */
+    private var nav = 0
+
+    /** He picked a page himself: Back no longer returns to an account. */
+    fun moved() {
+        nav++
+        from = null
+        route = null
+        cameBack = null
+        sharing = null
+    }
+
+    fun ask(key: String?) {
+        sharing = key
+    }
+
+    fun showAll(accountId: String) {
+        allShown = accountId
+    }
+
+    /** Open a page from an account's page; unsaved text asks first. */
+    fun fromAccount(from: SetupFrom, open: () -> Unit) {
+        sharing = null
+        route = SetupRoute.Setup
+        guard {
+            this.from = from
+            open()
+        }
+    }
+
+    /** One account's own CLAUDE.md. */
+    fun openOwn(accountId: String) {
+        notice = null
+        val at = page
+        scope.launch {
+            val answer = api.own(origin, accountId)
+            val latest = reload()
+            if (!still(at)) return@launch
+            if (answer !is SetupAnswer.Ok || latest == null) {
+                if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+                from = null
+                page = SetupPage.Library
+                return@launch
+            }
+            val text = answer.body.text.orEmpty()
+            val who = SetupWho.everyone()
+            page = SetupPage.Editor(
+                null,
+                SetupDraft(++opened, accountId, text, "", false, false, "", who, false, SetupBase(text, who, null, 0, answer.body.own.sha256), kind = SetupKind.Own),
+            )
+        }
+    }
+
+    /** Share one of this account's rules with every account, from its row. */
+    fun shareRule(from: SetupFrom, rule: SetupRule) {
+        sharing = null
+        if (busy) return
+        busy = true
+        notice = null
+        val at = nav
+        scope.launch {
+            val answer = api.save(origin, rule.id, rule.rev, who = SetupWho.everyone())
+            busy = false
+            if (answer !is SetupAnswer.Ok) {
+                notice = SetupStatus.Refused(refusal(answer as SetupAnswer.Failed))
+                reload()
+                return@launch
+            }
+            if (at != nav || draft?.dirty == true) {
+                reload()
+                return@launch
+            }
+            this@SharedSetupController.from = from
+            route = SetupRoute.Setup
+            load(answer.body.rule.id) { draft, saved, view -> draft.copy(status = savedStatus(saved, view)) }
+        }
+    }
+
+    /** Take a hand-made file (and its identical copies) into Tether, from an account's row. */
+    fun shareHand(from: SetupFrom, hand: SetupHand, mode: SetupTake) {
+        sharing = null
+        val view = view ?: return
+        take(handCopies(view, hand), mode, from)
+    }
     private var opened = 0
 
     private val editor: SetupPage.Editor? get() = page as? SetupPage.Editor
@@ -191,6 +268,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         val draft = draft ?: return false
         val paths = draft.paths
         if (draft.saving || draft.theirs != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
+        if (draft.kind == SetupKind.Own) return view.own.firstOrNull { it.accountId == draft.id }?.editable != false && draft.dirty
         if (draft.kind == SetupKind.Instructions) {
             return view.instructions.editable && (draft.dirty || draft.base.sha256 == null || draft.failed.isNotEmpty())
         }
@@ -265,18 +343,27 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
 
     /** Take the hand-made copies into Tether, then open the rule. The files stay as they are. */
     fun takeHand(mode: SetupTake) {
-        val from = page as? SetupPage.Hand ?: return
+        val shown = page as? SetupPage.Hand ?: return
+        take(shown.group, mode, null)
+    }
+
+    /** [account]: asked on an account's page, else on the file's own page. */
+    private fun take(group: SetupHandGroup, mode: SetupTake, account: SetupFrom?) {
         if (busy) return
         busy = true
-        val group = from.group
+        notice = null
+        val at = nav
         val ids = if (mode == SetupTake.Here) group.accountIds.take(1) else group.accountIds
         scope.launch {
             val files = ids.map { SetupAdoptFile(it, group.file, group.sha256) }
             val answer = api.adopt(origin, files, if (mode == SetupTake.All) SetupWho.everyone() else SetupWho.only(ids))
             busy = false
-            val here = (page as? SetupPage.Hand)?.group == group
+            val here = if (account == null) (page as? SetupPage.Hand)?.group == group else at == nav && draft?.dirty != true
             if (answer !is SetupAnswer.Ok) {
-                if (here) {
+                // On an account page the reason stays there.
+                if (account != null) {
+                    notice = SetupStatus.Refused(refusal(answer as SetupAnswer.Failed))
+                } else if (here) {
                     page = SetupPage.Library
                     notice = SetupStatus.Refused(refusal(answer as SetupAnswer.Failed))
                 }
@@ -286,6 +373,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             if (!here) {
                 reload()
                 return@launch
+            }
+            if (account != null) {
+                from = account
+                route = SetupRoute.Setup
             }
             load(answer.body.rule.id) { draft, rule, view ->
                 when (mode) {
@@ -298,9 +389,9 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     }
 
     /** A row of the list, or Use the shared one on a stale draft. */
-    fun openRule(id: String) {
+    fun openRule(id: String, listOpen: Boolean = false) {
         notice = null
-        scope.launch { load(id) }
+        scope.launch { load(id) { draft, _, _ -> if (listOpen) draft.copy(listOpen = true) else draft } }
     }
 
     private suspend fun load(id: String, finish: (SetupDraft, SetupRule, SetupView) -> SetupDraft = { draft, _, _ -> draft }) {
@@ -311,6 +402,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         if (!still(from)) return
         if (answer !is SetupAnswer.Ok || latest == null) {
             if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+            from = null
             page = SetupPage.Library
             return
         }
@@ -362,7 +454,27 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         return true
     }
 
+    private suspend fun sendOwn(sent: SetupDraft): Boolean {
+        val id = sent.id ?: return false
+        val answer = api.saveOwn(origin, id, sent.base.sha256, sent.text)
+        if (answer !is SetupAnswer.Ok) {
+            refused(sent.serial, answer as SetupAnswer.Failed)
+            return false
+        }
+        val own = answer.body.own
+        view = view?.let { it.copy(own = it.own.filterNot { each -> each.accountId == own.accountId } + own) }
+        amend(sent.serial) { now ->
+            now.copy(
+                saving = false, theirs = null,
+                status = if (now.text != sent.text) null else SetupStatus.Saved(1, 1),
+                base = sent.base.copy(text = sent.text, sha256 = own.sha256),
+            )
+        }
+        return true
+    }
+
     private suspend fun send(sent: SetupDraft): Boolean {
+        if (sent.kind == SetupKind.Own) return sendOwn(sent)
         if (sent.kind == SetupKind.Instructions) return sendInstructions(sent)
         val answer = if (sent.id == null) {
             api.create(origin, sent.name.trim(), sent.text, sent.paths, sent.who)
@@ -418,7 +530,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         amend(now.serial) { it.copy(theirs = null, base = it.base.copy(
             rev = theirs.rev ?: it.base.rev, text = theirs.text ?: it.base.text,
             // None sent: there is no file any more.
-            sha256 = if (it.kind == SetupKind.Instructions) theirs.sha256 else it.base.sha256,
+            sha256 = if (it.kind == SetupKind.Rule) it.base.sha256 else theirs.sha256,
         )) }
         save()
     }
@@ -426,7 +538,11 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     /** Stale: drop his draft and read the newer one. */
     fun useTheirs() {
         val now = draft ?: return
-        if (now.kind == SetupKind.Instructions) openInstructions() else now.id?.let(::openRule)
+        when (now.kind) {
+            SetupKind.Instructions -> openInstructions()
+            SetupKind.Own -> now.id?.let(::openOwn)
+            SetupKind.Rule -> now.id?.let { openRule(it) }
+        }
     }
 
     /** A rule not in use: give it back to all accounts. */
@@ -491,8 +607,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                 refused(sent.serial, answer)
                 return@launch
             }
-            if (draft?.serial == sent.serial) page = SetupPage.Library
-            reload()
+            if (draft?.serial == sent.serial) toLibrary() else reload()
         }
     }
 
@@ -536,8 +651,16 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         }
     }
 
+    /** To the list, or back to the account page this one was opened from. */
     private fun toLibrary() {
+        val left = draft
+        val back = from
         page = SetupPage.Library
+        if (back != null) {
+            from = null
+            cameBack = if (left?.kind == SetupKind.Own) "own" else left?.id
+            route = SetupRoute.Account(back.entity)
+        }
         refresh()
     }
 
