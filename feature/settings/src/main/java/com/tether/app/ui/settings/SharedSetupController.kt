@@ -22,7 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /** The draft as last read or saved: what it is compared with, and what a save says it was made from. */
-data class SetupBase(val text: String, val who: SetupWho, val paths: List<String>?, val rev: Int)
+data class SetupBase(val text: String, val who: SetupWho, val paths: List<String>?, val rev: Int, val sha256: String? = null)
 
 /** The newer version a stale save met. */
 data class SetupTheirs(val text: String?, val rev: Int?)
