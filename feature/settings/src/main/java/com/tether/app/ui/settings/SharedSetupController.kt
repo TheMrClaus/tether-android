@@ -303,11 +303,11 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
 
     fun openInstructions() {
         notice = null
-        val from = page
+        val at = page
         scope.launch {
             val answer = api.instructions(origin)
             val latest = reload()
-            if (!still(from)) return@launch
+            if (!still(at)) return@launch
             if (answer !is SetupAnswer.Ok || latest == null) {
                 if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
                 return@launch
@@ -395,11 +395,11 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     }
 
     private suspend fun load(id: String, finish: (SetupDraft, SetupRule, SetupView) -> SetupDraft = { draft, _, _ -> draft }) {
-        val from = page
+        val at = page
         val answer = api.rule(origin, id)
         val latest = reload()
         // He moved on while it was read.
-        if (!still(from)) return
+        if (!still(at)) return
         if (answer !is SetupAnswer.Ok || latest == null) {
             if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
             from = null
