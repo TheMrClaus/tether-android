@@ -11,6 +11,13 @@ import org.junit.Test
 /** W131 (tth-3cso): every new chat starts in Auto; the operator's picked mode wins; existing chats keep theirs. */
 class NewChatAutoDefaultTest {
 
+    private fun prefs(mode: String, picked: Boolean = false): JsObj {
+        val row = JsObj.of("mode" to JsStr(mode))
+        return if (picked) row.put("modePicked", JsBool.TRUE) else row
+    }
+
+    private fun remembered(provider: String, row: JsObj) = DraftForm.rememberedModeFor(JsStr(provider), row)
+
     @Test
     fun aNewChatStartsInAuto() {
         assertEquals("bypassPermissions", DraftForm.defaultModeFor(JsStr("claude")))
@@ -18,6 +25,25 @@ class NewChatAutoDefaultTest {
         assertEquals("bypassPermissions", DraftForm.defaultModeFor(JsStr("antigravity")))
         assertEquals("bypassPermissions", DraftForm.defaultModeFor(JsStr("opencode")))
         assertEquals("", DraftForm.defaultModeFor(JsStr("pi")))
+    }
+
+    @Test
+    fun anOldStoredDefaultIsNotAPickButALaterOneIs() {
+        for (provider in listOf("codex", "antigravity", "opencode")) {
+            assertEquals(provider, "", remembered(provider, prefs("default")))
+            assertEquals(provider, "default", remembered(provider, prefs("default", picked = true)))
+            assertEquals(provider, "plan", remembered(provider, prefs("plan")))
+        }
+        assertEquals("default", remembered("claude", prefs("default")))
+    }
+
+    @Test
+    fun aStoredPickOfDefaultIsMarkedAndAnyOtherPickDropsTheMark() {
+        fun stored(prefs: JsObj, mode: String) = DraftForm.mergeDraftPreferences(prefs, JsStr("codex"), JsObj.of("mode" to JsStr(mode)))
+        fun row(all: JsObj) = (all["providerPreferences"] as JsObj)["codex"] as JsObj
+        val first = stored(JsObj.EMPTY, "default")
+        assertEquals(JsBool.TRUE, row(first)["modePicked"])
+        assertEquals(null, row(stored(first, "full-access"))["modePicked"])
     }
 
     @Test

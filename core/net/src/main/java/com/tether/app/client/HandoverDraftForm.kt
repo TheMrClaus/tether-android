@@ -94,6 +94,8 @@ object HandoverDraftForm {
             }
             "opencode" -> mode = if (source.approvalPolicy == "never") "bypassPermissions" else normalizeId(source.permissionMode)
             "reasonix" -> mode = normalizeId(source.permissionMode)
+            // W131: the source chat's own Mode; none stored is Manual, never the new-chat default.
+            "antigravity" -> mode = normalizeId(source.permissionMode).ifEmpty { "default" }
         }
         // df:910-916: Reasonix Approvals = the source's reported value, Ask when it reports none (or a value the draft does not know).
         val reported = source.toolApprovalState?.value
