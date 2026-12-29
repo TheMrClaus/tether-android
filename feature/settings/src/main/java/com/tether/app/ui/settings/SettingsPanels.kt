@@ -543,7 +543,7 @@ private fun SessionSettingsPanel(narrow: Boolean, binding: ServerSettingsBinding
             ServerToggleRow(AdvancedRows.archiveOnMerge, view, binding, narrow)
         }
         SettingsSection(AdvancedRows.DEFAULTS, AnnotatedString(AdvancedRows.DEFAULTS_CAPTION), narrow, modifier = Modifier.testTag(ServerSettingsTags.section("defaults")), last = true) {
-            ServerSelectRow(AdvancedRows.defaultPermissionMode, AdvancedRows.permissionModes, view, binding, narrow)
+            ServerSelectRow(if ((binding.serverProtocol ?: 0) >= 201) AdvancedRows.defaultPermissionMode else AdvancedRows.defaultPermissionModeBefore201, AdvancedRows.permissionModes, view, binding, narrow)
             ServerSelectRow(AdvancedRows.defaultSandboxPolicy, AdvancedRows.sandboxPolicies, view, binding, narrow)
             ServerToggleRow(AdvancedRows.defaultUseWorktree, view, binding, narrow)
             ServerRootsRow(AdvancedRows.allowedRoots, view, binding, narrow)

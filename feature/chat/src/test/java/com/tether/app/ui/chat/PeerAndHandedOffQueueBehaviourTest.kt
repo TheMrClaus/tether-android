@@ -35,7 +35,7 @@ class PeerAndHandedOffQueueBehaviourTest {
     private val interrupts = mutableListOf<String>()
     private val peer = QueueSpec("p", "Please also run the lint pass.", origin = "system", kind = "peer")
 
-    private fun show(folded: ChatFixtures.Folded, session: AgentSession = ComposerFixtures.session) {
+    private fun show(folded: ChatFixtures.Folded, session: AgentSession = ComposerFixtures.session, serverProtocol: Int? = null) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             ComposerHost(TetherSkin.StudioDark) {
@@ -51,6 +51,7 @@ class PeerAndHandedOffQueueBehaviourTest {
                     onRequestControls = {},
                     liveness = ComposerLiveness.Live,
                     tree = folded.tree,
+                    serverProtocol = serverProtocol,
                 )
             }
         }
@@ -78,7 +79,21 @@ class PeerAndHandedOffQueueBehaviourTest {
         rule.onAllNodes(hasSetTextAction() and androidx.compose.ui.test.hasContentDescription("Edit queued message")).assertCountEquals(0)
         rule.onNodeWithContentDescription(PEER_QUEUE_REMOVE_DESCRIPTION).performClick()
         assertEquals(listOf("p"), removes)
-        rule.onAllNodesWithContentDescription("Interrupt and send", substring = true).assertCountEquals(0)
+    }
+
+    // ---- tth-wmv3: a waiting row from another session has the same action as an operator row (never editable) ----
+    @Test
+    fun aWaitingPeerRowOffersInterruptAndSendLikeAnOperatorRow() {
+        // At v165 the action is on the row at every width; this engine cannot steer, so it reads Interrupt and send.
+        show(ComposerFixtures.delivery(peer), serverProtocol = 165)
+        rule.onNode(androidx.compose.ui.test.hasTestTag(QUEUE_INTERRUPT_TAG).or(androidx.compose.ui.test.hasTestTag(QUEUE_STEER_TAG)), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aWaitingPeerRowOffersNoActionWhileAHandoverIsPending() {
+        show(ComposerFixtures.delivery(peer), ComposerFixtures.session.copy(handoverPending = true), serverProtocol = 165)
+        rule.onNodeWithContentDescription("Message queue, 1 message").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasTestTag(QUEUE_INTERRUPT_TAG).or(androidx.compose.ui.test.hasTestTag(QUEUE_STEER_TAG)), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

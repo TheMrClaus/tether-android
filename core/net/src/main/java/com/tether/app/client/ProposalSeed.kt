@@ -29,8 +29,17 @@ object ProposalSeed {
     private fun JsObj.s(key: String): String? = (this[key] as? JsStr)?.value
 
     private fun operatorMode(entry: ProviderCatalogEntry, preferences: JsObj): String {
-        val remembered = ((preferences["providerPreferences"] as? JsObj)?.get(entry.key) as? JsObj)?.s("mode")?.trim()
-        return remembered?.takeIf { it.isNotEmpty() } ?: DraftForm.defaultModeFor(JsStr(entry.provider))
+        return remembered(entry, preferences).ifEmpty { DraftForm.defaultModeFor(JsStr(entry.provider)) }
+    }
+
+    private fun remembered(entry: ProviderCatalogEntry, preferences: JsObj): String =
+        DraftForm.rememberedModeFor(JsStr(entry.provider), (preferences["providerPreferences"] as? JsObj)?.get(entry.key))
+
+    /** W131: a Codex mode the agent NAMES answers all three axes: "plan" is read-only, Auto's name is Full access, any other Default permissions. */
+    private fun codexNamedPreset(mode: String): JsObj = when (mode) {
+        "plan" -> CodexModePresets.codexModePreset(JsStr(CodexModePresets.CODEX_DEFAULT_MODE)).put("sandboxPolicy", JsStr("read-only"))
+        "bypassPermissions" -> CodexModePresets.codexModePreset(JsStr("full-access"))
+        else -> CodexModePresets.codexModePreset(JsStr(mode))
     }
 
     /** Null when no row of the suggested harness and account is on this server (the card then has no editable rows). */
@@ -45,7 +54,15 @@ object ProposalSeed {
         val effort = suggestions.s("reasoningEffort") ?: if (fromSession) session.reasoningEffort.orEmpty() else ""
         val cwd = suggestions.s("cwd") ?: session.cwd
         val opMode = operatorMode(entry, preferences)
-        val base = CodexModePresets.codexModePreset(JsStr(opMode))
+        // W131: once the agent names one Codex axis, the ones it left out come from the operator's pick, else Default permissions
+        // (never from the Auto default, which would turn its suggestion into "nothing asks").
+        val namedAxis = listOf("sandboxPolicy", "approvalPolicy", "approvalsReviewer").any { suggestions[it] != null }
+        val named = if (entry.provider == "codex") suggestions.s("permissionMode") else null
+        val base = if (named != null) {
+            codexNamedPreset(named)
+        } else {
+            CodexModePresets.codexModePreset(JsStr(if (namedAxis) remembered(entry, preferences).ifEmpty { CodexModePresets.CODEX_DEFAULT_MODE } else opMode))
+        }
         val baseSandbox = (base["sandboxPolicy"] as? JsStr)?.value
         val basePolicy = (base["approvalPolicy"] as? JsStr)?.value
         val baseReviewer = (base["approvalsReviewer"] as? JsStr)?.value
@@ -62,7 +79,16 @@ object ProposalSeed {
         var mode = seed.mode
         if (entry.provider == "antigravity") {
             val perm = suggestions.s("permissionMode")
-            mode = if (perm == "default" || perm == "acceptEdits" || perm == "plan" || perm == "bypassPermissions") perm else DraftForm.defaultModeFor(JsStr("antigravity"))
+            mode = if (perm == "default" || perm == "acceptEdits" || perm == "plan" || perm == "bypassPermissions") perm else opMode
+        } else if (entry.acpModes) {
+            // W131: the agent's suggestion wins (Auto = the policy "never" or the Auto value), else the operator's pick, else Auto.
+            val perm = suggestions.s("permissionMode")
+            mode = when {
+                suggestions.s("approvalPolicy") == "never" || perm == AcpModes.AUTO -> AcpModes.AUTO
+                perm == AcpModes.MANUAL -> AcpModes.MANUAL
+                opMode == AcpModes.MANUAL -> AcpModes.MANUAL
+                else -> AcpModes.AUTO
+            }
         }
         val worktree = suggestions["worktree"] as? JsObj
         val useWorktree = (suggestions["useWorktree"] as? JsBool)?.value ?: (worktree != null)

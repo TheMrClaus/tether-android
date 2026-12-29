@@ -897,7 +897,7 @@ internal fun SessionSettingsTrigger(
             overflow = TextOverflow.Ellipsis,
             modifier = if (pill) Modifier.weight(1f, fill = false) else Modifier.weight(1f),
         )
-        if (autoOn) Text(tr("Auto"), style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
+        if (autoOn && label != tr("Auto")) Text(tr("Auto"), style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
         if (unknownMode) Text(tr("Unknown"), style = type.body.copy(fontSize = 9.92.sp, fontWeight = FontWeight(600)), color = t.warning)
         Icon(TetherIcons.SlidersHorizontal, contentDescription = null, tint = t.muted, modifier = Modifier.size(14.dp))
     }
@@ -969,8 +969,8 @@ internal fun SessionSettingsSheet(
         header = SheetHeader.Settings,
         // R7 (session-settings-sheet.tsx:508-520, 546-548): the search lives in the header of every Root view; the one rule shows
         // on Root with nothing typed; the Model view's rows run edge to edge.
-        headerExtra = if (view == SheetView.Root) ({ SheetSearchField(search, { search = it }, tr("Search models…"), tr("Search models")) }) else null,
-        showDivider = view == SheetView.Root && search.isBlank(),
+        headerExtra = if (view == SheetView.Root && controls.model != null) ({ SheetSearchField(search, { search = it }, tr("Search models…"), tr("Search models")) }) else null,
+        showDivider = view == SheetView.Root && controls.model != null && search.isBlank(),
         bodyFlush = view == SheetView.Model,
     ) {
         BackHandler(enabled = canStepBack) { view = SheetView.Root }

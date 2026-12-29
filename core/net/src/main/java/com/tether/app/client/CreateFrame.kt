@@ -28,7 +28,8 @@ import com.tether.app.protocol.tree.JsStr
  *   Claude included, sends none (ta-93qs: tether 6e38663's composer names no tier for Claude, so the
  *   server's one rule decides, as it does for the web).
  * - `approvalPolicy`: Codex sends `"never"` when its preset says so (Full access); opencode sends
- *   `"never"` when its mode is `bypassPermissions` (Build + Auto, issue #44); otherwise absent.
+ *   `"never"` when its mode is `bypassPermissions` (Build + Auto, issue #44), and so does a custom ACP
+ *   agent's Auto on a server that takes it ([AcpModes]); otherwise absent.
  * - `approvalsReviewer`: `"auto_review"` for Codex's Auto-review preset only.
  * - `useWorktree` always; `worktree` only when [DraftForm.buildWorktreeCreateRequest] makes one
  *   ([WorktreeDraft.request]: the web's builder as it is; [NewSessionGuard.resolve] then refuses an
@@ -63,7 +64,7 @@ object CreateFrame {
         val worktree = WorktreeDraft.request(form)?.let(::worktreeRequest)
         val approvalPolicy: String? = when {
             isCodex -> (codexPreset["approvalPolicy"] as? JsStr)?.value
-            autoMode && isOpencode -> "never"
+            autoMode && (isOpencode || entry.acpModes) -> "never"
             else -> null
         }
         val approvalsReviewer = if (isCodex && (codexPreset["approvalsReviewer"] as? JsStr)?.value == "auto_review") "auto_review" else null
@@ -74,7 +75,7 @@ object CreateFrame {
             provider = provider,
             cwd = form.s("cwd"),
             requestId = requestId,
-            permissionMode = HandoverDraftForm.permissionModeFor(provider, mode),
+            permissionMode = HandoverDraftForm.permissionModeFor(provider, mode, entry.acpModes),
             sandboxPolicy = if (isCodex) (codexPreset["sandboxPolicy"] as JsStr).value else null,
             approvalPolicy = approvalPolicy?.let { OrNull(it) },
             approvalsReviewer = approvalsReviewer?.let { OrNull(it) },
@@ -121,10 +122,12 @@ internal const val CODEX_DECLARED_DEFAULT_PROTOCOL = 195
 
 /** The catalog as a server of [protocol] meant it; an unknown protocol counts as older. */
 internal fun List<ProviderCatalogEntry>.fromServer(protocol: Int?): List<ProviderCatalogEntry> =
-    if (protocol != null && protocol >= CODEX_DECLARED_DEFAULT_PROTOCOL) {
-        this
-    } else {
-        map { if (it.provider == "codex" && it.profileId != null) it.copy(presetDefault = true) else it }
+    map {
+        when {
+            it.provider == "codex" && it.profileId != null && (protocol == null || protocol < CODEX_DECLARED_DEFAULT_PROTOCOL) -> it.copy(presetDefault = true)
+            it.provider == AcpModes.PROVIDER && AcpModes.supported(protocol) -> it.copy(acpModes = true)
+            else -> it
+        }
     }
 
 /**

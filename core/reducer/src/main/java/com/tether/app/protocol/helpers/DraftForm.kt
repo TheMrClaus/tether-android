@@ -26,13 +26,25 @@ object DraftForm {
     // lib/draft-form.ts:38
     const val CLAUDE_DEFAULT_PERMISSION_MODE = "bypassPermissions"
 
-    // lib/draft-form.ts:40
+    // lib/draft-form.ts defaultModeFor (W131: every new chat starts in Auto; Codex's Auto is Full access).
     fun defaultModeFor(provider: JsValue?): String = when {
         provider.isStr("claude") -> CLAUDE_DEFAULT_PERMISSION_MODE
-        provider.isStr("codex") -> CodexModePresets.CODEX_DEFAULT_MODE
-        // lib/draft-form.ts:75 is "default"; the owner wants Auto (Tether-side approve-all) as the Android default (12-19).
-        provider.isStr("antigravity") -> CLAUDE_DEFAULT_PERMISSION_MODE
+        provider.isStr("codex") -> "full-access"
+        provider.isStr("antigravity") || provider.isStr("opencode") || provider.isStr("acp") -> CLAUDE_DEFAULT_PERMISSION_MODE
         else -> ""
+    }
+
+    /** W131: what Codex, Antigravity and OpenCode started on before Auto, so a stored "default" may never have been a pick. */
+    private val DROPPED_OLD_DEFAULT_PROVIDERS = setOf("codex", "antigravity", "opencode")
+
+    /**
+     * lib/draft-form.ts rememberedModeFor: the remembered Mode of a row's preferences, or "" when none still counts. A "default"
+     * saved without `modePicked` for [DROPPED_OLD_DEFAULT_PROVIDERS] is ignored; every other value stays. Nothing is rewritten.
+     */
+    fun rememberedModeFor(provider: JsValue?, prefs: JsValue?): String {
+        val mode = normalizeId(prefs["mode"])
+        val old = mode == "default" && !truthy(prefs["modePicked"]) && (provider as? JsStr)?.value in DROPPED_OLD_DEFAULT_PROVIDERS
+        return if (old) "" else mode
     }
 
     // lib/draft-form.ts:61 — pinned → default → current → root, blanks skipped, first occurrence wins.
@@ -123,6 +135,8 @@ object DraftForm {
             val value = updates[field] ?: continue
             next = if (value.isStr("")) next.remove(field) else next.put(field, value)
         }
+        // W131: a "default" picked from now on counts (rememberedModeFor).
+        if (updates["mode"] != null) next = if (next["mode"].isStr("default")) next.put("modePicked", JsBool.TRUE) else next.remove("modePicked")
         val autoMode = updates["autoMode"]
         if (autoMode != null) next = if (truthy(autoMode)) next.put("autoMode", JsBool.TRUE) else next.remove("autoMode")
         return obj(preferences)
@@ -382,7 +396,7 @@ object DraftForm {
             "reasoningEffort",
             JsStr(resolveEffort(entry, model, userModified["reasoningEffort"], current["reasoningEffort"], initial["reasoningEffort"], prefs["reasoningEffort"])),
         )
-        result = result.put("mode", resolveMode(entry, userModified["mode"], current["mode"], initial["mode"], prefs["mode"]))
+        result = result.put("mode", resolveMode(entry, userModified["mode"], current["mode"], initial["mode"], JsStr(rememberedModeFor(entry["provider"], prefs))))
         result = result.put("autoMode", js(resolveAutoMode(entry, userModified["autoMode"], current["autoMode"], prefs["autoMode"])))
         // lib/draft-form.ts:758 — a late RESOLVE that lands the draft on another provider drops the Approvals choice.
         if (!strictEquals(result["key"], current["key"])) result = result.put("toolApproval", JsStr(DEFAULT_DRAFT_TOOL_APPROVAL))
@@ -400,7 +414,7 @@ object DraftForm {
         val prefs = preferences["providerPreferences"][jsToString(entry["key"])]
         val model = resolveModel(entry, JsBool.FALSE, JsStr(""), null, prefs["model"])
         val reasoningEffort = resolveEffort(entry, model, JsBool.FALSE, JsStr(""), null, prefs["reasoningEffort"])
-        val mode = resolveMode(entry, JsBool.FALSE, JsStr(""), null, prefs["mode"])
+        val mode = resolveMode(entry, JsBool.FALSE, JsStr(""), null, JsStr(rememberedModeFor(entry["provider"], prefs)))
         val autoMode = (prefs["autoMode"] as? JsBool)?.value ?: false
         return JsObj.of("model" to model, "reasoningEffort" to JsStr(reasoningEffort), "mode" to mode, "autoMode" to js(autoMode))
     }
@@ -474,7 +488,7 @@ object DraftForm {
                 val model = resolveCanonicalModelId(models, action["modelId"]).ifEmpty { draftDefaultModelId(entry) }
                 val prefs = preferences["providerPreferences"][jsToString(entry["key"])]
                 val reasoningEffort = resolveReasoningEffortForModel(models, JsStr(model), JsStr(normalizeId(prefs["reasoningEffort"])), entry["provider"])
-                val mode = normalizeId(prefs["mode"]).ifEmpty { defaultModeFor(entry["provider"]) }
+                val mode = rememberedModeFor(entry["provider"], prefs).ifEmpty { defaultModeFor(entry["provider"]) }
                 val autoMode = (prefs["autoMode"] as? JsBool)?.value ?: false
                 withCodexCurrent(
                     withForm(

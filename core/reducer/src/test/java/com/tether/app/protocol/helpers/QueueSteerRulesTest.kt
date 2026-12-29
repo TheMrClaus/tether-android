@@ -39,7 +39,7 @@ class QueueSteerRulesTest {
         assertTrue(QueueWait.rowOffersAction(a, steerSupported = false, nextRowId = "a"))
         assertFalse(QueueWait.rowOffersAction(b, steerSupported = false, nextRowId = "a"))
         assertFalse("a held row", QueueWait.rowOffersAction(row("h", held = true), true, "a"))
-        assertFalse("a peer row", QueueWait.rowOffersAction(row("p", kind = "peer", origin = "system"), true, "a"))
+        assertTrue("a peer row", QueueWait.rowOffersAction(row("p", kind = "peer", origin = "system"), true, "a"))
     }
 
     @Test fun theWaitLabelFollowsTheModeAndTheRefusal() {

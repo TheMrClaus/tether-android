@@ -193,6 +193,29 @@ object ScheduledRules {
     val PI_POSTURE_WORD: String get() = tr("No approvals")
     val PI_POSTURE_TITLE: String get() = tr("Runs tools without asking: Pi has no approvals")
 
+    /** W131 (web lib/schedule-form.ts): the label of the no-mode row. */
+    fun noModeLabel(provider: String, autoByDefault: Boolean): String =
+        if (autoByDefault && provider in AUTO_BY_DEFAULT) tr("Default (Auto)") else tr("Server default")
+
+    /** W131: the line under a no-mode schedule's Mode; null where there is nothing to say. */
+    fun noModeLine(provider: String, sandboxPolicy: String?, autoByDefault: Boolean): String? = when {
+        !autoByDefault || provider !in AUTO_BY_DEFAULT -> null
+        provider != "codex" -> tr("With no mode picked, each run is in Auto: nothing asks.")
+        sandboxPolicy == null || sandboxPolicy == "off" -> tr("With no mode picked, each run is in Auto: full access, nothing asks.")
+        else -> tr("Each run is in Auto inside this sandbox: nothing asks.")
+    }
+
+    /** The first server that runs an operator's mode-less schedule in Auto. */
+    const val AUTO_SCHEDULES_MIN_PROTOCOL = 201
+
+    fun autoByDefault(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= AUTO_SCHEDULES_MIN_PROTOCOL
+
+    private val AUTO_BY_DEFAULT = setOf("claude", "codex", "antigravity", "opencode", "acp")
+
+    /** lib/schedule-form.ts `schedulePostureTag`: a mode-less row the server says runs in Auto. */
+    val AUTO_POSTURE_WORD: String get() = tr("Auto")
+    val AUTO_POSTURE_TITLE: String get() = tr("Runs tools without asking: no mode is picked, so each run is in Auto")
+
     /** lib/schedule-form.ts:39 `scheduleHasMode`: a Pi schedule has no Mode field. */
     fun hasModeField(provider: String): Boolean = provider != "pi"
 

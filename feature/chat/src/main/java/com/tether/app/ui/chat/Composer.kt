@@ -459,8 +459,10 @@ fun Composer(
     val stopPanelOpen = stopOpen != null && interruptTurnId != null && stopOpen.turnId == interruptTurnId && stopPanelEligible && interruptLock == null
     val stopBoxShown = stopPanelOpen && stoppableCount > 0
     val stopChecked = stopBoxShown && stopOpen?.stopBackground == true
+    // Another session's row has no action while a handover is pending (a stage, or the row's own flag).
+    val handoverPending = session?.handedOffTo.isNullOrEmpty() && (handoverStage != null || session?.handoverPending == true)
     val rowConfirmId = (openConfirm as? OpenConfirm.Row)?.takeIf { it.turnId == interruptTurnId && interruptLock == null }?.queueId
-    val confirmStale = openConfirm != null && !stopPanelOpen && (rowConfirmId == null || projection?.queuedMessages.orEmpty().none { it.queueId == rowConfirmId && QueueWait.rowOffersAction(it, steerEnabled, QueueWait.interruptAndSendRowId(projection?.queuedMessages.orEmpty())) })
+    val confirmStale = openConfirm != null && !stopPanelOpen && (rowConfirmId == null || projection?.queuedMessages.orEmpty().none { it.queueId == rowConfirmId && QueueWait.rowOffersAction(it, steerEnabled, QueueWait.interruptAndSendRowId(projection?.queuedMessages.orEmpty()), handoverPending) })
     // AW.3.5 focus: keyboard input mode only; never the soft keyboard on touch.
     val inputModeManager = LocalInputModeManager.current
     val stopKeyFocus = remember { FocusRequester() }
@@ -627,8 +629,8 @@ fun Composer(
 
     val models = controls?.models ?: emptyList()
     // T7.2: the row's state, derived from the session, its controls reply and the Codex catalog.
-    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, busy) {
-        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, busy) }
+    val composerControls = remember(session, controls, controlActions.codex, controlActions.opencode, pinnedModels, busy, serverProtocol) {
+        session?.let { ComposerControlsModel.derive(it, controls, controlActions.codex, pinnedModels, controlActions.opencode, busy, serverProtocol) }
     }
     // The web swaps the pill row for the sheet key below 64rem of VIEWPORT (globals.css:7347-7352).
     // globals.css :11673-11677 (design B2): the side chat keeps the compact control row at every width; the live mode row is off.
@@ -1276,6 +1278,7 @@ fun Composer(
                             openConfirm = id?.let { OpenConfirm.Row(it, interruptTurnId) }
                         },
                         handoverStage = handoverStage.takeIf { handoverHolding },
+                        handoverPending = handoverPending,
                         handoverV151 = handoverV151,
                     )
                 }
@@ -1429,7 +1432,8 @@ fun Composer(
                             { mod ->
                                 val hasOther = liveControls.effort != null || liveControls.effortNoneHint != null || liveControls.mode != null || liveControls.fastMode != null || liveControls.auto != null || liveControls.autoContinue != null || liveControls.askFirst != null || handlers.openProviderControls != null
                                 SessionSettingsTrigger(
-                                    label = liveControls.model?.label?.ifEmpty { null } ?: tr("Select model"),
+                                    // session-settings-sheet.tsx: with no model (a custom ACP agent) the key reads the Mode.
+                                    label = liveControls.model?.let { it.label.ifEmpty { null } } ?: liveControls.mode?.takeIf { liveControls.model == null }?.label?.ifEmpty { null } ?: tr("Select model"),
                                     provider = session!!.provider,
                                     autoOn = liveControls.auto?.on == true || (liveControls.mode?.current?.danger == true && !liveControls.unknownMode),
                                     unknownMode = liveControls.unknownMode,

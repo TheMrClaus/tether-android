@@ -194,15 +194,15 @@ class DraftComposerModelTest {
     }
 
     @Test
-    fun codexStartsOnDefaultPermissionsAndAnEngineWithoutModesOnBypass() = runTest {
+    fun codexStartsOnFullAccessAndAnEngineWithoutModesOnBypass() = runTest {
         val h = harness()
         h.model.submitChoice(NewSessionChoice("codex", "codex", null), A)
         h.client.created("c1", "req-1")
         h.deliverCreated()
         h.model.submitChoice(NewSessionChoice("pi", "pi", null), A)
         val (codex, pi) = h.client.frames
-        assertEquals("workspace-write", codex.sandboxPolicy)
-        assertNull(codex.approvalPolicy)
+        assertEquals("off", codex.sandboxPolicy)
+        assertEquals("never", codex.approvalPolicy?.value)
         assertNull(codex.approvalsReviewer)
         assertEquals("bypassPermissions", pi.permissionMode)
         assertNull(pi.sandboxPolicy)

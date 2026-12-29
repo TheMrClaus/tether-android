@@ -179,7 +179,6 @@ private class Seed(shot: DraftShot, val browser: BrowserShot? = null, val option
                 }
                 OptionsShot.Opencode -> {
                     model.selectProviderAndModel("opencode", "m1")
-                    check(model.toggleAuto("opencode"))
                 }
             }
             model.setText(PROMPT)

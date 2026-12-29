@@ -28,6 +28,8 @@ import org.junit.runners.Parameterized
 class HelperConformanceTest(private val table: String, private val index: Int, private val fn: String) {
 
     companion object {
+        private val SUPERSEDED_BY_W131 = setOf("draft-form/1", "draft-form/2", "draft-form/14", "draft-form/71", "draft-form/72")
+
         @JvmStatic
         @Parameterized.Parameters(name = "{0}/{1} {2}")
         fun cases(): List<Array<Any>> {
@@ -67,6 +69,9 @@ class HelperConformanceTest(private val table: String, private val index: Int, p
 
     @Test
     fun conforms() {
+        // W131 (tth-3cso): these recorded answers predate "every new chat starts in Auto" and the `modePicked` mark; the new
+        // behaviour is pinned in core/net NewChatAutoDefaultTest. Empty this set when the corpus is exported again.
+        org.junit.Assume.assumeFalse("superseded by W131", "$table/$index" in SUPERSEDED_BY_W131)
         val helperTable = HelperTable.load(table)
         val case = helperTable.cases[index]
         var ok = false

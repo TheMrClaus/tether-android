@@ -274,9 +274,9 @@ class DraftSessionOptionsTest {
         h.model.selectProviderAndModel("claude", "opus")
         assertEquals("Claude starts on Auto", "bypassPermissions", h.mode())
         h.model.selectProviderAndModel("codex", "gpt-5")
-        assertEquals("Codex starts on Default permissions", "default", h.mode())
+        assertEquals("Codex starts on Full access", "full-access", h.mode())
         h.model.selectProviderAndModel("opencode", "oc")
-        assertEquals("opencode starts untouched (Build)", "", h.mode())
+        assertEquals("opencode starts on Auto", "bypassPermissions", h.mode())
         h.model.selectProviderAndModel("pi", "pi-1")
         assertEquals("", h.mode())
     }
@@ -313,7 +313,7 @@ class DraftSessionOptionsTest {
         assertEquals("auto_review", again.send().approvalsReviewer?.value)
         val elsewhere = harness(store, origin = B)
         elsewhere.model.selectProviderAndModel("codex", "gpt-5")
-        assertEquals("server B never sees A's choice", "default", elsewhere.mode())
+        assertEquals("server B never sees A's choice", "full-access", elsewhere.mode())
     }
 
     @Test
@@ -350,7 +350,6 @@ class DraftSessionOptionsTest {
     fun theOpencodeAutoChipIsBuildPlusApprovalNever() = runTest {
         val h = harness()
         h.model.selectProviderAndModel("opencode", "oc")
-        assertTrue(h.model.toggleAuto("opencode"))
         assertEquals("bypassPermissions", h.mode())
         val on = h.send()
         assertEquals("bypassPermissions", on.permissionMode)
@@ -479,7 +478,7 @@ class DraftSessionOptionsTest {
         val fresh = harness()
         fresh.push(workAsOpencode)
         fresh.model.selectProvider("work")
-        assertEquals("", fresh.mode())
+        assertEquals("bypassPermissions", fresh.mode())
     }
 
     /** r2 (security F1): a tap on rows drawn for Claude that lands after the row became opencode. */
@@ -492,15 +491,16 @@ class DraftSessionOptionsTest {
         h.push(workAsOpencode)
         assertFalse("Claude's Auto row, tapped late", h.model.selectMode("bypassPermissions", drawn.provider))
         assertFalse(h.model.toggleAuto(drawn.provider))
-        assertEquals("", h.mode())
-        assertNull(h.send().approvalPolicy)
+        assertEquals("bypassPermissions", h.mode())
+        assertEquals("the new row's own default", "never", h.send().approvalPolicy?.value)
         runCurrent()
         assertNull("nothing remembered", (h.store.prefsOf(A, "work") as? JsObj)?.get("mode"))
         // Control: drawn for the provider the row is now, it is taken.
         h.client.createErrors.value = CreateErrorReply("no", 1, "req-1")
         h.model.onCreateError(h.client.createErrors.value!!)
         assertTrue(h.model.toggleAuto("opencode"))
-        assertEquals("never", h.send().approvalPolicy?.value)
+        assertEquals("default", h.mode())
+        assertNull(h.send().approvalPolicy)
     }
 
     /** ta-coik.4: the Effort control lists every variant the catalog sends (draft-composer.tsx:119-125), and the frame sends the pick. */
