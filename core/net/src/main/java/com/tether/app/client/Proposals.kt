@@ -68,8 +68,11 @@ object Proposals {
             entry.provider, entry.toDraftEntry()["models"], model, (form["reasoningEffort"] as? com.tether.app.protocol.tree.JsStr)?.value ?: "",
         )
         kept["reasoningEffort"] = kotlinx.serialization.json.JsonPrimitive(effort)
-        // W131: a custom ACP agent's Manual says so outright, or it could fall to the proposer's Auto.
-        if (entry.acpModes && "approvalPolicy" !in kept) kept["approvalPolicy"] = kotlinx.serialization.json.JsonNull
+        // W131: a key left out falls to the agent's own suggestion on the server, so "asks" is said outright (an explicit null),
+        // as the web sends it: both Codex keys, and the approval policy of OpenCode and a custom ACP agent.
+        val asksByPolicy = entry.acpModes || entry.provider == "codex" || entry.provider == "opencode"
+        if (asksByPolicy && "approvalPolicy" !in kept) kept["approvalPolicy"] = kotlinx.serialization.json.JsonNull
+        if (entry.provider == "codex" && "approvalsReviewer" !in kept) kept["approvalsReviewer"] = kotlinx.serialization.json.JsonNull
         // Codex "Current (custom)": the agent's own triple goes out as it is (no preset reproduces it).
         if (entry.provider == "codex" && codexCurrent != null && (form["mode"] as? com.tether.app.protocol.tree.JsStr)?.value == HandoverDraftForm.CODEX_CURRENT_MODE) {
             codexCurrent.sandboxPolicy?.takeIf { it.isNotEmpty() }?.let { kept["sandboxPolicy"] = kotlinx.serialization.json.JsonPrimitive(it) }
