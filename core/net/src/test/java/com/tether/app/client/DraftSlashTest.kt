@@ -3,6 +3,7 @@ package com.tether.app.client
 import com.tether.app.protocol.Attachment
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.SessionModelOption
+import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.ProviderInfo
 import com.tether.app.ui.StubClient
 import com.tether.app.ui.prefs.InMemoryDraftStore
@@ -66,11 +67,17 @@ class DraftSlashTest {
             creates += NewSessionGuard.resolve(request, providerCatalog.value, providers.value) ?: return NewSessionResult.NotOffered
             return NewSessionResult.Sent
         }
+
+        val firstSends = mutableListOf<Triple<String, String, String?>>()
+        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
+            firstSends += Triple(sessionId, text, key)
+            return true
+        }
     }
 
     private fun TestScope.model(client: Client, provider: String = "claude", text: String = ""): DraftComposerModel {
         var n = 0
-        val model = DraftComposerModel(client, InMemoryDraftStore(), backgroundScope, { "/w" }, newRequestId = { "req-${++n}" })
+        val model = DraftComposerModel(client, InMemoryDraftStore(), backgroundScope, { "/w" }, newRequestId = { "req-${++n}" }, newFirstKey = { "key-$n" })
         model.onOrigin(A)
         runCurrent()
         model.refresh()
@@ -266,5 +273,75 @@ class DraftSlashTest {
         assertEquals("/exit", model.state.value.text)
         assertEquals("/exit would end this session — run it from a terminal instead.", model.state.value.error)
         assertTrue(client.creates.isEmpty())
+    }
+
+    // -- v201: the create carries the first command ------------------------------------------------
+
+    private fun at201() = Client().also { it.serverProtocolVersion.value = 201 }
+
+    private fun Client.created(id: String) {
+        val session = AgentSession(id = id, provider = "claude", name = id, cwd = "/w", status = "ready", startedAt = 1, updatedAt = 1)
+        createdSessions.value = CreatedReply(session, 1, creates.last().requestId, linkEpoch.value, null)
+    }
+
+    @Test
+    fun at201TheCreateCarriesTheCommandsHeadAndTheFirstSendItsKey() = runTest {
+        for ((text, head) in listOf("/panel" to "/panel", "/panel secret words\nand more  " to "/panel x", "/home/x y" to "/home/x x")) {
+            val client = at201()
+            val model = model(client, text = text)
+            assertEquals(DraftSubmitResult.Sent, model.go())
+            assertTrue("nothing is asked before the create", client.slash.asks.isEmpty())
+            val first = client.creates.single().firstSlash!!
+            assertEquals(head, first.head)
+            client.created("s9")
+            model.onCreated(client.createdSessions.value!!)
+            assertEquals(listOf(Triple("s9", text.trim(), first.key as String?)), client.firstSends)
+        }
+    }
+
+    @Test
+    fun at201WhatIsNoCommandCarriesNothing() = runTest {
+        for (text in listOf("hello", " /panel", "/")) {
+            val client = at201()
+            val model = model(client, text = text)
+            assertEquals(DraftSubmitResult.Sent, model.go())
+            assertNull(text, client.creates.single().firstSlash)
+            client.created("s9")
+            model.onCreated(client.createdSessions.value!!)
+            assertEquals(listOf<String?>(null), client.firstSends.map { it.third })
+        }
+    }
+
+    @Test
+    fun aServerBefore201GetsNoFieldAndIsStillAsked() = runTest {
+        val client = Client()
+        model(client, text = "/panel").go()
+        runCurrent()
+        assertEquals(1, client.slash.asks.size)
+        assertNull(client.creates.single().firstSlash)
+    }
+
+    @Test
+    fun at201ARefusedCreateKeepsTheTextAndSaysWhyInTheWebsWords() = runTest {
+        val cases = listOf(
+            CreateErrorReply("server words", 1, code = "slash_terminal_only", commandName = "panel") to
+                "This command only works in the harness's own terminal screen.",
+            CreateErrorReply("server words", 1, code = "slash_use_control", commandName = "permissions", control = "other") to
+                "Use Tether's own control for /permissions.",
+            CreateErrorReply("server words", 1, code = "slash_not_yet", commandName = "tree") to "Tether cannot run this command yet.",
+            CreateErrorReply("server words", 1, code = "slash_unavailable", commandName = "compact") to "This command is not available here.",
+            CreateErrorReply("server words", 1, code = "slash_from_later", commandName = "x") to "server words",
+            CreateErrorReply("another refusal", 1, code = "handoff_x") to "another refusal",
+        )
+        for ((reply, words) in cases) {
+            val client = at201()
+            val model = model(client, text = "/panel")
+            model.go()
+            assertTrue(model.onCreateError(reply.copy(requestId = client.creates.single().requestId, linkEpoch = 1)))
+            assertEquals(words, model.state.value.error)
+            assertEquals("/panel", model.state.value.text)
+            assertFalse(model.state.value.creating)
+            assertTrue(client.firstSends.isEmpty())
+        }
     }
 }

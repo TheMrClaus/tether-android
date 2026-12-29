@@ -13,6 +13,7 @@ import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.HELLO_CLIENT_ANDROID
 import com.tether.app.protocol.NodeSummary
 import com.tether.app.protocol.PROTOCOL_VERSION
+import com.tether.app.protocol.reduce.SlashReasons
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
@@ -3915,7 +3916,11 @@ class RealTetherClient(
                     }
                     HandoverRoute.Composer -> handoverRefusalsFlow.tryEmit(Unit)
                     // use-tether.ts :1860-1863: a refused Fork again / keep / close (no requestId) reads as the plain fork sentence.
-                    null -> if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
+                    // v201: a create refused for its first command reads as the box says it, in the app's language.
+                    null -> if (message.requestId != null && message.sessionId == null && message.code?.startsWith("slash_") == true) {
+                        val words = SlashReasons.newChat(message.code!!, LabelText.label(message.commandName), message.control)
+                        emitServerErrorIfCurrent(webSocket, words ?: message.message)
+                    } else if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
                         emitServerErrorIfCurrent(webSocket, ForkActions.errorText(message.code, message.message))
                     } else {
                         val reading = Handover.readError(message.message, handoverRequestedAt, clock(), Handover.v151(serverProtocolVersionState.value))
@@ -3927,7 +3932,10 @@ class RealTetherClient(
                 var errorReply: CreateErrorReply? = null
                 ifCurrent(webSocket) {
                     createErrorSeq += 1
-                    val reply = CreateErrorReply(LabelText.error(message.message), createErrorSeq, message.requestId, epoch, socketOrigin)
+                    val reply = CreateErrorReply(
+                        LabelText.error(message.message), createErrorSeq, message.requestId, epoch, socketOrigin,
+                        code = message.code, commandName = LabelText.label(message.commandName), control = message.control,
+                    )
                     createErrorsState.value = reply
                     createErrorRepliesFlow.tryEmit(reply)
                     message.requestId?.let { recordCreateReplyLocked(it, CreateReplyRecord.Failed(reply)) }
@@ -4772,14 +4780,14 @@ class RealTetherClient(
      * the socket is still the create's ([expectedEpoch]); a sign-in switch (login / pair, on IO)
      * therefore cannot slip between the check and the record and file it in another server's outbox.
      */
-    override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean {
+    override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
         var evicted = GivenUp.NONE
         val recorded = synchronized(lock) {
             if (pendingOrigin != expectedOrigin || socketOrigin != expectedOrigin || socket == null) return@synchronized false
             if (epoch != expectedEpoch || haltedLocked()) return@synchronized false
             val session = sessionsState.value.firstOrNull { it.id == sessionId } ?: return@synchronized false
             if (session.readOnly || !session.handedOffTo.isNullOrEmpty()) return@synchronized false
-            evicted = recordLocked(PendingInput.KIND_SEND, sessionId, text, null, null)
+            evicted = recordLocked(PendingInput.KIND_SEND, sessionId, text, null, null, key = key)
             true
         }
         if (recorded) afterRecord(evicted)
@@ -4839,8 +4847,10 @@ class RealTetherClient(
         attachments: List<Attachment>?,
         mention: com.tether.app.protocol.DelegateMention?,
         context: com.tether.app.protocol.MessageContext? = null,
+        /** v201: the key `create.firstSlash` already named; null mints one. */
+        key: String? = null,
     ): GivenUp {
-        val result = PendingInput.addRecord(pendingStore, PendingInput.newKey(), kind, sessionId, text, clock(), attachments, mention, context)
+        val result = PendingInput.addRecord(pendingStore, key ?: PendingInput.newKey(), kind, sessionId, text, clock(), attachments, mention, context)
         pendingStore = result.store
         forgetLocked(result.evicted.map { it.key })
         return givenUpLocked(result.evicted)

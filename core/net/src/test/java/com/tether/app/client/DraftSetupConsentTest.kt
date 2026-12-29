@@ -54,7 +54,7 @@ class DraftSetupConsentTest {
             return NewSessionResult.Sent
         }
 
-        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean = true
+        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean = true
         override fun send(sessionId: String, text: String, attachments: List<Attachment>) = Unit
 
         override fun inspectSetup(cwd: String, worktree: WorktreeCreateRequest, requestId: String, expectedEpoch: Long): Boolean {

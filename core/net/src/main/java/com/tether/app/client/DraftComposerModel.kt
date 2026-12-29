@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.Attachment
+import com.tether.app.protocol.ClientMessage
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.reduce.ComposerSlash
 import com.tether.app.protocol.reduce.SlashModel
@@ -264,6 +265,8 @@ class DraftComposerModel(
     private val persistPicks: Boolean = true,
     /** W129: how long a send waits for the command check before it goes ahead (the server still judges the message). */
     private val commandCheckTimeoutMs: Long = COMMAND_CHECK_TIMEOUT_MS,
+    /** v201: the send key of a first message that is a command, minted before its create. */
+    private val newFirstKey: () -> String = PendingInput::newKey,
 ) {
     private val _state = MutableStateFlow(DraftComposerState())
     val state: StateFlow<DraftComposerState> = _state.asStateFlow()
@@ -301,6 +304,8 @@ class DraftComposerModel(
         val errorSnapshot: Long,
         /** T8.5: the takeover source snapshotted with the prompt (use-draft-composer.ts :358). */
         val takeoverFrom: String? = null,
+        /** v201: the key `create.firstSlash` named; the first send carries it. */
+        val firstKey: String? = null,
     )
 
     /** T8.5 (dashboard.tsx :246-249 takeoverPrefillRef): the source whose brief already seeded the prompt. */
@@ -995,6 +1000,7 @@ class DraftComposerModel(
         val s = _state.value
         val requestId = newRequestId()
         val epoch = client.linkEpoch.value
+        val firstSlash = firstSlash(s)
         // Snapshot BEFORE the send: the reply can land (on the socket's thread) before it returns.
         val created = PendingCreate(
             requestId = requestId,
@@ -1005,13 +1011,14 @@ class DraftComposerModel(
             createdSnapshot = client.createdSessions.value?.seq ?: 0L,
             errorSnapshot = client.createErrors.value?.seq ?: 0L,
             takeoverFrom = s.takeoverSourceId,
+            firstKey = firstSlash?.key,
         )
         submitting = true
         pending = created
         _state.update { it.copy(creating = true, error = "") }
         // v151 (use-draft-composer.ts:628): the Session name rides only on a server that names the session from it.
         val name = s.name.takeIf { Handover.v151(client.serverProtocolVersion.value) }
-        val request = NewSessionRequest(NewSessionChoice(entry.key, entry.provider, entry.profileId), s.form, s.modified, requestId, epoch, setupConsent, name)
+        val request = NewSessionRequest(NewSessionChoice(entry.key, entry.provider, entry.profileId), s.form, s.modified, requestId, epoch, setupConsent, name, firstSlash)
         val result = try {
             client.createNewSession(request, expectedOrigin)
         } finally {
@@ -1072,6 +1079,15 @@ class DraftComposerModel(
         text.trim().let { if (it.startsWith("/") && !text.startsWith("/")) text.trimEnd() else it }
 
     private fun slashServer(): Boolean = (client.serverProtocolVersion.value ?: 0) >= NewChatSlashSource.PROTOCOL
+
+    private fun judgesAtCreate(): Boolean = (client.serverProtocolVersion.value ?: 0) >= NewChatSlashSource.FIRST_SLASH_PROTOCOL
+
+    /** v201: what the create says about a first message that is a command (use-draft-composer.ts submit). */
+    private fun firstSlash(s: DraftComposerState): ClientMessage.FirstSlash? {
+        if (!judgesAtCreate() || s.staged.isNotEmpty() || s.takeoverSourceId != null) return null
+        val command = parseSlash(firstPrompt(s.text)) ?: return null
+        return ClientMessage.FirstSlash(NewChatSlashSource.firstHead(command), newFirstKey())
+    }
 
     /** The provider, account and folder the form names now, or null while one is missing. */
     private fun commandChoice(): NewChatChoice? {
@@ -1135,6 +1151,8 @@ class DraftComposerModel(
             setText("")
             return DraftSubmitResult.ModelPicker
         }
+        // v201: the create judges the command itself, before it makes anything.
+        if (judgesAtCreate()) return null
         val choice = commandChoice() ?: return null
         val key = commandCheckKey()
         commandCheckKey = key
@@ -1379,7 +1397,7 @@ class DraftComposerModel(
                 // r2 (security F1): the durable send, recorded only if, in the same step under the
                 // client's lock, the outbox and the live socket are still the create's server and
                 // socket; a first transmission now, at most once under its own key.
-                if (client.sendFirst(sessionId, p.prompt, p.origin, p.linkEpoch)) onFirstSent() else orphan(p, sessionId)
+                if (client.sendFirst(sessionId, p.prompt, p.origin, p.linkEpoch, p.firstKey)) onFirstSent() else orphan(p, sessionId)
             }
             else -> {
                 // Attachments go once, on the same socket, when the new session is live there (the
@@ -1449,7 +1467,9 @@ class DraftComposerModel(
         settle(p)
         // The web needs a message to unlock; a matching refusal whose words cleaned to nothing still
         // unlocks here (never stuck), with the app's own words.
-        _state.update { it.copy(creating = false, error = reply.message.ifEmpty { DRAFT_REFUSED_COPY }) }
+        // v201: a refused first command reads in the app's language; the text stays in the box.
+        val command = reply.code?.takeIf { it.startsWith("slash_") }?.let { SlashReasons.newChat(it, reply.commandName.orEmpty(), reply.control) }
+        _state.update { it.copy(creating = false, error = command ?: reply.message.ifEmpty { DRAFT_REFUSED_COPY }) }
     }
 
     /**

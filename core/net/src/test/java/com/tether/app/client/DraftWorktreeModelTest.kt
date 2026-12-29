@@ -62,7 +62,7 @@ class DraftWorktreeModelTest {
             return NewSessionResult.Sent
         }
 
-        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean {
+        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
             sends += sessionId to text
             return true
         }

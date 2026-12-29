@@ -394,6 +394,8 @@ sealed interface ServerMessage {
         /** v200 (W129): the session and command name of a refused slash command (`slash_*`). */
         val sessionId: String? = null,
         val commandName: String? = null,
+        /** `params.control` of a `slash_use_control` refusal ("model", else Tether's own control). */
+        val control: String? = null,
     ) : ServerMessage {
         /** The pending record's key this refusal names (a send's idempotencyKey, else a queue-add's queueId). */
         val recordKey: String? get() = idempotencyKey ?: queueId
@@ -1148,6 +1150,7 @@ private object ServerDecoders {
                 queueId = r.o.str("queueId"),
                 sessionId = r.o.str("sessionId"),
                 commandName = (r.o["params"] as? JsonObject)?.str("name"),
+                control = (r.o["params"] as? JsonObject)?.str("control"),
             )
         },
         "stop_background_result" to { r ->

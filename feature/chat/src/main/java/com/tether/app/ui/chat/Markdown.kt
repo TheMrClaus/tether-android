@@ -131,6 +131,13 @@ internal class FileLinkDraw(val host: WorkspaceFileLinks, val anchor: FileMentio
         val built = java.util.concurrent.atomic.AtomicInteger()
     }
 
+    /** tth-3cso: the server said the file at [path] is there (asks when it is not known). No checker: never. */
+    fun confirmed(path: String): Boolean {
+        val e = existence ?: return false
+        e.request(path)
+        return e.get(path) == true
+    }
+
     /** The mentions in [text] ([source]); each one drawn spends from the budget. */
     fun detect(text: String, source: FileLinkSource): List<FileLinkRange> {
         // A relative mention asks the server whether its file exists; only an explicit "missing" answer unlinks it.
@@ -272,7 +279,7 @@ internal fun linePlan(nodes: List<MdInline>, showPaths: Boolean): ProsePlan {
             is MdInline.Link -> walk(node.children)
             is MdInline.FileLink -> {
                 walk(node.children)
-                if (showPaths && showsPath(node)) {
+                if ((showPaths || node.checkExists) && showsPath(node)) {
                     segments.add(ProsePlan.Segment(" ("))
                     segments.add(ProsePlan.Segment(shortTarget(node.href), code = true))
                     segments.add(ProsePlan.Segment(")"))
@@ -331,7 +338,7 @@ private fun AnnotatedString.Builder.appendInline(
             ) { appendInline(node.children, t, type, weight, onLink, cursor, plan) }
             // ta-9jnm: a markdown link to a path is a link only where the host can open it; elsewhere its label, then the
             // path, quiet and inert (no find marks: [countInlineMatches] counts the label only).
-            is MdInline.FileLink -> if (files == null) {
+            is MdInline.FileLink -> if (files == null || (node.checkExists && !files.confirmed(node.target.path))) {
                 appendInline(node.children, t, type, weight, onLink, cursor, plan)
                 if (showsPath(node)) appendTarget(node.href, paren = true, cursor = null, t = t, plan = plan)
             } else {
@@ -523,7 +530,7 @@ private class Margins(val top: Dp, val bottom: Dp)
  */
 @Composable
 fun MarkdownBody(
-    blocks: List<MdBlock>,
+    parsed: List<MdBlock>,
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
@@ -541,6 +548,9 @@ fun MarkdownBody(
     val context = LocalContext.current
     val fileHost = if (fileLinks) LocalWorkspaceFileOpener.current else null
     val opener = LocalLinkOpener.current
+    // tth-3cso: relative pictures are read from the session's folder, on every surface that shows this chat's prose.
+    val cwd = LocalWorkspaceFileOpener.current?.cwd
+    val blocks = remember(parsed, cwd) { withRelativePictures(parsed, cwd) }
     // ta-coik.8: a tap opens the link at once, like the web's `<a target="_blank">` (no sheet).
     // The drawn paragraphs are remembered without the handler in their keys, so the handler reads
     // the CURRENT opener and context.

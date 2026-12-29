@@ -375,7 +375,7 @@ fun ChatScreen(
     // T5.3 in-chat find (chat-view.tsx:2013-2120): per conversation, reset on a session switch.
     val find = rememberChatFindState(session?.id)
     val findFocus = remember { FocusRequester() }
-    val counter = remember(session?.id) { FindCounter() }
+    val counter = rememberFindCounter(session)
     val needle = findNeedle(find.query.text)
     val results = remember(projection, needle, find.open) { findResults(projection, needle, find.open, counter) }
     val active = activeHitIndex(results, find.index)

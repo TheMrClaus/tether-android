@@ -688,7 +688,7 @@ interface TetherClient {
      * listed and neither read-only, handed off nor archived. Otherwise nothing is recorded (false):
      * the caller keeps the prompt as that session's draft and never resends it.
      */
-    fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean = false
+    fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String? = null): Boolean = false
 
     /**
      * ta-8cv: which socket is live, as a number that moves each time a new one opens (never back).
@@ -1467,6 +1467,10 @@ data class CreateErrorReply(
     val requestId: String? = null,
     val linkEpoch: Long? = null,
     val origin: String? = null,
+    /** v201: a create refused for its first message (`slash_*`), with the command and Tether's control for it. */
+    val code: String? = null,
+    val commandName: String? = null,
+    val control: String? = null,
 )
 
 /** ta-2ew: [TetherClient.originStanding]. */

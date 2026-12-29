@@ -1,6 +1,7 @@
 package com.tether.app.client
 
 import com.tether.app.protocol.SessionCommandOption
+import com.tether.app.protocol.reduce.SlashText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -35,6 +36,12 @@ interface NewChatSlashSource {
 
         /** The protocol of the slash packet: below it the app asks nothing and reads no first message as a command. */
         const val PROTOCOL = 200
+
+        /** From this protocol the create itself carries the first command (`firstSlash`) and nothing is asked before it. */
+        const val FIRST_SLASH_PROTOCOL = 201
+
+        /** lib/slash.ts firstMessageHead: the name, and only whether words follow it. Never the words. */
+        fun firstHead(command: SlashText): String = "/" + head(command.name) + if (command.args.isEmpty()) "" else " x"
 
         /**
          * The server reads at most 4096 characters of body and answers 400 past it. What it decides from is the name and

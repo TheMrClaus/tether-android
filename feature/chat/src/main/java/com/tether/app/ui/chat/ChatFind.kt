@@ -1,7 +1,10 @@
 package com.tether.app.ui.chat
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.tether.app.protocol.fold.jsTrim
 import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.protocol.model.TurnBlock
 import com.tether.app.protocol.model.Vocab
@@ -94,25 +97,26 @@ internal fun countBlockMatches(block: MdBlock, needle: String): Int = when (bloc
 }
 
 /** markdown.tsx:411 `countMarkdownMatches`: a match hidden in a link URL or markup is not one. */
-internal fun countMarkdownMatches(text: String, needle: String): Int = parseMarkdown(text).sumOf { countBlockMatches(it, needle) }
+internal fun countMarkdownMatches(text: String, needle: String, cwd: String? = null): Int =
+    withRelativePictures(parseMarkdown(text), cwd).sumOf { countBlockMatches(it, needle) }
 
 /**
  * chat-view.tsx:522-531 `countFindOccurrences`: only user and assistant messages; a finished
  * reply through the markdown path, anything else as plain text; 0 without a (lowercased)
  * substring hit, before any parse.
  */
-internal fun countFindOccurrences(block: TurnBlock, needle: String): Int {
+internal fun countFindOccurrences(block: TurnBlock, needle: String, cwd: String? = null): Int {
     if (block.kind != Vocab.BLOCK_USER_MESSAGE && block.kind != Vocab.BLOCK_MESSAGE) return 0
     val text = block.text.orEmpty()
     if (text.isEmpty() || !text.lowercase(Locale.ROOT).contains(needle)) return 0
-    return if (block.kind == Vocab.BLOCK_MESSAGE && block.done == true) countMarkdownMatches(text, needle) else countPlainMatches(text, needle)
+    return if (block.kind == Vocab.BLOCK_MESSAGE && block.done == true) countMarkdownMatches(text, needle, cwd) else countPlainMatches(text, needle)
 }
 
 /**
  * Per-block counts cached on block identity (the web's `WeakMap<TurnBlock>`): the fold replaces
  * only the block an event touches, so a streaming delta recounts one block, not the transcript.
  */
-internal class FindCounter {
+internal class FindCounter(private val cwd: String? = null) {
     private var needle: String = ""
     private val cache = IdentityHashMap<TurnBlock, Int>()
 
@@ -121,9 +125,13 @@ internal class FindCounter {
             this.needle = needle
             cache.clear()
         }
-        return cache.getOrPut(block) { countFindOccurrences(block, needle) }
+        return cache.getOrPut(block) { countFindOccurrences(block, needle, cwd) }
     }
 }
+
+/** The session's counter: its folder decides which relative pictures paint no text (tth-3cso). */
+@Composable
+internal fun rememberFindCounter(session: AgentSession?): FindCounter = remember(session?.id, session?.cwd) { FindCounter(session?.cwd) }
 
 /** One occurrence: the [ordinal]-th mark painted in (turn, block). */
 internal data class FindHit(val turnId: String, val blockId: String, val ordinal: Int)
