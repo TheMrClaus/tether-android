@@ -309,8 +309,10 @@ class TetherViewModel(
         }
     }
 
+    /** The mounted chat, or the side chat over it, by the sheet's own rules: after a first Ask its id is only in the reply. */
     private fun onScreen(sessionId: String): Boolean =
-        sessionId == mountedChat || (mountedChat != null && sessionId == sideChat.state.value?.sessionId)
+        sessionId == mountedChat ||
+            (sideChat.visible(mountedChat, settingsPageOpen = false, browserOpen = false) && sessionId == sideChat.shownSessionId())
 
     /** [_drafts] now has every refusal up to [seq]. */
     private fun holds(origin: String, sessionId: String, seq: Long) {
