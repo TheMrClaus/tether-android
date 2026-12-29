@@ -172,7 +172,7 @@ class DraftSlashTest {
         }
         val client = Client()
         val model = model(client, text = "/panel")
-        model.setAttachments(listOf(Attachment(name = "a.txt", mimeType = "text/plain", data = "aGk=")))
+        model.setAttachments(listOf(Attachment("a.txt", "text/plain", "aGk=")))
         assertEquals("an attachment makes it a message", DraftSubmitResult.Sent, model.go())
         assertTrue(client.slash.asks.isEmpty())
     }

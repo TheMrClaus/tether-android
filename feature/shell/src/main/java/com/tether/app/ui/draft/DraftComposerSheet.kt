@@ -840,7 +840,7 @@ fun DraftComposerFrame(
             var dismissedFor by remember { mutableStateOf<String?>(null) }
             val matches = if (handover != null || dismissedFor == typed) emptyList() else slashMatches(inputs.commands, slashQueryOf(typed))
             androidx.activity.compose.BackHandler(enabled = matches.isNotEmpty()) { dismissedFor = typed }
-            val menuMax = (maxHeight * MENU_HEIGHT_SHARE).coerceIn(MENU_MIN_HEIGHT, MENU_MAX_HEIGHT)
+            val menuMax = ((windowHeight - keyboard) * MENU_HEIGHT_SHARE).coerceIn(MENU_MIN_HEIGHT, MENU_MAX_HEIGHT)
             val promptSlots = if (handover != null) null else rememberLauncherPrompt(
                 draft = inputs.draft,
                 hint = if (expanded) draftHintFor(androidx.compose.ui.platform.LocalConfiguration.current) else null,
