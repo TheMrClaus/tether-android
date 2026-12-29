@@ -499,7 +499,8 @@ class DraftSessionOptionsTest {
         h.client.createErrors.value = CreateErrorReply("no", 1, "req-1")
         h.model.onCreateError(h.client.createErrors.value!!)
         assertTrue(h.model.toggleAuto("opencode"))
-        assertEquals("never", h.send().approvalPolicy?.value)
+        assertEquals("default", h.mode())
+        assertNull(h.send().approvalPolicy)
     }
 
     /** ta-coik.4: the Effort control lists every variant the catalog sends (draft-composer.tsx:119-125), and the frame sends the pick. */
