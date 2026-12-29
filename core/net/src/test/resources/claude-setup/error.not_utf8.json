@@ -1,0 +1,7 @@
+{
+  "status": 415,
+  "body": {
+    "code": "not_utf8",
+    "error": "That is not plain text."
+  }
+}

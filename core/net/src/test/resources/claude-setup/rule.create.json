@@ -1,0 +1,40 @@
+{
+  "request": "POST /api/claude-setup/rules",
+  "send": {
+    "name": "style",
+    "text": "Use plain words.\n",
+    "paths": [
+      "**/*.ts"
+    ],
+    "who": {
+      "all": true,
+      "except": []
+    }
+  },
+  "status": 201,
+  "body": {
+    "rule": {
+      "id": "7b0d3c4e-2f43-4a5e-9a3e-0c6b1f7a9d11",
+      "name": "text-as-written",
+      "file": "text-as-written.md",
+      "firstLine": "# Let me read your text as you wrote it",
+      "lines": 8,
+      "paths": [
+        "**/*.ts",
+        "**/*.tsx"
+      ],
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "rev": 1,
+      "targets": [
+        {
+          "accountId": "claude-default",
+          "state": "written"
+        }
+      ],
+      "adopted": false
+    }
+  }
+}

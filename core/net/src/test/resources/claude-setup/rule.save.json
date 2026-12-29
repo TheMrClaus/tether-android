@@ -1,0 +1,66 @@
+{
+  "request": "PUT /api/claude-setup/rules/:id",
+  "send": {
+    "rev": 3,
+    "text": "Use plain words.\n",
+    "paths": null,
+    "who": {
+      "accounts": [
+        "claude-work"
+      ]
+    }
+  },
+  "status": 200,
+  "body": {
+    "rule": {
+      "id": "7b0d3c4e-2f43-4a5e-9a3e-0c6b1f7a9d11",
+      "name": "text-as-written",
+      "file": "text-as-written.md",
+      "firstLine": "# Let me read your text as you wrote it",
+      "lines": 8,
+      "paths": null,
+      "who": {
+        "all": true,
+        "except": [
+          "claude-support"
+        ]
+      },
+      "rev": 3,
+      "targets": [
+        {
+          "accountId": "claude-default",
+          "state": "written"
+        },
+        {
+          "accountId": "claude-work",
+          "state": "changed",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "accountId": "claude-old",
+          "state": "own",
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+          "accountId": "claude-support",
+          "state": "kept",
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        {
+          "accountId": "claude-new",
+          "state": "pending"
+        },
+        {
+          "accountId": "claude-two",
+          "state": "missing"
+        },
+        {
+          "accountId": "claude-ro",
+          "state": "error",
+          "reason": "unreadable"
+        }
+      ],
+      "adopted": true
+    }
+  }
+}

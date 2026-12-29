@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "types_invalid",
+    "error": "Those file types are not understood."
+  }
+}

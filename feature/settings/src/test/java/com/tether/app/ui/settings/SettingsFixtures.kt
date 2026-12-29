@@ -95,6 +95,7 @@ fun SettingsUnderTest(
     github: GitHubBinding = GitHubBinding.None,
     browser: BrowserBinding = BrowserBinding.None,
     providerCli: ProviderCliBinding = ProviderCliBinding.None,
+    sharedSetup: SharedSetupBinding = SharedSetupBinding.None,
     accountLimitEntities: List<RuntimeDeskNavItem> = emptyList(),
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit = {},
     /** ta-coik.52: the server the preferences are kept for (null: the frame's default, no server). */
@@ -128,6 +129,7 @@ fun SettingsUnderTest(
                 github = github,
                 browser = browser,
                 providerCli = providerCli,
+                sharedSetup = sharedSetup,
                 accountLimitEntities = accountLimitEntities,
                 accountsLimits = accountsLimits,
             )

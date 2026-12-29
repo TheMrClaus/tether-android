@@ -1,0 +1,7 @@
+{
+  "status": 409,
+  "body": {
+    "code": "line_inline",
+    "error": "The shared line is part of other text in that file."
+  }
+}

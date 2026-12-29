@@ -1,0 +1,965 @@
+package com.tether.app.ui.settings
+
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tether.app.client.ClaudeSetupApi
+import com.tether.app.client.SetupAccount
+import com.tether.app.client.SetupAdoptFile
+import com.tether.app.client.SetupAnswer
+import com.tether.app.client.SetupFailedAccount
+import com.tether.app.client.SetupHand
+import com.tether.app.client.SetupInstructionsReply
+import com.tether.app.client.SetupOffer
+import com.tether.app.client.SetupRule
+import com.tether.app.client.SetupView
+import com.tether.app.client.SetupWho
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/** The draft as last read or saved: what it is compared with, and what a save says it was made from. */
+data class SetupBase(val text: String, val who: SetupWho, val paths: List<String>?, val rev: Int, val sha256: String? = null)
+
+/**
+ * The newer version a stale write met. The draft already holds everything only one side changed; [text] and
+ * [types] are what the server has for [clash], the fields both changed, where the draft keeps his. [unread]:
+ * the newer version could not be read, so nothing is written until it is.
+ */
+data class SetupTheirs(
+    val text: String?,
+    val rev: Int?,
+    val sha256: String? = null,
+    val types: List<String>? = null,
+    val clash: Set<SetupField> = emptySet(),
+    val unread: Boolean = false,
+)
+
+/** The fields two versions can both have changed. A tick is a yes or a no, so it never clashes. */
+enum class SetupField { Text, Types }
+
+/** A rule, the shared instructions (the host's CLAUDE.md), or one account's own CLAUDE.md. */
+internal enum class SetupKind { Rule, Instructions, Own }
+
+internal sealed interface SetupStatus {
+    data class Saved(val done: Int, val total: Int) : SetupStatus
+    data class UsedShared(val accountId: String, val name: String) : SetupStatus
+    data class OfferDone(val name: String) : SetupStatus
+    data object Managed : SetupStatus
+    data class Refused(val why: SetupRefusal) : SetupStatus
+}
+
+/**
+ * One rule being edited. It lives in the controller only, never in saved instance state: the text is the
+ * operator's and can be 64 KB.
+ */
+internal data class SetupDraft(
+    /** Which opening this is: a late answer changes only the draft it was asked for. */
+    val serial: Int,
+    /** null on New rule. */
+    val id: String?,
+    val text: String,
+    val name: String,
+    val nameTouched: Boolean,
+    val typesOn: Boolean,
+    val types: String,
+    val who: SetupWho,
+    val listOpen: Boolean,
+    val base: SetupBase,
+    val saving: Boolean = false,
+    val status: SetupStatus? = null,
+    val refused: SetupRefusal? = null,
+    val theirs: SetupTheirs? = null,
+    /** The text of an account's own or changed file, while it is shown. */
+    val shown: Map<String, String> = emptyMap(),
+    /** Accounts the last save of the shared instructions did not reach. */
+    val failed: List<SetupFailedAccount> = emptyList(),
+    val kind: SetupKind = SetupKind.Rule,
+    /** The confirmed delete is running: nothing can be typed. */
+    val deleting: Boolean = false,
+) {
+    val newRule: Boolean get() = kind == SetupKind.Rule && id == null
+
+    val paths: List<String>? get() = if (typesOn) typesPaths(types) else null
+    private val typesChanged: Boolean get() = typesOn != (base.paths != null) || (typesOn && typesPaths(types) != typesPaths(typesField(base.paths)))
+
+    val dirty: Boolean
+        get() = if (newRule) {
+            text.isNotEmpty() || typesOn || (nameTouched && name.isNotEmpty()) || !sameWho(who, base.who)
+        } else {
+            text != base.text || !sameWho(who, base.who) || typesChanged
+        }
+
+    /** A save would name other paths than the base. */
+    val sendsPaths: Boolean get() = typesChanged
+}
+
+/** What to do with a hand-made file: give it to all, choose who, or edit it for this account. */
+internal enum class SetupTake { All, Choose, Here }
+
+internal sealed interface SetupPage {
+    data object Library : SetupPage
+    data class Editor(val rule: SetupRule?, val draft: SetupDraft) : SetupPage
+    /** A hand-made file: read only. [text] is null until it is read; [asking] is the Share question. */
+    data class Hand(val group: SetupHandGroup, val text: String? = null, val asking: Boolean = false, val unread: Boolean = false) : SetupPage
+}
+
+/** One side of a three-way merge. */
+private data class Fields(val text: String, val typesOn: Boolean, val types: String, val who: SetupWho) {
+    val paths: List<String>? get() = if (typesOn) typesPaths(types) else null
+}
+
+private fun fieldsOf(base: SetupBase) = Fields(base.text, base.paths != null, typesField(base.paths), base.who)
+
+private fun SetupDraft.fields() = Fields(text, typesOn, types, who)
+
+/** Each account's tick and "accounts you add later" on their own: the side that changed wins. */
+private fun mergeWho(anchor: SetupWho, live: SetupWho, fresh: SetupWho, accounts: List<SetupAccount>): SetupWho {
+    fun pick(a: Boolean, l: Boolean, f: Boolean) = if (l == a) f else l
+    val all = pick(anchor.all, live.all, fresh.all)
+    val got = accounts.associate { account ->
+        val id = account.id
+        // A locked account follows the server.
+        id to if (account.skipped != null) fresh.includes(id) else pick(anchor.includes(id), live.includes(id), fresh.includes(id))
+    }
+    // A locked account is named in `except` only when the server names it.
+    val except = accounts.filter { got[it.id] == false && (it.skipped == null || it.id in fresh.except.orEmpty()) }.map { it.id }
+    val merged = if (all) SetupWho.everyone(except) else SetupWho.only(got.filterValues { it }.keys.toList())
+    return when {
+        sameWho(merged, live) -> live
+        sameWho(merged, fresh) -> fresh
+        else -> merged
+    }
+}
+
+/**
+ * [live] on the newer version [fresh], field by field, against [anchor] (what he sent, or what the draft was
+ * made from). Only what he changed stays his; where both changed he keeps his and the field is returned.
+ */
+private fun rebase(anchor: Fields, live: SetupDraft, fresh: SetupBase, accounts: List<SetupAccount>): Pair<SetupDraft, Set<SetupField>> {
+    val now = live.fields()
+    val new = fieldsOf(fresh)
+    val clash = mutableSetOf<SetupField>()
+    val text = when {
+        new.text == anchor.text -> now.text
+        now.text == anchor.text -> new.text
+        else -> now.text.also { if (it != new.text) clash += SetupField.Text }
+    }
+    val types = when {
+        new.paths == anchor.paths -> now
+        now.paths == anchor.paths || now.paths == new.paths -> new
+        else -> now.also { clash += SetupField.Types }
+    }
+    val who = mergeWho(anchor.who, now.who, new.who, accounts)
+    return live.copy(text = text, typesOn = types.typesOn, types = types.types, who = who, base = fresh) to clash
+}
+
+/** The account page a page here was opened from: its Back returns there. */
+internal data class SetupFrom(val entity: String, val accountId: String)
+
+/** A page change the desk has to make for the controller. */
+internal sealed interface SetupRoute {
+    data object Setup : SetupRoute
+    data class Account(val entity: String) : SetupRoute
+}
+
+/**
+ * The state of Settings > Accounts > Shared setup for the server [origin] (the web's components/shared-setup.tsx).
+ * It outlives the screen: rotation and leaving the app keep the draft.
+ */
+internal class SharedSetupController(private val api: ClaudeSetupApi, val origin: String, parent: CoroutineScope) {
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+
+    var view: SetupView? by mutableStateOf(null)
+        private set
+
+    /** Why the last read of the list failed. */
+    var failure: SetupAnswer.Failed? by mutableStateOf(null)
+        private set
+
+    /** The server has no shared setup: the row is not shown. */
+    var hidden: Boolean by mutableStateOf(false)
+        private set
+    var page: SetupPage by mutableStateOf(SetupPage.Library)
+        private set
+
+    /** The list page's status line. */
+    var notice: SetupStatus? by mutableStateOf(null)
+        private set
+    var busy: Boolean by mutableStateOf(false)
+        private set
+
+    /** Unsaved text and he asked to leave: the question is up. */
+    var asking: Boolean by mutableStateOf(false)
+        private set
+    private var then: () -> Unit = {}
+
+    var from: SetupFrom? by mutableStateOf(null)
+        private set
+    var route: SetupRoute? by mutableStateOf(null)
+        private set
+
+    /** The row of the account page he came back from. */
+    var cameBack: String? by mutableStateOf(null)
+        private set
+
+    /** The account page row whose Share question is open. */
+    var sharing: String? by mutableStateOf(null)
+        private set
+
+    /** The account whose "Show all" he pressed. */
+    var allShown: String? by mutableStateOf(null)
+        private set
+
+    fun routed() {
+        route = null
+    }
+
+    /**
+     * Where he is: one more for every page he opens or leaves and every change he types or ticks. An answer
+     * opens a page, goes back or shows a message only if this is as it was when he pressed.
+     */
+    private var nav = 0
+
+    /** He left Settings or the pane: nothing late takes him anywhere. */
+    fun left() {
+        nav++
+    }
+
+    private var listSeq = 0
+    private var listApplied = 0
+
+    /** A write changed [view]: a list read still on its way is older. */
+    private fun wrote(change: (SetupView) -> SetupView) {
+        view = view?.let(change)
+        listApplied = ++listSeq
+    }
+
+    /** He picked a page himself: Back no longer returns to an account. */
+    fun moved() {
+        nav++
+        from = null
+        route = null
+        cameBack = null
+        sharing = null
+    }
+
+    fun ask(key: String?) {
+        sharing = key
+    }
+
+    fun showAll(accountId: String) {
+        allShown = accountId
+    }
+
+    /** Open a page from an account's page; unsaved text asks first. */
+    fun fromAccount(from: SetupFrom, open: () -> Unit) {
+        sharing = null
+        route = SetupRoute.Setup
+        guard {
+            this.from = from
+            open()
+        }
+    }
+
+    /** One account's own CLAUDE.md. */
+    fun openOwn(accountId: String) {
+        notice = null
+        val at = ++nav
+        scope.launch {
+            val answer = api.own(origin, accountId)
+            val latest = reload()
+            if (at != nav) return@launch
+            if (answer !is SetupAnswer.Ok || latest == null) {
+                if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+                from = null
+                page = SetupPage.Library
+                return@launch
+            }
+            val text = answer.body.text.orEmpty()
+            val who = SetupWho.everyone()
+            page = SetupPage.Editor(
+                null,
+                SetupDraft(++opened, accountId, text, "", false, false, "", who, false, SetupBase(text, who, null, 0, answer.body.own.sha256), kind = SetupKind.Own),
+            )
+        }
+    }
+
+    /**
+     * A write asked on an account's page that opens the rule. Unsaved text asks first, as every other open from
+     * there does; left behind, he stays on the account page while it runs.
+     */
+    private fun fromRow(from: SetupFrom, write: () -> Unit) {
+        sharing = null
+        if (busy) return
+        if (draft?.dirty != true) return write()
+        route = SetupRoute.Setup
+        guard {
+            page = SetupPage.Library
+            route = SetupRoute.Account(from.entity)
+            write()
+        }
+    }
+
+    /** Share one of this account's rules with every account, from its row. */
+    fun shareRule(from: SetupFrom, rule: SetupRule) = fromRow(from) {
+        busy = true
+        notice = null
+        val at = ++nav
+        scope.launch {
+            val answer = try {
+                api.save(origin, rule.id, rule.rev, who = SetupWho.everyone())
+            } finally {
+                busy = false
+            }
+            if (answer !is SetupAnswer.Ok) {
+                if (at == nav) notice = SetupStatus.Refused(refusal(answer as SetupAnswer.Failed))
+                reload()
+                return@launch
+            }
+            if (at != nav) {
+                reload()
+                return@launch
+            }
+            this@SharedSetupController.from = from
+            route = SetupRoute.Setup
+            load(answer.body.rule.id, at) { draft, saved, view -> draft.copy(status = savedStatus(saved, view)) }
+        }
+    }
+
+    /** Take a hand-made file (and its identical copies) into Tether, from an account's row. */
+    fun shareHand(from: SetupFrom, hand: SetupHand, mode: SetupTake) = fromRow(from) {
+        view?.let { take(handCopies(it, hand), mode, from) }
+    }
+
+    private var opened = 0
+
+    private val editor: SetupPage.Editor? get() = page as? SetupPage.Editor
+    private val draft: SetupDraft? get() = editor?.draft
+
+    fun close() = scope.cancel()
+
+    fun refresh() {
+        scope.launch { reload() }
+    }
+
+    /** A new sign-in to the same server: the draft stays; nothing asked before it moves him. */
+    fun signedInAgain() {
+        nav++
+        route = null
+        asking = false
+        notice = null
+        draft?.let { amend(it.serial) { now -> now.copy(refused = null) } }
+        refresh()
+    }
+
+    /** Read the list. One older than what is shown is dropped; a failed one never takes an open draft away. */
+    private suspend fun reload(): SetupView? {
+        val mine = ++listSeq
+        val answer = api.view(origin)
+        if (mine < listApplied) return view
+        listApplied = mine
+        return when (answer) {
+            is SetupAnswer.Ok -> answer.body.also {
+                view = it
+                failure = null
+                hidden = false
+            }
+            is SetupAnswer.Failed -> {
+                failure = answer
+                if (page !is SetupPage.Editor) {
+                    hidden = answer.status == 404
+                    if (answer.status == 404 || answer.status == 503) view = null
+                }
+                null
+            }
+        }
+    }
+
+    fun canSave(): Boolean {
+        val view = view ?: return false
+        val draft = draft ?: return false
+        val paths = draft.paths
+        if (draft.saving || draft.theirs != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
+        if (draft.kind == SetupKind.Own) return view.own.firstOrNull { it.accountId == draft.id }?.editable != false && draft.dirty
+        if (draft.kind == SetupKind.Instructions) {
+            return view.instructions.editable && (draft.dirty || draft.base.sha256 == null || draft.failed.isNotEmpty())
+        }
+        if (draft.id == null) return draft.text.isNotBlank() && draft.name.isNotBlank()
+        return draft.dirty || editor?.rule?.targets.orEmpty().any { it.state in setOf("missing", "pending", "error") }
+    }
+
+    /** A change by him. A new rule's name follows its text until he types a name; an answered refusal goes. */
+    fun edit(change: (SetupDraft) -> SetupDraft) {
+        val now = editor ?: return
+        val before = now.draft
+        if (before.deleting) return
+        var next = change(before)
+        // A rule being made keeps the name it was sent with.
+        val naming = before.saving && before.newRule
+        if (naming) next = next.copy(name = before.name, nameTouched = before.nameTouched)
+        if (next.text != before.text || next.name != before.name || next.types != before.types || next.typesOn != before.typesOn || next.who != before.who) {
+            next = next.copy(status = null, refused = null)
+            nav++
+        }
+        if (next.text != before.text && next.newRule && !next.nameTouched && !naming) next = next.copy(name = nameFrom(next.text))
+        page = now.copy(draft = next)
+    }
+
+    fun openNew(who: SetupWho = SetupWho.everyone()) {
+        notice = null
+        nav++
+        page = SetupPage.Editor(null, SetupDraft(++opened, null, "", "", false, false, "", who, !who.all, SetupBase("", who, null, 0)))
+    }
+
+    private fun draftOf(rule: SetupRule, text: String, view: SetupView, serial: Int) = SetupDraft(
+        serial, rule.id, text, rule.name, true, rule.paths != null, typesField(rule.paths), rule.who,
+        !everyone(rule.who, view.accounts), SetupBase(text, rule.who, rule.paths, rule.rev),
+    )
+
+    fun openInstructions() {
+        notice = null
+        val at = ++nav
+        scope.launch {
+            val answer = api.instructions(origin)
+            val latest = reload()
+            if (at != nav) return@launch
+            if (answer !is SetupAnswer.Ok || latest == null) {
+                if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+                from = null
+                page = SetupPage.Library
+                return@launch
+            }
+            page = SetupPage.Editor(null, instructionsDraft(answer.body, latest))
+        }
+    }
+
+    private fun instructionsDraft(reply: SetupInstructionsReply, view: SetupView): SetupDraft {
+        val who = reply.instructions.who
+        val text = reply.text.orEmpty()
+        return SetupDraft(
+            ++opened, null, text, "", false, false, "", who, !everyone(who, view.accounts),
+            SetupBase(text, who, null, 0, reply.instructions.sha256), kind = SetupKind.Instructions,
+        )
+    }
+
+    /** A hand-made file of the list: read, never changed by looking at it. */
+    fun openHand(group: SetupHandGroup) {
+        notice = null
+        nav++
+        page = SetupPage.Hand(group)
+        scope.launch {
+            val text = (api.file(origin, group.accountIds.first(), group.file) as? SetupAnswer.Ok)?.body?.text
+            val now = (page as? SetupPage.Hand)?.takeIf { it.group == group } ?: return@launch
+            page = now.copy(text = text.orEmpty(), unread = text == null)
+        }
+    }
+
+    fun askShare(on: Boolean) {
+        val now = page as? SetupPage.Hand ?: return
+        page = now.copy(asking = on)
+    }
+
+    /** Take the hand-made copies into Tether, then open the rule. The files stay as they are. */
+    fun takeHand(mode: SetupTake) {
+        val shown = page as? SetupPage.Hand ?: return
+        take(shown.group, mode, null)
+    }
+
+    /** [account]: asked on an account's page, else on the file's own page. */
+    private fun take(group: SetupHandGroup, mode: SetupTake, account: SetupFrom?) {
+        if (busy) return
+        busy = true
+        notice = null
+        val at = ++nav
+        val ids = if (mode == SetupTake.Here) group.accountIds.take(1) else group.accountIds
+        scope.launch {
+            val files = ids.map { SetupAdoptFile(it, group.file, group.sha256) }
+            val answer = try {
+                api.adopt(origin, files, if (mode == SetupTake.All) SetupWho.everyone() else SetupWho.only(ids))
+            } finally {
+                busy = false
+            }
+            val here = at == nav && (account != null || (page as? SetupPage.Hand)?.group == group)
+            if (answer !is SetupAnswer.Ok) {
+                // On an account page the reason stays there.
+                if (account != null) {
+                    if (here) notice = SetupStatus.Refused(refusal(answer as SetupAnswer.Failed))
+                } else if (here) {
+                    page = SetupPage.Library
+                    notice = SetupStatus.Refused(refusal(answer as SetupAnswer.Failed))
+                }
+                reload()
+                return@launch
+            }
+            if (!here) {
+                reload()
+                return@launch
+            }
+            if (account != null) {
+                from = account
+                route = SetupRoute.Setup
+            }
+            load(answer.body.rule.id, at) { draft, rule, view ->
+                when (mode) {
+                    SetupTake.All -> draft.copy(status = savedStatus(rule, view))
+                    SetupTake.Choose -> draft.copy(listOpen = true)
+                    SetupTake.Here -> draft.copy(status = SetupStatus.Managed)
+                }
+            }
+        }
+    }
+
+    /** A row of the list, or Use the shared one on a stale draft. */
+    fun openRule(id: String, listOpen: Boolean = false) {
+        notice = null
+        val at = ++nav
+        scope.launch { load(id, at) { draft, _, _ -> if (listOpen) draft.copy(listOpen = true) else draft } }
+    }
+
+    private suspend fun load(id: String, at: Int, finish: (SetupDraft, SetupRule, SetupView) -> SetupDraft = { draft, _, _ -> draft }) {
+        val answer = api.rule(origin, id)
+        val latest = reload()
+        // He moved on while it was read.
+        if (at != nav) return
+        if (answer !is SetupAnswer.Ok || latest == null) {
+            if (answer is SetupAnswer.Failed) notice = SetupStatus.Refused(refusal(answer))
+            from = null
+            page = SetupPage.Library
+            return
+        }
+        val rule = answer.body.rule
+        page = SetupPage.Editor(rule, finish(draftOf(rule, answer.body.text, latest, ++opened), rule, latest))
+    }
+
+    /** Change the draft an answer is for. He may have left it meanwhile: then nothing changes. */
+    private fun amend(serial: Int, rule: SetupRule? = null, make: (SetupDraft) -> SetupDraft) {
+        val now = editor?.takeIf { it.draft.serial == serial } ?: return
+        page = SetupPage.Editor(rule ?: now.rule, make(now.draft))
+    }
+
+    fun save() {
+        if (!canSave()) return
+        val sent = draft ?: return
+        start(sent.serial)
+        scope.launch { writing(sent.serial) { send(sent) } }
+    }
+
+    private fun start(serial: Int) = amend(serial) { it.copy(saving = true, status = null, refused = null) }
+
+    /** One write of one draft: however it ends, "Saving" is released. */
+    private suspend fun <T> writing(serial: Int, write: suspend () -> T): T = try {
+        write()
+    } finally {
+        amend(serial) { if (it.saving || it.deleting) it.copy(saving = false, deleting = false) else it }
+    }
+
+    private fun savedStatus(rule: SetupRule, view: SetupView): SetupStatus.Saved {
+        val total = reach(rule.who, view.accounts).size
+        val failed = rule.targets.count { rule.who.includes(it.accountId) && it.state != "written" }
+        return SetupStatus.Saved((total - failed).coerceAtLeast(0), total)
+    }
+
+    private val accounts: List<SetupAccount> get() = view?.accounts.orEmpty()
+
+    private suspend fun sendInstructions(sent: SetupDraft): Boolean {
+        val text = sent.text.takeIf { it != sent.base.text || sent.base.sha256 == null }
+        val answer = api.saveInstructions(origin, sent.base.sha256, text, sent.who)
+        if (answer !is SetupAnswer.Ok) {
+            refused(sent, answer as SetupAnswer.Failed)
+            return false
+        }
+        val instructions = answer.body.instructions
+        val failed = answer.body.failed
+        wrote { it.copy(instructions = instructions) }
+        val total = reach(instructions.who, accounts).size
+        amend(sent.serial) { now ->
+            val (next, _) = rebase(sent.fields(), now, SetupBase(sent.text, instructions.who, null, 0, instructions.sha256), accounts)
+            next.copy(
+                saving = false, theirs = null, failed = failed,
+                status = if (next.dirty) null else SetupStatus.Saved((total - failed.size).coerceAtLeast(0), total),
+            )
+        }
+        return true
+    }
+
+    private suspend fun sendOwn(sent: SetupDraft): Boolean {
+        val id = sent.id ?: return false
+        val answer = api.saveOwn(origin, id, sent.base.sha256, sent.text)
+        if (answer !is SetupAnswer.Ok) {
+            refused(sent, answer as SetupAnswer.Failed)
+            return false
+        }
+        val own = answer.body.own
+        wrote { it.copy(own = it.own.filterNot { each -> each.accountId == own.accountId } + own) }
+        amend(sent.serial) { now ->
+            now.copy(
+                saving = false, theirs = null,
+                status = if (now.text != sent.text) null else SetupStatus.Saved(1, 1),
+                base = sent.base.copy(text = sent.text, sha256 = own.sha256),
+            )
+        }
+        return true
+    }
+
+    private suspend fun send(sent: SetupDraft): Boolean {
+        if (sent.kind == SetupKind.Own) return sendOwn(sent)
+        if (sent.kind == SetupKind.Instructions) return sendInstructions(sent)
+        val answer = if (sent.id == null) {
+            api.create(origin, sent.name.trim(), sent.text, sent.paths, sent.who)
+        } else {
+            api.save(
+                origin, sent.id, sent.base.rev, text = sent.text, setPaths = sent.sendsPaths,
+                paths = if (sent.sendsPaths) sent.paths else null, who = sent.who.takeUnless { sameWho(it, sent.base.who) },
+            )
+        }
+        if (answer is SetupAnswer.Failed) {
+            refused(sent, answer)
+            return false
+        }
+        val rule = (answer as SetupAnswer.Ok).body.rule
+        wrote { it }
+        // The write is in the draft before the list is read again. What he changed meanwhile stays.
+        amend(sent.serial, rule) { now ->
+            val saved = draftOf(rule, sent.text, view ?: return@amend now, now.serial)
+            val (next, _) = rebase(sent.fields(), now, saved.base, accounts)
+            // From here it is that rule: only as one is what is still unsent compared with what was saved.
+            val kept = next.copy(
+                id = rule.id, name = rule.name, nameTouched = true, saving = false, theirs = null,
+                listOpen = if (now.listOpen != sent.listOpen) now.listOpen else now.listOpen && !everyone(rule.who, accounts),
+            )
+            kept.copy(status = if (kept.dirty) null else savedStatus(rule, view ?: return@amend now))
+        }
+        scope.launch { reload() }
+        return true
+    }
+
+    /** The newer version of what [sent] edits, rule and text from one request. null: it could not be read. */
+    private suspend fun read(sent: SetupDraft): Pair<SetupBase, SetupRule?>? = when (sent.kind) {
+        SetupKind.Rule -> (api.rule(origin, sent.id.orEmpty()) as? SetupAnswer.Ok)?.body?.let {
+            SetupBase(it.text, it.rule.who, it.rule.paths, it.rule.rev) to it.rule
+        }
+        SetupKind.Instructions -> (api.instructions(origin) as? SetupAnswer.Ok)?.body?.let {
+            SetupBase(it.text.orEmpty(), it.instructions.who, null, 0, it.instructions.sha256) to null
+        }
+        SetupKind.Own -> (api.own(origin, sent.id.orEmpty()) as? SetupAnswer.Ok)?.body?.let {
+            SetupBase(it.text.orEmpty(), sent.base.who, null, 0, it.own.sha256) to null
+        }
+    }
+
+    /**
+     * Put the draft of [sent] on the newer version. [stale]: it was refused as old, so the band stays up until
+     * he picks a side, whether or not a field clashes.
+     */
+    private fun settle(sent: SetupDraft, fresh: SetupBase, rule: SetupRule?, stale: Boolean, finish: (SetupDraft) -> SetupDraft = { it }) {
+        amend(sent.serial, rule) { now ->
+            val (next, clash) = rebase(fieldsOf(sent.base), now, fresh, accounts)
+            val theirs = if (stale || clash.isNotEmpty()) SetupTheirs(fresh.text, fresh.rev, fresh.sha256, fresh.paths, clash) else null
+            finish(
+                next.copy(
+                    saving = false, theirs = theirs, name = rule?.name ?: next.name,
+                    listOpen = now.listOpen || (rule != null && !everyone(next.who, accounts)),
+                    shown = if (fresh.rev == sent.base.rev) now.shown else emptyMap(),
+                ),
+            )
+        }
+    }
+
+    /** It could not be read: his draft stays and nothing is written until it is. */
+    private fun unread(serial: Int, said: SetupTheirs? = null) =
+        amend(serial) { it.copy(saving = false, theirs = SetupTheirs(said?.text, said?.rev, said?.sha256, unread = true)) }
+
+    private suspend fun refused(sent: SetupDraft, answer: SetupAnswer.Failed) {
+        val why = refusal(answer)
+        if (why == SetupRefusal.Stale) {
+            val read = read(sent)
+            if (read == null) {
+                unread(sent.serial, SetupTheirs(answer.text, answer.rev, answer.sha256))
+            } else {
+                settle(sent, read.first, read.second, stale = true)
+            }
+            return
+        }
+        amend(sent.serial) { it.copy(saving = false, deleting = false, refused = why) }
+        if (answer.code == "unknown_account" || answer.code == "account_skipped") refresh()
+        // A locked line comes back ticked.
+        if (answer.code == "line_inline" && sent.kind == SetupKind.Instructions) {
+            scope.launch {
+                val read = api.instructions(origin)
+                reload()
+                if (read is SetupAnswer.Ok) {
+                    val server = read.body.instructions.who
+                    amend(sent.serial) { it.copy(who = if (it.who == sent.who) server else mergeWho(sent.who, it.who, server, accounts)) }
+                }
+            }
+        }
+    }
+
+    /** Stale: keep his draft and save it over the newer one. One he has not seen is read and asked about again. */
+    fun saveMine() {
+        val now = draft?.takeUnless { it.saving } ?: return
+        val theirs = now.theirs ?: return
+        if (!theirs.unread) {
+            amend(now.serial) { it.copy(theirs = null) }
+            save()
+            return
+        }
+        reread(now)
+    }
+
+    /** Stale: take the newer value where both changed. What only he changed stays. */
+    fun useTheirs() {
+        val now = draft?.takeUnless { it.saving } ?: return
+        val theirs = now.theirs ?: return
+        if (!theirs.unread) {
+            take(now.serial, theirs)
+            return
+        }
+        reread(now) { draft?.theirs?.let { take(now.serial, it) } }
+    }
+
+    private fun take(serial: Int, theirs: SetupTheirs) = amend(serial) {
+        it.copy(
+            theirs = null, status = null, refused = null,
+            text = if (SetupField.Text in theirs.clash) theirs.text.orEmpty() else it.text,
+            typesOn = if (SetupField.Types in theirs.clash) theirs.types != null else it.typesOn,
+            types = if (SetupField.Types in theirs.clash) typesField(theirs.types) else it.types,
+        )
+    }
+
+    /** Read the version that could not be read before, then go on with [then]. */
+    private fun reread(sent: SetupDraft, then: () -> Unit = {}) {
+        val at = nav
+        start(sent.serial)
+        scope.launch {
+            val read = writing(sent.serial) { read(sent) }
+            if (read == null) return@launch
+            settle(sent, read.first, read.second, stale = true)
+            if (at == nav && draft?.serial == sent.serial) then()
+        }
+    }
+
+    /** A rule not in use: give it back to all accounts. */
+    fun useAgainAll() {
+        edit { it.copy(who = SetupWho.everyone(), listOpen = false) }
+        save()
+    }
+
+    /** An account waits: "keep", "shared" or "share-this", with the sha256 he was shown. */
+    fun choose(accountId: String, choice: String, sha256: String) {
+        val sent = draft?.takeUnless { it.saving || it.theirs != null } ?: return
+        val id = sent.id ?: return
+        start(sent.serial)
+        scope.launch {
+            writing(sent.serial) {
+                val answer = api.choose(origin, id, sent.base.rev, accountId, choice, sha256)
+                wrote { it }
+                val read = read(sent)
+                reload()
+                if (read == null) {
+                    unread(sent.serial)
+                    return@writing
+                }
+                val why = (answer as? SetupAnswer.Failed)?.let(::refusal)
+                val used = (answer as? SetupAnswer.Ok)?.body?.saved?.takeIf { choice == "shared" }?.let { SetupStatus.UsedShared(accountId, it.name) }
+                settle(sent, read.first, read.second, stale = why == SetupRefusal.Stale) {
+                    when (why) {
+                        SetupRefusal.Stale -> it
+                        null -> it.copy(status = used)
+                        else -> it.copy(refused = why)
+                    }
+                }
+            }
+        }
+    }
+
+    /** "Show its text" on a band, and hide it again. [unreadable] is what to say when the server sends none. */
+    fun showOwn(accountId: String, unreadable: (reason: String?, said: String) -> String) {
+        val now = draft ?: return
+        val file = editor?.rule?.file ?: return
+        if (accountId in now.shown) {
+            amend(now.serial) { it.copy(shown = it.shown - accountId) }
+            return
+        }
+        val rev = now.base.rev
+        scope.launch {
+            val text = when (val answer = api.file(origin, accountId, file)) {
+                is SetupAnswer.Ok -> answer.body.text ?: unreadable(answer.body.reason, "")
+                is SetupAnswer.Failed -> unreadable(null, answer.error)
+            }
+            amend(now.serial) { if (it.base.rev == rev) it.copy(shown = it.shown + (accountId to text)) else it }
+        }
+    }
+
+    /** The confirmed Delete rule. */
+    fun delete() {
+        val sent = draft?.takeUnless { it.saving || it.theirs != null } ?: return
+        val id = sent.id ?: return
+        val at = nav
+        amend(sent.serial) { it.copy(saving = true, deleting = true, status = null, refused = null) }
+        scope.launch {
+            writing(sent.serial) {
+                val answer = api.delete(origin, id, sent.base.rev)
+                if (answer is SetupAnswer.Failed) {
+                    refused(sent, answer)
+                    return@writing
+                }
+                wrote { it.copy(rules = it.rules.filterNot { rule -> rule.id == id }) }
+                if (draft?.serial == sent.serial && at == nav) {
+                    toLibrary()
+                } else {
+                    // The rule is gone. He went elsewhere: only its page goes.
+                    if (draft?.serial == sent.serial) page = SetupPage.Library
+                    reload()
+                }
+            }
+        }
+    }
+
+    /** "Make it one shared rule". */
+    fun accept(offer: SetupOffer) {
+        val view = view?.takeUnless { busy } ?: return
+        val all = writable(view.accounts).all { it.id in offer.accountIds }
+        busy = true
+        notice = null
+        val at = nav
+        scope.launch {
+            try {
+                val files = offer.accountIds.map { SetupAdoptFile(it, offer.file, offer.sha256) }
+                val answer = api.adopt(origin, files, if (all) SetupWho.everyone() else SetupWho.only(offer.accountIds))
+                wrote { it }
+                if (at == nav) {
+                    notice = when (answer) {
+                        is SetupAnswer.Ok -> SetupStatus.OfferDone(answer.body.rule.name)
+                        is SetupAnswer.Failed -> SetupStatus.Refused(refusal(answer))
+                    }
+                }
+                reload()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** "Not now", remembered on the server. */
+    fun dismiss(offer: SetupOffer) {
+        if (busy) return
+        busy = true
+        notice = null
+        val at = nav
+        scope.launch {
+            try {
+                val answer = api.dismiss(origin, offer.file, offer.sha256)
+                wrote { it }
+                if (answer is SetupAnswer.Failed && at == nav) notice = SetupStatus.Refused(refusal(answer))
+                reload()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** Run [go] now, or ask first when the draft has unsaved changes. */
+    private fun guard(go: () -> Unit) {
+        if (draft?.dirty == true) {
+            then = go
+            asking = true
+        } else {
+            go()
+        }
+    }
+
+    /** To the list, or back to the account page this one was opened from. */
+    private fun toLibrary() {
+        val left = draft
+        val back = from
+        asking = false
+        nav++
+        page = SetupPage.Library
+        if (back != null) {
+            from = null
+            cameBack = if (left?.kind == SetupKind.Own) "own" else left?.id
+            route = SetupRoute.Account(back.entity)
+        }
+        refresh()
+    }
+
+    /** Back and Cancel. False on the list: the desk's own Back applies. */
+    fun back(): Boolean {
+        if (page == SetupPage.Library) return false
+        guard(::toLibrary)
+        return true
+    }
+
+    /** "Open the other rule", from a name that is taken. */
+    fun openOther(id: String) = guard { openRule(id) }
+
+    fun keepEditing() {
+        asking = false
+    }
+
+    fun discard() {
+        asking = false
+        nav++
+        then()
+    }
+
+    fun saveAndLeave() {
+        asking = false
+        val sent = draft ?: return
+        if (!canSave()) return
+        start(sent.serial)
+        val at = nav
+        scope.launch {
+            // Anything typed or pressed during that save: stay with it.
+            if (writing(sent.serial) { send(sent) } && at == nav && draft?.serial == sent.serial && draft?.dirty != true) {
+                asking = false
+                then()
+            }
+        }
+    }
+}
+
+/**
+ * The controller in the activity's store, one per server: rotation, an expired session, a sign-out and the
+ * next sign-in to the same server keep the draft (a Tether server has one owner); another server drops it.
+ */
+class SharedSetupViewModel(
+    private val api: ClaudeSetupApi,
+    initial: GitHubIdentity,
+    identities: Flow<GitHubIdentity>,
+) : ViewModel() {
+    private var bound = initial
+    internal var controller: SharedSetupController? by mutableStateOf(make(initial))
+        private set
+
+    init {
+        viewModelScope.launch { identities.distinctUntilChanged().collect(::bind) }
+    }
+
+    private fun make(identity: GitHubIdentity) = identity.origin?.let { SharedSetupController(api, it, viewModelScope) }
+
+    private fun bind(identity: GitHubIdentity) {
+        if (identity == bound) return
+        bound = identity
+        // Signed out: kept, unseen, for the next sign-in to the same server.
+        val origin = identity.origin ?: return
+        val now = controller
+        if (now?.origin == origin) {
+            now.signedInAgain()
+        } else {
+            now?.close()
+            controller = make(identity)
+        }
+    }
+
+    override fun onCleared() {
+        controller?.close()
+    }
+}

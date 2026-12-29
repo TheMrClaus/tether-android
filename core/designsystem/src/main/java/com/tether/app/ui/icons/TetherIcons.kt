@@ -130,6 +130,7 @@ import com.composables.icons.lucide.SendToBack
 import com.composables.icons.lucide.Server
 import com.composables.icons.lucide.ServerCog
 import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Share2
 import com.composables.icons.lucide.Shield
 import com.composables.icons.lucide.ShieldAlert
 import com.composables.icons.lucide.ShieldCheck
@@ -151,7 +152,9 @@ import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Undo2
 import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.User
 import com.composables.icons.lucide.UserPlus
+import com.composables.icons.lucide.Users
 import com.composables.icons.lucide.UserRound
 import com.composables.icons.lucide.Wrench
 import com.composables.icons.lucide.WifiOff
@@ -316,12 +319,15 @@ object TetherIcons {
     val Sun: ImageVector get() = Lucide.Sun
     val Terminal: ImageVector get() = Lucide.Terminal
     val Timer: ImageVector get() = Lucide.Timer
+    val Share2: ImageVector get() = Lucide.Share2
     val Trash2: ImageVector get() = Lucide.Trash2
     val TriangleAlert: ImageVector get() = Lucide.TriangleAlert
     val Reply: ImageVector get() = Lucide.Reply
     val Undo2: ImageVector get() = Lucide.Undo2
     val Upload: ImageVector get() = Lucide.Upload
+    val User: ImageVector get() = Lucide.User
     val UserRound: ImageVector get() = Lucide.UserRound
+    val Users: ImageVector get() = Lucide.Users
     val Wrench: ImageVector get() = Lucide.Wrench
     val X: ImageVector get() = Lucide.X
 
@@ -505,6 +511,7 @@ object TetherIcons {
             "Terminal" to Terminal,
             "TerminalSquare" to SquareTerminal,
             "Timer" to Timer,
+            "Share2" to Share2,
             "Trash2" to Trash2,
             "TriangleAlert" to TriangleAlert,
             "Upload" to Upload,

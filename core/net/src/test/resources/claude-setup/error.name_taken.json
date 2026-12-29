@@ -1,0 +1,8 @@
+{
+  "status": 409,
+  "body": {
+    "code": "name_taken",
+    "error": "Another rule with this name reaches the same account.",
+    "ruleId": "7b0d3c4e-2f43-4a5e-9a3e-0c6b1f7a9d11"
+  }
+}

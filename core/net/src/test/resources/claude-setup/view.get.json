@@ -1,0 +1,223 @@
+{
+  "request": "GET /api/claude-setup",
+  "status": 200,
+  "body": {
+    "version": 1,
+    "maxTextBytes": 65536,
+    "accounts": [
+      {
+        "id": "claude-default",
+        "label": "Claude Code (default)",
+        "enabled": true,
+        "isDefault": true,
+        "skipped": null
+      },
+      {
+        "id": "claude-work",
+        "label": "Claude Code (Work)",
+        "enabled": true,
+        "isDefault": false,
+        "skipped": null
+      },
+      {
+        "id": "claude-off",
+        "label": "Claude Code (Off)",
+        "enabled": false,
+        "isDefault": false,
+        "skipped": null
+      },
+      {
+        "id": "claude-ext",
+        "label": "Claude Code (Ext)",
+        "enabled": true,
+        "isDefault": false,
+        "skipped": "external"
+      },
+      {
+        "id": "claude-link",
+        "label": "Claude Code (Link)",
+        "enabled": true,
+        "isDefault": false,
+        "skipped": "linked"
+      }
+    ],
+    "rules": [
+      {
+        "id": "7b0d3c4e-2f43-4a5e-9a3e-0c6b1f7a9d11",
+        "name": "text-as-written",
+        "file": "text-as-written.md",
+        "firstLine": "# Let me read your text as you wrote it",
+        "lines": 8,
+        "paths": null,
+        "who": {
+          "all": true,
+          "except": [
+            "claude-support"
+          ]
+        },
+        "rev": 3,
+        "targets": [
+          {
+            "accountId": "claude-default",
+            "state": "written"
+          },
+          {
+            "accountId": "claude-work",
+            "state": "changed",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "accountId": "claude-old",
+            "state": "own",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          {
+            "accountId": "claude-support",
+            "state": "kept",
+            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          {
+            "accountId": "claude-new",
+            "state": "pending"
+          },
+          {
+            "accountId": "claude-two",
+            "state": "missing"
+          },
+          {
+            "accountId": "claude-ro",
+            "state": "error",
+            "reason": "unreadable"
+          }
+        ],
+        "adopted": true
+      },
+      {
+        "id": "7b0d3c4e-2f43-4a5e-9a3e-0c6b1f7a9d11",
+        "name": "text-as-written",
+        "file": "text-as-written.md",
+        "firstLine": "# Let me read your text as you wrote it",
+        "lines": 8,
+        "paths": [
+          "**/*.ts",
+          "**/*.tsx"
+        ],
+        "who": {
+          "all": true,
+          "except": []
+        },
+        "rev": 1,
+        "targets": [
+          {
+            "accountId": "claude-default",
+            "state": "written"
+          }
+        ],
+        "adopted": false
+      },
+      {
+        "id": "1f1e7a02-9d4b-4c8f-8a1a-52d9c6a3b7e4",
+        "name": "text-as-written-own",
+        "file": "text-as-written-own.md",
+        "firstLine": "# Let me read your text as you wrote it",
+        "lines": 8,
+        "paths": null,
+        "who": {
+          "accounts": []
+        },
+        "rev": 1,
+        "targets": [],
+        "adopted": false,
+        "origin": "claude-work"
+      }
+    ],
+    "hand": [
+      {
+        "accountId": "claude-work",
+        "file": "mine.md",
+        "firstLine": "Use British spelling.",
+        "lines": 1,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "adoptable": true
+      },
+      {
+        "accountId": "claude-work",
+        "file": "team/shared.md",
+        "firstLine": "# Team",
+        "lines": 4,
+        "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+        "adoptable": false,
+        "reason": "subfolder"
+      },
+      {
+        "accountId": "claude-work",
+        "file": "linked.md",
+        "firstLine": "",
+        "lines": 0,
+        "sha256": "",
+        "adoptable": false,
+        "reason": "link"
+      }
+    ],
+    "offers": [
+      {
+        "file": "style.md",
+        "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "accountIds": [
+          "claude-default",
+          "claude-work"
+        ]
+      }
+    ],
+    "instructions": {
+      "path": "/home/user/.claude/CLAUDE.md",
+      "exists": true,
+      "lines": 13,
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "accounts": [
+        {
+          "accountId": "claude-default",
+          "line": "always"
+        },
+        {
+          "accountId": "claude-work",
+          "line": "yes"
+        },
+        {
+          "accountId": "claude-old",
+          "line": "inline"
+        },
+        {
+          "accountId": "claude-two",
+          "line": "no"
+        },
+        {
+          "accountId": "claude-ro",
+          "line": "unreadable"
+        }
+      ],
+      "editable": true
+    },
+    "own": [
+      {
+        "accountId": "claude-work",
+        "exists": true,
+        "lines": 2,
+        "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "editable": true
+      },
+      {
+        "accountId": "claude-ro",
+        "exists": true,
+        "lines": 0,
+        "sha256": null,
+        "editable": false,
+        "reason": "not_utf8"
+      }
+    ]
+  }
+}

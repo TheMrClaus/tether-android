@@ -1,0 +1,8 @@
+{
+  "request": "GET /api/claude-setup/file?account=claude-work&file=mine.md",
+  "status": 200,
+  "body": {
+    "text": "Use British spelling.\n",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

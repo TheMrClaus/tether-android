@@ -1,0 +1,16 @@
+{
+  "request": "DELETE /api/claude-setup/rules/:id",
+  "send": {
+    "rev": 3
+  },
+  "status": 200,
+  "body": {
+    "removed": [
+      "claude-default",
+      "claude-old"
+    ],
+    "left": [
+      "claude-work"
+    ]
+  }
+}

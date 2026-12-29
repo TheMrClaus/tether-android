@@ -23,7 +23,7 @@ class TetherIconsTest {
 
     @Test
     fun fixtureIsTheWebInventory() {
-        assertEquals(140, webGlyphs.size)
+        assertEquals(141, webGlyphs.size)
         assertEquals("fixture has duplicates", webGlyphs.size, webGlyphs.toSet().size)
     }
 
