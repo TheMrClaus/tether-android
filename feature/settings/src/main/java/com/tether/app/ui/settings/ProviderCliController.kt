@@ -10,8 +10,11 @@ import androidx.lifecycle.viewModelScope
 import com.tether.app.client.ProviderCliAccountStatus
 import com.tether.app.client.ProviderCliActionAck
 import com.tether.app.client.ProviderCliEntry
+import com.tether.app.client.ProviderCliInstallJob
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
+import com.tether.app.client.ProviderCliRemove
+import com.tether.app.client.ProviderCliRemoveAck
 import com.tether.app.client.ProviderCliSource
 import com.tether.app.client.SecurityResult
 import com.tether.app.protocol.i18n.tr
@@ -93,6 +96,12 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     val codes = mutableStateMapOf<String, String>()
 }
 
+/**
+ * A removal whose end the app has not read yet. [before]: the row's job mark when the key was pressed.
+ * [lost]: the POST got no answer, so only a later read can say what became of it.
+ */
+private class OpenRemoval(val before: Long?, val lost: Boolean)
+
 @Stable
 class ProviderCliController(
     private val source: ProviderCliSource,
@@ -125,6 +134,24 @@ class ProviderCliController(
         private set
     var accountError: String? by mutableStateOf(null)
         private set
+    /** The provider whose removal panel is open. */
+    var removing: String? by mutableStateOf(null)
+        private set
+    /** The panel's fresh read is on its way: the confirm key waits for it. */
+    var checkingRemoval: Boolean by mutableStateOf(false)
+        private set
+    /** The server answered `remove_changed`: the panel says so over the new values. */
+    var removalChanged: Boolean by mutableStateOf(false)
+        private set
+    /** Providers with a removal request on its way. */
+    val removeRequests = mutableStateMapOf<String, Boolean>()
+    /** The job of a row that left the list with its removal ([followDeparted]). */
+    var departedJob: ProviderCliInstallJob? by mutableStateOf(null)
+        private set
+    private val removedLabels = mutableMapOf<String, String>()
+    private val openRemovals = mutableMapOf<String, OpenRemoval>()
+    private var removalRead = 0
+
     /** Providers with an install or update request on its way (one press, one request). */
     val installRequests = mutableStateMapOf<String, Boolean>()
 
@@ -166,6 +193,7 @@ class ProviderCliController(
         subProvider = entry.subProviders.firstOrNull()?.id.orEmpty(),
     ).also {
         openForm = it
+        closeRemoval()
         accountError = null
         rowErrors.clear()
         rowCommands.clear()
@@ -173,6 +201,7 @@ class ProviderCliController(
 
     fun resetForm() {
         openForm = null
+        closeRemoval()
         accountError = null
         rowErrors.clear()
         rowCommands.clear()
@@ -182,18 +211,20 @@ class ProviderCliController(
         scope.launch { reload(forceRefresh, clearError = true) }
     }
 
-    private suspend fun reload(forceRefresh: Boolean = false, clearError: Boolean = false) {
-        val target = origin ?: return
+    /** True: the overview was read. */
+    private suspend fun reload(forceRefresh: Boolean = false, clearError: Boolean = false): Boolean {
+        val target = origin ?: return false
+        var read = false
         if (overview == null) {
             loading = true
             error = null
         }
         when (val res = source.overview(target, forceRefresh)) {
             is SecurityResult.Ok -> {
+                read = true
                 unsupported = false
-                overview = res.value
                 if (clearError) error = null
-                ensureInstallPolling(res.value)
+                accept(res.value)
             }
             else -> {
                 if (isAbsent(res)) unsupported = true
@@ -202,6 +233,37 @@ class ProviderCliController(
             }
         }
         loading = false
+        return read
+    }
+
+    /** An overview the server just sent. */
+    private fun accept(data: ProviderCliOverview) {
+        overview = data
+        settleRemovals(data)
+        ensureInstallPolling(data)
+    }
+
+    private fun settleRemovals(data: ProviderCliOverview) {
+        openRemovals.entries.toList().forEach { (provider, open) ->
+            val job = data.providers.firstOrNull { it.id == provider }?.installJob
+            // Still on it: the server may yet refuse, so keep watching a lost one.
+            if (open.lost && job != null && isThisRemoval(job, open.before) && job.running) {
+                clearLinkLost()
+                return@forEach
+            }
+            openRemovals.remove(provider)
+            if (!open.lost) return@forEach
+            // A row that left, or this removal's own finished job, says the outcome itself.
+            if (job == null || isThisRemoval(job, open.before)) clearLinkLost() else error = NodesCopy.LINK_LOST
+        }
+    }
+
+    /** A running removal, or one started since the key was pressed; an older finished one is not this one. */
+    private fun isThisRemoval(job: ProviderCliInstallJob, before: Long?): Boolean =
+        job.action == "remove" && (job.running || (job.startedAt != null && job.startedAt != before))
+
+    private fun clearLinkLost() {
+        if (error == NodesCopy.LINK_LOST) error = null
     }
 
     private fun isAbsent(res: SecurityResult<*>): Boolean =
@@ -214,8 +276,7 @@ class ProviderCliController(
             error = null
             when (val res = source.check(target, null)) {
                 is SecurityResult.Ok -> {
-                    overview = res.value
-                    ensureInstallPolling(res.value)
+                    accept(res.value)
                     onHostChanged()
                 }
                 else -> error = errorText(res, tr("Version check failed."))
@@ -235,8 +296,7 @@ class ProviderCliController(
             error = null
             when (val res = source.check(target, provider)) {
                 is SecurityResult.Ok -> {
-                    overview = res.value
-                    ensureInstallPolling(res.value)
+                    accept(res.value)
                     onHostChanged()
                 }
                 else -> error = errorText(res, tr("Could not check {provider}.", "provider" to provider))
@@ -265,6 +325,104 @@ class ProviderCliController(
         }
     }
 
+    /** Opens the removal panel over what detection finds now, not what it found when the page was opened. */
+    fun openRemoval(provider: String) {
+        error = null
+        removalChanged = false
+        removing = provider
+        checkingRemoval = true
+        val read = ++removalRead
+        scope.launch {
+            reload(forceRefresh = true)
+            if (read == removalRead) checkingRemoval = false
+        }
+    }
+
+    fun closeRemoval() {
+        removing = null
+        removalChanged = false
+    }
+
+    /**
+     * One press, one POST. No answer (a timeout, a lost connection) is never a reason to send it again: the
+     * overview is read, and only what it shows of this removal is said.
+     */
+    fun remove(provider: String, info: ProviderCliRemove) {
+        val target = origin ?: return
+        if (!info.removable || removeRequests[provider] == true) return
+        removeRequests[provider] = true
+        val entry = overview?.providers?.firstOrNull { it.id == provider }
+        removedLabels[provider] = entry?.label ?: provider
+        val before = entry?.installJob?.startedAt
+        openRemovals.remove(provider)
+        error = null
+        removalChanged = false
+        scope.launch {
+            val res = source.remove(target, provider, info)
+            val read = reload()
+            val answer = (res as? SecurityResult.Ok)?.value
+            if (answer?.code == ProviderCliRemoveAck.CHANGED) {
+                if (removing == provider) removalChanged = true
+            } else {
+                if (removing == provider) closeRemoval()
+                when {
+                    answer != null && !answer.ok -> error = answer.message ?: tr("Could not remove it.")
+                    answer != null -> if (!read) readOn(provider, answer.job, OpenRemoval(before, lost = false))
+                    !read && res is SecurityResult.Unavailable -> {
+                        error = NodesCopy.LINK_LOST
+                        readOn(provider, null, OpenRemoval(before, lost = true))
+                    }
+                    else -> {
+                        val job = overview?.providers?.firstOrNull { it.id == provider }?.installJob
+                        if (job != null && isThisRemoval(job, before)) {
+                            if (job.running) openRemovals[provider] = OpenRemoval(before, lost = true)
+                        } else if (job != null || !read) {
+                            error = errorText(res, tr("Could not remove it."))
+                        }
+                    }
+                }
+                onHostChanged()
+            }
+            removeRequests[provider] = false
+        }
+    }
+
+    /** The read after a removal failed: show the job the answer carried, if any, and read until the server answers. */
+    private fun readOn(provider: String, job: ProviderCliInstallJob?, open: OpenRemoval) {
+        if (!open.lost) error = null
+        openRemovals[provider] = open
+        val shown = overview ?: return
+        val next = if (job == null) shown else shown.copy(providers = shown.providers.map { if (it.id == provider) it.copy(installJob = job) else it })
+        overview = next
+        ensureInstallPolling(next)
+    }
+
+    fun removedLabel(provider: String): String = removedLabels[provider] ?: provider
+
+    /**
+     * A row can leave the list with its removal (Gemini CLI is listed only where installed): its outcome is then
+     * read from the job itself, until the job ends. Runs for as long as the caller's page is up.
+     */
+    suspend fun followDeparted(provider: String) {
+        val target = origin ?: return
+        if (departedJob?.provider != provider) departedJob = null
+        var wait = PROVIDER_POLL_MS
+        while (true) {
+            visible.first { it }
+            val res = source.installJob(target, provider)
+            if (res is SecurityResult.Ok) {
+                departedJob = res.value
+                if (!res.value.running) break
+                wait = PROVIDER_POLL_MS
+            } else {
+                if (isAbsent(res)) return
+                wait = (wait * 2).coerceAtMost(PROVIDER_POLL_MAX_MS)
+            }
+            delay(wait)
+        }
+        if (departedJob?.action == "remove") onHostChanged()
+    }
+
     fun updateAll() {
         val target = origin ?: return
         scope.launch {
@@ -272,8 +430,7 @@ class ProviderCliController(
             error = null
             when (val res = source.updateAll(target)) {
                 is SecurityResult.Ok -> {
-                    overview = res.value
-                    ensureInstallPolling(res.value)
+                    accept(res.value)
                     onHostChanged()
                 }
                 else -> error = errorText(res, tr("Could not start updates."))
@@ -484,7 +641,7 @@ class ProviderCliController(
 
     private fun ensureInstallPolling(data: ProviderCliOverview) {
         val anyRunning = data.providers.any { it.installJob.running }
-        if (!anyRunning) {
+        if (!anyRunning && openRemovals.isEmpty()) {
             installPollJob?.cancel()
             installPollJob = null
             return
@@ -500,6 +657,7 @@ class ProviderCliController(
                 if (res is SecurityResult.Ok) {
                     wait = PROVIDER_POLL_MS
                     overview = res.value
+                    settleRemovals(res.value)
                     if (res.value.providers.none { it.installJob.running }) break
                 } else {
                     wait = (wait * 2).coerceAtMost(PROVIDER_POLL_MAX_MS)

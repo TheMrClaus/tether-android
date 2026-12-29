@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 //   POST   /api/providers/refresh-models
 //   POST   /api/providers/:provider/install
 //   GET    /api/providers/:provider/install
+//   POST   /api/providers/:provider/remove
 //   POST   /api/providers/:provider/accounts
 //   PATCH  /api/providers/:provider/accounts/:id
 //   DELETE /api/providers/:provider/accounts/:id
@@ -46,8 +47,46 @@ data class ProviderCliInstallJob(
     val exitCode: Int?,
     val reason: String?,
     val output: List<String>,
+    /** A finished removal: a usable copy that detection found afterwards. Null says nothing about other copies. */
+    val remaining: ProviderCliRemaining? = null,
+    /** A failed removal whose command did run: the result is unknown. */
+    val unverified: Boolean = false,
 ) {
     val running: Boolean get() = phase == "running"
+}
+
+data class ProviderCliRemaining(val path: String?, val source: String)
+
+/**
+ * What Remove would do for one row (web `ProviderRemoveInfo`). [kind], [location], [version] and [identity] go
+ * back to the server exactly as they came, so they are never cut.
+ */
+data class ProviderCliRemove(
+    val kind: String,
+    val location: String?,
+    val files: List<String>,
+    val blocker: String?,
+    val command: String?,
+    val version: String?,
+    val identity: String?,
+    val runningChats: Int,
+) {
+    /** Only these two kinds are removed by Tether; the others are words only. */
+    val removable: Boolean get() = kind == NPM || kind == FILES
+
+    companion object {
+        const val NPM = "npm"
+        const val FILES = "files"
+        const val MANUAL = "manual"
+        const val BUNDLED = "bundled"
+    }
+}
+
+/** The answer to POST …/remove: 200 [ok], or 409 with a [code] (`remove_changed`, …). */
+data class ProviderCliRemoveAck(val ok: Boolean, val code: String?, val message: String?, val job: ProviderCliInstallJob?) {
+    companion object {
+        const val CHANGED = "remove_changed"
+    }
 }
 
 data class ProviderCliSubProvider(
@@ -100,6 +139,8 @@ data class ProviderCliEntry(
     val accounts: List<ProviderCliAccount>,
     val modelCount: Int,
     val modelsStatus: String?,
+    /** Null: an older server, or nothing to remove. No Remove key then. */
+    val remove: ProviderCliRemove? = null,
 ) {
     val installed: Boolean get() = detected.found && detected.source != "not found"
 }
@@ -143,6 +184,10 @@ interface ProviderCliSource {
     suspend fun check(origin: String, provider: String? = null): SecurityResult<ProviderCliOverview>
     suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck>
     suspend fun updateAll(origin: String): SecurityResult<ProviderCliOverview>
+    /** Sent once, never replayed: after a doubt the caller reads [installJob] or [overview] instead. */
+    suspend fun remove(origin: String, provider: String, info: ProviderCliRemove): SecurityResult<ProviderCliRemoveAck>
+    /** The provider's job; also read for a row that left the overview with its removal. */
+    suspend fun installJob(origin: String, provider: String): SecurityResult<ProviderCliInstallJob>
     suspend fun refreshModels(origin: String, provider: String? = null): SecurityResult<ProviderCliOverview>
     suspend fun addAccount(
         origin: String,
@@ -169,6 +214,8 @@ interface ProviderCliSource {
         override suspend fun installOrUpdate(origin: String, provider: String, action: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
         override suspend fun updateAll(origin: String): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
         override suspend fun refreshModels(origin: String, provider: String?): SecurityResult<ProviderCliOverview> = SecurityResult.SignedOut()
+        override suspend fun remove(origin: String, provider: String, info: ProviderCliRemove): SecurityResult<ProviderCliRemoveAck> = SecurityResult.SignedOut()
+        override suspend fun installJob(origin: String, provider: String): SecurityResult<ProviderCliInstallJob> = SecurityResult.SignedOut()
         override suspend fun addAccount(origin: String, provider: String, label: String, authKind: String, apiKey: String?, apiKeyEnvVar: String?, subProvider: String?): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
         override suspend fun updateAccountApiKey(origin: String, provider: String, accountId: String, apiKey: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
         override suspend fun removeAccount(origin: String, provider: String, accountId: String): SecurityResult<ProviderCliActionAck> = SecurityResult.SignedOut()
@@ -221,6 +268,22 @@ class HttpProviderCli(
         if (!valid(provider)) return SecurityResult.NotSent(origin)
         val body = buildJsonObject { put("action", action) }
         return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/install", body, null, ProviderCliJson::ack, also = setOf(409))
+    }
+
+    override suspend fun remove(origin: String, provider: String, info: ProviderCliRemove): SecurityResult<ProviderCliRemoveAck> {
+        if (!valid(provider)) return SecurityResult.NotSent(origin)
+        val body = buildJsonObject {
+            put("kind", info.kind)
+            put("location", info.location)
+            put("version", info.version)
+            put("identity", info.identity)
+        }
+        return call(origin, FixedRouteHttp.Method.POST, "/api/providers/$provider/remove", body, null, { ProviderCliJson.removeAck(it, provider) }, also = setOf(409), once = true)
+    }
+
+    override suspend fun installJob(origin: String, provider: String): SecurityResult<ProviderCliInstallJob> {
+        if (!valid(provider)) return SecurityResult.NotSent(origin)
+        return call(origin, FixedRouteHttp.Method.GET, "/api/providers/$provider/install", null, null, { o -> if ("phase" in o) ProviderCliJson.job(o, provider) else null })
     }
 
     override suspend fun updateAll(origin: String): SecurityResult<ProviderCliOverview> =
@@ -314,8 +377,9 @@ class HttpProviderCli(
         parse: (JsonObject) -> T?,
         also: Set<Int> = emptySet(),
         via: FixedRouteHttp = route,
+        once: Boolean = false,
     ): SecurityResult<T> =
-        when (val out = via.call(authority(), origin, method, path, body, query)) {
+        when (val out = via.call(authority(), origin, method, path, body, query, once)) {
             FixedRouteHttp.Outcome.SignedOut -> SecurityResult.SignedOut()
             FixedRouteHttp.Outcome.LocalNetworkBlocked -> SecurityResult.LocalNetworkBlocked
             is FixedRouteHttp.Outcome.OtherOrigin -> SecurityResult.NotSent(out.origin)
@@ -345,6 +409,7 @@ object ProviderCliJson {
     private const val MAX_URL = 2048
     private const val MAX_COMMAND = 4096
     private const val MAX_COMMAND_TEXT = MAX_TEXT + MAX_COMMAND
+    private val REMOVE_KINDS = setOf(ProviderCliRemove.NPM, ProviderCliRemove.FILES, ProviderCliRemove.MANUAL, ProviderCliRemove.BUNDLED)
 
     fun overview(o: JsonObject): ProviderCliOverview? {
         val list = (o["providers"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::entry) } ?: return null
@@ -369,17 +434,7 @@ object ProviderCliJson {
             configDir = str(detObj?.get("configDir"), MAX_PATH),
             configPresent = bool(detObj?.get("configPresent")) == true,
         )
-        val jobObj = o["installJob"] as? JsonObject
-        val job = ProviderCliInstallJob(
-            provider = str(jobObj?.get("provider"), MAX_CODE) ?: id,
-            action = str(jobObj?.get("action"), MAX_CODE) ?: "install",
-            phase = str(jobObj?.get("phase"), MAX_CODE) ?: "idle",
-            startedAt = long(jobObj?.get("startedAt")),
-            finishedAt = long(jobObj?.get("finishedAt")),
-            exitCode = long(jobObj?.get("exitCode"))?.toInt(),
-            reason = str(jobObj?.get("reason"), MAX_TEXT),
-            output = (jobObj?.get("output") as? JsonArray)?.mapNotNull { str(it, MAX_TEXT) }.orEmpty().takeLast(30),
-        )
+        val job = job(o["installJob"] as? JsonObject, id)
         val subProviders = (o["subProviders"] as? JsonArray)?.mapNotNull { el ->
             val sp = el as? JsonObject ?: return@mapNotNull null
             val spId = str(sp["id"], MAX_CODE) ?: return@mapNotNull null
@@ -415,8 +470,49 @@ object ProviderCliJson {
             accounts = accounts,
             modelCount = long(o["modelCount"])?.toInt() ?: 0,
             modelsStatus = str(o["modelsStatus"], MAX_CODE),
+            remove = (o["remove"] as? JsonObject)?.let(::remove),
         )
     }
+
+    fun job(o: JsonObject?, provider: String): ProviderCliInstallJob = ProviderCliInstallJob(
+        provider = str(o?.get("provider"), MAX_CODE) ?: provider,
+        action = str(o?.get("action"), MAX_CODE) ?: "install",
+        phase = str(o?.get("phase"), MAX_CODE) ?: "idle",
+        startedAt = long(o?.get("startedAt")),
+        finishedAt = long(o?.get("finishedAt")),
+        exitCode = long(o?.get("exitCode"))?.toInt(),
+        reason = str(o?.get("reason"), MAX_TEXT),
+        output = (o?.get("output") as? JsonArray)?.mapNotNull { str(it, MAX_TEXT) }.orEmpty().takeLast(30),
+        remaining = (o?.get("remaining") as? JsonObject)?.let { left ->
+            ProviderCliRemaining(path = str(left["path"], MAX_PATH), source = str(left["source"], MAX_CODE).orEmpty())
+        },
+        unverified = bool(o?.get("unverified")) == true,
+    )
+
+    /** `absent`, and a kind this app does not know, are no [ProviderCliRemove] at all. */
+    private fun remove(o: JsonObject): ProviderCliRemove? {
+        val kind = str(o["kind"], MAX_CODE)
+        if (kind !in REMOVE_KINDS) return null
+        return ProviderCliRemove(
+            kind = kind.orEmpty(),
+            location = verbatim(o["location"]),
+            files = (o["files"] as? JsonArray)?.mapNotNull { str(it, MAX_PATH) }.orEmpty(),
+            blocker = str(o["blocker"], MAX_PATH),
+            command = str(o["command"], MAX_COMMAND),
+            version = verbatim(o["version"]),
+            identity = verbatim(o["identity"]),
+            runningChats = long(o["runningChats"])?.toInt() ?: 0,
+        )
+    }
+
+    fun removeAck(o: JsonObject, provider: String): ProviderCliRemoveAck = ProviderCliRemoveAck(
+        ok = bool(o["ok"]) == true,
+        code = str(o["code"], MAX_CODE),
+        message = str(o["message"], MAX_TEXT) ?: str(o["error"], MAX_TEXT),
+        job = (o["status"] as? JsonObject)?.let { job(it, provider) },
+    )
+
+    private fun verbatim(element: JsonElement?): String? = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun account(o: JsonObject): ProviderCliAccount? {
         val id = str(o["id"], MAX_CODE) ?: return null

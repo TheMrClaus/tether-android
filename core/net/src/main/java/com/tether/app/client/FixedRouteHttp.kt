@@ -16,8 +16,10 @@ import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSink
 
 /**
  * T10.4 (the shape ta-0d9 proposed for HttpClaudeAccounts / HttpOverviewMetrics): ONE call on a FIXED
@@ -91,6 +93,8 @@ class FixedRouteHttp(
         path: String,
         body: JsonObject? = null,
         query: Pair<String, String>? = null,
+        /** The body goes on the wire once: OkHttp never replays it after a lost connection, a 408 or a 503. */
+        once: Boolean = false,
     ): Outcome {
         val paired = when (authority) {
             FilesAuthority.SignedOut -> return Outcome.SignedOut
@@ -114,7 +118,7 @@ class FixedRouteHttp(
             val builder = paired.sign(
                 Request.Builder().url(target).header("Accept", "application/json").header("Cache-Control", "no-store"),
             )
-            val requestBody = body?.toString()?.toRequestBody(JSON_TYPE)
+            val requestBody = body?.toString()?.toRequestBody(JSON_TYPE)?.let { if (once) OneShotBody(it) else it }
             when (method) {
                 Method.GET -> builder.get()
                 Method.POST -> builder.post(requestBody ?: EMPTY_OBJECT.toRequestBody(JSON_TYPE))
@@ -150,6 +154,13 @@ class FixedRouteHttp(
         } catch (_: OutOfMemoryError) {
             Outcome.Unreachable(origin)
         }
+    }
+
+    private class OneShotBody(private val body: RequestBody) : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun isOneShot(): Boolean = true
+        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
     }
 
     private fun read(response: Response, origin: String): Outcome {
