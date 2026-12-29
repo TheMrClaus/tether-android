@@ -151,7 +151,9 @@ import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Undo2
 import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.User
 import com.composables.icons.lucide.UserPlus
+import com.composables.icons.lucide.Users
 import com.composables.icons.lucide.UserRound
 import com.composables.icons.lucide.Wrench
 import com.composables.icons.lucide.WifiOff
