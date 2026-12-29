@@ -129,7 +129,7 @@ class SharedSetupBackTest {
         org.junit.Assert.assertTrue(setup.asking)
         assertEquals(RuntimeDeskEntities.SharedSetup, state.route.entity)
         assertEquals("typed and not saved", (setup.page as SetupPage.Editor).draft.text)
-        compose.onNodeWithText("Discard changes").assertExists()
+        compose.onNodeWithText("Close without saving").assertExists()
     }
 
     @Test fun systemBackAsks() {
