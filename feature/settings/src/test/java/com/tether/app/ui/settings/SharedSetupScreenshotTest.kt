@@ -116,13 +116,13 @@ class SharedSetupEntryTest : SettingsShotBase() {
     @Test fun addOpensAPageAndTheSyncRowOpensAccountSync() {
         val setup = controller(SetupAnswer.Ok(SharedSetupShot.Library.view))
         rule.showSetup(store, TetherSkin.Studio, RuntimeDeskLevel.Detail, setup)
+        rule.mainClock.autoAdvance = true
         rule.onNodeWithTag(SharedSetupTags.Add).performClick()
-        rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithTag(SharedSetupTags.Stub).assertExists()
         rule.runOnIdle { setup.back() }
-        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
         rule.onNodeWithTag(SharedSetupTags.Sync).performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
         rule.onNodeWithTag(SharedSetupTags.Sync).assertIsNotDisplayed()
     }
 }
