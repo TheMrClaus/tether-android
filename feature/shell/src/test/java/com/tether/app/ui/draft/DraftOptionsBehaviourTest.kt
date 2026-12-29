@@ -236,19 +236,18 @@ abstract class DraftOptionsLauncherTests(width: Int, height: Int) : DraftOptions
         open()
         pick("opencode")
         awaitTag(DraftOptionsTags.Auto)
-        until("off") { state(DraftOptionsTags.Auto).startsWith("Off") }
-        assertEquals("Off — tap to run tools without asking", state(DraftOptionsTags.Auto))
-        until("the Mode cell shows Build") { modeSpoken().endsWith(", Build") }
-        tap(DraftOptionsTags.Auto)
-        until("on") { form("mode") == "bypassPermissions" && state(DraftOptionsTags.Auto).startsWith("On") }
+        // W131: a new chat starts with Auto on.
+        until("on") { state(DraftOptionsTags.Auto).startsWith("On") }
         assertEquals("On — runs tools without asking; tap to turn off", state(DraftOptionsTags.Auto))
-        until("the Mode cell still shows Build (modeDisplay)") { modeSpoken().endsWith(", Build") }
+        until("the Mode cell shows Build") { modeSpoken().endsWith(", Build") }
         typeAndSend("Go")
         assertEquals("never", client.creates.single().approvalPolicy?.value)
         client.refuse("no")
         awaitTag(DraftComposerTags.Sheet)
         tap(DraftOptionsTags.Auto)
-        until("off is Build") { form("mode") == "default" }
+        until("off is Build") { form("mode") == "default" && state(DraftOptionsTags.Auto).startsWith("Off") }
+        assertEquals("Off — tap to run tools without asking", state(DraftOptionsTags.Auto))
+        until("the Mode cell still shows Build (modeDisplay)") { modeSpoken().endsWith(", Build") }
         tap(DraftComposerTags.Send)
         until("a second create") { client.creates.size == 2 }
         assertNull(client.creates.last().approvalPolicy)
@@ -282,9 +281,13 @@ abstract class DraftOptionsLauncherTests(width: Int, height: Int) : DraftOptions
     fun codexOffersItsThreePresetsAndFullAccessIsAnOrdinaryChoice() {
         open()
         pick("codex")
-        until("Codex's default preset") { modeSpoken().endsWith(", Default permissions") }
+        // W131: Codex starts on Full access.
+        until("Codex starts on Full access") { modeSpoken().endsWith(", Full access") }
         tap(DraftOptionsTags.Mode)
         for (v in listOf("default", "auto-review", "full-access")) awaitTag(DraftOptionsTags.option(v))
+        tap(DraftOptionsTags.option("default"))
+        until("Default permissions") { form("mode") == "default" }
+        tap(DraftOptionsTags.Mode)
         tap(DraftOptionsTags.option("full-access"))
         until("Full access") { form("mode") == "full-access" }
         assertNoConfirmation()
