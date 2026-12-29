@@ -460,7 +460,7 @@ fun Composer(
     val stopBoxShown = stopPanelOpen && stoppableCount > 0
     val stopChecked = stopBoxShown && stopOpen?.stopBackground == true
     val rowConfirmId = (openConfirm as? OpenConfirm.Row)?.takeIf { it.turnId == interruptTurnId && interruptLock == null }?.queueId
-    val confirmStale = openConfirm != null && !stopPanelOpen && (rowConfirmId == null || projection?.queuedMessages.orEmpty().none { it.queueId == rowConfirmId && QueueWait.rowOffersAction(it, steerEnabled, QueueWait.interruptAndSendRowId(projection?.queuedMessages.orEmpty())) })
+    val confirmStale = openConfirm != null && !stopPanelOpen && (rowConfirmId == null || projection?.queuedMessages.orEmpty().none { it.queueId == rowConfirmId && QueueWait.rowOffersAction(it, steerEnabled, QueueWait.interruptAndSendRowId(projection?.queuedMessages.orEmpty()), handoverPending) })
     // AW.3.5 focus: keyboard input mode only; never the soft keyboard on touch.
     val inputModeManager = LocalInputModeManager.current
     val stopKeyFocus = remember { FocusRequester() }
@@ -498,6 +498,7 @@ fun Composer(
     val handedOffNow = !session?.handedOffTo.isNullOrEmpty()
     // W34 (chat-view.tsx 62ceca46 :2118-2124): `holding = busy || handoverView !== null`.
     val handoverHolding = handoverStage != null && !handedOffNow
+    val handoverPending = handoverHolding || (!handedOffNow && session?.handoverPending == true)
 
     /** chat-view.tsx:3083-3102 dispatchCommand: `background` = the "Background" key. */
     fun dispatchCommand(background: Boolean) {
@@ -1276,6 +1277,7 @@ fun Composer(
                             openConfirm = id?.let { OpenConfirm.Row(it, interruptTurnId) }
                         },
                         handoverStage = handoverStage.takeIf { handoverHolding },
+                        handoverPending = handoverPending,
                         handoverV151 = handoverV151,
                     )
                 }

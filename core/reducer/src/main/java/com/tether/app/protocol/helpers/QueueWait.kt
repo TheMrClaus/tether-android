@@ -99,10 +99,11 @@ object QueueWait {
 
     /**
      * Whether a row gets the action at all: the operator's own or another session's (editing stays the operator's), waiting (not
-     * held), and either every row (v165) or the next one (older). Tether's handover instruction never does.
+     * held), and either every row (v165) or the next one (older). Tether's handover instruction never does, and another session's
+     * row does not while a handover is pending ([handoverPending]: the server refuses it).
      */
-    fun rowOffersAction(message: QueuedMessage, steerSupported: Boolean, nextRowId: String?): Boolean =
-        !message.held && !message.isHandoverRequest && (steerSupported || message.queueId == nextRowId)
+    fun rowOffersAction(message: QueuedMessage, steerSupported: Boolean, nextRowId: String?, handoverPending: Boolean = false): Boolean =
+        !message.held && !message.isHandoverRequest && !(handoverPending && message.isPeer) && (steerSupported || message.queueId == nextRowId)
 
     // ---- spec §4.1f F.1 / F.3 / B.1 / B.3 (twin of lib/queue-wait.ts + lib/claude-stop-band.ts, tether w2-int) ----------------
 
