@@ -194,3 +194,22 @@ internal fun refusal(answer: SetupAnswer.Failed): SetupRefusal {
         else -> SetupRefusal.Failed(null, answer.error)
     }
 }
+
+/** What the delete question says: how many accounts lose the file, and which keep a copy changed by hand. */
+internal data class SetupDeletion(val count: Int, val kept: List<String>)
+
+internal fun deletion(rule: SetupRule): SetupDeletion = SetupDeletion(0, emptyList())
+
+/** The line under one account's tick row. */
+internal sealed interface SetupTickNote {
+    data class Skipped(val why: String) : SetupTickNote
+    data class Failed(val reason: String) : SetupTickNote
+    data object Pending : SetupTickNote
+    data object Missing : SetupTickNote
+    data object Kept : SetupTickNote
+    data object Hidden : SetupTickNote
+}
+
+internal data class SetupTick(val checked: Boolean, val locked: Boolean, val notes: List<SetupTickNote>)
+
+internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?): SetupTick = SetupTick(false, false, emptyList())
