@@ -39,6 +39,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val ORIGIN = ServerFixtures.ORIGIN
+
+/** The day the pictures were drawn (2026-12-29): "Checked 20816d ago" must not move with the calendar. */
+private const val PICTURE_NOW = 20_816L * 86_400_000L + 1
 private fun obj(json: String) = Json.parseToJsonElement(json).jsonObject
 private fun <T> ok(value: T) = SecurityResult.Ok(value, ORIGIN, null)
 
@@ -119,7 +122,7 @@ class ProvidersConnectTest {
     private var drawing by mutableStateOf(0)
 
     private fun show(source: ConnectCli): ProviderCliController {
-        val c = ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined)).also { it.load() }
+        val c = ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined), now = { PICTURE_NOW }).also { it.load() }
         val binding = ProviderCliBinding(c, { true }, 194)
         rule.setContent {
             TetherTheme(ThemeMode.Light, VisualStyle.LiquidGlass) {

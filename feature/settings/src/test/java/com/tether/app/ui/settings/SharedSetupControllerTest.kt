@@ -254,7 +254,8 @@ class SharedSetupControllerTest {
         c.save()
         c.type("one two")
         api.gate!!.complete(Unit)
-        assertEquals("ins null one []", api.calls.last())
+        // He ticked nothing: no ticks are sent.
+        assertEquals("ins null one null", api.calls.last())
         assertEquals("one two", c.draft().text)
         assertTrue(c.draft().dirty)
         assertNull(c.draft().status)
@@ -271,7 +272,7 @@ class SharedSetupControllerTest {
         assertFalse(c.canSave())
         api.failure = null
         c.saveMine()
-        assertEquals("ins s9 mine []", api.calls.last())
+        assertEquals("ins s9 mine null", api.calls.last())
     }
 
     @Test fun aLockedLineComesBackTicked() = run { c ->
