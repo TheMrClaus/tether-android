@@ -12,12 +12,13 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /** workspace-file-browser.tsx PreviewKind. */
-enum class PreviewKind { Image, Video, Text, Unsupported }
+enum class PreviewKind { Image, Video, Audio, Text, Unsupported }
 
 /** The web's extension tables, verbatim (workspace-file-browser.tsx 31-39). */
 object FileKinds {
-    val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif", "svg", "avif")
-    val VIDEO_EXTENSIONS = setOf("mp4", "webm", "mov")
+    val IMAGE_EXTENSIONS = setOf("png", "apng", "jpg", "jpeg", "webp", "gif", "svg", "avif")
+    val VIDEO_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mkv")
+    val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "wav", "ogg", "oga", "opus", "flac")
     val TEXT_EXTENSIONS = setOf(
         "c", "cc", "conf", "cpp", "css", "csv", "go", "h", "hpp", "html", "htm", "ini",
         "java", "js", "jsx", "json", "log", "md", "mjs", "cjs", "php", "properties", "py",
@@ -37,6 +38,7 @@ object FileKinds {
         return when {
             suffix in IMAGE_EXTENSIONS -> PreviewKind.Image
             suffix in VIDEO_EXTENSIONS -> PreviewKind.Video
+            suffix in AUDIO_EXTENSIONS -> PreviewKind.Audio
             suffix in TEXT_EXTENSIONS || name.lowercase(Locale.ROOT) in TEXT_FILENAMES -> PreviewKind.Text
             else -> PreviewKind.Unsupported
         }

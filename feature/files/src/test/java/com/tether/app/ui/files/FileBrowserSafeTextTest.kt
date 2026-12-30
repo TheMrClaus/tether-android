@@ -439,15 +439,22 @@ class FileBrowserSafeTextTest {
         rule.onNodeWithTag(FileBrowserTags.HiddenRemoved).assertDoesNotExist()
     }
 
+    @Test fun theSavedNoticeNamesTheFileChosenInTheDialog() {
+        val platform = FakePlatform().apply { chosenName = "mine.mp4" }
+        val s = FileBrowserState(FakeFiles(), platform, CoroutineScope(Dispatchers.Unconfined))
+        s.saveTo(FilesFixtures.file("clip.mp4", 1), android.net.Uri.parse("content://test/doc"))
+        assertEquals(BrowserNotice("Saved to \u201C", "mine.mp4", "\u201D."), s.notice)
+    }
+
     /** r2: the "Saved" notice names the file by the one-line code rule. */
     @Test fun theSavedNoticeNamesTheFileAsCode() {
         val platform = FakePlatform()
         val files = FakeFiles().apply { listings[ROOT] = FilesResult.Ok(FilesFixtures.listing()) }
         val s = FileBrowserState(files, platform, CoroutineScope(Dispatchers.Unconfined)).apply { cwd = ROOT; open() }
         s.saveTo(FilesFixtures.file("invoice${RLO}fdp.exe\n.sh", 1), android.net.Uri.parse("content://test/doc"))
-        assertEquals(BrowserNotice("Saved \u201C", "invoice${RLO}fdp.exe\n.sh", "\u201D."), s.notice)
+        assertEquals(BrowserNotice("Saved to \u201C", "invoice${RLO}fdp.exe\n.sh", "\u201D."), s.notice)
         show(s)
-        assertTrue(spoken().toString(), spoken().contains("Saved \u201Cinvoice${tok(0x202E)}fdp.exe${tok(0x0A)}.sh\u201D."))
+        assertTrue(spoken().toString(), spoken().contains("Saved to \u201Cinvoice${tok(0x202E)}fdp.exe${tok(0x0A)}.sh\u201D."))
         assertNoRawBidi()
     }
 }

@@ -70,8 +70,8 @@ object FileLinks {
     /** The extensions a mention must end in (lowercase): the files module's preview kinds plus common source and data files. */
     val ALLOW: Set<String> = setOf(
         // images, video, text: the same sets the file browser previews (FileKinds), checked by a shell test
-        "png", "jpg", "jpeg", "webp", "gif", "svg", "avif",
-        "mp4", "webm", "mov",
+        "png", "apng", "jpg", "jpeg", "webp", "gif", "svg", "avif",
+        "mp4", "m4v", "webm", "mov", "mkv",
         "c", "cc", "conf", "cpp", "css", "csv", "go", "h", "hpp", "html", "htm", "ini",
         "java", "js", "jsx", "json", "log", "md", "mjs", "cjs", "php", "properties", "py",
         "rb", "rs", "sh", "sql", "toml", "ts", "tsx", "txt", "xml", "yaml", "yml",

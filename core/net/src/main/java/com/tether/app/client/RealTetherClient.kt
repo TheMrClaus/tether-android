@@ -1043,6 +1043,8 @@ class RealTetherClient(
 
     private val storedSettingsLoadedState = MutableStateFlow(false)
     override val storedSettingsLoaded: StateFlow<Boolean> = storedSettingsLoadedState
+    private val sessionLoadedState = MutableStateFlow(false)
+    override val sessionLoaded: StateFlow<Boolean> = sessionLoadedState
 
     // T5.3 search (SearchSync.kt): both searches' state, on the current handshaken socket.
     private val searchSync = SearchSync { message ->
@@ -2506,6 +2508,7 @@ class RealTetherClient(
             var connectedEarly = false
             try {
                 switch?.let(::completeOriginSwitch)
+                sessionLoadedState.value = true
                 // ta-coik.36: the connect starts NOW, alongside the local bind below, instead of after
                 // it (before: settings -> saved-copy bind -> pending read -> probe; now: settings ->
                 // probe || saved-copy bind + pending read). Only a probe goes out here: the socket is

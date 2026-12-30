@@ -48,14 +48,18 @@ import com.tether.app.ui.theme.LocalTetherTokens
  * included, so nothing a session downloaded outlives it on the device.
  */
 @Composable
-fun rememberFileBrowserState(client: TetherClient): FileBrowserState =
-    rememberFileBrowserState(client.files, remember(client) { FileBrowserViewModel.identityOf(client) })
+fun rememberFileBrowserState(client: TetherClient): FileBrowserState {
+    FileSaves.app.signIn = remember(client) { FileBrowserViewModel.signInOf(client) }
+    return rememberFileBrowserState(client.files, remember(client) { FileBrowserViewModel.identityOf(client) })
+}
 
 /** D3-27: the file viewer sheet's state (a chat file mention), kept like the browser's. */
 @Composable
 fun rememberFileViewerState(client: TetherClient): FileViewerState {
     val context = LocalContext.current.applicationContext
     val identity = remember(client) { FileBrowserViewModel.identityOf(client) }
+    keepSavesAlive(context)
+    FileSaves.app.signIn = remember(client) { FileBrowserViewModel.signInOf(client) }
     return viewModel(key = VIEW_MODEL_KEY) { FileBrowserViewModel(client.files, AndroidBrowserPlatform(context), identity) }.viewer
 }
 
@@ -63,11 +67,18 @@ fun rememberFileViewerState(client: TetherClient): FileViewerState {
 @Composable
 fun rememberFileBrowserState(files: WorkspaceFiles, identity: Flow<String?>): FileBrowserState {
     val context = LocalContext.current.applicationContext
+    keepSavesAlive(context)
     val model = viewModel(key = VIEW_MODEL_KEY) { FileBrowserViewModel(files, AndroidBrowserPlatform(context), identity) }
     return model.state
 }
 
 private const val VIEW_MODEL_KEY = "workspace-file-browser"
+
+/** A save that starts asks for its background job ([FileSaveJobService]). [context] is the application's. */
+internal fun keepSavesAlive(context: android.content.Context) {
+    FileSaves.app.onStarted = { FileSaveJobService.schedule(context) }
+    FileSaves.app.onFinished = { done -> SaveNotification.post(context, done) }
+}
 
 /**
  * components/workspace-file-browser.tsx as a native modal: shown while [FileBrowserState.isOpen]
@@ -107,10 +118,10 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
     // The Upload key's chooser is open (kept across a rotation, like the picker's folder).
     var choosingUpload by rememberSaveable { mutableStateOf(false) }
     var saving by rememberPendingSave()
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
         val entry = saving
         saving = null
-        if (uri != null && entry != null) state.saveTo(entry, uri)
+        if (uri != null) if (entry != null) state.saveTo(entry, uri) else state.saves.lost()
     }
 
     if (!state.isOpen) return

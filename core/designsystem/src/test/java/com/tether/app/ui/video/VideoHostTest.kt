@@ -168,6 +168,36 @@ class VideoHostTest {
         assertEquals("the first frame on a surface clears the still kept for it", listOf<android.graphics.Bitmap?>(null), fake.stills)
     }
 
+    @Test fun aPausedPlayerGetsItsSurfaceAgainWhenTheWindowComesBack() {
+        val told = mutableListOf<Boolean>()
+        host.onFrame = { told += it }
+        host.redraw()
+        assertTrue("no surface yet: nothing to give", fake.attached == null)
+        val texture = android.graphics.SurfaceTexture(0)
+        host.texture.surfaceTextureListener!!.onSurfaceTextureAvailable(texture, 10, 10)
+        host.texture.surfaceTextureListener!!.onSurfaceTextureUpdated(texture)
+        val surface = fake.attached
+        fake.attached = null
+        host.redraw()
+        assertSame(surface, fake.attached)
+        assertEquals("the kept still covers until the next frame", listOf(true, false), told)
+    }
+
+    @Test fun aPlayingPlayerIsNotTouchedWhenTheWindowComesBack() {
+        val texture = android.graphics.SurfaceTexture(0)
+        host.texture.surfaceTextureListener!!.onSurfaceTextureAvailable(texture, 10, 10)
+        host.sync(ready = true, playing = true, clipWidthPx = 0, clipHeightPx = 0)
+        fake.playing = true
+        val surface = fake.attached
+        fake.attached = null
+        host.redraw()
+        assertTrue(fake.attached == null)
+        // Paused by the stop, with no composition since: the view still thinks it plays.
+        fake.playing = false
+        host.redraw()
+        assertSame(surface, fake.attached)
+    }
+
     // --- device findings round 3 ---------------------------------------------------------------------
 
     @Test fun theStillIsTakenWhenTheTextureDetachesNotAfterItsLayerIsGone() {

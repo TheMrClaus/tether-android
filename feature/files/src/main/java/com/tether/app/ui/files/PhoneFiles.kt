@@ -762,6 +762,9 @@ private fun PreviewBody(state: FileBrowserState, entry: WorkspaceFileEntry, kind
         kind == PreviewKind.Image -> Box(Modifier.fillMaxSize().checkerboard(t.css.bgRaised, t.css.bgCanvas).padding(16.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.border(1.dp, t.css.border, RoundedCornerShape(t.css.rXs))) { ImagePreview(state, entry) }
         }
+        kind == PreviewKind.Audio -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            state.video?.let { AudioPanel(it) }
+        }
         kind == PreviewKind.Video -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             state.video?.let { VideoPreview(it, entry.name) }
         }

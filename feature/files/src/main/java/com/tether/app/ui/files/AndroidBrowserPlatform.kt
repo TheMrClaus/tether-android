@@ -4,11 +4,13 @@ import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.media.AnimatedPictures
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
+import com.tether.app.client.DeclaredLengthSink
 import com.tether.app.client.FilesCopy
 import com.tether.app.client.FilesResult
 import com.tether.app.client.WorkspaceFileEntry
@@ -32,8 +34,15 @@ import kotlinx.coroutines.withContext
 interface DocumentTarget {
     /** The document's current size, null when the provider does not say. */
     fun sizeOf(uri: Uri): Long?
+
+    /** The name the document has (the one typed in the save dialog), null when the provider does not say. */
+    fun nameOf(uri: Uri): String? = null
     fun openForWrite(uri: Uri, truncate: Boolean): OutputStream
     fun delete(uri: Uri)
+
+    /** Keep the right to the document past the activity that got it, until [release]. */
+    fun hold(uri: Uri) {}
+    fun release(uri: Uri) {}
 }
 
 class ResolverDocuments(private val resolver: ContentResolver) : DocumentTarget {
@@ -43,18 +52,84 @@ class ResolverDocuments(private val resolver: ContentResolver) : DocumentTarget 
             cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)
         }
 
+    override fun nameOf(uri: Uri): String? =
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getString)
+        }
+
     override fun openForWrite(uri: Uri, truncate: Boolean): OutputStream =
         resolver.openOutputStream(uri, if (truncate) "wt" else "w") ?: throw IOException("the provider gave no stream")
 
     override fun delete(uri: Uri) {
         DocumentsContract.deleteDocument(resolver, uri)
     }
+
+    override fun hold(uri: Uri) = resolver.takePersistableUriPermission(uri, GRANT)
+
+    override fun release(uri: Uri) = resolver.releasePersistableUriPermission(uri, GRANT)
+
+    private companion object {
+        const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    }
+}
+
+/** Writes a download into the chosen document, opening it at the first byte, and counts how far it is. */
+private class SaveSink(private val open: () -> OutputStream, private val onProgress: (Int?) -> Unit) : OutputStream(), DeclaredLengthSink {
+    private var out: OutputStream? = null
+    private var length = 0L
+    private var written = 0L
+    private var last: Int? = null
+    var writeError: Exception? = null
+        private set
+    val opened: Boolean get() = out != null
+
+    override fun declaredLength(bytes: Long) {
+        length = bytes
+        if (bytes > 0) report(0)
+    }
+
+    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        guard { stream().write(b, off, len) }
+        written += len
+        if (length > 0) report((written * 100 / length).toInt().coerceIn(0, 100))
+    }
+
+    /** The whole file is in: an empty one is still a document, and a failed close is a failed save. */
+    fun finish() = guard {
+        stream().close()
+    }
+
+    fun closeQuietly() {
+        runCatching { out?.close() }
+    }
+
+    private fun stream(): OutputStream = out ?: open().also { out = it }
+
+    private fun report(percent: Int) {
+        if (percent == last) return
+        last = percent
+        onProgress(percent)
+    }
+
+    private inline fun guard(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: IOException) {
+            writeError = e
+            throw e
+        } catch (e: RuntimeException) {
+            writeError = e
+            throw e
+        }
+    }
 }
 
 /**
- * The real [BrowserPlatform]. Every byte comes through [WorkspaceFiles.download] (streamed, with a
- * cap) into the app cache ([FileCache]); a document the user chose is written only once the whole
- * file is in hand. Nothing is ever written to a path derived from a server-supplied name, and no
+ * The real [BrowserPlatform]. Every byte comes through [WorkspaceFiles.download] (streamed); previews and
+ * shares go through the app cache ([FileCache]), Save writes straight into the document the user chose. Nothing is ever written to a path derived from a server-supplied name, and no
  * provider, decoder or I/O failure escapes as an exception: each is an error result.
  */
 class AndroidBrowserPlatform(
@@ -69,6 +144,9 @@ class AndroidBrowserPlatform(
 
     /** Shared copies made but not yet handed to the share sheet, by id (their directory). */
     private val unclaimed = ConcurrentHashMap<String, File>()
+
+    /** Documents that held something before and were left part-written, until [takeIncomplete] asks. */
+    private val incomplete: MutableSet<Uri> = ConcurrentHashMap.newKeySet()
 
     /**
      * The web's `<img>` has no size cap, so neither does this: the file streams to a scratch copy on
@@ -149,48 +227,93 @@ class AndroidBrowserPlatform(
         )
 
     /**
-     * Download to a scratch copy first; only a complete file is written to [target], so a failed
-     * download never touches it. A failure deletes the document only when it was empty before
-     * (the one this flow's picker just created), never a file the user chose to overwrite.
+     * The bytes go straight into [target] as they arrive (no cache copy, no size cap). The document is opened only at
+     * the first byte, so a refused request never touches a file the user chose to overwrite. A save that fails or is
+     * cancelled deletes only the document the picker created for it (empty before the save). Any other one, or one
+     * whose size the provider does not say, stays, and the failure says so.
      */
-    override suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri): FilesResult<Long> = withContext(Dispatchers.IO) {
-        var scratch: File? = null
-        val wasEmpty = try {
-            documents.sizeOf(target) == 0L
+    override suspend fun saveTo(
+        files: WorkspaceFiles,
+        entry: WorkspaceFileEntry,
+        target: Uri,
+        onProgress: (Int?) -> Unit,
+    ): FilesResult<Long> = withContext(Dispatchers.IO) {
+        val before = try {
+            documents.sizeOf(target)
         } catch (_: RuntimeException) {
-            false
+            null
         }
+        val wasEmpty = before == 0L
+        incomplete.remove(target)
+        val sink = SaveSink({ documents.openForWrite(target, truncate = !wasEmpty) }, onProgress)
+        var saved = false
         try {
-            val file = cache.newScratch("save").also { scratch = it }
-            val fetched = file.outputStream().use { out -> files.download(entry.path, BrowserLimits.MAX_EXPORT_BYTES, out) }
-            if (fetched is FilesResult.Failed) {
-                discardCreated(target, wasEmpty)
+            val fetched = files.download(entry.path, Long.MAX_VALUE, sink)
+            if (fetched is FilesResult.Ok) {
+                sink.finish()
+                saved = true
                 return@withContext fetched
             }
-            // Truncate only a document that had content; an empty one needs no "t" (not every provider supports it).
-            documents.openForWrite(target, truncate = !wasEmpty).use { out -> file.inputStream().use { it.copyTo(out) } }
-            fetched
+            // The client folds the document's own write error into its failure: ours says what really happened.
+            left(sink.writeError?.let { FilesResult.Failed(wordsFor(it)) } ?: fetched as FilesResult.Failed, before, sink.opened)
         } catch (e: CancellationException) {
-            discardCreated(target, wasEmpty)
             throw e
-        } catch (_: IOException) {
-            discardCreated(target, wasEmpty)
-            FilesResult.Failed(SAVE_FAILED)
+        } catch (e: IOException) {
+            left(FilesResult.Failed(wordsFor(e)), before, sink.opened)
         } catch (_: RuntimeException) {
             // SecurityException (grant revoked), IllegalArgumentException / UnsupportedOperationException (mode).
-            discardCreated(target, wasEmpty)
-            FilesResult.Failed(SAVE_FAILED)
+            left(FilesResult.Failed(SAVE_FAILED), before, sink.opened)
         } finally {
-            scratch?.delete()
+            sink.closeQuietly()
+            if (!saved && wasEmpty) discard(target)
+            if (!saved && !wasEmpty && sink.opened) incomplete.add(target)
         }
     }
 
-    private fun discardCreated(target: Uri, wasEmpty: Boolean) {
-        if (!wasEmpty) return
+    override suspend fun discardEmpty(target: Uri) = withContext(Dispatchers.IO) {
+        val size = try {
+            documents.sizeOf(target)
+        } catch (_: Exception) {
+            null
+        }
+        if (size == 0L) discard(target)
+    }
+
+    override fun takeIncomplete(target: Uri): Boolean = incomplete.remove(target)
+
+    override fun holdTarget(target: Uri) {
+        // A provider that offers no lasting grant: the activity's own has to do.
+        runCatching { documents.hold(target) }
+    }
+
+    override fun releaseTarget(target: Uri) {
+        runCatching { documents.release(target) }
+    }
+
+    override suspend fun savedName(target: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            documents.nameOf(target)?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** [failed], saying what stays behind when the document was not empty before (or nobody can tell). */
+    private fun left(failed: FilesResult.Failed, before: Long?, opened: Boolean): FilesResult.Failed = when {
+        before == 0L -> failed
+        opened -> failed.copy(message = failed.message + " " + LEFT_INCOMPLETE)
+        before == null -> failed.copy(message = failed.message + " " + LEFT_UNKNOWN)
+        else -> failed
+    }
+
+    private fun wordsFor(error: Throwable): String =
+        if (generateSequence(error) { it.cause }.any { it.message?.contains("ENOSPC") == true }) DISK_FULL else SAVE_FAILED
+
+    private fun discard(target: Uri) {
         try {
             documents.delete(target)
         } catch (_: Exception) {
-            // Best effort: an empty document is all that can be left.
+            // Best effort: not every provider can delete.
         }
     }
 
@@ -255,6 +378,9 @@ class AndroidBrowserPlatform(
 
     companion object {
         val SAVE_FAILED: String get() = tr("The file could not be saved.")
+        val DISK_FULL: String get() = tr("There is not enough space on this device.")
+        val LEFT_INCOMPLETE: String get() = tr("The file you chose was not deleted and may be incomplete.")
+        val LEFT_UNKNOWN: String get() = tr("The file you chose was not deleted and may be empty.")
         val SHARE_FAILED: String get() = tr("The file could not be prepared for sharing.")
 
         /** By extension only (never the server's Content-Type, never sniffed). */

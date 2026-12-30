@@ -60,6 +60,8 @@ import com.composables.icons.lucide.FilePen
 import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.FileX2
 import com.composables.icons.lucide.FileVideo2
+import com.composables.icons.lucide.Volume2
+import com.composables.icons.lucide.VolumeX
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Fingerprint
 import com.composables.icons.lucide.Folder
@@ -349,6 +351,10 @@ object TetherIcons {
     // ta-coik.3: the attach sheet's "Take photo" row (native-only: the web reaches the camera through
     // Chrome's file-input chooser, so it imports no camera glyph).
     val Camera: ImageVector get() = Lucide.Camera
+
+    // W133: the audio row and the player's mute key. Native: the web imports neither, so they are not in [byWebName].
+    val Volume2: ImageVector get() = Lucide.Volume2
+    val VolumeX: ImageVector get() = Lucide.VolumeX
 
     // v188 (W118 SUGGEST-1): the suggested-next-message chip (the web's TextQuote). Not in [byWebName]:
     // the vendored web inventory predates it (re-baselined with the corpus).

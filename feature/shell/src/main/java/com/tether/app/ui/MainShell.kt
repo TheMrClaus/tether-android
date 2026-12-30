@@ -70,6 +70,7 @@ import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.files.FileViewerHost
+import com.tether.app.ui.files.FinishedSaveNotices
 import com.tether.app.ui.files.FileViewerRequest
 import com.tether.app.ui.files.WorkspaceFileBrowser
 import com.tether.app.ui.files.rememberFileViewerState
@@ -469,6 +470,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val fileLinkCwd = session?.cwd.orEmpty()
     // D3-27: a tapped path opens the file viewer sheet over the chat (not the browser), at the line the mention named.
     val fileViewer = rememberFileViewerState(vm.client)
+    val mediaSaver = rememberChatMediaSaver(vm.client.toolMedia)
     // An absolute path links without a working directory, as on the web; only a relative one needs it.
     val fileLinks = remember(fileLinkCwd, fileViewer) {
         viewerFileLinks(fileLinkCwd, fileViewer::open)
@@ -521,6 +523,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // screen draws a hidden control as a visible token and the notice only says how many the copy holds.
     // One-line names are counted strictly (a zero-width space or a line break included).
     val copyNotices = remember { CopyNotices() }
+    FinishedSaveNotices(copyNotices::say)
     var copiedPath by remember { mutableStateOf(false) }
     var copiedTetherId by remember { mutableStateOf(false) }
     var copiedResumeCommand by remember { mutableStateOf(false) }
@@ -825,6 +828,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         com.tether.app.ui.chat.LocalNewSince provides newSince,
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
+                        com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

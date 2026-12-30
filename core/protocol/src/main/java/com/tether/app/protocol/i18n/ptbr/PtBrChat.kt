@@ -232,6 +232,7 @@ private fun PtTable.ptBrChat1() {
     text("Dismiss notice", "Dispensar aviso")
     text("Dismissed", "Dispensada")
     text("Do it here", "Fazer aqui")
+    text("Download", "Baixar")
     text("Edit queued message", "Editar mensagem na fila")
     text("Edited", "Editou")
     text("Editing", "Editando")
@@ -249,7 +250,6 @@ private fun PtTable.ptBrChat1() {
     text("Error", "Erro")
     text("Error returned to the parent", "Erro devolvido à sessão principal")
     text("Exit code {code}", "Código de saída {code}")
-    text("Exit full screen", "Sair da tela cheia")
     text("Expand task list", "Expandir lista de tarefas")
     text("Extension prompt, outside a turn", "Prompt de extensão, fora de um turno")
     text("Fast", "Rápido")
@@ -274,7 +274,6 @@ private fun PtTable.ptBrChat1() {
     text("Forking…", "Criando fork…")
     text("Full output log {value}", "Log completo da saída {value}")
     text("Full output: ", "Saída completa: ")
-    text("Full screen", "Tela cheia")
     text("GH issues", "Issues do GH")
     text("Generated image", "Gerou imagem")
     text("Generating image", "Gerando imagem")
@@ -410,10 +409,10 @@ private fun PtTable.ptBrChat1() {
     text("Not connected — the setting was not changed.", "Sem conexão — a configuração não foi alterada.")
     text("Not delivered", "Não entregue")
     text("Not delivered ({summary})", "Não entregue ({summary})")
+    text("Not delivered ({summary}). {gone}", "Não entregue ({summary}). {gone}")
 }
 
 private fun PtTable.ptBrChat2() {
-    text("Not delivered ({summary}). {gone}", "Não entregue ({summary}). {gone}")
     text("Not included on your current plan.", "Não está incluído no seu plano atual.")
     text("Not offered by this model", "Este modelo não oferece")
     text("Not sent — the link was down", "Não enviada — a conexão estava fora do ar")
@@ -813,10 +812,10 @@ private fun PtTable.ptBrChat2() {
     text("Your answer to the agent's question", "Sua resposta à pergunta do agente")
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
     text("Zoom in", "Aumentar zoom")
+    text("Zoom out", "Diminuir zoom")
 }
 
 private fun PtTable.ptBrChat3() {
-    text("Zoom out", "Diminuir zoom")
     text("a billing problem was reported", "um problema de cobrança foi informado")
     text("agent", "agente")
     text("all matches", "todas as ocorrências")

@@ -483,6 +483,7 @@ private fun ListPane(
                 Text(line, color = t.muted, style = ui(rem(0.7f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        SaveStrip(state.saves)
         if (state.mutationError.isNotEmpty()) {
             Banner(state.mutationError, danger = true, modifier = Modifier.testTag(FileBrowserTags.MutationBanner))
         } else if (state.notice != null) {
@@ -584,6 +585,7 @@ private fun iconFor(entry: WorkspaceFileEntry): ImageVector = when {
     else -> when (FileKinds.previewKind(entry)) {
         PreviewKind.Image -> TetherIcons.FileImage
         PreviewKind.Video -> TetherIcons.FileVideo2
+        PreviewKind.Audio -> TetherIcons.Volume2
         PreviewKind.Text -> TetherIcons.FileCode2
         PreviewKind.Unsupported -> TetherIcons.File
     }
@@ -743,6 +745,7 @@ private fun PreviewContent(state: FileBrowserState, entry: WorkspaceFileEntry, n
         kind == PreviewKind.Image -> ImagePreview(state, entry)
         // The platform player over Range reads, no autoplay, no size cap (the web's <video controls>).
         kind == PreviewKind.Video -> state.video?.let { VideoPreview(it, entry.name) }
+        kind == PreviewKind.Audio -> state.video?.let { AudioPanel(it) }
         kind == PreviewKind.Text && tooLargeText -> StateBlock(
             TetherIcons.FileText,
             tr("Text preview is limited to 1 MB. The file remains unchanged."),

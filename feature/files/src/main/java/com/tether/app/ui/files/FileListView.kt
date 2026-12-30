@@ -68,7 +68,7 @@ object FileListView {
     fun kindOf(entry: WorkspaceFileEntry): EntryKind {
         if (entry.isDirectory) return EntryKind.Folder
         return when (FileKinds.previewKind(entry)) {
-            PreviewKind.Unsupported -> EntryKind.Other
+            PreviewKind.Unsupported, PreviewKind.Audio -> EntryKind.Other
             PreviewKind.Text -> if (FileKinds.extension(entry.name) in setOf("md", "txt", "log", "csv")) EntryKind.Other else EntryKind.Text
             PreviewKind.Image -> EntryKind.Image
             PreviewKind.Video -> EntryKind.Video
@@ -82,6 +82,7 @@ object FileListView {
         return when (FileKinds.previewKind(entry)) {
             PreviewKind.Image -> tr("{ext} image", "ext" to (ext.ifEmpty { "image" }).uppercase(Locale.ROOT))
             PreviewKind.Video -> tr("{ext} video", "ext" to (ext.ifEmpty { "video" }).uppercase(Locale.ROOT))
+            PreviewKind.Audio -> tr("{ext} audio", "ext" to ext.uppercase(Locale.ROOT))
             else -> if (ext.isNotEmpty()) ext.uppercase(Locale.ROOT) else tr("File")
         }
     }

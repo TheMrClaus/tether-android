@@ -108,7 +108,20 @@ interface BrowserPlatform {
      * main thread) when it cannot be played.
      */
     fun openVideo(files: WorkspaceFiles, entry: WorkspaceFileEntry, onFailed: () -> Unit): VideoPlayer
-    suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri): FilesResult<Long>
+    /** [onProgress] hears the whole percent as it grows (null when the server gives no length). */
+    suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit = {}): FilesResult<Long>
+    /** Removes [target] if it holds nothing: the save dialog's new file, when no transfer ran. */
+    suspend fun discardEmpty(target: Uri) {}
+
+    /** True once when the last save left [target], which held something before, part-written. */
+    fun takeIncomplete(target: Uri): Boolean = false
+
+    /** A save to [target] starts: keep the right to it until [releaseTarget]. */
+    fun holdTarget(target: Uri) {}
+    fun releaseTarget(target: Uri) {}
+
+    /** What the chosen document is called, null when its provider does not say. */
+    suspend fun savedName(target: Uri): String? = null
     suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady>
 
     /** The share sheet took [share]: it now lives out its window. */
@@ -139,6 +152,7 @@ class FileBrowserState(
     parent: CoroutineScope,
     /** Where an unexpected failure is reported: its exception CLASS name only, never a message (it may carry a path or content). */
     private val log: (String) -> Unit = { line -> runCatching { Log.w(LOG_TAG, line) } },
+    private val injectedSaves: FileSaves? = null,
 ) {
     /**
      * The browser's jobs: a child of [parent] that one failure cannot take down, with a handler so
@@ -407,7 +421,7 @@ class FileBrowserState(
         previewError = ""
         val kind = FileKinds.previewKind(entry)
         if (kind == PreviewKind.Text) probeEditRoute()
-        if (kind == PreviewKind.Video) {
+        if (kind == PreviewKind.Video || kind == PreviewKind.Audio) {
             // The web's <video preload="metadata">: opened, never started. No size check (it has none).
             previewLoading = false
             val token = Any()
@@ -794,12 +808,25 @@ class FileBrowserState(
 
     // --- Native exports ---
 
+    /** Save to device runs here, so it outlives the browser. */
+    internal val saves: FileSaves by lazy {
+        (injectedSaves ?: FileSaves(scope)).also { it.watch("browser") { path -> isOpen && path in mySaves } }
+    }
+
+    /** The paths saved from here: while the browser is open it says how those ended. */
+    private val mySaves = mutableSetOf<String>()
+
     fun saveTo(entry: WorkspaceFileEntry, target: Uri) {
         mutationError = ""
         notice = null
+        mySaves.add(entry.path)
+        val job = saves.start(platform, files, entry, target)
         scope.launch {
-            when (val result = platform.saveTo(files, entry, target)) {
-                is FilesResult.Ok -> notice = aroundName(tr("Saved “{name}”.")).let { (before, after) -> BrowserNotice(before, entry.name, after) }
+            when (val result = job.await().getOrThrow()) {
+                is FilesResult.Ok -> {
+                    val name = platform.savedName(target) ?: entry.name
+                    notice = aroundName(tr("Saved to “{name}”.")).let { (before, after) -> BrowserNotice(before, name, after) }
+                }
                 is FilesResult.Failed -> mutationError = result.message
             }
         }
