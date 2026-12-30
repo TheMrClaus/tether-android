@@ -234,7 +234,7 @@ class FakePlatform : BrowserPlatform {
         return image
     }
 
-    override suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri): FilesResult<Long> {
+    override suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit): FilesResult<Long> {
         calls += "saveTo ${entry.path}"
         saveFailure?.let { throw it }
         return FilesResult.Ok(entry.size)

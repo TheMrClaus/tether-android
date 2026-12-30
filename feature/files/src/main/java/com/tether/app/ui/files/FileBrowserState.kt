@@ -108,7 +108,8 @@ interface BrowserPlatform {
      * main thread) when it cannot be played.
      */
     fun openVideo(files: WorkspaceFiles, entry: WorkspaceFileEntry, onFailed: () -> Unit): VideoPlayer
-    suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri): FilesResult<Long>
+    /** [onProgress] hears the whole percent as it grows (null when the server gives no length). */
+    suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit = {}): FilesResult<Long>
     suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady>
 
     /** The share sheet took [share]: it now lives out its window. */
