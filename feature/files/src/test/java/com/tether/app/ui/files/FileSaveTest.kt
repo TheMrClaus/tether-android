@@ -35,8 +35,9 @@ class FileSaveTest {
         var opened = false
         var deleted = false
         var name: String? = null
+        var size: Long? = 0
         override fun nameOf(uri: Uri): String? = name
-        override fun sizeOf(uri: Uri): Long? = 0
+        override fun sizeOf(uri: Uri): Long? = size
         override fun openForWrite(uri: Uri, truncate: Boolean): OutputStream = out.also { opened = true }
         override fun delete(uri: Uri) {
             deleted = true
@@ -103,6 +104,26 @@ class FileSaveTest {
         assertEquals("holiday (1).mp4", platform.savedName(target))
         docs.name = " "
         assertNull(platform.savedName(target))
+    }
+
+    private fun stopsPartWay() = files { _, sink ->
+        sink.write(1)
+        FilesResult.Failed("gone")
+    }
+
+    @Test fun aFailedOverwriteKeepsTheExistingFileAndSaysSo() = runBlocking {
+        docs.size = 120
+        val result = platform.saveTo(stopsPartWay(), entry, target)
+        assertFalse(docs.deleted)
+        assertEquals(FilesResult.Failed("gone " + AndroidBrowserPlatform.LEFT_INCOMPLETE), result)
+    }
+
+    @Test fun aDocumentThatMayNotBeOursIsKeptAndSaidSo() = runBlocking {
+        docs.size = null
+        assertEquals(FilesResult.Failed("gone " + AndroidBrowserPlatform.LEFT_INCOMPLETE), platform.saveTo(stopsPartWay(), entry, target))
+        val refused = files { _, _ -> FilesResult.Failed("no") }
+        assertEquals(FilesResult.Failed("no " + AndroidBrowserPlatform.LEFT_UNKNOWN), platform.saveTo(refused, entry, target))
+        assertFalse(docs.deleted)
     }
 
     private fun TestScope.saves() = FileSaves(CoroutineScope(StandardTestDispatcher(testScheduler)))

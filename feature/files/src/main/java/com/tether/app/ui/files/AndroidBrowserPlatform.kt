@@ -213,7 +213,8 @@ class AndroidBrowserPlatform(
     /**
      * The bytes go straight into [target] as they arrive (no cache copy, no size cap). The document is opened only at
      * the first byte, so a refused request never touches a file the user chose to overwrite. A save that fails or is
-     * cancelled deletes what it left: the partial file, or the empty one the picker just created.
+     * cancelled deletes only the document the picker created for it (empty before the save). Any other one, or one
+     * whose size the provider does not say, stays, and the failure says so.
      */
     override suspend fun saveTo(
         files: WorkspaceFiles,
@@ -221,11 +222,12 @@ class AndroidBrowserPlatform(
         target: Uri,
         onProgress: (Int?) -> Unit,
     ): FilesResult<Long> = withContext(Dispatchers.IO) {
-        val wasEmpty = try {
-            documents.sizeOf(target) == 0L
+        val before = try {
+            documents.sizeOf(target)
         } catch (_: RuntimeException) {
-            false
+            null
         }
+        val wasEmpty = before == 0L
         val sink = SaveSink({ documents.openForWrite(target, truncate = !wasEmpty) }, onProgress)
         var saved = false
         try {
@@ -236,17 +238,17 @@ class AndroidBrowserPlatform(
                 return@withContext fetched
             }
             // The client folds the document's own write error into its failure: ours says what really happened.
-            sink.writeError?.let { FilesResult.Failed(wordsFor(it)) } ?: fetched
+            left(sink.writeError?.let { FilesResult.Failed(wordsFor(it)) } ?: fetched as FilesResult.Failed, before, sink.opened)
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            FilesResult.Failed(wordsFor(e))
+            left(FilesResult.Failed(wordsFor(e)), before, sink.opened)
         } catch (_: RuntimeException) {
             // SecurityException (grant revoked), IllegalArgumentException / UnsupportedOperationException (mode).
-            FilesResult.Failed(SAVE_FAILED)
+            left(FilesResult.Failed(SAVE_FAILED), before, sink.opened)
         } finally {
             sink.closeQuietly()
-            if (!saved && (sink.opened || wasEmpty)) discard(target)
+            if (!saved && wasEmpty) discard(target)
         }
     }
 
@@ -256,6 +258,14 @@ class AndroidBrowserPlatform(
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** [failed], saying what stays behind when the document was not empty before (or nobody can tell). */
+    private fun left(failed: FilesResult.Failed, before: Long?, opened: Boolean): FilesResult.Failed = when {
+        before == 0L -> failed
+        opened -> failed.copy(message = failed.message + " " + LEFT_INCOMPLETE)
+        before == null -> failed.copy(message = failed.message + " " + LEFT_UNKNOWN)
+        else -> failed
     }
 
     private fun wordsFor(error: Throwable): String =
@@ -331,6 +341,8 @@ class AndroidBrowserPlatform(
     companion object {
         val SAVE_FAILED: String get() = tr("The file could not be saved.")
         val DISK_FULL: String get() = tr("There is not enough space on this device.")
+        val LEFT_INCOMPLETE: String get() = tr("The file you chose was not deleted and may be incomplete.")
+        val LEFT_UNKNOWN: String get() = tr("The file you chose was not deleted and may be empty.")
         val SHARE_FAILED: String get() = tr("The file could not be prepared for sharing.")
 
         /** By extension only (never the server's Content-Type, never sniffed). */
