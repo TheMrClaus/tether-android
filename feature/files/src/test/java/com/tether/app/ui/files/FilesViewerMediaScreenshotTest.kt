@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.ui.theme.LocalReducedMotion
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
@@ -25,11 +26,13 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 
-enum class MediaShot(val id: String, val path: String) {
+enum class MediaShot(val id: String, val path: String, val language: String? = null) {
     Video("file-viewer-video", "/mnt/data/clip.mp4"),
     Audio("file-viewer-audio", "/mnt/data/take.mp3"),
     Unplayable("file-viewer-unplayable", "/mnt/data/clip.mkv"),
     Saving("file-viewer-saving", "/mnt/data/clip.mp4"),
+    SavingLong("file-viewer-saving-long", "/mnt/data/Gameplay-Highlights-Light-Spear-Extended.mp4"),
+    SavingLongPtBr("file-viewer-saving-long-pt-br", "/mnt/data/Gameplay-Highlights-Light-Spear-Extended.mp4", "pt-BR"),
 }
 
 /** W133: the viewer sheet on a video, a sound file, a file that cannot be played and a save under way. */
@@ -39,6 +42,11 @@ class FilesViewerMediaScreenshotTest(private val shot: MediaShot, private val sk
     @get:Rule val rule = createComposeRule()
 
     @Test fun shoot() {
+        val language = shot.language
+        if (language == null) capture() else I18n.use(language) { capture() }
+    }
+
+    private fun capture() {
         val files = FakeFiles().apply { virtualFiles[shot.path] = 18_000_000L }
         val platform = FakePlatform()
         val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -47,7 +55,7 @@ class FilesViewerMediaScreenshotTest(private val shot: MediaShot, private val sk
         rule.waitUntil(20_000) { platform.players.isNotEmpty() }
         val player = platform.players.single()
         if (shot == MediaShot.Unplayable) player.fail() else player.phase = VideoPhase.Ready(1280, 720)
-        if (shot == MediaShot.Saving) {
+        if (shot == MediaShot.Saving || shot == MediaShot.SavingLong || shot == MediaShot.SavingLongPtBr) {
             platform.savePercent = 40
             viewer.saveTo(android.net.Uri.parse("content://test/doc"))
         }
