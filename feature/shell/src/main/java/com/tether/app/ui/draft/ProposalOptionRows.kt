@@ -250,8 +250,8 @@ internal fun ProposalFormSync(vm: TetherViewModel, model: DraftComposerModel, re
 
     LaunchedEffect(connected) { if (connected) client.requestProviderCatalog() }
     // One effect, so the seed reads the rows this refresh just resolved. Seeded once from the live catalog, else from the base
-    // rows and again when the catalog goes live, keeping what the operator changed. A picked harness or account that is not
-    // here seeds nothing.
+    // rows (or a row still loading its models) and again when they arrive, keeping what the operator changed. A picked harness or
+    // account that is not here seeds nothing.
     LaunchedEffect(request.proposalId, catalog, live, providers, source?.id) {
         model.refresh()
         val fromLive = client.providerCatalogLive.value

@@ -24,7 +24,7 @@ object ProposalSeed {
         /** A suggested model the catalog does not list: kept as typed, shown, never a pin. */
         val extraModel: String?,
         val key: String,
-        /** False = seeded from the base rows, before the server's catalog: the card seeds again when it is live. */
+        /** False = seeded before the models were here (base rows, or a live row still loading): the card seeds again when they are. */
         val fromLive: Boolean = true,
     )
 
@@ -107,7 +107,7 @@ object ProposalSeed {
             "key" to JsBool.TRUE, "model" to JsBool.TRUE, "reasoningEffort" to JsBool.TRUE, "mode" to JsBool.TRUE,
             "autoMode" to JsBool.TRUE, "cwd" to JsBool.TRUE, "useWorktree" to JsBool.TRUE, "worktree" to JsBool.TRUE,
         )
-        return Result(form, modified, if (mode == HandoverDraftForm.CODEX_CURRENT_MODE) seed.codexCurrent else null, seed.extraModel, entry.key, fromLive)
+        return Result(form, modified, if (mode == HandoverDraftForm.CODEX_CURRENT_MODE) seed.codexCurrent else null, seed.extraModel, entry.key, fromLive && entry.status != "loading")
     }
 
     /** The fields that belong to the picked harness and account. */
