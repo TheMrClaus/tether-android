@@ -123,6 +123,7 @@ internal fun PtTable.ptBrFiles() {
     text("Saved at {hhmm} · written in place to keep its links and owner", "Salvo às {hhmm} · escrito no próprio arquivo para manter os links e o dono")
     text("Saved over the changed file at {hhmm}", "Salvo por cima do arquivo alterado às {hhmm}")
     text("Saved to “{name}”.", "Salvo em “{name}”.")
+    text("Saving files", "Salvando arquivos")
     text("Saving “{name}”…", "Salvando “{name}”…")
     text("Saving “{name}”… {percent} %", "Salvando “{name}”… {percent} %")
     text("Saving…", "Salvando…")

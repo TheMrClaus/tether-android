@@ -56,6 +56,7 @@ fun rememberFileBrowserState(client: TetherClient): FileBrowserState =
 fun rememberFileViewerState(client: TetherClient): FileViewerState {
     val context = LocalContext.current.applicationContext
     val identity = remember(client) { FileBrowserViewModel.identityOf(client) }
+    keepSavesAlive(context)
     return viewModel(key = VIEW_MODEL_KEY) { FileBrowserViewModel(client.files, AndroidBrowserPlatform(context), identity) }.viewer
 }
 
@@ -63,11 +64,17 @@ fun rememberFileViewerState(client: TetherClient): FileViewerState {
 @Composable
 fun rememberFileBrowserState(files: WorkspaceFiles, identity: Flow<String?>): FileBrowserState {
     val context = LocalContext.current.applicationContext
+    keepSavesAlive(context)
     val model = viewModel(key = VIEW_MODEL_KEY) { FileBrowserViewModel(files, AndroidBrowserPlatform(context), identity) }
     return model.state
 }
 
 private const val VIEW_MODEL_KEY = "workspace-file-browser"
+
+/** A save that starts asks for its background job ([FileSaveJobService]). [context] is the application's. */
+private fun keepSavesAlive(context: android.content.Context) {
+    FileSaves.app.onStarted = { FileSaveJobService.schedule(context) }
+}
 
 /**
  * components/workspace-file-browser.tsx as a native modal: shown while [FileBrowserState.isOpen]
