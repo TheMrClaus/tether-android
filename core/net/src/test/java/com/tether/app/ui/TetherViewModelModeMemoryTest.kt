@@ -36,11 +36,11 @@ class TetherViewModelModeMemoryTest {
         val client = Client()
         val store = InMemoryDraftStore()
         val vm = TetherViewModel(client, store, monotonicClock = { testScheduler.currentTime })
-        vm.draftComposer.onOrigin("https://a.example")
+        vm.draftComposer.onOrigin("https://a.example:443")
         runCurrent()
-        client.confirmed.emit(ConfirmedMode("https://a.example", "claude", "plan"))
+        client.confirmed.emit(ConfirmedMode("https://a.example:443", "claude", "plan"))
         runCurrent()
-        val preferences = store.readDraftPreferences("https://a.example")["providerPreferences"] as JsObj?
+        val preferences = store.readDraftPreferences("https://a.example:443")["providerPreferences"] as JsObj?
         assertEquals(JsStr("plan"), (preferences?.get("claude") as JsObj?)?.get("mode"))
     }
 }

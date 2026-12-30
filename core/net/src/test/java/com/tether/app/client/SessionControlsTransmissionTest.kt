@@ -110,6 +110,7 @@ class SessionControlsTransmissionTest {
     fun aModePickWaitingWhenTheSocketGoesIsForgotten() {
         val (client, ws) = connected()
         assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("plan"), client.consentOrigin.value))
+        assertEquals(1, controlFrames().size)
         h.enqueueConnect()
         ws.close(1001, null)
         h.await(client.connection) { it == ConnectionState.Disconnected }
