@@ -493,6 +493,61 @@ class SharedSetupLateTest {
     }
 
     @Test
+    fun `a rule whose only account was removed is not saved for nobody, he ticks again first`() = run { c, api ->
+        c.openRule("r1")
+        c.edit { it.copy(text = "mine", who = SetupWho.only(listOf("b"))) }
+        api.accounts = LATE_ACCOUNTS.filterNot { it.id == "b" }
+        c.refresh()
+        assertEquals(false, c.canSave())
+        c.save()
+        assertTrue(api.sentWho.isEmpty())
+        assertEquals("mine", c.draft().text)
+        c.edit { it.copy(who = SetupWho.only(listOf("a"))) }
+        c.save()
+        assertEquals(listOf(SetupWho.only(listOf("a"))), api.sentWho)
+    }
+
+    @Test
+    fun `a write refused because its only account was removed is not sent again for nobody`() = run { c, api ->
+        c.openRule("r1")
+        c.edit { it.copy(text = "mine", who = SetupWho.only(listOf("b"))) }
+        api.accounts = LATE_ACCOUNTS.filterNot { it.id == "b" }
+        api.failCall = "save"
+        api.failNext = SetupAnswer.Failed(400, "unknown_account")
+        c.save()
+        assertEquals(listOf(SetupWho.only(listOf("b"))), api.sentWho)
+        assertEquals("mine", c.draft().text)
+        assertEquals(false, c.draft().saving)
+        assertEquals(false, c.canSave())
+    }
+
+    @Test
+    fun `own text of a removed account is not saved`() = run { c, api ->
+        c.openOwn("a")
+        c.type("mine")
+        api.accounts = LATE_ACCOUNTS.filterNot { it.id == "a" }
+        c.refresh()
+        assertEquals(false, c.canSave())
+        c.save()
+        assertEquals(0, api.calls.count { it == "saveOwn" })
+        assertEquals("mine", c.draft().text)
+    }
+
+    @Test
+    fun `own text of a removed account held while Settings were closed is gone, not unread`() = run { c, api ->
+        c.openOwn("a")
+        c.type("mine")
+        api.accounts = LATE_ACCOUNTS.filterNot { it.id == "a" }
+        api.failCall = "own"
+        api.failNext = SetupAnswer.Failed(400, "unknown_account")
+        c.closed()
+        c.returned()
+        assertNull(c.draft().theirs)
+        assertEquals("mine", c.draft().text)
+        assertEquals(false, c.canSave())
+    }
+
+    @Test
     fun `a draft held while Settings were closed is read against the server once`() = run { c, api ->
         c.openRule("r1")
         c.type("mine")

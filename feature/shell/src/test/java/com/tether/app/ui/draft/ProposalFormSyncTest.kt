@@ -3,6 +3,8 @@ package com.tether.app.ui.draft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.tether.app.client.ProviderCatalogEntry
+import com.tether.app.protocol.ModelVariantOption
+import com.tether.app.protocol.SessionModelOption
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.tree.JsObj
 import com.tether.app.protocol.tree.JsStr
@@ -36,13 +38,13 @@ class ProposalFormSyncTest {
 
     private val client = DraftTestClient().also { it.providerCatalogLive.value = false }
 
-    private fun show(provider: String = "claude", profileId: String? = "work"): ShellProposalOptionsHost {
+    private fun show(provider: String = "claude", profileId: String? = "work", suggestions: JsObj = JsObj.EMPTY): ShellProposalOptionsHost {
         client.sessions.value = listOf(
             AgentSession(id = "s1", provider = provider, name = "Billing", cwd = "/srv/ws/a", status = "idle", startedAt = 1, updatedAt = 1, profileId = profileId),
         )
         val prefs = UiPrefs.on(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { File(tmp.root, "ui.preferences_pb") })
         val host = ShellProposalOptionsHost(TetherViewModel(client), prefs)
-        val request = ProposalOptionsRequest("p1", "s1", JsObj.EMPTY, emptyList(), null, true) {}
+        val request = ProposalOptionsRequest("p1", "s1", suggestions, emptyList(), null, true) {}
         rule.setContent { host.Settle(request) }
         rule.waitForIdle()
         return host
@@ -88,6 +90,20 @@ class ProposalFormSyncTest {
         goLive()
 
         assertEquals("codex", host.value("key"))
+    }
+
+    @Test fun aLiveRowStillLoadingIsSeededAgainWhenItsModelsArrive() {
+        fun codex(status: String, models: List<SessionModelOption>) =
+            DraftFixtures.catalog.map { if (it.key == "codex") it.copy(status = status, models = models) else it }
+        client.push(codex("loading", emptyList()))
+        val host = show(provider = "codex", profileId = null, suggestions = JsObj.of("model" to JsStr("m1"), "reasoningEffort" to JsStr("high")))
+        rule.runOnIdle { host.modelFor("p1").setCwd("/srv/ws/mine") }
+        rule.waitForIdle()
+
+        goLive(codex("ready", listOf(SessionModelOption("m1", "Model 1", variants = listOf(ModelVariantOption("high"), ModelVariantOption("low"))))))
+
+        assertEquals("high", host.value("reasoningEffort"))
+        assertEquals("/srv/ws/mine", host.value("cwd"))
     }
 
     @Test fun aCardWhoseHarnessIsOnlyInTheCatalogGetsOptionsWhenItGoesLive() {
