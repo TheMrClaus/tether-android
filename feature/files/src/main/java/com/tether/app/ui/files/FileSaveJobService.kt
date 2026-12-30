@@ -41,10 +41,12 @@ class FileSaveJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        // Stopped by him from the system's task list: that is a Cancel. Any other stop leaves the save running.
+        // Stopped by him from the system's task list: that is a Cancel. Any other stop leaves the save running,
+        // and asks for the job again so it stays protected.
+        val retry = wantsRetry(params.stopReason, FileSaves.app.running.value.isNotEmpty())
         if (params.stopReason == JobParameters.STOP_REASON_USER) FileSaves.app.cancelAll()
         scope.coroutineContext.cancelChildren()
-        return false
+        return retry
     }
 
     override fun onDestroy() {
@@ -65,6 +67,8 @@ class FileSaveJobService : JobService() {
         /** Far from the ids WorkManager hands out. */
         internal const val JOB_ID = 0x57133000
         private const val NOTIFICATION_ID = 0x57133
+
+        internal fun wantsRetry(stopReason: Int, saving: Boolean): Boolean = saving && stopReason != JobParameters.STOP_REASON_USER
 
         /** Asked while the app is on screen (the save dialog just answered). A second ask would restart the job. */
         internal fun schedule(context: Context) {
