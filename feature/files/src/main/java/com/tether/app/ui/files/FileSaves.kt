@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** One Save to device still running. [percent] is null while the server has given no length. */
-data class RunningSave(val id: Long, val name: String, val percent: Int?)
+data class RunningSave(val id: Long, val name: String, val percent: Int?, val path: String = "")
 
 /** One Save to device that ended, saved ([failure] null) or not. A cancelled one is not reported. */
 data class FinishedSave(val id: Long, val name: String, val failure: String?)
@@ -49,7 +49,7 @@ class FileSaves(private val scope: CoroutineScope) {
         target: Uri,
     ): Deferred<Result<FilesResult<Long>>> {
         val id = ids.incrementAndGet()
-        _running.update { it + RunningSave(id, entry.name, null) }
+        _running.update { it + RunningSave(id, entry.name, null, entry.path) }
         val job = scope.async {
             try {
                 val result = platform.saveTo(files, entry, target) { percent ->

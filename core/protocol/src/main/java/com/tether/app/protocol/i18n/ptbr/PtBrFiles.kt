@@ -35,7 +35,6 @@ internal fun PtTable.ptBrFiles() {
     text("Destination: {line}", "Destino: {line}")
     text("Differences between the file on disk and your edits", "Diferenças entre o arquivo no disco e suas edições")
     text("Dismiss the line endings notice", "Dispensar o aviso de finais de linha")
-    text("Download", "Baixar")
     text("Download it to open it with another app.", "Baixe o arquivo para abrir com outro app.")
     text("Edit", "Editar")
     text("Edit file", "Editar arquivo")

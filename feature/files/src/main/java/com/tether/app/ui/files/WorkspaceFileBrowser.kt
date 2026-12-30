@@ -72,7 +72,7 @@ fun rememberFileBrowserState(files: WorkspaceFiles, identity: Flow<String?>): Fi
 private const val VIEW_MODEL_KEY = "workspace-file-browser"
 
 /** A save that starts asks for its background job ([FileSaveJobService]). [context] is the application's. */
-private fun keepSavesAlive(context: android.content.Context) {
+internal fun keepSavesAlive(context: android.content.Context) {
     FileSaves.app.onStarted = { FileSaveJobService.schedule(context) }
 }
 

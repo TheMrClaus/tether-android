@@ -24,16 +24,19 @@ const val SAVE_STRIP_TAG = "file-save-progress"
 @Composable
 internal fun SaveStrip(saves: FileSaves) {
     val running by saves.running.collectAsState()
+    running.forEach { save -> SaveRow(save, saves, Modifier.padding(horizontal = 16.dp)) }
+}
+
+@Composable
+internal fun SaveRow(save: RunningSave, saves: FileSaves, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
-    running.forEach { save ->
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(SAVE_STRIP_TAG),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(saveLine(save), Modifier.weight(1f), color = t.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TetherKey(onClick = { saves.cancel(save.id) }, label = tr("Cancel"), classes = KeyClasses.ButtonSecondary)
-        }
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(SAVE_STRIP_TAG),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(saveLine(save), Modifier.weight(1f), color = t.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        TetherKey(onClick = { saves.cancel(save.id) }, label = tr("Cancel"), classes = KeyClasses.ButtonSecondary)
     }
 }
 

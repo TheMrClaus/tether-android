@@ -1031,6 +1031,7 @@ internal fun MediaLightbox(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val item = items[index]
+    val saver = LocalToolMediaSaver.current
     var scale by remember(index) { mutableFloatStateOf(1f) }
     var offset by remember(index) { mutableStateOf(Offset.Zero) }
     val canPrev = index > 0
@@ -1080,8 +1081,10 @@ internal fun MediaLightbox(
                     }
                     Spacer(Modifier.size(t.css.spaceMd - t.css.spaceXs))
                 }
+                if (item.isVideo && saver != null) ViewerKey(TetherIcons.Download, tr("Download"), enabled = true) { saver.save(item) }
                 ViewerKey(TetherIcons.X, tr("Close"), enabled = true, onClick = onClose)
             }
+            if (item.isVideo) saver?.Status(item, Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd))
             Box(
                 Modifier
                     .weight(1f)

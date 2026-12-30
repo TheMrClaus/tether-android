@@ -469,6 +469,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     val fileLinkCwd = session?.cwd.orEmpty()
     // D3-27: a tapped path opens the file viewer sheet over the chat (not the browser), at the line the mention named.
     val fileViewer = rememberFileViewerState(vm.client)
+    val mediaSaver = rememberChatMediaSaver(vm.client.toolMedia)
     // An absolute path links without a working directory, as on the web; only a relative one needs it.
     val fileLinks = remember(fileLinkCwd, fileViewer) {
         viewerFileLinks(fileLinkCwd, fileViewer::open)
@@ -825,6 +826,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         com.tether.app.ui.chat.LocalNewSince provides newSince,
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
+                        com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
