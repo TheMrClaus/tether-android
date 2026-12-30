@@ -439,6 +439,13 @@ class FileBrowserSafeTextTest {
         rule.onNodeWithTag(FileBrowserTags.HiddenRemoved).assertDoesNotExist()
     }
 
+    @Test fun theSavedNoticeNamesTheFileChosenInTheDialog() {
+        val platform = FakePlatform().apply { chosenName = "mine.mp4" }
+        val s = FileBrowserState(FakeFiles(), platform, CoroutineScope(Dispatchers.Unconfined))
+        s.saveTo(FilesFixtures.file("clip.mp4", 1), android.net.Uri.parse("content://test/doc"))
+        assertEquals(BrowserNotice("Saved to \u201C", "mine.mp4", "\u201D."), s.notice)
+    }
+
     /** r2: the "Saved" notice names the file by the one-line code rule. */
     @Test fun theSavedNoticeNamesTheFileAsCode() {
         val platform = FakePlatform()

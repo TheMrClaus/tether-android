@@ -110,6 +110,8 @@ interface BrowserPlatform {
     fun openVideo(files: WorkspaceFiles, entry: WorkspaceFileEntry, onFailed: () -> Unit): VideoPlayer
     /** [onProgress] hears the whole percent as it grows (null when the server gives no length). */
     suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit = {}): FilesResult<Long>
+    /** What the chosen document is called, null when its provider does not say. */
+    suspend fun savedName(target: Uri): String? = null
     suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady>
 
     /** The share sheet took [share]: it now lives out its window. */
@@ -805,7 +807,10 @@ class FileBrowserState(
         val job = saves.start(platform, files, entry, target)
         scope.launch {
             when (val result = job.await().getOrThrow()) {
-                is FilesResult.Ok -> notice = aroundName(tr("Saved to “{name}”.")).let { (before, after) -> BrowserNotice(before, entry.name, after) }
+                is FilesResult.Ok -> {
+                    val name = platform.savedName(target) ?: entry.name
+                    notice = aroundName(tr("Saved to “{name}”.")).let { (before, after) -> BrowserNotice(before, name, after) }
+                }
                 is FilesResult.Failed -> mutationError = result.message
             }
         }

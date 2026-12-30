@@ -34,6 +34,8 @@ class FileSaveTest {
     private class Docs(var out: OutputStream = ByteArrayOutputStream()) : DocumentTarget {
         var opened = false
         var deleted = false
+        var name: String? = null
+        override fun nameOf(uri: Uri): String? = name
         override fun sizeOf(uri: Uri): Long? = 0
         override fun openForWrite(uri: Uri, truncate: Boolean): OutputStream = out.also { opened = true }
         override fun delete(uri: Uri) {
@@ -93,6 +95,14 @@ class FileSaveTest {
         }
         assertEquals(FilesResult.Failed(AndroidBrowserPlatform.DISK_FULL), platform.saveTo(source, entry, target))
         assertTrue(docs.deleted)
+    }
+
+    @Test fun theSavedNameIsTheOneChosenInTheDialogWhenTheProviderTellsIt() = runBlocking {
+        assertNull(platform.savedName(target))
+        docs.name = "holiday (1).mp4"
+        assertEquals("holiday (1).mp4", platform.savedName(target))
+        docs.name = " "
+        assertNull(platform.savedName(target))
     }
 
     private fun TestScope.saves() = FileSaves(CoroutineScope(StandardTestDispatcher(testScheduler)))

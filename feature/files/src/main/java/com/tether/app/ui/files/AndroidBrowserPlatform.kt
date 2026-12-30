@@ -33,6 +33,9 @@ import kotlinx.coroutines.withContext
 interface DocumentTarget {
     /** The document's current size, null when the provider does not say. */
     fun sizeOf(uri: Uri): Long?
+
+    /** The name the document has (the one typed in the save dialog), null when the provider does not say. */
+    fun nameOf(uri: Uri): String? = null
     fun openForWrite(uri: Uri, truncate: Boolean): OutputStream
     fun delete(uri: Uri)
 }
@@ -42,6 +45,12 @@ class ResolverDocuments(private val resolver: ContentResolver) : DocumentTarget 
         resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)
+        }
+
+    override fun nameOf(uri: Uri): String? =
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getString)
         }
 
     override fun openForWrite(uri: Uri, truncate: Boolean): OutputStream =
@@ -238,6 +247,14 @@ class AndroidBrowserPlatform(
         } finally {
             sink.closeQuietly()
             if (!saved && (sink.opened || wasEmpty)) discard(target)
+        }
+    }
+
+    override suspend fun savedName(target: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            documents.nameOf(target)?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
         }
     }
 

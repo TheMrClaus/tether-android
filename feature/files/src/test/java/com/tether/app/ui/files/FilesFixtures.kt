@@ -244,6 +244,10 @@ class FakePlatform : BrowserPlatform {
     var shareGate: CompletableDeferred<Unit>? = null
     var saveFailure: Throwable? = null
 
+    /** What the save dialog's document is called, when the provider says. */
+    var chosenName: String? = null
+    override suspend fun savedName(target: Uri): String? = chosenName
+
     override suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady> {
         calls += "shareCopy ${entry.path}"
         shareGate?.await()

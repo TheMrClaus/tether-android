@@ -409,11 +409,11 @@ class FileViewerState(
         val job = saves.start(platform, files, entry, target)
         scope.launch {
             val result = job.await().getOrThrow()
-            if (request?.path != entry.path) return@launch
-            notice = when (result) {
+            val line = when (result) {
                 is FilesResult.Failed -> result.message
-                is FilesResult.Ok -> tr("Saved to “{name}”.", "name" to LocalNames.safe(FileViewerRules.basename(entry.path)))
+                is FilesResult.Ok -> tr("Saved to “{name}”.", "name" to LocalNames.safe(platform.savedName(target) ?: FileViewerRules.basename(entry.path)))
             }
+            if (request?.path == entry.path) notice = line
         }
     }
 
