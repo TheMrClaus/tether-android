@@ -9,6 +9,8 @@ import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -128,5 +130,30 @@ class FileSaveTest {
         assertFalse(docs.deleted)
         assertArrayEquals(byteArrayOf(7), (docs.out as ByteArrayOutputStream).toByteArray())
         assertNull(saves.running.value.firstOrNull())
+    }
+
+    /** Closing the sheet and then ending the scope the viewer runs in (the screen left) stops no save. */
+    @Test fun leavingTheScreenDoesNotStopASaveStartedFromTheViewer() = runTest {
+        val saves = saves()
+        val gate = CompletableDeferred<Unit>()
+        val source = files { _, sink ->
+            gate.await()
+            sink.write(7)
+            FilesResult.Ok(1L)
+        }
+        val screen = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+        val viewer = FileViewerState(source, platform, screen, saves)
+        viewer.saveTo(target, entry)
+        advanceUntilIdle()
+        viewer.close()
+        screen.cancel()
+        gate.complete(Unit)
+        // The platform writes on an IO thread.
+        while (saves.running.value.isNotEmpty()) {
+            advanceUntilIdle()
+            Thread.sleep(5)
+        }
+        assertFalse(docs.deleted)
+        assertArrayEquals(byteArrayOf(7), (docs.out as ByteArrayOutputStream).toByteArray())
     }
 }
