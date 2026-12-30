@@ -237,6 +237,10 @@ class FakePlatform : BrowserPlatform {
     override suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit): FilesResult<Long> {
         calls += "saveTo ${entry.path}"
         saveFailure?.let { throw it }
+        savePercent?.let {
+            onProgress(it)
+            kotlinx.coroutines.awaitCancellation()
+        }
         return FilesResult.Ok(entry.size)
     }
 
@@ -246,6 +250,9 @@ class FakePlatform : BrowserPlatform {
 
     /** What the save dialog's document is called, when the provider says. */
     var chosenName: String? = null
+
+    /** A save that stays running at this percent. */
+    var savePercent: Int? = null
     override suspend fun savedName(target: Uri): String? = chosenName
 
     override suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady> {
