@@ -236,8 +236,6 @@ object TetherIcons {
     val FilePlus: ImageVector get() = Lucide.FilePlus
     val FileText: ImageVector get() = Lucide.FileText
     val FileVideo2: ImageVector get() = Lucide.FileVideo2
-    val Volume2: ImageVector get() = Lucide.Volume2
-    val VolumeX: ImageVector get() = Lucide.VolumeX
     val Filter: ImageVector get() = Lucide.Filter
     val Fingerprint: ImageVector get() = Lucide.Fingerprint
     val Folder: ImageVector get() = Lucide.Folder
@@ -354,6 +352,10 @@ object TetherIcons {
     // Chrome's file-input chooser, so it imports no camera glyph).
     val Camera: ImageVector get() = Lucide.Camera
 
+    // W133: the audio row and the player's mute key. Native: the web imports neither, so they are not in [byWebName].
+    val Volume2: ImageVector get() = Lucide.Volume2
+    val VolumeX: ImageVector get() = Lucide.VolumeX
+
     // v188 (W118 SUGGEST-1): the suggested-next-message chip (the web's TextQuote). Not in [byWebName]:
     // the vendored web inventory predates it (re-baselined with the corpus).
     val TextQuote: ImageVector get() = Lucide.TextQuote
@@ -436,8 +438,6 @@ object TetherIcons {
             "FilePlus" to FilePlus,
             "FileText" to FileText,
             "FileVideo2" to FileVideo2,
-            "Volume2" to Volume2,
-            "VolumeX" to VolumeX,
             "Filter" to Filter,
             "Fingerprint" to Fingerprint,
             "Folder" to Folder,

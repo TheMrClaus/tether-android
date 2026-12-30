@@ -445,9 +445,9 @@ class FileBrowserSafeTextTest {
         val files = FakeFiles().apply { listings[ROOT] = FilesResult.Ok(FilesFixtures.listing()) }
         val s = FileBrowserState(files, platform, CoroutineScope(Dispatchers.Unconfined)).apply { cwd = ROOT; open() }
         s.saveTo(FilesFixtures.file("invoice${RLO}fdp.exe\n.sh", 1), android.net.Uri.parse("content://test/doc"))
-        assertEquals(BrowserNotice("Saved \u201C", "invoice${RLO}fdp.exe\n.sh", "\u201D."), s.notice)
+        assertEquals(BrowserNotice("Saved to \u201C", "invoice${RLO}fdp.exe\n.sh", "\u201D."), s.notice)
         show(s)
-        assertTrue(spoken().toString(), spoken().contains("Saved \u201Cinvoice${tok(0x202E)}fdp.exe${tok(0x0A)}.sh\u201D."))
+        assertTrue(spoken().toString(), spoken().contains("Saved to \u201Cinvoice${tok(0x202E)}fdp.exe${tok(0x0A)}.sh\u201D."))
         assertNoRawBidi()
     }
 }

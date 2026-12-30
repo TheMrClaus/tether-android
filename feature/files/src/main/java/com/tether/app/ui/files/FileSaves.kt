@@ -2,7 +2,6 @@ package com.tether.app.ui.files
 
 import android.content.Context
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import androidx.activity.result.contract.ActivityResultContracts
 import com.tether.app.client.FilesResult
 import com.tether.app.client.WorkspaceFileEntry
@@ -90,7 +89,8 @@ internal fun documentMimeType(name: String): String = when (val ext = name.subst
     "mp4" -> "video/mp4"
     "webm" -> "video/webm"
     "mov" -> "video/quicktime"
-    else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    // The extension alone, so a "#" in the name is not read as a fragment.
+    else -> java.net.URLConnection.guessContentTypeFromName("file.$ext") ?: "application/octet-stream"
 }
 
 /** The system "create document" picker, typed by the suggested name. */
