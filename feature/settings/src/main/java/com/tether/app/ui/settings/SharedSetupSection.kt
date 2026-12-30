@@ -186,12 +186,18 @@ internal fun readReason(reason: String): String = when (reason) {
     "not_utf8" -> SetupText.readNotText
     "unreadable" -> SetupText.readUnreadable
     "other_account" -> SetupText.readOtherLink
+    "bad_header" -> SetupAgentText.readBadHeader
+    "no_name" -> SetupAgentText.readNoName
+    "bad_name" -> SetupAgentText.readBadName
+    "no_description" -> SetupAgentText.readNoDescription
+    "same_name" -> SetupAgentText.readSameName
     else -> SetupText.readOther
 }
 
-internal fun setupKeyText(key: SetupKey): String = when (key) {
+/** [agent]: the page is about an agent, for the sentences that would name a rule. */
+internal fun setupKeyText(key: SetupKey, agent: Boolean = false): String = when (key) {
     SetupKey.NameInvalid -> SetupText.ruleNameInvalid
-    SetupKey.NameTaken -> SetupText.ruleNameTaken
+    SetupKey.NameTaken -> if (agent) SetupAgentText.ruleNameTaken else SetupText.ruleNameTaken
     SetupKey.TypesInvalid -> SetupText.ruleTypesInvalid
     SetupKey.TooLong -> SetupText.ruleTooLong
     SetupKey.NotText -> SetupText.readNotText
@@ -199,22 +205,27 @@ internal fun setupKeyText(key: SetupKey): String = when (key) {
     SetupKey.AccountGone -> SetupText.errAccountGone
     SetupKey.AccountSkipped -> SetupText.errAccountSkipped
     SetupKey.SignIn -> SetupText.errSignIn
-    SetupKey.Gone -> SetupText.errGone
+    SetupKey.Gone -> if (agent) SetupAgentText.errGone else SetupText.errGone
     SetupKey.FileChanged -> SetupText.errFileChanged
     SetupKey.LineInline -> SetupText.insInline
     SetupKey.SaveFailed -> SetupText.saveFailed
     SetupKey.Write -> SetupText.errWrite
-    SetupKey.Library -> SetupText.errLibrary
+    SetupKey.Library -> if (agent) SetupAgentText.errLibrary else SetupText.errLibrary
     SetupKey.Accounts -> SetupText.errAccounts
+    SetupKey.HeaderInvalid -> SetupAgentText.readBadHeader
+    SetupKey.AgentNameMissing -> SetupAgentText.readNoName
+    SetupKey.AgentNameInvalid -> SetupAgentText.readBadName
+    SetupKey.DescriptionMissing -> SetupAgentText.readNoDescription
+    SetupKey.NameInAccount -> SetupAgentText.errNameInAccount("")
 }
 
-internal fun refusalText(why: SetupRefusal): String = when (why) {
+internal fun refusalText(why: SetupRefusal, agent: Boolean = false): String = when (why) {
     SetupRefusal.Stale -> SetupText.staleTitle
-    is SetupRefusal.Name -> setupKeyText(why.key)
+    is SetupRefusal.Name -> setupKeyText(why.key, agent)
     SetupRefusal.Types -> SetupText.ruleTypesInvalid
     is SetupRefusal.Text -> setupKeyText(why.key)
-    is SetupRefusal.Bar -> setupKeyText(why.key)
-    is SetupRefusal.Failed -> listOf(SetupText.saveFailed, why.more?.let(::setupKeyText) ?: SafeText.line(serverSentence(why.said)))
+    is SetupRefusal.Bar -> if (why.key == SetupKey.NameInAccount) SetupAgentText.errNameInAccount(SafeText.line(why.file)) else setupKeyText(why.key, agent)
+    is SetupRefusal.Failed -> listOf(SetupText.saveFailed, why.more?.let { setupKeyText(it, agent) } ?: SafeText.line(serverSentence(why.said)))
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 

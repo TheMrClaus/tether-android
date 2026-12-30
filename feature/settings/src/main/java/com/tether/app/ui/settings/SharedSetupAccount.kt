@@ -196,6 +196,7 @@ private fun AccountRuleRow(row: SetupAccountRule, onClick: (() -> Unit)?) {
         chip = SetupText.chipChanged.takeIf { row.changed },
         warn = when (state) {
             SetupAccountState.Choose -> SetupText.whoChoose(1)
+            is SetupAccountState.SameName -> SetupAgentText.readSameName
             SetupAccountState.Pending -> SetupText.statePending
             SetupAccountState.Missing -> SetupText.stateMissing
             is SetupAccountState.Failed -> SetupText.stateError(readReason(state.reason))

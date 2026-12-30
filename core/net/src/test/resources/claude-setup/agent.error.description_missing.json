@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "description_missing",
+    "error": "An agent needs a description in the header between the --- lines."
+  }
+}

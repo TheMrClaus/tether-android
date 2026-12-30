@@ -1,0 +1,132 @@
+{
+  "request": "GET /api/claude-setup/agents",
+  "status": 200,
+  "body": {
+    "accounts": [
+      {
+        "id": "claude-default",
+        "skipped": null
+      },
+      {
+        "id": "claude-work",
+        "skipped": null
+      },
+      {
+        "id": "claude-ext",
+        "skipped": "external"
+      },
+      {
+        "id": "claude-link",
+        "skipped": "linked"
+      }
+    ],
+    "agents": [
+      {
+        "id": "3c9a5f10-7b2e-4d64-9f0a-1e8c2b6d4a71",
+        "name": "reviewer",
+        "file": "reviewer.md",
+        "firstLine": "Review the change.",
+        "lines": 1,
+        "who": {
+          "all": true,
+          "except": [
+            "claude-support"
+          ]
+        },
+        "rev": 3,
+        "targets": [
+          {
+            "accountId": "claude-default",
+            "state": "written"
+          },
+          {
+            "accountId": "claude-work",
+            "state": "own",
+            "reason": "same_name",
+            "file": "team/review.md"
+          },
+          {
+            "accountId": "claude-old",
+            "state": "changed",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "accountId": "claude-support",
+            "state": "kept",
+            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          }
+        ],
+        "adopted": true,
+        "agentName": "reviewer",
+        "description": "Reviews code"
+      },
+      {
+        "id": "9d2b7c44-0a1f-4e53-8c6e-5f7a1b3d9e02",
+        "name": "draft",
+        "file": "draft.md",
+        "firstLine": "Not finished yet.",
+        "lines": 1,
+        "who": {
+          "accounts": []
+        },
+        "rev": 1,
+        "targets": [],
+        "adopted": false,
+        "agentName": "draft",
+        "origin": "claude-work",
+        "reason": "no_description"
+      }
+    ],
+    "hand": [
+      {
+        "accountId": "claude-work",
+        "file": "mine.md",
+        "firstLine": "Write the tests.",
+        "lines": 1,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "adoptable": true,
+        "agentName": "tester",
+        "description": "Writes tests"
+      },
+      {
+        "accountId": "claude-work",
+        "file": "team/review.md",
+        "firstLine": "Review it.",
+        "lines": 1,
+        "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+        "adoptable": false,
+        "reason": "subfolder",
+        "agentName": "reviewer",
+        "description": "Team review"
+      },
+      {
+        "accountId": "claude-work",
+        "file": "broken.md",
+        "firstLine": "",
+        "lines": 4,
+        "sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+        "adoptable": false,
+        "reason": "bad_header"
+      },
+      {
+        "accountId": "claude-work",
+        "file": "linked.md",
+        "firstLine": "",
+        "lines": 0,
+        "sha256": "",
+        "adoptable": false,
+        "reason": "link"
+      }
+    ],
+    "offers": [
+      {
+        "file": "helper.md",
+        "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "accountIds": [
+          "claude-default",
+          "claude-work"
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package com.tether.app.ui.settings
 
 import com.tether.app.client.SetupAccount
+import com.tether.app.client.SetupAgentList
 import com.tether.app.client.SetupAnswer
 import com.tether.app.client.SetupHand
 import com.tether.app.client.SetupOwn
@@ -13,6 +14,48 @@ import java.util.Locale
 
 // What the Shared setup screens decide, as the web's lib/shared-setup-ui.ts does. No words here: the
 // views say them in the current language.
+
+// Agents: the second kind. Its pages are the rules' pages, so its list is given the rules' shape.
+
+/** The list as the agents pages read it: the agents as `rules`, and each account skipped as its agents folder is. */
+internal fun agentShelf(view: SetupView, list: SetupAgentList): SetupView = view.copy(
+    accounts = view.accounts.map { account -> account.copy(skipped = list.accounts.firstOrNull { it.id == account.id }?.skipped) },
+    rules = list.agents, hand = list.hand, offers = list.offers,
+)
+
+/** What one read of GET /agents means for the page. The rules are shown whatever it is. */
+internal sealed interface SetupAgentsRead {
+    data class Listed(val shelf: SetupView) : SetupAgentsRead
+
+    /** A server without shared agents: no agents are shown and nothing is said. */
+    data object Absent : SetupAgentsRead
+
+    /** Not read: the screen keeps what it had. */
+    data class Failed(val answer: SetupAnswer.Failed) : SetupAgentsRead
+}
+
+internal fun agentsRead(view: SetupView, answer: SetupAnswer<SetupAgentList>): SetupAgentsRead = when (answer) {
+    is SetupAnswer.Ok -> SetupAgentsRead.Listed(agentShelf(view, answer.body))
+    is SetupAnswer.Failed -> if (answer.status == 404) SetupAgentsRead.Absent else SetupAgentsRead.Failed(answer)
+}
+
+/** The `name:` line of an agent's header, as far as he has typed it. */
+internal fun headerName(text: String): String = AGENT_NAME.find(text)?.groupValues?.get(1).orEmpty()
+
+private val AGENT_NAME = Regex("""^---[ \t]*\n(?:(?!---).*\n)*?name:[ \t]*(.*)""")
+
+/** The file name a new rule or agent gets until he types one. */
+internal fun draftName(agent: Boolean, text: String): String = nameFrom(if (agent) headerName(text) else text)
+
+/** The line under a row: an agent's description, else the first line of the text. */
+internal fun about(rule: SetupRule): String = rule.description?.ifEmpty { null } ?: rule.firstLine
+internal fun about(hand: SetupHand): String = hand.description?.ifEmpty { null } ?: hand.firstLine
+
+/** Another file of that account holds the agent's name: nothing to choose, only that file or the tick. */
+internal fun sameName(target: SetupTarget): Boolean = target.state == "own" && target.reason == "same_name"
+
+/** He picks between the account's file and the shared one. */
+internal fun needsChoice(target: SetupTarget): Boolean = (target.state == "own" || target.state == "changed") && !sameName(target)
 
 internal fun writable(accounts: List<SetupAccount>): List<SetupAccount> = accounts.filter { it.skipped == null }
 internal fun reach(who: SetupWho, accounts: List<SetupAccount>): List<SetupAccount> = writable(accounts).filter { who.includes(it.id) }
@@ -115,7 +158,7 @@ internal fun handGroups(view: SetupView): List<SetupHandGroup> {
         .groupBy { if (it.adoptable) "${it.sha256} ${it.file}" else "${it.accountId}/${it.file}" }
         .values.map { copies: List<SetupHand> ->
             val first = copies.first()
-            SetupHandGroup(first.file, first.sha256, copies.map { it.accountId }, first.firstLine, first.reason)
+            SetupHandGroup(first.file, first.sha256, copies.map { it.accountId }, about(first), first.reason)
         }.sortedBy { it.file }
 }
 
@@ -158,6 +201,7 @@ internal fun typesPaths(field: String): List<String> {
 
 internal enum class SetupKey {
     NameInvalid, NameTaken, TypesInvalid, TooLong, NotText,
+    HeaderInvalid, AgentNameMissing, AgentNameInvalid, DescriptionMissing, NameInAccount,
     BadRequest, AccountGone, AccountSkipped, SignIn, Gone, FileChanged, LineInline,
     SaveFailed, Write, Library, Accounts,
 }
@@ -168,7 +212,8 @@ internal sealed interface SetupRefusal {
     data class Name(val key: SetupKey, val ruleId: String? = null) : SetupRefusal
     data object Types : SetupRefusal
     data class Text(val key: SetupKey) : SetupRefusal
-    data class Bar(val key: SetupKey) : SetupRefusal
+    /** [file] only with [SetupKey.NameInAccount]. */
+    data class Bar(val key: SetupKey, val file: String = "") : SetupRefusal
 
     /** "Not saved." with what we know ([more]) or the server's sentence ([said]); neither when nothing answered. */
     data class Failed(val more: SetupKey?, val said: String = "") : SetupRefusal
@@ -183,6 +228,11 @@ internal fun refusal(answer: SetupAnswer.Failed): SetupRefusal {
         "types_invalid" -> SetupRefusal.Types
         "too_large" -> SetupRefusal.Text(SetupKey.TooLong)
         "not_utf8" -> SetupRefusal.Text(SetupKey.NotText)
+        "header_invalid" -> SetupRefusal.Text(SetupKey.HeaderInvalid)
+        "agent_name_missing" -> SetupRefusal.Text(SetupKey.AgentNameMissing)
+        "agent_name_invalid" -> SetupRefusal.Text(SetupKey.AgentNameInvalid)
+        "description_missing" -> SetupRefusal.Text(SetupKey.DescriptionMissing)
+        "name_in_account" -> SetupRefusal.Bar(SetupKey.NameInAccount, answer.file.orEmpty())
         "bad_request" -> SetupRefusal.Bar(SetupKey.BadRequest)
         "unknown_account" -> SetupRefusal.Bar(SetupKey.AccountGone)
         "account_skipped" -> SetupRefusal.Bar(SetupKey.AccountSkipped)
@@ -250,6 +300,9 @@ internal fun tickRow(who: SetupWho, account: SetupAccount, rule: SetupRule?, lin
 /** What is wrong with one account's copy of a rule. [asks]: it waits for him: amber, a triangle, listed first. */
 internal sealed interface SetupAccountState {
     data object Choose : SetupAccountState
+
+    /** Agents: [file] of this account holds the agent's name, so nothing was written. */
+    data class SameName(val file: String) : SetupAccountState
     data object Kept : SetupAccountState
     data object Pending : SetupAccountState
     data object Missing : SetupAccountState
@@ -274,7 +327,7 @@ internal data class SetupAccountSetup(
 internal fun accountState(rule: SetupRule, accountId: String): SetupAccountState? {
     val target = rule.targets.firstOrNull { it.accountId == accountId } ?: return null
     return when (target.state) {
-        "own", "changed" -> SetupAccountState.Choose
+        "own", "changed" -> if (sameName(target)) SetupAccountState.SameName(target.file.orEmpty()) else SetupAccountState.Choose
         "kept" -> SetupAccountState.Kept
         "pending" -> SetupAccountState.Pending
         "missing" -> SetupAccountState.Missing
@@ -310,5 +363,5 @@ internal fun onlyHereCount(view: SetupView, id: String): Int = accountRules(view
 /** A hand-made file with its identical copies, this account's first. */
 internal fun handCopies(view: SetupView, hand: SetupHand): SetupHandGroup {
     val others = view.hand.filter { hand.adoptable && it.adoptable && it.accountId != hand.accountId && it.file == hand.file && it.sha256 == hand.sha256 }
-    return SetupHandGroup(hand.file, hand.sha256, listOf(hand.accountId) + others.map { it.accountId }, hand.firstLine, hand.reason)
+    return SetupHandGroup(hand.file, hand.sha256, listOf(hand.accountId) + others.map { it.accountId }, about(hand), hand.reason)
 }

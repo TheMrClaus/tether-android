@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "header_invalid",
+    "error": "The header between the --- lines cannot be read."
+  }
+}

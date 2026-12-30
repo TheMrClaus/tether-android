@@ -1,0 +1,8 @@
+{
+  "request": "GET /api/claude-setup/agents/file?account=claude-work&file=mine.md",
+  "status": 200,
+  "body": {
+    "text": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\n---\n\nReview the change.\n",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
