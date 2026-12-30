@@ -34,6 +34,7 @@ object RuntimeDeskDestinations {
 object RuntimeDeskEntities {
     const val Credentials = "credentials"
     const val AccountSync = "account-sync"
+    const val SharedSetup = "shared-setup"
     const val LimitsBalance = "limits-balance"
     const val CustomProfiles = "custom-profiles"
     const val HostConfig = "host-config"
@@ -54,6 +55,7 @@ data class RuntimeDeskRoute(
             RuntimeDeskDestinations.Accounts -> this.entity?.takeIf {
                 it == RuntimeDeskEntities.Credentials ||
                     it == RuntimeDeskEntities.AccountSync ||
+                    it == RuntimeDeskEntities.SharedSetup ||
                     it == RuntimeDeskEntities.LimitsBalance ||
                     it.startsWith("credential:") ||
                     it.startsWith("account:") ||

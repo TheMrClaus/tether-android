@@ -64,6 +64,8 @@ data class ScheduledAction(
      * An edit's starting input carries it unchanged (scheduled-actions-view.tsx:317).
      */
     val toolApproval: com.tether.app.protocol.OrNull<String>? = null,
+    /** W131: the server says this mode-less schedule runs in Auto; derived there, never written back. */
+    val runsInAuto: Boolean = false,
 ) {
     /**
      * The schedule as an edit's starting input: its own fields plus [unknown] (written back
@@ -81,7 +83,7 @@ data class ScheduledAction(
 
     companion object {
         /** Every key this client reads from a schedule; anything else is [unknown]. */
-        val KEYS: Set<String> = ScheduledActionInput.KEYS + setOf("id", "status", "createdAt", "updatedAt", "nextRunAt", "lastRunAt", "runs")
+        val KEYS: Set<String> = ScheduledActionInput.KEYS + setOf("id", "status", "createdAt", "updatedAt", "nextRunAt", "lastRunAt", "runs", "runsInAuto")
     }
 }
 
@@ -147,6 +149,7 @@ object ScheduledActionsParse {
         lastRunAt = o.long("lastRunAt"),
         runs = (o["runs"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::run) },
         unknown = JsonObject(o.filterKeys { it !in ScheduledAction.KEYS }),
+        runsInAuto = o.bool("runsInAuto") ?: false,
         setupConsent = when (val consent = o["setupConsent"]) {
             null -> null
             is kotlinx.serialization.json.JsonNull -> com.tether.app.protocol.OrNull(null)

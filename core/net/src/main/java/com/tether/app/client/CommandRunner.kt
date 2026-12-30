@@ -92,6 +92,8 @@ data class ProviderCatalogEntry(
     val order: Double? = null,
     /** Office (protocol-types.typetest.ts:75): the row's `available` flag as the server sent it; null when absent. */
     val available: Boolean? = null,
+    /** W131: an ACP row on a server that takes the custom agent's Manual / Auto ([AcpModes]); set by [fromServer]. */
+    val acpModes: Boolean = false,
     /**
      * A Codex ACCOUNT row from a server below [CODEX_DECLARED_DEFAULT_PROTOCOL] (or of unknown protocol): its
      * [defaultModel] may be Codex's built-in preset, which a draft must not pre-select or send.

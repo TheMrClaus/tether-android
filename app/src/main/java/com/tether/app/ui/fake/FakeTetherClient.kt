@@ -647,7 +647,7 @@ class FakeTetherClient : TetherClient {
     override val createdSessions: StateFlow<com.tether.app.client.CreatedReply?> = _created.asStateFlow()
 
     /** ta-8cv r2: the demo's one server and socket; the first message is an ordinary demo send. */
-    override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean {
+    override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
         if (expectedOrigin != DEMO_ORIGIN || expectedEpoch != linkEpoch.value) return false
         send(sessionId, text)
         return true

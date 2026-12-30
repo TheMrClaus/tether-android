@@ -187,6 +187,12 @@ interface TetherClient {
     val storedSettingsLoaded: StateFlow<Boolean> get() = SETTINGS_LOADED
 
     /**
+     * True once [start] has taken the stored credential into memory, so a request can be signed. After a cold start
+     * [configured] is true before this is.
+     */
+    val sessionLoaded: StateFlow<Boolean> get() = SETTINGS_LOADED
+
+    /**
      * Sign-in security (`GET /api/auth/sessions`): the owner's browser/passkey
      * sessions. Owner-grade only — a device token gets
      * [SignInSessionsResult.OwnerGradeRequired] without a request being made
@@ -688,7 +694,7 @@ interface TetherClient {
      * listed and neither read-only, handed off nor archived. Otherwise nothing is recorded (false):
      * the caller keeps the prompt as that session's draft and never resends it.
      */
-    fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean = false
+    fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String? = null): Boolean = false
 
     /**
      * ta-8cv: which socket is live, as a number that moves each time a new one opens (never back).
@@ -908,6 +914,9 @@ interface TetherClient {
      */
     val claudeAccountActions: ClaudeAccountActions get() = ClaudeAccountActions.Unavailable
 
+    /** tth-7k0g: shared setup for Claude accounts, owner-grade reads and writes (see [HttpClaudeSetup]). */
+    val claudeSetup: ClaudeSetupApi get() = ClaudeSetupApi.Unavailable
+
     /** The Claude accounts' one-year tokens: owner-grade routes, on the server each call names. */
     val claudeYearTokens: ClaudeYearTokenActions get() = ClaudeYearTokenActions.Unavailable
 
@@ -950,6 +959,9 @@ interface TetherClient {
      * touching the network.
      */
     val githubWork: GitHubWorkSource get() = GitHubWorkSource.Unavailable
+
+    /** W129: the "/" list of a chat that does not exist yet, and the check of its first message. */
+    val newChatSlash: NewChatSlashSource get() = NewChatSlashSource.Unavailable
 
     /**
      * T10.4: Settings → Devices (paired devices, passkeys, signed-in sessions), over the fixed routes
@@ -1085,6 +1097,9 @@ interface TetherClient {
 
     /** v150: ticks once per refused `handover-request` (use-tether.ts handoverRefusalSeq), so a device can drop its local flag. */
     val handoverRefusals: SharedFlow<Unit> get() = NO_HANDOVER_REFUSALS
+
+    /** W129: refused slash commands, each delivered once (held until somebody collects). */
+    val refusedCommands: kotlinx.coroutines.flow.Flow<RefusedCommand> get() = NoRefusedCommands
 
     /**
      * v151 (use-tether.ts requestHandover withSettings): "Hand over with different settings": `handover-request` with a
@@ -1461,6 +1476,10 @@ data class CreateErrorReply(
     val requestId: String? = null,
     val linkEpoch: Long? = null,
     val origin: String? = null,
+    /** v201: a create refused for its first message (`slash_*`), with the command and Tether's control for it. */
+    val code: String? = null,
+    val commandName: String? = null,
+    val control: String? = null,
 )
 
 /** ta-2ew: [TetherClient.originStanding]. */
@@ -1757,6 +1776,21 @@ enum class InterruptResult {
 
 /** T6.7: a server's error words, cleaned ([LabelText.error]), and the origin of the socket they came in on. */
 data class ServerErrorText(val text: String, val origin: String)
+
+/**
+ * W129: a send or queue-add the server refused as a slash command (`slash_*`). Nothing was queued and its record is gone, so
+ * [text] goes back to [sessionId]'s composer or stored draft on [origin]. [message] is the server's own sentence (cleaned).
+ */
+data class RefusedCommand(
+    val sessionId: String,
+    val text: String,
+    val origin: String,
+    val code: String,
+    val name: String,
+    val message: String,
+)
+
+private val NoRefusedCommands: kotlinx.coroutines.flow.Flow<RefusedCommand> = kotlinx.coroutines.flow.emptyFlow()
 
 /** T6.7 r3: [TetherClient.failedInterrupts] of a client that records none. */
 private val NoFailedInterrupts: StateFlow<Map<String, String>> = MutableStateFlow(emptyMap())

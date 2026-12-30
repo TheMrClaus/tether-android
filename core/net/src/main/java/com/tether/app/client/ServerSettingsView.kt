@@ -490,10 +490,10 @@ const val BROWSER_TOOLS_MIN_PROTOCOL = 168
 fun browserToolsSupported(serverProtocol: Int?, view: ServerSettingsView): Boolean =
     serverProtocol != null && serverProtocol >= BROWSER_TOOLS_MIN_PROTOCOL && view.has(ServerSetting.BrowserAgentTools)
 
-/** v188: the first protocol whose server knows the suggested next message (`promptSuggestions` setting, the row field and `set-prompt-suggestions`); the one place the number lives. */
+/** v188: the first protocol whose server knows the suggested next message (`promptSuggestions` setting and the row field); the one place the number lives. */
 const val PROMPT_SUGGESTIONS_MIN_PROTOCOL = 188
 
-/** v188: the server speaks the suggested next message (the per-session switch is never sent below it). */
+/** v188: the server speaks the suggested next message (the Settings row needs it). */
 fun promptSuggestionsSupported(serverProtocol: Int?): Boolean = serverProtocol != null && serverProtocol >= PROMPT_SUGGESTIONS_MIN_PROTOCOL
 
 /** v188: the "Suggested next message" Settings row is drawn only when the server speaks it AND sent the key (an older server would show a switch stuck OFF). */
@@ -503,12 +503,9 @@ fun promptSuggestionsRowSupported(serverProtocol: Int?, view: ServerSettingsView
 /** The web's strings (lib/prompt-suggestions.ts, chat-view.tsx, session-settings-sheet.tsx), byte for byte. */
 object PromptSuggestionCopy {
     val LABEL: String get() = tr("Suggested next message")
-    val CAPTION: String get() = tr("Applies to each session\u2019s next start; running sessions keep their setting.")
-    val TIP: String get() = tr("When on (default), Claude sessions can show a suggested next message in the empty message box after a reply; press Tab (or tap Use suggestion) to put it in the box. Nothing is sent for you. This applies to each session\u2019s next start; a session that is already running keeps what it has. You can also turn it off for one session in that session\u2019s settings.")
+    val CAPTION: String get() = tr("Off hides suggestions at once. On applies from each session\u2019s next start.")
+    val TIP: String get() = tr("When on (default), Claude sessions can show a suggested next message in the empty message box after a reply; press Tab (or tap Use suggestion) to put it in the box. Nothing is sent for you. Turning it off hides suggestions in every session at once. Turning it on applies from each session\u2019s next start.")
     val CHIP_LABEL: String get() = tr("Use suggestion")
-    val SESSION_ROW: String get() = tr("Suggested message")
-    val SESSION_PILL: String get() = tr("Suggestions")
-    val SESSION_HINT: String get() = tr("When on, after a reply this session can show a suggested next message in the empty message box. It applies from the session\u2019s next start. Nothing is sent for you.")
 }
 
 /** v165: what an absent `queueSteerMode` means: a message queued during a turn goes in on its own. */

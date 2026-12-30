@@ -39,6 +39,7 @@ internal fun ScheduledHost(vm: TetherViewModel, prefs: UiPrefs, workspaceRoot: S
         client.worktreeSources.collect { reply -> if (reply.linkEpoch == client.linkEpoch.value) setupReply = reply }
     }
     val createError by client.createErrors.collectAsStateWithLifecycle()
+    val serverProtocol by client.serverProtocolVersion.collectAsStateWithLifecycle()
     key(server) {
         ScheduledActionsView(
             state = state,
@@ -60,6 +61,7 @@ internal fun ScheduledHost(vm: TetherViewModel, prefs: UiPrefs, workspaceRoot: S
             ui = rememberScheduledUiState(),
             setupReply = setupReply,
             createError = createError,
+            autoByDefault = com.tether.app.ui.scheduled.ScheduledRules.autoByDefault(serverProtocol),
         )
     }
 }

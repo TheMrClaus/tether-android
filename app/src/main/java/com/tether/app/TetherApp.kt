@@ -147,6 +147,8 @@ class TetherApp : Application() {
                 // with the one that was in force (device tokens only).
                 onLogout = { baseUrl, credential -> push.unregisterAfterLogout(baseUrl, credential) },
                 mirror = mirror,
+                // W129: a refused slash command's text is stored as the chat's draft, screen or no screen.
+                refusedDrafts = com.tether.app.ui.prefs.DataStoreDraftStore(context),
                 // ta-delivery A1: a pending message's attachments survive process death (backup-excluded).
                 attachmentSpool = AttachmentSpool(File(context.noBackupFilesDir, "pending-attachments")),
                 // ta-delivery A2: a picked photo uploads in the background (WorkManager) and survives process death.

@@ -76,7 +76,7 @@ class DraftComposerModelTest {
         }
 
         /** As the real client: only on the create's server and socket, still live. */
-        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean {
+        override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
             if (connection.value != ConnectionState.Connected) return false
             if (consentOrigin.value != expectedOrigin || linkEpoch.value != expectedEpoch) return false
             sends += sessionId to text
@@ -194,15 +194,15 @@ class DraftComposerModelTest {
     }
 
     @Test
-    fun codexStartsOnDefaultPermissionsAndAnEngineWithoutModesOnBypass() = runTest {
+    fun codexStartsOnFullAccessAndAnEngineWithoutModesOnBypass() = runTest {
         val h = harness()
         h.model.submitChoice(NewSessionChoice("codex", "codex", null), A)
         h.client.created("c1", "req-1")
         h.deliverCreated()
         h.model.submitChoice(NewSessionChoice("pi", "pi", null), A)
         val (codex, pi) = h.client.frames
-        assertEquals("workspace-write", codex.sandboxPolicy)
-        assertNull(codex.approvalPolicy)
+        assertEquals("off", codex.sandboxPolicy)
+        assertEquals("never", codex.approvalPolicy?.value)
         assertNull(codex.approvalsReviewer)
         assertEquals("bypassPermissions", pi.permissionMode)
         assertNull(pi.sandboxPolicy)

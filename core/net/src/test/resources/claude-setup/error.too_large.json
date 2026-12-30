@@ -1,0 +1,7 @@
+{
+  "status": 413,
+  "body": {
+    "code": "too_large",
+    "error": "That text is too long."
+  }
+}

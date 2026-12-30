@@ -52,6 +52,7 @@ import com.tether.app.protocol.DelegateMention
 import com.tether.app.protocol.SessionCommandOption
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
+import com.tether.app.protocol.reduce.SlashReasons
 import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.cssSurface
 import com.tether.app.ui.icons.ProviderTile
@@ -163,6 +164,13 @@ internal fun CommandModeFlag() {
     }
 }
 
+/** The new-chat screen's rows from the server's, by the running chat's rules (its own `/model` included). */
+fun newChatCommandRows(
+    server: List<SessionCommandOption>,
+    collator: com.tether.app.protocol.helpers.JsCollator? = null,
+): List<SessionCommandOption> =
+    com.tether.app.protocol.reduce.composerCommandList(null, server, collator).filter(::offerableCommand)
+
 /**
  * `.chat-slash-menu` (globals.css 7765-7820): `--graphite` under `1px --line-strong` (`--key-side` in
  * the material layer), `--radius-md`, `--shadow-menu-up`, at most 15rem, rows divided by `--line`.
@@ -175,6 +183,9 @@ internal fun CommandModeFlag() {
 fun SlashCommandMenu(
     matches: List<SessionCommandOption>,
     onAccept: (SessionCommandOption) -> Unit,
+    maxHeight: androidx.compose.ui.unit.Dp = 240.dp,
+    /** Why an unavailable row cannot run, from its reason code. */
+    reasonOf: (SessionCommandOption) -> String = { SlashReasons.reason(it.unavailableReason.orEmpty()) },
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -182,7 +193,7 @@ fun SlashCommandMenu(
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 240.dp)
+            .heightIn(max = maxHeight)
             .cssSurface(shape, t.graphite, CssBorder(1.dp, t.keySide), t.css.shadowMenuUp)
             .padding(1.dp)
             .verticalScroll(rememberScrollState())
@@ -192,8 +203,14 @@ fun SlashCommandMenu(
         matches.forEachIndexed { index, command ->
             val name = LabelText.label(command.name).ifEmpty { LabelText.visibleValue(command.name) }
             val hint = LabelText.label(command.argumentHint)
-            val description = LabelText.hint(command.description)
-            val tag = if (command.supported) "Tether" else tr("terminal only")
+            // W129: a command that cannot run here says why in place of its description, and carries no tag.
+            val reason = command.unavailableReason?.takeIf { it.isNotEmpty() }?.let { reasonOf(command) }
+            val tag = when {
+                reason != null -> ""
+                command.supported -> "Tether"
+                else -> tr("terminal only")
+            }
+            val description = reason ?: LabelText.hint(command.description)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -215,7 +232,7 @@ fun SlashCommandMenu(
                     if (hint.isNotEmpty()) Text(" $hint", style = type.body.copy(fontSize = rem(0.82f)), color = t.faint, maxLines = 1)
                 }
                 Text(description, style = type.body.copy(fontSize = rem(0.82f)), color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                MenuTag(tag, violet = command.supported, icon = if (command.supported) null else TetherIcons.Terminal)
+                if (reason == null) MenuTag(tag, violet = command.supported, icon = if (command.supported) null else TetherIcons.Terminal)
             }
             if (index < matches.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         }

@@ -94,6 +94,8 @@ fun VideoSurface(
         // activity too, but the video stays where it is and keeps playing into the new one.
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) player.pause()
+            // Back in sight (another window, such as the save dialog, covered the app).
+            if (event == Lifecycle.Event.ON_START) host.redraw()
         }
         lifecycle.addObserver(observer)
         onDispose {
@@ -101,6 +103,7 @@ fun VideoSurface(
             host.dispose()
         }
     }
+    PlaybackFocus(player)
     val ready = player.phase is VideoPhase.Ready
     val playing = player.playing
     val density = LocalDensity.current.density
@@ -276,6 +279,20 @@ class VideoHost(
         if (anchorBounds() == shownAt) return
         controller.hide()
         showFor(playing)
+    }
+
+    /**
+     * A surface that stayed while the window was out of sight can come back black, and a paused player draws nothing
+     * onto it by itself: it is given to the player again, as a new one is (the kept still until a frame, and a seek
+     * to the resting place). A playing clip is left alone.
+     */
+    fun redraw() {
+        val mine = surface ?: return
+        // The player's own word: this view's copy is only as new as the last composition, and none ran while stopped.
+        if (disposed || player.playing) return
+        stillTaken = false
+        setFramed(false)
+        player.attachSurface(mine)
     }
 
     /** The picture on screen, kept with the player before its surface goes (see [VideoPlayer.still]). */

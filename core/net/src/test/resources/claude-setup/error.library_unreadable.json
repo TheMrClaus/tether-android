@@ -1,0 +1,7 @@
+{
+  "status": 503,
+  "body": {
+    "code": "library_unreadable",
+    "error": "The shared setup library cannot be read. Nothing was changed."
+  }
+}

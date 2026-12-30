@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A host for the measurement's instrumented test only; no launcher, nothing ships. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The files module posts the download notice; lint checks the permission in every app that holds it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:label="editorbench" />
 </manifest>

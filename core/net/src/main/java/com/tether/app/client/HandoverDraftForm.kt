@@ -94,6 +94,10 @@ object HandoverDraftForm {
             }
             "opencode" -> mode = if (source.approvalPolicy == "never") "bypassPermissions" else normalizeId(source.permissionMode)
             "reasonix" -> mode = normalizeId(source.permissionMode)
+            // W131: the source's Auto is its approval policy, never its stored mode; a source of another harness gives Manual.
+            AcpModes.PROVIDER -> if (entry.acpModes) mode = if (source.provider == AcpModes.PROVIDER) AcpModes.value(source) else AcpModes.MANUAL
+            // W131: the source chat's own Mode; none stored is Manual, never the new-chat default.
+            "antigravity" -> mode = normalizeId(source.permissionMode).ifEmpty { "default" }
         }
         // df:910-916: Reasonix Approvals = the source's reported value, Ask when it reports none (or a value the draft does not know).
         val reported = source.toolApprovalState?.value
@@ -132,7 +136,9 @@ object HandoverDraftForm {
     }
 
     /** df:45 createPermissionModeFor (the successor builder's rule; the ordinary Create's is [CreateFrame]). */
-    fun permissionModeFor(provider: String, formMode: String): String = when (provider) {
+    fun permissionModeFor(provider: String, formMode: String, acpModes: Boolean = false): String = when (provider) {
+        // W131: a custom ACP agent's Mode row; a server without it keeps the wire shape it always got (else).
+        AcpModes.PROVIDER -> if (acpModes && formMode != AcpModes.AUTO) AcpModes.MANUAL else AcpModes.AUTO
         "claude", "opencode" -> formMode.ifEmpty { "bypassPermissions" }
         "reasonix" -> "default"
         // df:49 (W1-UI): agy's three modes; anything else is Manual; Auto (bypassPermissions) is Tether-side approve-all, kept as chosen.
@@ -168,7 +174,7 @@ object HandoverDraftForm {
         if (effort != seedEffort) out["reasoningEffort"] = JsonPrimitive(effort.ifEmpty { "default" })
         else if (effort.isNotEmpty()) out["reasoningEffort"] = JsonPrimitive(effort)
         val mode = f("mode")
-        out["permissionMode"] = JsonPrimitive(permissionModeFor(provider, mode))
+        out["permissionMode"] = JsonPrimitive(permissionModeFor(provider, mode, entry.acpModes))
         if (provider == "codex") {
             if (mode == CODEX_CURRENT_MODE && codexCurrent != null) {
                 codexCurrent.sandboxPolicy?.takeIf { it.isNotEmpty() }?.let { out["sandboxPolicy"] = JsonPrimitive(it) }
@@ -184,6 +190,8 @@ object HandoverDraftForm {
             }
         } else if (provider == "opencode") {
             out["approvalPolicy"] = if (mode == "bypassPermissions") JsonPrimitive("never") else JsonNull
+        } else if (entry.acpModes) {
+            out["approvalPolicy"] = if (mode == AcpModes.AUTO) JsonPrimitive("never") else JsonNull
         }
         // df:977-978: Reasonix always carries the explicit choice (Ask unless picked otherwise); no other harness a field.
         DraftApprovals.createValueFor(provider, f("toolApproval"))?.let { out["toolApproval"] = JsonPrimitive(it) }

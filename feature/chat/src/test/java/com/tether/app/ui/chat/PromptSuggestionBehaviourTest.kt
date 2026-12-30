@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import com.tether.app.client.SessionControl
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,7 +26,7 @@ private const val SUGGESTION = "Run the tests again and fix the failures"
 
 private fun withSuggestion(text: String?) = SessionControlFixtures.claude.copy(promptSuggestion = text?.let { JsonPrimitive(it) })
 
-/** v188 (W118 SUGGEST-1): the tap-to-use chip in the composer, and the per-session switch on the phone sheet. */
+/** v188 (W118 SUGGEST-1): the tap-to-use chip in the composer, and no per-chat switch. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class PromptSuggestionBehaviourTest {
@@ -117,50 +116,28 @@ class PromptSuggestionBehaviourTest {
         chips().assertCountEquals(0)
     }
 
-    // ---- the per-session switch (the phone sheet) ----------------------------------------------
+    // ---- no per-chat switch: the Settings row is the only one ----------------------------------
 
-    private fun openSuggestionsSheet() {
-        h.click("session-settings-trigger")
-        rule.onNodeWithText(com.tether.app.client.PromptSuggestionCopy.SESSION_ROW, useUnmergedTree = true).performClick()
-        h.settle()
-    }
-
-    @Test fun theSwitchSendsSetPromptSuggestionsFrom188() {
+    @Test fun theSessionSheetHasNoSuggestionRowFrom188() {
         h.serverProtocol = 188
         h.show()
-        openSuggestionsSheet()
-        rule.onNodeWithTag("control-option-false").performClick()
-        h.settle(0)
-        assertEquals(listOf<SessionControl>(SessionControl.PromptSuggestions(false)), h.recorder.sent)
-        assertEquals(listOf(webFrame("set-prompt-suggestions") { put("enabled", JsonPrimitive(false)) }), h.frames())
-    }
-
-    @Test fun belowTheFloorThereIsNoSwitch() {
-        h.serverProtocol = 187
-        h.show()
         h.click("session-settings-trigger")
-        rule.onAllNodesWithText(com.tether.app.client.PromptSuggestionCopy.SESSION_ROW, useUnmergedTree = true).assertCountEquals(0)
-        assertTrue(h.recorder.sent.isEmpty())
+        rule.onAllNodesWithText("Suggested message", useUnmergedTree = true).assertCountEquals(0)
+        rule.onAllNodesWithText("Suggested next message", useUnmergedTree = true).assertCountEquals(0)
     }
 }
 
-/** v188: the Suggestions pill on the wide row (the web's "Suggestions" checkbox). */
+/** The wide row has no per-chat Suggestions pill either. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
 class PromptSuggestionPillBehaviourTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val h = ControlsHost(rule)
 
-    @Test fun thePillFlipsTheDrawnValueFrom188() {
+    @Test fun thereIsNoPillFrom188() {
         h.serverProtocol = 188
         h.show()
-        h.click("control-prompt-suggestions")
-        assertEquals(listOf<SessionControl>(SessionControl.PromptSuggestions(false)), h.recorder.sent)
-    }
-
-    @Test fun thePillIsAbsentBelow188() {
-        h.serverProtocol = 187
-        h.show()
         rule.onAllNodesWithTag("control-prompt-suggestions").assertCountEquals(0)
+        rule.onAllNodesWithText("Suggestions", useUnmergedTree = true).assertCountEquals(0)
     }
 }

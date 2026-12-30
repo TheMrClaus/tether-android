@@ -219,9 +219,9 @@ internal class ClaudeAccountsHostScope(
     }
 
     @Composable
-    fun Remove(accountId: String) {
+    fun Remove(accountId: String, keeps: String? = null) {
         if (accountId != ClaudeAccountsPresentation.HOST_DEFAULT_ID) {
-            ClaudeAccountRemovalSection(controller, view, narrow, accountId)
+            ClaudeAccountRemovalSection(controller, view, narrow, accountId, keeps)
         }
     }
 
@@ -397,6 +397,8 @@ private fun ClaudeAccountRemovalSection(
     view: ClaudeAccountsPresentation.View,
     narrow: Boolean,
     accountId: String,
+    /** What stays in Shared setup, said before the first press. */
+    keeps: String?,
 ) {
     val account = c.state.accounts.orEmpty().firstOrNull { it.id == accountId } ?: return
     val card = view.cards.firstOrNull { it.id == accountId } ?: return
@@ -406,6 +408,7 @@ private fun ClaudeAccountRemovalSection(
         narrow,
         last = true,
     ) {
+        keeps?.let { SetupLine(it, Modifier.padding(bottom = 12.dp)) }
         AccountRemoveControls(card, account, c, narrow)
         c.lines[accountId]?.let { NoteLine(it, ClaudeAccountsTags.cardLine(accountId)) }
     }

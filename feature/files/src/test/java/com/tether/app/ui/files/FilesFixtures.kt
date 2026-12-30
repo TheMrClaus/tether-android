@@ -234,15 +234,26 @@ class FakePlatform : BrowserPlatform {
         return image
     }
 
-    override suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri): FilesResult<Long> {
+    override suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit): FilesResult<Long> {
         calls += "saveTo ${entry.path}"
         saveFailure?.let { throw it }
+        savePercent?.let {
+            onProgress(it)
+            kotlinx.coroutines.awaitCancellation()
+        }
         return FilesResult.Ok(entry.size)
     }
 
     var share: FilesResult<ShareReady> = FilesResult.Failed("The file could not be prepared for sharing.")
     var shareGate: CompletableDeferred<Unit>? = null
     var saveFailure: Throwable? = null
+
+    /** What the save dialog's document is called, when the provider says. */
+    var chosenName: String? = null
+
+    /** A save that stays running at this percent. */
+    var savePercent: Int? = null
+    override suspend fun savedName(target: Uri): String? = chosenName
 
     override suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady> {
         calls += "shareCopy ${entry.path}"

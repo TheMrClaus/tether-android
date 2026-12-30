@@ -1,0 +1,47 @@
+{
+  "request": "POST /api/claude-setup/rules/:id/choice",
+  "send": {
+    "rev": 3,
+    "accountId": "claude-work",
+    "choice": "shared",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "status": 200,
+  "body": {
+    "rule": {
+      "id": "7b0d3c4e-2f43-4a5e-9a3e-0c6b1f7a9d11",
+      "name": "text-as-written",
+      "file": "text-as-written.md",
+      "firstLine": "# Let me read your text as you wrote it",
+      "lines": 8,
+      "paths": null,
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "rev": 1,
+      "targets": [
+        {
+          "accountId": "claude-default",
+          "state": "written"
+        }
+      ],
+      "adopted": false
+    },
+    "saved": {
+      "id": "1f1e7a02-9d4b-4c8f-8a1a-52d9c6a3b7e4",
+      "name": "text-as-written-own",
+      "file": "text-as-written-own.md",
+      "firstLine": "# Let me read your text as you wrote it",
+      "lines": 8,
+      "paths": null,
+      "who": {
+        "accounts": []
+      },
+      "rev": 1,
+      "targets": [],
+      "adopted": false,
+      "origin": "claude-work"
+    }
+  }
+}

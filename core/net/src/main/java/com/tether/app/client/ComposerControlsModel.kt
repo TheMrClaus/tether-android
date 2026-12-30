@@ -105,9 +105,6 @@ data class FastModeControl(val state: String, val disabledReason: String?)
  */
 data class AutoContinueControl(val on: Boolean)
 
-/** v188: the per-session "suggested next message" switch (Claude, a server at 188+). [on] is the session's own choice (absent = on). */
-data class PromptSuggestionsControl(val on: Boolean)
-
 /**
  * v190 (tth-l9im, web chat-view.tsx:3152-3158): OpenCode's "Ask first" switch. [on] = the row's `approvalRules == "ask"` (off = "native", OpenCode's own
  * rules decide); [appliesNextMessage] = a turn runs, so a change applies when it ends (chat-view.tsx:5769). No optimistic state: the row's echo moves it.
@@ -138,8 +135,6 @@ data class ComposerControls(
     val fastMode: FastModeControl?,
     /** T6.6: the Auto-continue toggle, only on the live row of a Claude or Codex session. */
     val autoContinue: AutoContinueControl? = null,
-    /** v188: the Suggestions switch, only on the live row of a Claude session at a server speaking 188. */
-    val promptSuggestions: PromptSuggestionsControl? = null,
     /** v190: OpenCode's Ask first, only on the live row of an opencode-serve-v2 session whose row carries the server's resolved value. */
     val askFirst: AskFirstControl? = null,
     /** The flex-1 `.chat-mode-hint`; empty for a dangerous mode (Auto and the like show no caption). */
@@ -180,6 +175,7 @@ object ComposerControlsModel {
         "reasonix" -> ModeVocabulary.REASONIX
         "pi" -> ModeVocabulary.PI
         "antigravity" -> ModeVocabulary.ANTIGRAVITY
+        AcpModes.PROVIDER -> AcpModes.OPTIONS
         else -> ModeVocabulary.PERMISSION
     }
 
@@ -263,15 +259,17 @@ object ComposerControlsModel {
         codex: ProviderControlsState<CodexSnapshot>?,
         pinnedModels: List<String>,
         opencode: ProviderControlsState<OpencodeSnapshot>? = null,
-        /** v188: the connected server's protocol (the Suggestions switch is drawn from 188). */
-        serverProtocol: Int? = null,
         /** v190: a turn is running (an Ask first change then applies when it ends). */
         busy: Boolean = false,
+        /** The connected server's protocol (a custom ACP agent's Mode row needs [AcpModes.MIN_PROTOCOL]). */
+        serverProtocol: Int? = null,
     ): ComposerControls {
         val provider = session.provider
         val codexV2 = provider == "codex" && session.engineGeneration == CODEX_V2
         val readOnly = session.readOnly
-        val live = !readOnly && (provider in setOf("claude", "opencode", "reasonix", "pi", "dsh", "antigravity") || codexV2)
+        // W131: a custom ACP agent has one live control, its Mode row (no model picker), and only on a server that takes it.
+        val acpMode = provider == AcpModes.PROVIDER && AcpModes.supported(serverProtocol)
+        val live = !readOnly && (provider in setOf("claude", "opencode", "reasonix", "pi", "dsh", "antigravity") || codexV2 || acpMode)
         val restoredMode = if (session.approvalPolicy == "never") "never" else session.permissionMode ?: session.collaborationMode?.mode ?: "default"
         val restored = if ((readOnly || (provider == "codex" && !codexV2)) &&
             (!session.model.isNullOrEmpty() || !session.reasoningEffort.isNullOrEmpty() || restoredMode != "default")
@@ -282,11 +280,15 @@ object ComposerControlsModel {
         } else {
             null
         }
-        val modeProviders = provider in setOf("claude", "opencode", "reasonix", "pi", "antigravity")
+        val modeProviders = provider in setOf("claude", "opencode", "reasonix", "pi", "antigravity") || acpMode
         val offeredModes = modeOptions(session, controls, opencode?.snapshot)
         // Round 3 (N-L1): Auto for opencode is the approval policy, never a bare permissionMode.
         val autoByPolicy = provider == "opencode" && session.approvalPolicy == "never"
-        val stored = if (autoByPolicy) ModeVocabulary.AUTO else session.permissionMode ?: "default"
+        val stored = when {
+            autoByPolicy -> ModeVocabulary.AUTO
+            acpMode -> AcpModes.value(session)
+            else -> session.permissionMode ?: "default"
+        }
         // Round 2 (M1): a stored posture this app does not know is shown as exactly that, with a
         // warning — never as the safe default. Not selectable (the client would refuse it anyway).
         val unknownPolicy = session.approvalPolicy?.takeIf { provider == "opencode" && it != "never" }
@@ -346,7 +348,7 @@ object ComposerControlsModel {
             )
         } else if (live) {
             val grouped = groupModelOptions(controls?.models.orEmpty(), pinnedModels)
-            model = SelectControl(
+            if (!acpMode) model = SelectControl(
                 value = effectiveModel(session, controls),
                 options = grouped.first,
                 legacy = grouped.second,
@@ -411,12 +413,11 @@ object ComposerControlsModel {
             model = if (live) model else null,
             effort = if (live) effort else null,
             mode = if (live) mode else null,
-            modeAriaLabel = if (provider == "opencode" || provider == "reasonix" || codexV2) tr("Mode") else tr("Permission mode"),
+            modeAriaLabel = if (provider == "opencode" || provider == "reasonix" || codexV2 || acpMode) tr("Mode") else tr("Permission mode"),
             auto = if (live) auto else null,
             fastMode = fastMode,
             // chat-view.tsx:4331: inside the live row (never read-only), Claude, Codex and Antigravity (lib/auto-continue-providers.ts).
             autoContinue = if (live && provider in AUTO_CONTINUE_PROVIDERS) AutoContinueControl(session.autoContinueOnLimit) else null,
-            promptSuggestions = if (live && provider == "claude" && promptSuggestionsSupported(serverProtocol)) PromptSuggestionsControl(session.promptSuggestionsOn) else null,
             askFirst = if (live && provider == "opencode" && session.engineGeneration == OPENCODE_V2 && session.approvalRulesValue != null) {
                 AskFirstControl(on = session.approvalRulesValue == "ask", appliesNextMessage = busy)
             } else {

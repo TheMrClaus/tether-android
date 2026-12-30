@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -109,6 +111,19 @@ internal object VideoSizing {
  */
 @Composable
 internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
+    val saver = LocalToolMediaSaver.current
+    if (saver == null) {
+        InlineVideoBox(item, onOpen, onSave = null)
+        return
+    }
+    Column {
+        InlineVideoBox(item, onOpen, onSave = { saver.save(item) })
+        saver.Status(item, Modifier.widthIn(max = VideoSizing.DEFAULT_WIDTH.dp))
+    }
+}
+
+@Composable
+private fun InlineVideoBox(item: ToolMediaItem, onOpen: () -> Unit, onSave: (() -> Unit)?) {
     val t = LocalTetherTokens.current
     val registry = LocalToolClips.current
     val clip = remember(registry, item.src) { registry?.clip(item.src) }
@@ -178,6 +193,28 @@ internal fun InlineVideo(item: ToolMediaItem, onOpen: () -> Unit) {
                     ClipState.Loading -> Box(Modifier.semantics { contentDescription = tr("Loading video") }) { Spinner(22.dp, t.faint) }
                     is ClipState.Ready -> if (player?.buffering == true) Spinner(22.dp, t.faint)
                     is ClipState.Error -> VideoUnavailable(state.kind, Modifier, plain = true)
+                }
+            }
+            if (onSave != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .size(44.dp)
+                        .clickable(role = Role.Button, onClick = onSave)
+                        .semantics { contentDescription = tr("Download") }
+                        .testTag("tool-media-download"),
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    Box(
+                        Modifier
+                            .padding(t.css.spaceXs)
+                            .size(28.dp)
+                            .background(opaqueScrim, RoundedCornerShape(t.radiusSm))
+                            .border(1.dp, t.line, RoundedCornerShape(t.radiusSm)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(TetherIcons.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    }
                 }
             }
             // The expand key is always drawn (touch has no hover); 44dp to hit, 28dp to see.

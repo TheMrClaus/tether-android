@@ -70,6 +70,10 @@ interface VideoPlayer {
         onDetached()
     }
 
+    /** Its own sound switched off (the device volume is not touched). */
+    val muted: Boolean get() = false
+    fun mute(on: Boolean) {}
+
     /** The app stopped: stop playing but keep the place. */
     fun pause()
 
@@ -115,6 +119,16 @@ class MediaVideoPlayer(
         private set
     override var still: Bitmap? by mutableStateOf(null)
         private set
+
+    override var muted: Boolean by mutableStateOf(false)
+        private set
+
+    override fun mute(on: Boolean) {
+        if (released) return
+        muted = on
+        val mp = player ?: return
+        if (prepared) onPlayer { mp.setVolume(if (on) 0f else 1f, if (on) 0f else 1f) }
+    }
 
     private val ownThread: ExecutorService? =
         if (playerThread == null) Executors.newSingleThreadExecutor { Thread(it, "tether-video-player").apply { isDaemon = true } } else null
@@ -393,6 +407,8 @@ class MediaVideoPlayer(
             main.launch {
                 if (released) return@launch
                 phase = VideoPhase.Ready(width, height)
+                // Muted before it was prepared.
+                if (muted) mute(true)
                 if (playWhenReady) {
                     control.start()
                     return@launch

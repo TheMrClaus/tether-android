@@ -2203,7 +2203,7 @@
    "behavior": "ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs",
    "android": "DONE",
    "task": "T10.1",
-   "evidence": "ClientMessage.kt:769 sender SetPromptSuggestions; used core/net/client/SessionControlsGuard.kt:242"
+   "evidence": "ClientMessage.kt SetPromptSuggestions (decode/encode only); not sent: the web retired the per-chat switch, Settings promptSuggestions decides"
   },
   {
    "kind": "client-msg",
@@ -3552,7 +3552,7 @@
   {
    "kind": "field",
    "artifact": "v188 promptSuggestions / promptSuggestion",
-   "behavior": "suggested next message: setting, per-session switch, chip",
+   "behavior": "suggested next message: setting, chip",
    "android": "DONE",
    "task": "—",
    "evidence": "feature/chat/ui/chat/Composer.kt:310 (consumer; value at core/net/client/PromptSuggestionChip.kt:12)"

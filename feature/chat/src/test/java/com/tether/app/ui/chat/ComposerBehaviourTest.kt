@@ -97,12 +97,12 @@ class ComposerBehaviourTest {
         input().fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     @Test
-    fun hardwareEnterSendsTheTrimmedTextAndClearsTheDraft() {
+    fun hardwareEnterSendsTheTextWithoutItsTrailingSpaceAndClearsTheDraft() {
         show(ComposerFixtures.idle)
         input().performTextInput("  hello there  ")
         input().performKeyInput { pressKey(Key.Enter) }
         rule.waitForIdle()
-        assertEquals(listOf("hello there"), sends)
+        assertEquals(listOf("  hello there"), sends)
         assertEquals("", inputText())
         assertEquals("the stored draft is removed", "", drafts.last())
     }
@@ -223,14 +223,14 @@ class ComposerBehaviourTest {
     private fun queueRows() = rule.onAllNodesWithContentDescription("Edit queued message")
 
     @Test
-    fun enterCommitsATrimmedEditOnce() {
+    fun enterCommitsAnEditWithoutItsTrailingSpaceOnce() {
         show(ComposerFixtures.queued)
         rule.openRowSheet(0) // D-GH-8 (tth-5u90): the edit field lives in the row's sheet
         queueRows().onFirst().requestFocus()
         queueRows().onFirst().performTextReplacement("  Then fix only the snapshot test.  ")
         queueRows().onFirst().performKeyInput { pressKey(Key.Enter) }
         rule.waitForIdle()
-        assertEquals(listOf("parity-queue-1" to "Then fix only the snapshot test."), edits)
+        assertEquals(listOf("parity-queue-1" to "  Then fix only the snapshot test."), edits)
         assertEquals(emptyList<String>(), removes)
         assertEquals("the main composer never sent it", emptyList<String>(), sends)
     }

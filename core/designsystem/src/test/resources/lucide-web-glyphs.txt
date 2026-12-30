@@ -4,6 +4,7 @@
 # this list. To refresh: re-run that extraction against the web checkout, replace the names below, and
 # update TetherIcons.kt until the test passes.
 # Download was added later from components/settings-dialog.tsx (the Install Chromium key) in the web checkout; the list is not re-extracted.
+# Share2 was added from components/shared-setup-views.tsx (lane/w130-web); the list is not re-extracted.
 Activity
 AlertCircle
 AlertTriangle
@@ -118,6 +119,7 @@ RotateCw
 Search
 Send
 SendToBack
+Share2
 Server
 ServerCog
 Settings

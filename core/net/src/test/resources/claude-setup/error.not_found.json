@@ -1,0 +1,7 @@
+{
+  "status": 404,
+  "body": {
+    "code": "not_found",
+    "error": "That is not there any more."
+  }
+}

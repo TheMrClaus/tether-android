@@ -29,6 +29,7 @@ class ComposerRestorationTest {
 
     @Test fun aRotationKeepsTheTypedDraft() {
         val restoration = StateRestorationTester(rule)
+        var kept = ""
         restoration.setContent {
             ComposerHost(TetherSkin.StudioDark) {
                 Composer(
@@ -42,6 +43,8 @@ class ComposerRestorationTest {
                     onQueueRemove = {},
                     onRequestControls = {},
                     liveness = ComposerLiveness.Live,
+                    initialDraft = kept,
+                    onDraftChange = { kept = it },
                 )
             }
         }
@@ -51,6 +54,43 @@ class ComposerRestorationTest {
         rule.waitForIdle()
         val text = rule.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
         assertEquals("half a thought", text)
+    }
+
+    /** W129 review 2, input 2: the saved state holds an older text than the stored draft, which a refused command grew. */
+    @Test fun aRestoreNeverPutsSavedTextOverANewerStoredDraft() {
+        val restoration = StateRestorationTester(rule)
+        var kept = ""
+        restoration.setContent {
+            ComposerHost(TetherSkin.StudioDark) {
+                Composer(
+                    session = ComposerFixtures.session,
+                    projection = null,
+                    controls = null,
+                    serverNow = { 0L },
+                    onSend = { _, _ -> false },
+                    onInterrupt = { com.tether.app.client.InterruptResult.Sent },
+                    onQueueEdit = { _, _ -> },
+                    onQueueRemove = {},
+                    onRequestControls = {},
+                    liveness = ComposerLiveness.Live,
+                    initialDraft = kept,
+                    onDraftChange = { kept = it },
+                )
+            }
+        }
+        rule.onNode(hasSetTextAction()).performTextInput("abc")
+        rule.waitForIdle()
+        kept = "abc\n/panel"
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        fun shown() = rule.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+        assertEquals("abc\n/panel", shown())
+        assertEquals("abc\n/panel", kept)
+        rule.onNode(hasSetTextAction()).performTextInput("!")
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        assertEquals(kept, shown())
+        assertEquals(true, kept.contains("/panel") && kept.contains("!"))
     }
 
     @Test fun theDelegateMentionAndSheetViewRoundTripThroughTheirSavers() {

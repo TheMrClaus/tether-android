@@ -30,12 +30,13 @@ class FileBrowserViewModel(
     private val files: WorkspaceFiles,
     private val platform: BrowserPlatform,
     identity: Flow<String?>,
+    private val saves: FileSaves = FileSaves.app,
 ) : ViewModel() {
     var state by mutableStateOf(newState())
         private set
 
     /** D3-27: the chat's file viewer sheet; replaced with the browser when the identity changes. */
-    var viewer by mutableStateOf(FileViewerState(files, platform, viewModelScope))
+    var viewer by mutableStateOf(FileViewerState(files, platform, viewModelScope, saves))
         private set
 
     private var boundIdentity: String? = null
@@ -46,7 +47,7 @@ class FileBrowserViewModel(
         }
     }
 
-    private fun newState() = FileBrowserState(files, platform, viewModelScope)
+    private fun newState() = FileBrowserState(files, platform, viewModelScope, injectedSaves = saves)
 
     private fun onIdentity(identity: String?) {
         val bound = boundIdentity
@@ -54,13 +55,15 @@ class FileBrowserViewModel(
         if (bound == null || bound == identity) return
         // The session the browser's content belonged to is over.
         state.dispose()
+        saves.cancelAll(FileSaves.SIGNED_OUT)
         platform.sweep(SweepMode.All)
         state = newState()
         viewer.close()
-        viewer = FileViewerState(files, platform, viewModelScope)
+        viewer = FileViewerState(files, platform, viewModelScope, saves)
     }
 
     override fun onCleared() {
+        viewer.close()
         state.dispose()
         platform.sweep(SweepMode.Expired)
     }
@@ -80,6 +83,17 @@ class FileBrowserViewModel(
          * into "still signed in" is still a new session. Null stays null.
          */
         fun withGeneration(identity: String?, generation: Long): String? = identity?.let { "$it#$generation" }
+
+        /** Whether a request can be signed: null while the stored sign-in is still being loaded (a cold start). */
+        fun signInOf(client: TetherClient): Flow<Boolean?> =
+            combine(client.storedSettingsLoaded, client.sessionLoaded, client.configured, client.connection, ::signIn)
+
+        fun signIn(stored: Boolean, loaded: Boolean, configured: Boolean, connection: ConnectionState): Boolean? = when {
+            !stored -> null
+            !configured || connection is ConnectionState.AuthRequired -> false
+            !loaded -> null
+            else -> true
+        }
 
         /** Signed in = configured and not refused (the shell shows the login screen on AuthRequired). */
         fun identity(configured: Boolean, connection: ConnectionState, serverUrl: String?): String? =

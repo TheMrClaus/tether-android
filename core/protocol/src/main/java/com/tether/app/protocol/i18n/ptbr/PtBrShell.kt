@@ -97,6 +97,7 @@ private fun PtTable.ptBrShell1() {
     text("Capabilities", "Recursos")
     text("Changes requested", "Alterações solicitadas")
     text("Checked out in another worktree: {checkedOutAt}", "Em checkout em outro worktree: {checkedOutAt}")
+    text("Checking the command…", "Verificando o comando…")
     text("Checking the project's setup…", "Verificando o setup do projeto…")
     text("Choose a wider range, or start a session to see its activity here.", "Escolha um período maior ou inicie uma sessão para ver a atividade dela aqui.")
     text("Choose a working folder", "Escolha uma pasta de trabalho")
@@ -408,10 +409,10 @@ private fun PtTable.ptBrShell1() {
     text("Refresh is rate-limited and no reading is cached yet — try again later.", "A atualização atingiu o limite de consultas e ainda não há leitura em cache — tente de novo mais tarde.")
     text("Refresh pull request status", "Atualizar status do pull request")
     text("Refresh repository status", "Atualizar o status do repositório")
-    text("Refresh stats", "Atualizar estatísticas")
 }
 
 private fun PtTable.ptBrShell2() {
+    text("Refresh stats", "Atualizar estatísticas")
     text("Refresh the models of {entryTitle}", "Atualizar os modelos de {entryTitle}")
     text("Refresh usage", "Atualizar uso")
     text("Refreshing the models of {entryTitle}", "Atualizando os modelos de {entryTitle}")
@@ -453,7 +454,6 @@ private fun PtTable.ptBrShell2() {
     text("Select", "Escolher")
     text("Server error: {text}", "Erro do servidor: {text}")
     text("Service port script — executed each time a service of this session is started, to pick its port (only while its contents still match what you approve)", "Script de porta de serviço — executado sempre que um serviço desta sessão é iniciado, para escolher a porta dele (só enquanto o conteúdo ainda for o que você aprovou)")
-    text("Services", "Serviços")
     text("Session details", "Detalhes da sessão")
     text("Session details (context not reported)", "Detalhes da sessão (contexto não informado)")
     text("Session elapsed time {label}", "Tempo decorrido da sessão: {label}")

@@ -115,8 +115,7 @@ data class AgentSession(
     /** v101 (T6.6): Claude / Codex "auto-continue when the limit resets" (set-auto-continue-on-limit). */
     val autoContinueOnLimit: Boolean = false,
     /**
-     * v188 (W118 SUGGEST-1, Claude): this session's own "suggested next message" choice; only `false` is sent (off for this session,
-     * absent = follows the server setting). Raw so a hostile type never drops the row; read it with [promptSuggestionsOn].
+     * v188 (Claude): the retired per-chat suggestion choice an older server may still send. Kept on the wire row, never read.
      */
     val promptSuggestions: JsonElement? = null,
     /**
@@ -242,10 +241,6 @@ data class AgentSession(
     /** [handoverBlockedReason] when it is a non-empty JSON string (an unknown future code is kept), else null. */
     val handoverBlockedCode: String?
         get() = (handoverBlockedReason as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
-
-    /** v188: false only when the row carries `promptSuggestions: false` (the session switch is off); anything else follows the setting. */
-    val promptSuggestionsOn: Boolean
-        get() = !((promptSuggestions as? JsonPrimitive)?.let { !it.isString && it.content == "false" } ?: false)
 
     /** v190: [approvalRules] when it is exactly "native" or "ask" (the web's `session.approvalRules === "native" || === "ask"`), else null. */
     val approvalRulesValue: String?

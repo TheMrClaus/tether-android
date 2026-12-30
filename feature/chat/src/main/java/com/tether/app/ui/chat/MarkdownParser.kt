@@ -49,10 +49,22 @@ sealed interface MdInline {
      * runs on ([target]: the absolute, decoded path and the line the suffix named). It is drawn as a link only where
      * the host can open a file; anywhere else it is its label and then [href], the target as written, inert.
      */
-    data class FileLink(val target: FileTarget, val href: String, val children: List<MdInline>) : MdInline
+    data class FileLink(
+        val target: FileTarget,
+        val href: String,
+        val children: List<MdInline>,
+        /** tth-3cso: a relative picture link: a link only once the server says the file is there. */
+        val checkExists: Boolean = false,
+    ) : MdInline
 
     /** A link or picture that goes nowhere: `<span>` of its label and its [Target], never a link and never parsed for paths. */
-    data class Span(val children: List<MdInline>) : MdInline
+    data class Span(val children: List<MdInline>, val picture: PictureRef? = null) : MdInline
+
+    /**
+     * tth-3cso: an inert link or picture whose [target] may be a picture under the chat's folder ([withRelativePictures]
+     * decides, once the folder is known). [label] is the trimmed alt text or link label.
+     */
+    data class PictureRef(val target: String, val label: String, val image: Boolean)
 
     /**
      * Where an inert link or picture pointed (tth-8vog), drawn quiet and inert after its label, in parentheses when
@@ -73,7 +85,13 @@ sealed interface MdInline {
      * file name when it is empty; [target] is the target as written, shown if the picture cannot be loaded. An unsafe
      * target is a [Span] of its alt text and [Target] instead.
      */
-    data class Image(val src: String, val alt: String, val target: String = src) : MdInline
+    data class Image(
+        val src: String,
+        val alt: String,
+        val target: String = src,
+        /** tth-3cso: what a relative picture reads as when it cannot be loaded (null: the "image unavailable" line). */
+        val fallback: List<MdInline>? = null,
+    ) : MdInline
 }
 
 /** A table column's alignment from the delimiter row (`null` = default, rendered left). */
@@ -265,12 +283,14 @@ internal fun isSameAsTarget(label: String, target: String): Boolean =
     jsTrim(if (label.length >= 2 && label.startsWith('`') && label.endsWith('`')) label.substring(1, label.length - 1) else label) == target
 
 /** `label (target)`; the label alone when it already is the target, the target alone without a label. */
-private fun withTarget(label: String, target: String): MdInline = MdInline.Span(
+private fun withTarget(label: String, target: String, image: Boolean = false): MdInline = MdInline.Span(
     when {
         isSameAsTarget(label, target) -> parseInline(label)
         jsTrim(label).isEmpty() -> listOf(MdInline.Target(target, paren = false))
         else -> parseInline(label) + MdInline.Target(target, paren = true)
     },
+    // Whether it is one does not depend on the folder; the path under it does.
+    relativePicturePath(target, "/")?.let { MdInline.PictureRef(target, jsTrim(label), image) },
 )
 
 private class InlineMatch(val index: Int, val length: Int, val node: MdInline)
@@ -300,7 +320,7 @@ private fun firstInlineMatch(text: String): InlineMatch? {
     if (offerLink(findLink(INLINE_IMAGE, text)) { m ->
             val src = resolveImageSrc(m.target)
             if (src != null) MdInline.Image(src, jsTrim(m.label).ifEmpty { imageBasename(m.target) }, m.target)
-            else withTarget(m.label, m.target)
+            else withTarget(m.label, m.target, image = true)
         }
     ) return best
     if (offerLink(findLink(INLINE_LINK, text)) { m ->

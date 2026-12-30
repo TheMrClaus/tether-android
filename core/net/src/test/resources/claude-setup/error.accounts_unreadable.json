@@ -1,0 +1,7 @@
+{
+  "status": 503,
+  "body": {
+    "code": "accounts_unreadable",
+    "error": "The account list cannot be read. Nothing was changed."
+  }
+}

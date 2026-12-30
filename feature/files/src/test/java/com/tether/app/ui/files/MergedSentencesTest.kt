@@ -10,6 +10,6 @@ class MergedSentencesTest {
         assertEquals("Uploading “" to "”…", aroundName(tr("Uploading “{name}”…")))
         assertEquals("Rename " to "", aroundName(tr("Rename {name}")))
         assertEquals("Delete " to "?", aroundName(tr("Delete {name}?")))
-        assertEquals("Saved “" to "”.", aroundName(tr("Saved “{name}”.")))
+        assertEquals("Saved to “" to "”.", aroundName(tr("Saved to “{name}”.")))
     }
 }

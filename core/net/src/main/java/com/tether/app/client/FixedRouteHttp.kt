@@ -16,8 +16,10 @@ import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSink
 
 /**
  * T10.4 (the shape ta-0d9 proposed for HttpClaudeAccounts / HttpOverviewMetrics): ONE call on a FIXED
@@ -91,6 +93,10 @@ class FixedRouteHttp(
         path: String,
         body: JsonObject? = null,
         query: Pair<String, String>? = null,
+        /** The body goes on the wire once: OkHttp never replays it after a lost connection, a 408 or a 503. */
+        once: Boolean = false,
+        /** tth-7k0g: a second parameter, only with [query] (`/api/claude-setup/file?account=&file=`). */
+        second: Pair<String, String>? = null,
     ): Outcome {
         val paired = when (authority) {
             FilesAuthority.SignedOut -> return Outcome.SignedOut
@@ -105,16 +111,17 @@ class FixedRouteHttp(
         // r2 (security F4): the helper itself refuses a path that is not plain segments (no dot
         // segment, escape, query, fragment or empty segment), whatever its caller passes.
         if (!PATH.matches(path)) return Outcome.NotBuilt(origin)
-        if (query != null && !QUERY_NAME.matches(query.first)) return Outcome.NotBuilt(origin)
+        val asked = listOfNotNull(query, second)
+        if (asked.any { !QUERY_NAME.matches(it.first) }) return Outcome.NotBuilt(origin)
         // r2 (security F4): building and signing cannot throw past the caller (nothing is sent then).
         val request = try {
             val target = paired.origin.newBuilder().encodedPath(path).query(null).fragment(null)
-                .apply { if (query != null) addQueryParameter(query.first, query.second) }
+                .apply { asked.forEach { addQueryParameter(it.first, it.second) } }
                 .build()
             val builder = paired.sign(
                 Request.Builder().url(target).header("Accept", "application/json").header("Cache-Control", "no-store"),
             )
-            val requestBody = body?.toString()?.toRequestBody(JSON_TYPE)
+            val requestBody = body?.toString()?.toRequestBody(JSON_TYPE)?.let { if (once) OneShotBody(it) else it }
             when (method) {
                 Method.GET -> builder.get()
                 Method.POST -> builder.post(requestBody ?: EMPTY_OBJECT.toRequestBody(JSON_TYPE))
@@ -133,7 +140,7 @@ class FixedRouteHttp(
             !sameOrigin(request.url, paired.origin) ||
             serverOrigin(request.url.toString()) != wanted ||
             request.url.encodedPath != path ||
-            !queryIs(request.url, query)
+            !queryIs(request.url, asked)
         ) {
             return Outcome.NotBuilt(origin)
         }
@@ -150,6 +157,13 @@ class FixedRouteHttp(
         } catch (_: OutOfMemoryError) {
             Outcome.Unreachable(origin)
         }
+    }
+
+    private class OneShotBody(private val body: RequestBody) : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun isOneShot(): Boolean = true
+        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
     }
 
     private fun read(response: Response, origin: String): Outcome {
@@ -208,10 +222,13 @@ class FixedRouteHttp(
 
         private fun sameOrigin(a: HttpUrl, b: HttpUrl) = a.scheme == b.scheme && a.host == b.host && a.port == b.port
 
-        /** No query when none was asked; else exactly the one parameter asked, with its exact value. */
-        private fun queryIs(url: HttpUrl, query: Pair<String, String>?): Boolean = when (query) {
-            null -> url.query == null
-            else -> url.querySize == 1 && url.queryParameterName(0) == query.first && url.queryParameterValue(0) == query.second
-        }
+        /** No query when none was asked; else exactly the parameters asked, in order, with their exact values. */
+        private fun queryIs(url: HttpUrl, asked: List<Pair<String, String>>): Boolean =
+            if (asked.isEmpty()) {
+                url.query == null
+            } else {
+                url.querySize == asked.size &&
+                    asked.indices.all { url.queryParameterName(it) == asked[it].first && url.queryParameterValue(it) == asked[it].second }
+            }
     }
 }

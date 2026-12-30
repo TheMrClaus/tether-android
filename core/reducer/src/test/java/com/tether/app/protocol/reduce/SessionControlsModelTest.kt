@@ -90,7 +90,7 @@ class SessionControlsModelTest {
             CliCommand(name = "exit", description = "Exit", argumentHint = null, aliases = null),
         )
         val controls = listOf(
-            SessionCommandOption(name = "compact", description = "Compact the conversation", argumentHint = null, aliases = null, supported = false),
+            SessionCommandOption(name = "compact", description = "Compact the conversation", argumentHint = null, aliases = null, supported = true),
         )
         val commands = composerCommandList(advertised, controls)
         // T7.3 (chat-view.tsx:244-274, v128): advertised wins on membership; the description is
@@ -109,7 +109,7 @@ class SessionControlsModelTest {
     fun commandListFallsBackToControlsWhenNothingAdvertised() {
         val controls = listOf(
             SessionCommandOption(name = "model", description = "d", argumentHint = null, aliases = null, supported = true),
-            SessionCommandOption(name = "agents", description = "a", argumentHint = null, aliases = null, supported = false),
+            SessionCommandOption(name = "agents", description = "a", argumentHint = null, aliases = null, supported = true),
         )
         val commands = composerCommandList(null, controls)
         // Both dispatchable (neither is blocked), so by name.
@@ -157,7 +157,7 @@ class SessionControlsModelTest {
         // so an alias does not suppress the real /model row.
         val controls = listOf(
             SessionCommandOption(name = "quit", description = "q", argumentHint = null, aliases = listOf("exit"), supported = true),
-            SessionCommandOption(name = "m", description = "alias row", argumentHint = null, aliases = listOf("model"), supported = false),
+            SessionCommandOption(name = "m", description = "alias row", argumentHint = null, aliases = listOf("model"), supported = true),
         )
         val commands = composerCommandList(null, controls)
         assertTrue(!commands.first { it.name == "quit" }.supported)

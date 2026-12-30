@@ -378,13 +378,13 @@ class CreateFrameTest {
     @Test
     fun theDraftStartsOnTheWebsDefaults() {
         assertEquals("bypassPermissions", DraftForm.defaultModeFor(JsStr("claude")))
-        assertEquals("default", DraftForm.defaultModeFor(JsStr("codex")))
+        assertEquals("full-access", DraftForm.defaultModeFor(JsStr("codex")))
         assertEquals("", DraftForm.defaultModeFor(JsStr("pi")))
         val claude = CreateFrame.build(form("mode" to DraftForm.defaultModeFor(JsStr("claude"))), entry("claude"), DraftForm.INITIAL_USER_MODIFIED, "r")
         assertEquals("bypassPermissions", claude.permissionMode)
         val codex = CreateFrame.build(form("mode" to DraftForm.defaultModeFor(JsStr("codex"))), entry("codex"), DraftForm.INITIAL_USER_MODIFIED, "r")
-        assertEquals("workspace-write", codex.sandboxPolicy)
-        assertEquals(null, codex.approvalPolicy)
+        assertEquals("off", codex.sandboxPolicy)
+        assertEquals("never", codex.approvalPolicy?.value)
         val pi = CreateFrame.build(form("mode" to DraftForm.defaultModeFor(JsStr("pi"))), entry("pi"), DraftForm.INITIAL_USER_MODIFIED, "r")
         assertEquals("bypassPermissions", pi.permissionMode)
         assertEquals(null, pi.sandboxPolicy)

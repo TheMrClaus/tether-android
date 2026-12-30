@@ -1,0 +1,7 @@
+{
+  "request": "GET /api/claude-setup/file?account=claude-work&file=huge.md",
+  "status": 200,
+  "body": {
+    "reason": "too_large"
+  }
+}

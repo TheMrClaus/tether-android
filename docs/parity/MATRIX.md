@@ -326,7 +326,7 @@
 | `side-chat-keep` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | L4 | core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1024; L4a |
 | `side-chat-close` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | L4 | core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1029; L4a |
 | `session-fork-again` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | L4 | core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:1008; L4a |
-| `set-prompt-suggestions` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt:769 sender SetPromptSuggestions; used core/net/client/SessionControlsGuard.kt:242 |
+| `set-prompt-suggestions` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | T10.1 | ClientMessage.kt SetPromptSuggestions (decode/encode only); not sent: the web retired the per-chat switch, Settings promptSuggestions decides |
 | `set-approval-rules` | ClientMessage (lib/protocol.ts); validated by protocol-validate.mjs | DONE | L6 | core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:803; L6 |
 
 ## server-msg
@@ -509,7 +509,7 @@
 | `v185 sessionHost / sessionHostKeepBusy removed` | settings decode without the removed fields | DONE | — | none needed: no sessionHost/sessionHostKeepBusy in main sources (0 hits), so the removal is inert; unknown keys are ignored by the decoder |
 | `v186 claudeTokenRotation` | server setting: Claude CLI token refresh by Tether (Settings toggle) | DONE | L6 | core/net/src/main/java/com/tether/app/client/ServerSettingsView.kt:83; feature/settings/src/main/java/com/tether/app/ui/settings/ServerSettingsModel.kt:159 |
 | `v187 queued_message_added.held / heldReason` | a row born held | DONE | — | feature/chat/ui/chat/ComposerParts.kt:543 (consumer; value at core/reducer/protocol/helpers/QueueWait.kt:400) |
-| `v188 promptSuggestions / promptSuggestion` | suggested next message: setting, per-session switch, chip | DONE | — | feature/chat/ui/chat/Composer.kt:310 (consumer; value at core/net/client/PromptSuggestionChip.kt:12) |
+| `v188 promptSuggestions / promptSuggestion` | suggested next message: setting, chip | DONE | — | feature/chat/ui/chat/Composer.kt:310 (consumer; value at core/net/client/PromptSuggestionChip.kt:12) |
 | `v189 DeepSeekKeySource narrowed (no reasonix)` | unknown key source renders as raw text | DONE | — | feature/shell/ui/usage/UsageAccountsDialog.kt:870 (consumer; value at feature/shell/ui/usage/UsageAccountsModel.kt:179) |
 | `v190 AgentSession.approvalRules + create.approvalRules (OpenCode Ask first)` | OpenCode approval posture native | ask | DONE | L6 | core/net/src/main/java/com/tether/app/client/ComposerControlsModel.kt:382 askFirst; core/protocol/src/main/java/com/tether/app/protocol/ClientMessage.kt:803; L6 |
 | `v191 SessionMetrics.limitsReading` | account reading behind the limit windows (Inspector, Usage) | DONE | L6 | core/protocol/src/main/java/com/tether/app/protocol/model/Session.kt:300-346 (decoded; the web has no component that reads it) |

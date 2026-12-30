@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "unknown_account",
+    "error": "That account is not there."
+  }
+}

@@ -17,6 +17,7 @@ import com.tether.app.client.ProviderCliJson
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
 import com.tether.app.client.ProviderCliSource
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.client.SecurityResult
 import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.theme.TetherSkin
@@ -88,6 +89,11 @@ enum class ProvidersShot(
     Running("providers-install-running", "antigravity", "running"),
     Failed("providers-install-failed", "antigravity", "failed"),
     LoadError("providers-load-error", answer = null),
+    HarnessNpm("providers-remove-harness-npm", "codex", "remove-npm", { onNodeWithTag(ProviderCliTags.removeHarness("codex")).performClick() }),
+    HarnessManual("providers-remove-harness-manual", "codex", "remove-manual", { onNodeWithTag(ProviderCliTags.removeHarness("codex")).performClick() });
+
+    /** Drawn once per language by [ProvidersRemoveHarnessScreenshotTest], not on every size and skin. */
+    val harness: Boolean get() = name.startsWith("Harness")
 }
 
 private fun ComposeContentTestRule.snapProviders(store: PrefsStore, shot: ProvidersShot, skin: TetherSkin, size: String, style: VisualStyle, id: String = shot.id) {
@@ -140,7 +146,7 @@ class ProvidersPhoneScreenshotTest(private val shot: ProvidersShot, private val 
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = ProvidersShot.entries.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+        fun params(): List<Array<Any>> = ProvidersShot.entries.filterNot { it.harness }.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }
 
@@ -152,7 +158,7 @@ class ProvidersTabletScreenshotTest(private val shot: ProvidersShot, private val
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
-        fun params(): List<Array<Any>> = ProvidersShot.entries.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
+        fun params(): List<Array<Any>> = ProvidersShot.entries.filterNot { it.harness }.flatMap { s -> TetherSkin.entries.map { arrayOf<Any>(s, it) } }
     }
 }
 
@@ -182,5 +188,21 @@ class ProvidersOtherScreenshotTest(private val shot: ProvidersShot) : SettingsSh
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> = listOf(ProvidersShot.List, ProvidersShot.Codex).map { arrayOf<Any>(it) }
+    }
+}
+
+/** The Remove panel on a phone, in both languages. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = "w390dp-h1420dp-xhdpi")
+class ProvidersRemoveHarnessScreenshotTest(private val shot: ProvidersShot, private val language: String) : SettingsShotBase() {
+    @Test fun panel() = I18n.use(language) {
+        rule.snapProviders(store, shot, TetherSkin.StudioDark, "phone", VisualStyle.LiquidGlass, "${shot.id}-$language")
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = ProvidersShot.entries.filter { it.harness }
+            .flatMap { s -> listOf(I18n.ENGLISH, I18n.PT_BR).map { arrayOf<Any>(s, it) } }
     }
 }

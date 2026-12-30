@@ -83,7 +83,9 @@ object DraftModes {
     }
 
     /** draft-composer.tsx `modeOptions`: null for every provider without a Mode row. */
-    fun options(provider: String): List<ModeChoice>? = when (provider) {
+    fun options(provider: String, acpModes: Boolean = false): List<ModeChoice>? = when (provider) {
+        // W131: a custom ACP agent's Manual / Auto, on a server that takes it.
+        AcpModes.PROVIDER -> if (acpModes) AcpModes.OPTIONS else null
         "claude" -> CLAUDE
         "codex" -> CODEX
         "opencode" -> OPENCODE
@@ -148,7 +150,7 @@ object DraftSessionOptionsModel {
         }
         val noneHint = if (state == DraftForm.EffortState.None) DraftForm.EFFORT_NONE_HINT else null
 
-        val rows = DraftModes.options(provider)
+        val rows = DraftModes.options(provider, entry.acpModes)
         val shown = DraftModes.display(provider, mode)
         val modeControl = rows?.let { choices ->
             SelectControl(value = shown, options = choices.map { ControlOption(it.value, it.label, it.hint, danger = it.danger) })

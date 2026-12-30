@@ -231,7 +231,7 @@ internal fun ProposalOptionRowsFrame(inputs: ProposalRowsInputs, actions: Propos
 }
 
 /**
- * The card's form kept current whether or not its panel is open: refreshes the catalog, seeds once (a row the agent left out
+ * The card's form kept current whether or not its panel is open: refreshes the catalog, seeds it (a row the agent left out
  * starts on the proposing session's value), and reports the create-shaped settings on every change, so the Start frame always
  * carries the final value of every row the card shows. Draws nothing.
  */
@@ -249,17 +249,28 @@ internal fun ProposalFormSync(vm: TetherViewModel, model: DraftComposerModel, re
     val seed = seeds[request.proposalId]
 
     LaunchedEffect(connected) { if (connected) client.requestProviderCatalog() }
-    LaunchedEffect(catalog, live, providers) { model.refresh() }
-    // Seed once: the entries are in (the live catalog, else the base rows). A picked harness or account that is not here seeds nothing.
-    LaunchedEffect(request.proposalId, draft.entries.isNotEmpty(), source?.id) {
-        if (seeds[request.proposalId] != null || draft.entries.isEmpty() || source == null) return@LaunchedEffect
-        val fresh = ProposalSeed.of(request.suggestions, draft.entries, source, vm.draftComposer.preferences().also(model::usePreferences))
-        if (fresh != null) {
-            model.seedProposal(fresh)
-            seeds[request.proposalId] = fresh
-        } else {
-            model.setCwd(request.suggestions.let { (it["cwd"] as? JsStr)?.value } ?: source.cwd)
+    // One effect, so the seed reads the rows this refresh just resolved. Seeded once from the live catalog, else from the base
+    // rows (or a row still loading its models) and again when they arrive, keeping what the operator changed. A picked harness or
+    // account that is not here seeds nothing.
+    LaunchedEffect(request.proposalId, catalog, live, providers, source?.id) {
+        model.refresh()
+        val fromLive = client.providerCatalogLive.value
+        val old = seeds[request.proposalId]
+        val entries = model.state.value.entries
+        if (source == null || entries.isEmpty() || (old != null && (old.fromLive || !fromLive))) return@LaunchedEffect
+        val fresh = ProposalSeed.of(request.suggestions, entries, source, vm.draftComposer.preferences().also(model::usePreferences), fromLive)
+        if (fresh == null) {
+            if (old == null) model.setCwd((request.suggestions["cwd"] as? JsStr)?.value ?: source.cwd)
+            return@LaunchedEffect
         }
+        if (old == null) {
+            model.seedProposal(fresh)
+        } else {
+            val now = model.state.value
+            val (form, modified) = ProposalSeed.keepingChanges(old, fresh, now.form, now.modified, entries)
+            model.seedProposal(fresh, form, modified)
+        }
+        seeds[request.proposalId] = fresh
     }
     val key = JsStrOf(draft.form, "key")
     val entry = draft.entries.firstOrNull { it.key == key }

@@ -155,7 +155,7 @@ class FileLifecycleTest {
         assertFalse("an existing document is never deleted", docs.deleted)
         docs.sizeThrows = SecurityException("grant revoked")
         docs.openThrows = SecurityException("grant revoked")
-        assertEquals(FilesResult.Failed(AndroidBrowserPlatform.SAVE_FAILED), platform.saveTo(files, entry, target))
+        assertEquals(FilesResult.Failed(AndroidBrowserPlatform.SAVE_FAILED + " " + AndroidBrowserPlatform.LEFT_UNKNOWN), platform.saveTo(files, entry, target))
         assertFalse("an unknown size counts as not ours to delete", docs.deleted)
         assertTrue(scratchLeft().isEmpty())
     }

@@ -110,7 +110,10 @@ class ProseImagesTest {
         assertEquals(listOf(Span(listOf(Text("alt"), after("javascript:void")))), parseInline("![alt](javascript:void)"))
         assertEquals(listOf(Span(listOf(Text("alt"), after("data:image/png;base64,AAAA")))), parseInline("![alt](data:image/png;base64,AAAA)"))
         assertEquals(listOf(Span(listOf(MdInline.Target("data:x", paren = false)))), parseInline("![](data:x)"))
-        assertEquals(listOf(Span(listOf(Strong(listOf(Text("b"))), after("rel.png")))), parseInline("![**b**](rel.png)"))
+        assertEquals(
+            listOf(Span(listOf(Strong(listOf(Text("b"))), after("rel.png")), MdInline.PictureRef("rel.png", "**b**", image = true))),
+            parseInline("![**b**](rel.png)"),
+        )
     }
 
     @Test fun theLinkRuleStillWinsAnEarlierBracketLikeTheWeb() {

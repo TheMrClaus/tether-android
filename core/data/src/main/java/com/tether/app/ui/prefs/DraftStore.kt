@@ -14,7 +14,23 @@ import com.tether.app.protocol.tree.JsCodec
 import com.tether.app.protocol.tree.JsObj
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+/** W129: a refused command's text added to a draft; [seq] is its place in that server's order of refusals. */
+data class RefusedAppend(val seq: Long, val text: String)
+
+/** W129: [draft] with a refused command's [text] after what is there. Never compared by text: the record's key is the identity. */
+fun appendRefusedText(draft: String, text: String): String = when {
+    draft.isBlank() -> text
+    draft.endsWith("\n") -> draft + text
+    else -> draft + "\n" + text
+}
 
 /**
  * T2.3: unsent composer text, per session, surviving a session switch and process death —
@@ -54,8 +70,29 @@ interface DraftStore {
     /** The stored draft of [sessionId] on [origin], or "" when there is none. */
     suspend fun read(origin: String, sessionId: String): String
 
-    /** Store [text] for [sessionId] on [origin]; an empty text removes the entry. */
+    /** Store [text] for [sessionId] on [origin]; an empty text removes the entry. A refused command no editor has seen yet is kept after it. */
     suspend fun write(origin: String, sessionId: String, text: String)
+
+    /** W129: [write] by an editor whose text covers the refusals up to [seen]: only later ones are kept after it. */
+    suspend fun edit(origin: String, sessionId: String, text: String, seen: Long) = write(origin, sessionId, text)
+
+    /**
+     * W129: add a refused command's [text] to the draft and record [key], in one step. False (nothing changed) when [key] is
+     * already recorded. The ONLY way a refused text reaches a draft.
+     */
+    suspend fun appendRefused(origin: String, sessionId: String, key: String, text: String): Boolean
+
+    /** W129: the refusals of [sessionId] that no editor has taken yet, oldest first, as they change. */
+    fun refused(origin: String, sessionId: String): Flow<List<RefusedAppend>> = emptyFlow()
+
+    /** W129: an editor holds the draft with every refusal up to [seq]. */
+    suspend fun markShown(origin: String, sessionId: String, seq: Long) {}
+
+    /** W129: the newest refusal recorded for [sessionId] (0 = none): the stored draft covers it. */
+    suspend fun revision(origin: String, sessionId: String): Long = 0
+
+    /** W129: every key [appendRefused] has recorded on [origin]: its pending record is done with. */
+    suspend fun refusedKeys(origin: String): Set<String> = emptySet()
 
     suspend fun clear(origin: String, sessionId: String) = write(origin, sessionId, "")
 
@@ -100,11 +137,44 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
     override suspend fun read(origin: String, sessionId: String): String =
         store.data.first().asMap()[stringPreferencesKey(DraftStore.key(origin, sessionId))] as? String ?: ""
 
-    override suspend fun write(origin: String, sessionId: String, text: String) {
-        val key = stringPreferencesKey(DraftStore.key(origin, sessionId))
-        store.edit { prefs ->
-            dropLegacy(prefs)
-            if (text.isEmpty()) prefs.remove(key) else prefs[key] = text
+    override suspend fun write(origin: String, sessionId: String, text: String) = change { RefusalLedger(it, origin).write(sessionId, text, null) }
+
+    override suspend fun edit(origin: String, sessionId: String, text: String, seen: Long) = change { RefusalLedger(it, origin).write(sessionId, text, seen) }
+
+    override suspend fun appendRefused(origin: String, sessionId: String, key: String, text: String): Boolean {
+        var added = false
+        change { added = RefusalLedger(it, origin).append(sessionId, key, text) }
+        return added
+    }
+
+    /**
+     * Read again after each finished write, never [DataStore.data] as a flow: one that starts while a write is going on
+     * reads the old file under the new version number and then drops the written value as already seen.
+     */
+    override fun refused(origin: String, sessionId: String): Flow<List<RefusedAppend>> =
+        finished.map { RefusalLedger(strings(store.data.first()), origin).unshown(sessionId) }.distinctUntilChanged()
+
+    override suspend fun markShown(origin: String, sessionId: String, seq: Long) = change { RefusalLedger(it, origin).markShown(sessionId, seq) }
+
+    override suspend fun revision(origin: String, sessionId: String): Long = RefusalLedger(strings(store.data.first()), origin).revision(sessionId)
+
+    override suspend fun refusedKeys(origin: String): Set<String> = RefusalLedger(strings(store.data.first()), origin).keys()
+
+    private fun strings(prefs: Preferences): HashMap<String, String> =
+        HashMap<String, String>().also { out -> prefs.asMap().forEach { (k, v) -> if (v is String) out[k.name] = v } }
+
+    /** One DataStore edit, which is the one writer of every draft: [block] works on a copy and what it changed is put back. */
+    private suspend fun change(block: (MutableMap<String, String>) -> Unit) {
+        try {
+            store.edit { prefs ->
+                dropLegacy(prefs)
+                val before = strings(prefs)
+                val after = HashMap(before).also(block)
+                before.keys.filter { it !in after }.forEach { prefs.remove(stringPreferencesKey(it)) }
+                after.forEach { (name, value) -> if (before[name] != value) prefs[stringPreferencesKey(name)] = value }
+            }
+        } finally {
+            finished.update { it + 1 }
         }
     }
 
@@ -131,9 +201,69 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
     }
 
     companion object {
+        /** W129: finished draft writes. One for all instances: the client writes through one and the screen watches another. */
+        private val finished = MutableStateFlow(0L)
+
         /** A store on an explicit file (tests; the app uses the Context constructor). */
         fun create(file: File, scope: CoroutineScope): DataStoreDraftStore =
             DataStoreDraftStore(PreferenceDataStoreFactory.create(scope = scope) { file })
+    }
+}
+
+/**
+ * W129: the draft of a session and the refused commands added to it, over one map of stored strings. An append is one entry
+ * `<origin>|tether:refused:<seq>` = key, session, text; `<origin>|tether:refusedShown:<sessionId>` is the newest one an
+ * editor holds. The newest [KEPT] entries stay, so a key already added is known after the text was edited away.
+ */
+private class RefusalLedger(private val map: MutableMap<String, String>, private val origin: String) {
+    private class Entry(val seq: Long, val key: String, val sessionId: String, val text: String)
+
+    private val entryPrefix = "$origin|tether:refused:"
+    private fun shownName(sessionId: String) = "$origin|tether:refusedShown:$sessionId"
+
+    private fun entries(): List<Entry> = map.entries.mapNotNull { (name, value) ->
+        if (!name.startsWith(entryPrefix)) return@mapNotNull null
+        val seq = name.substring(entryPrefix.length).toLongOrNull() ?: return@mapNotNull null
+        val parts = value.split('\n', limit = 3)
+        if (parts.size == 3) Entry(seq, parts[0], parts[1], parts[2]) else null
+    }.sortedBy { it.seq }
+
+    private fun shown(sessionId: String): Long = map[shownName(sessionId)]?.toLongOrNull() ?: 0
+
+    private fun put(sessionId: String, text: String) {
+        val name = DraftStore.key(origin, sessionId)
+        if (text.isEmpty()) map.remove(name) else map[name] = text
+    }
+
+    fun write(sessionId: String, text: String, seen: Long?) {
+        val floor = seen ?: shown(sessionId)
+        put(sessionId, entries().filter { it.sessionId == sessionId && it.seq > floor }.fold(text) { draft, e -> appendRefusedText(draft, e.text) })
+    }
+
+    fun append(sessionId: String, key: String, text: String): Boolean {
+        val all = entries()
+        if (all.any { it.key == key }) return false
+        put(sessionId, appendRefusedText(map[DraftStore.key(origin, sessionId)] ?: "", text))
+        map["$entryPrefix${(all.lastOrNull()?.seq ?: 0) + 1}"] = "$key\n$sessionId\n$text"
+        all.take((all.size + 1 - KEPT).coerceAtLeast(0)).forEach { map.remove("$entryPrefix${it.seq}") }
+        return true
+    }
+
+    fun unshown(sessionId: String): List<RefusedAppend> {
+        val floor = shown(sessionId)
+        return entries().filter { it.sessionId == sessionId && it.seq > floor }.map { RefusedAppend(it.seq, it.text) }
+    }
+
+    fun markShown(sessionId: String, seq: Long) {
+        if (seq > shown(sessionId)) map[shownName(sessionId)] = seq.toString()
+    }
+
+    fun revision(sessionId: String): Long = entries().lastOrNull { it.sessionId == sessionId }?.seq ?: 0
+
+    fun keys(): Set<String> = entries().mapTo(HashSet()) { it.key }
+
+    private companion object {
+        const val KEPT = 200
     }
 }
 
@@ -141,14 +271,33 @@ class DataStoreDraftStore internal constructor(private val store: DataStore<Pref
 class InMemoryDraftStore : DraftStore {
     private val drafts = HashMap<String, String>()
     private val draftPreferences = HashMap<String, JsObj>()
+    private val changes = MutableStateFlow(0L)
+
+    private fun <T> locked(origin: String, block: RefusalLedger.() -> T): T = synchronized(drafts) { RefusalLedger(drafts, origin).block() }
+
+    private fun <T> changed(origin: String, block: RefusalLedger.() -> T): T = locked(origin, block).also { changes.value += 1 }
 
     override suspend fun read(origin: String, sessionId: String): String =
         synchronized(drafts) { drafts[DraftStore.key(origin, sessionId)] ?: "" }
 
     override suspend fun write(origin: String, sessionId: String, text: String) {
-        val key = DraftStore.key(origin, sessionId)
-        synchronized(drafts) { if (text.isEmpty()) drafts.remove(key) else drafts[key] = text }
+        DraftStore.key(origin, sessionId)
+        changed(origin) { write(sessionId, text, null) }
     }
+
+    override suspend fun edit(origin: String, sessionId: String, text: String, seen: Long) = changed(origin) { write(sessionId, text, seen) }
+
+    override suspend fun appendRefused(origin: String, sessionId: String, key: String, text: String): Boolean =
+        changed(origin) { append(sessionId, key, text) }
+
+    override fun refused(origin: String, sessionId: String): Flow<List<RefusedAppend>> =
+        changes.map { locked(origin) { unshown(sessionId) } }.distinctUntilChanged()
+
+    override suspend fun markShown(origin: String, sessionId: String, seq: Long) = changed(origin) { markShown(sessionId, seq) }
+
+    override suspend fun revision(origin: String, sessionId: String): Long = locked(origin) { revision(sessionId) }
+
+    override suspend fun refusedKeys(origin: String): Set<String> = locked(origin) { keys() }
 
     override suspend fun readDraftPreferences(origin: String): JsObj {
         val key = DraftStore.prefsKey(origin)

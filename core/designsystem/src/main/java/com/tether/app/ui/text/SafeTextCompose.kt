@@ -176,6 +176,11 @@ class CopyNotices {
         current = CopyNotice(SafeText.copyNotice(hidden), ++serial)
     }
 
+    /** A line the shell has for this host to show (a save that ended with its screen gone). */
+    fun say(message: String) {
+        current = CopyNotice(message, ++serial)
+    }
+
     /** Every copy, clean or not, first clears the notice: an earlier copy's notice never outlives it. */
     fun clear() {
         current = null

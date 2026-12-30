@@ -1,0 +1,17 @@
+{
+  "request": "PUT /api/claude-setup/own/:accountId",
+  "send": {
+    "base": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "text": "Work notes.\n"
+  },
+  "status": 200,
+  "body": {
+    "own": {
+      "accountId": "claude-work",
+      "exists": true,
+      "lines": 2,
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "editable": true
+    }
+  }
+}

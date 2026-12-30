@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -59,6 +60,7 @@ import com.tether.app.ui.components.dialogScrim
 import com.tether.app.ui.components.swallowTaps
 import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.video.VideoPhase
 import com.tether.app.ui.theme.LocalTetherTypography
 import com.tether.app.ui.theme.syntax
 import com.tether.app.ui.text.CopyNoticeHost
@@ -89,11 +91,14 @@ object FileViewerTags {
  */
 @Composable
 fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) state.saveTo(uri)
+    var saving by rememberPendingSave()
+    val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
+        val entry = saving
+        saving = null
+        if (uri != null) if (entry != null) state.saveTo(uri, entry) else state.saves.lost()
     }
     if (!state.isOpen) return
-    Dialog(onDismissRequest = state::close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = { if (state.fullPlayer != null) state.fullscreen = false else state.close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NoWindowDim()
         val t = LocalTetherTokens.current
         val progress = rememberDialogIn()
@@ -101,9 +106,14 @@ fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
             Modifier.fillMaxSize().background(dialogScrim(t)).clickable(interactionSource = null, indication = null) { state.close() },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            FileViewerSheet(
+            val full = state.fullPlayer
+            // The sheet leaves while the video is full screen: a player draws onto one surface.
+            if (full != null) FullscreenVideo(full) { state.fullscreen = false } else FileViewerSheet(
                 state,
-                onDownload = { createDocument.launch(LocalNames.safe(state.name)) },
+                onDownload = {
+                    saving = state.entryOf()
+                    createDocument.launch(LocalNames.safe(state.name))
+                },
                 onOpenPreview = { state.openPreview(openUrl) },
                 modifier = Modifier.swallowTaps().graphicsLayer { translationY = (1f - progress.value) * size.height },
             )
@@ -121,7 +131,7 @@ fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
 @Composable
 fun FileViewerSheet(state: FileViewerState, onDownload: () -> Unit, onOpenPreview: () -> Unit, modifier: Modifier = Modifier) {
     val t = LocalTetherTokens.current
-    val compact = state.probe is ViewerProbe.Other
+    val compact = state.probe is ViewerProbe.Other && state.kind != ViewerKind.Video
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Column(
         modifier
@@ -141,6 +151,7 @@ fun FileViewerSheet(state: FileViewerState, onDownload: () -> Unit, onOpenPrevie
             }
             CopyNoticeHost(pathNotices, Modifier.align(Alignment.TopCenter).padding(8.dp))
         }
+        SaveStrip(state.saves)
         if (state.footerShown) ViewerFooter(state, onDownload, onOpenPreview)
     }
 }
@@ -167,7 +178,13 @@ private fun ViewerHeader(state: FileViewerState, notices: CopyNotices) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(
-                when (kind) { ViewerKind.Image -> TetherIcons.FileImage; ViewerKind.Text -> TetherIcons.FileCode2; ViewerKind.Other -> TetherIcons.File },
+                when (kind) {
+                    ViewerKind.Image -> TetherIcons.FileImage
+                    ViewerKind.Video -> TetherIcons.FileVideo2
+                    ViewerKind.Audio -> TetherIcons.Volume2
+                    ViewerKind.Text -> TetherIcons.FileCode2
+                    ViewerKind.Other -> TetherIcons.File
+                },
                 contentDescription = null, tint = t.muted, modifier = Modifier.size(20.dp),
             )
             Text(
@@ -241,7 +258,15 @@ private fun ViewerBody(state: FileViewerState) {
         is ViewerProbe.Loading -> PhoneState(null, null, tr("Opening {name}…", "name" to SafeText.exact(name)), spinner = true, preview = true)
         is ViewerProbe.Empty -> PhoneState(TetherIcons.File, tr("This file is empty"), "0 B.", preview = true, iconSize = 30.dp)
         is ViewerProbe.Binary -> PhoneState(TetherIcons.File, tr("This file is not text"), tr("It contains binary data, so it is not shown."), preview = true, iconSize = 30.dp)
-        is ViewerProbe.Other -> PhoneState(TetherIcons.File, tr("No preview for this file type"), tr("Download it to open it with another app."), preview = true, iconSize = 30.dp)
+        is ViewerProbe.Other -> {
+            val player = state.player
+            when {
+                player == null -> PhoneState(TetherIcons.File, tr("No preview for this file type"), tr("Download it to open it with another app."), preview = true, iconSize = 30.dp)
+                player.phase is VideoPhase.Failed -> PhoneState(TetherIcons.FileX2, tr("This file cannot be played"), tr("Download it to open it with another app."), preview = true, iconSize = 30.dp, alert = true)
+                state.kind == ViewerKind.Audio -> AudioPanel(player)
+                else -> VideoPanel(player) { state.fullscreen = true }
+            }
+        }
         is ViewerProbe.Network -> PhoneState(
             TetherIcons.FileX2, tr("Tether could not be reached"), tr("Check the connection, then try again."), preview = true, iconSize = 30.dp, alert = true,
             action = { TetherKey(onClick = state::retry, label = tr("Try again"), modifier = Modifier.testTag(FileViewerTags.Retry)) },

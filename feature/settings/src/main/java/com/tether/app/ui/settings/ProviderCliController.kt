@@ -10,9 +10,13 @@ import androidx.lifecycle.viewModelScope
 import com.tether.app.client.ProviderCliAccountStatus
 import com.tether.app.client.ProviderCliActionAck
 import com.tether.app.client.ProviderCliEntry
+import com.tether.app.client.ProviderCliInstallJob
 import com.tether.app.client.ProviderCliLoginState
 import com.tether.app.client.ProviderCliOverview
+import com.tether.app.client.ProviderCliRemove
+import com.tether.app.client.ProviderCliRemoveAck
 import com.tether.app.client.ProviderCliSource
+import com.tether.app.client.ProviderCliSubProvider
 import com.tether.app.client.SecurityResult
 import com.tether.app.protocol.i18n.tr
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +45,9 @@ internal val LOGIN_GONE: String get() = tr("Sign-in is no longer running.")
 
 internal fun loginActive(status: String?): Boolean =
     status == "pending-url" || status == "awaiting-code" || status == "awaiting-device"
+
+/** OpenCode and Pi connect to several services, so one is always chosen by name. */
+internal fun connectsServices(provider: String): Boolean = provider == "opencode" || provider == "pi"
 
 data class ProviderCliBinding(
     val controller: ProviderCliController?,
@@ -72,6 +79,11 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     var apiKey by mutableStateOf("")
     var apiKeyVar by mutableStateOf(apiKeyVar)
     var subProvider by mutableStateOf(subProvider)
+    /** The account whose "Connect a service" sheet is open. */
+    var connecting by mutableStateOf<String?>(null)
+    /** The service a key form was opened for, and the account it was picked from. */
+    var keyPick by mutableStateOf<ProviderCliSubProvider?>(null)
+    var keyPickFrom by mutableStateOf("")
     var runtimeExpanded by mutableStateOf(false)
     var editingKeyAccountId by mutableStateOf<String?>(null)
     var editingKey by mutableStateOf("")
@@ -92,6 +104,12 @@ class ProviderCliForm internal constructor(val provider: String, authKind: Strin
     }
     val codes = mutableStateMapOf<String, String>()
 }
+
+/**
+ * A removal whose end the app has not read yet. [before]: the row's job mark when the key was pressed.
+ * [lost]: the POST got no answer, so only a later read can say what became of it.
+ */
+private class OpenRemoval(val before: Long?, val lost: Boolean)
 
 @Stable
 class ProviderCliController(
@@ -125,6 +143,24 @@ class ProviderCliController(
         private set
     var accountError: String? by mutableStateOf(null)
         private set
+    /** The provider whose removal panel is open. */
+    var removing: String? by mutableStateOf(null)
+        private set
+    /** The panel's fresh read is on its way: the confirm key waits for it. */
+    var checkingRemoval: Boolean by mutableStateOf(false)
+        private set
+    /** The server answered `remove_changed`: the panel says so over the new values. */
+    var removalChanged: Boolean by mutableStateOf(false)
+        private set
+    /** Providers with a removal request on its way. */
+    val removeRequests = mutableStateMapOf<String, Boolean>()
+    /** The job of a row that left the list with its removal ([followDeparted]). */
+    var departedJob: ProviderCliInstallJob? by mutableStateOf(null)
+        private set
+    private val removedLabels = mutableMapOf<String, String>()
+    private val openRemovals = mutableMapOf<String, OpenRemoval>()
+    private var removalRead = 0
+
     /** Providers with an install or update request on its way (one press, one request). */
     val installRequests = mutableStateMapOf<String, Boolean>()
 
@@ -142,6 +178,16 @@ class ProviderCliController(
     val accountStatuses = mutableStateMapOf<String, ProviderCliAccountStatus>()
     val checkingAccountStatus = mutableStateMapOf<String, Boolean>()
     val logins = mutableStateMapOf<String, ProviderCliLoginState>()
+
+    /** The service each sign-in box on this phone was started for, by `provider:account`. */
+    val loginServices = mutableStateMapOf<String, ProviderCliSubProvider>()
+    /** Each start, cancel and sign-out counts: an answer asked for before it is dropped. */
+    private val loginAttempts = mutableMapOf<String, Int>()
+
+    private fun nextAttempt(key: String): Int = ((loginAttempts[key] ?: 0) + 1).also { loginAttempts[key] = it }
+
+    /** Accounts whose sign-in on the server is now one started elsewhere: this phone never stops it. */
+    private val replacedLogins = mutableSetOf<String>()
 
     /** A refused or unanswered sign-out or removal, by `provider:account`; the server's text is raw. */
     val rowErrors = mutableStateMapOf<String, String>()
@@ -163,9 +209,11 @@ class ProviderCliController(
         provider = entry.id,
         authKind = if (entry.id != "claude" && entry.supportsOAuth) "oauth" else "api-key",
         apiKeyVar = entry.defaultApiKeyVar.orEmpty(),
-        subProvider = entry.subProviders.firstOrNull()?.id.orEmpty(),
+        // No service is ever picked for the operator.
+        subProvider = "",
     ).also {
         openForm = it
+        closeRemoval()
         accountError = null
         rowErrors.clear()
         rowCommands.clear()
@@ -173,6 +221,7 @@ class ProviderCliController(
 
     fun resetForm() {
         openForm = null
+        closeRemoval()
         accountError = null
         rowErrors.clear()
         rowCommands.clear()
@@ -182,18 +231,20 @@ class ProviderCliController(
         scope.launch { reload(forceRefresh, clearError = true) }
     }
 
-    private suspend fun reload(forceRefresh: Boolean = false, clearError: Boolean = false) {
-        val target = origin ?: return
+    /** True: the overview was read. */
+    private suspend fun reload(forceRefresh: Boolean = false, clearError: Boolean = false): Boolean {
+        val target = origin ?: return false
+        var read = false
         if (overview == null) {
             loading = true
             error = null
         }
         when (val res = source.overview(target, forceRefresh)) {
             is SecurityResult.Ok -> {
+                read = true
                 unsupported = false
-                overview = res.value
                 if (clearError) error = null
-                ensureInstallPolling(res.value)
+                accept(res.value)
             }
             else -> {
                 if (isAbsent(res)) unsupported = true
@@ -202,6 +253,37 @@ class ProviderCliController(
             }
         }
         loading = false
+        return read
+    }
+
+    /** An overview the server just sent. */
+    private fun accept(data: ProviderCliOverview) {
+        overview = data
+        settleRemovals(data)
+        ensureInstallPolling(data)
+    }
+
+    private fun settleRemovals(data: ProviderCliOverview) {
+        openRemovals.entries.toList().forEach { (provider, open) ->
+            val job = data.providers.firstOrNull { it.id == provider }?.installJob
+            // Still on it: the server may yet refuse, so keep watching a lost one.
+            if (open.lost && job != null && isThisRemoval(job, open.before) && job.running) {
+                clearLinkLost()
+                return@forEach
+            }
+            openRemovals.remove(provider)
+            if (!open.lost) return@forEach
+            // A row that left, or this removal's own finished job, says the outcome itself.
+            if (job == null || isThisRemoval(job, open.before)) clearLinkLost() else error = NodesCopy.LINK_LOST
+        }
+    }
+
+    /** A running removal, or one started since the key was pressed; an older finished one is not this one. */
+    private fun isThisRemoval(job: ProviderCliInstallJob, before: Long?): Boolean =
+        job.action == "remove" && (job.running || (job.startedAt != null && job.startedAt != before))
+
+    private fun clearLinkLost() {
+        if (error == NodesCopy.LINK_LOST) error = null
     }
 
     private fun isAbsent(res: SecurityResult<*>): Boolean =
@@ -214,8 +296,7 @@ class ProviderCliController(
             error = null
             when (val res = source.check(target, null)) {
                 is SecurityResult.Ok -> {
-                    overview = res.value
-                    ensureInstallPolling(res.value)
+                    accept(res.value)
                     onHostChanged()
                 }
                 else -> error = errorText(res, tr("Version check failed."))
@@ -235,8 +316,7 @@ class ProviderCliController(
             error = null
             when (val res = source.check(target, provider)) {
                 is SecurityResult.Ok -> {
-                    overview = res.value
-                    ensureInstallPolling(res.value)
+                    accept(res.value)
                     onHostChanged()
                 }
                 else -> error = errorText(res, tr("Could not check {provider}.", "provider" to provider))
@@ -265,6 +345,104 @@ class ProviderCliController(
         }
     }
 
+    /** Opens the removal panel over what detection finds now, not what it found when the page was opened. */
+    fun openRemoval(provider: String) {
+        error = null
+        removalChanged = false
+        removing = provider
+        checkingRemoval = true
+        val read = ++removalRead
+        scope.launch {
+            reload(forceRefresh = true)
+            if (read == removalRead) checkingRemoval = false
+        }
+    }
+
+    fun closeRemoval() {
+        removing = null
+        removalChanged = false
+    }
+
+    /**
+     * One press, one POST. No answer (a timeout, a lost connection) is never a reason to send it again: the
+     * overview is read, and only what it shows of this removal is said.
+     */
+    fun remove(provider: String, info: ProviderCliRemove) {
+        val target = origin ?: return
+        if (!info.removable || removeRequests[provider] == true) return
+        removeRequests[provider] = true
+        val entry = overview?.providers?.firstOrNull { it.id == provider }
+        removedLabels[provider] = entry?.label ?: provider
+        val before = entry?.installJob?.startedAt
+        openRemovals.remove(provider)
+        error = null
+        removalChanged = false
+        scope.launch {
+            val res = source.remove(target, provider, info)
+            val read = reload()
+            val answer = (res as? SecurityResult.Ok)?.value
+            if (answer?.code == ProviderCliRemoveAck.CHANGED) {
+                if (removing == provider) removalChanged = true
+            } else {
+                if (removing == provider) closeRemoval()
+                when {
+                    answer != null && !answer.ok -> error = answer.message ?: tr("Could not remove it.")
+                    answer != null -> if (!read) readOn(provider, answer.job, OpenRemoval(before, lost = false))
+                    !read && res is SecurityResult.Unavailable -> {
+                        error = NodesCopy.LINK_LOST
+                        readOn(provider, null, OpenRemoval(before, lost = true))
+                    }
+                    else -> {
+                        val job = overview?.providers?.firstOrNull { it.id == provider }?.installJob
+                        if (job != null && isThisRemoval(job, before)) {
+                            if (job.running) openRemovals[provider] = OpenRemoval(before, lost = true)
+                        } else if (job != null || !read) {
+                            error = errorText(res, tr("Could not remove it."))
+                        }
+                    }
+                }
+                onHostChanged()
+            }
+            removeRequests[provider] = false
+        }
+    }
+
+    /** The read after a removal failed: show the job the answer carried, if any, and read until the server answers. */
+    private fun readOn(provider: String, job: ProviderCliInstallJob?, open: OpenRemoval) {
+        if (!open.lost) error = null
+        openRemovals[provider] = open
+        val shown = overview ?: return
+        val next = if (job == null) shown else shown.copy(providers = shown.providers.map { if (it.id == provider) it.copy(installJob = job) else it })
+        overview = next
+        ensureInstallPolling(next)
+    }
+
+    fun removedLabel(provider: String): String = removedLabels[provider] ?: provider
+
+    /**
+     * A row can leave the list with its removal (Gemini CLI is listed only where installed): its outcome is then
+     * read from the job itself, until the job ends. Runs for as long as the caller's page is up.
+     */
+    suspend fun followDeparted(provider: String) {
+        val target = origin ?: return
+        if (departedJob?.provider != provider) departedJob = null
+        var wait = PROVIDER_POLL_MS
+        while (true) {
+            visible.first { it }
+            val res = source.installJob(target, provider)
+            if (res is SecurityResult.Ok) {
+                departedJob = res.value
+                if (!res.value.running) break
+                wait = PROVIDER_POLL_MS
+            } else {
+                if (isAbsent(res)) return
+                wait = (wait * 2).coerceAtMost(PROVIDER_POLL_MAX_MS)
+            }
+            delay(wait)
+        }
+        if (departedJob?.action == "remove") onHostChanged()
+    }
+
     fun updateAll() {
         val target = origin ?: return
         scope.launch {
@@ -272,8 +450,7 @@ class ProviderCliController(
             error = null
             when (val res = source.updateAll(target)) {
                 is SecurityResult.Ok -> {
-                    overview = res.value
-                    ensureInstallPolling(res.value)
+                    accept(res.value)
                     onHostChanged()
                 }
                 else -> error = errorText(res, tr("Could not start updates."))
@@ -307,15 +484,18 @@ class ProviderCliController(
         val target = origin ?: return
         accountBusy = true
         accountError = null
+        // A sign-in account of a service tool names its service later, in the sheet.
+        val service = subProvider.takeUnless { authKind == "oauth" && connectsServices(provider) }
         scope.launch {
-            when (val res = source.addAccount(target, provider, label, authKind, apiKey, apiKeyEnvVar, subProvider)) {
+            when (val res = source.addAccount(target, provider, label, authKind, apiKey, apiKeyEnvVar, service)) {
                 is SecurityResult.Ok -> {
                     if (res.value.ok) {
                         val createdId = res.value.accountId
                         load(false)
                         onCreated(createdId)
                         if (authKind == "oauth" && createdId != null) {
-                            startLogin(provider, createdId, subProvider)
+                            if (connectsServices(provider)) openForm?.takeIf { it.provider == provider }?.let { openConnect(it, createdId) }
+                            else startLogin(provider, createdId, subProvider)
                         }
                     } else {
                         accountError = res.value.message ?: tr("Could not add account.")
@@ -383,20 +563,49 @@ class ProviderCliController(
             checkingAccountStatus[key] = true
             when (val res = source.accountStatus(target, provider, accountId)) {
                 is SecurityResult.Ok -> accountStatuses[key] = res.value
-                else -> accountStatuses[key] = ProviderCliAccountStatus(false, false, null, null, null, errorText(res, tr("Check failed.")))
+                else -> accountStatuses[key] = ProviderCliAccountStatus(false, false, null, null, null, errorText(res, tr("Status check failed.")), unverified = true)
             }
             checkingAccountStatus[key] = false
         }
+    }
+
+    fun openConnect(form: ProviderCliForm, accountId: String) {
+        form.connecting = accountId
+        form.closeConfirm()
+        checkAccountStatus(form.provider, accountId)
+    }
+
+    /** A link pick signs this account in; a key pick opens the new-account form for that service. */
+    fun pickService(form: ProviderCliForm, accountId: String, accountName: String, service: ProviderCliSubProvider, byKey: Boolean) {
+        form.connecting = null
+        if (byKey) {
+            // Another service never keeps what was typed for the last one.
+            if (form.subProvider != service.id) form.label = ""
+            form.apiKey = ""
+            form.keyPickFrom = accountName
+            form.adding = true
+            accountError = null
+            form.authKind = "api-key"
+            form.subProvider = service.id
+            form.apiKeyVar = service.apiKeyVar.orEmpty()
+            form.keyPick = service
+            return
+        }
+        loginServices["${form.provider}:$accountId"] = service
+        startLogin(form.provider, accountId, service.id)
     }
 
     fun startLogin(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
         val key = "$provider:$accountId"
         loginPollJobs.remove(key)?.cancel()
+        val attempt = nextAttempt(key)
+        replacedLogins.remove(key)
         logins[key] = ProviderCliLoginState(true, "pending-url", null, null, null, null)
         scope.launch {
             val res = source.startLogin(target, provider, accountId, subProvider)
-            if (key !in logins) return@launch // cancelled meanwhile
+            // Cancelled, or another one started meanwhile.
+            if (key !in logins || loginAttempts[key] != attempt) return@launch
             if (res is SecurityResult.Ok) {
                 applyLogin(provider, accountId, res.value)
                 // A refused start leaves no session on the server: polling it would only answer "idle".
@@ -411,6 +620,13 @@ class ProviderCliController(
     private fun applyLogin(provider: String, accountId: String, incoming: ProviderCliLoginState) {
         val key = "$provider:$accountId"
         val cur = logins[key] ?: return
+        if (connectsServices(provider) && replaced(cur, incoming)) {
+            // The server's answer names no service: a sign-in started elsewhere is never shown under this one's heading.
+            loginPollJobs.remove(key)?.cancel()
+            replacedLogins.add(key)
+            logins[key] = ProviderCliLoginState(false, "error", null, null, null, LOGIN_GONE)
+            return
+        }
         logins[key] = if (incoming.status == "idle" && loginActive(cur.status)) {
             cur.copy(status = "error", error = incoming.error ?: cur.error ?: LOGIN_GONE)
         } else {
@@ -427,12 +643,20 @@ class ProviderCliController(
         }
     }
 
+    /** One sign-in never changes its link or code, nor goes back to waiting for one. */
+    private fun replaced(cur: ProviderCliLoginState, next: ProviderCliLoginState): Boolean {
+        fun other(a: String?, b: String?) = a != null && b != null && !a.startsWith(b) && !b.startsWith(a)
+        return other(cur.url, next.url) || other(cur.userCode, next.userCode) || (cur.url != null && next.status == "pending-url" && cur.status != "pending-url")
+    }
+
     fun submitLoginCode(provider: String, accountId: String, code: String, onAccepted: () -> Unit = {}) {
         val target = origin ?: return
         val key = "$provider:$accountId"
         logins[key]?.let { logins[key] = it.copy(error = null) }
+        val attempt = loginAttempts[key]
         scope.launch {
             val res = source.submitLoginCode(target, provider, accountId, code)
+            if (loginAttempts[key] != attempt) return@launch
             val failure = when {
                 res !is SecurityResult.Ok -> errorText(res, tr("Could not submit code."))
                 !res.value.ok -> res.value.message ?: tr("Could not submit code.")
@@ -445,17 +669,33 @@ class ProviderCliController(
         }
     }
 
-    fun cancelLogin(provider: String, accountId: String) {
-        val target = origin ?: return
+    /** Stops the box on this phone: its poll, its typed code, and any answer still on the way. */
+    private fun forgetLogin(provider: String, accountId: String) {
         val key = "$provider:$accountId"
+        nextAttempt(key)
         loginPollJobs.remove(key)?.cancel()
         logins.remove(key)
         openForm?.codes?.remove(accountId)
-        scope.launch { source.cancelLogin(target, provider, accountId) }
+    }
+
+    fun cancelLogin(provider: String, accountId: String, then: () -> Unit = {}) {
+        val target = origin ?: return
+        val key = "$provider:$accountId"
+        forgetLogin(provider, accountId)
+        // The DELETE names only the account, so after a replacement it would stop the other sign-in.
+        if (replacedLogins.remove(key)) return then()
+        val attempt = loginAttempts[key]
+        scope.launch {
+            source.cancelLogin(target, provider, accountId)
+            // A sign-in started meanwhile keeps the screen.
+            if (loginAttempts[key] == attempt) then()
+        }
     }
 
     fun logoutAccount(provider: String, accountId: String, subProvider: String? = null) {
         val target = origin ?: return
+        // What a finished sign-in left on screen is no longer true after a sign-out.
+        forgetLogin(provider, accountId)
         scope.launch {
             if (!accountAction("$provider:$accountId", tr("Could not sign out.")) { source.logoutAccount(target, provider, accountId, subProvider) }) return@launch
             load(false)
@@ -484,7 +724,7 @@ class ProviderCliController(
 
     private fun ensureInstallPolling(data: ProviderCliOverview) {
         val anyRunning = data.providers.any { it.installJob.running }
-        if (!anyRunning) {
+        if (!anyRunning && openRemovals.isEmpty()) {
             installPollJob?.cancel()
             installPollJob = null
             return
@@ -500,6 +740,7 @@ class ProviderCliController(
                 if (res is SecurityResult.Ok) {
                     wait = PROVIDER_POLL_MS
                     overview = res.value
+                    settleRemovals(res.value)
                     if (res.value.providers.none { it.installJob.running }) break
                 } else {
                     wait = (wait * 2).coerceAtMost(PROVIDER_POLL_MAX_MS)

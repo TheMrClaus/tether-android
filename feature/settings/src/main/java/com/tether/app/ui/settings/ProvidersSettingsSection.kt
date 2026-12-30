@@ -2,6 +2,12 @@
 
 package com.tether.app.ui.settings
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import com.tether.app.client.ProviderCliRemove
+import com.tether.app.client.ProviderCliInstallJob
 import com.tether.app.protocol.accountLabelText
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.i18n.trn
@@ -116,6 +122,7 @@ object ProviderCliTags {
     const val Back = "providers-back"
     const val Retry = "providers-retry"
     const val CancelLogin = "provider-login-cancel"
+    const val ChooseAnother = "provider-login-choose-another"
     const val Runtime = "provider-runtime"
     const val Enabled = "provider-enabled"
     const val AccountError = "provider-account-error"
@@ -139,6 +146,11 @@ object ProviderCliTags {
     fun remove(id: String) = "provider-remove:$id"
     fun rowError(id: String) = "provider-row-error:$id"
     fun rowCommand(id: String) = "provider-row-command:$id"
+    fun removeHarness(id: String) = "provider-remove-harness:$id"
+    fun removePanel(id: String) = "provider-remove-panel:$id"
+    fun removeConfirm(id: String) = "provider-remove-confirm:$id"
+    fun removeClose(id: String) = "provider-remove-close:$id"
+    fun removeOutcome(id: String) = "provider-remove-outcome:$id"
     fun addAccount(id: String) = "provider-add-account:$id"
 }
 
@@ -180,6 +192,22 @@ internal fun quickActionName(installed: Boolean, running: Boolean, provider: Str
     installed -> tr("Update {provider}", "provider" to provider)
     running -> tr("Installing… {provider}", "provider" to provider)
     else -> tr("Install {provider}", "provider" to provider)
+}
+
+/** What a finished removal job says: what detection measured afterwards, never what a new turn will start. Null: nothing to say. */
+internal fun removeOutcomeText(label: String, job: ProviderCliInstallJob): String? {
+    if (job.action != "remove") return null
+    if (job.phase == "failed") {
+        return if (job.unverified) tr("The removal command finished, but Tether couldn’t verify the result.")
+        else job.reason?.let { serverSentence(SafeText.line(it)) } ?: tr("Removal failed")
+    }
+    if (job.phase != "done") return null
+    val path = job.remaining?.path
+    return when {
+        path == null -> tr("Removed.")
+        job.remaining?.source == "bundled" -> tr("Removed. Tether found its bundled copy of {label}.", "label" to label)
+        else -> tr("Removed. Tether found another copy at {location}.", "location" to SafeText.exact(path))
+    }
 }
 
 /** The question before a removal or a sign-out, naming the account and its folder. */
@@ -260,7 +288,11 @@ internal fun ProvidersSettingsSection(
         }
     }
 
+    val departed = selectedProvider?.takeIf { overview != null && overview.providers.none { p -> p.id == it } }
+    if (departed != null) LaunchedEffect(controller, departed) { controller.followDeparted(departed) }
+
     ProvidersListView(
+        departed = departed,
         controller = controller,
         serverSettings = serverSettings,
         onSelectProvider = onSelectProvider,
@@ -270,6 +302,7 @@ internal fun ProvidersSettingsSection(
 
 @Composable
 private fun ProvidersListView(
+    departed: String?,
     controller: ProviderCliController,
     serverSettings: ServerSettingsBinding,
     onSelectProvider: (String) -> Unit,
@@ -296,6 +329,7 @@ private fun ProvidersListView(
     val anyRunning = providers.any { it.installJob.running }
 
     ProvidersRoot(ProviderCliTags.List) {
+        controller.departedJob?.takeIf { it.provider == departed }?.let { RemoveOutcome(it.provider, SafeText.line(controller.removedLabel(it.provider)), it) }
         // `.topBar`: the line, then the keys and the search on one wrapping row. The bar above already says "Providers".
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
@@ -552,7 +586,8 @@ private fun ProviderCompactRow(
         }
         if (showQuickAction) {
             val running = entry.installJob.running
-            val label = if (entry.installed) tr("Update") else if (running) tr("Installing…") else tr("Install")
+            val removing = running && entry.installJob.action == "remove"
+            val label = if (entry.installed) tr("Update") else if (removing) tr("Removing…") else if (running) tr("Installing…") else tr("Install")
             ProviderKey(
                 onClick = onQuickAction,
                 enabled = quickActionEnabled,
@@ -560,7 +595,7 @@ private fun ProviderCompactRow(
                 label = label,
                 icon = if (entry.installed) null else if (running) TetherIcons.Loader else TetherIcons.Download,
                 spin = running,
-                contentDescription = quickActionName(entry.installed, running, SafeText.line(entry.label)),
+                contentDescription = if (removing) null else quickActionName(entry.installed, running, SafeText.line(entry.label)),
                 modifier = Modifier
                     .padding(end = 12.dp)
                     .testTag(if (entry.installed) ProviderCliTags.update(entry.id) else ProviderCliTags.install(entry.id)),
@@ -614,9 +649,20 @@ private fun ProviderBadge(text: String, tone: BadgeTone, icon: ImageVector? = nu
 private fun ProviderStatusBadge(entry: ProviderCliEntry, modifier: Modifier = Modifier) {
     val m = modifier.testTag(ProviderCliTags.badge(entry.id))
     when {
-        entry.installJob.running ->
-            ProviderBadge(if (entry.installJob.action == "update") tr("Updating…") else tr("Installing…"), BadgeTone.Running, TetherIcons.Loader, spin = true, modifier = m)
-        entry.installJob.phase == "failed" -> ProviderBadge(tr("Install failed"), BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
+        entry.installJob.running -> ProviderBadge(
+            when (entry.installJob.action) {
+                "update" -> tr("Updating…")
+                "remove" -> tr("Removing…")
+                else -> tr("Installing…")
+            },
+            BadgeTone.Running,
+            TetherIcons.Loader,
+            spin = true,
+            modifier = m,
+        )
+        // An unverified removal is not a failed one: the badge says what detection finds, the details say the rest.
+        entry.installJob.phase == "failed" && !entry.installJob.unverified ->
+            ProviderBadge(if (entry.installJob.action == "remove") tr("Removal failed") else tr("Install failed"), BadgeTone.Error, TetherIcons.TriangleAlert, modifier = m)
         // Gemini has no switch: it runs through a profile the operator adds. A newer version still shows first.
         needsSetup(entry) -> ProviderBadge(tr("Needs setup"), BadgeTone.Warn, TetherIcons.TriangleAlert, modifier = m)
         entry.updateStatus == "recently_updated" -> ProviderBadge(tr("Recently updated"), BadgeTone.OkStrong, TetherIcons.Sparkles, modifier = m)
@@ -644,7 +690,7 @@ internal fun keyColours(tone: KeyTone, lit: Boolean, t: TetherTokens): ToneColou
 
 /** `.compactBtn` and its tones: a flat 7.2dp key, 44dp on phones and 36dp from 768 (the touch area stays larger than the face). */
 @Composable
-private fun ProviderKey(
+internal fun ProviderKey(
     onClick: () -> Unit,
     label: String?,
     modifier: Modifier = Modifier,
@@ -699,7 +745,7 @@ private fun Modifier.spinning(on: Boolean): Modifier {
 }
 
 @Composable
-private fun InfoNote(text: String, modifier: Modifier = Modifier) = Text(
+internal fun InfoNote(text: String, modifier: Modifier = Modifier) = Text(
     text,
     color = LocalTetherTokens.current.muted,
     style = settingsText(LocalTetherTypography.current.ui, 12.16f, 400, lineHeight = 1.4f),
@@ -707,7 +753,7 @@ private fun InfoNote(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-private fun ErrorNote(text: String, modifier: Modifier = Modifier) = Text(
+internal fun ErrorNote(text: String, modifier: Modifier = Modifier) = Text(
     serverSentence(text),
     color = LocalTetherTokens.current.danger,
     style = settingsText(LocalTetherTypography.current.ui, 12.16f, 400, lineHeight = 1.4f),
@@ -755,7 +801,7 @@ private fun KvRow(copy: @Composable ColumnScope.() -> Unit, actions: @Composable
 }
 
 @Composable
-private fun KeyRow(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
+internal fun KeyRow(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(7.2.dp),
     verticalArrangement = Arrangement.spacedBy(7.2.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
@@ -789,6 +835,8 @@ private fun ProviderDetailView(
     val form = controller.formFor(entry)
     val label = SafeText.line(entry.label)
     val running = entry.installJob.running
+    val removingNow = running && entry.installJob.action == "remove"
+    val copy: (String) -> Unit = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } }
     val nonClaudeAccounts = remember(entry.id, entry.accounts) {
         if (entry.id == "claude") entry.accounts.filter { it.authKind == "api-key" } else entry.accounts
     }
@@ -890,13 +938,13 @@ private fun ProviderDetailView(
                         onClick = { controller.installOrUpdate(entry.id, "install") },
                         enabled = canStart,
                         tone = KeyTone.Primary,
-                        label = if (running) tr("Installing…") else tr("Install {label}", "label" to label),
+                        label = if (removingNow) tr("Removing…") else if (running) tr("Installing…") else tr("Install {label}", "label" to label),
                         icon = if (running) TetherIcons.Loader else TetherIcons.Download,
                         iconSize = 14.dp,
                         spin = running,
                         modifier = Modifier.testTag(ProviderCliTags.install(entry.id)),
                     )
-                } else if (entry.updatable) {
+                } else if (entry.updatable && !removingNow) {
                     ProviderKey(
                         onClick = { controller.installOrUpdate(entry.id, "update") },
                         enabled = canStart,
@@ -941,7 +989,7 @@ private fun ProviderDetailView(
                 Hairline()
                 NoteRow { InfoNote(tr("Version check note: {note}", "note" to SafeText.line(it))) }
             }
-            entry.installJob.reason?.let {
+            entry.installJob.reason?.takeIf { entry.installJob.action != "remove" }?.let {
                 Hairline()
                 NoteRow { ErrorNote(SafeText.line(it)) }
             }
@@ -966,7 +1014,14 @@ private fun ProviderDetailView(
             SectionHead(tr("Accounts")) {
                 if (entry.id != "claude" || entry.supportsApiKey) {
                     ProviderKey(
-                        onClick = { form.adding = !form.adding },
+                        onClick = {
+                            form.adding = !form.adding
+                            form.keyPick = null
+                            form.subProvider = ""
+                            form.apiKey = ""
+                            form.authKind = if (entry.id != "claude" && entry.supportsOAuth) "oauth" else "api-key"
+                            form.apiKeyVar = entry.defaultApiKeyVar.orEmpty()
+                        },
                         label = if (entry.id == "claude") tr("Add API key account") else tr("Add account"),
                         icon = TetherIcons.UserPlus,
                         iconSize = 14.dp,
@@ -977,12 +1032,20 @@ private fun ProviderDetailView(
 
             controller.accountError?.let { ErrorNote(SafeText.line(it), Modifier.testTag(ProviderCliTags.AccountError)) }
 
+            // Once per opening of an OpenCode or Pi page: each account's status says which services it has connected.
+            LaunchedEffect(controller, entry.id) {
+                if (connectsServices(entry.id) && entry.detected.found) {
+                    entry.accounts.filter { it.authKind != "api-key" && accountSignInSafe(it.imported, serverProtocol) }
+                        .forEach { controller.checkAccountStatus(entry.id, it.id) }
+                }
+            }
+
             // The dialog's own accounts controller (the one Accounts draws), so both show the same list.
             if (entry.id == "claude" && claudeAccounts.origin != null) accountHost?.Credentials()
 
             CompactCard {
                 if (form.adding) {
-                    AddAccountForm(entry, form, controller)
+                    AddAccountForm(entry, form, controller, copy)
                     Hairline()
                 }
                 if (nonClaudeAccounts.isEmpty()) {
@@ -1003,7 +1066,7 @@ private fun ProviderDetailView(
                         form = form,
                         signInSafe = accountSignInSafe(account.imported, serverProtocol),
                         opener = opener,
-                        onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tether", text))) } },
+                        onCopy = copy,
                     )
                     if (idx < nonClaudeAccounts.lastIndex) Hairline()
                 }
@@ -1038,36 +1101,173 @@ private fun ProviderDetailView(
                 }
             }
         }
+
+        RemoveSection(entry, controller, label, copy)
     }
 }
 
 @Composable
-private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, controller: ProviderCliController) {
+private fun RemoveOutcome(id: String, label: String, job: ProviderCliInstallJob) {
+    val text = removeOutcomeText(label, job) ?: return
+    val m = Modifier.testTag(ProviderCliTags.removeOutcome(id))
+    // Already in the app's language (or passed through [serverSentence]).
+    if (job.phase == "failed") ErrorNote(text, m) else InfoNote(text, m.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/** The end of a provider's page (web `removeSection`): the last outcome, the quiet Remove key and its panel. */
+@Composable
+private fun RemoveSection(entry: ProviderCliEntry, controller: ProviderCliController, label: String, onCopy: (String) -> Unit) {
+    val job = entry.installJob
+    val info = entry.remove
+    val outcome = removeOutcomeText(label, job) != null
+    if (info == null && !outcome) return
+    val removingNow = job.running && job.action == "remove"
+    val open = controller.removing == entry.id
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (outcome) RemoveOutcome(entry.id, label, job)
+        if (info != null) {
+            ProviderKey(
+                onClick = { if (open) controller.closeRemoval() else controller.openRemoval(entry.id) },
+                enabled = !job.running,
+                label = if (removingNow) tr("Removing…") else tr("Remove"),
+                icon = if (removingNow) TetherIcons.Loader else TetherIcons.Trash2,
+                spin = removingNow,
+                contentDescription = tr("Remove {label}", "label" to label),
+                modifier = Modifier
+                    .semantics { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }
+                    .testTag(ProviderCliTags.removeHarness(entry.id)),
+            )
+            if (open) RemovePanel(entry, info, controller, label, onCopy)
+        }
+    }
+}
+
+/** What goes, what stays and who is running; or, with no proof, where it is and how to remove it by hand. */
+@Composable
+private fun RemovePanel(entry: ProviderCliEntry, info: ProviderCliRemove, controller: ProviderCliController, label: String, onCopy: (String) -> Unit) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { reveal.bringIntoView() }
+    val location = SafeText.exact(info.location.orEmpty())
+    val named = tr("Confirm removal of {label}", "label" to label)
+
+    @Composable
+    fun sentence(text: String) = Text(text, color = t.ink, style = settingsText(type.ui, 12.8f, 400, lineHeight = 1.4f))
+
+    @Composable
+    fun exact(text: String) = Text(SafeText.exact(text), color = t.ink, style = settingsText(type.mono, 11.52f, 400, lineHeight = 1.45f))
+
+    CompactCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(reveal)
+                .semantics { contentDescription = named }
+                .testTag(ProviderCliTags.removePanel(entry.id))
+                .padding(horizontal = 14.4.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (info.kind) {
+                ProviderCliRemove.BUNDLED -> sentence(tr("This copy comes with Tether and cannot be removed here."))
+                ProviderCliRemove.MANUAL -> {
+                    sentence(tr("Remove this copy the way you installed it. It is at {location}.", "location" to location))
+                    info.blocker?.let {
+                        sentence(tr("Tether does not remove this copy: it cannot confirm that {file} belongs to it, and this command may delete that file. Check it first.", "file" to SafeText.exact(it)))
+                    }
+                    info.command?.let {
+                        exact(it)
+                        CopyKey(tr("Copy command"), it, onCopy)
+                    }
+                }
+                else -> {
+                    val version = entry.detected.version?.let { "v${SafeText.line(it)}" }
+                    sentence(tr("Remove {program} at {location}?", "program" to listOfNotNull(label, version).joinToString(" "), "location" to location))
+                    info.files.forEach { exact(it) }
+                    if (info.kind == ProviderCliRemove.NPM) info.command?.let { exact(it) }
+                    sentence(tr("Your sign-ins, settings and chats stay."))
+                    if (info.runningChats > 0) {
+                        sentence(
+                            trn(
+                                info.runningChats,
+                                "{n} chat with {label} is running. Removing it won’t stop the chat.",
+                                "{n} chats with {label} are running. Removing it won’t stop them.",
+                                "label" to label,
+                            ),
+                        )
+                    }
+                    sentence(tr("New turns may fail if they need this copy."))
+                }
+            }
+            if (controller.removalChanged) ErrorNote(tr("This copy changed since it was shown, so nothing was removed. Check it again."))
+            KeyRow {
+                if (info.removable) {
+                    ProviderKey(
+                        onClick = { controller.remove(entry.id, info) },
+                        enabled = !controller.checkingRemoval && !entry.installJob.running && controller.removeRequests[entry.id] != true,
+                        tone = KeyTone.Danger,
+                        label = tr("Remove {label}", "label" to label),
+                        icon = TetherIcons.Trash2,
+                        modifier = Modifier.testTag(ProviderCliTags.removeConfirm(entry.id)),
+                    )
+                }
+                ProviderKey(
+                    onClick = { controller.closeRemoval() },
+                    label = if (info.removable) tr("Cancel") else tr("Close"),
+                    modifier = Modifier.testTag(ProviderCliTags.removeClose(entry.id)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, controller: ProviderCliController, onCopy: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val apiKey = form.authKind == "api-key"
+    val services = connectsServices(entry.id)
+    val pick = form.keyPick?.takeIf { apiKey && it.id == form.subProvider }
+    val nameFocus = remember { FocusRequester() }
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.keyPick) {
+        if (form.keyPick != null) {
+            reveal.bringIntoView()
+            runCatching { nameFocus.requestFocus() }
+        }
+    }
     Column(
-        modifier = Modifier.fillMaxWidth().background(t.graphiteRaised).padding(horizontal = 14.4.dp, vertical = 13.6.dp),
+        modifier = Modifier.fillMaxWidth().then(if (form.keyPick != null) Modifier.bringIntoViewRequester(reveal) else Modifier)
+            .background(t.graphiteRaised).padding(horizontal = 14.4.dp, vertical = 13.6.dp),
         verticalArrangement = Arrangement.spacedBy(11.2.dp),
     ) {
+        pick?.let { InfoNote(tr("This saves a new account for {service}. The account you started from is not changed.", "service" to SafeText.line(it.label))) }
         if (entry.id != "claude" && entry.supportsOAuth && entry.supportsApiKey) {
             val shape = RoundedCornerShape(8.dp)
             Row(Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).selectableGroup()) {
-                AuthTab(if (entry.oauthMode == "device") tr("Sign in (Device code)") else tr("Sign in (OAuth)"), TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
+                val link = if (services) tr("Sign in with a link") else if (entry.oauthMode == "device") tr("Sign in (Device code)") else tr("Sign in (OAuth)")
+                AuthTab(link, TetherIcons.LogIn, !apiKey) { form.authKind = "oauth" }
                 AuthTab(tr("API key"), TetherIcons.KeyRound, apiKey) { form.authKind = "api-key" }
             }
         }
         val fields = buildList<@Composable () -> Unit> {
-            add { ProviderInput(tr("Account name"), form.label, { form.label = it }, tr("e.g. Work {provider}", "provider" to SafeText.line(entry.label))) }
-            if (entry.subProviders.isNotEmpty()) {
+            add { ProviderInput(tr("Account name"), form.label, { form.label = it }, tr("e.g. Work {provider}", "provider" to SafeText.line(entry.label)), focus = nameFocus) }
+            if (entry.subProviders.isNotEmpty() && (apiKey || !services)) {
                 add {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         FieldLabel(tr("Integration"))
+                        val keyed = entry.subProviders.filter { sp -> sp.key || entry.subProviders.none { it.key } }
+                        val options = keyed.map { TetherSelectOption(it.id, SafeText.line(it.label)) }
                         TetherSelect(
-                            options = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) },
-                            selectedValue = form.subProvider.ifBlank { entry.subProviders.first().id },
+                            options = if (form.subProvider.isEmpty()) listOf(TetherSelectOption("", tr("Choose a service"))) + options else options,
+                            selectedValue = form.subProvider,
                             onSelect = { option ->
+                                // Another service never keeps what was typed for the last one.
+                                if (form.subProvider.isNotEmpty() && option.value != form.subProvider) {
+                                    form.label = ""
+                                    form.apiKey = ""
+                                }
                                 form.subProvider = option.value
-                                entry.subProviders.firstOrNull { it.id == option.value }?.apiKeyVar?.takeIf { it.isNotBlank() }?.let { form.apiKeyVar = it }
+                                form.apiKeyVar = entry.subProviders.firstOrNull { it.id == option.value }?.apiKeyVar.orEmpty()
                             },
                             modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.Integration),
                             contentDescription = tr("Integration"),
@@ -1076,7 +1276,7 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
                 }
             }
             if (apiKey) {
-                add { ProviderInput(tr("Environment variable"), form.apiKeyVar, { form.apiKeyVar = it.uppercase() }, entry.defaultApiKeyVar ?: "API_KEY") }
+                add { ProviderInput(tr("Environment variable"), form.apiKeyVar, { form.apiKeyVar = it.uppercase() }, entry.defaultApiKeyVar ?: "API_KEY", readOnly = services) }
                 add { ProviderInput(tr("API key"), form.apiKey, { form.apiKey = it }, tr("Paste API key…"), secret = true) }
             }
         }
@@ -1092,6 +1292,9 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
                 }
             }
         }
+        pick?.keyCommand?.let { command ->
+            TerminalCommand(tr("Or add the key to {account} in a terminal on the Tether computer:", "account" to form.keyPickFrom), command, onCopy)
+        }
         KeyRow {
             ProviderKey(
                 onClick = {
@@ -1106,15 +1309,16 @@ private fun AddAccountForm(entry: ProviderCliEntry, form: ProviderCliForm, contr
                         form.adding = false
                         form.label = ""
                         form.apiKey = ""
+                        form.keyPick = null
                     }
                 },
-                enabled = !controller.accountBusy && form.label.isNotBlank() && (!apiKey || form.apiKey.isNotBlank()),
+                enabled = !controller.accountBusy && form.label.isNotBlank() && (!apiKey || (form.apiKey.isNotBlank() && (!services || form.subProvider.isNotEmpty()))),
                 tone = KeyTone.Primary,
-                label = if (controller.accountBusy) tr("Saving…") else if (!apiKey) tr("Create & sign in") else tr("Save account"),
+                label = if (controller.accountBusy) tr("Saving…") else if (apiKey) tr("Save account") else if (services) tr("Create & connect a service") else tr("Create & sign in"),
                 icon = TetherIcons.Plus,
                 iconSize = 14.dp,
             )
-            ProviderKey(onClick = { form.adding = false }, label = tr("Cancel"))
+            ProviderKey(onClick = { form.adding = false; form.label = ""; form.apiKey = "" }, label = tr("Cancel"))
         }
     }
 }
@@ -1170,7 +1374,16 @@ private fun ProviderAccountItem(
     val busy = controller.accountBusy
     val name = SafeText.line(accountLabelText(account.label))
     val apiKey = account.authKind == "api-key"
-    val liveLoggedIn = status?.loggedIn ?: account.loggedIn
+    val unverified = status?.unverified == true
+    val liveLoggedIn = if (unverified) null else status?.loggedIn ?: account.loggedIn
+    val multi = connectsServices(entry.id)
+    val services = status?.services.takeIf { multi }
+    // Sign out names a saved sign-in; a status that lists none leaves the provider's fixed list.
+    val signOutChoices = services?.filter { it.saved } ?: entry.subProviders
+    val unchecked = if (unverified) {
+        val missing = if (status?.detail == "Pi CLI not installed") " " + tr("Pi is not installed on the Tether computer.") else ""
+        tr("Could not check this account.") + missing
+    } else null
 
     KvRow(
         copy = {
@@ -1188,6 +1401,10 @@ private fun ProviderAccountItem(
                 SafeText.line(
                     when {
                         checking -> tr("Checking status…")
+                        unchecked != null -> unchecked
+                        services != null -> services.filter { it.connected }.map { serviceName(entry.id, it) }.let { names ->
+                            if (names.isEmpty()) tr("No service connected yet") else tr("Connected: {services}", "services" to names.joinToString(", "))
+                        }
                         !status?.detail.isNullOrBlank() -> status.detail.orEmpty()
                         account.hasApiKey -> "${account.apiKeyEnvVar ?: tr("API key")} (${account.apiKeyHint ?: "••••"})"
                         !account.email.isNullOrBlank() -> account.email.orEmpty()
@@ -1199,11 +1416,12 @@ private fun ProviderAccountItem(
     ) {
         if (signInSafe && entry.supportsOAuth && !apiKey) {
             ProviderKey(
-                onClick = { controller.startLogin(entry.id, account.id, account.subProvider ?: entry.subProviders.firstOrNull()?.id) },
+                onClick = { if (multi) controller.openConnect(form, account.id) else controller.startLogin(entry.id, account.id) },
                 enabled = entry.installed,
                 tone = KeyTone.Primary,
-                label = if (liveLoggedIn == true) tr("Re-sign in") else tr("Sign in"),
+                label = if (multi) tr("Connect a service") else if (liveLoggedIn == true) tr("Re-sign in") else tr("Sign in"),
                 icon = TetherIcons.LogIn,
+                modifier = Modifier.testTag(ConnectTags.open(account.id)),
             )
         }
         if (apiKey) {
@@ -1217,11 +1435,11 @@ private fun ProviderAccountItem(
             )
         }
         ProviderKey(onClick = { controller.checkAccountStatus(entry.id, account.id) }, label = tr("Check"), icon = TetherIcons.RefreshCw, spin = checking)
-        if (signInSafe && liveLoggedIn == true && !apiKey) {
+        if (signInSafe && liveLoggedIn == true && !apiKey && !(services != null && signOutChoices.isEmpty())) {
             ProviderKey(
                 onClick = {
                     // Only a sign-in the list shows is picked first, so Confirm never sends a hidden one (web PROV r3 note 1).
-                    form.signOutTarget = account.subProvider?.takeIf { sp -> entry.subProviders.any { it.id == sp } } ?: entry.subProviders.firstOrNull()?.id.orEmpty()
+                    form.signOutTarget = account.subProvider?.takeIf { sp -> signOutChoices.any { it.id == sp } } ?: signOutChoices.firstOrNull()?.id.orEmpty()
                     form.toggleConfirm(account.id, ProviderCliConfirm.Action.SignOut)
                 },
                 label = tr("Sign out"),
@@ -1242,6 +1460,26 @@ private fun ProviderAccountItem(
         }
     }
 
+    if (multi && form.connecting == account.id) {
+        ConnectServiceSheet(
+            provider = entry.id,
+            providerLabel = SafeText.line(entry.label),
+            services = services ?: entry.subProviders,
+            known = services != null,
+            loading = checking,
+            reason = status?.error ?: unchecked ?: status?.detail,
+            onPick = { service, byKey -> controller.pickService(form, account.id, name, service, byKey) },
+            onSignOut = { service ->
+                form.connecting = null
+                form.signOutTarget = service.id
+                if (form.confirming != ProviderCliConfirm(account.id, ProviderCliConfirm.Action.SignOut)) {
+                    form.toggleConfirm(account.id, ProviderCliConfirm.Action.SignOut)
+                }
+            },
+            onClose = { form.connecting = null },
+        )
+    }
+
     // Asked first, with the account and its folder named (web a5258c3b :1165-1212).
     val asked = form.confirming?.takeIf { it.accountId == account.id }?.action
     if (asked != null) {
@@ -1260,14 +1498,20 @@ private fun ProviderAccountItem(
                 style = settingsText(type.ui, 12.48f, 400, lineHeight = 1.4f),
             )
             // Pi and OpenCode sign out of one named sign-in; the web asks which (PROV-125).
-            if (!remove && entry.subProviders.isNotEmpty()) {
+            // The sign-in to remove is the one on screen, never one put in its place by a newer status.
+            val target = signOutChoices.firstOrNull { it.id == form.signOutTarget }
+            val envVar = services?.firstOrNull { it.id == target?.id }?.envVar
+            if (!remove && target != null && envVar != null) {
+                InfoNote(tr("{variable} is also set for this account, so {service} keeps working after you sign out.", "variable" to SafeText.line(envVar), "service" to serviceName(entry.id, target)))
+            }
+            if (!remove && signOutChoices.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FieldLabel(tr("Sign-in to remove"))
-                    val targets = entry.subProviders.map { TetherSelectOption(it.id, SafeText.line(it.label)) }
+                    val targets = signOutChoices.map { TetherSelectOption(it.id, serviceName(entry.id, it)) }
                     val picked = targets.firstOrNull { it.value == form.signOutTarget }?.label
                     TetherSelect(
-                        options = targets,
-                        selectedValue = form.signOutTarget,
+                        options = if (target == null) listOf(TetherSelectOption("", tr("Choose a service"))) + targets else targets,
+                        selectedValue = target?.id.orEmpty(),
                         onSelect = { form.signOutTarget = it.value },
                         modifier = Modifier.fillMaxWidth().testTag(ProviderCliTags.signOutTarget(account.id)),
                         // The trigger's own value is not read out, so the picked sign-in rides in its name (as ClaudeAccountsSection's sync select).
@@ -1279,10 +1523,9 @@ private fun ProviderAccountItem(
                 ProviderKey(
                     onClick = {
                         form.closeConfirm()
-                        val target = entry.subProviders.takeIf { it.isNotEmpty() }?.let { list -> form.signOutTarget.takeIf { sp -> list.any { it.id == sp } } ?: list.first().id }
-                        if (remove) controller.removeAccount(entry.id, account.id) else controller.logoutAccount(entry.id, account.id, target)
+                        if (remove) controller.removeAccount(entry.id, account.id) else controller.logoutAccount(entry.id, account.id, target?.id)
                     },
-                    enabled = !remove || !busy,
+                    enabled = if (remove) !busy else !checking && (!(multi || signOutChoices.isNotEmpty()) || target != null),
                     tone = KeyTone.Danger,
                     label = if (remove) tr("Confirm removal") else tr("Confirm sign out"),
                     icon = if (remove) TetherIcons.Trash2 else TetherIcons.LogOut,
@@ -1364,6 +1607,18 @@ private fun LoginSteps(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    val multi = connectsServices(entry.id)
+    val service = controller.loginServices["${entry.id}:${account.id}"].takeIf { multi }
+    val open = login.status != "error" && login.status != "success"
+    if (service != null) {
+        Text(
+            tr("Sign {provider} in to {service}", "provider" to SafeText.line(entry.label), "service" to serviceName(entry.id, service, false)),
+            color = t.ink,
+            style = settingsText(type.ui, 13.44f, 650),
+            modifier = Modifier.semantics { heading() },
+        )
+        if (login.status != "success") serviceNotes(entry.id, SafeText.line(entry.label), service.id).forEach { InfoNote(it) }
+    }
     if (login.status == "pending-url") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(TetherIcons.Loader, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp).spinning(true))
@@ -1371,11 +1626,11 @@ private fun LoginSteps(
         }
     }
     // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
-    val url = login.url
+    val url = login.url.takeIf { open }
     val link = remember(url) { url?.let(ClaudeLoginLink::parse) }
     var unopened by remember(url) { mutableStateOf(false) }
     if (url != null && link == null) ErrorNote(ClaudeAccountsCopy.LINK_REFUSED)
-    if (url != null || loginActive(login.status)) {
+    if (open) {
         KeyRow {
             if (url != null && link != null) {
                 ProviderKey(
@@ -1406,7 +1661,7 @@ private fun LoginSteps(
         }
     }
     if (unopened && link != null) ErrorNote(if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP)
-    login.userCode?.let { code ->
+    login.userCode?.takeIf { open }?.let { code ->
         val shape = RoundedCornerShape(8.dp)
         FlowRow(
             modifier = Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).padding(horizontal = 13.dp, vertical = 8.2.dp),
@@ -1418,7 +1673,7 @@ private fun LoginSteps(
             CopyKey(tr("Copy code"), code, onCopy)
         }
     }
-    login.detail?.let { InfoNote(SafeText.line(it)) }
+    if (open && login.detail != null) InfoNote(SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()))
     if (login.status == "awaiting-code") {
         val code = form.codes[account.id].orEmpty()
         SubmitRow(
@@ -1427,7 +1682,7 @@ private fun LoginSteps(
                     tr("Authorization code"),
                     code,
                     { form.codes[account.id] = it },
-                    tr("Paste authorization code…"),
+                    if (multi) tr("Paste the code or address…") else tr("Paste authorization code…"),
                     autoCorrect = false,
                     showLabel = false,
                 )
@@ -1448,11 +1703,33 @@ private fun LoginSteps(
         }
     }
     login.error?.let { ErrorNote(SafeText.line(it)) }
+    login.command?.let { TerminalCommand(null, it, onCopy) }
+    if (service != null && login.status == "error") {
+        KeyRow {
+            ProviderKey(
+                onClick = { controller.cancelLogin(entry.id, account.id) { controller.openConnect(form, account.id) } },
+                label = tr("Choose another service"),
+                modifier = Modifier.testTag(ProviderCliTags.ChooseAnother),
+            )
+        }
+    }
+    val command = service?.linkCommand
+    if (command != null && login.command == null && login.status != "success") {
+        TerminalCommand(tr("Or run this in a terminal on the Tether computer"), command, onCopy)
+    }
+}
+
+/** A command to paste on the host, shown exactly as it will paste. */
+@Composable
+private fun TerminalCommand(title: String?, command: String, onCopy: (String) -> Unit) {
+    title?.let { InfoNote(it) }
+    Text(SafeText.exact(command), color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.mono, 11.52f, 400, lineHeight = 1.45f))
+    KeyRow { CopyKey(tr("Copy command"), command, onCopy) }
 }
 
 /** Says tr("Copied") for a moment, as the web's copy keys do. */
 @Composable
-private fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
+internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
     var copied by remember(text) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -1602,6 +1879,8 @@ private fun ProviderInput(
     secret: Boolean = false,
     autoCorrect: Boolean = true,
     showLabel: Boolean = true,
+    readOnly: Boolean = false,
+    focus: FocusRequester? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -1630,6 +1909,7 @@ private fun ProviderInput(
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
+                    readOnly = readOnly,
                     singleLine = true,
                     visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions = when {
@@ -1640,7 +1920,7 @@ private fun ProviderInput(
                     textStyle = style.copy(color = t.ink),
                     cursorBrush = SolidColor(t.accent),
                     interactionSource = source,
-                    modifier = guard.fillMaxWidth().semantics {
+                    modifier = guard.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics {
                         contentDescription = label
                         if (secret) password()
                     },

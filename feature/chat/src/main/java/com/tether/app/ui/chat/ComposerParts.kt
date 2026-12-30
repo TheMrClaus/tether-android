@@ -449,6 +449,8 @@ internal fun QueuedMessages(
     /** W34: v151: the instruction row has no X, whatever the stage (chat-view.tsx:1632 `!handoverRequest`). */
     handoverV151: Boolean = false,
     handedOff: Boolean = false,
+    /** A handover is pending on this session (a stage, or the row's `handoverPending`): no queued row gets an action. */
+    handoverPending: Boolean = false,
     /** v165: the connected server speaks Steer: every waiting row gets the action, not only the next one. */
     steerEnabled: Boolean = false,
     /** v165: the setting is "Hold until I press Steer": a row that would go in on its own waits for Steer or the turn end. */
@@ -482,7 +484,7 @@ internal fun QueuedMessages(
     val capDp = minOf(176f, LocalConfiguration.current.screenHeightDp * 0.34f).dp
     fun refusedOf(message: QueuedMessage) = steerEnabled && !message.held && steerStates[message.queueId] == com.tether.app.client.QueueRowSteer.Refused
     fun holdOf(message: QueuedMessage) = steerHold && !message.held && !message.isPeer && !message.isHandoverRequest && QueueWait.isSteered(steerCapable, message)
-    fun offerOf(message: QueuedMessage) = !handedOff && QueueWait.rowOffersAction(message, steerEnabled, interruptSendId)
+    fun offerOf(message: QueuedMessage) = !handedOff && QueueWait.rowOffersAction(message, steerEnabled, interruptSendId, handoverPending)
     fun actionOf(message: QueuedMessage) = if (steerEnabled) QueueWait.rowAction(steerCapable, message, refusedOf(message)) else QueueWait.RowAction.InterruptAndSend
     fun rowInterrupt(message: QueuedMessage): (String) -> Unit = { turnId -> if (onInterruptRow != null) onInterruptRow(message.queueId, turnId) else onInterruptNow(turnId) }
     fun summaryOf(message: QueuedMessage, index: Int): QueueWait.QueueRowSummary {
@@ -599,7 +601,8 @@ internal sealed interface QueueCommit {
 
 /** Blank removes; a changed text saves trimmed; an unchanged one does nothing. */
 internal fun queueCommit(edited: String, serverText: String): QueueCommit {
-    val trimmed = edited.trim()
+    // As in the composer: leading space is part of the message, only the end is trimmed.
+    val trimmed = edited.trimEnd()
     return when {
         trimmed.isEmpty() -> QueueCommit.Remove
         trimmed != serverText -> QueueCommit.Save(trimmed)

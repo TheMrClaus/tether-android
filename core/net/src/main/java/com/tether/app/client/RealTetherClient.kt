@@ -13,6 +13,7 @@ import com.tether.app.protocol.GrantedPermissions
 import com.tether.app.protocol.HELLO_CLIENT_ANDROID
 import com.tether.app.protocol.NodeSummary
 import com.tether.app.protocol.PROTOCOL_VERSION
+import com.tether.app.protocol.reduce.SlashReasons
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
@@ -49,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,6 +122,10 @@ private const val TRIM_MEMORY_RUNNING_LOW = 10
 
 /** use-tether.ts:339, the web's word for any frame its `send` could not put on the link. */
 private val LINK_RECONNECTING: String get() = tr("The secure link is reconnecting. Your input was not sent.")
+
+/** W129: how long a refused text that could not be stored waits for its next try (doubling, up to the maximum). */
+private const val REFUSAL_RETRY_MS = 500L
+private const val REFUSAL_RETRY_MAX_MS = 30_000L
 
 /** At most one consent-refusal full resync per session in this window (tth-9hvv, #5). */
 private const val CONSENT_RESYNC_DEBOUNCE_MS = 10_000L
@@ -409,6 +415,11 @@ class RealTetherClient(
      * attachment goes inline on the `send` frame, as before.
      */
     private val attachmentUploads: AttachmentUploads? = null,
+    /**
+     * W129: the composer drafts. A refused slash command's text is stored here before its pending record goes, so it is
+     * never only in memory (no screen alive, process death). Null = off (tests): [refusedCommands] alone carries it.
+     */
+    private val refusedDrafts: com.tether.app.ui.prefs.DraftStore? = null,
 ) : TetherClient {
 
     override val uploads: AttachmentUploads? get() = attachmentUploads
@@ -1032,6 +1043,8 @@ class RealTetherClient(
 
     private val storedSettingsLoadedState = MutableStateFlow(false)
     override val storedSettingsLoaded: StateFlow<Boolean> = storedSettingsLoadedState
+    private val sessionLoadedState = MutableStateFlow(false)
+    override val sessionLoaded: StateFlow<Boolean> = sessionLoadedState
 
     // T5.3 search (SearchSync.kt): both searches' state, on the current handshaken socket.
     private val searchSync = SearchSync { message ->
@@ -1947,10 +1960,18 @@ class RealTetherClient(
         val origin = target ?: return
         // A stop() whose disk wipe has not landed yet: what is there is dead.
         val raw = if (synchronized(lock) { wipeLanded != pendingWipe }) null else readQuietly { settings.readPendingInput(origin) }
+        // W129: a key whose text is already in a draft (the process ended before the record was dropped) is never sent again.
+        val stored = try {
+            refusedDrafts?.refusedKeys(origin).orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptySet()
+        }
         var photoLost = GivenUp.NONE
         val expired = synchronized(lock) {
             if (pendingLoaded || pendingOrigin != origin || currentOriginLocked() != origin) return
-            val restore = restorePendingLocked(raw, setAside.remove(origin))
+            val restore = restorePendingLocked(raw, setAside.remove(origin), stored)
             photoLost = givenUpLocked(restore.lost)
             givenUpLocked(restore.expired)
         }
@@ -2487,6 +2508,7 @@ class RealTetherClient(
             var connectedEarly = false
             try {
                 switch?.let(::completeOriginSwitch)
+                sessionLoadedState.value = true
                 // ta-coik.36: the connect starts NOW, alongside the local bind below, instead of after
                 // it (before: settings -> saved-copy bind -> pending read -> probe; now: settings ->
                 // probe || saved-copy bind + pending read). Only a probe goes out here: the socket is
@@ -3867,6 +3889,7 @@ class RealTetherClient(
                     return
                 }
                 if (takeForkRefusal(message)) return
+                if (takeSlashRefusal(webSocket, message)) return
                 // v154: `supervisor_down` naming a pending send / queue-add is FINAL for it: failed at once, text
                 // kept, never redelivered (the record leaves the store and its key is tombstoned).
                 if (message.code == ERROR_CODE_SUPERVISOR_DOWN) refuseSupervisorDown(webSocket, message.recordKey)
@@ -3896,7 +3919,11 @@ class RealTetherClient(
                     }
                     HandoverRoute.Composer -> handoverRefusalsFlow.tryEmit(Unit)
                     // use-tether.ts :1860-1863: a refused Fork again / keep / close (no requestId) reads as the plain fork sentence.
-                    null -> if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
+                    // v201: a create refused for its first command reads as the box says it, in the app's language.
+                    null -> if (message.requestId != null && message.sessionId == null && message.code?.startsWith("slash_") == true) {
+                        val words = SlashReasons.newChat(message.code!!, LabelText.label(message.commandName), message.control)
+                        emitServerErrorIfCurrent(webSocket, words ?: message.message)
+                    } else if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
                         emitServerErrorIfCurrent(webSocket, ForkActions.errorText(message.code, message.message))
                     } else {
                         val reading = Handover.readError(message.message, handoverRequestedAt, clock(), Handover.v151(serverProtocolVersionState.value))
@@ -3908,7 +3935,10 @@ class RealTetherClient(
                 var errorReply: CreateErrorReply? = null
                 ifCurrent(webSocket) {
                     createErrorSeq += 1
-                    val reply = CreateErrorReply(LabelText.error(message.message), createErrorSeq, message.requestId, epoch, socketOrigin)
+                    val reply = CreateErrorReply(
+                        LabelText.error(message.message), createErrorSeq, message.requestId, epoch, socketOrigin,
+                        code = message.code, commandName = LabelText.label(message.commandName), control = message.control,
+                    )
                     createErrorsState.value = reply
                     createErrorRepliesFlow.tryEmit(reply)
                     message.requestId?.let { recordCreateReplyLocked(it, CreateReplyRecord.Failed(reply)) }
@@ -4685,7 +4715,7 @@ class RealTetherClient(
                 return@synchronized AttachmentSendResult.NotLive
             }
             val inlineFrame = if (uploadIds.isEmpty()) frame else ClientMessage.Send(sessionId, text, key, attachments, mention, context = context).encode()
-            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).mapNotNull { record ->
+            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).filter { it.key !in refusing }.mapNotNull { record ->
                 // Not bound to uploads: the inline frame built above. Bound: whatever its uploads allow now.
                 if (record.key == key && !bound) return@mapNotNull record.key to inlineFrame
                 frameForRecord(record)?.let { record.key to it.encode() }
@@ -4753,14 +4783,14 @@ class RealTetherClient(
      * the socket is still the create's ([expectedEpoch]); a sign-in switch (login / pair, on IO)
      * therefore cannot slip between the check and the record and file it in another server's outbox.
      */
-    override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long): Boolean {
+    override fun sendFirst(sessionId: String, text: String, expectedOrigin: String, expectedEpoch: Long, key: String?): Boolean {
         var evicted = GivenUp.NONE
         val recorded = synchronized(lock) {
             if (pendingOrigin != expectedOrigin || socketOrigin != expectedOrigin || socket == null) return@synchronized false
             if (epoch != expectedEpoch || haltedLocked()) return@synchronized false
             val session = sessionsState.value.firstOrNull { it.id == sessionId } ?: return@synchronized false
             if (session.readOnly || !session.handedOffTo.isNullOrEmpty()) return@synchronized false
-            evicted = recordLocked(PendingInput.KIND_SEND, sessionId, text, null, null)
+            evicted = recordLocked(PendingInput.KIND_SEND, sessionId, text, null, null, key = key)
             true
         }
         if (recorded) afterRecord(evicted)
@@ -4820,8 +4850,10 @@ class RealTetherClient(
         attachments: List<Attachment>?,
         mention: com.tether.app.protocol.DelegateMention?,
         context: com.tether.app.protocol.MessageContext? = null,
+        /** v201: the key `create.firstSlash` already named; null mints one. */
+        key: String? = null,
     ): GivenUp {
-        val result = PendingInput.addRecord(pendingStore, PendingInput.newKey(), kind, sessionId, text, clock(), attachments, mention, context)
+        val result = PendingInput.addRecord(pendingStore, key ?: PendingInput.newKey(), kind, sessionId, text, clock(), attachments, mention, context)
         pendingStore = result.store
         forgetLocked(result.evicted.map { it.key })
         return givenUpLocked(result.evicted)
@@ -4881,6 +4913,7 @@ class RealTetherClient(
             ws = socket ?: return
             // A2: a record whose photos are still uploading is held (no frame), not marked as tried.
             val sendable = PendingInput.sendableRecords(pendingStore, reconciledSessions)
+                .filter { it.key !in refusing }
                 .mapNotNull { record -> frameForRecord(record)?.let { record to it } }
             if (sendable.isEmpty()) return
             pendingStore = PendingInput.markSent(pendingStore, sendable.map { it.first.key }, clock())
@@ -5135,6 +5168,63 @@ class RealTetherClient(
         }
     }
 
+    /**
+     * W129 (use-tether.ts, `slash_*`): a slash command refused at admission. Its text is stored as that chat's draft, then
+     * the record leaves the pending store (so no drain sends it again) and the text is handed to [refusedCommands]. A draft
+     * that cannot be written keeps the record. False (the error reads as any other) without a record.
+     */
+    private fun takeSlashRefusal(webSocket: WebSocket, message: ServerMessage.ErrorFrame): Boolean {
+        val code = message.code?.takeIf { it.startsWith("slash_") } ?: return false
+        val sessionId = message.sessionId ?: return false
+        val key = message.recordKey ?: return false
+        var refused: RefusedCommand? = null
+        var handled = false
+        ifCurrent(webSocket) {
+            val record = pendingStore.records.firstOrNull { it.key == key && it.sessionId == sessionId } ?: return@ifCurrent
+            val origin = socketOrigin ?: return@ifCurrent
+            handled = true
+            if (!refusing.add(key)) return@ifCurrent
+            refused = RefusedCommand(sessionId, record.text, origin, code, LabelText.label(message.commandName), LabelText.error(message.message))
+        }
+        val command = refused ?: return handled
+        refusals.trySend(command to key)
+        return true
+    }
+
+    // Guarded by [lock]: the refused keys whose text is being stored. Held: no drain sends them meanwhile.
+    private val refusing = HashSet<String>()
+
+    /** W129: one worker, so refused texts reach the draft store in the order they were refused. */
+    private val refusals: kotlinx.coroutines.channels.Channel<Pair<RefusedCommand, String>> by lazy {
+        kotlinx.coroutines.channels.Channel<Pair<RefusedCommand, String>>(kotlinx.coroutines.channels.Channel.UNLIMITED).also { queue ->
+            scope.launch { for ((command, key) in queue) storeRefusal(command, key) }
+        }
+    }
+
+    /** The record leaves the pending store only once its text is in the draft; a failed write is said once and tried again. */
+    private suspend fun storeRefusal(command: RefusedCommand, key: String) {
+        var wait = REFUSAL_RETRY_MS
+        while (true) {
+            try {
+                refusedDrafts?.appendRefused(command.origin, command.sessionId, key, command.text)
+                break
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (wait == REFUSAL_RETRY_MS) emitError(tr("The refused command's text could not be saved on this device yet. It stays queued here and is tried again."))
+                delay(wait)
+                wait = (wait * 2).coerceAtMost(REFUSAL_RETRY_MAX_MS)
+            }
+        }
+        synchronized(lock) {
+            refusing.remove(key)
+            pendingStore = PendingInput.discardKey(pendingStore, key).store
+            forgetLocked(listOf(key))
+        }
+        persistPending()
+        refusedCommandChannel.trySend(command)
+    }
+
     /** v154: the pending record [key] is refused as `supervisor_down` on [webSocket]: failed now, never redelivered. */
     private fun refuseSupervisorDown(webSocket: WebSocket, key: String?) {
         if (key == null) return
@@ -5275,11 +5365,12 @@ class RealTetherClient(
      */
     private class Restore(val expired: List<PendingRecord>, val lost: List<PendingRecord>)
 
-    private fun restorePendingLocked(raw: String?, overlay: SetAsideStore?): Restore {
+    private fun restorePendingLocked(raw: String?, overlay: SetAsideStore?, refusedStored: Set<String> = emptySet()): Restore {
         val persistedCleared = PendingInput.clearedFromPersisted(raw)
         val cleared = LinkedHashSet(persistedCleared)
         overlay?.let { cleared.addAll(it.cleared) }
         cleared.addAll(clearedKeys)
+        cleared.addAll(refusedStored)
         clearedKeys = LinkedHashSet(cleared.toList().takeLast(PendingInput.MAX_TOMBSTONES))
         var mine = pendingStore
         if (overlay != null) mine = PendingInput.mergeStores(mine, overlay.store, clearedKeys)
@@ -5568,6 +5659,16 @@ class RealTetherClient(
         }
     })
 
+    /** tth-7k0g: shared setup, over the same per-call (server, credential) read as [claudeAccountActions]. */
+    override val claudeSetup: ClaudeSetupApi = HttpClaudeSetup(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
     /** The one-year token routes, over the same per-call (server, credential) read as [claudeAccountActions]. */
     override val claudeYearTokens: ClaudeYearTokenActions = HttpClaudeYearTokenActions(authHttp, authority = {
         val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
@@ -5633,6 +5734,16 @@ class RealTetherClient(
      * screen names.
      */
     override val githubWork: GitHubWorkSource = HttpGitHubWork(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
+    /** W129: the new-chat "/" list, over [authHttp] with the same per-call (server, credential) read as [githubWork]. */
+    override val newChatSlash: NewChatSlashSource = HttpNewChatSlash(authHttp, authority = {
         val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
         when {
             base == null || credential == null -> FilesAuthority.SignedOut
@@ -6691,6 +6802,8 @@ class RealTetherClient(
 
     /** use-tether.ts:1984-1987: the clock reading of the last handover-request that went out (never: far in the past). */
     @Volatile private var handoverRequestedAt = Long.MIN_VALUE / 2
+    private val refusedCommandChannel = kotlinx.coroutines.channels.Channel<RefusedCommand>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+    override val refusedCommands: kotlinx.coroutines.flow.Flow<RefusedCommand> = refusedCommandChannel.receiveAsFlow()
     private val handoverRefusalsFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val handoverRefusals: SharedFlow<Unit> = handoverRefusalsFlow
 

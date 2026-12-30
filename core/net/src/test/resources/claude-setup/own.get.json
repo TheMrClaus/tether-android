@@ -1,0 +1,14 @@
+{
+  "request": "GET /api/claude-setup/own/:accountId",
+  "status": 200,
+  "body": {
+    "own": {
+      "accountId": "claude-work",
+      "exists": true,
+      "lines": 2,
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "editable": true
+    },
+    "text": "Work notes.\n"
+  }
+}
