@@ -288,7 +288,8 @@ class VideoHost(
      */
     fun redraw() {
         val mine = surface ?: return
-        if (disposed || playing) return
+        // The player's own word: this view's copy is only as new as the last composition, and none ran while stopped.
+        if (disposed || player.playing) return
         stillTaken = false
         setFramed(false)
         player.attachSurface(mine)

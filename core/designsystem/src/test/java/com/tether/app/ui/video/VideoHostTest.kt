@@ -187,9 +187,15 @@ class VideoHostTest {
         val texture = android.graphics.SurfaceTexture(0)
         host.texture.surfaceTextureListener!!.onSurfaceTextureAvailable(texture, 10, 10)
         host.sync(ready = true, playing = true, clipWidthPx = 0, clipHeightPx = 0)
+        fake.playing = true
+        val surface = fake.attached
         fake.attached = null
         host.redraw()
         assertTrue(fake.attached == null)
+        // Paused by the stop, with no composition since: the view still thinks it plays.
+        fake.playing = false
+        host.redraw()
+        assertSame(surface, fake.attached)
     }
 
     // --- device findings round 3 ---------------------------------------------------------------------
