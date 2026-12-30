@@ -70,6 +70,7 @@ import com.tether.app.ui.components.TetherDialog
 import com.tether.app.ui.components.TetherInputWell
 import com.tether.app.ui.components.TetherKey
 import com.tether.app.ui.files.FileViewerHost
+import com.tether.app.ui.files.FinishedSaveNotices
 import com.tether.app.ui.files.FileViewerRequest
 import com.tether.app.ui.files.WorkspaceFileBrowser
 import com.tether.app.ui.files.rememberFileViewerState
@@ -522,6 +523,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // screen draws a hidden control as a visible token and the notice only says how many the copy holds.
     // One-line names are counted strictly (a zero-width space or a line break included).
     val copyNotices = remember { CopyNotices() }
+    FinishedSaveNotices(copyNotices::say)
     var copiedPath by remember { mutableStateOf(false) }
     var copiedTetherId by remember { mutableStateOf(false) }
     var copiedResumeCommand by remember { mutableStateOf(false) }

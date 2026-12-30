@@ -74,6 +74,7 @@ private const val VIEW_MODEL_KEY = "workspace-file-browser"
 /** A save that starts asks for its background job ([FileSaveJobService]). [context] is the application's. */
 internal fun keepSavesAlive(context: android.content.Context) {
     FileSaves.app.onStarted = { FileSaveJobService.schedule(context) }
+    FileSaves.app.onFinished = { done -> SaveNotification.post(context, done) }
 }
 
 /**
@@ -117,7 +118,7 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
     val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
         val entry = saving
         saving = null
-        if (uri != null && entry != null) state.saveTo(entry, uri)
+        if (uri != null) if (entry != null) state.saveTo(entry, uri) else state.saves.lost()
     }
 
     if (!state.isOpen) return

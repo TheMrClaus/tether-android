@@ -799,11 +799,17 @@ class FileBrowserState(
     // --- Native exports ---
 
     /** Save to device runs here, so it outlives the browser. */
-    internal val saves: FileSaves by lazy { injectedSaves ?: FileSaves(scope) }
+    internal val saves: FileSaves by lazy {
+        (injectedSaves ?: FileSaves(scope)).also { it.watch("browser") { path -> isOpen && path in mySaves } }
+    }
+
+    /** The paths saved from here: while the browser is open it says how those ended. */
+    private val mySaves = mutableSetOf<String>()
 
     fun saveTo(entry: WorkspaceFileEntry, target: Uri) {
         mutationError = ""
         notice = null
+        mySaves.add(entry.path)
         val job = saves.start(platform, files, entry, target)
         scope.launch {
             when (val result = job.await().getOrThrow()) {

@@ -95,7 +95,7 @@ fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
     val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
         val entry = saving
         saving = null
-        if (uri != null && entry != null) state.saveTo(uri, entry)
+        if (uri != null) if (entry != null) state.saveTo(uri, entry) else state.saves.lost()
     }
     if (!state.isOpen) return
     Dialog(onDismissRequest = { if (state.fullscreen) state.fullscreen = false else state.close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

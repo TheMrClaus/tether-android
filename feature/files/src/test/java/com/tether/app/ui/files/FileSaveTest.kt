@@ -163,6 +163,49 @@ class FileSaveTest {
         assertNull(saves.running.value.firstOrNull())
     }
 
+    private fun oneByte() = files { _, sink ->
+        sink.write(1)
+        FilesResult.Ok(1L)
+    }
+
+    @Test fun aSaveNoScreenIsShowingIsToldAndKeptForTheNextScreenOnce() = runTest {
+        val saves = saves()
+        val told = mutableListOf<FinishedSave>()
+        saves.onFinished = { told += it }
+        saves.watch("viewer") { it == "/elsewhere" }
+        saves.start(platform, oneByte(), entry, target).join()
+        assertEquals(listOf(entry.name), told.map { it.name })
+        assertEquals(told, saves.unseen.value)
+        saves.seen(told.map { it.id })
+        assertTrue(saves.unseen.value.isEmpty())
+        saves.watch("viewer") { it == entry.path }
+        saves.start(platform, oneByte(), entry, target).join()
+        assertEquals("the notification is left either way", 2, told.size)
+        assertTrue(saves.unseen.value.isEmpty())
+    }
+
+    @Test fun theViewerShowsItsOwnSaveAndAClosedOneLeavesItToTheApp() = runTest {
+        val saves = saves()
+        val file = FilesFixtures.file("notes.bin", 1)
+        val viewer = FileViewerState(oneByte(), platform, this, saves)
+        viewer.open(FileViewerRequest(file.path))
+        saves.start(platform, oneByte(), file, target).join()
+        assertTrue(saves.unseen.value.isEmpty())
+        viewer.close()
+        saves.start(platform, oneByte(), file, target).join()
+        assertEquals(1, saves.unseen.value.size)
+    }
+
+    @Test fun anEmptyPathIsNeverRequestedAndTheDocumentIsLeftAlone() = runTest {
+        val saves = saves()
+        val source = files { _, _ -> throw AssertionError("requested") }
+        val result = saves.start(platform, source, entry.copy(path = ""), target).await().getOrThrow()
+        assertEquals(FilesResult.Failed(FileSaves.NOTHING_SAVED), result)
+        assertFalse(docs.opened)
+        assertFalse(docs.deleted)
+        assertEquals(listOf<String?>(FileSaves.NOTHING_SAVED), saves.unseen.value.map { it.failure })
+    }
+
     /** Closing the sheet and then ending the scope the viewer runs in (the screen left) stops no save. */
     @Test fun leavingTheScreenDoesNotStopASaveStartedFromTheViewer() = runTest {
         val saves = saves()

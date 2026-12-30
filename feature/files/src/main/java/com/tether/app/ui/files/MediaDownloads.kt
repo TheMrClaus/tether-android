@@ -65,6 +65,13 @@ class MediaDownloads internal constructor(
     /** How the last save of each source ended, in words. */
     internal val outcomes = mutableStateMapOf<String, String>()
 
+    /** The sources whose status line is on screen now (once per line). */
+    internal val shown = mutableListOf<String>()
+
+    init {
+        saves.watch("media") { it in shown }
+    }
+
     internal fun save(src: String, name: String, size: Long?, target: Uri) {
         outcomes.remove(src)
         val entry = WorkspaceFileEntry(name, src, size ?: 0L, 0.0, false)
@@ -94,6 +101,10 @@ class MediaDownloader internal constructor(
     /** The running save of [src] with its Cancel, or how it ended; nothing when neither. */
     @Composable
     fun Status(src: String, modifier: Modifier = Modifier) {
+        DisposableEffect(downloads, src) {
+            downloads.shown.add(src)
+            onDispose { downloads.shown.remove(src) }
+        }
         val running by downloads.saves.running.collectAsState()
         val save = running.lastOrNull { it.path == src }
         if (save != null) {
@@ -116,7 +127,7 @@ fun rememberMediaDownloader(source: ToolMediaSource): MediaDownloader {
     val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
         val src = pendingSrc
         pendingSrc = null
-        if (uri != null && src != null) model.downloads.save(src, pendingName, pendingSize.takeIf { it > 0 }, uri)
+        if (uri != null) if (src != null) model.downloads.save(src, pendingName, pendingSize.takeIf { it > 0 }, uri) else model.downloads.saves.lost()
     }
     return remember(model, createDocument) {
         MediaDownloader(model.downloads) { src, name, size ->

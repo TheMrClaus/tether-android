@@ -167,6 +167,11 @@ class FileViewerState(
     /** Save to device runs here, so it outlives the sheet. */
     internal val saves: FileSaves = saves ?: FileSaves(scope)
 
+    init {
+        // While the sheet is on a file it says how that file's save ended.
+        this.saves.watch("viewer") { request?.path == it }
+    }
+
     var request by mutableStateOf<FileViewerRequest?>(null)
         private set
     var probe by mutableStateOf<ViewerProbe>(ViewerProbe.Loading)
