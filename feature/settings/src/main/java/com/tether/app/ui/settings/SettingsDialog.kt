@@ -588,7 +588,7 @@ fun SettingsFrame(
                     is SetupPage.Editor -> when {
                         page.draft.kind == SetupKind.Own -> SetupText.accOwnIns
                         page.draft.kind == SetupKind.Instructions -> SetupText.libInstructions
-                        page.draft.id == null -> SetupText.ruleNew
+                        page.draft.id == null -> if (page.draft.kind == SetupKind.Agent) SetupAgentText.ruleNew else SetupText.ruleNew
                         else -> com.tether.app.ui.text.SafeText.line(page.draft.name)
                     }
                     is SetupPage.Hand -> com.tether.app.ui.text.SafeText.line(page.group.file.removeSuffix(".md"))
@@ -895,7 +895,12 @@ private fun RuntimeAccountsPanel(
                     }
                     if (credential != null && !syntheticHostDefault) {
                         val keeps = sharedSetup?.view?.let { onlyHereCount(it, credential.id) } ?: 0
-                        host.Remove(credential.id, SetupText.removeKeeps(keeps).takeIf { keeps > 0 })
+                        val agents = sharedSetup?.agentView?.let { onlyHereCount(it, credential.id) } ?: 0
+                        val said = listOfNotNull(
+                            SetupText.removeKeeps(keeps).takeIf { keeps > 0 },
+                            SetupAgentText.removeKeeps(agents).takeIf { agents > 0 },
+                        ).joinToString(" ")
+                        host.Remove(credential.id, said.ifEmpty { null })
                     }
                 }
             }

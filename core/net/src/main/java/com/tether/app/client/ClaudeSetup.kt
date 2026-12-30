@@ -182,7 +182,7 @@ interface ClaudeSetupApi {
     suspend fun saveOwn(origin: String, accountId: String, base: String?, text: String): SetupAnswer<SetupOwnReply>
 
     /** The shared agents. 404: a server without them; the rules still work. */
-    suspend fun agents(origin: String): SetupAnswer<SetupAgentList> = SetupAnswer.Failed(0)
+    suspend fun agents(origin: String): SetupAnswer<SetupAgentList> = SetupAnswer.Failed(404)
 
     /**
      * The same calls for agents: [rule], [create], [save], [delete], [choose], [adopt], [dismiss] and [file] go

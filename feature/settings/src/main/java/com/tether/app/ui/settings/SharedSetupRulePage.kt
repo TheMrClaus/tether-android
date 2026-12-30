@@ -94,9 +94,14 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
     val byId = view.accounts.associateBy { it.id }
     fun nameOf(id: String) = byId[id]?.shownName() ?: id
     val ins = draft.kind == SetupKind.Instructions
+    val agent = draft.kind == SetupKind.Agent
     val isNew = draft.newRule
     val readOnly = ins && !view.instructions.editable
-    val textLabel = if (ins) SetupText.libInstructions else SetupText.ruleText
+    val textLabel = when {
+        ins -> SetupText.libInstructions
+        agent -> SetupAgentText.ruleText
+        else -> SetupText.ruleText
+    }
     var askAgain by remember(draft.serial) { mutableStateOf(false) }
     var deleting by remember(draft.serial) { mutableStateOf(false) }
     val refused = draft.refused
@@ -110,10 +115,23 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         SetupStaleBand(c, draft)
-        rule?.targets.orEmpty().filter { it.state == "own" || it.state == "changed" }.forEach { ChoiceBand(c, draft, rule!!, it, nameOf(it.accountId)) }
+        rule?.targets.orEmpty().forEach { target ->
+            val account = nameOf(target.accountId)
+            // Another file there holds the agent's name: nothing to choose, only that file or the tick.
+            if (sameName(target)) {
+                Band(
+                    SetupAgentText.sameNameTitle(account),
+                    SetupAgentText.sameNameBody(SafeText.line(target.file.orEmpty()), SafeText.line(rule!!.agentName ?: draft.name)),
+                    quote = null,
+                ) {}
+            } else if (needsChoice(target)) {
+                ChoiceBand(c, draft, rule!!, target, account)
+            }
+        }
 
         if (rule != null && !draft.base.who.all && reach(draft.base.who, view.accounts).isEmpty()) {
-            CardRow(narrow, SetupText.whoNone, androidx.compose.ui.text.AnnotatedString(SetupText.ruleUnused), first = true) {
+            val unused = if (agent) SetupAgentText.ruleUnused else SetupText.ruleUnused
+            CardRow(narrow, SetupText.whoNone, androidx.compose.ui.text.AnnotatedString(unused), first = true) {
                 TetherKey(onClick = { askAgain = true }, classes = KeyClasses.ButtonPrimary, label = SetupText.ruleAgain)
             }
         }
@@ -130,14 +148,19 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SetupLabel(textLabel)
             SetupTextArea(
-                draft.serial, draft.text, textLabel, if (ins) "" else SetupText.rulePlaceholder,
+                draft.serial, draft.text, textLabel,
+                when {
+                    ins -> ""
+                    agent -> SetupAgentText.rulePlaceholder
+                    else -> SetupText.rulePlaceholder
+                },
                 openKeyboard = isNew && draft.text.isEmpty(), readOnly = readOnly,
             ) { text -> c.edit { it.copy(text = text) } }
             if (ins) SetupLine(SetupText.insWhere(SafeText.line(view.instructions.path)))
             if (readOnly) SetupLine(readReason(view.instructions.reason.orEmpty()))
             val error = when {
                 draft.text.toByteArray().size > view.maxTextBytes -> SetupText.ruleTooLong
-                refused is SetupRefusal.Text -> refusalText(refused)
+                refused is SetupRefusal.Text -> refusalText(refused, agent)
                 else -> null
             }
             error?.let { SetupWarn(it) }
@@ -160,7 +183,7 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
                         line = if (ins) view.instructions.accounts.firstOrNull { it.accountId == account.id }?.line else null,
                         failed = draft.failed.firstOrNull { it.accountId == account.id }?.reason,
                     )
-                    TickRow(account.shownName(), tick.checked, !tick.locked && !readOnly, SetupRuleTags.tick(account.id), tick.notes.map { noteText(it, account) }) { on ->
+                    TickRow(account.shownName(), tick.checked, !tick.locked && !readOnly, SetupRuleTags.tick(account.id), tick.notes.map { noteText(it, account, agent) }) { on ->
                         c.edit { it.copy(who = tick(it.who, account.id, on)) }
                     }
                 }
@@ -174,59 +197,63 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
                 val names = joined(lost.map { it.shownName() })
                 val said = when {
                     ins -> if (lost.size > 1) SetupText.insLoseMany(names) else SetupText.insLose(names)
+                    agent -> if (lost.size > 1) SetupAgentText.ruleLoseMany(names) else SetupAgentText.ruleLose(names)
                     lost.size > 1 -> SetupText.ruleLoseMany(names)
                     else -> SetupText.ruleLose(names)
                 }
                 SetupWarn(if (rule?.adopted == true) "$said ${SetupText.ruleLoseAdopted(lost.size)}" else said)
             }
-            if (!ins && !draft.who.all && reach(draft.who, view.accounts).isEmpty()) SetupLine(SetupText.ruleNobody)
+            if (!ins && !draft.who.all && reach(draft.who, view.accounts).isEmpty()) SetupLine(if (agent) SetupAgentText.ruleNobody else SetupText.ruleNobody)
         }
         if (!ins) {
             // A saved rule's name clash is about the ticks: it shows under them.
             val nameError = when {
-                refused is SetupRefusal.Name -> refusalText(refused)
-                isNew && draft.nameTouched && draft.name.isBlank() -> SetupText.ruleNameEmpty
+                refused is SetupRefusal.Name -> refusalText(refused, agent)
+                isNew && draft.nameTouched && draft.name.isBlank() -> if (agent) SetupAgentText.ruleNameEmpty else SetupText.ruleNameEmpty
                 else -> null
             }
             val taken = (refused as? SetupRefusal.Name)?.ruleId
             @Composable fun NameError() {
                 nameError?.let { SetupWarn(it) }
-                taken?.let { SetupBandKey(SetupText.ruleOpenOther) { c.openOther(it) } }
+                taken?.let { SetupBandKey(if (agent) SetupAgentText.ruleOpenOther else SetupText.ruleOpenOther) { c.openOther(it) } }
             }
             if (!isNew) NameError()
 
             // Name.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SetupLabel(SetupText.ruleName)
+                val nameLabel = if (agent) SetupAgentText.ruleName else SetupText.ruleName
+                SetupLabel(nameLabel)
                 if (isNew) {
-                    SetupLineField(draft.name, SetupText.ruleName, "", SetupRuleTags.Name, focus = refused is SetupRefusal.Name) { name ->
+                    SetupLineField(draft.name, nameLabel, "", SetupRuleTags.Name, focus = refused is SetupRefusal.Name) { name ->
                         c.edit { it.copy(name = name.take(80), nameTouched = true) }
                     }
-                    SetupLine(SetupText.ruleNameAuto)
+                    SetupLine(if (agent) SetupAgentText.ruleNameAuto else SetupText.ruleNameAuto)
                     NameError()
                 } else {
                     Text(SafeText.line(draft.name), color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.ui, 16f, 400))
-                    SetupLine(SetupText.ruleNameFixed)
+                    SetupLine(if (agent) SetupAgentText.ruleNameFixed else SetupText.ruleNameFixed)
                 }
             }
 
-            // File types.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val paths = draft.paths
-                SettingsToggleRow(
-                    SetupText.ruleTypes,
-                    if (paths.isNullOrEmpty()) SetupText.ruleTypesOff else SetupText.ruleTypesHint(joined(paths.map { p -> PLAIN_TYPE.find(p)?.let { ".${it.groupValues[1]}" } ?: SafeText.line(p) })),
-                    null,
-                    checked = draft.typesOn,
-                    onToggle = { c.edit { it.copy(typesOn = !it.typesOn) } },
-                    narrow = narrow,
-                )
-                if (draft.typesOn) {
-                    SetupLabel(SetupText.ruleTypesField)
-                    SetupLineField(draft.types, SetupText.ruleTypesField, SetupText.ruleTypesPlaceholder, SetupRuleTags.Types, focus = refused == SetupRefusal.Types) { types ->
-                        c.edit { it.copy(types = types) }
+            // File types: an agent has none.
+            if (!agent) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val paths = draft.paths
+                    SettingsToggleRow(
+                        SetupText.ruleTypes,
+                        if (paths.isNullOrEmpty()) SetupText.ruleTypesOff else SetupText.ruleTypesHint(joined(paths.map { p -> PLAIN_TYPE.find(p)?.let { ".${it.groupValues[1]}" } ?: SafeText.line(p) })),
+                        null,
+                        checked = draft.typesOn,
+                        onToggle = { c.edit { it.copy(typesOn = !it.typesOn) } },
+                        narrow = narrow,
+                    )
+                    if (draft.typesOn) {
+                        SetupLabel(SetupText.ruleTypesField)
+                        SetupLineField(draft.types, SetupText.ruleTypesField, SetupText.ruleTypesPlaceholder, SetupRuleTags.Types, focus = refused == SetupRefusal.Types) { types ->
+                            c.edit { it.copy(types = types) }
+                        }
+                        if (paths?.isEmpty() == true) SetupWarn(SetupText.ruleTypesEmpty) else if (refused == SetupRefusal.Types) SetupWarn(SetupText.ruleTypesInvalid)
                     }
-                    if (paths?.isEmpty() == true) SetupWarn(SetupText.ruleTypesEmpty) else if (refused == SetupRefusal.Types) SetupWarn(SetupText.ruleTypesInvalid)
                 }
             }
         }
@@ -238,7 +265,7 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
                 classes = KeyClasses.ButtonSecondary,
                 icon = TetherIcons.Trash2,
                 enabled = !draft.saving && draft.theirs == null,
-                label = SetupText.delButton,
+                label = if (agent) SetupAgentText.delButton else SetupText.delButton,
             )
         }
     }
@@ -254,11 +281,15 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
                     onClick = { deleting = false; c.delete() },
                     modifier = Modifier.testTag(SetupRuleTags.DeleteGo),
                     classes = KeyClasses.ButtonDanger,
-                    label = SetupText.delButton,
+                    label = if (agent) SetupAgentText.delButton else SetupText.delButton,
                 )
             },
         ) {
-            val body = if (asked.count > 0) SetupText.delBody(asked.count) else SetupText.delBodyUnused
+            val body = when {
+                asked.count > 0 -> SetupText.delBody(asked.count)
+                agent -> SetupAgentText.delBodyUnused
+                else -> SetupText.delBodyUnused
+            }
             TetherDialogText(if (asked.kept.isEmpty()) body else "$body ${SetupText.delKept(joined(asked.kept.map(::nameOf)))}")
         }
     }
@@ -292,6 +323,7 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
                 SetupKind.Instructions -> SetupText.libInstructions
                 SetupKind.Own -> SetupText.accOwnIns
                 SetupKind.Rule -> SafeText.line(draft.name.ifEmpty { SetupText.ruleNew })
+                SetupKind.Agent -> SafeText.line(draft.name.ifEmpty { SetupAgentText.ruleNew })
             },
         ),
         footerContent = {
@@ -307,14 +339,17 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
 /** The bar above the keyboard: what happened, Cancel, and Save saying for whom. */
 @Composable
 internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
-    val view = c.view ?: return
+    val view = c.shelf(draft.kind) ?: return
+    val agent = draft.kind == SetupKind.Agent
     val status = removedReason(draft, view)
-        ?: draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let { refusalText(it) }
+        ?: draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let { refusalText(it, agent) }
         ?: (draft.status as? SetupStatus.Saved)?.let { if (it.done < it.total) SetupText.savePart(it.done, it.total) else SetupText.saveDone(it.done) }
         ?: (draft.status as? SetupStatus.UsedShared)?.let { used ->
-            SetupText.ownUseDone(view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId, SafeText.line(used.name))
+            val account = view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId
+            val name = SafeText.line(used.name)
+            if (agent) SetupAgentText.ownUseDone(account, name) else SetupText.ownUseDone(account, name)
         }
-        ?: SetupText.accManaged.takeIf { draft.status == SetupStatus.Managed }
+        ?: (if (agent) SetupAgentText.accManaged else SetupText.accManaged).takeIf { draft.status == SetupStatus.Managed }
     // Own instructions are saved for their one account.
     val label = if (draft.kind == SetupKind.Own) {
         SetupText.saveOnly(view.accounts.firstOrNull { it.id == draft.id }?.shownName() ?: draft.id.orEmpty())
@@ -344,22 +379,32 @@ internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
 @Composable
 private fun ChoiceBand(c: SharedSetupController, draft: SetupDraft, rule: SetupRule, target: SetupTarget, account: String) {
     val changed = target.state == "changed"
+    val agent = draft.kind == SetupKind.Agent
     val sha = target.sha256
     val shown = draft.shown[target.accountId]
     val body = if (sha == null) {
         SetupText.readOther
     } else {
         listOfNotNull(
-            if (changed) SetupText.ownChangedBody else SetupText.ownBody,
-            SetupText.ownUseNote("${SafeText.line(rule.name)}-own"),
-            SetupText.ownShareNote.takeIf { changed },
+            when {
+                changed -> SetupText.ownChangedBody
+                agent -> SetupAgentText.ownBody
+                else -> SetupText.ownBody
+            },
+            "${SafeText.line(rule.name)}-own".let { if (agent) SetupAgentText.ownUseNote(it) else SetupText.ownUseNote(it) },
+            (if (agent) SetupAgentText.ownShareNote else SetupText.ownShareNote).takeIf { changed },
             SetupText.errFileChanged.takeIf { draft.refused == SetupRefusal.Bar(SetupKey.FileChanged) },
         ).joinToString(" ")
     }
-    Band(if (changed) SetupText.ownChanged(account) else SetupText.ownTitle(account), body, quote = shown) {
+    val title = when {
+        !changed -> SetupText.ownTitle(account)
+        agent -> SetupAgentText.ownChanged(account)
+        else -> SetupText.ownChanged(account)
+    }
+    Band(title, body, quote = shown) {
         if (sha != null) {
-            SetupBandKey(SetupText.ownKeep, primary = true, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "keep", sha) }
-            SetupBandKey(SetupText.ownUse, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "shared", sha) }
+            SetupBandKey(if (agent) SetupAgentText.ownKeep else SetupText.ownKeep, primary = true, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "keep", sha) }
+            SetupBandKey(if (agent) SetupAgentText.ownUse else SetupText.ownUse, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "shared", sha) }
             if (changed) SetupBandKey(SetupText.ownShare, enabled = !draft.saving && draft.theirs == null) { c.choose(target.accountId, "share-this", sha) }
             SetupBandKey(if (shown == null) SetupText.ownShow else SetupText.ownHide) {
                 c.showOwn(target.accountId) { _, said -> said.ifEmpty { SetupText.readUnreadable } }
@@ -368,7 +413,7 @@ private fun ChoiceBand(c: SharedSetupController, draft: SetupDraft, rule: SetupR
     }
 }
 
-private fun noteText(note: SetupTickNote, account: SetupAccount): String = when (note) {
+private fun noteText(note: SetupTickNote, account: SetupAccount, agent: Boolean): String = when (note) {
     is SetupTickNote.Skipped -> if (note.why == "linked") SetupText.skipLinked else SetupText.skipExternal
     is SetupTickNote.Failed -> SetupText.stateError(
         when (note.reason) {
@@ -379,7 +424,7 @@ private fun noteText(note: SetupTickNote, account: SetupAccount): String = when 
             else -> SetupText.readUnreadable
         },
     )
-    SetupTickNote.Pending -> SetupText.statePending
+    SetupTickNote.Pending -> if (agent) SetupAgentText.statePending else SetupText.statePending
     SetupTickNote.Missing -> SetupText.stateMissing
     SetupTickNote.Kept -> SetupText.ownKept
     SetupTickNote.Hidden -> SetupText.ruleHidden(account.shownName())

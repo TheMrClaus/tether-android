@@ -32,10 +32,12 @@ internal fun SetupHandPage(c: SharedSetupController, page: SetupPage.Hand, view:
     val group = page.group
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
+    val agent = page.kind == SetupKind.Agent
+    val textLabel = if (agent) SetupAgentText.ruleText else SetupText.ruleText
     val wide = if (narrow) Modifier.fillMaxWidth() else Modifier
     Column(Modifier.fillMaxWidth().testTag(SetupHandTags.Page), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-            SetupText.chipHand,
+            if (agent) SetupAgentText.chipHand else SetupText.chipHand,
             color = t.muted,
             style = settingsText(type.ui, 12f, 650),
             modifier = Modifier.border(1.dp, t.lineStrong, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
@@ -61,8 +63,8 @@ internal fun SetupHandPage(c: SharedSetupController, page: SetupPage.Hand, view:
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SetupLabel(SetupText.ruleText)
-            SetupTextArea(0, page.text.orEmpty(), SetupText.ruleText, "", openKeyboard = false, readOnly = true) {}
+            SetupLabel(textLabel)
+            SetupTextArea(0, page.text.orEmpty(), textLabel, "", openKeyboard = false, readOnly = true) {}
             if (page.unread) SetupWarn(SetupText.readUnreadable)
             SetupLine(group.accountIds.joinToString(", ") { id -> view.accounts.firstOrNull { it.id == id }?.let(::setupAccountName) ?: id })
         }
