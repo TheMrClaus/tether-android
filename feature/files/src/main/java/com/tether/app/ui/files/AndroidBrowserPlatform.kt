@@ -273,7 +273,7 @@ class AndroidBrowserPlatform(
     override suspend fun discardEmpty(target: Uri) = withContext(Dispatchers.IO) {
         val size = try {
             documents.sizeOf(target)
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             null
         }
         if (size == 0L) discard(target)
