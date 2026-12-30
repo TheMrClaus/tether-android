@@ -1,0 +1,132 @@
+package com.tether.app.ui.files
+
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import com.tether.app.client.FilesResult
+import com.tether.app.client.WorkspaceFiles
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** W133: Save to device streams into the chosen document, says how far it is, and outlives the screen. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class FileSaveTest {
+    private class Docs(var out: OutputStream = ByteArrayOutputStream()) : DocumentTarget {
+        var opened = false
+        var deleted = false
+        override fun sizeOf(uri: Uri): Long? = 0
+        override fun openForWrite(uri: Uri, truncate: Boolean): OutputStream = out.also { opened = true }
+        override fun delete(uri: Uri) {
+            deleted = true
+        }
+    }
+
+    private val docs = Docs()
+    private val platform = AndroidBrowserPlatform(ApplicationProvider.getApplicationContext(), docs, background = { it() })
+    private val entry = FilesFixtures.file("clip.mp4", 8)
+    private val target = Uri.parse("content://docs.example/document/1")
+
+    private fun files(body: suspend (maxBytes: Long, sink: OutputStream) -> FilesResult<Long>): WorkspaceFiles =
+        object : WorkspaceFiles by FakeFiles() {
+            override suspend fun download(path: String, maxBytes: Long, sink: OutputStream) = body(maxBytes, sink)
+        }
+
+    @Test fun theBytesGoIntoTheDocumentAsTheyArriveWithNoCapAndAPercent() = runBlocking {
+        val seen = mutableListOf<Int?>()
+        var cap = 0L
+        var midway = 0
+        val source = files { max, sink ->
+            cap = max
+            (sink as com.tether.app.client.DeclaredLengthSink).declaredLength(8)
+            sink.write(ByteArray(4) { 1 })
+            midway = (docs.out as ByteArrayOutputStream).size()
+            sink.write(ByteArray(4) { 2 })
+            FilesResult.Ok(8L)
+        }
+        assertEquals(FilesResult.Ok(8L), platform.saveTo(source, entry, target) { seen += it })
+        assertEquals(Long.MAX_VALUE, cap)
+        assertEquals(4, midway)
+        assertEquals(listOf<Int?>(0, 50, 100), seen)
+    }
+
+    @Test fun aDownloadThatStopsPartWayDeletesThePartialFile() = runBlocking {
+        val source = files { _, sink ->
+            sink.write(1)
+            FilesResult.Failed("gone", unreachable = true)
+        }
+        platform.saveTo(source, entry, target)
+        assertTrue(docs.deleted)
+    }
+
+    @Test fun aFullDiskSaysSoAndLeavesNoFile() = runBlocking {
+        docs.out = object : OutputStream() {
+            override fun write(b: Int) = throw IOException("write failed: ENOSPC (No space left on device)")
+        }
+        // The HTTP client folds a sink's IOException into its own failure, as the real one does.
+        val source = files { _, sink ->
+            try {
+                sink.write(1)
+                FilesResult.Ok(1L)
+            } catch (_: IOException) {
+                FilesResult.Failed("gone", unreachable = true)
+            }
+        }
+        assertEquals(FilesResult.Failed(AndroidBrowserPlatform.DISK_FULL), platform.saveTo(source, entry, target))
+        assertTrue(docs.deleted)
+    }
+
+    private fun TestScope.saves() = FileSaves(CoroutineScope(StandardTestDispatcher(testScheduler)))
+
+    @Test fun aSaveShowsItsPercentAndCancelRemovesThePartialFile() = runTest {
+        val saves = saves()
+        val source = files { _, sink ->
+            (sink as com.tether.app.client.DeclaredLengthSink).declaredLength(4)
+            sink.write(1)
+            awaitCancellation()
+        }
+        val job = saves.start(platform, source, entry, target)
+        advanceUntilIdle()
+        // The platform writes on an IO thread.
+        while (saves.running.value.firstOrNull()?.percent != 25) Thread.sleep(5)
+        saves.cancel(saves.running.value.single().id)
+        job.join()
+        assertTrue(saves.running.value.isEmpty())
+        assertTrue(docs.deleted)
+    }
+
+    @Test fun closingTheViewerDoesNotStopItsSave() = runTest {
+        val saves = saves()
+        val gate = CompletableDeferred<Unit>()
+        val source = files { _, sink ->
+            gate.await()
+            sink.write(7)
+            FilesResult.Ok(1L)
+        }
+        val job = saves.start(platform, source, entry, target)
+        val viewer = FileViewerState(source, platform, this, saves)
+        viewer.close()
+        gate.complete(Unit)
+        job.join()
+        assertFalse(docs.deleted)
+        assertArrayEquals(byteArrayOf(7), (docs.out as ByteArrayOutputStream).toByteArray())
+        assertNull(saves.running.value.firstOrNull())
+    }
+}
