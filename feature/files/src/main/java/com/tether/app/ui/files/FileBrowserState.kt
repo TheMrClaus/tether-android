@@ -110,6 +110,10 @@ interface BrowserPlatform {
     fun openVideo(files: WorkspaceFiles, entry: WorkspaceFileEntry, onFailed: () -> Unit): VideoPlayer
     /** [onProgress] hears the whole percent as it grows (null when the server gives no length). */
     suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit = {}): FilesResult<Long>
+    /** A save to [target] starts: keep the right to it until [releaseTarget]. */
+    fun holdTarget(target: Uri) {}
+    fun releaseTarget(target: Uri) {}
+
     /** What the chosen document is called, null when its provider does not say. */
     suspend fun savedName(target: Uri): String? = null
     suspend fun shareCopy(files: WorkspaceFiles, entry: WorkspaceFileEntry): FilesResult<ShareReady>

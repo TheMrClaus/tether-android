@@ -36,6 +36,13 @@ class FileSaveTest {
         var deleted = false
         var name: String? = null
         var size: Long? = 0
+        val grants = mutableListOf<String>()
+        override fun hold(uri: Uri) {
+            grants += "hold"
+        }
+        override fun release(uri: Uri) {
+            grants += "release"
+        }
         override fun nameOf(uri: Uri): String? = name
         override fun sizeOf(uri: Uri): Long? = size
         override fun openForWrite(uri: Uri, truncate: Boolean): OutputStream = out.also { opened = true }
@@ -224,6 +231,21 @@ class FileSaveTest {
         assertTrue(saves.running.value.isEmpty())
         assertEquals(listOf<String?>(FileSaves.NOTHING_SAVED, FileSaves.SIGNED_OUT), saves.unseen.value.map { it.failure })
         assertEquals(listOf(entry.name), told.drop(1).map { it.name })
+    }
+
+    @Test fun theGrantOnTheDocumentIsHeldFromTheStartToTheEnd() = runTest {
+        val saves = saves()
+        val gate = CompletableDeferred<Unit>()
+        val source = files { _, sink ->
+            gate.await()
+            sink.write(7)
+            FilesResult.Ok(1L)
+        }
+        val job = saves.start(platform, source, entry, target)
+        assertEquals(listOf("hold"), docs.grants)
+        gate.complete(Unit)
+        job.join()
+        assertEquals(listOf("hold", "release"), docs.grants)
     }
 
     /** Closing the sheet and then ending the scope the viewer runs in (the screen left) stops no save. */

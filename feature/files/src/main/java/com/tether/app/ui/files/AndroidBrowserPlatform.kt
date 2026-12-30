@@ -4,6 +4,7 @@ import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.media.AnimatedPictures
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -38,6 +39,10 @@ interface DocumentTarget {
     fun nameOf(uri: Uri): String? = null
     fun openForWrite(uri: Uri, truncate: Boolean): OutputStream
     fun delete(uri: Uri)
+
+    /** Keep the right to the document past the activity that got it, until [release]. */
+    fun hold(uri: Uri) {}
+    fun release(uri: Uri) {}
 }
 
 class ResolverDocuments(private val resolver: ContentResolver) : DocumentTarget {
@@ -58,6 +63,14 @@ class ResolverDocuments(private val resolver: ContentResolver) : DocumentTarget 
 
     override fun delete(uri: Uri) {
         DocumentsContract.deleteDocument(resolver, uri)
+    }
+
+    override fun hold(uri: Uri) = resolver.takePersistableUriPermission(uri, GRANT)
+
+    override fun release(uri: Uri) = resolver.releasePersistableUriPermission(uri, GRANT)
+
+    private companion object {
+        const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }
 
@@ -250,6 +263,15 @@ class AndroidBrowserPlatform(
             sink.closeQuietly()
             if (!saved && wasEmpty) discard(target)
         }
+    }
+
+    override fun holdTarget(target: Uri) {
+        // A provider that offers no lasting grant: the activity's own has to do.
+        runCatching { documents.hold(target) }
+    }
+
+    override fun releaseTarget(target: Uri) {
+        runCatching { documents.release(target) }
     }
 
     override suspend fun savedName(target: Uri): String? = withContext(Dispatchers.IO) {

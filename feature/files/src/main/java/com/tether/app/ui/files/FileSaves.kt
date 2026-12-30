@@ -85,6 +85,7 @@ class FileSaves(private val scope: CoroutineScope) {
         _running.update { it + RunningSave(id, entry.name, null, entry.path) }
         val outcome = CompletableDeferred<Result<FilesResult<Long>>>()
         var result: Result<FilesResult<Long>>? = null
+        platform.holdTarget(target)
         // Undispatched: the body is always entered, so a save stopped at once still says so.
         val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -115,6 +116,7 @@ class FileSaves(private val scope: CoroutineScope) {
         job.invokeOnCompletion {
             jobs.remove(id)
             reasons.remove(id)
+            platform.releaseTarget(target)
             _running.update { list -> list.filterNot { it.id == id } }
             val done = result
             if (done != null) outcome.complete(done) else outcome.cancel()
