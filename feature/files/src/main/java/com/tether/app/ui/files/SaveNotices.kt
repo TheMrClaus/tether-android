@@ -3,6 +3,7 @@ package com.tether.app.ui.files
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ internal object SaveNotification {
     /** Apart from the running job's own notification. */
     private const val TAG = "file-saved"
 
+    // Without the permission the system drops it; the app's own line still says it.
+    @SuppressLint("MissingPermission", "NotificationPermission")
     fun post(context: Context, done: FinishedSave) {
         val manager = ensureSaveChannel(context) ?: return
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
