@@ -409,7 +409,7 @@ class FileBrowserState(
         previewError = ""
         val kind = FileKinds.previewKind(entry)
         if (kind == PreviewKind.Text) probeEditRoute()
-        if (kind == PreviewKind.Video) {
+        if (kind == PreviewKind.Video || kind == PreviewKind.Audio) {
             // The web's <video preload="metadata">: opened, never started. No size check (it has none).
             previewLoading = false
             val token = Any()

@@ -101,6 +101,7 @@ fun VideoSurface(
             host.dispose()
         }
     }
+    PlaybackFocus(player)
     val ready = player.phase is VideoPhase.Ready
     val playing = player.playing
     val density = LocalDensity.current.density

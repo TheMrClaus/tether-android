@@ -16,6 +16,7 @@ import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.files.edit.FileEditorState
+import com.tether.app.ui.video.VideoPlayer
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,7 +32,7 @@ data class FileViewerRequest(
     val relative: Boolean = false,
 )
 
-enum class ViewerKind { Image, Text, Other }
+enum class ViewerKind { Image, Video, Audio, Text, Other }
 
 /** file-viewer.tsx `Probe`. */
 sealed interface ViewerProbe {
@@ -61,6 +62,8 @@ object FileViewerRules {
         val ext = extension(name)
         return when {
             ext in FileKinds.IMAGE_EXTENSIONS -> ViewerKind.Image
+            ext in FileKinds.VIDEO_EXTENSIONS -> ViewerKind.Video
+            ext in FileKinds.AUDIO_EXTENSIONS -> ViewerKind.Audio
             ext in FileKinds.TEXT_EXTENSIONS || name.lowercase(Locale.ROOT) in FileKinds.TEXT_FILENAMES || ext.isEmpty() -> ViewerKind.Text
             else -> ViewerKind.Other
         }
@@ -75,6 +78,8 @@ object FileViewerRules {
             ext == "svg" -> tr("SVG image")
             ext == "html" || ext == "htm" -> tr("HTML source")
             kind == ViewerKind.Image -> tr("Image")
+            kind == ViewerKind.Video -> tr("Video")
+            kind == ViewerKind.Audio -> tr("Audio")
             kind == ViewerKind.Text -> tr("Text")
             ext.isNotEmpty() -> tr("{ext} file", "ext" to ext.uppercase(Locale.ROOT))
             else -> tr("File")
@@ -182,6 +187,13 @@ class FileViewerState(
         private set
     var copied by mutableStateOf(false)
         private set
+    /** The video or audio file's player, released with the sheet. It streams by Range reads and starts only when asked. */
+    var player by mutableStateOf<VideoPlayer?>(null)
+        private set
+
+    /** The video fills the whole window. */
+    var fullscreen by mutableStateOf(false)
+
     private var job: Job? = null
     private var editRefusal: String? = null
 
@@ -208,6 +220,7 @@ class FileViewerState(
         editor?.cancel()
         editor = null
         request = null
+        releasePlayer()
         image = null
         dropMotion()
         svg = null
@@ -230,6 +243,7 @@ class FileViewerState(
         val req = request ?: return
         job?.cancel()
         probe = ViewerProbe.Loading
+        releasePlayer()
         image = null
         dropMotion()
         svg = null
@@ -258,7 +272,17 @@ class FileViewerState(
                 }
             }
             if (probe is ViewerProbe.Image) loadPicture(req)
+            // A failure shows as the player's Failed phase, so there is nothing to do on the callback.
+            if (probe is ViewerProbe.Other && (kind == ViewerKind.Video || kind == ViewerKind.Audio)) {
+                player = platform.openVideo(files, entryOf()) {}
+            }
         }
+    }
+
+    private fun releasePlayer() {
+        fullscreen = false
+        player?.release()
+        player = null
     }
 
     private suspend fun loadPicture(req: FileViewerRequest) {

@@ -48,7 +48,15 @@ import kotlinx.coroutines.delay
  * here is a window, so everything around it stays reachable. Reads and drives [VideoPlayer.control].
  */
 @Composable
-fun VideoControlBar(player: VideoPlayer, modifier: Modifier = Modifier) {
+fun VideoControlBar(
+    player: VideoPlayer,
+    modifier: Modifier = Modifier,
+    /** A mute key after the times. */
+    showMute: Boolean = false,
+    /** A full screen key at the end, when the caller has a full screen; [fullscreen] says which way it goes. */
+    onFullscreen: (() -> Unit)? = null,
+    fullscreen: Boolean = false,
+) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val control = player.control
@@ -103,6 +111,29 @@ fun VideoControlBar(player: VideoPlayer, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f),
         )
         Text(clock(duration), style = TextStyle(fontFamily = type.mono, fontSize = 11.52.sp), color = Color.White)
+        if (showMute) {
+            val muted = player.muted
+            BarKey(if (muted) TetherIcons.VolumeX else TetherIcons.Volume2, if (muted) tr("Unmute") else tr("Mute"), "video-mute") { player.mute(!muted) }
+        }
+        if (onFullscreen != null) {
+            BarKey(if (fullscreen) TetherIcons.Minimize2 else TetherIcons.Maximize2, if (fullscreen) tr("Exit full screen") else tr("Full screen"), "video-fullscreen", onFullscreen)
+        }
+    }
+}
+
+@Composable
+private fun BarKey(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, onClick: () -> Unit) {
+    val t = LocalTetherTokens.current
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(t.radiusSm))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 

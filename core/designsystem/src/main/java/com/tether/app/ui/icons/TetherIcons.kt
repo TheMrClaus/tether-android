@@ -60,6 +60,8 @@ import com.composables.icons.lucide.FilePen
 import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.FileX2
 import com.composables.icons.lucide.FileVideo2
+import com.composables.icons.lucide.Volume2
+import com.composables.icons.lucide.VolumeX
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Fingerprint
 import com.composables.icons.lucide.Folder
@@ -234,6 +236,8 @@ object TetherIcons {
     val FilePlus: ImageVector get() = Lucide.FilePlus
     val FileText: ImageVector get() = Lucide.FileText
     val FileVideo2: ImageVector get() = Lucide.FileVideo2
+    val Volume2: ImageVector get() = Lucide.Volume2
+    val VolumeX: ImageVector get() = Lucide.VolumeX
     val Filter: ImageVector get() = Lucide.Filter
     val Fingerprint: ImageVector get() = Lucide.Fingerprint
     val Folder: ImageVector get() = Lucide.Folder
@@ -432,6 +436,8 @@ object TetherIcons {
             "FilePlus" to FilePlus,
             "FileText" to FileText,
             "FileVideo2" to FileVideo2,
+            "Volume2" to Volume2,
+            "VolumeX" to VolumeX,
             "Filter" to Filter,
             "Fingerprint" to Fingerprint,
             "Folder" to Folder,

@@ -63,6 +63,7 @@ class FileBrowserViewModel(
     }
 
     override fun onCleared() {
+        viewer.close()
         state.dispose()
         platform.sweep(SweepMode.Expired)
     }
