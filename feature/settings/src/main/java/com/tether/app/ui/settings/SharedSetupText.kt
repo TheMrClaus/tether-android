@@ -143,6 +143,7 @@ internal object SetupText {
     fun removeKeeps(count: Int): String = trn(count, "The rule only this account has stays in Shared setup, not in use.", "The {n} rules only this account has stay in Shared setup, not in use.")
     val errBadRequest: String get() = tr("Tether did not understand this change. Reload the page and try again.")
     val errAccountGone: String get() = tr("One of these accounts is no longer here. The list is up to date again.")
+    val ruleGoneOnly: String get() = tr("The only account this rule was for was removed. Choose who gets it, or copy your text.")
     val errAccountSkipped: String get() = tr("Tether cannot write in one of these accounts. See the reason in the list.")
     val errSignIn: String get() = tr("Sign in to Tether again to change this.")
     val errGone: String get() = tr("This rule or file is no longer there.")

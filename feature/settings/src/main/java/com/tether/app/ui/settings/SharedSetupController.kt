@@ -83,6 +83,8 @@ internal data class SetupDraft(
     val kind: SetupKind = SetupKind.Rule,
     /** The confirmed delete is running: nothing can be typed. */
     val deleting: Boolean = false,
+    /** Every account the rule was for has been removed: nothing is saved until he ticks again. */
+    val gone: Boolean = false,
 ) {
     val newRule: Boolean get() = kind == SetupKind.Rule && id == null
 
@@ -177,7 +179,18 @@ private fun present(draft: SetupDraft, accounts: List<SetupAccount>): SetupDraft
     val who = known(draft.who, accounts)
     val base = known(draft.base.who, accounts)
     if (who === draft.who && base === draft.base.who) return draft
-    return draft.copy(who = who, base = draft.base.copy(who = base), failed = draft.failed.filter { each -> accounts.any { it.id == each.accountId } })
+    // A rule whose every ticked account was removed: he chooses again before it is saved, never for nobody by itself.
+    val gone = draft.gone || (draft.kind == SetupKind.Rule && !who.all && who !== draft.who && who.accounts.orEmpty().isEmpty())
+    return draft.copy(
+        who = who, gone = gone, listOpen = draft.listOpen || gone, base = draft.base.copy(who = base),
+        failed = draft.failed.filter { each -> accounts.any { it.id == each.accountId } },
+    )
+}
+
+/** Why this draft cannot be saved: the account it was for was removed. null when nothing of the kind. */
+internal fun removedReason(draft: SetupDraft, view: SetupView): String? = when {
+    draft.gone -> SetupText.ruleGoneOnly
+    else -> null
 }
 
 /** The account page a page here was opened from: its Back returns there. */
@@ -438,7 +451,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         val view = view ?: return false
         val draft = draft ?: return false
         val paths = draft.paths
-        if (draft.saving || draft.theirs != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
+        if (draft.saving || draft.theirs != null || removedReason(draft, view) != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
         if (draft.kind == SetupKind.Own) return view.own.firstOrNull { it.accountId == draft.id }?.editable != false && draft.dirty
         if (draft.kind == SetupKind.Instructions) {
             return view.instructions.editable && (draft.dirty || draft.base.sha256 == null || draft.failed.isNotEmpty())
@@ -458,6 +471,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         if (naming) next = next.copy(name = before.name, nameTouched = before.nameTouched)
         if (next.text != before.text || next.name != before.name || next.types != before.types || next.typesOn != before.typesOn || next.who != before.who) {
             next = next.copy(status = null, refused = null)
+            if (next.who != before.who) next = next.copy(gone = false)
             nav++
         }
         if (next.text != before.text && next.newRule && !next.nameTouched && !naming) next = next.copy(name = nameFrom(next.text))
@@ -732,7 +746,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         if (answer.code == "unknown_account" && !again) {
             // An account he ticked may be gone meanwhile: then the same write goes again without it, once.
             val left = reload()?.let { present(sent, it.accounts) }
-            if (left != null && left !== sent) return send(left, again = true)
+            if (left != null && left !== sent && !left.gone) return send(left, again = true)
         }
         val why = refusal(answer)
         if (why == SetupRefusal.Stale) {

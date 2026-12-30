@@ -308,7 +308,8 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
 @Composable
 internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
     val view = c.view ?: return
-    val status = draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let(::refusalText)
+    val status = removedReason(draft, view)
+        ?: draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let(::refusalText)
         ?: (draft.status as? SetupStatus.Saved)?.let { if (it.done < it.total) SetupText.savePart(it.done, it.total) else SetupText.saveDone(it.done) }
         ?: (draft.status as? SetupStatus.UsedShared)?.let { used ->
             SetupText.ownUseDone(view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId, SafeText.line(used.name))
