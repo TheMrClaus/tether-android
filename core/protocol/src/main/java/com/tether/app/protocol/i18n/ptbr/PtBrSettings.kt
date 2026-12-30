@@ -1211,7 +1211,7 @@ private fun PtTable.ptBrSettings3() {
     text("Another agent with this name already goes to one of these accounts.", "Outro agente com este nome já vai para uma destas contas.")
     text("Open that agent", "Abrir esse agente")
     text("Nobody is ticked. The agent stays in Tether, not in use.", "Nenhuma conta marcada. O agente fica no Tether, fora de uso.")
-    text("No account reads this agent. Its text is kept here.", "Nenhuma conta lê este agente. O texto dele fica guardado aqui.")
+    text("No account reads this agent. Its text is kept here.", "Nenhuma conta lê este agente. O texto dele fica salvo aqui.")
     text("When you save, {accounts} will no longer have this agent.", "Ao salvar, {accounts} não terá mais este agente.", ctx = "one account")
     text("When you save, {accounts} will no longer have this agent.", "Ao salvar, {accounts} não terão mais este agente.", ctx = "several accounts")
     text("The shared agent was not written there. Which one should this account use?", "O agente compartilhado não foi gravado lá. Qual deles esta conta deve usar?")
