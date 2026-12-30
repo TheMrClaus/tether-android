@@ -398,9 +398,9 @@ class DraftComposerModel(
         }
         val pick = modePick(confirmed)
         preferences = pick(preferences)
-        val pending = prefsPending
-        if (pending != null) {
-            pending.add(pick)
+        val loading = prefsPending
+        if (loading != null) {
+            loading.add(pick)
         } else {
             prefsWrites.trySend(confirmed.origin to preferences)
             if (_state.value.handover == null) refresh()

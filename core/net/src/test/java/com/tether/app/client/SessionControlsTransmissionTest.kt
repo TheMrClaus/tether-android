@@ -98,6 +98,64 @@ class SessionControlsTransmissionTest {
         assertEquals(ConfirmedMode(origin!!, "claude", "acceptEdits"), confirmed)
     }
 
+    private fun modeRow(provider: String, engine: String?, fields: String): String {
+        val gen = if (engine != null) ""","engineGeneration":"$engine"""" else ""
+        return """{"type":"session","session":{"id":"s1","provider":"$provider"$gen,"name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":2,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":false,"mode":"headless",$fields}}"""
+    }
+
+    private fun firstConfirmed(client: RealTetherClient) = runBlocking { withTimeout(10_000) { client.confirmedModes.first() } }
+
+    /** W142: a pick waiting when the socket goes is dropped, so the next link's row confirms nothing of it. */
+    @Test
+    fun aModePickWaitingWhenTheSocketGoesIsForgotten() {
+        val (client, ws) = connected()
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("plan"), client.consentOrigin.value))
+        h.enqueueConnect()
+        ws.close(1001, null)
+        h.await(client.connection) { it == ConnectionState.Disconnected }
+        h.scheduler.await(::isReconnectDelay).fire()
+        val ws2 = h.nextSocket()
+        h.handshake(ws2, ready())
+        h.expectFrame("attach")
+        ws2.send(modeRow("claude", null, """"permissionMode":"plan""""))
+        val origin = client.consentOrigin.value
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("acceptEdits"), origin))
+        ws2.send(modeRow("claude", null, """"permissionMode":"acceptEdits""""))
+        assertEquals(ConfirmedMode(origin!!, "claude", "acceptEdits"), firstConfirmed(client))
+    }
+
+    /** W142: a failed Codex control result drops the waiting Auto pick. */
+    @Test
+    fun aFailedCodexControlForgetsTheWaitingPick() {
+        val (client, ws) = connected(ready("codex", CODEX_V2), controls = null)
+        ws.send("""{"type":"codex-controls","sessionId":"s1","snapshot":${codexRaw()}}""")
+        h.await(client.codexControls) { it["s1"]?.snapshot != null }
+        val origin = client.consentOrigin.value
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.CodexAutoApprove(true, "catalog-3"), origin))
+        ws.send("""{"type":"codex-control-result","sessionId":"s1","ok":false,"message":"no"}""")
+        ws.send(modeRow("codex", CODEX_V2, """"approvalPolicy":"never","sandboxPolicy":"off""""))
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && it.approvalPolicy == "never" } }
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.CodexAutoApprove(false, "catalog-3"), origin))
+        ws.send(modeRow("codex", CODEX_V2, """"approvalPolicy":"on-request","sandboxPolicy":"workspace-write""""))
+        assertEquals(ConfirmedMode(origin!!, "codex", "default"), firstConfirmed(client))
+    }
+
+    /** W142: a failed OpenCode control result drops the waiting agent pick. */
+    @Test
+    fun aFailedOpencodeControlForgetsTheWaitingPick() {
+        val (client, ws) = connected(ready("opencode", OPENCODE_V2), controls = null)
+        ws.send("""{"type":"opencode-controls","sessionId":"s1","snapshot":${opencodeRaw()}}""")
+        h.await(client.opencodeControls) { it["s1"]?.snapshot != null }
+        val origin = client.consentOrigin.value
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.OpencodeMode("yolo", "oc-1"), origin))
+        ws.send("""{"type":"opencode-control-result","sessionId":"s1","ok":false,"message":"no"}""")
+        ws.send(modeRow("opencode", OPENCODE_V2, """"permissionMode":"yolo""""))
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && it.permissionMode == "yolo" } }
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.OpencodeMode("plan", "oc-1"), origin))
+        ws.send(modeRow("opencode", OPENCODE_V2, """"permissionMode":"plan""""))
+        assertEquals(ConfirmedMode(origin!!, "opencode", "plan"), firstConfirmed(client))
+    }
+
     @Test
     fun aValueTheSessionDoesNotOfferIsNotSent() {
         val (client, _) = connected()
