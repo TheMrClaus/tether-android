@@ -48,8 +48,10 @@ import com.tether.app.ui.theme.LocalTetherTokens
  * included, so nothing a session downloaded outlives it on the device.
  */
 @Composable
-fun rememberFileBrowserState(client: TetherClient): FileBrowserState =
-    rememberFileBrowserState(client.files, remember(client) { FileBrowserViewModel.identityOf(client) })
+fun rememberFileBrowserState(client: TetherClient): FileBrowserState {
+    FileSaves.app.signIn = remember(client) { FileBrowserViewModel.signInOf(client) }
+    return rememberFileBrowserState(client.files, remember(client) { FileBrowserViewModel.identityOf(client) })
+}
 
 /** D3-27: the file viewer sheet's state (a chat file mention), kept like the browser's. */
 @Composable
@@ -57,6 +59,7 @@ fun rememberFileViewerState(client: TetherClient): FileViewerState {
     val context = LocalContext.current.applicationContext
     val identity = remember(client) { FileBrowserViewModel.identityOf(client) }
     keepSavesAlive(context)
+    FileSaves.app.signIn = remember(client) { FileBrowserViewModel.signInOf(client) }
     return viewModel(key = VIEW_MODEL_KEY) { FileBrowserViewModel(client.files, AndroidBrowserPlatform(context), identity) }.viewer
 }
 

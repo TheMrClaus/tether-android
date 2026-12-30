@@ -187,6 +187,12 @@ interface TetherClient {
     val storedSettingsLoaded: StateFlow<Boolean> get() = SETTINGS_LOADED
 
     /**
+     * True once [start] has taken the stored credential into memory, so a request can be signed. After a cold start
+     * [configured] is true before this is.
+     */
+    val sessionLoaded: StateFlow<Boolean> get() = SETTINGS_LOADED
+
+    /**
      * Sign-in security (`GET /api/auth/sessions`): the owner's browser/passkey
      * sessions. Owner-grade only — a device token gets
      * [SignInSessionsResult.OwnerGradeRequired] without a request being made

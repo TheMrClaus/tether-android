@@ -18,11 +18,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One Save to device still running. [percent] is null while the server has given no length. */
 data class RunningSave(val id: Long, val name: String, val percent: Int?, val path: String = "")
@@ -52,6 +56,9 @@ class FileSaves(private val scope: CoroutineScope) {
     val unseen: StateFlow<List<FinishedSave>> = _unseen.asStateFlow()
     private val watchers = java.util.concurrent.ConcurrentHashMap<String, (String) -> Boolean>()
     var onStarted: () -> Unit = {}
+
+    /** Whether the sign-in can be used: null while it is still being loaded, false when signed out. */
+    var signIn: Flow<Boolean?> = flowOf(true)
 
     /** Told every end, seen or not (the app's notification). */
     var onFinished: (FinishedSave) -> Unit = {}
@@ -89,17 +96,30 @@ class FileSaves(private val scope: CoroutineScope) {
         // Undispatched: the body is always entered, so a save stopped at once still says so.
         val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val fetched = platform.saveTo(files, entry, target) { percent ->
-                    _running.update { list -> list.map { if (it.id == id) it.copy(percent = percent) else it } }
+                // A save restored after a cold start can be here before the stored sign-in is: wait for it.
+                val signedIn = withTimeoutOrNull(SIGN_IN_WAIT_MS) { signIn.first { it != null } }
+                if (signedIn != true) {
+                    val words = if (signedIn == null) SIGN_IN_SLOW else NOT_SIGNED_IN
+                    withContext(NonCancellable) {
+                        platform.discardEmpty(target)
+                        end(FinishedSave(id, entry.name, words), entry.path)
+                    }
+                    result = Result.success(FilesResult.Failed(words))
+                } else {
+                    val fetched = platform.saveTo(files, entry, target) { percent ->
+                        _running.update { list -> list.map { if (it.id == id) it.copy(percent = percent) else it } }
+                    }
+                    // The file is in (or not): a stop that lands now does not unsay it.
+                    withContext(NonCancellable) {
+                        val failure = (fetched as? FilesResult.Failed)?.message
+                        val name = if (failure == null) platform.savedName(target) ?: entry.name else entry.name
+                        end(FinishedSave(id, name, failure), entry.path)
+                    }
+                    result = Result.success(fetched)
                 }
-                // The file is in (or not): a stop that lands now does not unsay it.
-                withContext(NonCancellable) {
-                    val failure = (fetched as? FilesResult.Failed)?.message
-                    val name = if (failure == null) platform.savedName(target) ?: entry.name else entry.name
-                    end(FinishedSave(id, name, failure), entry.path)
-                }
-                result = Result.success(fetched)
             } catch (e: CancellationException) {
+                // Stopped before the transfer began, the save dialog's empty file is still there.
+                withContext(NonCancellable) { platform.discardEmpty(target) }
                 val reason = reasons[id]
                 val partial = platform.takeIncomplete(target)
                 if (reason != null || partial) {
@@ -147,6 +167,9 @@ class FileSaves(private val scope: CoroutineScope) {
 
     companion object {
         val NOTHING_SAVED: String get() = tr("Nothing was saved. Download the file again.")
+        private const val SIGN_IN_WAIT_MS = 30_000L
+        val SIGN_IN_SLOW: String get() = tr("The sign-in did not load in time, so nothing was saved. Download the file again.")
+        val NOT_SIGNED_IN: String get() = tr("You are signed out, so nothing was saved. Sign in, then download the file again.")
         val SIGNED_OUT: String get() = tr("The sign-in ended, so the download was stopped.")
         val app: FileSaves by lazy { FileSaves(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     }

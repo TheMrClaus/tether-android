@@ -84,6 +84,17 @@ class FileBrowserViewModel(
          */
         fun withGeneration(identity: String?, generation: Long): String? = identity?.let { "$it#$generation" }
 
+        /** Whether a request can be signed: null while the stored sign-in is still being loaded (a cold start). */
+        fun signInOf(client: TetherClient): Flow<Boolean?> =
+            combine(client.storedSettingsLoaded, client.sessionLoaded, client.configured, client.connection, ::signIn)
+
+        fun signIn(stored: Boolean, loaded: Boolean, configured: Boolean, connection: ConnectionState): Boolean? = when {
+            !stored -> null
+            !configured || connection is ConnectionState.AuthRequired -> false
+            !loaded -> null
+            else -> true
+        }
+
         /** Signed in = configured and not refused (the shell shows the login screen on AuthRequired). */
         fun identity(configured: Boolean, connection: ConnectionState, serverUrl: String?): String? =
             if (configured && connection !is ConnectionState.AuthRequired) serverUrl else null

@@ -270,6 +270,15 @@ class AndroidBrowserPlatform(
         }
     }
 
+    override suspend fun discardEmpty(target: Uri) = withContext(Dispatchers.IO) {
+        val size = try {
+            documents.sizeOf(target)
+        } catch (_: RuntimeException) {
+            null
+        }
+        if (size == 0L) discard(target)
+    }
+
     override fun takeIncomplete(target: Uri): Boolean = incomplete.remove(target)
 
     override fun holdTarget(target: Uri) {

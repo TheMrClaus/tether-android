@@ -2,6 +2,7 @@ package com.tether.app.ui.files
 
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.tether.app.client.ConnectionState
 import com.tether.app.client.FilesResult
 import com.tether.app.client.WorkspaceFiles
 import java.io.ByteArrayOutputStream
@@ -12,6 +13,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -262,6 +269,73 @@ class FileSaveTest {
         assertEquals(FilesResult.Failed(AndroidBrowserPlatform.LEFT_INCOMPLETE), job.await().getOrThrow())
         assertFalse(docs.deleted)
         assertEquals(listOf("old.mp4" to AndroidBrowserPlatform.LEFT_INCOMPLETE), saves.unseen.value.map { it.name to it.failure })
+    }
+
+    @Test fun aSaveRestoredAfterAColdStartWaitsForTheSignInThenSaves() = runTest {
+        val saves = saves()
+        val signIn = MutableStateFlow<Boolean?>(null)
+        saves.signIn = signIn
+        var started = 0
+        saves.onStarted = { started++ }
+        val job = saves.start(platform, oneByte(), entry, target)
+        advanceTimeBy(29_000)
+        runCurrent()
+        assertFalse(docs.opened)
+        assertEquals(1, started)
+        assertEquals(listOf(entry.name), saves.running.value.map { it.name })
+        signIn.value = true
+        assertEquals(FilesResult.Ok(1L), job.await().getOrThrow())
+        assertArrayEquals(byteArrayOf(1), (docs.out as ByteArrayOutputStream).toByteArray())
+        assertFalse(docs.deleted)
+    }
+
+    @Test fun aSignInThatNeverLoadsIsSaidAndTheEmptyFileRemoved() = runTest {
+        val saves = saves()
+        saves.signIn = MutableStateFlow<Boolean?>(null)
+        val job = saves.start(platform, files { _, _ -> throw AssertionError("requested") }, entry, target)
+        advanceTimeBy(29_999)
+        runCurrent()
+        assertEquals(1, saves.running.value.size)
+        assertEquals(FilesResult.Failed(FileSaves.SIGN_IN_SLOW), job.await().getOrThrow())
+        assertEquals(30_000L, testScheduler.currentTime)
+        assertTrue(docs.deleted)
+        assertEquals(listOf<String?>(FileSaves.SIGN_IN_SLOW), saves.unseen.value.map { it.failure })
+    }
+
+    @Test fun aSaveFoundSignedOutSaysSoAtOnce() = runTest {
+        val saves = saves()
+        saves.signIn = MutableStateFlow<Boolean?>(false)
+        val job = saves.start(platform, files { _, _ -> throw AssertionError("requested") }, entry, target)
+        assertEquals(FilesResult.Failed(FileSaves.NOT_SIGNED_IN), job.await().getOrThrow())
+        assertEquals(0L, testScheduler.currentTime)
+        assertTrue(docs.deleted)
+    }
+
+    @Test fun theFirstSignInLoadedAfterAColdStartStopsNoSave() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val saves = saves()
+            val signIn = MutableStateFlow<Boolean?>(null)
+            saves.signIn = signIn
+            val identity = MutableStateFlow<String?>(null)
+            FileBrowserViewModel(FakeFiles(), FakePlatform(), identity, saves)
+            val job = saves.start(platform, oneByte(), entry, target)
+            runCurrent()
+            identity.value = "https://a#1"
+            signIn.value = true
+            assertEquals(FilesResult.Ok(1L), job.await().getOrThrow())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun signInIsUnknownUntilTheStoredSessionIsLoaded() {
+        val of = { stored: Boolean, loaded: Boolean, configured: Boolean, link: ConnectionState -> FileBrowserViewModel.signIn(stored, loaded, configured, link) }
+        assertNull(of(false, false, false, ConnectionState.Disconnected))
+        assertNull(of(true, false, true, ConnectionState.Disconnected))
+        assertEquals(true, of(true, true, true, ConnectionState.Disconnected))
+        assertEquals(false, of(true, false, false, ConnectionState.Disconnected))
+        assertEquals(false, of(true, true, true, ConnectionState.AuthRequired))
     }
 
     /** Closing the sheet and then ending the scope the viewer runs in (the screen left) stops no save. */

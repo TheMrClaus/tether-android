@@ -110,6 +110,9 @@ interface BrowserPlatform {
     fun openVideo(files: WorkspaceFiles, entry: WorkspaceFileEntry, onFailed: () -> Unit): VideoPlayer
     /** [onProgress] hears the whole percent as it grows (null when the server gives no length). */
     suspend fun saveTo(files: WorkspaceFiles, entry: WorkspaceFileEntry, target: Uri, onProgress: (Int?) -> Unit = {}): FilesResult<Long>
+    /** Removes [target] if it holds nothing: the save dialog's new file, when no transfer ran. */
+    suspend fun discardEmpty(target: Uri) {}
+
     /** True once when the last save left [target], which held something before, part-written. */
     fun takeIncomplete(target: Uri): Boolean = false
 
