@@ -101,10 +101,15 @@ class FileSaves(private val scope: CoroutineScope) {
                 result = Result.success(fetched)
             } catch (e: CancellationException) {
                 val reason = reasons[id]
-                if (reason != null) {
-                    // No screen is left to say it: the app's own line does.
-                    end(FinishedSave(id, entry.name, reason), path = null)
-                    result = Result.success(FilesResult.Failed(reason))
+                val partial = platform.takeIncomplete(target)
+                if (reason != null || partial) {
+                    withContext(NonCancellable) {
+                        val words = listOfNotNull(reason, AndroidBrowserPlatform.LEFT_INCOMPLETE.takeIf { partial }).joinToString(" ")
+                        val name = if (partial) platform.savedName(target) ?: entry.name else entry.name
+                        // Stopped by the app, no screen is left to say it: the app's own line does.
+                        end(FinishedSave(id, name, words), entry.path.takeIf { reason == null })
+                        result = Result.success(FilesResult.Failed(words))
+                    }
                 }
                 throw e
             } catch (e: Throwable) {

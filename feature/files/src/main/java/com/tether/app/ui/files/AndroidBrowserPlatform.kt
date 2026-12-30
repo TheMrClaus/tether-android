@@ -145,6 +145,9 @@ class AndroidBrowserPlatform(
     /** Shared copies made but not yet handed to the share sheet, by id (their directory). */
     private val unclaimed = ConcurrentHashMap<String, File>()
 
+    /** Documents that held something before and were left part-written, until [takeIncomplete] asks. */
+    private val incomplete: MutableSet<Uri> = ConcurrentHashMap.newKeySet()
+
     /**
      * The web's `<img>` has no size cap, so neither does this: the file streams to a scratch copy on
      * disk (no byte limit; a full disk is an I/O failure) and is decoded from there, sampled down to
@@ -241,6 +244,7 @@ class AndroidBrowserPlatform(
             null
         }
         val wasEmpty = before == 0L
+        incomplete.remove(target)
         val sink = SaveSink({ documents.openForWrite(target, truncate = !wasEmpty) }, onProgress)
         var saved = false
         try {
@@ -262,8 +266,11 @@ class AndroidBrowserPlatform(
         } finally {
             sink.closeQuietly()
             if (!saved && wasEmpty) discard(target)
+            if (!saved && !wasEmpty && sink.opened) incomplete.add(target)
         }
     }
+
+    override fun takeIncomplete(target: Uri): Boolean = incomplete.remove(target)
 
     override fun holdTarget(target: Uri) {
         // A provider that offers no lasting grant: the activity's own has to do.

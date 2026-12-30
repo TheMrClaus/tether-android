@@ -248,6 +248,22 @@ class FileSaveTest {
         assertEquals(listOf("hold", "release"), docs.grants)
     }
 
+    @Test fun aCancelledOverwriteSaysTheFileMayBeIncomplete() = runTest {
+        val saves = saves()
+        docs.size = 120
+        docs.name = "old.mp4"
+        val job = saves.start(platform, files { _, sink ->
+            sink.write(1)
+            awaitCancellation()
+        }, entry, target)
+        advanceUntilIdle()
+        while (!docs.opened) Thread.sleep(5)
+        saves.cancel(saves.running.value.single().id)
+        assertEquals(FilesResult.Failed(AndroidBrowserPlatform.LEFT_INCOMPLETE), job.await().getOrThrow())
+        assertFalse(docs.deleted)
+        assertEquals(listOf("old.mp4" to AndroidBrowserPlatform.LEFT_INCOMPLETE), saves.unseen.value.map { it.name to it.failure })
+    }
+
     /** Closing the sheet and then ending the scope the viewer runs in (the screen left) stops no save. */
     @Test fun leavingTheScreenDoesNotStopASaveStartedFromTheViewer() = runTest {
         val saves = saves()
