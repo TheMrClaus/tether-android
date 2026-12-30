@@ -189,6 +189,7 @@ private fun present(draft: SetupDraft, accounts: List<SetupAccount>): SetupDraft
 
 /** Why this draft cannot be saved: the account it was for was removed. null when nothing of the kind. */
 internal fun removedReason(draft: SetupDraft, view: SetupView): String? = when {
+    draft.kind == SetupKind.Own -> SetupText.accGoneOwn.takeIf { view.accounts.none { it.id == draft.id } }
     draft.gone -> SetupText.ruleGoneOnly
     else -> null
 }
@@ -287,7 +288,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             if (read == null) {
                 val why = gone ?: return@launch
                 // Gone for good is said in the bar; anything else is read again before a write.
-                if (why.status != 404) unread(held.serial)
+                if (why.status != 404 && why.code != "unknown_account") unread(held.serial)
                 amend(held.serial) { it.copy(refused = refusal(why)) }
                 return@launch
             }

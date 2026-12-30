@@ -144,6 +144,7 @@ internal object SetupText {
     val errBadRequest: String get() = tr("Tether did not understand this change. Reload the page and try again.")
     val errAccountGone: String get() = tr("One of these accounts is no longer here. The list is up to date again.")
     val ruleGoneOnly: String get() = tr("The only account this rule was for was removed. Choose who gets it, or copy your text.")
+    val accGoneOwn: String get() = tr("This account was removed, so this text cannot be saved. You can still copy it.")
     val errAccountSkipped: String get() = tr("Tether cannot write in one of these accounts. See the reason in the list.")
     val errSignIn: String get() = tr("Sign in to Tether again to change this.")
     val errGone: String get() = tr("This rule or file is no longer there.")

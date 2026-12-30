@@ -570,6 +570,7 @@ private fun PtTable.ptBrSettings2() {
     text("On this browser. Turn on to be asked again after “Don’t ask”.", "Neste navegador. Ative para a pergunta voltar a aparecer depois de “Não perguntar”.")
     text("One of these accounts is no longer here. The list is up to date again.", "Uma destas contas não existe mais. A lista já foi atualizada.")
     text("The only account this rule was for was removed. Choose who gets it, or copy your text.", "A única conta desta regra foi removida. Escolha quem a recebe ou copie o seu texto.")
+    text("This account was removed, so this text cannot be saved. You can still copy it.", "Esta conta foi removida, então este texto não pode ser salvo. Você ainda pode copiá-lo.")
     text("One-time code", "Código de uso único")
     text("One-year token", "Token de um ano")
     text("Only for some files", "Só para alguns arquivos")
