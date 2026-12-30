@@ -98,7 +98,7 @@ fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
         if (uri != null) if (entry != null) state.saveTo(uri, entry) else state.saves.lost()
     }
     if (!state.isOpen) return
-    Dialog(onDismissRequest = { if (state.fullscreen) state.fullscreen = false else state.close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = { if (state.fullPlayer != null) state.fullscreen = false else state.close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NoWindowDim()
         val t = LocalTetherTokens.current
         val progress = rememberDialogIn()
@@ -106,7 +106,7 @@ fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
             Modifier.fillMaxSize().background(dialogScrim(t)).clickable(interactionSource = null, indication = null) { state.close() },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val full = state.player?.takeIf { state.fullscreen }
+            val full = state.fullPlayer
             // The sheet leaves while the video is full screen: a player draws onto one surface.
             if (full != null) FullscreenVideo(full) { state.fullscreen = false } else FileViewerSheet(
                 state,

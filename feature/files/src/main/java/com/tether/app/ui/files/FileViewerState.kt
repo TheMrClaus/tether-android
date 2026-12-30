@@ -16,6 +16,7 @@ import com.tether.app.client.WorkspaceFileEntry
 import com.tether.app.client.WorkspaceFiles
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.files.edit.FileEditorState
+import com.tether.app.ui.video.VideoPhase
 import com.tether.app.ui.video.VideoPlayer
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -198,6 +199,9 @@ class FileViewerState(
 
     /** The video fills the whole window. */
     var fullscreen by mutableStateOf(false)
+
+    /** The player shown full screen. A stream that failed leaves it, so the sheet can say so. */
+    val fullPlayer: VideoPlayer? get() = player?.takeIf { fullscreen && it.phase !is VideoPhase.Failed }
 
     private var job: Job? = null
     private var editRefusal: String? = null

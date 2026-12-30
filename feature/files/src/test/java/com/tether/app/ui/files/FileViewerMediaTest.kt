@@ -44,6 +44,15 @@ class FileViewerMediaTest {
         assertNull(state.player)
     }
 
+    @Test fun aStreamThatFailsInFullScreenLeavesIt() = runTest {
+        val state = opened("/w/a.mp4")
+        state.fullscreen = true
+        val player = platform.players.single()
+        assertNotNull(state.fullPlayer)
+        player.fail()
+        assertNull(state.fullPlayer)
+    }
+
     @Test fun openingAnotherFileReleasesTheFirstPlayer() = runTest {
         val state = opened("/w/a.mp3")
         files.virtualFiles["/w/b.wav"] = 10L
