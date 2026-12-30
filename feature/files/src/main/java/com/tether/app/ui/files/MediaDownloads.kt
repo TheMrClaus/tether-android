@@ -9,7 +9,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,7 +122,7 @@ fun rememberMediaDownloader(source: ToolMediaSource): MediaDownloader {
     // What the save dialog is choosing a place for, kept across a new activity.
     var pendingSrc by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingName by rememberSaveable { mutableStateOf("") }
-    var pendingSize by rememberSaveable { mutableLongStateOf(0L) }
+    var pendingSize by rememberSaveable { mutableStateOf(0L) }
     val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
         val src = pendingSrc
         pendingSrc = null
