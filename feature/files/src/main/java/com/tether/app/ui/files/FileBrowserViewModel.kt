@@ -30,12 +30,13 @@ class FileBrowserViewModel(
     private val files: WorkspaceFiles,
     private val platform: BrowserPlatform,
     identity: Flow<String?>,
+    private val saves: FileSaves = FileSaves.app,
 ) : ViewModel() {
     var state by mutableStateOf(newState())
         private set
 
     /** D3-27: the chat's file viewer sheet; replaced with the browser when the identity changes. */
-    var viewer by mutableStateOf(FileViewerState(files, platform, viewModelScope))
+    var viewer by mutableStateOf(FileViewerState(files, platform, viewModelScope, saves))
         private set
 
     private var boundIdentity: String? = null
@@ -46,7 +47,7 @@ class FileBrowserViewModel(
         }
     }
 
-    private fun newState() = FileBrowserState(files, platform, viewModelScope)
+    private fun newState() = FileBrowserState(files, platform, viewModelScope, injectedSaves = saves)
 
     private fun onIdentity(identity: String?) {
         val bound = boundIdentity
@@ -54,10 +55,11 @@ class FileBrowserViewModel(
         if (bound == null || bound == identity) return
         // The session the browser's content belonged to is over.
         state.dispose()
+        saves.cancelAll()
         platform.sweep(SweepMode.All)
         state = newState()
         viewer.close()
-        viewer = FileViewerState(files, platform, viewModelScope)
+        viewer = FileViewerState(files, platform, viewModelScope, saves)
     }
 
     override fun onCleared() {

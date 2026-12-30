@@ -140,6 +140,7 @@ class FileBrowserState(
     parent: CoroutineScope,
     /** Where an unexpected failure is reported: its exception CLASS name only, never a message (it may carry a path or content). */
     private val log: (String) -> Unit = { line -> runCatching { Log.w(LOG_TAG, line) } },
+    private val injectedSaves: FileSaves? = null,
 ) {
     /**
      * The browser's jobs: a child of [parent] that one failure cannot take down, with a handler so
@@ -795,12 +796,16 @@ class FileBrowserState(
 
     // --- Native exports ---
 
+    /** Save to device runs here, so it outlives the browser. */
+    internal val saves: FileSaves by lazy { injectedSaves ?: FileSaves(scope) }
+
     fun saveTo(entry: WorkspaceFileEntry, target: Uri) {
         mutationError = ""
         notice = null
+        val job = saves.start(platform, files, entry, target)
         scope.launch {
-            when (val result = platform.saveTo(files, entry, target)) {
-                is FilesResult.Ok -> notice = aroundName(tr("Saved “{name}”.")).let { (before, after) -> BrowserNotice(before, entry.name, after) }
+            when (val result = job.await().getOrThrow()) {
+                is FilesResult.Ok -> notice = aroundName(tr("Saved to “{name}”.")).let { (before, after) -> BrowserNotice(before, entry.name, after) }
                 is FilesResult.Failed -> mutationError = result.message
             }
         }

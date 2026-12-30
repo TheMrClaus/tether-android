@@ -107,7 +107,7 @@ fun WorkspaceFileBrowser(state: FileBrowserState) {
     // The Upload key's chooser is open (kept across a rotation, like the picker's folder).
     var choosingUpload by rememberSaveable { mutableStateOf(false) }
     var saving by rememberPendingSave()
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
         val entry = saving
         saving = null
         if (uri != null && entry != null) state.saveTo(entry, uri)

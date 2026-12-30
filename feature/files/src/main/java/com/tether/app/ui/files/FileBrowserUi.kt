@@ -483,6 +483,7 @@ private fun ListPane(
                 Text(line, color = t.muted, style = ui(rem(0.7f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        SaveStrip(state.saves)
         if (state.mutationError.isNotEmpty()) {
             Banner(state.mutationError, danger = true, modifier = Modifier.testTag(FileBrowserTags.MutationBanner))
         } else if (state.notice != null) {

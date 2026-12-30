@@ -157,7 +157,11 @@ class FileViewerState(
     private val files: WorkspaceFiles,
     private val platform: BrowserPlatform,
     private val scope: CoroutineScope,
+    saves: FileSaves? = null,
 ) {
+    /** Save to device runs here, so it outlives the sheet. */
+    internal val saves: FileSaves = saves ?: FileSaves(scope)
+
     var request by mutableStateOf<FileViewerRequest?>(null)
         private set
     var probe by mutableStateOf<ViewerProbe>(ViewerProbe.Loading)
@@ -376,13 +380,15 @@ class FileViewerState(
         if (closing.everSaved) probeNow()
     }
 
-    /** Download: Save to device (the system create-document picker chose [target]). */
-    fun saveTo(target: android.net.Uri) {
-        val entry = entryOf()
+    /** Download: Save to device (the system create-document picker chose [target] for [entry]). */
+    fun saveTo(target: android.net.Uri, entry: WorkspaceFileEntry = entryOf()) {
+        val job = saves.start(platform, files, entry, target)
         scope.launch {
-            when (val r = platform.saveTo(files, entry, target)) {
-                is FilesResult.Failed -> notice = r.message
-                is FilesResult.Ok -> Unit
+            val result = job.await().getOrThrow()
+            if (request?.path != entry.path) return@launch
+            notice = when (result) {
+                is FilesResult.Failed -> result.message
+                is FilesResult.Ok -> tr("Saved to “{name}”.", "name" to LocalNames.safe(FileViewerRules.basename(entry.path)))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.tether.app.ui.files
 
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -89,8 +90,11 @@ object FileViewerTags {
  */
 @Composable
 fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) state.saveTo(uri)
+    var saving by rememberPendingSave()
+    val createDocument = rememberLauncherForActivityResult(remember { CreateNamedDocument() }) { uri ->
+        val entry = saving
+        saving = null
+        if (uri != null && entry != null) state.saveTo(uri, entry)
     }
     if (!state.isOpen) return
     Dialog(onDismissRequest = state::close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -103,7 +107,10 @@ fun FileViewerHost(state: FileViewerState, openUrl: (String) -> Unit) {
         ) {
             FileViewerSheet(
                 state,
-                onDownload = { createDocument.launch(LocalNames.safe(state.name)) },
+                onDownload = {
+                    saving = state.entryOf()
+                    createDocument.launch(LocalNames.safe(state.name))
+                },
                 onOpenPreview = { state.openPreview(openUrl) },
                 modifier = Modifier.swallowTaps().graphicsLayer { translationY = (1f - progress.value) * size.height },
             )
@@ -141,6 +148,7 @@ fun FileViewerSheet(state: FileViewerState, onDownload: () -> Unit, onOpenPrevie
             }
             CopyNoticeHost(pathNotices, Modifier.align(Alignment.TopCenter).padding(8.dp))
         }
+        SaveStrip(state.saves)
         if (state.footerShown) ViewerFooter(state, onDownload, onOpenPreview)
     }
 }
