@@ -206,6 +206,26 @@ class FileSaveTest {
         assertEquals(listOf<String?>(FileSaves.NOTHING_SAVED), saves.unseen.value.map { it.failure })
     }
 
+    @Test fun aSignOutMidSaveStopsItSaysWhyAndKeepsWhatWasUnsaid() = runTest {
+        val saves = saves()
+        val told = mutableListOf<FinishedSave>()
+        saves.onFinished = { told += it }
+        saves.lost()
+        val job = saves.start(platform, files { _, sink ->
+            sink.write(1)
+            awaitCancellation()
+        }, entry, target)
+        advanceUntilIdle()
+        // The platform writes on an IO thread.
+        while (!docs.opened) Thread.sleep(5)
+        saves.cancelAll(FileSaves.SIGNED_OUT)
+        job.join()
+        assertTrue(docs.deleted)
+        assertTrue(saves.running.value.isEmpty())
+        assertEquals(listOf<String?>(FileSaves.NOTHING_SAVED, FileSaves.SIGNED_OUT), saves.unseen.value.map { it.failure })
+        assertEquals(listOf(entry.name), told.drop(1).map { it.name })
+    }
+
     /** Closing the sheet and then ending the scope the viewer runs in (the screen left) stops no save. */
     @Test fun leavingTheScreenDoesNotStopASaveStartedFromTheViewer() = runTest {
         val saves = saves()

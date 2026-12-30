@@ -55,7 +55,7 @@ class FileBrowserViewModel(
         if (bound == null || bound == identity) return
         // The session the browser's content belonged to is over.
         state.dispose()
-        saves.cancelAll()
+        saves.cancelAll(FileSaves.SIGNED_OUT)
         platform.sweep(SweepMode.All)
         state = newState()
         viewer.close()

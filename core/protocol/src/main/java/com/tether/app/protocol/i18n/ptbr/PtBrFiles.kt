@@ -152,6 +152,7 @@ internal fun PtTable.ptBrFiles() {
     text("The file you chose was not deleted and may be empty.", "O arquivo que você escolheu não foi excluído e pode estar vazio.")
     text("The file you chose was not deleted and may be incomplete.", "O arquivo que você escolheu não foi excluído e pode estar incompleto.")
     text("The path could not be copied.", "Não foi possível copiar o caminho.")
+    text("The sign-in ended, so the download was stopped.", "A sessão da sua conta terminou, então o download foi interrompido.")
     text("There is not enough space on this device.", "Não há espaço suficiente neste aparelho.")
     text("This file cannot be played", "Não é possível reproduzir este arquivo")
     text("This file changed on disk since you opened it.", "Este arquivo mudou no disco depois que você o abriu.")
