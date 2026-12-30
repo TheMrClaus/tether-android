@@ -2,6 +2,9 @@ package com.tether.app.client
 
 import com.tether.app.client.SessionControlsGuardTest.Companion.codexRaw
 import com.tether.app.client.SessionControlsGuardTest.Companion.opencodeRaw
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,10 +75,27 @@ class SessionControlsTransmissionTest {
         val frames = controlFrames()
         assertEquals(listOf("set-mode", "set-model", "set-reasoning-effort", "set-fast-mode"), frames.map { it.type() })
         assertEquals("plan", frames[0].str("permissionMode"))
-        assertEquals(setOf("type", "sessionId", "permissionMode"), frames[0].keys)
+        assertEquals(setOf("type", "sessionId", "permissionMode", "requestId"), frames[0].keys)
         assertEquals("claude-sonnet-5", frames[1].str("model"))
         assertEquals("high", frames[2].str("reasoningEffort"))
         assertEquals("true", frames[3].str("enabled"))
+    }
+
+    /** W142: the wiring of [LiveModeMemory]: a tap, then the row that shows it. A refused tap is not remembered. */
+    @Test
+    fun aModePickIsConfirmedOnlyByItsRow() {
+        val (client, ws) = connected()
+        val origin = client.consentOrigin.value
+        fun row(mode: String) =
+            """{"type":"session","session":{"id":"s1","provider":"claude","name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":2,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":false,"mode":"headless","permissionMode":"$mode"}}"""
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("plan"), origin))
+        val refused = controlFrames().single().str("requestId")
+        ws.send("""{"type":"error","message":"no","requestId":"$refused"}""")
+        ws.send(row("plan"))
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("acceptEdits"), origin))
+        ws.send(row("acceptEdits"))
+        val confirmed = runBlocking { withTimeout(10_000) { client.confirmedModes.first() } }
+        assertEquals(ConfirmedMode(origin!!, "claude", "acceptEdits"), confirmed)
     }
 
     @Test
@@ -90,7 +110,7 @@ class SessionControlsTransmissionTest {
         // ta-coik.7: Auto is offered and goes out on the first call, the web's set-mode (use-tether.ts:1693-1695).
         assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("bypassPermissions"), origin))
         val auto = controlFrames().single()
-        assertEquals(setOf("type", "sessionId", "permissionMode"), auto.keys)
+        assertEquals(setOf("type", "sessionId", "permissionMode", "requestId"), auto.keys)
         assertEquals("set-mode", auto.str("type"))
         assertEquals("bypassPermissions", auto.str("permissionMode"))
     }

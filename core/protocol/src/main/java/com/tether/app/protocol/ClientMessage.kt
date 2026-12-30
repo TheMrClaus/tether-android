@@ -861,10 +861,11 @@ sealed interface ClientMessage {
     }
 
     /** [action]: a CodexControlAction (lib/protocol-validate.mjs validateCodexControlAction), raw. */
-    data class CodexControlAction(val sessionId: String, val action: JsonObject) : ClientMessage {
+    data class CodexControlAction(val sessionId: String, val action: JsonObject, val requestId: String? = null) : ClientMessage {
         override fun toJsonObject() = frame("codex-control-action") {
             put("sessionId", sessionId)
             put("action", action)
+            opt("requestId", requestId)
         }
     }
 
@@ -873,10 +874,11 @@ sealed interface ClientMessage {
     }
 
     /** [action]: an OpencodeServeControlAction, raw. */
-    data class OpencodeControlAction(val sessionId: String, val action: JsonObject) : ClientMessage {
+    data class OpencodeControlAction(val sessionId: String, val action: JsonObject, val requestId: String? = null) : ClientMessage {
         override fun toJsonObject() = frame("opencode-control-action") {
             put("sessionId", sessionId)
             put("action", action)
+            opt("requestId", requestId)
         }
     }
 
@@ -1600,9 +1602,9 @@ private object ClientDecoders {
         "set-prompt-suggestions" to { r -> ClientMessage.SetPromptSuggestions(r.str("sessionId"), r.bool("enabled")) },
         "session-controls" to { r -> ClientMessage.SessionControlsRequest(r.str("sessionId"), r.o.boolOrNull("warm")) },
         "codex-controls" to { r -> ClientMessage.CodexControlsRequest(r.str("sessionId")) },
-        "codex-control-action" to { r -> ClientMessage.CodexControlAction(r.str("sessionId"), r.obj("action")) },
+        "codex-control-action" to { r -> ClientMessage.CodexControlAction(r.str("sessionId"), r.obj("action"), r.o.str("requestId")) },
         "opencode-controls" to { r -> ClientMessage.OpencodeControlsRequest(r.str("sessionId")) },
-        "opencode-control-action" to { r -> ClientMessage.OpencodeControlAction(r.str("sessionId"), r.obj("action")) },
+        "opencode-control-action" to { r -> ClientMessage.OpencodeControlAction(r.str("sessionId"), r.obj("action"), r.o.str("requestId")) },
         "advanced-settings" to { _ -> ClientMessage.AdvancedSettingsRequest },
         "set-advanced-settings" to { r ->
             if (!r.o.containsKey("claudeCliVersion")) throw MalformedFrame("required field `claudeCliVersion` is missing")

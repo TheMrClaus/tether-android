@@ -433,6 +433,8 @@ class TetherViewModel(
 
     init {
         viewModelScope.launch { client.sideChatReply.collect { sideChat.onReply(it) } }
+        // W142: an in-chat Mode pick the server confirmed becomes that agent's start Mode in New chat.
+        viewModelScope.launch { client.confirmedModes.collect { draftComposer.onModeConfirmed(it) } }
     }
 
     private val _composerInserts = MutableStateFlow<Map<String, ComposerArrival>>(emptyMap())

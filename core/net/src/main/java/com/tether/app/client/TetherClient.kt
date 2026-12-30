@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
@@ -780,6 +781,9 @@ interface TetherClient {
      * no queue, nothing persisted.
      */
     fun sessionControl(sessionId: String, control: SessionControl, expectedOrigin: String?): ControlResult = ControlResult.NotConnected
+
+    /** W142: in-chat Mode picks the server has confirmed, for the new-chat preferences. Each is delivered once. */
+    val confirmedModes: Flow<ConfirmedMode> get() = emptyFlow()
 
     /** T7.2: per session, the Codex v2 provider-control snapshot received on the current socket. */
     val codexControls: StateFlow<Map<String, ProviderControlsState<CodexSnapshot>>> get() = NO_CODEX_CONTROLS

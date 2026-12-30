@@ -815,6 +815,13 @@ class RealTetherClient(
     private var discoverWatch: List<String> = emptyList()
     private var discoverLastSeen: Map<String, Long> = emptyMap()
     private val sessionControlsState = MutableStateFlow<Map<String, ServerMessage.SessionControls>>(emptyMap())
+
+    // W142: in-chat Mode picks waiting for their session row, and the confirmed ones for the new-chat preferences. Guarded by lock.
+    private val confirmedModeChannel = kotlinx.coroutines.channels.Channel<ConfirmedMode>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+    override val confirmedModes: kotlinx.coroutines.flow.Flow<ConfirmedMode> = confirmedModeChannel.receiveAsFlow()
+    private val modeMemory = LiveModeMemory(clock) { entryKey, mode ->
+        socketOrigin?.let { confirmedModeChannel.trySend(ConfirmedMode(it, entryKey, mode)) }
+    }
     // T7.2: provider-control snapshots received on the CURRENT socket (cleared with the live set).
     private val codexControlsState = MutableStateFlow<Map<String, ProviderControlsState<CodexSnapshot>>>(emptyMap())
     private val opencodeControlsState = MutableStateFlow<Map<String, ProviderControlsState<OpencodeSnapshot>>>(emptyMap())
@@ -3216,6 +3223,7 @@ class RealTetherClient(
         // T8.2: likewise a workspace intent reads "couldn't open — retrying" (describeIntent: no socket).
         publishWorkspaceSelectLocked()
         clearLiveLocked()
+        modeMemory.clear()
         // ta-895: the catalog the socket delivered is no longer the live one.
         providerCatalogLiveState.value = false
         // T15.1 (use-tether.ts:1212): the overview stays on screen, marked stale; the wish waits for the next ready.
@@ -3815,7 +3823,10 @@ class RealTetherClient(
                         }
                     }
                 }
-                ifCurrent(webSocket) { upsertSessionLocked(message.session) }
+                ifCurrent(webSocket) {
+                    upsertSessionLocked(message.session)
+                    modeMemory.row(message.session)
+                }
             }
             is ServerMessage.Histories -> ifCurrent(webSocket) {
                 historiesState.value = message.sessions
@@ -3881,6 +3892,8 @@ class RealTetherClient(
                 }
             }
             is ServerMessage.ErrorFrame -> {
+                // W142: a refused Mode pick is never remembered.
+                message.requestId?.let { ifCurrent(webSocket) { modeMemory.refused(it) } }
                 // W110 (use-tether.ts :1777-1785): a refused `session-fork` echoes its requestId; the confirmation shows it, nothing else.
                 // W110 U3 (use-tether.ts :1789-1795): a refused `side-chat-open` echoes its requestId; the panel shows it, nothing else does.
                 val sideChatSource = message.requestId?.let { sideChatRequests.remove(it) }
@@ -3998,6 +4011,7 @@ class RealTetherClient(
             }
             is ServerMessage.CodexControlResult -> ifCurrent(webSocket) {
                 synchronized(lock) {
+                    if (!message.ok) modeMemory.controlFailed(message.sessionId)
                     val current = codexControlsState.value[message.sessionId]
                     codexControlsState.value = codexControlsState.value +
                         (message.sessionId to ProviderControlsState(current?.snapshot, false, LabelText.clean(message.message, MAX_CONTROL_MESSAGE)))
@@ -4012,6 +4026,7 @@ class RealTetherClient(
             }
             is ServerMessage.OpencodeControlResult -> ifCurrent(webSocket) {
                 synchronized(lock) {
+                    if (!message.ok) modeMemory.controlFailed(message.sessionId)
                     val current = opencodeControlsState.value[message.sessionId]
                     opencodeControlsState.value = opencodeControlsState.value +
                         (message.sessionId to ProviderControlsState(current?.snapshot, false, LabelText.clean(message.message, MAX_CONTROL_MESSAGE)))
@@ -6729,8 +6744,16 @@ class RealTetherClient(
             val codex = codexControlsState.value[sessionId]?.snapshot
             val opencode = opencodeControlsState.value[sessionId]?.snapshot
             SessionControlsGuard.check(session, sessionControlsState.value[sessionId], codex, opencode, control, sessionStore.tree(sessionId), serverProtocolVersionState.value)?.let { return@synchronized it }
-            val frame = SessionControlsGuard.frame(sessionId, control, java.util.UUID.randomUUID().toString())
+            // W142: the server echoes a frame's requestId on an `error` refusal.
+            val requestId = java.util.UUID.randomUUID().toString()
+            val frame = when (val built = SessionControlsGuard.frame(sessionId, control, java.util.UUID.randomUUID().toString())) {
+                is ClientMessage.SetMode -> built.copy(requestId = requestId)
+                is ClientMessage.CodexControlAction -> built.copy(requestId = requestId)
+                is ClientMessage.OpencodeControlAction -> built.copy(requestId = requestId)
+                else -> built
+            }
             if (!ws.send(frame.encode())) return@synchronized ControlResult.NotConnected
+            modeMemory.sent(sessionId, control, requestId)
             // use-tether.ts executeCodexControl: the panel shows the action in flight until its result.
             if (SessionControlsGuard.isCodexAction(control)) {
                 codexControlsState.value = codexControlsState.value + (sessionId to ProviderControlsState(codex, true, null))
