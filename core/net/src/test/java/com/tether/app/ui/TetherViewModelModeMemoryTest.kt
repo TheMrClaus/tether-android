@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -28,6 +29,7 @@ class TetherViewModelModeMemoryTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private class Client : StubClient() {
+        override val serverUrl = MutableStateFlow<String?>("https://a.example:443")
         val confirmed = MutableSharedFlow<ConfirmedMode>(extraBufferCapacity = 4)
         override val confirmedModes: Flow<ConfirmedMode> get() = confirmed
     }
@@ -35,8 +37,7 @@ class TetherViewModelModeMemoryTest {
     @Test fun aConfirmedModeIsStoredForNewChats() = runTest(dispatcher) {
         val client = Client()
         val store = InMemoryDraftStore()
-        val vm = TetherViewModel(client, store, monotonicClock = { testScheduler.currentTime })
-        vm.draftComposer.onOrigin("https://a.example:443")
+        TetherViewModel(client, store, monotonicClock = { testScheduler.currentTime })
         runCurrent()
         client.confirmed.emit(ConfirmedMode("https://a.example:443", "claude", "plan"))
         runCurrent()
