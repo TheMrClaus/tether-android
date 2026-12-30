@@ -118,10 +118,11 @@ class FileSaves(private val scope: CoroutineScope) {
                     result = Result.success(fetched)
                 }
             } catch (e: CancellationException) {
-                // Stopped before the transfer began, the save dialog's empty file is still there.
-                withContext(NonCancellable) { platform.discardEmpty(target) }
                 val reason = reasons[id]
+                // A file that held something before is his: never discarded, whatever size it reports now.
                 val partial = platform.takeIncomplete(target)
+                // Stopped before the transfer began, the save dialog's empty file is still there.
+                if (!partial) withContext(NonCancellable) { platform.discardEmpty(target) }
                 if (reason != null || partial) {
                     withContext(NonCancellable) {
                         val words = listOfNotNull(reason, AndroidBrowserPlatform.LEFT_INCOMPLETE.takeIf { partial }).joinToString(" ")
