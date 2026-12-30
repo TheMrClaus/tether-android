@@ -7,6 +7,8 @@ import com.tether.app.client.SetupAgentList
 import com.tether.app.client.SetupAnswer
 import com.tether.app.client.SetupHand
 import com.tether.app.client.SetupInstructions
+import com.tether.app.client.SetupInstructionsSaved
+import com.tether.app.client.SetupInstructionsReply
 import com.tether.app.client.SetupRule
 import com.tether.app.client.SetupTarget
 import com.tether.app.client.SetupView
@@ -16,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,12 +87,27 @@ class SharedSetupAgentTest {
 /** The rules never wait for the agents, and an agents answer that is no longer the latest is dropped. */
 class SharedSetupAgentReadTest {
     private val gates = mutableListOf<CompletableDeferred<SetupAnswer<SetupAgentList>>>()
+    private var viewFails = false
+    private val ins = SetupInstructions(exists = true, sha256 = "s1", who = SetupWho.everyone())
     private val api = object : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
-        override suspend fun view(origin: String) = SetupAnswer.Ok(
-            SetupView(1, 65536, listOf(SetupAccount("a", "A")), listOf(SetupRule("r", "rule", who = SetupWho.everyone())), instructions = SetupInstructions(who = SetupWho.everyone())),
+        override suspend fun view(origin: String): SetupAnswer<SetupView> = if (viewFails) SetupAnswer.Failed(500) else SetupAnswer.Ok(
+            SetupView(1, 65536, listOf(SetupAccount("a", "A")), listOf(SetupRule("r", "rule", who = SetupWho.everyone())), instructions = ins),
         )
 
-        override suspend fun agents(origin: String) = CompletableDeferred<SetupAnswer<SetupAgentList>>().also { gates += it }.await()
+        // Like the transport: a cancelled call can come back as unreachable instead of throwing.
+        override suspend fun agents(origin: String): SetupAnswer<SetupAgentList> {
+            val gate = CompletableDeferred<SetupAnswer<SetupAgentList>>().also { gates += it }
+            return try {
+                gate.await()
+            } catch (_: CancellationException) {
+                SetupAnswer.Failed(0)
+            }
+        }
+
+        override suspend fun instructions(origin: String) = SetupAnswer.Ok(SetupInstructionsReply(ins, "Be brief."))
+
+        override suspend fun saveInstructions(origin: String, base: String?, text: String?, who: SetupWho?) =
+            SetupAnswer.Ok(SetupInstructionsSaved(ins, emptyList()))
     }
 
     private fun listed(name: String) =
@@ -110,5 +128,25 @@ class SharedSetupAgentReadTest {
         c.close()
         gates[2].complete(listed("after"))
         assertEquals(listOf("new"), c.agentView?.rules?.map { it.id })
+    }
+
+    private fun controller() =
+        SharedSetupController(api, "https://tether.example", CoroutineScope(Dispatchers.Unconfined)).also { it.refresh() }
+
+    @Test fun aFailedRulesReadKeepsTheAgentsOnTheirWayWhileTheRulesAreShown() {
+        val c = controller()
+        viewFails = true
+        c.refresh()
+        gates.last().complete(listed("late"))
+        assertEquals(listOf("late"), c.agentView?.rules?.map { it.id })
+    }
+
+    @Test fun aCancelledAgentsReadIsNotSaidAsAFailure() {
+        val c = controller()
+        c.openInstructions()
+        c.edit { it.copy(text = "mine") }
+        c.save()
+        c.refresh()
+        assertNull(c.agentFailure)
     }
 }

@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** The draft as last read or saved: what it is compared with, and what a save says it was made from. */
@@ -342,6 +343,8 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         agentsJob?.cancel()
         agentsJob = scope.launch {
             val answer = api.agents(origin)
+            // The transport can answer a cancelled call as unreachable: that answer is nobody's.
+            ensureActive()
             rules?.join()
             val body = view ?: return@launch
             when (val agents = agentsRead(body, answer)) {
@@ -512,7 +515,8 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                     fitDraft()
                 }
                 is SetupAnswer.Failed -> {
-                    agents?.cancel()
+                    // With rules still shown, the agents on their way are still wanted.
+                    if (view == null) agents?.cancel()
                     failure = answer
                     if (page !is SetupPage.Editor) {
                         hidden = answer.status == 404
