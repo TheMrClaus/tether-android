@@ -154,7 +154,7 @@ internal fun SetupRulePage(c: SharedSetupController, page: SetupPage.Editor, vie
                     agent -> SetupAgentText.rulePlaceholder
                     else -> SetupText.rulePlaceholder
                 },
-                openKeyboard = isNew && draft.text.isEmpty(), readOnly = readOnly,
+                openKeyboard = isNew && draft.text.isEmpty(), readOnly = readOnly, verbatim = agent,
             ) { text -> c.edit { it.copy(text = text) } }
             if (ins) SetupLine(SetupText.insWhere(SafeText.line(view.instructions.path)))
             if (readOnly) SetupLine(readReason(view.instructions.reason.orEmpty()))
@@ -461,7 +461,7 @@ private fun TickRow(label: String, checked: Boolean, enabled: Boolean, tag: Stri
 
 /** The multi-line field: at least five lines, grows with the text, the caret line stays in view. */
 @Composable
-internal fun SetupTextArea(serial: Int, text: String, label: String, placeholder: String, openKeyboard: Boolean, readOnly: Boolean = false, onText: (String) -> Unit) {
+internal fun SetupTextArea(serial: Int, text: String, label: String, placeholder: String, openKeyboard: Boolean, readOnly: Boolean = false, verbatim: Boolean = false, onText: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val style = settingsText(LocalTetherTypography.current.ui, 16f, 400, lineHeight = 1.55f).copy(color = t.ink)
     var held by remember(serial) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -495,7 +495,11 @@ internal fun SetupTextArea(serial: Int, text: String, label: String, placeholder
         textStyle = style,
         singleLine = false,
         minLines = 5,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true),
+        // An agent's text has a header the keyboard must not rewrite (`name:`).
+        keyboardOptions = KeyboardOptions(
+            capitalization = if (verbatim) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+            autoCorrectEnabled = !verbatim,
+        ),
         cursorBrush = SolidColor(t.violetStrong),
         interactionSource = source,
         onTextLayout = { layout = it },
@@ -521,7 +525,7 @@ private fun SetupLineField(value: String, label: String, placeholder: String, ta
         modifier = Modifier.fillMaxWidth().testTag(tag).focusRequester(requester).semantics { contentDescription = label },
         textStyle = style,
         singleLine = true,
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         cursorBrush = SolidColor(t.violetStrong),
         interactionSource = source,
         decorationBox = { inner ->

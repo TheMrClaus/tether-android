@@ -62,6 +62,18 @@ private const val SHOWN = 5
 @Composable
 internal fun SharedSetupAccountSection(c: SharedSetupController?, accountId: String, hostDefault: Boolean, entity: String, narrow: Boolean) {
     if (c == null || c.hidden) return
+    // An account skipped as a whole is one line with the reason, nothing else (the web's AccountView).
+    val view = c.view
+    val id = if (hostDefault) view?.accounts?.firstOrNull { it.isDefault }?.id ?: accountId else accountId
+    val skipped = view?.accounts?.firstOrNull { it.id == id }?.skipped
+    if (skipped != null) {
+        val agents = c.agentView?.accounts?.firstOrNull { it.id == id }
+        val agentsSkipped = if (agents != null) agents.skipped == skipped else c.agentFailure == null
+        if (skipped == "external" || agentsSkipped) {
+            SetupLine(if (skipped == "linked") SetupText.skipLinked else SetupText.skipExternal, Modifier.testTag(SetupAccountTags.Section))
+            return
+        }
+    }
     RulesSection(c, accountId, hostDefault, entity, narrow)
     AgentsSection(c, accountId, hostDefault, entity, narrow)
 }

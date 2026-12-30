@@ -318,7 +318,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         scope.launch {
             var gone: SetupAnswer.Failed? = null
             val read = writing(held.serial) { read(held) { gone = it } }
-            reload()
+            reload(held.kind)
             if (read == null) {
                 val why = gone ?: return@launch
                 // Gone for good is said in the bar; anything else is read again before a write.
@@ -334,10 +334,41 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     private var listSeq = 0
     private var listApplied = 0
 
+    /** The agents read on its way: a newer one cancels it, so an earlier answer is never applied. */
+    private var agentsJob: Job? = null
+
+    /** Read the agents on their own, applied once [rules] is done: they never hold the rules back. */
+    private fun readAgents(rules: Job?) {
+        agentsJob?.cancel()
+        agentsJob = scope.launch {
+            val answer = api.agents(origin)
+            rules?.join()
+            val body = view ?: return@launch
+            when (val agents = agentsRead(body, answer)) {
+                is SetupAgentsRead.Listed -> {
+                    agentView = agents.shelf
+                    agentFailure = null
+                }
+                // An agent page in view keeps the list it was drawn from: its text stays where he can copy it.
+                SetupAgentsRead.Absent -> {
+                    if (!onAgentPage()) agentView = null
+                    agentFailure = null
+                }
+                is SetupAgentsRead.Failed -> agentFailure = agents.answer
+            }
+            fitDraft()
+        }
+    }
+
+    private fun fitDraft() {
+        draft?.let { held -> shelf(held.kind)?.let { list -> amend(held.serial) { present(it, list.accounts) } } }
+    }
+
     /** A write changed [view]: a list read still on its way is older. */
     private fun wrote(change: (SetupView) -> SetupView) {
         view = view?.let(change)
         listApplied = ++listSeq
+        if (agentsJob?.isActive == true) readAgents(null)
     }
 
     /** He picked a page himself: Back no longer returns to an account. */
@@ -461,42 +492,41 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         refresh()
     }
 
-    /** Read the list. One older than what is shown is dropped; a failed one never takes an open draft away. */
-    private suspend fun reload(): SetupView? {
+    /**
+     * Read the lists. One older than what is shown is dropped; a failed one never takes an open draft away.
+     * The rules are shown as soon as they are there; only a caller whose [kind] is an agent waits for the agents.
+     */
+    private suspend fun reload(kind: SetupKind = SetupKind.Rule): SetupView? {
         val mine = ++listSeq
+        val rules = Job()
+        readAgents(rules)
+        val agents = agentsJob
         val answer = api.view(origin)
-        val agents = (answer as? SetupAnswer.Ok)?.let { agentsRead(it.body, api.agents(origin)) }
-        if (mine < listApplied) return view
-        listApplied = mine
-        return when (answer) {
-            is SetupAnswer.Ok -> answer.body.also { body ->
-                view = body
-                failure = null
-                hidden = false
-                when (agents) {
-                    is SetupAgentsRead.Listed -> {
-                        agentView = agents.shelf
-                        agentFailure = null
-                    }
-                    // An agent page in view keeps the list it was drawn from: its text stays where he can copy it.
-                    SetupAgentsRead.Absent -> {
-                        if (!onAgentPage()) agentView = null
-                        agentFailure = null
-                    }
-                    is SetupAgentsRead.Failed -> agentFailure = agents.answer
-                    null -> {}
+        val read = if (mine < listApplied) view else {
+            listApplied = mine
+            when (answer) {
+                is SetupAnswer.Ok -> answer.body.also { body ->
+                    view = body
+                    failure = null
+                    hidden = false
+                    fitDraft()
                 }
-                draft?.let { held -> shelf(held.kind)?.let { list -> amend(held.serial) { present(it, list.accounts) } } }
-            }
-            is SetupAnswer.Failed -> {
-                failure = answer
-                if (page !is SetupPage.Editor) {
-                    hidden = answer.status == 404
-                    if (answer.status == 404 || answer.status == 503) view = null
+                is SetupAnswer.Failed -> {
+                    agents?.cancel()
+                    failure = answer
+                    if (page !is SetupPage.Editor) {
+                        hidden = answer.status == 404
+                        if (answer.status == 404 || answer.status == 503) view = null
+                    }
+                    null
                 }
-                null
             }
         }
+        rules.complete()
+        if (kind == SetupKind.Agent) {
+            while (agentsJob?.isActive == true) agentsJob?.join()
+        }
+        return read
     }
 
     private fun onAgentPage(): Boolean = draft?.kind == SetupKind.Agent || (page as? SetupPage.Hand)?.kind == SetupKind.Agent
@@ -652,7 +682,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         finish: (SetupDraft, SetupRule, SetupView) -> SetupDraft = { draft, _, _ -> draft },
     ) {
         val answer = apiOf(kind).rule(origin, id)
-        val latest = reload()?.let { shelf(kind) }
+        val latest = reload(kind)?.let { shelf(kind) }
         // He moved on while it was read.
         if (at != nav) return
         if (answer !is SetupAnswer.Ok || latest == null) {
@@ -808,7 +838,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     private suspend fun refused(sent: SetupDraft, answer: SetupAnswer.Failed, again: Boolean): Boolean {
         if (answer.code == "unknown_account" && !again) {
             // An account he ticked may be gone meanwhile: then the same write goes again without it, once.
-            val left = reload()?.let { shelf(sent.kind) }?.let { present(sent, it.accounts) }
+            val left = reload(sent.kind)?.let { shelf(sent.kind) }?.let { present(sent, it.accounts) }
             if (left != null && left !== sent && !left.gone) return send(left, again = true)
         }
         val why = refusal(answer)
@@ -897,7 +927,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                 val answer = apiOf(sent.kind).choose(origin, id, sent.base.rev, accountId, choice, sha256)
                 wrote { it }
                 val read = read(sent)
-                reload()
+                reload(sent.kind)
                 if (read == null) {
                     unread(sent.serial)
                     return@writing
@@ -982,7 +1012,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                         is SetupAnswer.Failed -> refusedStatus(answer, kind)
                     }
                 }
-                reload()
+                reload(kind)
             } finally {
                 busy = false
             }
@@ -1000,7 +1030,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                 val answer = apiOf(kind).dismiss(origin, offer.file, offer.sha256)
                 wrote { it }
                 if (answer is SetupAnswer.Failed && at == nav) notice = refusedStatus(answer, kind)
-                reload()
+                reload(kind)
             } finally {
                 busy = false
             }

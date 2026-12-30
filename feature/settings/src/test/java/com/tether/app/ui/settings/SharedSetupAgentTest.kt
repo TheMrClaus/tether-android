@@ -1,5 +1,6 @@
 package com.tether.app.ui.settings
 
+import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAccount
 import com.tether.app.client.SetupAgentAccount
 import com.tether.app.client.SetupAgentList
@@ -12,8 +13,12 @@ import com.tether.app.client.SetupView
 import com.tether.app.client.SetupWho
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 class SharedSetupAgentTest {
     private val view = SetupView(
@@ -73,5 +78,37 @@ class SharedSetupAgentTest {
         assertEquals(SetupRefusal.Text(SetupKey.DescriptionMissing), said("description_missing"))
         assertEquals(SetupRefusal.Bar(SetupKey.NameInAccount, "team/review.md"), said("name_in_account", "team/review.md"))
         assertEquals("Another agent with this name already goes to one of these accounts.", setupKeyText(SetupKey.NameTaken, agent = true))
+    }
+}
+
+/** The rules never wait for the agents, and an agents answer that is no longer the latest is dropped. */
+class SharedSetupAgentReadTest {
+    private val gates = mutableListOf<CompletableDeferred<SetupAnswer<SetupAgentList>>>()
+    private val api = object : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
+        override suspend fun view(origin: String) = SetupAnswer.Ok(
+            SetupView(1, 65536, listOf(SetupAccount("a", "A")), listOf(SetupRule("r", "rule", who = SetupWho.everyone())), instructions = SetupInstructions(who = SetupWho.everyone())),
+        )
+
+        override suspend fun agents(origin: String) = CompletableDeferred<SetupAnswer<SetupAgentList>>().also { gates += it }.await()
+    }
+
+    private fun listed(name: String) =
+        SetupAnswer.Ok(SetupAgentList(listOf(SetupAgentAccount("a")), listOf(SetupRule(name, name, who = SetupWho.everyone()))))
+
+    @Test fun theRulesShowWhileTheAgentsHangAndOnlyTheLatestAnswerCounts() {
+        val c = SharedSetupController(api, "https://tether.example", CoroutineScope(Dispatchers.Unconfined))
+        c.refresh()
+        assertEquals(listOf("r"), c.view?.rules?.map { it.id })
+        assertNull(c.agentView)
+
+        c.refresh()
+        gates[1].complete(listed("new"))
+        gates[0].complete(listed("old"))
+        assertEquals(listOf("new"), c.agentView?.rules?.map { it.id })
+
+        c.refresh()
+        c.close()
+        gates[2].complete(listed("after"))
+        assertEquals(listOf("new"), c.agentView?.rules?.map { it.id })
     }
 }

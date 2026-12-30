@@ -1,5 +1,12 @@
 package com.tether.app.ui.settings
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +37,7 @@ import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.mode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -74,14 +82,14 @@ private class AgentRoutes(private val owner: AgentSetup) : ClaudeSetupApi by Cla
     }
 }
 
-private class AgentSetup(private val old: Boolean = false) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
+private class AgentSetup(private val old: Boolean = false, private val skipped: String? = null) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     var agents = AGENTS
     val calls = mutableListOf<String>()
-    override suspend fun view(origin: String) = SetupAnswer.Ok(RULES)
+    override suspend fun view(origin: String) = SetupAnswer.Ok(RULES.copy(accounts = RULES.accounts.map { it.copy(skipped = skipped) }))
     override suspend fun agents(origin: String): SetupAnswer<SetupAgentList> =
         if (old) SetupAnswer.Failed(404) else SetupAnswer.Ok(
             SetupAgentList(
-                RULES.accounts.map { SetupAgentAccount(it.id) },
+                RULES.accounts.map { SetupAgentAccount(it.id, skipped) },
                 agents,
                 hand = listOf(SetupHand(MINE, "explorer.md", "---", sha256 = "4", adoptable = true, agentName = "explorer", description = "Looks around the code")),
             ),
@@ -91,13 +99,15 @@ private class AgentSetup(private val old: Boolean = false) : ClaudeSetupApi by C
 
 private fun controllerOf(api: ClaudeSetupApi) = SharedSetupController(api, HOST, CoroutineScope(Dispatchers.Unconfined)).also { it.refresh() }
 
-private fun ComposeContentTestRule.showDesk(store: PrefsStore, skin: TetherSkin, setup: SharedSetupController, entity: String) {
+private fun ComposeContentTestRule.showDesk(store: PrefsStore, skin: TetherSkin, setup: SharedSetupController, entity: String, wrap: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
     store.seed(PreferenceKeys.THEME_MODE to skin.mode.id)
     val stored = runBlocking { store.prefs.preferences.first() }
     val state = SettingsDialogState(SettingsTab.Engines, GeneralDraft.of(stored), RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, entity, RuntimeDeskLevel.Detail))
     val accounts = FakeAccounts().binding()
     setContent {
-        SettingsUnderTest(store.prefs, state, mode = skin.mode, layout = TetherLayoutClass.Phone, initialPreferences = stored, claudeAccounts = accounts, sharedSetup = SharedSetupBinding(setup))
+        wrap {
+            SettingsUnderTest(store.prefs, state, mode = skin.mode, layout = TetherLayoutClass.Phone, initialPreferences = stored, claudeAccounts = accounts, sharedSetup = SharedSetupBinding(setup))
+        }
     }
     waitForIdle()
 }
@@ -107,6 +117,35 @@ private fun ComposeContentTestRule.showDesk(store: PrefsStore, skin: TetherSkin,
 class SharedSetupAgentScreenTest : SettingsShotBase() {
     private val api = AgentSetup()
     private fun show(setup: SharedSetupController) = rule.showDesk(store, TetherSkin.Studio, setup, RuntimeDeskEntities.SharedSetup)
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test fun theKeyboardDoesNotRewriteAnAgent() {
+        var editor: EditorInfo? = null
+        val setup = controllerOf(api)
+        rule.showDesk(store, TetherSkin.Studio, setup, RuntimeDeskEntities.SharedSetup) { content ->
+            InterceptPlatformTextInput({ request, _ ->
+                editor = EditorInfo().also { request.createInputConnection(it) }
+                awaitCancellation()
+            }) { content() }
+        }
+        fun flags(tag: String): Int {
+            rule.onNodeWithTag(tag).performScrollTo().performClick()
+            rule.waitForIdle()
+            return editor!!.inputType and (InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        }
+        rule.runOnIdle { setup.openNew(kind = SetupKind.Agent) }
+        assertEquals(0, flags(SetupRuleTags.Text))
+        assertEquals(0, flags(SetupRuleTags.Name))
+        rule.runOnIdle { setup.openNew() }
+        rule.waitForIdle()
+        assertEquals(InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, flags(SetupRuleTags.Text))
+    }
+
+    @Test fun aWhollySkippedAccountSaysWhyOnce() {
+        rule.showDesk(store, TetherSkin.Studio, controllerOf(AgentSetup(skipped = "linked")), RuntimeDeskEntities.account("claude", MINE))
+        rule.onAllNodesWithText(SetupText.skipLinked).assertCountEquals(1)
+        rule.onNodeWithText(SetupText.accTitle).assertDoesNotExist()
+    }
 
     @Test fun aHeaderRefusalIsSaidAndTheTextStays() {
         val setup = controllerOf(api)
