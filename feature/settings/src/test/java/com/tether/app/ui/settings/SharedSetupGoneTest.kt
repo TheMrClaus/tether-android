@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAccount
 import com.tether.app.client.SetupAnswer
+import com.tether.app.client.SetupInstructions
 import com.tether.app.client.SetupOwn
 import com.tether.app.client.SetupOwnReply
 import com.tether.app.client.SetupRule
@@ -27,7 +28,7 @@ private class RemovedSetup : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     private val only = SetupRule("r1", "tone", "tone.md", who = SetupWho.only(listOf("b")), rev = 1)
 
     override suspend fun view(origin: String) = SetupAnswer.Ok(
-        SetupView(1, 65536, accounts, listOf(only), own = listOf(SetupOwn("b", exists = true, sha256 = "o"))),
+        SetupView(1, 65536, accounts, listOf(only), instructions = SetupInstructions(who = SetupWho.everyone()), own = listOf(SetupOwn("b", exists = true, sha256 = "o"))),
     )
 
     override suspend fun rule(origin: String, id: String) = SetupAnswer.Ok(SetupRuleReply(only, "Text."))
