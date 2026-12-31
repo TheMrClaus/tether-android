@@ -51,7 +51,6 @@ private fun PtTable.ptBrSettings1() {
     text("Add", "Adicionar")
     text("Add API key account", "Adicionar conta com chave de API")
     text("Add Claude account", "Adicionar conta do Claude")
-    text("Add a Claude account", "Adicionar uma conta do Claude")
     text("Add a node", "Adicionar um nó")
     text("Add a passkey", "Adicionar uma chave de acesso")
     text("Add a passkey before turning off the password", "Adicione uma chave de acesso antes de desativar a senha")
