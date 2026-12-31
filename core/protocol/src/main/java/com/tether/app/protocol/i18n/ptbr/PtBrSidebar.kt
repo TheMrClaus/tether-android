@@ -24,7 +24,6 @@ internal fun PtTable.ptBrSidebar() {
     text("Archive {eligible}", "Arquivar {eligible}")
     text("Archive {name}", "Arquivar {name}")
     text("Archived", "Arquivadas")
-    text("Archived", "Arquivada", ctx = "state")
     text("Archiving also stops a session's worktree services and removes its checkout when it is clean and merged.", "Ao arquivar, os serviços do worktree da sessão também são parados, e o checkout dela é removido quando está limpo e com merge feito.")
     text("CHAT", "CHAT")
     text("Clear filters to reorder {name}", "Limpe os filtros para reordenar {name}")
