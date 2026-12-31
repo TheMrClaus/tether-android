@@ -1,0 +1,117 @@
+package com.tether.app.ui.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.tether.app.client.Archived
+import com.tether.app.client.ArchivedPage
+import com.tether.app.client.ArchivedSource
+import com.tether.app.client.ArchivedVerdict
+import com.tether.app.client.ReopenOutcome
+import com.tether.app.protocol.i18n.tr
+import com.tether.app.protocol.model.AgentSession
+import com.tether.app.protocol.model.QueuedMessage
+import com.tether.app.ui.theme.LocalTetherTokens
+import com.tether.app.ui.theme.LocalTetherTypography
+import kotlinx.coroutines.launch
+
+/** GH #350: provided by the shell; the default reaches no server. */
+val LocalArchivedSource = staticCompositionLocalOf<ArchivedSource> { ArchivedSource.Unavailable }
+
+internal const val ARCHIVED_BAR_TAG = "composer-archived"
+internal const val ARCHIVED_REOPEN_TAG = "composer-archived-reopen"
+
+/** The server's answer about one chat: null [verdict] = it does not list it or did not answer (the button stays). */
+private data class Looked(val verdict: ArchivedVerdict?)
+
+/**
+ * The web's archived composer (chat-view.tsx `archived` + archived-bar.tsx): the waiting messages, only readable, then
+ * "Archived. Read only." with Reopen or the reason. The composer returns when the session list says the chat is open.
+ */
+@Composable
+internal fun ArchivedComposer(
+    session: AgentSession,
+    queued: List<QueuedMessage>,
+    onOpenSession: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val source = LocalArchivedSource.current
+    val scope = rememberCoroutineScope()
+    var looked by remember(session.id, source) { mutableStateOf<Looked?>(null) }
+    var busy by remember(session.id) { mutableStateOf(false) }
+    var outcome by remember(session.id) { mutableStateOf<ReopenOutcome?>(null) }
+    LaunchedEffect(session.id, source) {
+        val page = source.page(session.id, null)
+        looked = Looked((page as? ArchivedPage.Ok)?.rows?.firstOrNull { it.session.id == session.id }?.reopen)
+    }
+    val answered = looked
+    val refusal = answered?.let { Archived.barRefusal(session.provider, session.readOnly, it.verdict) }
+    val pressed = outcome as? ReopenOutcome.Refused
+    val final = refusal != null || (pressed != null && Archived.isFinalRefusal(pressed.code))
+    val successor = pressed?.successor ?: refusal?.successor
+    val reason = when (val o = outcome) {
+        is ReopenOutcome.Refused -> Archived.reason(o.code, session.provider)
+        ReopenOutcome.Restart -> tr("Restart Tether to finish updating, then try again.")
+        ReopenOutcome.Lost -> tr("No answer from Tether. Check your connection and try again.")
+        ReopenOutcome.Failed -> tr("Could not reopen this chat. Try again.")
+        is ReopenOutcome.Opened -> null
+        null -> refusal?.let { Archived.reason(it.code, session.provider) }
+    }
+    Column(modifier.fillMaxWidth().testTag(ARCHIVED_BAR_TAG), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
+        if (queued.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
+                val cannotReopen = session.readOnly || Archived.isRetired(session.provider)
+                Text(
+                    if (cannotReopen) tr("This chat is read only.") else tr("Reopen the chat to send or change this."),
+                    style = type.body,
+                    color = t.muted,
+                )
+                SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
+                        queued.forEach { Text(it.text, style = type.body, color = t.ink) }
+                    }
+                }
+            }
+        }
+        Text(tr("Archived. Read only."), style = type.body, color = t.ink)
+        reason?.let { Text(it, style = type.body, color = t.muted) }
+        if (successor != null) {
+            TextButton(onClick = { onOpenSession(successor) }) { Text(tr("Open the session that took over")) }
+        }
+        if (answered != null && !final) {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    outcome = null
+                    scope.launch {
+                        val result = source.reopen(session.id)
+                        busy = false
+                        outcome = result
+                        if (result is ReopenOutcome.Opened) onOpenSession(result.id)
+                    }
+                },
+                modifier = Modifier.heightIn(min = 44.dp).testTag(ARCHIVED_REOPEN_TAG),
+            ) { Text(if (busy) tr("Reopening…") else tr("Reopen")) }
+        }
+    }
+}

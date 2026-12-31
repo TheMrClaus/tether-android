@@ -1226,6 +1226,9 @@ fun Composer(
                         BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
                         HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
                     }
+                } else if (session?.runtimeArchived == true) {
+                    // GH #350: read only; the bar takes the composer's place, waiting messages stay readable.
+                    ArchivedComposer(session, operatorQueuedMessages(projection?.queuedMessages.orEmpty()), onOpenSession)
                 } else if (session?.readOnly == true) {
                     ReplayOnlyFlag(session.provider)
                 } else {

@@ -829,6 +829,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
                         com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
+                        com.tether.app.ui.chat.LocalArchivedSource provides vm.client.archived,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

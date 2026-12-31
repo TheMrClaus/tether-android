@@ -5624,6 +5624,15 @@ class RealTetherClient(
         }
     })
 
+    override val archived: ArchivedSource = HttpArchived(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
     /**
      * ta-coik.2: a worktree service's "Open", over [authHttp] (the 303 is read, never followed) with
      * the same per-call (server, credential) read as [files].

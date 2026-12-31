@@ -6,6 +6,21 @@ import com.tether.app.protocol.i18n.PtTable
 internal fun PtTable.ptBrNet() {
     ptBrNet1()
     ptBrNet2()
+    text("Archived. Read only.", "Arquivada. Somente leitura.")
+    text("Reopen", "Reabrir")
+    text("Reopening…", "Reabrindo…")
+    text("Open the session that took over", "Abrir a sessão que assumiu")
+    text("Its folder is gone, so you can read this chat but not continue it.", "A pasta não existe mais. Você pode ler esta conversa, mas não continuá-la.")
+    text("This chat was handed off; continue in the session that took it over.", "Esta conversa foi transferida. Continue na sessão que a assumiu.")
+    text("Its worktree is still being cleaned up. Try again when that has finished.", "A worktree ainda está sendo limpa. Tente de novo quando terminar.")
+    text("{provider} was removed from Tether, so you can read this chat but not continue it.", "{provider} foi removido do Tether. Você pode ler esta conversa, mas não continuá-la.")
+    text("This chat was imported read only, so it cannot be continued.", "Esta conversa foi importada somente para leitura e não pode ser continuada.")
+    text("This chat is no longer in Tether. Look for it in the CLI history.", "Esta conversa não está mais no Tether. Procure no histórico da CLI.")
+    text("Restart Tether to finish updating, then try again.", "Reinicie o Tether para concluir a atualização e tente de novo.")
+    text("No answer from Tether. Check your connection and try again.", "Sem resposta do Tether. Verifique a conexão e tente de novo.")
+    text("Could not reopen this chat. Try again.", "Não foi possível reabrir esta conversa. Tente de novo.")
+    text("Reopen the chat to send or change this.", "Reabra a conversa para enviar ou alterar isto.")
+    text("This chat is read only.", "Esta conversa é somente leitura.")
 }
 
 private fun PtTable.ptBrNet1() {

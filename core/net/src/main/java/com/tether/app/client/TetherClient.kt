@@ -995,6 +995,9 @@ interface TetherClient {
      */
     val usage: UsageSource get() = UsageSource.Unavailable
 
+    /** GH #350: the archived chats' list and Reopen. */
+    val archived: ArchivedSource get() = ArchivedSource.Unavailable
+
     /**
      * T6.2 (#159 #2, v110): the per-file hunks the `git-diff-file` replies carried, per session then
      * per path (use-tether.ts `fileDiffs`). A fresh `worktree-diff` summary for a session drops that
