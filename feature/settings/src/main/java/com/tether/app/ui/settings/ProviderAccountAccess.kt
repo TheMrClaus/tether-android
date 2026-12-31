@@ -204,7 +204,12 @@ internal fun ProgramChooser(
                     kind = RowKind.Server,
                     narrow = narrow,
                     text = { modifier ->
-                        SettingsRowText(name, AnnotatedString(signedIn?.let { if (it) tr("Connected") else tr("Signed out") }.orEmpty()), modifier)
+                        val state = when {
+                            signedIn != null -> if (signedIn) tr("Connected") else tr("Signed out")
+                            entry.id != "claude" && !entry.supportsOAuth -> tr("API key")
+                            else -> tr("Sign-in and accounts")
+                        }
+                        SettingsRowText(name, AnnotatedString(state), modifier)
                     },
                     control = { controlModifier ->
                     val spoken = if (signsIn) tr("Sign in to {program}", "program" to name) else tr("Open {program}", "program" to name)
