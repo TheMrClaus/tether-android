@@ -119,9 +119,9 @@ internal fun SignedOutNotice(
     val accountId = target?.accountId.orEmpty().let { if (it == "default") "$provider-host-default" else it }
     val entry = controller.overview?.providers?.firstOrNull { it.id == provider }
     val program = done?.program ?: SafeText.line(entry?.label ?: PROGRAM_NAMES[provider] ?: provider)
-    val label = entry?.accounts?.firstOrNull { it.id == accountId }?.label
-        ?: if (accountId.endsWith("-host-default")) "Host default" else accountId
-    val account = SafeText.line(accountLabelText(label))
+    val label = entry?.accounts?.firstOrNull { it.id == accountId }?.label?.let(::accountLabelText)
+        ?: if (accountId.endsWith("-host-default")) tr("Host default") else accountId
+    val account = SafeText.line(label)
     val apiKey = target?.method == "api_key"
     val login = controller.logins["$provider:$accountId"]
     val running = loginActive(login?.status)
