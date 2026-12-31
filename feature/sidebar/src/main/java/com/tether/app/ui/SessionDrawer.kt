@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tether.app.client.Archived
 import com.tether.app.client.ConnectionState
 import com.tether.app.client.serverOrigin
 import com.tether.app.protocol.model.AgentSession
@@ -129,6 +130,14 @@ fun SessionDrawer(
         }
     }
 
+    // GH #350: asked once per connection; an older server (404) keeps today's Archived group.
+    val serverUrl by client.serverUrl.collectAsStateWithLifecycle()
+    var archivedListed by rememberSaveable(serverUrl) { mutableStateOf(false) }
+    LaunchedEffect(connected, serverUrl) {
+        if (connected) archivedListed = Archived.listed(client.archived.page("", null), archivedListed)
+    }
+    val archivedSessions = remember(sessions) { sessions.filter { it.runtimeArchived } }
+
     val current = controller.currentWorkspace(pickedWorkspace, preferences, workspaceRoot)
     val pinned = controller.pinnedWorkspaces(serverSettings, preferences)
     val workspaces = SidebarModel.sidebarWorkspaces(pinned, current)
@@ -163,8 +172,14 @@ fun SessionDrawer(
         collapsed = preferences.collapsedWorkspaces,
         activity = SidebarModel.projectActivity(sessions, workspaces, now),
         sidebarSessions = rows,
-        filteredSessions = SidebarModel.filteredSessions(rows, query, harness, contentHits, workspaces, current, preferences.sidebarSort, collator, sessions),
+        filteredSessions = SidebarModel.filteredSessions(
+            rows, query, harness, contentHits, workspaces, current, preferences.sidebarSort, collator, sessions,
+            archivedHistoryIds = if (archivedListed) archivedSessions.mapNotNull { it.historyId }.toSet() else emptySet(),
+        ),
         query = query,
+        archivedListed = archivedListed,
+        archivedSessions = archivedSessions,
+        archivedTextHits = if (contentHits.query.trim().equals(query.trim(), ignoreCase = true)) contentHits.hits.map { it.historyId }.toSet() else emptySet(),
         harness = harness,
         activeOnly = preferences.sidebarActiveOnly,
         unreadOnly = preferences.sidebarUnreadOnly,
@@ -221,6 +236,7 @@ fun SessionDrawer(
     SessionSidebar(
         state = state,
         modifier = modifier,
+        archived = client.archived,
         actions = controller.actions(
             workspaces = workspaces,
             current = current,

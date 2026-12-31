@@ -2,6 +2,7 @@ package com.tether.app.client
 
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,5 +33,12 @@ class ArchivedTest {
         assertNull(Archived.barRefusal("claude", readOnly = true, verdict = ArchivedVerdict(ok = true)))
         assertNull(Archived.barRefusal("claude", readOnly = false, verdict = ArchivedVerdict(ok = false, code = "teardown_in_progress")))
         assertTrue(Archived.barRefusal("claude", readOnly = true, verdict = null)?.code == "not_resumable")
+    }
+
+    @Test fun onlyA404MeansAnOlderServer() {
+        assertFalse(Archived.listed(ArchivedPage.Failed(restart = true, olderServer = true), was = true))
+        assertTrue(Archived.listed(ArchivedPage.Failed(restart = true), was = false))
+        assertTrue(Archived.listed(ArchivedPage.Ok(emptyList(), null), was = false))
+        assertFalse(Archived.listed(ArchivedPage.Failed(restart = false), was = false))
     }
 }

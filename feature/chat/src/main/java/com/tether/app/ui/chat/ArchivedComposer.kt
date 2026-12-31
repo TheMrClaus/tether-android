@@ -1,7 +1,9 @@
 package com.tether.app.ui.chat
 
+import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +20,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.Archived
@@ -37,9 +41,13 @@ val LocalArchivedSource = staticCompositionLocalOf<ArchivedSource> { ArchivedSou
 
 internal const val ARCHIVED_BAR_TAG = "composer-archived"
 internal const val ARCHIVED_REOPEN_TAG = "composer-archived-reopen"
+internal const val ARCHIVED_DRAFT_TAG = "composer-archived-draft"
 
-/** The server's answer about one chat: null [verdict] = it does not list it or did not answer (the button stays). */
-private data class Looked(val verdict: ArchivedVerdict?)
+/**
+ * The server's answer about one chat: null [verdict] = it does not list it or did not answer (the button stays).
+ * [olderServer]: it has no such route, so there is no Reopen.
+ */
+private data class Looked(val verdict: ArchivedVerdict?, val olderServer: Boolean)
 
 /**
  * The web's archived composer (chat-view.tsx `archived` + archived-bar.tsx): the waiting messages, only readable, then
@@ -61,7 +69,10 @@ internal fun ArchivedComposer(
     var outcome by remember(session.id) { mutableStateOf<ReopenOutcome?>(null) }
     LaunchedEffect(session.id, source) {
         val page = source.page(session.id, null)
-        looked = Looked((page as? ArchivedPage.Ok)?.rows?.firstOrNull { it.session.id == session.id }?.reopen)
+        looked = Looked(
+            verdict = (page as? ArchivedPage.Ok)?.rows?.firstOrNull { it.session.id == session.id }?.reopen,
+            olderServer = (page as? ArchivedPage.Failed)?.olderServer == true,
+        )
     }
     val answered = looked
     val refusal = answered?.let { Archived.barRefusal(session.provider, session.readOnly, it.verdict) }
@@ -92,12 +103,13 @@ internal fun ArchivedComposer(
                 }
             }
         }
+        KeptDrafts(session.id, queued)
         Text(tr("Archived. Read only."), style = type.body, color = t.ink)
         reason?.let { Text(it, style = type.body, color = t.muted) }
         if (successor != null) {
             TextButton(onClick = { onOpenSession(successor) }) { Text(tr("Open the session that took over")) }
         }
-        if (answered != null && !final) {
+        if (answered != null && !answered.olderServer && !final) {
             TextButton(
                 enabled = !busy,
                 onClick = {
@@ -112,6 +124,38 @@ internal fun ArchivedComposer(
                 },
                 modifier = Modifier.heightIn(min = 44.dp).testTag(ARCHIVED_REOPEN_TAG),
             ) { Text(if (busy) tr("Reopening…") else tr("Reopen")) }
+        }
+    }
+}
+
+/**
+ * Text typed in a waiting message's sheet that the server does not have (the archive closed the sheet). It stays, readable and
+ * copyable, until the operator throws it away; after Reopen the row's sheet opens with it again.
+ */
+@Composable
+private fun KeptDrafts(sessionId: String, queued: List<QueuedMessage>) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
+    val drafts = LocalQueueDrafts.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboard.current
+    val kept = drafts.of(sessionId).filter { (queueId, text) ->
+        val stored = queued.firstOrNull { it.queueId == queueId }?.text
+        stored == null || (text != stored && text.trimEnd() != stored)
+    }
+    if (kept.isEmpty()) return
+    Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
+        kept.forEach { (queueId, text) ->
+            SelectionContainer {
+                Text(text, style = type.body, color = t.ink, modifier = Modifier.testTag(ARCHIVED_DRAFT_TAG))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
+                TextButton(onClick = { drafts.drop(queueId) }, modifier = Modifier.heightIn(min = 44.dp)) { Text(tr("Discard typed text")) }
+                TextButton(
+                    onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", text))) } },
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) { Text(tr("Copy")) }
+            }
         }
     }
 }

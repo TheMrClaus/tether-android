@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,6 +107,7 @@ import com.tether.app.ui.text.codeLabel
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.tether.app.client.ArchivedSource
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.model.HistorySession
 import com.tether.app.ui.components.CssBorder
@@ -315,11 +317,13 @@ fun SessionSidebar(
     modifier: Modifier = Modifier,
     layout: TetherLayoutClass = currentLayoutClass(),
     seed: SidebarUiSeed = SidebarUiSeed(),
+    /** GH #350: the archived chats' list and Reopen; used only when [SidebarState.archivedListed]. */
+    archived: ArchivedSource = ArchivedSource.Unavailable,
 ) {
     RecompositionProbe("SessionSidebar")
     val base = LocalTetherTokens.current
     ProvideTokenScope(StudioSidebarScope) {
-        SidebarContent(state, actions, modifier, layout, seed)
+        SidebarContent(state, actions, modifier, layout, seed, archived)
     }
 }
 
@@ -330,7 +334,9 @@ private fun SidebarContent(
     modifier: Modifier,
     layout: TetherLayoutClass,
     seed: SidebarUiSeed,
+    archivedSource: ArchivedSource,
 ) {
+    var archivedSheet by rememberSaveable { mutableStateOf(false) }
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val phone = layout == TetherLayoutClass.Phone
@@ -551,7 +557,15 @@ private fun SidebarContent(
             item(key = "add-workspace") { AddWorkspaceRow(actions.onBrowseWorkspace, compact) }
         }
 
-        if (!view.attentionOn && view.archived.isNotEmpty()) {
+        if (!view.attentionOn && state.archivedListed) {
+            ArchivedEntry(
+                state = state,
+                matched = view.archived.mapNotNull { it.live?.id }.toSet(),
+                source = archivedSource,
+                onOpenSheet = { archivedSheet = true },
+                onOpen = actions.onSelectSession,
+            )
+        } else if (!view.attentionOn && view.archived.isNotEmpty()) {
             ArchivedGroup(
                 rows = view.archived,
                 open = archivedOpen,
@@ -567,6 +581,16 @@ private fun SidebarContent(
             )
         }
         SidebarFooter(phone = phone, connected = state.connected, onOpenSettings = actions.onOpenSettings, onCollapse = actions.onCollapse)
+    }
+
+    if (archivedSheet && state.archivedListed) {
+        ArchivedSheet(
+            source = archivedSource,
+            workspaceRoot = state.workspaceRoot,
+            now = state.now,
+            onOpen = actions.onSelectSession,
+            onDismiss = { archivedSheet = false },
+        )
     }
 
     if (archiveOpen) {

@@ -72,11 +72,13 @@ internal val QUEUE_SHEET_SEND_AGAIN_LABEL: String get() = tr("Send again")
 
 /** The sheet's edit buffer: [value] is what the field shows, [dirty] says the operator typed since the server text last mirrored in. */
 @Stable
-internal class QueueEditState(initial: String) {
+internal class QueueEditState(initial: String, private val keep: (String?) -> Unit = {}) {
     var value by mutableStateOf(initial)
     var dirty by mutableStateOf(false)
-    fun type(next: String) { value = next; dirty = true }
-    fun revert(serverText: String) { value = serverText; dirty = false }
+    fun type(next: String) { value = next; dirty = true; keep(next) }
+    fun revert(serverText: String) { value = serverText; settle() }
+    /** The text was sent, removed or thrown away: nothing typed is left to keep. */
+    fun settle() { dirty = false; keep(null) }
     /** Blank removes; changed saves; unchanged does nothing (the web's blur commit, [queueCommit]). */
     fun commit(serverText: String): QueueCommit = queueCommit(value, serverText)
 }
@@ -110,16 +112,24 @@ internal fun QueuedMessageSheet(
     rowAction: QueueWait.RowAction = QueueWait.RowAction.InterruptAndSend,
     steerPending: Boolean = false,
     onSteer: () -> Unit = {},
+    /** GH #350: the chat whose typed text is kept if an archive takes the sheet away; null keeps nothing. */
+    sessionId: String? = null,
 ) {
-    val edit = remember(message.queueId) { QueueEditState(message.text) }
+    val drafts = LocalQueueDrafts.current
+    val edit = remember(message.queueId) {
+        val kept = drafts.text(message.queueId)
+        QueueEditState(kept ?: message.text) { typed ->
+            if (typed == null) drafts.drop(message.queueId) else if (sessionId != null) drafts.keep(sessionId, message.queueId, typed)
+        }.also { it.dirty = kept != null }
+    }
     // Text changed on another device mirrors in unless this one is editing.
     LaunchedEffect(message.text) { if (!edit.dirty) edit.value = message.text }
     val editable = !message.isPeer && !message.isHandoverRequest && !handedOff
     val dismiss: () -> Unit = {
         if (!editable) onClose() else when (val c = edit.commit(message.text)) {
-            QueueCommit.Remove -> onRemove()
-            is QueueCommit.Save -> { onSave(c.text); onClose() }
-            QueueCommit.Nothing -> onClose()
+            QueueCommit.Remove -> { edit.settle(); onRemove() }
+            is QueueCommit.Save -> { onSave(c.text); edit.settle(); onClose() }
+            QueueCommit.Nothing -> { edit.settle(); onClose() }
         }
     }
     TetherSheet(onDismiss = dismiss, title = summary.sheetTitle, cardWidth = queueSheetCardWidth()) {
@@ -190,8 +200,8 @@ private fun ColumnScope.QueuedMessageSheetBody(
     // IME Done / Enter = queueCommit (blank removes, changed saves, unchanged does nothing).
     fun commitNow() {
         when (val c = edit.commit(message.text)) {
-            QueueCommit.Remove -> onRemove()
-            is QueueCommit.Save -> { onSave(c.text); edit.dirty = false }
+            QueueCommit.Remove -> { edit.settle(); onRemove() }
+            is QueueCommit.Save -> { onSave(c.text); edit.settle() }
             QueueCommit.Nothing -> Unit
         }
     }
@@ -286,8 +296,8 @@ private fun ColumnScope.QueuedMessageSheetBody(
                     horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                 ) {
-                    if (removable) SheetAction(withdrawLabel, onRemove)
-                    if (canSendAgain) SheetAction(QUEUE_SHEET_SEND_AGAIN_LABEL, { onSave(edit.value.trimEnd()); edit.dirty = false; onClose() }, enabled = edit.value.isNotBlank())
+                    if (removable) SheetAction(withdrawLabel, { edit.settle(); onRemove() })
+                    if (canSendAgain) SheetAction(QUEUE_SHEET_SEND_AGAIN_LABEL, { onSave(edit.value.trimEnd()); edit.settle(); onClose() }, enabled = edit.value.isNotBlank())
                     if (offerInterruptAndSend && rowAction == QueueWait.RowAction.Steer) {
                         QueueRowActionPill(
                             action = QueueWait.RowAction.Steer,

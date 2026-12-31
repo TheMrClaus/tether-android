@@ -31,8 +31,8 @@ sealed interface ReopenOutcome {
 sealed interface ArchivedPage {
     data class Ok(val rows: List<ArchivedRow>, val next: String?) : ArchivedPage
 
-    /** [restart]: an older server (404) or `restart_needed`. */
-    data class Failed(val restart: Boolean) : ArchivedPage
+    /** [restart]: an older server (404) or `restart_needed`. [olderServer]: the 404 alone, a server without the route. */
+    data class Failed(val restart: Boolean, val olderServer: Boolean = false) : ArchivedPage
 }
 
 object Archived {
@@ -79,6 +79,24 @@ object Archived {
             status == 502 || status == 503 || status == 504 -> ReopenOutcome.Lost
             else -> ReopenOutcome.Failed
         }
+    }
+
+    /**
+     * Whether this server has the archived list, after [page] answered: true shows the "Archived" row and its Reopen, false keeps
+     * today's group. An answer that says nothing about the server (offline, an error) keeps [was].
+     */
+    fun listed(page: ArchivedPage, was: Boolean): Boolean = when {
+        page is ArchivedPage.Ok -> true
+        page is ArchivedPage.Failed && page.olderServer -> false
+        page is ArchivedPage.Failed && page.restart -> true
+        else -> was
+    }
+
+    /** Title, folder or id, case-insensitive (the web's archivedMatches). */
+    fun matches(session: AgentSession, query: String): Boolean {
+        val needle = query.trim().lowercase(java.util.Locale.ROOT)
+        return needle.isNotEmpty() && listOfNotNull(session.id, session.name, session.cwd, session.listCwd)
+            .any { it.lowercase(java.util.Locale.ROOT).contains(needle) }
     }
 
     /** A page from a 200 body, or null when it is not one. A row that cannot be read is left out. */
@@ -142,7 +160,8 @@ class HttpArchived(
         val page = if (outcome.code == 200) Archived.page(outcome.json) else null
         if (page != null) return page
         val code = (outcome.json?.get("code") as? JsonPrimitive)?.content
-        return ArchivedPage.Failed(restart = outcome.code == 404 || code == "restart_needed")
+        val older = outcome.code == 404 && code != "restart_needed"
+        return ArchivedPage.Failed(restart = older || code == "restart_needed", olderServer = older)
     }
 
     override suspend fun reopen(sessionId: String): ReopenOutcome {

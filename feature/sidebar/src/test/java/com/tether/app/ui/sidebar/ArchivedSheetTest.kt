@@ -1,0 +1,98 @@
+package com.tether.app.ui.sidebar
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.tether.app.client.ArchivedPage
+import com.tether.app.client.ArchivedRow
+import com.tether.app.client.ArchivedSource
+import com.tether.app.client.ArchivedVerdict
+import com.tether.app.client.ReopenOutcome
+import com.tether.app.protocol.model.AgentSession
+import com.tether.app.ui.components.TetherLayoutClass
+import com.tether.app.ui.theme.TetherSkin
+import com.tether.app.ui.theme.TetherTheme
+import com.tether.app.ui.theme.VisualStyle
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** GH #350: the "Archived" row, its sheet, and a server without the list. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class ArchivedSheetTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun chat(id: String, name: String) = AgentSession(
+        id = id, provider = "claude", name = name, cwd = SidebarFixtures.APP, status = "exited",
+        startedAt = SidebarFixtures.NOW, updatedAt = SidebarFixtures.NOW, runtimeArchived = true,
+    )
+
+    private class Source(private val pages: (String?) -> ArchivedPage) : ArchivedSource {
+        val reopened = mutableListOf<String>()
+        override suspend fun page(query: String, before: String?): ArchivedPage = pages(before)
+        override suspend fun reopen(sessionId: String): ReopenOutcome {
+            reopened += sessionId
+            return ReopenOutcome.Opened(sessionId)
+        }
+    }
+
+    private fun sheet(source: Source, onOpen: (String) -> Unit = {}) {
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.StudioDark), VisualStyle.LiquidGlass) {
+                ArchivedSheetContent(source, SidebarFixtures.ROOT, SidebarFixtures.NOW, onOpen)
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    @Test fun showMoreAddsTheNextPageAndReopenOpensTheChat() {
+        val source = Source { before ->
+            if (before == null) {
+                ArchivedPage.Ok(listOf(ArchivedRow(chat("a1", "First chat"), ArchivedVerdict(ok = true))), "1:a1")
+            } else {
+                ArchivedPage.Ok(listOf(ArchivedRow(chat("b2", "Second chat"), ArchivedVerdict(ok = false, code = "folder_missing"))), null)
+            }
+        }
+        var opened: String? = null
+        sheet(source) { opened = it }
+        rule.onNodeWithTag(ArchivedTags.More).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Second chat").assertIsDisplayed()
+        rule.onNodeWithText("Its folder is gone, so you can read this chat but not continue it.").assertIsDisplayed()
+        rule.onNodeWithTag(ArchivedTags.reopen("b2")).assertDoesNotExist()
+        rule.onNodeWithTag(ArchivedTags.reopen("a1")).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("a1"), source.reopened)
+        assertEquals("a1", opened)
+    }
+
+    @Test fun restartNeededIsAPlainSentence() {
+        sheet(Source { ArchivedPage.Failed(restart = true) })
+        rule.onNodeWithText("Restart Tether to finish updating, then try again.").assertIsDisplayed()
+    }
+
+    @Test fun anOlderServerKeepsTodaysGroupAndNoReopen() {
+        val old = chat("a1", "First chat")
+        val state = SidebarFixtures.state(listOf(old), query = "First").copy(archivedSessions = listOf(old))
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.StudioDark), VisualStyle.LiquidGlass) {
+                SessionSidebar(state, SidebarActions(), layout = TetherLayoutClass.Phone)
+            }
+        }
+        rule.onNodeWithTag(ArchivedTags.Entry).assertDoesNotExist()
+        rule.onNodeWithTag(ArchivedTags.reopen("a1")).assertDoesNotExist()
+        rule.onNodeWithText("Archived").assertExists()
+    }
+
+    @Test fun aSearchByIdListsTheChatWithReopen() {
+        val old = chat("Zz99", "First chat")
+        val state = SidebarFixtures.state(listOf(old), query = "zz99").copy(archivedListed = true, archivedSessions = listOf(old))
+        assertEquals(listOf("Zz99"), archivedSearchMatches(state, emptySet()).map { it.id })
+    }
+}

@@ -471,7 +471,15 @@ internal fun QueuedMessages(
     // Spec §3 Android 3: the open sheet's row, per session; it closes itself when the row leaves (flushed, withdrawn elsewhere).
     var openId by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
     val open = queued.withIndex().firstOrNull { it.value.queueId == openId }
-    LaunchedEffect(open == null, openId) { if (openId != null && open == null) openId = null }
+    val drafts = LocalQueueDrafts.current
+    // A row that left while the chat is open takes its typed text with it, as before.
+    LaunchedEffect(open == null, openId) {
+        val gone = openId
+        if (gone != null && open == null) {
+            drafts.drop(gone)
+            openId = null
+        }
+    }
     val focusers = remember { mutableMapOf<String, FocusRequester>() }
     var focusAfter by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(focusAfter) {
@@ -551,6 +559,7 @@ internal fun QueuedMessages(
             index = open.index, instructionIndex = instructionIndex,
         ).takeIf { !handedOff }
         QueuedMessageSheet(
+            sessionId = sessionId,
             message = message,
             summary = summaryOf(message, open.index),
             waitLabel = queueWaitLabel(message, handedOff, handoverWait, steerCapable, holdOf(message), refusedOf(message)),

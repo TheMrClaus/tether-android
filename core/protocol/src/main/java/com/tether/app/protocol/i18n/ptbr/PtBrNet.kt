@@ -21,6 +21,13 @@ internal fun PtTable.ptBrNet() {
     text("Could not reopen this chat. Try again.", "Não foi possível reabrir esta conversa. Tente de novo.")
     text("Reopen the chat to send or change this.", "Reabra a conversa para enviar ou alterar isto.")
     text("This chat is read only.", "Esta conversa é somente leitura.")
+    text("Discard typed text", "Descartar o texto digitado")
+    text("Archived chats", "Conversas arquivadas")
+    text("Search by title, folder or id", "Pesquisar por título, pasta ou id")
+    text("No archived chats.", "Nenhuma conversa arquivada.")
+    text("No archived chat matches your search.", "Nenhuma conversa arquivada corresponde à pesquisa.")
+    text("Could not load the archived chats.", "Não foi possível carregar as conversas arquivadas.")
+    text("Reopen {name}", "Reabrir {name}")
 }
 
 private fun PtTable.ptBrNet1() {
