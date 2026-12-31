@@ -24,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -171,7 +173,7 @@ private fun ReopenControl(session: AgentSession, source: ArchivedSource, scope: 
             modifier = Modifier.heightIn(min = 44.dp).semantics { contentDescription = label }.testTag(ArchivedTags.reopen(session.id)),
         ) { Text(if (busy) tr("Reopening…") else tr("Reopen")) }
     }
-    message?.let { Text(it, style = css(type.ui, 0.72f, 400), color = t.muted) }
+    message?.let { Text(it, style = css(type.ui, 0.72f, 400), color = t.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
     val successor = refused?.successor
     if (successor != null) {
         TextButton(onClick = { onOpen(successor) }) { Text(tr("Open the session that took over")) }
@@ -297,7 +299,7 @@ internal fun ArchivedSheetContent(
                         list.rows.isEmpty() -> if (query.isBlank()) tr("No archived chats.") else tr("No archived chat matches your search.")
                         else -> null
                     }
-                    status?.let { Text(it, style = type.body, color = t.muted) }
+                    status?.let { Text(it, style = type.body, color = t.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     val next = list.next
                     if (failed != null) {
                         TextButton(onClick = { attempt++ }, modifier = Modifier.testTag(ArchivedTags.Retry)) { Text(tr("Try again")) }

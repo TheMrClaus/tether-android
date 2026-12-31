@@ -3938,6 +3938,9 @@ class RealTetherClient(
                     null -> if (message.requestId != null && message.sessionId == null && message.code?.startsWith("slash_") == true) {
                         val words = SlashReasons.newChat(message.code!!, LabelText.label(message.commandName), message.control)
                         emitServerErrorIfCurrent(webSocket, words ?: message.message)
+                    } else if (message.code == "archived_saved") {
+                        // GH #350: an archived chat's edit that was kept, worded here by its code.
+                        emitServerErrorIfCurrent(webSocket, tr("Saved. Reopen the chat to send."))
                     } else if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
                         emitServerErrorIfCurrent(webSocket, ForkActions.errorText(message.code, message.message))
                     } else {

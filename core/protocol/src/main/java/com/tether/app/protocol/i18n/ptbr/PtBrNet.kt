@@ -20,6 +20,7 @@ internal fun PtTable.ptBrNet() {
     text("No answer from Tether. Check your connection and try again.", "Sem resposta do Tether. Verifique a conexão e tente de novo.")
     text("Could not reopen this chat. Try again.", "Não foi possível reabrir esta conversa. Tente de novo.")
     text("Reopen the chat to send or change this.", "Reabra a conversa para enviar ou alterar isto.")
+    text("Saved. Reopen the chat to send.", "Salvo. Reabra a conversa para enviar.")
     text("This chat is read only.", "Esta conversa é somente leitura.")
     text("Discard typed text", "Descartar o texto digitado")
     text("Archived chats", "Conversas arquivadas")

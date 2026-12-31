@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.Archived
 import com.tether.app.client.ArchivedPage
@@ -97,7 +100,11 @@ internal fun ArchivedComposer(
         ArchivedQueue(queued, cannotReopen = session.readOnly || Archived.isRetired(session.provider) || !session.handedOffTo.isNullOrEmpty())
         KeptDrafts(session.id, queued, drafts)
         Text(tr("Archived. Read only."), style = type.body, color = t.ink)
-        reason?.let { Text(it, style = type.body, color = t.muted) }
+        reason?.let {
+            // A press's answer interrupts; what the lookup found waits its turn.
+            val mode = if (outcome != null) LiveRegionMode.Assertive else LiveRegionMode.Polite
+            Text(it, style = type.body, color = t.muted, modifier = Modifier.semantics { liveRegion = mode })
+        }
         if (successor != null) {
             TextButton(onClick = { onOpenSession(successor) }) { Text(tr("Open the session that took over")) }
         }

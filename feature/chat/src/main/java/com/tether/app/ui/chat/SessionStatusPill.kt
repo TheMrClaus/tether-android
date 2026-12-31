@@ -15,6 +15,8 @@ import com.tether.app.ui.components.statusToneOf
 fun sessionStatusPill(session: AgentSession, listLive: Boolean, now: Long): Pair<String, StatusTone> {
     val display = SessionDisplayRule.of(session, now)
     val words = SessionDisplayRule.words(display)
+    // GH #350: a fact that needs no live list, on a still grey dot.
+    if (display.archived) return words!! to StatusTone.Exited
     return when (display.state) {
         SessionDisplayRule.State.Background ->
             if (listLive) words!! to StatusTone.Active else tr("Was working in background") to StatusTone.History

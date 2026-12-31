@@ -18,7 +18,7 @@ object SessionDisplayRule {
     enum class State { Waiting, Active, Background, Failed, Ready, Exited }
 
     /** [reason] is set on [State.Failed] only. [working] = what the Active filter keeps; never on Failed. */
-    data class Display(val state: State, val reason: String? = null, val working: Boolean = false)
+    data class Display(val state: State, val reason: String? = null, val working: Boolean = false, val archived: Boolean = false)
 
     val BACKGROUND_WORD: String get() = tr("Working in background")
     val FAILED_WORD: String get() = tr("Failed")
@@ -33,9 +33,12 @@ object SessionDisplayRule {
         )
     }
 
-    /** [movedOn]: handed off or archived, so it never reads Failed (the server may still say failed). */
-    fun display(status: String?, activity: SessionActivity?, movedOn: Boolean, now: Long): Display {
-        if (status == "exited") return Display(State.Exited)
+    /**
+     * [movedOn]: handed off or archived, so it never reads Failed (the server may still say failed). [archived]: with nothing
+     * running it reads Archived, never Ready or Ended (GH #350).
+     */
+    fun display(status: String?, activity: SessionActivity?, movedOn: Boolean, now: Long, archived: Boolean = false): Display {
+        if (status == "exited") return Display(State.Exited, archived = archived)
         if (status == "waiting" || activity?.state == SessionActivity.NEEDS_YOU) return Display(State.Waiting, working = true)
         if (status == "active") return Display(State.Active, working = true)
         val agents = (activity?.agents ?: 0) > 0
@@ -44,7 +47,7 @@ object SessionDisplayRule {
             return Display(State.Failed, reason = activity.reason)
         }
         if (activity?.state == SessionActivity.RUNNING || agents) return Display(State.Background, working = true)
-        return Display(State.Ready)
+        return Display(State.Ready, archived = archived)
     }
 
     /** [display] over a wire session row. */
@@ -53,6 +56,7 @@ object SessionDisplayRule {
         activity = session.sessionActivity,
         movedOn = !session.handedOffTo.isNullOrEmpty() || session.runtimeArchived,
         now = now,
+        archived = session.runtimeArchived,
     )
 
     /** `live.activity` of a sidebar row, read as tolerantly as [SessionActivity.of]. */
@@ -77,10 +81,11 @@ object SessionDisplayRule {
         activity = activityOf(live),
         movedOn = truthy(live["handedOffTo"]) || truthy(live["runtimeArchived"]),
         now = now,
+        archived = truthy(live["runtimeArchived"]),
     )
 
-    /** The words of the two states `status` cannot say; null = the status word ([Format.statusCopy]) stands. */
-    fun words(display: Display): String? = when (display.state) {
+    /** The words of the states `status` cannot say; null = the status word ([Format.statusCopy]) stands. */
+    fun words(display: Display): String? = if (display.archived) tr("Archived", ctx = "state") else when (display.state) {
         State.Background -> BACKGROUND_WORD
         State.Failed -> REASON_WORDS[display.reason]?.let { "$FAILED_WORD · $it" } ?: FAILED_WORD
         else -> null

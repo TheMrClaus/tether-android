@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -107,6 +111,28 @@ class ArchivedSheetTest {
     @Test fun restartNeededIsAPlainSentence() {
         sheet(Source { ArchivedPage.Failed(restart = true) })
         rule.onNodeWithText("Restart Tether to finish updating, then try again.").assertIsDisplayed()
+    }
+
+    private fun announced(mode: LiveRegionMode) = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, mode)
+
+    @Test fun loadingAFailureAndARefusedReopenAreAnnounced() {
+        val page = CompletableDeferred<ArchivedPage>()
+        var pages = 0
+        val source = object : ArchivedSource {
+            override suspend fun page(query: String, before: String?): ArchivedPage =
+                if (pages++ == 0) page.await() else ArchivedPage.Ok(listOf(ArchivedRow(chat("a1", "First chat"), ArchivedVerdict(ok = true))), null)
+            override suspend fun reopen(sessionId: String): ReopenOutcome = ReopenOutcome.Failed
+        }
+        sheet(source)
+        rule.onNodeWithText("Loading…").assert(announced(LiveRegionMode.Polite))
+        page.complete(ArchivedPage.Failed(restart = false))
+        rule.waitForIdle()
+        rule.onNodeWithText("Could not load the archived chats.").assert(announced(LiveRegionMode.Polite))
+        rule.onNodeWithTag(ArchivedTags.Retry).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(ArchivedTags.reopen("a1")).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Could not reopen this chat. Try again.").assert(announced(LiveRegionMode.Assertive))
     }
 
     @Test fun anOlderServerKeepsTodaysGroupAndNoReopen() {
