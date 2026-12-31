@@ -26,6 +26,13 @@ internal data class SettingsAccountProjection(
 ) {
     fun canonicalEntity(entity: String?): String? {
         val parts = accountEntityParts(entity) ?: return entity
+        // A program's account under the name its reading has: `profile:<id>`, or "default" for the host's own.
+        val cli = accountEntityCli(parts.provider)
+        if (cli != null && entities.none { it.id == entity }) {
+            val reading = if (parts.accountId == "$cli-host-default") "default" else "profile:${parts.accountId}"
+            val id = RuntimeDeskEntities.account(parts.provider, reading)
+            if (entities.any { it.id == id }) return id
+        }
         // "default" names the program: its first account when the readings name another.
         if (parts.provider != "claude" && parts.accountId == "default" &&
             entities.none { it.id == RuntimeDeskEntities.account(parts.provider, "default") }
@@ -57,6 +64,10 @@ internal data class SettingsAccountProjection(
 }
 
 internal data class AccountEntityParts(val provider: String, val accountId: String)
+
+/** The `/api/providers` account an entity names: usage calls a profile's reading `profile:<id>` and the host's "default". */
+internal fun programAccountId(program: String, accountId: String): String =
+    if (accountId == "default") "$program-host-default" else accountId.removePrefix("profile:")
 
 /** web settings-profile-projection.ts `accountEntityProvider`: DeepSeek's program is `dsh`. */
 internal fun accountEntityProvider(program: String): String = if (program == "dsh") "deepseek" else program
@@ -190,7 +201,7 @@ internal object SettingsAccountProjector {
             val listed = records.keys.filter { accountEntityParts(it)?.provider == provider }
             listed.forEach { id ->
                 val accountId = accountEntityParts(id)?.accountId
-                val wanted = if (accountId == "default") "${program.id}-host-default" else accountId
+                val wanted = accountId?.let { programAccountId(program.id, it) }
                 val own = program.accounts.firstOrNull { it.id == wanted }?.loggedIn
                 records[id] = records.getValue(id).copy(supporting = own?.let { if (it) tr("Connected") else tr("Signed out") } ?: state)
             }

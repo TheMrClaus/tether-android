@@ -637,7 +637,7 @@ private fun PtTable.ptBrSettings2() {
     text("Paste API key…", "Cole a chave de API…")
     text("Paste a fine-grained or classic PAT.", "Cole um PAT fine-grained ou clássico.")
     text("Paste a one-year token for {title}", "Colar um token de um ano para {title}")
-    text("Paste authorization code…", "Cole o código de autorização…")
+    text("Paste authorization code…", "Cole o código…")
     text("Paste one", "Colar um")
     text("Paste the code Anthropic gave you below.", "Cole abaixo o código que a Anthropic deu a você.")
     text("Paste the code Anthropic shows after you approve access.", "Cole o código que a Anthropic mostra depois que você aprova o acesso.")

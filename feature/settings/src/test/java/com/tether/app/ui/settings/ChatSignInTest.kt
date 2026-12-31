@@ -94,7 +94,10 @@ class ChatSignInTest : SettingsShotBase() {
         press(ChatSignInTags.SignIn)
         assertEquals(listOf("start codex codex-host-default"), source.calls)
         rule.onNodeWithTag(ChatSignInTags.SignIn).assertDoesNotExist()
-        assertTrue("instruction, code, link", top(instruction) < top("WDJB-MJHT") && top("WDJB-MJHT") < top("auth.openai.com"))
+        // The instruction names the code too, so the code's own line is matched whole.
+        val code = rule.onAllNodes(hasText("WDJB-MJHT"), useUnmergedTree = true).fetchSemanticsNodes().single().positionInRoot.y
+        assertTrue("instruction, code, link", top(instruction) < code && code < top("auth.openai.com"))
+        rule.onNodeWithTag(ProviderCliTags.CancelLogin, useUnmergedTree = true).assertTouchHeightIsEqualTo(48.dp)
         rule.onNodeWithTag(ProviderCliTags.OpenLink, useUnmergedTree = true).assertTouchHeightIsEqualTo(48.dp)
         rule.onNodeWithTag(ProviderCliTags.CancelLogin, useUnmergedTree = true).assertExists()
         picture("link-and-code-$suffix")
@@ -114,13 +117,21 @@ class ChatSignInTest : SettingsShotBase() {
         rule.onNodeWithTag(ChatSignInTags.Notice).assertDoesNotExist()
     }
 
-    @Test fun signInRunsInTheChatDark() = runTheWholeSignIn(ThemeMode.Dark, "dark", "Enter the code", "You can send your message again.")
+    @Test fun signInRunsInTheChatDark() = runTheWholeSignIn(ThemeMode.Dark, "dark", "Open the sign-in link and enter code", "You can send your message again.")
 
-    @Test fun signInRunsInTheChatLight() = runTheWholeSignIn(ThemeMode.Light, "light", "Enter the code", "You can send your message again.")
+    @Test fun signInRunsInTheChatLight() = runTheWholeSignIn(ThemeMode.Light, "light", "Open the sign-in link and enter code", "You can send your message again.")
 
     @Test fun signInRunsInTheChatPortuguese() = I18n.use(I18n.PT_BR) {
-        // The instruction is the server's own sentence, said as it came.
-        runTheWholeSignIn(ThemeMode.Dark, "pt-BR", "Enter the code", "Já pode enviar sua mensagem novamente.")
+        runTheWholeSignIn(ThemeMode.Dark, "pt-BR", "Abra o link de acesso e digite o código", "Já pode enviar sua mensagem novamente.")
+    }
+
+    @Test fun antigravityAsksForTheCodeBackInPortuguese() = I18n.use(I18n.PT_BR) {
+        auth = AccountAuthState("expired", "t1", SignInTarget("antigravity", "antigravity-host-default", "sign_in"))
+        show(SignInCli(start = "awaiting-code"))
+        press(ChatSignInTags.SignIn)
+        assertEquals("no English instruction", 0, count("authorize access"))
+        assertTrue(count("Cole o código…") > 0)
+        picture("paste-field-pt-BR")
     }
 
     @Test fun cancelBringsTheButtonBack() {

@@ -66,17 +66,30 @@ private fun overviewJson(codexIn: Boolean) = ProviderCliJson.overview(
     ).jsonObject,
 )!!
 
-internal class SignInCli(var codexIn: Boolean = false, var start: String = "awaiting-code") : ProviderCliSource by ProviderCliSource.Unavailable {
+internal class SignInCli(var codexIn: Boolean = false, var start: String = "awaiting-device") : ProviderCliSource by ProviderCliSource.Unavailable {
     val calls = mutableListOf<String>()
 
-    private fun login(status: String) = ProviderCliLoginState(
-        true,
-        status,
-        "https://auth.openai.com/codex/device?flow=tether".takeIf { status != "success" },
-        "WDJB-MJHT".takeIf { status != "success" },
-        "Enter the code in your browser, then paste the authorization code here.".takeIf { status != "success" },
-        null,
-    )
+    /** The server's own words (lib/provider-accounts.ts): Codex shows a code, Antigravity takes one pasted back. */
+    private fun login(provider: String, status: String): ProviderCliLoginState {
+        val done = status == "success"
+        val paste = provider == "antigravity"
+        return ProviderCliLoginState(
+            true,
+            status,
+            when {
+                done -> null
+                paste -> "https://accounts.google.com/o/oauth2/auth?client_id=tether"
+                else -> "https://auth.openai.com/codex/device?flow=tether"
+            },
+            "WDJB-MJHT".takeUnless { done || paste },
+            when {
+                done -> null
+                paste -> "Open the sign-in link, authorize access, and paste the authorization code below."
+                else -> "Open the sign-in link and enter code WDJB-MJHT."
+            },
+            null,
+        )
+    }
 
     override suspend fun overview(origin: String, forceRefresh: Boolean) = ok(overviewJson(codexIn))
     override suspend fun accountStatus(origin: String, provider: String, accountId: String) =
@@ -84,9 +97,9 @@ internal class SignInCli(var codexIn: Boolean = false, var start: String = "awai
     override suspend fun startLogin(origin: String, provider: String, accountId: String, subProvider: String?): SecurityResult<ProviderCliLoginState> {
         calls += "start $provider $accountId"
         if (start == "success") codexIn = true
-        return ok(login(start))
+        return ok(login(provider, start))
     }
-    override suspend fun pollLogin(origin: String, provider: String, accountId: String) = ok(login(start))
+    override suspend fun pollLogin(origin: String, provider: String, accountId: String) = ok(login(provider, start))
     override suspend fun submitLoginCode(origin: String, provider: String, accountId: String, code: String): SecurityResult<ProviderCliActionAck> {
         calls += "code $provider $accountId $code"
         return ok(ProviderCliActionAck(true, null))

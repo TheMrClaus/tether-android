@@ -79,7 +79,7 @@ internal fun ProviderAccountAccessList(
     val overview = controller.overview
     val entry = overview?.providers?.firstOrNull { it.id == provider }
     val installed = entry?.installed == true
-    val first = if (accountId == "default") "$provider-host-default" else accountId
+    val first = accountId?.let { programAccountId(provider, it) }
 
     // Once per opening: OpenCode and Pi say which services are connected, and an account the overview knows nothing about is asked.
     LaunchedEffect(controller, provider, installed) {

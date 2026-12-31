@@ -133,7 +133,7 @@ internal fun SignedOutNotice(
         controller.setVisible(true)
         onStopOrDispose { controller.setVisible(false) }
     }
-    LaunchedEffect(controller, target, login?.status) {
+    LaunchedEffect(controller, target, login?.status, auth) {
         when {
             // Also one begun in Settings or in another chat of this account: its steps are here too.
             running && notice.open == null -> notice.open = target
@@ -144,6 +144,8 @@ internal fun SignedOutNotice(
             }
             // Cancelled.
             login == null || login.status == "idle" -> notice.open = null
+            // Failed, and the account is no longer signed out (signed in elsewhere): nothing is left to say.
+            login.status == "error" && auth.signInTarget() == null -> notice.open = null
         }
     }
 

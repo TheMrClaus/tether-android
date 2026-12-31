@@ -1378,6 +1378,7 @@ internal fun ProviderAccountRow(
     val checking = controller.checkingAccountStatus[key] == true
     val login = controller.logins[key]
     val busy = controller.accountBusy
+    val signingIn = loginActive(login?.status)
     val name = SafeText.line(accountLabelText(account.label))
     val apiKey = account.authKind == "api-key"
     val unverified = status?.unverified == true
@@ -1420,6 +1421,8 @@ internal fun ProviderAccountRow(
             )
         },
     ) {
+        // While this account signs in, the sign-in box is the one thing to act on (web provider-account-row.tsx).
+        if (signingIn) return@KvRow
         if (signInSafe && entry.supportsOAuth && !apiKey) {
             ProviderKey(
                 onClick = { if (multi) controller.openConnect(form, account.id) else controller.startLogin(entry.id, account.id) },
@@ -1494,7 +1497,7 @@ internal fun ProviderAccountRow(
     }
 
     // Asked first, with the account and its folder named (web a5258c3b :1165-1212).
-    val asked = form.confirming?.takeIf { it.accountId == account.id }?.action
+    val asked = form.confirming?.takeIf { it.accountId == account.id && !signingIn }?.action
     if (asked != null) {
         val remove = asked == ProviderCliConfirm.Action.Remove
         AccountBand {
@@ -1622,6 +1625,7 @@ internal fun LoginSteps(
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val multi = connectsServices(provider)
+    val touch = Modifier.heightIn(min = 48.dp)
     val service = controller.loginServices["${provider}:${accountId}"].takeIf { multi }
     val open = login.status != "error" && login.status != "success"
     if (service != null) {
@@ -1646,7 +1650,7 @@ internal fun LoginSteps(
     // The instruction first, then the code, then the link: on a phone the reader leaves this screen with the link.
     if (open && login.detail != null) {
         InfoNote(
-            SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()),
+            SafeText.line(signInLine(login)),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
@@ -1659,7 +1663,7 @@ internal fun LoginSteps(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
-            CopyKey(tr("Copy code"), code, onCopy)
+            CopyKey(tr("Copy code"), code, onCopy, touch)
         }
     }
     // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
@@ -1675,7 +1679,7 @@ internal fun LoginSteps(
                     tone = KeyTone.Primary,
                     label = tr("Open sign-in link"),
                     icon = TetherIcons.ExternalLink,
-                    modifier = Modifier.testTag(ProviderCliTags.OpenLink),
+                    modifier = touch.testTag(ProviderCliTags.OpenLink),
                 )
                 if (link.web) {
                     Text(
@@ -1687,13 +1691,13 @@ internal fun LoginSteps(
                         modifier = Modifier.testTag(ProviderCliTags.LinkHost),
                     )
                 }
-                CopyKey(tr("Copy link"), url, onCopy)
+                CopyKey(tr("Copy link"), url, onCopy, touch)
             }
             ProviderKey(
                 onClick = { controller.cancelLogin(provider, accountId) },
                 label = tr("Cancel"),
                 icon = TetherIcons.X,
-                modifier = Modifier.testTag(ProviderCliTags.CancelLogin),
+                modifier = touch.testTag(ProviderCliTags.CancelLogin),
             )
         }
     }
@@ -1717,6 +1721,7 @@ internal fun LoginSteps(
                 enabled = code.isNotBlank(),
                 tone = KeyTone.Primary,
                 label = tr("Submit code"),
+                modifier = touch,
             )
         }
     }
@@ -1731,33 +1736,33 @@ internal fun LoginSteps(
         }
     }
     login.error?.let { ErrorNote(SafeText.line(it)) }
-    login.command?.let { TerminalCommand(null, it, onCopy) }
+    login.command?.let { TerminalCommand(null, it, onCopy, touch) }
     if (service != null && login.status == "error") {
         KeyRow {
             ProviderKey(
                 onClick = { controller.cancelLogin(provider, accountId) { controller.openConnect(form, accountId) } },
                 label = tr("Choose another service"),
-                modifier = Modifier.testTag(ProviderCliTags.ChooseAnother),
+                modifier = touch.testTag(ProviderCliTags.ChooseAnother),
             )
         }
     }
     val command = service?.linkCommand
     if (command != null && login.command == null && login.status != "success") {
-        TerminalCommand(tr("Or run this in a terminal on the Tether computer"), command, onCopy)
+        TerminalCommand(tr("Or run this in a terminal on the Tether computer"), command, onCopy, touch)
     }
 }
 
 /** A command to paste on the host, shown exactly as it will paste. */
 @Composable
-private fun TerminalCommand(title: String?, command: String, onCopy: (String) -> Unit) {
+private fun TerminalCommand(title: String?, command: String, onCopy: (String) -> Unit, keyModifier: Modifier = Modifier) {
     title?.let { InfoNote(it) }
     Text(SafeText.exact(command), color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.mono, 11.52f, 400, lineHeight = 1.45f))
-    KeyRow { CopyKey(tr("Copy command"), command, onCopy) }
+    KeyRow { CopyKey(tr("Copy command"), command, onCopy, keyModifier) }
 }
 
 /** Says tr("Copied") for a moment, as the web's copy keys do. */
 @Composable
-internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
+internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
     var copied by remember(text) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -1771,6 +1776,7 @@ internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
             copied = true
         },
         label = if (copied) tr("Copied") else label,
+        modifier = modifier,
         icon = TetherIcons.Copy,
     )
 }
