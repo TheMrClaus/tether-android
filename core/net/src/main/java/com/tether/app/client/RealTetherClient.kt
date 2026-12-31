@@ -168,6 +168,9 @@ private const val BROWSE_TIMEOUT_MS: Long = PendingInput.UNACKED_CLOSE_MS
 private const val MAX_WORKTREE_LOG_LINES = 200
 private const val MAX_WORKTREE_LOG_LINE_CHARS = 500
 
+/** lib/protocol-enums.ts LIMITS.USER_MESSAGE_BYTES: the most text a `queue-edit` frame may carry (UTF-8 bytes). */
+private const val QUEUE_TEXT_MAX_BYTES = 64 * 1024
+
 /** protocol-validate.mjs "dismiss-notice": `isNonEmptyString(dismissKey, 512)`. */
 private const val DISMISS_KEY_MAX = 512
 
@@ -4936,7 +4939,24 @@ class RealTetherClient(
             (next !== pendingStore).also { pendingStore = next }
         }
         if (changed) persistPending()
-        sendFrame(ClientMessage.QueueEdit(sessionId, queueId, text))
+        val frame = if (releasesAsStored(sessionId, queueId, text)) {
+            ClientMessage.QueueEdit(sessionId, queueId, release = true)
+        } else {
+            ClientMessage.QueueEdit(sessionId, queueId, text)
+        }
+        sendFrame(frame)
+    }
+
+    /**
+     * tth-w641: "Send again" on a held row whose text is as stored sends `release`, not the text. No protocol number names the
+     * servers that read `release`, so it is used only where the text form cannot serve: a row a reopen held (only such a server
+     * writes that reason), and a stored text every server refuses (empty: a message of only files; or over the frame's cap).
+     * Every other held row keeps the text form, which old and new servers both release.
+     */
+    private fun releasesAsStored(sessionId: String, queueId: String, text: String): Boolean {
+        val row = sessionStore.projections.value[sessionId]?.queuedMessages?.firstOrNull { it.queueId == queueId } ?: return false
+        if (!row.held || row.text != text) return false
+        return row.isReopenHeld || text.isEmpty() || text.toByteArray(Charsets.UTF_8).size > QUEUE_TEXT_MAX_BYTES
     }
 
     override fun queueRemove(sessionId: String, queueId: String) {
