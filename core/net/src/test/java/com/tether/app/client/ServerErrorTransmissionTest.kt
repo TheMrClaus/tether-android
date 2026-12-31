@@ -83,12 +83,9 @@ class ServerErrorTransmissionTest {
     @Test
     fun aSavedArchivedEditReadsInTheAppsOwnWords() {
         val (_, ws) = connected()
-        I18n.use("pt-BR")
-        try {
+        I18n.use("pt-BR") {
             ws.send("""{"type":"error","code":"archived_saved","message":"Saved. Reopen the chat to send."}""")
             assertEquals("Salvo. Reabra a conversa para enviar.", next(server, "the worded notice"))
-        } finally {
-            I18n.use("en")
         }
     }
 
